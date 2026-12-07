@@ -6,6 +6,7 @@ Usage (from the backlog folder or anywhere):
     python create_jira_issues.py create     # create epics, then stories and tasks (skips ones already created)
     python create_jira_issues.py link       # add "blocks" links from the "needs:" lists
     python create_jira_issues.py update     # rewrite summaries, descriptions and labels of created issues
+    python create_jira_issues.py assignments [path]  # write docs/agent-assignments.md from Jira
 
 Credentials come from JIRA_EMAIL and JIRA_API_TOKEN in the environment, or from the
 Windows user environment (HKCU\\Environment) if the process does not have them.
@@ -469,7 +470,96 @@ def cmd_link():
     print(f"{len(done)} links in total.")
 
 
+ASSIGNMENTS_HEADER = """# Agent assignments
+
+Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from {date}.
+
+## Who is who
+
+| Owner | Works in | Takes issues labelled | Runs as |
+|---|---|---|---|
+| **Agent A: backend** | `api/`, `backend/`, `infra/` | `backend` | Claude Code, run by David Biris. Jira assignee: David Biris |
+| **Agent B: website** | `web/` | `web` | Not started yet. The team sets its Jira assignee when it starts |
+| **Team** | decisions, data collection, legal | `team`, `decision` | People on the team |
+
+Each issue has exactly one owner. An agent never takes an issue owned by the other agent or by the team, even if it is free. If an issue looks like it belongs to someone else, say so in a Jira comment instead of taking it.
+
+## How an agent picks its next issue
+
+1. Go down the list below, in order.
+2. Take the first issue that:
+   - belongs to you;
+   - is not Done;
+   - has every blocker Done. A blocker owned by the team is usually a decision: if it is open, skip the issue and comment on it.
+3. If nothing of yours is free, say so and stop. Never work around an open decision.
+
+## How to start and finish an issue
+
+1. **Start:**
+   - assign the issue to your Jira assignee (see the table above);
+   - move it to **In Progress**;
+   - only then create the branch `COURTAL-<number>-<short-name>` from an up-to-date `main`.
+2. **Work:** commits start with the key; one pull request per issue, titled `COURTAL-<number> <title>`.
+3. **Merged:** move the issue to **Done** right away, with a comment linking the pull request, before starting anything else.
+
+## All issues, in board order
+
+{counts}
+"""
+
+OWNER = {"backend": "Agent A", "web": "Agent B", "team": "Team", "decision": "Team"}
+MILESTONE_NAMES = {
+    "m0": "M0 Foundations", "m1": "M1 Accounts", "m2": "M2 Core loop", "m3": "M3 Games and chat",
+    "m4": "M4 Find and courts", "m5": "M5 Public beta of the website", "m6": "M6 Mobile apps",
+}
+
+
+def cmd_assignments():
+    import datetime
+    target = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "agent-assignments.md"
+    jira = Jira()
+    issues, token = [], None
+    while True:
+        body = {"jql": f"project = {PROJECT} AND issuetype != Epic ORDER BY Rank ASC", "maxResults": 100,
+                "fields": ["summary", "labels", "status", "issuelinks", "parent"]}
+        if token:
+            body["nextPageToken"] = token
+        r = jira.call("POST", "/rest/api/3/search/jql", body)
+        issues += r["issues"]
+        token = r.get("nextPageToken")
+        if not token:
+            break
+    rows_by_ms, counts = {}, {"Agent A": 0, "Agent B": 0, "Team": 0}
+    for i in issues:
+        f = i["fields"]
+        labels = f["labels"]
+        owners = sorted({OWNER[l] for l in labels if l in OWNER})
+        if len(owners) != 1:
+            raise SystemExit(f"{i['key']} has {owners or 'no'} owner labels; fix the labels first")
+        owner = owners[0]
+        counts[owner] += 1
+        m = re.match(r"\[(\S+)\]\s*(.*)", f["summary"])
+        plan_id, title = (m.group(1), m.group(2)) if m else ("", f["summary"])
+        if plan_id in ("E12-S2", "E12-S3"):
+            owner += " (to confirm with D16)"
+        blockers = [l["inwardIssue"]["key"] for l in f["issuelinks"]
+                    if l["type"]["name"] == "Blocks" and "inwardIssue" in l]
+        ms = next((l for l in labels if re.fullmatch(r"m\d", l)), "m?")
+        rows_by_ms.setdefault(ms, []).append(
+            f"| {i['key']} | {plan_id} | {title} | {owner} | {f['status']['name']} | {', '.join(blockers) or 'none'} |")
+    out = [ASSIGNMENTS_HEADER.format(
+        date=datetime.date.today().isoformat(),
+        counts=f"{len(issues)} issues: {counts['Agent A']} for agent A, {counts['Agent B']} for agent B, {counts['Team']} for the team.")]
+    for ms in sorted(rows_by_ms):
+        out.append(f"\n### {MILESTONE_NAMES.get(ms, ms)}\n")
+        out.append("| Jira | Plan id | Title | Owner | Status | Blocked by |")
+        out.append("|---|---|---|---|---|---|")
+        out.extend(rows_by_ms[ms])
+    target.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
+    print(f"Wrote {target} with {len(issues)} issues: {counts}")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "validate"
-    {"validate": cmd_validate, "check": cmd_check, "create": cmd_create, "link": cmd_link, "update": cmd_update}.get(
-        cmd, lambda: sys.exit(__doc__))()
+    {"validate": cmd_validate, "check": cmd_check, "create": cmd_create, "link": cmd_link, "update": cmd_update,
+     "assignments": cmd_assignments}.get(cmd, lambda: sys.exit(__doc__))()
