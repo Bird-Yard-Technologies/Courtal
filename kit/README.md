@@ -26,7 +26,7 @@ Courtal is a mobile app for Cluj-Napoca that helps people find players for a gam
 | `screenshots/` | One PNG per screen, at iPhone size (390 x 844, 2x) |
 | `assets/brand/` | Brand book PDF, logo symbol and wordmark as SVG |
 | `assets/images/` | Court images per sport and the stylised Cluj map (dark and light) |
-| `data/seed.json` | Sports, formats, positions, venues, levels, cities, message templates, badges and sample games from the prototype |
+| `data/seed.json` | Sports, formats, positions, venues, levels, cities, weekdays, invite templates, badges and sample data from the prototype (see `data/README.md`) |
 
 ## Jump to a screen in the prototype
 
