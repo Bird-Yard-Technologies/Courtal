@@ -5,7 +5,7 @@ Usage (from the backlog folder or anywhere):
     python create_jira_issues.py check      # connect to Jira, show project, issue types, link types
     python create_jira_issues.py create     # create epics, then stories and tasks (skips ones already created)
     python create_jira_issues.py link       # add "blocks" links from the "needs:" lists
-    python create_jira_issues.py update     # rewrite summaries, descriptions and labels of created issues
+    python create_jira_issues.py update [ids]  # rewrite summaries, descriptions and labels (all, or only the plan ids given)
     python create_jira_issues.py assign     # assign open issues: backend to David Biris, web to Marius
     python create_jira_issues.py assignments [path]  # write docs/agent-assignments.md from Jira
 
@@ -420,11 +420,15 @@ def cmd_create():
 
 def cmd_update():
     epics, items = parse_backlog()
+    only = set(sys.argv[2:])
+    unknown = only - {x["id"] for x in epics + items}
+    if unknown:
+        raise SystemExit(f"Unknown plan ids: {', '.join(sorted(unknown))}")
     jira = Jira()
     _, types = issue_types(jira)
     keys = load_keys()
     for x in epics + items:
-        if x["id"] not in keys:
+        if x["id"] not in keys or (only and x["id"] not in only):
             continue
         f = fields_for(x, types, keys)
         f.pop("project")

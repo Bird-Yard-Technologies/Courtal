@@ -155,6 +155,7 @@ Agent B reviews the pull request before it is merged.
 - A new person can create an account with email and land on Home.
 - Google sign-in works locally.
 - The screens match the screenshots at 390 x 844.
+- They work at every phone size in `AGENTS.md`, including with the keyboard open on each field.
 
 ## STORY E2-S9 | Handle the signed-in session on the website | web | S | m1 | needs: E2-S1, E1-S6
 

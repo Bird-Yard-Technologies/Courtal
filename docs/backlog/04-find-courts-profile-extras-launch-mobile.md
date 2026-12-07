@@ -483,16 +483,24 @@ Also covered: backups, monitoring, security, privacy and a final quality pass. T
   - colour contrast;
   - Reduce Motion;
   - text zoom up to 200%.
-- **Devices.** Every screen on:
-  - iPhone Safari (a recent and an older model);
-  - Android Chrome;
+- **Real phones.** Playwright only simulates phones, so every screen is also checked on real ones:
+  - an iPhone with Safari: a recent model and a small one (iPhone SE or another 375 px wide model);
+  - an Android phone with Chrome: a mid-range 360 px wide model and a large one;
   - desktop Chrome, Safari and Firefox.
+
+  On each phone, check:
+  - the keyboard on forms and in chat;
+  - scrolling inside sheets;
+  - the address bar hiding and showing;
+  - the notch and the home indicator.
+
+  A device cloud can stand in for phones the team does not have.
 - **Copy.** Every user-facing text checked against the kit's copy rules (no middle dot, em dash, en dash or exclamation mark, sentence case).
 - **Comparison.** Side-by-side check against every screenshot in `kit/screenshots/`.
 
 **Done when.**
 - Issues found are fixed or logged as stories.
-- The budget and audit results are recorded in `docs/`.
+- The budget and audit results are recorded in `docs/`, with the phones and browsers used.
 
 ## STORY E11-S8 | Complete the beta launch checklist | team | S | m5 | needs: E11-S3, E11-S6, E11-S7
 

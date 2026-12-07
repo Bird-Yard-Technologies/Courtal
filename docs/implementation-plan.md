@@ -49,7 +49,7 @@ AGENTS.md   rules for both agents (CLAUDE.md points to it)
 Java 21, Spring Boot 3, Gradle, Spring Web, Spring Security, Spring Data JPA, Flyway, Spring WebSocket (STOMP), Testcontainers for integration tests, openapi-generator for server interfaces, problem+json errors (RFC 9457). Local services in docker-compose: Postgres 16, MinIO (S3-compatible storage), Mailpit (catches emails).
 
 ### Website stack
-Next.js (App Router), TypeScript strict, design tokens as CSS variables, Outfit served through `next/font` (no dependency on Google at runtime), generated API client (openapi-typescript + openapi-fetch), Vitest for units, Playwright for end-to-end and screenshot checks at 390×844, Prism mock server so the website can be built before the backend endpoint exists.
+Next.js (App Router), TypeScript strict, design tokens as CSS variables, Outfit served through `next/font` (no dependency on Google at runtime), generated API client (openapi-typescript + openapi-fetch), Vitest for units, Playwright for end-to-end tests at several phone sizes (listed in `AGENTS.md`) and screenshot checks against the kit at 390×844, Prism mock server so the website can be built before the backend endpoint exists.
 
 ## 3. How the two agents work together
 
@@ -61,7 +61,7 @@ Next.js (App Router), TypeScript strict, design tokens as CSS variables, Outfit 
 6. **Definition of done** for every story:
    - Acceptance criteria met, tests added (backend: unit plus Testcontainers integration; web: unit plus Playwright for flows).
    - CI green.
-   - Screens compared with `kit/screenshots/` at 390×844.
+   - Screens compared with `kit/screenshots/` at 390×844, and working at every phone size listed in `AGENTS.md`.
    - Copy follows the kit rules (no `·`, no em or en dash, no exclamation marks, sentence case).
    - Accessibility: labels on icon buttons, tap targets at least 44 px, works with keyboard, respects Reduce Motion.
    - No phone numbers or emails of other players in any response or screen.

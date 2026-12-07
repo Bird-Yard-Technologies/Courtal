@@ -133,7 +133,24 @@ A story is done when:
   - backend: unit tests plus integration tests against PostgreSQL (Testcontainers);
   - website: unit tests plus Playwright for user flows.
 - **CI is green.**
-- **Screens match the kit.** Website screens are compared with `kit/screenshots/` at 390 x 844, and on desktop once decision D1 is made.
+- **Screens match the kit.** Website screens are compared with `kit/screenshots/` at 390 x 844, the size of the screenshots, and on desktop once decision D1 is made.
+- **Screens work at real phone sizes.** 390 x 844 is only for comparing with the kit; real phones are narrower, shorter and larger. The Playwright tests run at every size below. At each size:
+  - nothing scrolls sideways or overflows;
+  - nothing is hidden under the bottom bar, the browser's bars or the keyboard;
+  - tap targets stay at least 44 px.
+
+  | Size | Width x height (CSS px) | Browser engine | Stands for |
+  |---|---|---|---|
+  | Small Android | 360 x 800 | Chromium | Many mid-range Android phones |
+  | Small iPhone | 375 x 667 | WebKit | iPhone SE: narrow and short |
+  | Kit iPhone | 390 x 844 | WebKit | iPhone 12 to 14, and the kit's screenshots |
+  | Large Android | 412 x 915 | Chromium | Pixel and other large Android phones |
+  | Large iPhone | 430 x 932 | WebKit | iPhone Plus and Pro Max |
+  | Desktop | 1440 x 900 | Chromium | Laptops and desktops |
+
+  - The heights are whole screens. Tests use the area left under the browser's bars, which is smaller; Playwright's device profiles already do this.
+  - One run per story at 200% text zoom.
+- **Real phones before the beta.** Playwright only simulates phones: the keyboard, scrolling inside sheets and the address bar behave differently on real ones. Invite links are tried on real phones on staging (milestone M3), and every screen is checked on a real iPhone and a real Android phone before the public beta (E11-S7).
 - **Copy follows section 4.**
 - **Accessibility is checked:** labels, 44 px targets, keyboard, Reduce Motion.
 - **Privacy holds.** No other player's contact details appear anywhere.
