@@ -414,6 +414,27 @@ Include one alternative if a different direction looks clearly better. The mock-
 - A fresh local database has all reference data after the backend starts.
 - The test above passes.
 
+## STORY E0-S11 | Write the agent assignment file | backend | S | m0 | needs:
+
+**Why.** Two agents work in this repository, and the board alone does not say which one should take an issue next. One file that lists every issue with its owner removes the guesswork and keeps the split traceable.
+
+**What to build.** `docs/agent-assignments.md`:
+- **Who the agents are:**
+  - **Agent A** is the backend: `api/`, `backend/` and `infra/`. Issues labelled `backend`.
+  - **Agent B** is the website: `web/`. Issues labelled `web`.
+  - **The team** owns decisions and data collection: issues labelled `team` or `decision`.
+  - Who runs each agent and who is the Jira assignee.
+- **How an agent picks its next issue:** the first issue in the file that belongs to it, is not done, and has no unfinished blocker.
+- **How an agent starts and finishes an issue:** assign, In Progress, branch, pull request, then Done after the merge.
+- **Every issue, in board order and grouped by milestone,** with its Jira key, plan id, title, owner and blockers. The list is generated from Jira so it matches the board.
+
+`AGENTS.md` points to the file.
+
+**Done when.**
+- The file lists every story and decision task with exactly one owner.
+- `AGENTS.md` links to it.
+- A person has merged it.
+
 # EPIC E1 | Website design system | m1
 
 The building blocks every website screen uses, matching `kit/docs/02-design-system.md` and the prototype pixel for pixel at phone size:
