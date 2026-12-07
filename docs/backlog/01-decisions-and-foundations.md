@@ -435,6 +435,26 @@ Include one alternative if a different direction looks clearly better. The mock-
 - `AGENTS.md` links to it.
 - A person has merged it.
 
+## STORY E0-S12 | Assign every open issue to the person who implements it | backend | S | m0 | needs: E0-S11
+
+**Why.** Each agent is run by a person, and the board should show who is doing what. Today most issues have no assignee, so an issue's owner only shows in its labels.
+
+**What to build.**
+- **Assign every issue that is not Done in Jira:**
+  - issues labelled `backend` (agent A) to David Biris;
+  - issues labelled `web` (agent B) to Marius Constantin MOLDOVAN;
+  - team and decision issues stay unassigned until the team picks someone.
+- **An `assign` command in `docs/backlog/create_jira_issues.py`** that does this again for new issues.
+- **`docs/agent-assignments.md`:**
+  - names both people in "Who is who";
+  - shows each issue's assignee.
+- **`AGENTS.md`:** says that issues come already assigned.
+
+**Done when.**
+- Every open backend issue is assigned to David Biris and every open web issue to Marius Constantin MOLDOVAN.
+- The assignment file shows the assignees.
+- A person has merged it.
+
 # EPIC E1 | Website design system | m1
 
 The building blocks every website screen uses, matching `kit/docs/02-design-system.md` and the prototype pixel for pixel at phone size:

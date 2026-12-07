@@ -6,6 +6,7 @@ Usage (from the backlog folder or anywhere):
     python create_jira_issues.py create     # create epics, then stories and tasks (skips ones already created)
     python create_jira_issues.py link       # add "blocks" links from the "needs:" lists
     python create_jira_issues.py update     # rewrite summaries, descriptions and labels of created issues
+    python create_jira_issues.py assign     # assign open issues: backend to David Biris, web to Marius
     python create_jira_issues.py assignments [path]  # write docs/agent-assignments.md from Jira
 
 Credentials come from JIRA_EMAIL and JIRA_API_TOKEN in the environment, or from the
@@ -478,9 +479,11 @@ Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/
 
 | Owner | Works in | Takes issues labelled | Runs as |
 |---|---|---|---|
-| **Agent A: backend** | `api/`, `backend/`, `infra/` | `backend` | Claude Code, run by David Biris. Jira assignee: David Biris |
-| **Agent B: website** | `web/` | `web` | Not started yet. The team sets its Jira assignee when it starts |
-| **Team** | decisions, data collection, legal | `team`, `decision` | People on the team |
+| **Agent A: backend** | `api/`, `backend/`, `infra/` | `backend` | Run by David Biris. Jira assignee: **David Biris** |
+| **Agent B: website** | `web/` | `web` | Run by Marius Constantin MOLDOVAN. Jira assignee: **Marius Constantin MOLDOVAN** |
+| **Team** | decisions, data collection, legal | `team`, `decision` | People on the team. Unassigned until the team picks someone |
+
+Every issue that is not Done is already assigned in Jira to the person behind its owner. New issues get the same treatment with `python docs/backlog/create_jira_issues.py assign`.
 
 Each issue has exactly one owner. An agent never takes an issue owned by the other agent or by the team, even if it is free. If an issue looks like it belongs to someone else, say so in a Jira comment instead of taking it.
 
@@ -496,7 +499,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 ## How to start and finish an issue
 
 1. **Start:**
-   - assign the issue to your Jira assignee (see the table above);
+   - check the issue is assigned to your Jira assignee (see the table above), and assign it if not;
    - move it to **In Progress**;
    - only then create the branch `COURTAL-<number>-<short-name>` from an up-to-date `main`.
 2. **Work:** commits start with the key; one pull request per issue, titled `COURTAL-<number> <title>`.
@@ -508,35 +511,64 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 """
 
 OWNER = {"backend": "Agent A", "web": "Agent B", "team": "Team", "decision": "Team"}
+# The person each agent's issues are assigned to in Jira. Team issues stay unassigned until the team picks someone.
+ASSIGNEE = {"Agent A": ("David Biris", "712020:6e1967e5-c471-434c-ba3e-b4e3c51ac578"),
+            "Agent B": ("Marius Constantin MOLDOVAN", "712020:04f45c9d-bf0c-4607-99e4-27f75cab67fc")}
 MILESTONE_NAMES = {
     "m0": "M0 Foundations", "m1": "M1 Accounts", "m2": "M2 Core loop", "m3": "M3 Games and chat",
     "m4": "M4 Find and courts", "m5": "M5 Public beta of the website", "m6": "M6 Mobile apps",
 }
 
 
-def cmd_assignments():
-    import datetime
-    target = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "agent-assignments.md"
-    jira = Jira()
+def search_issues(jira, jql, fields):
     issues, token = [], None
     while True:
-        body = {"jql": f"project = {PROJECT} AND issuetype != Epic ORDER BY Rank ASC", "maxResults": 100,
-                "fields": ["summary", "labels", "status", "issuelinks", "parent"]}
+        body = {"jql": jql, "maxResults": 100, "fields": fields}
         if token:
             body["nextPageToken"] = token
         r = jira.call("POST", "/rest/api/3/search/jql", body)
         issues += r["issues"]
         token = r.get("nextPageToken")
         if not token:
-            break
+            return issues
+
+
+def owner_of(issue):
+    owners = sorted({OWNER[l] for l in issue["fields"]["labels"] if l in OWNER})
+    if len(owners) != 1:
+        raise SystemExit(f"{issue['key']} has {owners or 'no'} owner labels; fix the labels first")
+    return owners[0]
+
+
+def cmd_assign():
+    """Assign every issue that is not Done to the person behind its owner (see ASSIGNEE)."""
+    jira = Jira()
+    issues = search_issues(jira, f"project = {PROJECT} AND issuetype != Epic AND statusCategory != Done ORDER BY Rank ASC",
+                           ["labels", "assignee"])
+    changed = 0
+    for i in issues:
+        who = ASSIGNEE.get(owner_of(i))
+        current = (i["fields"]["assignee"] or {}).get("accountId")
+        if not who or current == who[1]:
+            continue
+        jira.call("PUT", f"/rest/api/3/issue/{i['key']}/assignee", {"accountId": who[1]})
+        changed += 1
+        print(f"{i['key']} -> {who[0]}")
+    print(f"{changed} issues assigned, {len(issues) - changed} left as they were.")
+
+
+def cmd_assignments():
+    import datetime
+    target = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "agent-assignments.md"
+    jira = Jira()
+    issues = search_issues(jira, f"project = {PROJECT} AND issuetype != Epic ORDER BY Rank ASC",
+                           ["summary", "labels", "status", "issuelinks", "parent", "assignee"])
     rows_by_ms, counts = {}, {"Agent A": 0, "Agent B": 0, "Team": 0}
     for i in issues:
         f = i["fields"]
         labels = f["labels"]
-        owners = sorted({OWNER[l] for l in labels if l in OWNER})
-        if len(owners) != 1:
-            raise SystemExit(f"{i['key']} has {owners or 'no'} owner labels; fix the labels first")
-        owner = owners[0]
+        owner = owner_of(i)
+        assignee = (f["assignee"] or {}).get("displayName", "unassigned")
         counts[owner] += 1
         m = re.match(r"\[(\S+)\]\s*(.*)", f["summary"])
         plan_id, title = (m.group(1), m.group(2)) if m else ("", f["summary"])
@@ -546,14 +578,14 @@ def cmd_assignments():
                     if l["type"]["name"] == "Blocks" and "inwardIssue" in l]
         ms = next((l for l in labels if re.fullmatch(r"m\d", l)), "m?")
         rows_by_ms.setdefault(ms, []).append(
-            f"| {i['key']} | {plan_id} | {title} | {owner} | {f['status']['name']} | {', '.join(blockers) or 'none'} |")
+            f"| {i['key']} | {plan_id} | {title} | {owner} | {assignee} | {f['status']['name']} | {', '.join(blockers) or 'none'} |")
     out = [ASSIGNMENTS_HEADER.format(
         date=datetime.date.today().isoformat(),
         counts=f"{len(issues)} issues: {counts['Agent A']} for agent A, {counts['Agent B']} for agent B, {counts['Team']} for the team.")]
     for ms in sorted(rows_by_ms):
         out.append(f"\n### {MILESTONE_NAMES.get(ms, ms)}\n")
-        out.append("| Jira | Plan id | Title | Owner | Status | Blocked by |")
-        out.append("|---|---|---|---|---|---|")
+        out.append("| Jira | Plan id | Title | Owner | Assignee | Status | Blocked by |")
+        out.append("|---|---|---|---|---|---|---|")
         out.extend(rows_by_ms[ms])
     target.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(f"Wrote {target} with {len(issues)} issues: {counts}")
@@ -562,4 +594,4 @@ def cmd_assignments():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "validate"
     {"validate": cmd_validate, "check": cmd_check, "create": cmd_create, "link": cmd_link, "update": cmd_update,
-     "assignments": cmd_assignments}.get(cmd, lambda: sys.exit(__doc__))()
+     "assign": cmd_assign, "assignments": cmd_assignments}.get(cmd, lambda: sys.exit(__doc__))()
