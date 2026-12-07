@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open games calendar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#FAFAF7;color:#0F2E2A;font-family:Outfit, system-ui, -apple-system, sans-serif;-webkit-font-smoothing:antialiased">
+
+<div style="padding:58px 20px 0">
+<h1 style="margin:0;font-size:34px;line-height:40px;font-weight:700;letter-spacing:-1.1px">Open games</h1>
+<div style="font-size:15px;font-weight:500;color:#5B6E6A;margin-top:4px">Near you this week</div>
+<div style="display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(15,46,42,.06);margin-top:16px">
+<button onClick="{{toList}}" style="{{segList}}">List</button>
+<button onClick="{{toCal}}" style="{{segCal}}">Calendar</button>
+</div>
+<div style="display:grid;grid-template-columns:repeat(7, minmax(0, 1fr));gap:4px;margin-top:16px">
+<sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+<button onClick="{{d.pick}}" aria-pressed="{{d.onStr}}" aria-label="{{d.aria}}" style="border:0;background:none;padding:0;font:inherit;color:#0F2E2A;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px">
+<span style="font-size:12px;font-weight:500;color:#5B6E6A">{{d.l}}</span>
+<span style="{{d.st}}">{{d.n}}</span>
+<span style="display:flex;gap:3px;height:6px"><sc-for list="{{d.dots}}" as="x" hint-placeholder-count="1"><span style="{{x.st}}"></span></sc-for></span>
+</button>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 10px">
+<span style="font-size:18px;font-weight:600;letter-spacing:-0.2px">{{dayTitle}}</span>
+<span style="font-size:14px;font-weight:500;color:#5B6E6A">{{dayCount}}</span>
+</div>
+</div>
+
+<div style="position:absolute;top:322px;left:0;right:0;bottom:0;overflow-y:auto;scrollbar-width:none;padding:2px 20px 120px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<sc-for list="{{dayGames}}" as="m" hint-placeholder-count="4">
+<div style="border-radius:24px;overflow:hidden;background:#FFFFFF;box-shadow:0 0 0 1px rgba(15,46,42,.08),0 2px 4px rgba(15,46,42,.06),0 14px 34px rgba(15,46,42,.14)">
+<button onClick="{{m.toggle}}" aria-expanded="{{m.expStr}}" style="width:100%;display:flex;align-items:flex-start;gap:12px;padding:12px 14px 0 12px;border:0;background:transparent;font:inherit;color:#0F2E2A;text-align:left;cursor:pointer">
+<img src="{{m.img}}" alt="" style="flex:none;width:60px;height:60px;border-radius:16px;object-fit:cover">
+<span style="flex:1;min-width:0"><span style="display:block;font-size:17px;font-weight:600">{{m.title}}</span><span style="display:block;font-size:13px;font-weight:500;color:#5B6E6A;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{m.venue}}</span></span>
+<span style="flex:none;display:flex;flex-direction:column;align-items:center;gap:5px" aria-label="{{m.dateLong}}"><span style="width:50px;height:52px;border-radius:12px;background:#F2F5F1;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span style="font-size:10px;font-weight:600;letter-spacing:.5px;color:#0E7A10">{{m.dow}}</span><span style="font-size:23px;font-weight:600;color:#0F2E2A;margin-top:3px">{{m.dnum}}</span></span><span style="font-size:13px;font-weight:600;color:#0F2E2A">{{m.time}}</span></span>
+</button>
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 14px 16px">
+<div><div style="display:flex;align-items:center;gap:10px"><div style="display:flex;gap:4px;flex-wrap:wrap;max-width:160px"><sc-for list="{{m.dots}}" as="d" hint-placeholder-count="4"><span style="{{d.st}}"></span></sc-for></div><span style="font-size:13px;font-weight:500;color:#5B6E6A">{{m.count}}</span></div><div style="font-size:13px;font-weight:600;margin-top:6px">{{m.level}}</div></div>
+<sc-if value="{{m.canJoin}}" hint-placeholder-val="{{true}}"><button onClick="{{m.join}}" style="height:38px;padding:0 20px;border:0;border-radius:12px;background:#DCF7D8;color:#0F2E2A;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)">Join</button></sc-if>
+<sc-if value="{{m.isPending}}" hint-placeholder-val="{{false}}"><span style="height:34px;padding:0 14px;border-radius:12px;background:rgba(15,46,42,.07);color:#0F2E2A;font-size:14px;font-weight:600;display:inline-flex;align-items:center">Pending</span></sc-if>
+<sc-if value="{{m.isIn}}" hint-placeholder-val="{{false}}"><span style="height:34px;padding:0 14px;border-radius:12px;background:#0F2E2A;color:#FFFFFF;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#11D513" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>You're in</span></sc-if>
+<sc-if value="{{m.isMine}}" hint-placeholder-val="{{false}}"><span style="height:34px;padding:0 14px;border-radius:12px;background:#11D513;color:#0F2E2A;font-size:14px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap">Your game</span></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding-top:60px;text-align:center;font-size:15px;font-weight:500;color:#5B6E6A">No open games this day.</div></sc-if>
+</div>
+
+<nav style="position:absolute;left:18px;right:18px;bottom:22px;height:64px;display:flex;gap:2px;padding:5px;box-sizing:border-box;border-radius:32px;z-index:10;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 12px 34px rgba(15,46,42,.14)">
+<button style="flex:1;height:54px;border:0;border-radius:27px;font:inherit;background:transparent;color:#5F716D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span style="font-size:10px;font-weight:600">Home</span></button>
+<button style="flex:1;height:54px;border:0;border-radius:27px;font:inherit;background:transparent;color:#5F716D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 5v14M3.5 12h17" fill="none" stroke="currentColor" stroke-width="1.9"/></svg><span style="font-size:10px;font-weight:600">Courts</span></button>
+<button style="flex:1;height:54px;border:0;border-radius:27px;font:inherit;background:rgba(15,46,42,.07);color:#0F2E2A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2.8 20c.8-3.4 3.2-5.3 6.2-5.3s5.4 1.9 6.2 5.3M16.5 5.5a3 3 0 0 1 0 6M18 14.8c1.8.5 3 1.9 3.4 4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span style="font-size:10px;font-weight:600">Games</span></button>
+<button style="flex:1;height:54px;border:0;border-radius:27px;font:inherit;background:transparent;color:#5F716D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 21c1-4.3 4.1-6.8 8-6.8s7 2.5 8 6.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span style="font-size:10px;font-weight:600">Profile</span></button>
+</nav>
+<div style="{{toastSt}}">{{toast}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var DAYS = [
+  {s:'Tue',l:'T',n:1,en:'Today'},{s:'Wed',l:'W',n:2,en:'Tomorrow, Wednesday 2 December'},{s:'Thu',l:'T',n:3,en:'Thursday 3 December'},
+  {s:'Fri',l:'F',n:4,en:'Friday 4 December'},{s:'Sat',l:'S',n:5,en:'Saturday 5 December'},{s:'Sun',l:'S',n:6,en:'Sunday 6 December'},{s:'Mon',l:'M',n:7,en:'Monday 7 December'}
+];
+var GAMES = [
+  {sport:'tennis', filled:3, total:4, day:1, start:19, min:0, len:90, title:'Tennis doubles', venue:'Terenuri tenis Clujana', level:'Intermediate', spots:'3 of 4'},
+  {sport:'football', filled:9, total:12, day:2, start:20, min:30, len:90, title:'Football 6v6', venue:'Făget Sport Arena', level:'Intermediate', spots:'9 of 12'},
+  {sport:'padel', filled:2, total:4, day:3, start:18, min:0, len:90, title:'Padel doubles', venue:'Casa de Padel', level:'Beginner', spots:'2 of 4'},
+  {sport:'tennis', filled:1, total:2, day:4, start:10, min:0, len:90, title:'Tennis singles', venue:'Tenis Club „Ciprian Porumb”', level:'Advanced', spots:'1 of 2'},
+  {sport:'football', filled:3, total:12, day:4, start:19, min:0, len:90, title:'Football 6v6', venue:'Făget Sport Arena', level:'Intermediate', spots:'3 of 12', mine:true},
+  {sport:'football', filled:6, total:10, day:5, start:11, min:0, len:90, title:'Football 5v5', venue:'CMC, teren sintetic', level:'Beginner', spots:'6 of 10'}
+];
+var IMG = {tennis:'/_blob/06f7960c58ffe89435df41f7b59efaea', football:'/_blob/7830fe5c8d2523721867edba574b28de', padel:'/_blob/0b4eca657e8875e8b8b8cf72980c5603'};
+var DOW = ['TUE','WED','THU','FRI','SAT','SUN','MON'];
+var pad = function (n) { return String(n).padStart(2, '0'); };
+var hm = function (h, m) { return pad(h) + ':' + pad(m); };
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({day:4, view:'cal', toast:''}, this.state || {});
+    const set = (o) => this.setState(o);
+    const flash = (t) => { set({toast:t}); clearTimeout(this._t); this._t = setTimeout(() => this.setState({toast:''}), 1600); };
+    const seg = (on) => `flex:1;height:34px;border:0;border-radius:9px;font:inherit;font-size:14px;font-weight:${on ? 600 : 500};color:#0F2E2A;cursor:pointer;background:${on ? '#FFFFFF' : 'transparent'};box-shadow:${on ? '0 2px 8px rgba(15,46,42,.14),0 0 0 .5px rgba(15,46,42,.06)' : 'none'}`;
+    const todays = GAMES.filter(g => g.day === s.day);
+    return {
+      segList: seg(s.view === 'list'), segCal: seg(s.view === 'cal'),
+      toList: () => flash('This would switch back to the list'), toCal: () => set({view:'cal'}),
+      week: DAYS.map((d, k) => { const on = s.day === k; const n = GAMES.filter(g => g.day === k);
+        return {l:d.l, n:d.n, onStr: on ? 'true' : 'false', aria:`${d.s} ${d.n}, ${n.length} games`, pick:() => set({day:k}),
+          st:`width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;background:${on ? '#0F2E2A' : (k === 0 ? 'rgba(15,46,42,.06)' : 'transparent')};color:${on ? '#FFFFFF' : '#0F2E2A'}`,
+          dots: n.slice(0, 3).map(g => ({st:`display:block;width:5px;height:5px;border-radius:50%;background:${g.mine ? '#0F2E2A' : '#11D513'}`}))}; }),
+      dayTitle: DAYS[s.day].en, dayCount: todays.length ? `${todays.length} game${todays.length === 1 ? '' : 's'}` : '',
+      dayGames: todays.map(g => ({img:IMG[g.sport], title:g.title, venue:g.venue, level:g.level, time:hm(g.start, g.min), dow:DOW[g.day], dnum:String(DAYS[g.day].n), dateLong:`${DAYS[g.day].s} ${DAYS[g.day].n} December, ${hm(g.start, g.min)}`,
+        count:`${g.filled} of ${g.total}`, dots:Array.from({length:g.total}, (_, i) => ({st:`display:block;width:8px;height:8px;border-radius:50%;box-sizing:border-box;background:${i < g.filled ? '#11D513' : 'transparent'};border:1.5px solid ${i < g.filled ? '#11D513' : 'rgba(15,46,42,.25)'}`})),
+        canJoin:!g.mine, isPending:false, isIn:false, isMine:!!g.mine, expStr:'false',
+        toggle:() => flash(g.mine ? 'Opens your game' : 'Opens the game card'), join:() => flash('Opens the game card to join')})),
+      empty: todays.length === 0,
+      toast: s.toast,
+      toastSt: `position:absolute;top:54px;left:50%;transform:translateX(-50%);z-index:40;color:#FFFFFF;font-size:15px;font-weight:500;padding:12px 18px;border-radius:12px;white-space:nowrap;background:rgba(15,46,42,.88);box-shadow:0 10px 30px rgba(15,46,42,.28);transition:opacity .25s;pointer-events:none;opacity:${s.toast ? 1 : 0}`
+    };
+  }
+}
+</script>
+</body>
+</html>
