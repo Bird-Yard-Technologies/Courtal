@@ -1,0 +1,234 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-01T08:55:00Z"
+ },
+ "title": "Courtal — app prototype",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Welcome (play from here)",
+   "is_interactive": true
+  },
+  "SignUp.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Create account",
+   "is_interactive": true
+  },
+  "Home.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home",
+   "is_interactive": true
+  },
+  "FindMatch.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Find a match",
+   "is_interactive": true
+  },
+  "Results.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Matches found",
+   "is_interactive": true
+  },
+  "Organise.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Organise a game",
+   "is_interactive": true
+  },
+  "Share.dc.html": {
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Share invite",
+   "is_interactive": true
+  },
+  "Invite.dc.html": {
+   "x": 940,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Invite link page",
+   "is_interactive": true
+  },
+  "Courts.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Courts near you",
+   "is_interactive": true
+  },
+  "Venue.dc.html": {
+   "x": 470,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Venue",
+   "is_interactive": true
+  },
+  "Games.dc.html": {
+   "x": 940,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Open games",
+   "is_interactive": true
+  },
+  "Profile.dc.html": {
+   "x": 1410,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Profile",
+   "is_interactive": true
+  },
+  "Searching.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Searching",
+   "is_interactive": true
+  },
+  "FindPerDay.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Hours per day",
+   "is_interactive": true
+  },
+  "SportMenu.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Main sport menu",
+   "is_interactive": true
+  },
+  "GameDetail.dc.html": {
+   "x": 1880,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Game details and join",
+   "is_interactive": true
+  },
+  "Organiser.dc.html": {
+   "x": 2350,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Organiser tools",
+   "is_interactive": true
+  },
+  "GamesCalendar.dc.html": {
+   "x": 2820,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Option: open games as a calendar",
+   "is_interactive": true
+  },
+  "Chat.dc.html": {
+   "x": 1880,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Group chat",
+   "is_interactive": true
+  },
+  "Chats.dc.html": {
+   "x": 2350,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Chats inbox",
+   "is_interactive": true
+  },
+  "BugReport.dc.html": {
+   "x": 2820,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Bug report",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "SignUp.dc.html",
+  "Home.dc.html",
+  "FindMatch.dc.html",
+  "FindPerDay.dc.html",
+  "Searching.dc.html",
+  "Results.dc.html",
+  "Organise.dc.html",
+  "Share.dc.html",
+  "Invite.dc.html",
+  "Courts.dc.html",
+  "Venue.dc.html",
+  "Games.dc.html",
+  "Profile.dc.html",
+  "SportMenu.dc.html",
+  "GameDetail.dc.html",
+  "Organiser.dc.html",
+  "GamesCalendar.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Sign in and find a match",
+   "kind": "title1",
+   "maxW": 3680
+  },
+  "t2": {
+   "x": 0,
+   "y": 1000,
+   "text": "Organise a game and share it",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "t3": {
+   "x": 0,
+   "y": 2300,
+   "text": "Courts, games and you",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "tpl": {
+   "x": 1410,
+   "y": 1300,
+   "w": 420,
+   "fill": "green",
+   "size": "m",
+   "text": "Invite message template\n\nRO\n{Sport format}, {zi} la {ora}. Cine vine?\nLa {bază}, nivel {nivel}.\nLipsesc {n} {poziție}, … și {n} {poziție}.\nIntră aici: {link}\n\nExample\nFotbal 6v6, sâmbătă la 19:00. Cine vine?\nLa Făget Sport Arena, nivel mediu.\nLipsesc 1 portar, 3 fundași, 2 mijlocași și 3 atacanți.\nIntră aici: courtal.app/g/7KQ2\n\nEN\n{Sport format}, {day} at {time}. Who's in?\nAt {venue}, {level} level.\nNeed {n} {position}, … and {n} {position}.\nJoin here: {link}\n\nNo court yet: line 1 becomes “{Sport} this week. Who's in?”, line 2 lists your free days and times, and the link lets players pick a time."
+  }
+ },
+ "designSystems": []
+}

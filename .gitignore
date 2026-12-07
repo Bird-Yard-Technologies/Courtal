@@ -1,0 +1,56 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+
+# Java and Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+*.class
+*.log
+hs_err_pid*
+
+# Node and Next.js
+node_modules/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vercel/
+
+# Test output
+playwright-report/
+test-results/
+blob-report/
+
+# IDEs and editors
+.idea/
+*.iml
+*.iws
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local agent files
+.claude/settings.local.json
+.claude/worktrees/
+
+# Jira backlog script working files (the keys map is kept)
+docs/backlog/jira-links.json
+docs/backlog/rank-order.json
+docs/backlog/__pycache__/
