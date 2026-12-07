@@ -217,15 +217,27 @@
   "POSITIONS": {
     "player": {
       "en": "Players",
-      "g": 1
+      "g": 1,
+      "s": "player",
+      "pl": "players",
+      "ro": "jucător",
+      "rp": "jucători"
     },
     "right": {
       "en": "Right side",
-      "g": 1
+      "g": 1,
+      "s": "right side player",
+      "pl": "right side players",
+      "ro": "jucător pe dreapta",
+      "rp": "jucători pe dreapta"
     },
     "left": {
       "en": "Left side",
-      "g": 1
+      "g": 1,
+      "s": "left side player",
+      "pl": "left side players",
+      "ro": "jucător pe stânga",
+      "rp": "jucători pe stânga"
     },
     "gk": {
       "en": "Goalkeeper",
@@ -465,6 +477,50 @@
       "ph": "in the evening"
     }
   ],
+  "WEEKDAYS": [
+    {
+      "id": "mon",
+      "en": "Monday",
+      "short": "Mon",
+      "ro": "luni"
+    },
+    {
+      "id": "tue",
+      "en": "Tuesday",
+      "short": "Tue",
+      "ro": "marți"
+    },
+    {
+      "id": "wed",
+      "en": "Wednesday",
+      "short": "Wed",
+      "ro": "miercuri"
+    },
+    {
+      "id": "thu",
+      "en": "Thursday",
+      "short": "Thu",
+      "ro": "joi"
+    },
+    {
+      "id": "fri",
+      "en": "Friday",
+      "short": "Fri",
+      "ro": "vineri"
+    },
+    {
+      "id": "sat",
+      "en": "Saturday",
+      "short": "Sat",
+      "ro": "sâmbătă"
+    },
+    {
+      "id": "sun",
+      "en": "Sunday",
+      "short": "Sun",
+      "ro": "duminică"
+    }
+  ],
   "HOURS": [
     8,
     9,
@@ -532,7 +588,55 @@
     "padel": "🎾",
     "basketball": "🏀"
   },
-  "MESSAGE_TEMPLATES": {
+  "INVITE_TEMPLATES": {
+    "ro": {
+      "fixed": "{format}, {when} la {time}. Cine vine?\nLa {venue}, nivel {level}.\n{need}.\nIntră aici: {link}",
+      "later": "{format} săptămâna asta. Cine vine?\nPot {days} {windows}.\nNivel {level}. {need}.\nAlege ora aici: {link}",
+      "when": {
+        "today": "azi",
+        "tomorrow": "mâine",
+        "day": "{weekday}",
+        "weekly": "în fiecare {weekday}",
+        "biweekly": "o dată la două săptămâni, {weekday}"
+      },
+      "need": {
+        "positions": "Lipsesc {list}",
+        "one_spot": "Mai e un loc liber",
+        "spots": "Mai sunt {n} locuri libere",
+        "full": "Complet"
+      },
+      "position_item": {
+        "one": "{n} {singular}",
+        "many": "{n} {plural}"
+      },
+      "and": "și",
+      "or": "sau"
+    },
+    "en": {
+      "fixed": "{format}, {when} at {time}. Who's in?\nAt {venue}, {level} level.\n{need}.\nJoin here: {link}",
+      "later": "{format} this week. Who's in?\nI'm free {days} {windows}.\n{Level} level. {need}.\nPick a time: {link}",
+      "when": {
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "day": "{weekday}",
+        "weekly": "every {weekday}",
+        "biweekly": "every other {weekday}"
+      },
+      "need": {
+        "positions": "Need {list}",
+        "one_spot": "1 spot left",
+        "spots": "{n} spots left",
+        "full": "Full"
+      },
+      "position_item": {
+        "one": "{n} {singular}",
+        "many": "{n} {plural}"
+      },
+      "and": "and",
+      "or": "or"
+    }
+  },
+  "SAMPLE_MATCHES": {
     "tennis": [
       [
         "Tennis doubles",
@@ -580,36 +684,70 @@
   },
   "BADGES": [
     {
+      "id": "first_game",
       "title": "First game",
-      "when": "14 Nov",
+      "target": 1,
       "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9.5c5.4 1.4 11.4 1.4 16.8 0M3.6 14.5c5.4-1.4 11.4-1.4 16.8 0"
     },
     {
+      "id": "first_organised",
       "title": "First game organised",
-      "when": "14 Nov",
+      "target": 1,
       "icon": "M5.5 21V4M5.5 4.5h11l-2.2 4 2.2 4h-11"
     },
     {
+      "id": "full_squad",
       "title": "Full squad",
-      "when": "26 Nov",
+      "target": 1,
       "icon": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"
     },
     {
+      "id": "three_sports",
       "title": "Three sports",
-      "when": "26 Nov",
+      "target": 3,
       "icon": "M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"
     },
     {
+      "id": "new_people_5",
       "title": "5 games with new people",
-      "have": 4,
-      "of": 5,
+      "target": 5,
       "icon": "M9 5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM2.8 20c.8-3.4 3.2-5.3 6.2-5.3s5.4 1.9 6.2 5.3M18 8v6M15 11h6"
     },
     {
+      "id": "weeks_in_row_4",
       "title": "4 weeks in a row",
-      "have": 3,
-      "of": 4,
+      "target": 4,
       "icon": "M12 3c1 3 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.2 1-3.5 2.2-4.5 0 2 .9 3.2 2.1 3.2 0-3-1-5.2.2-8.2z"
+    }
+  ],
+  "SAMPLE_BADGE_PROGRESS": [
+    {
+      "badge": "first_game",
+      "progress": 1,
+      "earnedOn": "2026-11-14"
+    },
+    {
+      "badge": "first_organised",
+      "progress": 1,
+      "earnedOn": "2026-11-14"
+    },
+    {
+      "badge": "full_squad",
+      "progress": 1,
+      "earnedOn": "2026-11-26"
+    },
+    {
+      "badge": "three_sports",
+      "progress": 3,
+      "earnedOn": "2026-11-26"
+    },
+    {
+      "badge": "new_people_5",
+      "progress": 4
+    },
+    {
+      "badge": "weeks_in_row_4",
+      "progress": 3
     }
   ],
   "SAMPLE_OPEN_GAMES": [
@@ -620,24 +758,24 @@
       "day": 1,
       "time": "19:00",
       "venue": "Terenuri tenis Clujana",
-      "level": "Intermediate",
+      "level": "int",
       "org": "Mara",
       "players": [
         [
           "Mara",
-          "Intermediate",
+          "int",
           0,
           31
         ],
         [
           "Dan",
-          "Intermediate",
+          "int",
           0,
           12
         ],
         [
           "Ana",
-          "Advanced",
+          "adv",
           0,
           48
         ]
@@ -650,60 +788,60 @@
       "day": 2,
       "time": "20:30",
       "venue": "Făget Sport Arena",
-      "level": "Intermediate",
+      "level": "int",
       "org": "Vlad",
       "players": [
         [
           "Vlad",
-          "Intermediate",
+          "int",
           2,
           27
         ],
         [
           "Bogdan",
-          "Intermediate",
+          "int",
           0,
           15
         ],
         [
           "Cristi",
-          "Advanced",
+          "adv",
           1,
           40
         ],
         [
           "Paul",
-          "Intermediate",
+          "int",
           1,
           9
         ],
         [
           "Tudor",
-          "Beginner",
+          "beg",
           1,
           4
         ],
         [
           "Rareș",
-          "Intermediate",
+          "int",
           2,
           18
         ],
         [
           "Mihai",
-          "Intermediate",
+          "int",
           3,
           22
         ],
         [
           "Sergiu",
-          "Advanced",
+          "adv",
           3,
           35
         ],
         [
           "Ionuț",
-          "Intermediate",
+          "int",
           3,
           11
         ]
@@ -716,18 +854,18 @@
       "day": 3,
       "time": "18:00",
       "venue": "Casa de Padel",
-      "level": "Beginner",
+      "level": "beg",
       "org": "Ioana",
       "players": [
         [
           "Ioana",
-          "Beginner",
+          "beg",
           0,
           6
         ],
         [
           "Luca",
-          "Beginner",
+          "beg",
           1,
           3
         ]
@@ -740,12 +878,12 @@
       "day": 4,
       "time": "10:00",
       "venue": "Tenis Club „Ciprian Porumb”",
-      "level": "Advanced",
+      "level": "adv",
       "org": "Radu",
       "players": [
         [
           "Radu",
-          "Advanced",
+          "adv",
           0,
           52
         ]
@@ -758,42 +896,42 @@
       "day": 5,
       "time": "11:00",
       "venue": "CMC, teren sintetic",
-      "level": "Beginner",
+      "level": "beg",
       "org": "Alex",
       "players": [
         [
           "Alex",
-          "Beginner",
+          "beg",
           2,
           8
         ],
         [
           "Dani",
-          "Beginner",
+          "beg",
           0,
           5
         ],
         [
           "Emil",
-          "Beginner",
+          "beg",
           1,
           2
         ],
         [
           "Flavia",
-          "Intermediate",
+          "int",
           1,
           14
         ],
         [
           "Gabi",
-          "Beginner",
+          "beg",
           2,
           1
         ],
         [
           "Horia",
-          "Beginner",
+          "beg",
           1,
           7
         ]
@@ -900,7 +1038,7 @@
       "full": "Full, 4 of 4 players"
     }
   ],
-  "BOOKING_APPS": [
+  "SHARE_APPS": [
     {
       "label": "WhatsApp",
       "icon": "M4 20l1.3-3.8A8 8 0 1 1 8 19z"
@@ -923,9 +1061,7 @@
       "id": "tonight",
       "en": "Tonight",
       "sub": "Today, 19-23",
-      "days": [
-        0
-      ],
+      "days": "today",
       "wins": [
         "evening"
       ]
@@ -934,9 +1070,7 @@
       "id": "tomorrow",
       "en": "Tomorrow",
       "sub": "Any time",
-      "days": [
-        1
-      ],
+      "days": "tomorrow",
       "wins": [
         "anytime"
       ]
@@ -945,10 +1079,7 @@
       "id": "weekend",
       "en": "This weekend",
       "sub": "Sat and Sun, any time",
-      "days": [
-        4,
-        5
-      ],
+      "days": "next_weekend",
       "wins": [
         "anytime"
       ]
@@ -957,15 +1088,7 @@
       "id": "week",
       "en": "Anytime this week",
       "sub": "No restrictions",
-      "days": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
+      "days": "next_7_days",
       "wins": [
         "anytime"
       ]

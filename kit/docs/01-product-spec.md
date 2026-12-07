@@ -121,7 +121,7 @@ For a repeating game, the day becomes "în fiecare miercuri" / "every Wednesday"
 
 Example: "Fotbal 6v6, sâmbătă la 19:00. Cine vine? La Făget Sport Arena, nivel mediu. Lipsesc 1 portar, 3 fundași, 2 mijlocași și 3 atacanți. Intră aici: courtal.app/g/7KQ2"
 
-Position names in both languages are in `seed.json` under `POSITIONS`.
+Position names in both languages are in `seed.json` under `POSITIONS`, and the templates above, with the repeating and "Find one later" variants, are under `INVITE_TEMPLATES`.
 
 ### 4.8 Invite page (`#invite`)
 This is what someone sees when they open the link. They may not have the app, so it must work as a **web page**, with a prompt to get the app.

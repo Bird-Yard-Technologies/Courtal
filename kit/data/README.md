@@ -1,0 +1,78 @@
+# seed.json
+
+Fixed data taken from the prototype. Load it as seed data; never retype it. Keys marked "sample" are example content for demos and tests, never reference data for production.
+
+## Reference data
+
+| Key | What it holds |
+|---|---|
+| `SPORTS` | Each sport with its formats (`fm`). A format has `id`, `en` (short label), `t` (English title), `r` (Romanian title) and `p`, a list of `[positionId, count]`. The counts add up to the format's total players (Football 6v6 is 12) |
+| `DEFAULT_FORMAT` | The format preselected for each sport |
+| `POSITIONS` | Names per position: `en` (label), `s` and `pl` (English singular and plural), `ro` and `rp` (Romanian singular and plural). `g: 1` marks a generic spot (Players, Right side, Left side): invite messages then count free spots instead of naming positions |
+| `VENUES` | The venues from the interviews: `id`, `name`, `short`, `sports`, `book` (`online`, `phone` or `mixed`), `how` (the booking line shown in the venue sheet), and `addr` when known. Addresses, coordinates, URLs and phones are still to be collected (COURTAL-85) |
+| `LEVELS` | `beg`, `int`, `adv` with English and Romanian names |
+| `CITIES` | City picker entries. Which are live at launch is decision D5 |
+| `TIME_WINDOWS` | Anytime, morning, midday, afternoon, evening: `h` (hours label), `t` (a default start time used by the prototype), `ro` (Romanian word used in invites) and `ph` (English phrase used in invites) |
+| `WEEKDAYS` | Monday to Sunday: `id`, `en`, `short` and `ro`. Used for day labels and invite messages |
+| `HOURS`, `WINDOW_HOURS` | The hours in the Find a match hour grid (08 to 22, each meaning that hour to the next), and which hours each time window covers |
+| `SPORT_EMOJI` | The emoji shown next to each sport in the main sport menu |
+| `INVITE_TEMPLATES` | The invite message in Romanian (`ro`) and English (`en`). See below |
+| `BADGES` | Badge definitions: `id`, `title`, `target` (how many times the thing must happen) and `icon` (an SVG path in a 24 x 24 box) |
+| `SHARE_APPS` | The apps in the prototype's custom share sheet: label and SVG icon path. On real devices the system share sheet is used instead |
+| `SEARCH_PRESETS` | Quick picks for Find a match. **Not shown in the prototype; do not build them unless a story asks.** `days` is a rule, never fixed dates: `today`, `tomorrow`, `next_weekend` (the coming Saturday and Sunday; if today is Saturday or Sunday, today and the rest of that weekend) or `next_7_days`. `wins` lists time window ids |
+
+## Sample data
+
+| Key | What it holds |
+|---|---|
+| `SAMPLE_OPEN_GAMES` | Open games for demos. `day` is days from today (0 is today). `level` is a level id. `players` rows are `[firstName, levelId, positionIndex, gamesPlayed]`, where `positionIndex` points into the format's `p` list |
+| `SAMPLE_MATCHES` | Results the prototype shows for a Find a match request, per sport: `[title, venue, filledSpots, totalSpots]`. Called `MESSAGE_TEMPLATES` before COURTAL-32 |
+| `SAMPLE_BADGE_PROGRESS` | One user's progress per badge: `badge` (id), `progress`, and `earnedOn` (date) when earned |
+| `SAMPLE_FEED` | Home feed items. The news and event items have not been checked and must not ship as real content (decision D10) |
+| `SAMPLE_HISTORY` | Past games for the profile history |
+
+## Invite templates
+
+Each language has:
+
+- `fixed`: the message for a game with a set day and time.
+- `later`: the message for a "Find one later" game, where players pick a time.
+- `when`: how the day is written.
+  - `today` and `tomorrow` are used for those two days.
+  - `day` for any other single day.
+  - `weekly` and `biweekly` for repeating games.
+  - `{weekday}` is the weekday name from `WEEKDAYS` in that language.
+- `need`: the line about free spots.
+  - `positions` when the format has named positions.
+  - `one_spot` or `spots` when the spots are generic (`g: 1`).
+  - `full` when nothing is free.
+- `position_item`: how one position is written in the `{list}`.
+  - `one` uses the singular name, `many` the plural.
+  - The list joins items with commas and the `and` word before the last ("1 portar, 3 fundași și 3 atacanți").
+- `and` and `or`: the joining words.
+  - `and` joins positions and days.
+  - `or` joins time windows ("in the afternoon or in the evening").
+
+Placeholders:
+
+| Placeholder | Value |
+|---|---|
+| `{format}` | The format's Romanian title (`r`) or English title (`t`) |
+| `{when}` | Built from `when` above |
+| `{time}` | Start time, `19:00` |
+| `{venue}` | The venue's full name, or the name the organiser typed |
+| `{level}` | Romanian: the level's `ro` name (`mediu`). English: the level's `en` name in lower case (`intermediate`) |
+| `{Level}` | English `later` only: the level's `en` name as written (`Intermediate`) |
+| `{need}` | Built from `need` above |
+| `{days}` | `later` only: the picked weekdays, in that language, joined with `and` |
+| `{windows}` | `later` only: the picked time windows (`ro` word or `ph` phrase), joined with `or` |
+| `{link}` | The invite link, `courtal.app/g/{code}` |
+
+Example (spec section 4.7): Football 6v6 on Saturday at 19:00 at Făget Sport Arena, intermediate, with 1 goalkeeper, 1 defender and 1 forward already in:
+
+```
+Fotbal 6v6, sâmbătă la 19:00. Cine vine?
+La Făget Sport Arena, nivel mediu.
+Lipsesc 1 portar, 3 fundași, 2 mijlocași și 3 atacanți.
+Intră aici: courtal.app/g/7KQ2
+```

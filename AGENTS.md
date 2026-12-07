@@ -42,7 +42,7 @@ Two agents work in this repository at the same time. Read this whole file before
 4. **`kit/docs/02-design-system.md`** for visual rules.
    - It overrides the brand book (`kit/assets/brand/Courtal_Brand_Book_v1.pdf`) on button shape, punctuation and booking screens (see section 6).
 5. **`kit/docs/03-data-model.md`** for entities. It is a starting point; adapt it to the backend.
-6. **`kit/data/seed.json`** for sports, formats, positions, venues, levels, cities and badges. Load it, never retype it.
+6. **`kit/data/seed.json`** for sports, formats, positions, venues, levels, cities, weekdays, invite templates and badges. Load it, never retype it. `kit/data/README.md` explains every key.
 7. **`docs/implementation-plan.md`** for architecture, milestones and how the work is split.
 
 Your Jira story's description says what to build and when it is done. If the story and the kit disagree, ask in the story instead of guessing.
@@ -96,16 +96,17 @@ Your Jira story's description says what to build and when it is done. If the sto
 
 ## 6. Known problems in the kit
 
-The kit analysis found these. They are fixed in COURTAL-32 (seed data) and COURTAL-33 (design docs). Until those are merged:
+The kit analysis found these.
+- **Seed data:** fixed in COURTAL-32. The keys were renamed, invite templates were added and presets became relative; see `kit/data/README.md`.
+- **Design docs:** fixed in COURTAL-33. Until it is merged, the points below still apply.
 
-- **Misnamed keys in `seed.json`.**
-  - `MESSAGE_TEMPLATES` holds sample match results, not invite messages.
-  - `BOOKING_APPS` holds the share-sheet apps.
-  - The real invite templates are in section 4.7 of the spec and in `renderVals()` in `kit/prototype/design-source/Main.dc.html`.
-- **Fixed dates.**
-  - The prototype's week is fixed to 1 to 7 December 2026.
-  - `SEARCH_PRESETS` days are offsets that only work when today is a Tuesday.
-  - Always compute dates from today in the `Europe/Bucharest` time zone.
+- **Fixed dates in the prototype.** The prototype's week is fixed to 1 to 7 December 2026. Always compute dates from today in the `Europe/Bucharest` time zone.
+- **The prototype's own names differ from the seed.** In `Main.dc.html`:
+  - `TPL` is `SAMPLE_MATCHES`;
+  - `APPS` is `SHARE_APPS`;
+  - `PRESETS` is `SEARCH_PRESETS`.
+
+  Use the seed's names.
 - **Logic that is never shown.** `renderVals()` computes things the screens never display. Do not build them unless a story asks:
   - search presets;
   - "Play again" recents;

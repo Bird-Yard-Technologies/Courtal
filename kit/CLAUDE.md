@@ -9,7 +9,7 @@ You are building Courtal, a mobile app for finding players, organising games and
 3. `docs/01-product-spec.md` for screens, flows and rules.
 4. `docs/02-design-system.md` and `assets/brand/Courtal_Brand_Book_v1.pdf` for visual rules.
 5. `docs/03-data-model.md` for entities. Treat it as a starting point and adapt it to the chosen backend.
-6. `data/seed.json` for sports, formats, positions, venues and copy templates. Load it as seed data. Do not retype it.
+6. `data/seed.json` for sports, formats, positions, venues, weekdays and invite templates (keys explained in `data/README.md`). Load it as seed data. Do not retype it.
 
 ## Rules
 
@@ -19,7 +19,7 @@ You are building Courtal, a mobile app for finding players, organising games and
   - New text is short and in sentence case, and talks to the user as "you".
   - Never use the middle dot "·", an em dash or an en dash in user-facing text.
   - No filler, no exclamation marks, nothing that sounds generated.
-  - Invite messages exist in Romanian and English (see `MESSAGE_TEMPLATES` and the template in `docs/01-product-spec.md`).
+  - Invite messages exist in Romanian and English (see `INVITE_TEMPLATES` in `data/seed.json` and the template in `docs/01-product-spec.md`).
 - **Look and feel:**
   - Follow Apple defaults: sheets with a grabber, swipe down to close, and no back or close buttons inside sheets.
   - Light mode everywhere.
