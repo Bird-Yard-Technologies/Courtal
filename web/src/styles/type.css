@@ -1,0 +1,89 @@
+/*
+ * The type scale, from the design system's table and the prototype. Sizes are in rem so they follow the
+ * browser's text size; tracking is in em so it scales with them. Pixel values are at the default 16 px.
+ */
+
+/* "Find your game.": 36 / 42 / 700 / -1.2 px */
+.text-hero {
+  font-size: 2.25rem;
+  line-height: 1.1667;
+  font-weight: 700;
+  letter-spacing: -0.0333em;
+}
+
+/* Tab screen titles ("Open games", "Courts"): 34 / 40 / 700 / -1.1 px, as in the prototype */
+.text-screen-title {
+  font-size: 2.125rem;
+  line-height: 1.1765;
+  font-weight: 700;
+  letter-spacing: -0.0324em;
+}
+
+/* Sheet titles ("Organise a game"): 28 / 700 / -0.8 px */
+.text-sheet-title {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.0286em;
+}
+
+/* Card title on an image: 24 / 28 / 700 / -0.5 px */
+.text-card-title {
+  font-size: 1.5rem;
+  line-height: 1.1667;
+  font-weight: 700;
+  letter-spacing: -0.0208em;
+}
+
+/* Section title ("Your requests"): 20 / 600 / -0.3 px */
+.text-section-title {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Field label ("Sport", "Level"): 15 / 600 */
+.text-label {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+/* Body: 16 / 500 */
+.text-body {
+  font-size: 1rem;
+  line-height: 1.375;
+  font-weight: 500;
+}
+
+/* Buttons: 17 / 600 */
+.text-button {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+/* Secondary: 14 / 500, ink-2 (13 to 14 in the prototype) */
+.text-secondary {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* Caption: 12 / 500 */
+.text-caption {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+/* Micro label (weekday on date tiles): 10 / 600, uppercase, +0.5 px */
+.text-micro {
+  font-size: 0.625rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
