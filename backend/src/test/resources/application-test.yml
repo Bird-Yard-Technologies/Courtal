@@ -8,6 +8,12 @@ spring:
     port: 1
 
 courtal:
+  auth:
+    jwt-secret: dGVzdC1vbmx5LWNvdXJ0YWwtand0LWtleS1hdC1sZWFzdC0zMi1ieXRlcw==
+    cookie-secure: false
+    # High enough that ordinary tests never hit them; RateLimitTest checks the limits themselves.
+    sign-in-limit: 1000
+    sign-up-limit: 1000
   mail:
     from: Courtal <test@courtal.local>
   storage:

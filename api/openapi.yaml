@@ -237,6 +237,8 @@ paths:
         Revokes the refresh token and clears the website's cookies. Apps send their `refreshToken` in the body.
         Signing out twice is fine.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
       requestBody:
         required: false
         content:
@@ -428,7 +430,8 @@ components:
         - `cookie` (default, the website): as httpOnly cookies, `courtal_session` (access) and `courtal_refresh`.
           The response body has no tokens.
         - `body` (the mobile apps): in the response body, as `accessToken` and `refreshToken`, for the
-          `Authorization: Bearer` header.
+          `Authorization: Bearer` header. Apps send `body` on every `/api/v1/auth` call; such calls need no CSRF token,
+          because they carry no cookies.
       schema:
         type: string
         enum: [cookie, body]
@@ -532,7 +535,7 @@ components:
       type: object
       description: |
         A signed-in session. With `Courtal-Session: body`, it carries the tokens; with the default `cookie`, the tokens
-        are in httpOnly cookies and `accessToken` and `refreshToken` are left out.
+        are in httpOnly cookies and `accessToken`, `refreshToken` and `refreshTokenExpiresAt` are `null`.
       required: [user, newUser, accessTokenExpiresAt]
       properties:
         user:
@@ -541,16 +544,16 @@ components:
           type: boolean
           description: True when this request created the account. The website then lands the person on Home.
         accessToken:
-          type: string
+          type: [string, "null"]
           description: "Body delivery only. Send it as `Authorization: Bearer ...`. Valid for about 15 minutes."
         accessTokenExpiresAt:
           type: string
           format: date-time
         refreshToken:
-          type: string
+          type: [string, "null"]
           description: Body delivery only. Exchange it at `/api/v1/auth/refresh`. Works once.
         refreshTokenExpiresAt:
-          type: string
+          type: [string, "null"]
           format: date-time
 
     SignUpRequest:

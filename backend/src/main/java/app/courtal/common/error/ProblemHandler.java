@@ -45,6 +45,39 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
         return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
     }
 
+    /** Errors the API reports on purpose, with their own type. */
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ProblemDetail> handleApiException(ApiException ex) {
+        ProblemDetail problem = ProblemDetail.forStatus(ex.status());
+        problem.setType(ex.type());
+        problem.setTitle(ex.title());
+        problem.setDetail(ex.getMessage());
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.status());
+        if (ex.retryAfterSeconds() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+        }
+        return response.body(problem);
+    }
+
+    /** A validation problem for one field, raised by code rather than by annotations. */
+    public static ApiException fieldProblem(String field, String message) {
+        return new FieldValidationException(field, message);
+    }
+
+    @ExceptionHandler(FieldValidationException.class)
+    public ProblemDetail handleFieldValidation(FieldValidationException ex) {
+        return validationProblem(List.of(new FieldError(ex.field, ex.getMessage())));
+    }
+
+    static final class FieldValidationException extends ApiException {
+        private final String field;
+
+        FieldValidationException(String field, String message) {
+            super(HttpStatus.BAD_REQUEST, "validation", "Some fields are not valid", message);
+            this.field = field;
+        }
+    }
+
     /** Anything not handled elsewhere: log it, and never leak internals to the client. */
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) {
