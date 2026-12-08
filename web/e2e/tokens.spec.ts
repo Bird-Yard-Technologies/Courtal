@@ -1,4 +1,4 @@
-import { ALL_TOKENS, TEXT_STYLES } from "../src/app/gallery/tokens/tokens";
+import { ALL_TOKENS, TEXT_STYLES } from "../src/app/[lang]/gallery/tokens/tokens";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 

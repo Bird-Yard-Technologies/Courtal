@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "title": "Courtal"
+  },
+  "tabs": {
+    "label": "Principal",
+    "home": "Acasă",
+    "courts": "Terenuri",
+    "games": "Meciuri",
+    "profile": "Profil"
+  },
+  "sheet": {
+    "close": "Închide"
+  },
+  "home": {
+    "title": "Găsește-ți meciul."
+  },
+  "courts": {
+    "title": "Terenuri"
+  },
+  "games": {
+    "title": "Meciuri deschise"
+  },
+  "profile": {
+    "title": "Profil"
+  },
+  "comingSoon": {
+    "body": "Ecranul acesta e în lucru.",
+    "openSheet": "Deschide un panou de probă",
+    "sheetTitle": "Panou de probă",
+    "sheetBody": "Panourile ca acesta se deschid peste ecranul pe care ești. Reîncarcă pagina și rămâne deschis."
+  },
+  "welcome": {
+    "tagline": "Găsește-ți meciul."
+  },
+  "notFound": {
+    "title": "Pagina nu există",
+    "body": "Linkul poate fi vechi sau greșit.",
+    "home": "Mergi la Acasă"
+  }
+}

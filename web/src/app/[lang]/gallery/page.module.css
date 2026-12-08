@@ -1,0 +1,53 @@
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 3rem;
+}
+
+.page h1,
+.page > p {
+  margin: 0;
+}
+
+.page > p {
+  margin-top: 0.5rem;
+}
+
+.status {
+  margin-top: 1rem;
+}
+
+.status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.entry:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+.components {
+  color: var(--color-ink-2);
+}

@@ -13,6 +13,15 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   fullWidth?: boolean;
 };
 
+/** The button's classes, for a link that looks like a button. */
+export function buttonClassName({
+  variant = "primary",
+  size = "large",
+  fullWidth = false,
+}: Pick<ButtonProps, "variant" | "size" | "fullWidth"> = {}): string {
+  return cx(styles.button, styles[variant], styles[size], fullWidth && styles.fullWidth);
+}
+
 /** The main buttons. Disabled buttons fade to 40% and lose their shadow. */
 export function Button({
   variant = "primary",
@@ -23,10 +32,6 @@ export function Button({
   ...rest
 }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={cx(styles.button, styles[variant], styles[size], fullWidth && styles.fullWidth, className)}
-      {...rest}
-    />
+    <button type={type} className={cx(buttonClassName({ variant, size, fullWidth }), className)} {...rest} />
   );
 }

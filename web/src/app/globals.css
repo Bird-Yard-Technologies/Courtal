@@ -26,18 +26,3 @@ textarea {
   font: inherit;
   color: inherit;
 }
-
-.placeholder {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 3.5rem 1.25rem 2rem;
-}
-
-.placeholder h1 {
-  margin: 0;
-}
-
-.placeholder-status p {
-  margin: 0.5rem 0 0;
-  overflow-wrap: anywhere;
-}

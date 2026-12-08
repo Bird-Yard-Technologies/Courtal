@@ -1,20 +1,11 @@
 import styles from "./chrome.module.css";
+import { CourtalSymbol } from "./CourtalSymbol";
 
 /** The Courtal symbol on Abyss, as in the city pill on Home. */
 function Symbol() {
   return (
     <span className={styles.citySymbol} aria-hidden="true">
-      <svg width="19" height="19" viewBox="0 0 100 100">
-        <path
-          d="M76 16H42C27 16 17 26 17 41v18c0 15 10 25 25 25h34"
-          fill="none"
-          stroke="var(--color-green)"
-          strokeWidth="14"
-          strokeLinecap="round"
-        />
-        <circle cx="58" cy="50" r="18" fill="var(--color-white)" />
-        <circle cx="58" cy="50" r="11" fill="var(--color-green)" />
-      </svg>
+      <CourtalSymbol size={19} />
     </span>
   );
 }

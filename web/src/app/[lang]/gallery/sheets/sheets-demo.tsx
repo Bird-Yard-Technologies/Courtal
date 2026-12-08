@@ -7,7 +7,7 @@ import { closeSheet, openSheet, Sheet } from "@/components/sheet";
 
 import styles from "./page.module.css";
 
-// The test page is in English; the website's languages arrive with COURTAL-46.
+// The gallery is in English: it is a tool for the team, not a screen.
 const CLOSE = "Close";
 
 export function SheetsDemo() {

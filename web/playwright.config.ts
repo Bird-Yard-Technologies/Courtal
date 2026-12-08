@@ -99,7 +99,8 @@ export default defineConfig<Options>({
     {
       command: `npm run build && npm run start -- --port ${PORT}`,
       url: BASE_URL,
-      env: { COURTAL_API_URL: API_URL },
+      // The gallery is part of the tests, so the build serves it (see src/app/[lang]/gallery/layout.tsx).
+      env: { COURTAL_API_URL: API_URL, COURTAL_GALLERY: "on" },
       reuseExistingServer: !CI,
       timeout: 240_000,
     },

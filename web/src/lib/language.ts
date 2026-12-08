@@ -1,5 +1,14 @@
 /** The languages every screen is written in (decision D4). */
-export type Language = "ro" | "en";
+export const LANGUAGES = ["ro", "en"] as const;
+
+export type Language = (typeof LANGUAGES)[number];
+
+/** The language for anyone whose browser is not set to Romanian. */
+export const DEFAULT_LANGUAGE: Language = "en";
+
+export function isLanguage(value: unknown): value is Language {
+  return typeof value === "string" && (LANGUAGES as readonly string[]).includes(value);
+}
 
 /**
  * Picks the website language from the browser's `Accept-Language` header (decision D4): Romanian when the
@@ -17,5 +26,5 @@ export function pickLanguage(acceptLanguage: string | null | undefined): Languag
     .filter((entry) => entry.tag && entry.tag !== "*" && entry.weight > 0)
     .sort((a, b) => b.weight - a.weight || a.index - b.index)[0];
 
-  return first?.tag.split("-")[0] === "ro" ? "ro" : "en";
+  return first?.tag.split("-")[0] === "ro" ? "ro" : DEFAULT_LANGUAGE;
 }

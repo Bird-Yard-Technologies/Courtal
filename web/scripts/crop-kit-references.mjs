@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const SCREENSHOTS = new URL("../../kit/screenshots/", import.meta.url);
-const CONTROLS = new URL("../src/app/gallery/controls/kit/", import.meta.url);
-const CHROME = new URL("../src/app/gallery/chrome/kit/", import.meta.url);
-const CARDS = new URL("../src/app/gallery/cards/kit/", import.meta.url);
+const CONTROLS = new URL("../src/app/[lang]/gallery/controls/kit/", import.meta.url);
+const CHROME = new URL("../src/app/[lang]/gallery/chrome/kit/", import.meta.url);
+const CARDS = new URL("../src/app/[lang]/gallery/cards/kit/", import.meta.url);
 
 const CONTROL_REGIONS = {
   "chips-light": ["05-find.png", 40, 340, 740, 105],

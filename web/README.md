@@ -19,6 +19,7 @@ The browser never calls the backend directly. It calls `/api/...` on the website
 | Variable | Default | What it is |
 |---|---|---|
 | `COURTAL_API_URL` | `http://localhost:8080` | The backend, or the mock server at `http://localhost:4010`. Read when the website is built and when it starts. Put it in `web/.env.local` to change it locally |
+| `COURTAL_GALLERY` | not set | `on` serves the component gallery in a production build, as the Playwright tests do. `npm run dev` always serves it |
 
 ## Commands
 
@@ -48,6 +49,27 @@ const { data, error } = await api.GET("/api/v1/version");
 
 When the contract changes, run `npm run api:generate` and commit the result.
 
+## App shell, languages and the gallery
+
+- **Pages:** `src/app/[lang]/`.
+  - **The four tabs** (`(app)/`): Home at `/`, `/courts`, `/games` and `/profile`, inside `AppShell` (`src/components/shell`). Until their screens are built, each shows its title and a sample sheet.
+  - **Public pages** (`(public)/`): Welcome at `/welcome`, for now only its frame with the dark map. Sign-up and the invite page `/g/{code}` join it later. E2-S9 sends signed-out visitors from the tabs to Welcome in `src/proxy.ts`.
+  - **Anything else** shows a not-found page in the visitor's language.
+- **Layout:**
+  - **Phones:** the page fills the width, at most 640 px, with the floating tab bar.
+  - **1024 px and wider (decision D1, the COURTAL-39 mock-ups):** a 640 px column in the middle with the side rail on the left. When a side panel opens, the column moves left to stay clear of it.
+- **Languages (decision D4):**
+  - **Same addresses in both languages:** `src/proxy.ts` rewrites `/games` to `/ro/games` or `/en/games` from the `Accept-Language` header: Romanian when the browser's first language is Romanian, otherwise English. Both are built ahead.
+  - **Texts:** every text is in `src/i18n/en.json` and `src/i18n/ro.json`. The English file has the prototype's wording.
+    - Server Components read them with `getMessages()` from `@/i18n/server`.
+    - Client Components read them with `useMessages()` from `@/i18n/client`.
+    - `format()` fills `{name}` placeholders.
+  - **Checks:** `src/i18n/messages.test.ts` fails when a key is missing in one language or a text breaks the copy rules.
+  - **Caching:** Next marks these pages as cacheable but drops `Vary: Accept-Language`. A shared cache or CDN in front of the website must therefore keep the two languages apart, or not cache pages.
+- **Gallery:** http://localhost:3000/gallery lists every gallery page and the components on each, and shows whether the API answered.
+  - **Where it is served:** in development only, or in a build made with `COURTAL_GALLERY=on`. It is in English and never indexed.
+  - **Completeness:** `catalogue.test.ts` fails when a component in `src/components` is missing from `catalogue.ts`.
+
 ## Design tokens and type
 
 - **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.
@@ -55,7 +77,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Sun yellow:** it is for marketing only, so it is not a token.
 - **Glass:** `.glass` (tab bar, header pills, menus) and `.glass-sheet` (sheets) apply the two glass materials.
 - **Type:** `src/styles/type.css` has the text styles, from `.text-hero` to `.text-micro`. Sizes are in rem, so they follow the browser's text size.
-- **Font:** Outfit, weights 400 to 700, through `next/font` in `src/app/layout.tsx`. It is downloaded when the site is built and served by the website, so browsers never contact Google; the build itself needs internet access.
+- **Font:** Outfit, weights 400 to 700, through `next/font` in `src/app/[lang]/layout.tsx`. It is downloaded when the site is built and served by the website, so browsers never contact Google; the build itself needs internet access.
 - **Reduce Motion:** with it on, the motion durations drop to 0.01ms and every animation and transition is cut to nothing.
 - **Test page:** http://localhost:3000/gallery/tokens shows every token and text style. `src/styles/tokens.test.ts` checks the tokens against the design system document.
 

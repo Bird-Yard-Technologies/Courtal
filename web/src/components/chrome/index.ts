@@ -1,3 +1,4 @@
+export { CourtalSymbol } from "./CourtalSymbol";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { BugReportPill, CornerSlot, type BugReportPillProps } from "./CornerSlot";
 export {

@@ -1,4 +1,4 @@
-export { Button, type ButtonProps, type ButtonVariant } from "./Button";
+export { Button, buttonClassName, type ButtonProps, type ButtonVariant } from "./Button";
 export { CheckboxRow, RowGroup, type CheckboxRowProps } from "./CheckboxRow";
 export { Chip, type ChipProps } from "./Chip";
 export { DayButton, type DayButtonProps } from "./DayButton";

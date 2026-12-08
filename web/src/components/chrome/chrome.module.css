@@ -162,8 +162,8 @@
 
 /*
  * Floating: 18 px from the sides and 22 px from the bottom (above the home indicator on real phones).
- * Wider than a phone, it keeps a phone's width and stays centred; the desktop side rail (D1) replaces it
- * with the app shell (COURTAL-46).
+ * Wider than a phone, it keeps a phone's width and stays centred. In the app shell it becomes the side
+ * rail on desktop (see .rail below).
  */
 .tabBar {
   position: fixed;
@@ -222,6 +222,56 @@
 .tab:focus-visible {
   outline: 2px solid var(--color-green);
   outline-offset: -2px;
+}
+
+.railSymbol {
+  display: none;
+}
+
+/*
+ * The desktop side rail (decision D1, the COURTAL-39 mock-ups): 84 px wide, 16 px from the window's
+ * edges, the tab bar's glass, radius and shadow. The Courtal symbol on an Abyss tile on top, then the tabs,
+ * each 72 x 64 px. Labels are 12 px, larger than on the phone, since there is room.
+ */
+@media (min-width: 1024px) {
+  .rail {
+    top: 16px;
+    bottom: 16px;
+    left: 16px;
+    right: auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 84px;
+    padding: 14px 6px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .rail .railSymbol {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+    background: var(--color-abyss);
+  }
+
+  .rail .tab {
+    flex: none;
+    gap: 4px;
+    width: 72px;
+    min-height: 64px;
+    padding: 6px 2px;
+    border-radius: 20px;
+  }
+
+  .rail .tabLabel {
+    font-size: 0.75rem;
+  }
 }
 
 /* ---------- Header pills ---------- */

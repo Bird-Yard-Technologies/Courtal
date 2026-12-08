@@ -1,0 +1,32 @@
+/* The prototype's Welcome: Abyss with the dark map, the wordmark and the tagline in the middle. */
+.page {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 100dvh;
+  padding: 60px 24px 40px;
+  background: var(--color-abyss);
+  color: var(--color-white);
+}
+
+.wordmark {
+  margin: 0;
+  line-height: 0;
+}
+
+.wordmark svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Green on Abyss, as in the prototype. */
+.tagline {
+  margin: 0;
+  color: var(--color-green);
+  font-size: 1.1875rem;
+  font-weight: 500;
+}

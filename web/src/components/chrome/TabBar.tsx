@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
 
 import styles from "./chrome.module.css";
+import { CourtalSymbol } from "./CourtalSymbol";
 
 export type TabId = "home" | "courts" | "games" | "profile";
 
@@ -20,6 +21,11 @@ export type TabBarProps = {
   label: string;
   /** Called before the link is followed; call event.preventDefault() to handle the tap yourself. */
   onNavigate?: (id: TabId, event: MouseEvent<HTMLAnchorElement>) => void;
+  /**
+   * On windows 1024 px wide or more, become the side rail on the left (decision D1 and the COURTAL-39
+   * mock-ups). The app shell sets it; test pages leave it off.
+   */
+  rail?: boolean;
 };
 
 /** The prototype's tab bar icons, 24 px, drawn in the current text colour. */
@@ -78,10 +84,18 @@ const ICONS: Record<TabId, ReactNode> = {
  * The floating glass tab bar, from the prototype's tabBarSt and tbItem: 64 px high, 18 px from the sides,
  * 22 px from the bottom, radius 32. The current tab has a soft highlight and darker text, and is marked as
  * the current page for screen readers. Pages leave room for it with var(--tab-bar-clearance).
+ *
+ * As a side rail on desktop it is 84 px wide and 16 px from the window's edges, with the Courtal symbol on
+ * top and the same items stacked.
  */
-export function TabBar({ items, current, label, onNavigate }: TabBarProps) {
+export function TabBar({ items, current, label, onNavigate, rail = false }: TabBarProps) {
   return (
-    <nav className={styles.tabBar} aria-label={label}>
+    <nav className={`${styles.tabBar}${rail ? ` ${styles.rail}` : ""}`} aria-label={label}>
+      {rail && (
+        <span className={styles.railSymbol} aria-hidden="true">
+          <CourtalSymbol size={26} />
+        </span>
+      )}
       {items.map((item) => (
         <Link
           key={item.id}
