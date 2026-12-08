@@ -1,0 +1,21 @@
+/* The prototype's tab screens: 58 px from the top and 20 px from the sides. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 3.625rem 20px 0;
+}
+
+.page h1,
+.page p {
+  margin: 0;
+}
+
+.action {
+  margin-top: 24px;
+}
+
+/* Home's headline sits lower, under the map, as in the prototype. */
+.home {
+  padding-top: 264px;
+}
