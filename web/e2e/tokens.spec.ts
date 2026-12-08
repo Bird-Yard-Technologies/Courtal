@@ -17,6 +17,15 @@ test.describe("design tokens page", () => {
     await expectLayoutOk(page);
   });
 
+  test("blurs what is behind the glass", async ({ page }) => {
+    // The CSS minifier once dropped backdrop-filter when the prefixed property came after it.
+    await page.goto("/gallery/tokens");
+    const filters = await page.evaluate(() =>
+      [".glass", ".glass-sheet"].map((c) => getComputedStyle(document.querySelector(c)!).backdropFilter),
+    );
+    expect(filters).toEqual(["blur(20px) saturate(1.8)", "blur(30px) saturate(1.8)"]);
+  });
+
   test("serves Outfit from the website itself, never from Google", async ({ page }) => {
     const fontRequests: string[] = [];
     page.on("request", (request) => {

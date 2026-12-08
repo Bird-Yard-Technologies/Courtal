@@ -57,6 +57,15 @@ test.describe("sheets", () => {
     await expectLayoutOk(page, { within: 'dialog[data-sheet="demo"]' });
   });
 
+  test("have the sheet glass, blurred", async ({ page }) => {
+    await openDemo(page);
+    const filter = await sheet(page, "demo")
+      .locator("> div")
+      .nth(1)
+      .evaluate((el) => getComputedStyle(el).backdropFilter);
+    expect(filter).toBe("blur(30px) saturate(1.8)");
+  });
+
   test("keep the page behind out of reach while open", async ({ page }) => {
     await openDemo(page);
     await page.getByRole("button", { name: "Open a sheet", includeHidden: true }).focus();
