@@ -76,6 +76,8 @@ export const MOTION_TOKENS = [
 
 export const OTHER_TOKENS = ["--font-sans"] as const;
 
+export const LAYOUT_TOKENS = ["--tab-bar-clearance"] as const;
+
 export const ALL_TOKENS = [
   ...COLOR_TOKENS,
   ...FILL_TOKENS,
@@ -85,6 +87,7 @@ export const ALL_TOKENS = [
   ...GLASS_TOKENS,
   ...MOTION_TOKENS,
   ...OTHER_TOKENS,
+  ...LAYOUT_TOKENS,
 ];
 
 /** Each text style with a sample in the prototype's wording. */

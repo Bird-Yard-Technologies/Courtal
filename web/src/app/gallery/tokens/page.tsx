@@ -6,6 +6,7 @@ import {
   COLOR_TOKENS,
   FILL_TOKENS,
   GLASS_TOKENS,
+  LAYOUT_TOKENS,
   MOTION_TOKENS,
   ONE_OFF_COLOR_TOKENS,
   OTHER_TOKENS,
@@ -116,6 +117,19 @@ export default function TokensPage() {
         <p className="text-secondary">With Reduce Motion on, both durations drop to 0.01ms.</p>
         <ul className={styles.list}>
           {MOTION_TOKENS.map((name) => (
+            <li key={name}>
+              <span className="text-label">{name}</span> <TokenValue name={name} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={styles.section} aria-labelledby="layout">
+        <h2 id="layout" className="text-section-title">
+          Layout
+        </h2>
+        <ul className={styles.list}>
+          {LAYOUT_TOKENS.map((name) => (
             <li key={name}>
               <span className="text-label">{name}</span> <TokenValue name={name} />
             </li>

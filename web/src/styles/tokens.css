@@ -80,6 +80,10 @@
   --duration-sheet: 0.45s;
   --ease-switch: cubic-bezier(0.3, 0.7, 0.2, 1);
   --duration-switch: 0.22s;
+
+  /* ---------- Layout ---------- */
+  /* Room to leave at the bottom of a screen with the tab bar: 22 + 64 + 20 px, as in the prototype. */
+  --tab-bar-clearance: calc(106px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Reduce Motion: no movement. Durations stay above zero so transitionend events still fire. */
