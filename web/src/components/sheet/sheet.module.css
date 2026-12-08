@@ -76,6 +76,11 @@
 /*
  * The grabber, as in the prototype: a full-width strip 24 px high with a 38 x 5 bar. A tap closes the
  * sheet, as does a swipe down that starts on it.
+ *
+ * A deliberate exception to the 44 px tap target rule, decided in the COURTAL-43 review: it keeps the kit's
+ * layout, and it meets WCAG's 24 px minimum (AA). A slightly missed tap is harmless: the backdrop above it
+ * also closes the sheet, and the title below does nothing. Swiping, the backdrop and Escape are the main
+ * ways to close; screen readers reach it by focus, where size does not matter.
  */
 .grabber {
   display: flex;

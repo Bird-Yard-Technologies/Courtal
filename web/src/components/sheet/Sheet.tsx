@@ -179,6 +179,7 @@ export function Sheet({
           type="button"
           className={styles.grabber}
           aria-label={closeLabel}
+          // 24 px high, as in the kit: an agreed exception to the 44 px rule (see sheet.module.css).
           data-small-target-ok
           onPointerDown={swipe.onPointerDown}
           onPointerMove={swipe.onPointerMove}
