@@ -10,6 +10,7 @@ import { chromium } from "@playwright/test";
 const SCREENSHOTS = new URL("../../kit/screenshots/", import.meta.url);
 const CONTROLS = new URL("../src/app/gallery/controls/kit/", import.meta.url);
 const CHROME = new URL("../src/app/gallery/chrome/kit/", import.meta.url);
+const CARDS = new URL("../src/app/gallery/cards/kit/", import.meta.url);
 
 const CONTROL_REGIONS = {
   "chips-light": ["05-find.png", 40, 340, 740, 105],
@@ -35,9 +36,18 @@ const CHROME_REGIONS = {
   "tab-bar": ["14-games.png", 20, 1500, 740, 160],
 };
 
+const CARD_REGIONS = {
+  "game-card": ["14-games.png", 20, 735, 740, 330],
+  "venue-card": ["12-courts.png", 20, 495, 740, 470],
+  "venue-badge-mixed": ["12-courts.png", 40, 975, 740, 100],
+  "avatar-rows": ["16-organiser.png", 60, 1160, 660, 280],
+  "avatar-large": ["19-profile.png", 20, 100, 400, 170],
+};
+
 const REGIONS = [
   ...Object.entries(CONTROL_REGIONS).map(([name, region]) => [name, region, CONTROLS]),
   ...Object.entries(CHROME_REGIONS).map(([name, region]) => [name, region, CHROME]),
+  ...Object.entries(CARD_REGIONS).map(([name, region]) => [name, region, CARDS]),
 ];
 
 const browser = await chromium.launch();

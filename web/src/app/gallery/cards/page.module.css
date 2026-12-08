@@ -1,0 +1,81 @@
+.page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 4rem;
+}
+
+.page h1 {
+  margin: 0 0 0.25rem;
+}
+
+.page > p {
+  margin: 0;
+}
+
+.section {
+  margin-top: 2.5rem;
+}
+
+.section > h2 {
+  margin: 0 0 0.75rem;
+}
+
+.note {
+  margin: 0;
+}
+
+/* Kit on the left, website on the right; stacked on phones */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem 2rem;
+  align-items: start;
+}
+
+.site {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.siteLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+}
+
+/* The states, a column on phones and two or more across on wider screens */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem 2rem;
+  margin-top: 1rem;
+}
+
+/* Player rows, as in the prototype's game sheet */
+.rows {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.sizes {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
