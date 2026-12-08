@@ -30,6 +30,7 @@ courtal:
     sign-in-limit: 10
     sign-up-limit: 5
     limit-window: 5m
+    invite-limit: 60
     # Comma-separated OAuth client ids from Google Cloud (website, later the apps). Empty: Google sign-in answers 501.
     google-client-ids: ${GOOGLE_CLIENT_IDS:}
     google-jwks-uri: https://www.googleapis.com/oauth2/v3/certs

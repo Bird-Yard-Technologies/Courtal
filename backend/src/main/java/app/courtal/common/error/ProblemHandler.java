@@ -1,5 +1,6 @@
 package app.courtal.common.error;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
@@ -76,6 +77,19 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
             super(HttpStatus.BAD_REQUEST, "validation", "Some fields are not valid", message);
             this.field = field;
         }
+    }
+
+    /** A path or query parameter that breaks the contract, for example a malformed invite code. */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
+        List<FieldError> errors = ex.getConstraintViolations().stream()
+                .map(v -> {
+                    String path = v.getPropertyPath().toString();
+                    return new FieldError(path.substring(path.lastIndexOf('.') + 1), v.getMessage());
+                })
+                .sorted(Comparator.comparing(FieldError::field))
+                .toList();
+        return validationProblem(errors);
     }
 
     /** Anything not handled elsewhere: log it, and never leak internals to the client. */

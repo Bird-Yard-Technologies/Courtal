@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Who may call what.
  *
  * <ul>
- *   <li>{@code /api/**} needs a signed-in user, except sign-up and sign-in ({@code /api/v1/auth/**}) and the version.
+ *   <li>{@code /api/**} needs a signed-in user, except sign-up and sign-in ({@code /api/v1/auth/**}), the public
+ *       pages ({@code /api/v1/public/**}, where {@link OptionalUser} reads a token if there is one) and the version.
  *   <li>The access token comes from {@code Authorization: Bearer} (apps) or the {@code courtal_session} cookie
  *       (website).
  *   <li>CSRF: website requests that change data send the {@code XSRF-TOKEN} cookie's value as {@code X-XSRF-TOKEN}.
@@ -44,7 +45,7 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper json, TokenService tokens) throws Exception {
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/**", "/api/v1/version")
+                .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/**", "/api/v1/version", "/api/v1/public/**")
                         .permitAll()
                         .requestMatchers("/api/**")
                         .authenticated()
@@ -93,7 +94,10 @@ class SecurityConfig {
         DefaultBearerTokenResolver header = new DefaultBearerTokenResolver();
         return request -> {
             String path = request.getRequestURI();
-            if (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/version") || !path.startsWith("/api/")) {
+            if (path.startsWith("/api/v1/auth/")
+                    || path.startsWith("/api/v1/public/")
+                    || path.equals("/api/v1/version")
+                    || !path.startsWith("/api/")) {
                 return null;
             }
             String fromHeader = header.resolve(request);

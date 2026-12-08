@@ -726,10 +726,12 @@ components:
       name: code
       in: path
       required: true
-      description: The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`.
+      description: |
+        The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
+        people type links by hand.
       schema:
         type: string
-        pattern: "^[A-Z2-9]{4,8}$"
+        pattern: "^[A-Za-z2-9]{4,8}$"
     SessionDelivery:
       name: Courtal-Session
       in: header

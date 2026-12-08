@@ -1,9 +1,11 @@
 package app.courtal.game;
 
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface GameRepository extends JpaRepository<Game, UUID> {
@@ -16,4 +18,9 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
     Optional<Game> findByInviteCode(String inviteCode);
 
     boolean existsByInviteCode(String inviteCode);
+
+    /** Locks the game's row, so two people taking the last spot at the same moment cannot both succeed. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Game g WHERE g.inviteCode = :inviteCode")
+    Optional<Game> lockByInviteCode(String inviteCode);
 }
