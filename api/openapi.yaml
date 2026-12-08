@@ -34,6 +34,8 @@ tags:
     description: Organising a game, editing and cancelling it, and the invite message.
   - name: invites
     description: The invite link's page, its calendar file and joining from it.
+  - name: open-games
+    description: Open games, the game sheet, join requests, the organiser's actions, my games and player profiles.
 
 paths:
   /api/v1/version:
@@ -711,6 +713,275 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /api/v1/open-games:
+    get:
+      tags: [open-games]
+      operationId: listOpenGames
+      summary: Open games near me
+      description: |
+        For Home's "Open games near you" and the Games tab. Only games whose organiser turned on "Open to everyone",
+        scheduled, in the future, with at least one public position that still has a free spot. Games the user
+        organises are left out; they show as "Organised by you" from `/api/v1/me/games`. Sorted by start time.
+      parameters:
+        - name: cityId
+          in: query
+          required: false
+          schema:
+            type: string
+            default: cluj
+        - name: sportId
+          in: query
+          required: false
+          description: A sport id, or `all`.
+          schema:
+            type: string
+            default: all
+        - name: from
+          in: query
+          required: false
+          description: First day, in Europe/Bucharest. Default today.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Last day, included. Default `from` plus 6 days.
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of open games.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenGamesPage"
+              examples:
+                week:
+                  $ref: "#/components/examples/OpenGamesPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/games/{gameId}/detail:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [open-games]
+      operationId: getGameDetail
+      summary: The game sheet
+      description: |
+        The game as a player sees it: hero data, info, open positions, the organiser and the players with their level,
+        games played and position, and my status. The organiser also gets the requests waiting, and each player's
+        `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, and to
+        anyone signed in when the game is open to everyone. To others it does not exist.
+      responses:
+        "200":
+          description: The game sheet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                football:
+                  $ref: "#/components/examples/GameDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+
+  /api/v1/games/{gameId}/join-requests:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [open-games]
+      operationId: askToJoin
+      summary: Ask to join an open game
+      description: |
+        From the public list: always a request the organiser accepts or declines, never an instant join. Only for
+        public positions with a free spot, once per game. (Friends with the invite link use `/api/v1/invites/{code}/join`.)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskToJoinRequest"
+            example:
+              positionId: def
+      responses:
+        "200":
+          description: The request is waiting for the organiser.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinResult"
+              example:
+                gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+                status: requested
+                positionId: def
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/JoinConflict"
+
+  /api/v1/games/{gameId}/my-spot:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    delete:
+      tags: [open-games]
+      operationId: leaveGame
+      summary: Cancel my request, or leave the game
+      description: |
+        A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
+        leave their own game; they cancel it instead.
+      responses:
+        "204":
+          description: Done.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          description: Nothing to cancel, or the organiser tried to leave.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/organiser-cannot-leave
+                title: Organiser cannot leave
+                status: 409
+                detail: Cancel the game instead.
+
+  /api/v1/games/{gameId}/members/{membershipId}/{action}:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: path
+        required: true
+        description: "`accept` or `decline` a request, or `remove` a player (the organiser cannot be removed)."
+        schema:
+          $ref: "#/components/schemas/MemberAction"
+    post:
+      tags: [open-games]
+      operationId: actOnMember
+      summary: Accept, decline or remove
+      description: Organiser only. Accepting fails cleanly if the position filled up in the meantime.
+      responses:
+        "200":
+          description: The game sheet after the change, with the requests list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                football:
+                  $ref: "#/components/examples/GameDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/JoinConflict"
+
+  /api/v1/me/games:
+    get:
+      tags: [open-games]
+      operationId: listMyGames
+      summary: My games
+      description: |
+        The games I joined (pending or accepted) or organised. Upcoming games first, soonest first; with `when=past`,
+        the most recent first.
+      parameters:
+        - name: role
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [joined, organised]
+        - name: when
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [upcoming, past]
+            default: upcoming
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of my games.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyGamesPage"
+              examples:
+                joined:
+                  $ref: "#/components/examples/MyGamesPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/players/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [open-games]
+      operationId: getPlayerProfile
+      summary: A player's public profile
+      description: |
+        The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
+        position. Never contact details or the last name.
+      parameters:
+        - name: sportId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The player.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerProfile"
+              example:
+                userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                firstName: Cristi
+                initial: C
+                sportId: football
+                levelId: adv
+                gamesPlayed: 40
+                preferredPositionId: def
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such player.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -778,6 +1049,263 @@ components:
         default: 20
 
   schemas:
+    MemberAction:
+      type: string
+      enum: [accept, decline, remove]
+
+    MyGameStatus:
+      type: string
+      description: My place in a game.
+      enum: [organiser, accepted, requested]
+
+    PublicPosition:
+      type: object
+      required: [positionId, open]
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: "`null` when positions are off: every spot is public."
+        open:
+          type: integer
+
+    OpenGame:
+      type: object
+      description: A card in "Open games near you" and on the Games tab.
+      required: [id, title, sportId, formatId, venue, startsAt, lengthMinutes, levelId, filled, total, publicPositions, organiserFirstName, myStatus]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: In the user's language.
+        sportId:
+          type: string
+        formatId:
+          type: string
+        venue:
+          $ref: "#/components/schemas/Venue"
+        startsAt:
+          type: string
+          format: date-time
+        lengthMinutes:
+          type: integer
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        filled:
+          type: integer
+        total:
+          type: integer
+        publicPositions:
+          type: array
+          description: The positions strangers may ask for, with how many are left. Only ones with a free spot.
+          items:
+            $ref: "#/components/schemas/PublicPosition"
+        organiserFirstName:
+          type: string
+        myStatus:
+          description: "`null` when I have not asked or joined."
+          oneOf:
+            - $ref: "#/components/schemas/MyGameStatus"
+            - type: "null"
+
+    OpenGamesPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenGame"
+        nextCursor:
+          type: [string, "null"]
+
+    PlayerSummary:
+      type: object
+      description: A player on the game sheet. First name only, never contact details.
+      required: [userId, firstName, initial, levelId, gamesPlayed, positionId, organiser, guest]
+      properties:
+        membershipId:
+          type: [string, "null"]
+          format: uuid
+          description: Organiser view only, for Remove.
+        userId:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` for a friend added by name."
+        firstName:
+          type: string
+        initial:
+          type: string
+        levelId:
+          description: Level in the game's sport. `null` when not set (D3) or for a guest.
+          oneOf:
+            - $ref: "#/components/schemas/LevelId"
+            - type: "null"
+        gamesPlayed:
+          type: integer
+        positionId:
+          type: [string, "null"]
+        organiser:
+          type: boolean
+        guest:
+          type: boolean
+
+    JoinRequest:
+      type: object
+      description: Someone waiting for the organiser's answer.
+      required: [membershipId, player, positionId, requestedAt, source]
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        player:
+          $ref: "#/components/schemas/PlayerSummary"
+        positionId:
+          type: [string, "null"]
+        requestedAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          description: "`invite_link` (a friend, D2) or `public_list` (from open games)."
+          enum: [invite_link, public_list]
+        positionFull:
+          type: boolean
+          description: True when the position filled up; the organiser sheet then offers no Accept.
+
+    GameDetail:
+      type: object
+      description: The game sheet. `requests` and `openToEveryone` are only filled for the organiser.
+      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: The invite code, for sharing.
+        status:
+          $ref: "#/components/schemas/GameStatus"
+        title:
+          type: string
+        sportId:
+          type: string
+        formatId:
+          type: string
+        positionsEnabled:
+          type: boolean
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        venue:
+          $ref: "#/components/schemas/Venue"
+        court:
+          $ref: "#/components/schemas/CourtStatus"
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+        endsAt:
+          type: [string, "null"]
+          format: date-time
+        lengthMinutes:
+          type: integer
+        spotsOpen:
+          type: integer
+        openPositions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenPosition"
+        organiser:
+          $ref: "#/components/schemas/PlayerSummary"
+        players:
+          type: array
+          description: Accepted players, organiser included.
+          items:
+            $ref: "#/components/schemas/PlayerSummary"
+        myStatus:
+          oneOf:
+            - $ref: "#/components/schemas/MyGameStatus"
+            - type: "null"
+        openToEveryone:
+          type: [boolean, "null"]
+          description: Organiser view only, for the "Private" or "Open to everyone" label.
+        requests:
+          type: [array, "null"]
+          description: Organiser view only.
+          items:
+            $ref: "#/components/schemas/JoinRequest"
+
+    AskToJoinRequest:
+      type: object
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: A public position with a free spot; `null` when the game has no positions.
+
+    MyGame:
+      type: object
+      required: [id, title, sportId, venue, startsAt, status, myStatus, organiserFirstName, filled, total, waitingRequests]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        sportId:
+          type: string
+        venue:
+          $ref: "#/components/schemas/Venue"
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+        status:
+          $ref: "#/components/schemas/GameStatus"
+        myStatus:
+          $ref: "#/components/schemas/MyGameStatus"
+        organiserFirstName:
+          type: string
+        filled:
+          type: integer
+        total:
+          type: integer
+        waitingRequests:
+          type: integer
+          description: For games I organise; 0 otherwise.
+
+    MyGamesPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyGame"
+        nextCursor:
+          type: [string, "null"]
+
+    PlayerProfile:
+      type: object
+      required: [userId, firstName, initial, sportId, levelId, gamesPlayed, preferredPositionId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+        sportId:
+          type: string
+        levelId:
+          oneOf:
+            - $ref: "#/components/schemas/LevelId"
+            - type: "null"
+        gamesPlayed:
+          type: integer
+          description: Finished games in this sport.
+        preferredPositionId:
+          type: [string, "null"]
+
     CourtStatus:
       type: string
       description: "`have`: \"I have a court\", with a day and start time. `find_later`: \"Find one later\", with candidate days and time windows."
@@ -1597,6 +2125,164 @@ components:
             detail: Try again in a moment.
 
   examples:
+    OpenGamesPage:
+      summary: This week in Cluj, from the kit's sample games
+      value:
+        items:
+          - id: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
+            title: Tennis doubles
+            sportId: tennis
+            formatId: doubles
+            venue:
+              id: clujana
+              name: Terenuri tenis Clujana
+            startsAt: "2026-12-09T17:00:00Z"
+            lengthMinutes: 90
+            levelId: int
+            filled: 3
+            total: 4
+            publicPositions:
+              - positionId: null
+                open: 1
+            organiserFirstName: Mara
+            myStatus: null
+          - id: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+            title: Football 6v6
+            sportId: football
+            formatId: 6v6
+            venue:
+              id: faget
+              name: Făget Sport Arena
+            startsAt: "2026-12-10T18:30:00Z"
+            lengthMinutes: 90
+            levelId: int
+            filled: 9
+            total: 12
+            publicPositions:
+              - positionId: gk
+                open: 1
+              - positionId: def
+                open: 1
+              - positionId: fwd
+                open: 1
+            organiserFirstName: Vlad
+            myStatus: requested
+        nextCursor: null
+    GameDetail:
+      summary: Vlad's Football 6v6, as Vlad sees it with one request waiting
+      value:
+        id: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+        code: 7KQ2WD
+        status: scheduled
+        title: Football 6v6
+        sportId: football
+        formatId: 6v6
+        positionsEnabled: true
+        levelId: int
+        venue:
+          id: faget
+          name: Făget Sport Arena
+        court: have
+        startsAt: "2026-12-10T18:30:00Z"
+        endsAt: "2026-12-10T20:00:00Z"
+        lengthMinutes: 90
+        spotsOpen: 3
+        openPositions:
+          - positionId: gk
+            open: 1
+          - positionId: def
+            open: 1
+          - positionId: mid
+            open: 0
+          - positionId: fwd
+            open: 1
+        organiser:
+          membershipId: null
+          userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+          firstName: Vlad
+          initial: V
+          levelId: int
+          gamesPlayed: 27
+          positionId: mid
+          organiser: true
+          guest: false
+        players:
+          - membershipId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+            userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+            firstName: Vlad
+            initial: V
+            levelId: int
+            gamesPlayed: 27
+            positionId: mid
+            organiser: true
+            guest: false
+          - membershipId: 1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e
+            userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+            firstName: Cristi
+            initial: C
+            levelId: adv
+            gamesPlayed: 40
+            positionId: def
+            organiser: false
+            guest: false
+          - membershipId: 2c3d4e5f-6a7b-4c8d-ae9f-1a2b3c4d5e6f
+            userId: null
+            firstName: Bogdan
+            initial: B
+            levelId: null
+            gamesPlayed: 0
+            positionId: gk
+            organiser: false
+            guest: true
+        myStatus: organiser
+        openToEveryone: true
+        requests:
+          - membershipId: 3d4e5f6a-7b8c-4d9e-bf0a-2b3c4d5e6f7a
+            player:
+              membershipId: null
+              userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+              firstName: Ioana
+              initial: I
+              levelId: int
+              gamesPlayed: 11
+              positionId: fwd
+              organiser: false
+              guest: false
+            positionId: fwd
+            requestedAt: "2026-12-08T10:15:00Z"
+            source: public_list
+            positionFull: false
+    MyGamesPage:
+      summary: Games I joined
+      value:
+        items:
+          - id: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
+            title: Tennis doubles
+            sportId: tennis
+            venue:
+              id: clujana
+              name: Terenuri tenis Clujana
+            startsAt: "2026-12-09T17:00:00Z"
+            status: scheduled
+            myStatus: accepted
+            organiserFirstName: Mara
+            filled: 3
+            total: 4
+            waitingRequests: 0
+          - id: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+            title: Football 6v6
+            sportId: football
+            venue:
+              id: faget
+              name: Făget Sport Arena
+            startsAt: "2026-12-10T18:30:00Z"
+            status: scheduled
+            myStatus: requested
+            organiserFirstName: Vlad
+            filled: 9
+            total: 12
+            waitingRequests: 0
+        nextCursor: null
     GameInput:
       summary: Football 6v6 at Făget Sport Arena, Saturday at 19:00
       value:
