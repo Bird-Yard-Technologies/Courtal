@@ -40,7 +40,7 @@ public class SessionCookies {
     }
 
     /** The Set-Cookie values that remove both cookies. */
-    List<String> cleared() {
+    public List<String> cleared() {
         return List.of(cookie(ACCESS, "", "/", Duration.ZERO), cookie(REFRESH, "", REFRESH_PATH, Duration.ZERO));
     }
 
