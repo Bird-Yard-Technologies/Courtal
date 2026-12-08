@@ -21,6 +21,7 @@
   --color-divider: rgba(15, 46, 42, 0.07);
   --color-track: rgba(15, 46, 42, 0.06);
   --color-switch-off: rgba(15, 46, 42, 0.16);
+  --color-unchecked: rgba(15, 46, 42, 0.3); /* ring of an unticked checkbox or radio */
   --color-backdrop: rgba(0, 0, 0, 0.28);
 
   /* One-off colours: each is used by one component in the prototype, and only there */
@@ -32,6 +33,7 @@
   --color-on-dark-secondary: #a7bdb8; /* secondary text on dark game cards */
   --color-invite-header: #c9d6d3; /* "{name} invited you" on the invite page */
   --color-apple: #000000; /* Sign in with Apple button */
+  --color-placeholder: #7e8e8a; /* placeholder text in inputs */
 
   /* ---------- Type ---------- */
   --font-sans: var(--font-outfit), system-ui, -apple-system, sans-serif;

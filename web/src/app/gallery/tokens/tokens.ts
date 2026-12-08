@@ -17,6 +17,7 @@ export const FILL_TOKENS = [
   "--color-divider",
   "--color-track",
   "--color-switch-off",
+  "--color-unchecked",
   "--color-backdrop",
 ] as const;
 
@@ -29,6 +30,7 @@ export const ONE_OFF_COLOR_TOKENS = [
   "--color-on-dark-secondary",
   "--color-invite-header",
   "--color-apple",
+  "--color-placeholder",
 ] as const;
 
 export const RADIUS_TOKENS = [
