@@ -372,7 +372,7 @@ When this epic is done, agent A and agent B can work in parallel without touchin
 **Why.** Every backend story builds on the same base: project structure, configuration, database migrations, error format and test setup. Getting these right once saves rework in every feature.
 
 **What to build.**
-- **Project.** A Spring Boot 3 project in `backend/` on Java 21 with Gradle (Kotlin DSL), package root `app.courtal`.
+- **Project.** A Spring Boot 4 project (the 3.x line is out of open-source support) in `backend/` on Java 21 with Gradle (Kotlin DSL), package root `app.courtal`.
 - **Profiles:**
   - `local` for docker-compose;
   - `test` for Testcontainers;

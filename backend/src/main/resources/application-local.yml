@@ -1,0 +1,11 @@
+# Local development against infra/docker-compose.yml. The defaults match .env.example; override with env variables.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/courtal}
+    username: ${DB_USERNAME:courtal}
+    password: ${DB_PASSWORD:courtal}
+
+management:
+  endpoint:
+    health:
+      show-details: always

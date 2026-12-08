@@ -46,7 +46,7 @@ AGENTS.md   rules for both agents (CLAUDE.md points to it)
 ```
 
 ### Backend stack
-Java 21, Spring Boot 3, Gradle, Spring Web, Spring Security, Spring Data JPA, Flyway, Spring WebSocket (STOMP), Testcontainers for integration tests, openapi-generator for server interfaces, problem+json errors (RFC 9457). Local services in docker-compose: Postgres 16, MinIO (S3-compatible storage), Mailpit (catches emails).
+Java 21, Spring Boot 4, Gradle, Spring Web, Spring Security, Spring Data JPA, Flyway, Spring WebSocket (STOMP), Testcontainers for integration tests, openapi-generator for server interfaces, problem+json errors (RFC 9457). Local services in docker-compose: Postgres 16, MinIO (S3-compatible storage), Mailpit (catches emails).
 
 ### Website stack
 Next.js (App Router), TypeScript strict, design tokens as CSS variables, Outfit served through `next/font` (no dependency on Google at runtime), generated API client (openapi-typescript + openapi-fetch), Vitest for units, Playwright for end-to-end tests at several phone sizes (listed in `AGENTS.md`) and screenshot checks against the kit at 390×844, Prism mock server so the website can be built before the backend endpoint exists.

@@ -1,0 +1,4 @@
+# Tests run against a real PostgreSQL started by Testcontainers (see TestcontainersConfiguration). No H2.
+spring:
+  jpa:
+    show-sql: false
