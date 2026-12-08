@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Organise a game, desktop mock-up</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link href="mockups.css" rel="stylesheet" />
+  </head>
+  <body class="has-panel">
+    <script src="mockups.js"></script>
+    <script>
+      const slot = (txt, kind) => {
+        const base =
+          "width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;border:0;padding:0;cursor:pointer;";
+        if (kind === "me")
+          return `<button aria-label="You" style="${base}background:#0F2E2A;color:#11D513;box-shadow:0 6px 16px rgba(15,46,42,.22)">${txt}</button>`;
+        if (kind === "friend")
+          return `<button aria-label="${txt}" style="${base}background:#DCF7D8">${txt[0]}</button>`;
+        return `<button aria-label="Add a player" style="${base}background:transparent;border:1.5px dashed rgba(15,46,42,.25);color:#5B6E6A;font-weight:400;font-size:22px">+</button>`;
+      };
+      const posRow = (
+        label,
+        count,
+        slots,
+        first,
+      ) => `<div style="padding:14px 16px;${first ? "" : "border-top:1px solid rgba(15,46,42,.07)"}">
+        <div class="row-between"><span style="font-size:16px;font-weight:600">${label}</span><span class="muted">${count}</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${slots}</div>
+      </div>`;
+
+      const panel = () => `<button class="backdrop" aria-label="Close"></button>
+        <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="org-title">
+          ${closeButton()}
+          <div class="panel-body">
+            <h2 class="sheet-title" id="org-title" style="padding-right:48px">Organise a game</h2>
+            <div class="label" style="margin:22px 0 8px">Sport</div>
+            <div class="chips">
+              <button class="chip">Tennis</button><button class="chip" aria-pressed="true">Football</button><button class="chip">Volleyball</button><button class="chip">Padel</button><button class="chip">Basketball</button>
+            </div>
+            <div class="row-between" style="margin:18px 0 10px"><span class="label">Format</span><span class="muted">12 players</span></div>
+            <div class="seg"><button>5v5</button><button aria-pressed="true">6v6</button><button>7v7</button></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:0 16px;height:56px;border-radius:20px;background:#FFFFFF;box-shadow:0 0 0 1px rgba(15,46,42,.04),0 8px 22px rgba(15,46,42,.06)">
+              <span><span style="display:block;font-size:16px;font-weight:600">Play with positions</span><span style="display:block;font-size:12px;font-weight:500;color:#5B6E6A">Players pick a spot, like goalkeeper</span></span>
+              <button class="switch" aria-label="Play with positions" aria-pressed="true"></button>
+            </div>
+            <div class="label" style="margin:22px 0 10px">Level</div>
+            <div class="seg"><button>Beginner</button><button aria-pressed="true">Intermediate</button><button>Advanced</button></div>
+            <div class="row-between" style="margin:22px 0 10px"><span class="label">Players</span><span class="muted">3 of 12 in</span></div>
+            <div class="card" style="border-radius:22px;overflow:hidden">
+              ${posRow("Goalkeeper", "1 of 2", slot("I", "me") + slot(), true)}
+              ${posRow("Defender", "1 of 4", slot("Vlad", "friend") + slot() + slot() + slot())}
+              ${posRow("Midfielder", "1 of 2", slot("Mara", "friend") + slot())}
+              ${posRow("Forward", "0 of 4", slot() + slot() + slot() + slot())}
+            </div>
+          </div>
+          <div class="panel-foot"><button class="btn btn-primary">Create game</button></div>
+        </aside>`;
+
+      render(
+        () =>
+          `<div class="page"><div class="scroll">${homeColumn()}</div>${rail("home")}${bugPill()}</div>${panel()}`,
+      );
+    </script>
+  </body>
+</html>
