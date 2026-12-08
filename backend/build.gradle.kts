@@ -79,6 +79,13 @@ sourceSets {
     }
 }
 
+// The reference data comes from the build kit, the single source of truth, and is packaged into the jar.
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("../kit/data/seed.json")) {
+        into("seed")
+    }
+}
+
 tasks.named("compileJava") {
     dependsOn("openApiGenerate")
 }

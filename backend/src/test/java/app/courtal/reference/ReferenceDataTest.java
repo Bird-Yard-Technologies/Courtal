@@ -1,0 +1,146 @@
+package app.courtal.reference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.courtal.IntegrationTest;
+import java.io.File;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The reference data in the database matches kit/data/seed.json, and loading is idempotent. */
+class ReferenceDataTest extends IntegrationTest {
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    JsonMapper json;
+
+    @Autowired
+    ReferenceDataLoader loader;
+
+    /** The kit file itself, not the copy in the jar, so the test fails if the build stops copying it. */
+    JsonNode seed() {
+        return json.readTree(new File("../kit/data/seed.json"));
+    }
+
+    int count(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+
+    @Test
+    void countsMatchTheSeed() {
+        JsonNode seed = seed();
+        int formats = 0;
+        int formatPositions = 0;
+        for (JsonNode sport : seed.get("SPORTS")) {
+            formats += sport.get("fm").size();
+            for (JsonNode format : sport.get("fm")) {
+                formatPositions += format.get("p").size();
+            }
+        }
+        int venueSports = 0;
+        for (JsonNode venue : seed.get("VENUES")) {
+            venueSports += venue.get("sports").size();
+        }
+
+        assertThat(count("sports")).isEqualTo(seed.get("SPORTS").size()).isEqualTo(5);
+        assertThat(count("formats")).isEqualTo(formats).isEqualTo(10);
+        assertThat(count("format_positions")).isEqualTo(formatPositions);
+        assertThat(count("positions")).isEqualTo(seed.get("POSITIONS").size());
+        assertThat(count("levels")).isEqualTo(seed.get("LEVELS").size()).isEqualTo(3);
+        assertThat(count("cities")).isEqualTo(seed.get("CITIES").size());
+        assertThat(count("venues")).isEqualTo(seed.get("VENUES").size());
+        assertThat(count("venue_sports")).isEqualTo(venueSports);
+        assertThat(count("badges")).isEqualTo(seed.get("BADGES").size()).isEqualTo(6);
+    }
+
+    @Test
+    void everyFormatsPositionsAddUpToItsTotal() {
+        Integer football6v6 = jdbc.queryForObject(
+                "SELECT sum(spots) FROM format_positions WHERE sport_id = 'football' AND format_id = '6v6'",
+                Integer.class);
+        assertThat(football6v6).isEqualTo(12);
+
+        List<Map<String, Object>> formats = jdbc.queryForList("""
+                SELECT f.sport_id, f.id, f.title_en, f.total_players, sum(fp.spots) AS spots
+                FROM formats f JOIN format_positions fp ON fp.sport_id = f.sport_id AND fp.format_id = f.id
+                GROUP BY f.sport_id, f.id, f.title_en, f.total_players
+                """);
+        assertThat(formats).hasSize(10);
+        Pattern teams = Pattern.compile("(\\d+)v(\\d+)");
+        for (Map<String, Object> f : formats) {
+            int total = ((Number) f.get("total_players")).intValue();
+            assertThat(((Number) f.get("spots")).intValue())
+                    .as("positions of %s", f.get("title_en"))
+                    .isEqualTo(total);
+            Matcher m = teams.matcher((String) f.get("id"));
+            int expected = m.matches()
+                    ? Integer.parseInt(m.group(1)) + Integer.parseInt(m.group(2))
+                    : switch ((String) f.get("id")) {
+                        case "singles" -> 2;
+                        case "doubles" -> 4;
+                        default -> throw new AssertionError("Unknown format " + f.get("id"));
+                    };
+            assertThat(total).as("players in %s", f.get("title_en")).isEqualTo(expected);
+        }
+    }
+
+    @Test
+    void namesComeFromTheSeedInBothLanguages() {
+        assertThat(jdbc.queryForMap("SELECT singular_ro, plural_ro, generic FROM positions WHERE id = 'def'"))
+                .containsEntry("singular_ro", "fundaș")
+                .containsEntry("plural_ro", "fundași")
+                .containsEntry("generic", false);
+        assertThat(jdbc.queryForObject("SELECT generic FROM positions WHERE id = 'player'", Boolean.class))
+                .isTrue();
+        assertThat(jdbc.queryForObject(
+                        "SELECT title_ro FROM formats WHERE sport_id = 'football' AND id = '6v6'", String.class))
+                .isEqualTo("Fotbal 6v6");
+        assertThat(jdbc.queryForObject("SELECT name_ro FROM levels WHERE id = 'int'", String.class))
+                .isEqualTo("mediu");
+        assertThat(jdbc.queryForObject("SELECT default_format_id FROM sports WHERE id = 'football'", String.class))
+                .isEqualTo("6v6");
+        assertThat(jdbc.queryForList(
+                        "SELECT sport_id FROM venue_sports WHERE venue_id = 'unirea' ORDER BY 1", String.class))
+                .containsExactly("football", "tennis");
+    }
+
+    @Test
+    void runningTwiceChangesNothing() {
+        assertThat(loader.load()).isEqualTo(new ReferenceDataLoader.Result(0, 0));
+    }
+
+    @Test
+    void aChangedOrExtraRowIsPutBackAndOnlyThatCounts() {
+        jdbc.update("UPDATE venues SET name = 'Old name' WHERE id = 'clujana'");
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_id) VALUES ('clujana', 'padel')");
+
+        ReferenceDataLoader.Result result = loader.load();
+
+        assertThat(result.inserted()).isZero();
+        assertThat(result.updated()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT name FROM venues WHERE id = 'clujana'", String.class))
+                .isEqualTo("Terenuri tenis Clujana");
+        assertThat(jdbc.queryForList("SELECT sport_id FROM venue_sports WHERE venue_id = 'clujana'", String.class))
+                .containsExactly("tennis");
+        assertThat(loader.load()).isEqualTo(new ReferenceDataLoader.Result(0, 0));
+    }
+
+    @Test
+    void sampleDataIsNotLoaded() {
+        List<String> tables = jdbc.queryForList(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
+        assertThat(tables)
+                .contains("sports", "formats", "format_positions", "positions", "levels", "cities", "venues")
+                .contains("venue_sports", "badges")
+                .noneMatch(t -> t.startsWith("sample") || t.contains("feed"));
+    }
+}

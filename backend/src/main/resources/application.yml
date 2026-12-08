@@ -20,6 +20,11 @@ spring:
   jackson:
     time-zone: UTC
 
+courtal:
+  reference-data:
+    # kit/data/seed.json, copied into the jar by the build.
+    seed: classpath:seed/seed.json
+
 server:
   error:
     include-stacktrace: never
