@@ -14,7 +14,12 @@
   margin: 0;
   padding: 0;
   border: 0;
-  overflow: hidden;
+  /*
+   * clip, not hidden: when the dialog opens, the browser focuses the grabber while the surface is still
+   * below the screen, and scrolls a hidden-overflow box to show it. The sheet then appeared without its
+   * backdrop and slid up past the top before snapping into place. A clipped box cannot scroll.
+   */
+  overflow: clip;
   background: none;
   color: var(--color-abyss);
 }

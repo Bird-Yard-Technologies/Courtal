@@ -57,6 +57,34 @@ test.describe("sheets", () => {
     await expectLayoutOk(page, { within: 'dialog[data-sheet="demo"]' });
   });
 
+  test("slide straight into place when they open, without jumping", async ({ page }) => {
+    await page.goto(PAGE);
+    // Click and watch every frame of the slide from inside the page, so no frame is missed.
+    const frames = await page.evaluate(async () => {
+      const button = [...document.querySelectorAll("button")].find((b) => b.textContent === "Open a sheet")!;
+      button.click();
+      const seen: { scrollTop: number; top: number }[] = [];
+      for (let i = 0; i < 45; i++) {
+        await new Promise(requestAnimationFrame);
+        const dialog = document.querySelector<HTMLElement>('dialog[data-sheet="demo"]');
+        const surface = dialog?.querySelector(":scope > div:nth-child(2)");
+        if (dialog && surface) {
+          seen.push({ scrollTop: dialog.scrollTop, top: surface.getBoundingClientRect().top });
+        }
+      }
+      return seen;
+    });
+    expect(frames.length).toBeGreaterThan(10);
+    // The browser focuses the grabber while the sheet is still below the screen; that must not scroll it.
+    expect(frames.every((frame) => frame.scrollTop === 0)).toBe(true);
+    // It only ever moves up, and never past where it ends.
+    const end = frames.at(-1)!.top;
+    frames.forEach((frame, i) => {
+      expect(frame.top).toBeGreaterThanOrEqual(end - 1);
+      if (i > 0) expect(frame.top).toBeLessThanOrEqual(frames[i - 1].top + 1);
+    });
+  });
+
   test("have the sheet glass, blurred", async ({ page }) => {
     await openDemo(page);
     const filter = await sheet(page, "demo")
