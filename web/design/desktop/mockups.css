@@ -1,0 +1,601 @@
+/*
+ * Desktop mock-ups for COURTAL-39 (decision D1). Static design files, not part of the website build.
+ * Values come from kit/docs/02-design-system.md and the prototype's inline styles.
+ */
+:root {
+  color-scheme: light;
+  --abyss: #0f2e2a;
+  --green: #11d513;
+  --fresh: #dcf7d8;
+  --paper: #fafaf7;
+  --ink-2: #5b6e6a;
+  --status-green: #0e8a10;
+  --date-green: #0e7a10;
+  --line: rgba(15, 46, 42, 0.07);
+  --track: rgba(15, 46, 42, 0.06);
+
+  /* Desktop layout proposal */
+  --rail-w: 84px;
+  --rail-gap: 16px;
+  --column-w: 640px;
+  --panel-w: 440px;
+  --panel-inset: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--abyss);
+  font-family:
+    Outfit,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- Glass ---------- */
+.glass {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 24px rgba(15, 46, 42, 0.1);
+}
+
+/* ---------- Window chrome ---------- */
+.page {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.bug-pill {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* With a side panel open, the pill moves left of the panel instead of covering it. */
+.has-panel .bug-pill {
+  right: calc(var(--panel-inset) + var(--panel-w) + 16px);
+}
+
+/* The side rail replaces the floating tab bar (D1). */
+.rail {
+  position: fixed;
+  left: var(--rail-gap);
+  top: var(--rail-gap);
+  bottom: var(--rail-gap);
+  width: var(--rail-w);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 6px;
+  border-radius: 32px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(15, 46, 42, 0.04),
+    0 12px 34px rgba(15, 46, 42, 0.14),
+    0 1px 3px rgba(15, 46, 42, 0.06);
+}
+
+.rail-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--abyss);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.rail-item {
+  width: 72px;
+  height: 64px;
+  border: 0;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: transparent;
+  color: #5f716d;
+  cursor: pointer;
+}
+
+.rail-item span {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rail-item[aria-current="page"] {
+  color: var(--abyss);
+  background: rgba(15, 46, 42, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- The centred column (D1) ---------- */
+.column {
+  position: relative;
+  width: var(--column-w);
+  margin: 0 auto;
+  padding: 0 20px;
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+ * With a side panel open, the column moves left so it stays fully visible between the rail and the panel.
+ * Centre of the free space: (rail edge + panel edge) / 2, against the window centre.
+ */
+.has-panel .column {
+  transform: translateX(
+    calc((var(--rail-gap) + var(--rail-w) + (100vw - var(--panel-inset) - var(--panel-w))) / 2 - 50vw)
+  );
+}
+
+/* ---------- Map background ---------- */
+/*
+ * The map is drawn for a phone screen (390 x 844). Stretched across a desktop window it would be
+ * scaled more than 3 times and show only empty roads, so it sits behind the column, 60 px wider on each
+ * side, fades out at the sides and moves with the column.
+ */
+.map {
+  position: absolute;
+  top: 0;
+  left: -60px;
+  right: -60px;
+  height: 520px;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+}
+
+/* Everything else in the column paints above the map. */
+.column > :not(.map) {
+  position: relative;
+}
+
+.map img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Scaled up, the drawing's top is empty; this keeps the street grid behind the headline. */
+  object-position: center 20%;
+}
+
+.map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(250, 250, 247, 0) 0%,
+    rgba(250, 250, 247, 0) 38%,
+    rgba(250, 250, 247, 0.85) 62%,
+    #fafaf7 78%
+  );
+}
+
+/* ---------- Type ---------- */
+.hero {
+  margin: 4px 0 20px;
+  font-size: 36px;
+  line-height: 42px;
+  font-weight: 700;
+  letter-spacing: -1.2px;
+}
+
+.screen-title {
+  margin: 0;
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -1.1px;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.muted {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+/* ---------- Controls ---------- */
+.btn {
+  height: 56px;
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--green);
+  color: var(--abyss);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 26px rgba(17, 213, 19, 0.28);
+}
+
+.btn-dark {
+  background: var(--abyss);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 26px rgba(15, 46, 42, 0.2);
+}
+
+.btn-small {
+  flex: none;
+  height: 38px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-fresh {
+  background: var(--fresh);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.btn-quiet {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  background: rgba(15, 46, 42, 0.07);
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.06),
+    0 4px 12px rgba(15, 46, 42, 0.06);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--abyss);
+  color: var(--green);
+  box-shadow: 0 6px 16px rgba(15, 46, 42, 0.22);
+}
+
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--track);
+  box-shadow: inset 0 1px 2px rgba(15, 46, 42, 0.06);
+}
+
+.seg button {
+  flex: 1;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  background: transparent;
+  cursor: pointer;
+}
+
+.seg button[aria-pressed="true"] {
+  font-weight: 600;
+  background: #fff;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 2px 8px rgba(15, 46, 42, 0.14),
+    0 0 0 0.5px rgba(15, 46, 42, 0.06);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(15, 46, 42, 0.16);
+  cursor: pointer;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+}
+
+.switch[aria-pressed="true"] {
+  background: var(--green);
+}
+
+.switch[aria-pressed="true"]::after {
+  left: 22px;
+}
+
+.radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 46, 42, 0.25);
+}
+
+[aria-pressed="true"] > .radio {
+  border: 7px solid var(--green);
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background: #fff;
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.08),
+    0 2px 4px rgba(15, 46, 42, 0.06),
+    0 14px 34px rgba(15, 46, 42, 0.14);
+}
+
+.group {
+  background: #fff;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.09),
+    0 6px 16px rgba(15, 46, 42, 0.07);
+}
+
+.group-row {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-row:first-child {
+  border-top: 0;
+}
+
+.group-row .name {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Game card, as on Home and the Games tab */
+.game-card .top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px 0 12px;
+}
+
+.game-card .thumb {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+
+.game-card .title {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.game-card .venue {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.date-tile {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.date-tile .tile {
+  width: 50px;
+  height: 52px;
+  border-radius: 12px;
+  background: #f2f5f1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.date-tile .dow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--date-green);
+}
+
+.date-tile .num {
+  margin-top: 3px;
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.date-tile .time {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.game-card .bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 14px 16px;
+}
+
+.dots {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 160px;
+}
+
+.dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 46, 42, 0.25);
+}
+
+.dot.on {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.game-card.selected {
+  box-shadow:
+    0 0 0 2px var(--abyss),
+    0 14px 34px rgba(15, 46, 42, 0.14);
+}
+
+/* ---------- Side panel and dialog (D1) ---------- */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.16);
+  cursor: default;
+}
+
+.panel {
+  position: fixed;
+  top: var(--panel-inset);
+  right: var(--panel-inset);
+  bottom: var(--panel-inset);
+  width: var(--panel-w);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 30px;
+  background: rgba(250, 250, 247, 0.88);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -4px 0 40px rgba(0, 0, 0, 0.18);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 28px 20px 20px;
+}
+
+.panel-foot {
+  padding: 12px 20px 20px;
+}

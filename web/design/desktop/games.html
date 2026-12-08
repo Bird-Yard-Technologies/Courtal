@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Games tab with a game open, desktop mock-up</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link href="mockups.css" rel="stylesheet" />
+  </head>
+  <body class="has-panel">
+    <script src="mockups.js"></script>
+    <script>
+      const SELECTED_DAY = 2;
+      const game = GAMES.find((g) => g.day === SELECTED_DAY);
+      const d = day(SELECTED_DAY);
+
+      const week = Array.from({ length: 7 }, (_, k) => {
+        const x = day(k);
+        const on = k === SELECTED_DAY;
+        const has = GAMES.some((g) => g.day === k);
+        const bg = on ? "#0F2E2A" : k === 0 ? "rgba(15,46,42,.07)" : "transparent";
+        return `<button aria-pressed="${on}" aria-label="${x.short}" style="border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px">
+          <span style="font-size:12px;font-weight:500;color:#5B6E6A">${x.letter}</span>
+          <span style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;background:${bg};color:${on ? "#FFFFFF" : "#0F2E2A"}">${x.n}</span>
+          <span style="display:flex;gap:3px;height:6px">${has ? '<span style="width:6px;height:6px;border-radius:50%;background:#11D513"></span>' : ""}</span>
+        </button>`;
+      }).join("");
+
+      const gamesColumn = () => `<main class="column" style="padding-top:58px">
+        <h1 class="screen-title">Open games</h1>
+        <div style="font-size:15px;font-weight:500;color:#5B6E6A;margin-top:4px">Near you this week</div>
+        <div class="seg" style="margin-top:16px"><button>List</button><button aria-pressed="true">Calendar</button></div>
+        <div class="chips" style="margin-top:16px">
+          <button class="chip" aria-pressed="true">All</button><button class="chip">Tennis</button><button class="chip">Football</button><button class="chip">Volleyball</button><button class="chip">Padel</button><button class="chip">Basketball</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:18px">${week}</div>
+        <div class="row-between" style="margin:20px 0 12px">
+          <span style="font-size:18px;font-weight:600;letter-spacing:-0.2px">${d.tag}</span>
+          <span style="font-size:14px;font-weight:500;color:#5B6E6A">1 game</span>
+        </div>
+        ${gameCard(game, { selected: true })}
+      </main>`;
+
+      const info = (
+        k,
+        v,
+      ) => `<div style="padding:10px 12px;border-radius:14px;background:#FFFFFF;box-shadow:0 0 0 1px rgba(15,46,42,.09),0 6px 16px rgba(15,46,42,.07)">
+        <div style="font-size:12px;font-weight:500;color:#5B6E6A">${k}</div><div style="font-size:14px;font-weight:600;margin-top:2px">${v}</div></div>`;
+      const pick = (label, left, on) =>
+        `<button class="group-row" aria-pressed="${on}"><span class="name">${label}</span><span class="muted">${left}</span><span class="radio"></span></button>`;
+      const player = (
+        name,
+        sub,
+        pos,
+      ) => `<button style="width:100%;display:flex;align-items:center;gap:10px;padding:8px 0;border:0;background:transparent;text-align:left;cursor:pointer">
+        <span style="flex:none;width:36px;height:36px;border-radius:50%;background:#DCF7D8;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600">${name[0]}</span>
+        <span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:600">${name}</span><span style="display:block;font-size:13px;font-weight:500;color:#5B6E6A">${sub}</span></span>
+        <span class="muted">${pos}</span>${ICON.chevronRight}</button>`;
+
+      const panel = () => `<button class="backdrop" aria-label="Close"></button>
+        <aside class="panel" role="dialog" aria-modal="true" aria-label="${game.title}">
+          <div class="panel-body" style="padding:16px 16px 20px">
+            <div style="position:relative;height:176px;border-radius:22px;overflow:hidden;box-shadow:0 12px 30px rgba(15,46,42,.16)">
+              <img src="${IMG}${game.img}" alt="" style="display:block;width:100%;height:176px;object-fit:cover">
+              <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(15,46,42,0) 30%, rgba(15,46,42,.85) 100%)"></div>
+              <span style="position:absolute;top:12px;right:12px;height:30px;padding:0 12px;border-radius:10px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#FFFFFF;background:rgba(15,46,42,.35);backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.28)">${d.short}, ${game.time}</span>
+              <div style="position:absolute;left:16px;right:16px;bottom:14px;color:#FFFFFF">
+                <div style="font-size:24px;line-height:28px;font-weight:700;letter-spacing:-0.6px">${game.title}</div>
+                <div style="font-size:14px;font-weight:500;color:#DDE7E4;margin-top:2px">${game.venue}</div>
+              </div>
+            </div>
+            <div style="padding:0 4px">
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px">
+                ${info("When", `${d.long}, 20:30-22:00`)}${info("Format", "Football 6v6")}${info("Level", "Intermediate")}${info("Spots open", "3 of 12")}
+              </div>
+              <a href="#" style="margin-top:10px;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;background:#FFFFFF;color:#0F2E2A;text-decoration:none;font-size:16px;font-weight:600;box-shadow:0 0 0 1px rgba(15,46,42,.09),0 6px 16px rgba(15,46,42,.07)">${ICON.pin}Open in Google Maps</a>
+              <div class="label" style="margin:18px 0 8px">Pick your position</div>
+              <div class="group">${pick("Goalkeeper", "1 open", true)}${pick("Defender", "1 open", false)}${pick("Forward", "1 open", false)}</div>
+              <div style="font-size:13px;font-weight:600;color:#5B6E6A;margin:18px 0 6px">Organised by Vlad</div>
+              <div class="group" style="padding:4px 14px">${player("Vlad", "Intermediate, 27 games", "Midfielder")}${player("Bogdan", "Intermediate, 15 games", "Goalkeeper")}</div>
+            </div>
+          </div>
+          <div class="panel-foot"><button class="btn btn-primary">Ask to join as goalkeeper</button></div>
+        </aside>`;
+
+      render(
+        () =>
+          `<div class="page"><div class="scroll">${gamesColumn()}</div>${rail("games")}${bugPill()}</div>${panel()}`,
+      );
+    </script>
+  </body>
+</html>
