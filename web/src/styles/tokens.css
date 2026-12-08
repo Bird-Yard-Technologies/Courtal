@@ -102,8 +102,8 @@
 /* Floating chrome only: tab bar, header pills, menus */
 .glass {
   background: var(--glass-background);
-  backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border: var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -111,8 +111,8 @@
 /* Sheets */
 .glass-sheet {
   background: var(--sheet-background);
-  backdrop-filter: var(--sheet-filter);
   -webkit-backdrop-filter: var(--sheet-filter);
+  backdrop-filter: var(--sheet-filter);
   border: var(--sheet-border);
   box-shadow: var(--sheet-shadow);
 }

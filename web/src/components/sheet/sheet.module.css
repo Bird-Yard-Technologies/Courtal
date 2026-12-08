@@ -57,8 +57,8 @@
   border: var(--sheet-border);
   border-radius: var(--radius-sheet);
   background: var(--sheet-background);
-  backdrop-filter: var(--sheet-filter);
   -webkit-backdrop-filter: var(--sheet-filter);
+  backdrop-filter: var(--sheet-filter);
   box-shadow: var(--sheet-shadow);
   transform: translateY(108%);
   transition: transform var(--duration-sheet) var(--ease-sheet);
@@ -203,8 +203,8 @@
     height: 36px;
     border-radius: 50%;
     background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
     -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
     border: var(--glass-border);
     box-shadow: var(--glass-shadow);
   }
