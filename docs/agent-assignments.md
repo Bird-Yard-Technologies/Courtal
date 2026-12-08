@@ -1,6 +1,6 @@
 # Agent assignments
 
-Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from 2026-12-07.
+Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from 2026-12-08.
 
 ## Who is who
 
@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-98 issues: 47 for agent A, 32 for agent B, 19 for the team.
+103 issues: 47 for agent A, 32 for agent B, 24 for the team.
 
 
 ### M0 Foundations
@@ -44,8 +44,8 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-31 | E0-S1 | Set up the monorepo and the agent rules | Agent A | David Biris | Done | none |
 | COURTAL-32 | E0-S2 | Fix the inconsistencies in the seed data | Agent A | David Biris | Done | COURTAL-31 |
 | COURTAL-110 | E0-S11 | Write the agent assignment file | Agent A | David Biris | Done | none |
-| COURTAL-111 | E0-S12 | Assign every open issue to the person who implements it | Agent A | David Biris | In Progress | COURTAL-110 |
-| COURTAL-112 | E0-S13 | Test the website at real phone sizes, not only the kit's | Agent A | David Biris | In Progress | COURTAL-110 |
+| COURTAL-111 | E0-S12 | Assign every open issue to the person who implements it | Agent A | David Biris | Done | COURTAL-110 |
+| COURTAL-112 | E0-S13 | Test the website at real phone sizes, not only the kit's | Agent A | David Biris | Done | COURTAL-110 |
 | COURTAL-33 | E0-S3 | Fix the design documents and agent notes in the kit | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-31 |
 | COURTAL-34 | E0-S4 | Create the Spring Boot backend skeleton | Agent A | David Biris | To Do | COURTAL-31 |
 | COURTAL-35 | E0-S5 | Set up the local development environment | Agent A | David Biris | To Do | COURTAL-31 |
@@ -55,14 +55,19 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-39 | E0-S9 | Propose the desktop layout of the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-37 |
 | COURTAL-40 | E0-S10 | Load the reference data from the build kit | Agent A | David Biris | To Do | COURTAL-32, COURTAL-34 |
 | COURTAL-41 | E1-S1 | Add design tokens and the Outfit font to the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-37 |
+| COURTAL-113 | D17 | Choose the database and backend | Team | David Biris | Done | none |
+| COURTAL-114 | D18 | Choose the website framework and the order of the frontends | Team | David Biris | Done | none |
+| COURTAL-115 | D19 | Split the work between the two coding agents | Team | David Biris | Done | none |
+| COURTAL-116 | D20 | Decide who issues are assigned to in Jira | Team | David Biris | Done | COURTAL-115 |
+| COURTAL-117 | D21 | Decide the screen sizes the website is tested at | Team | David Biris | Done | none |
 
 ### M1 Accounts
 
 | Jira | Plan id | Title | Owner | Assignee | Status | Blocked by |
 |---|---|---|---|---|---|---|
-| COURTAL-15 | D1 | Decide the desktop layout of the website | Team | unassigned | To Do | COURTAL-39 |
-| COURTAL-17 | D3 | Decide one level or a level per sport at sign-up | Team | unassigned | To Do | none |
-| COURTAL-18 | D4 | Decide the app language | Team | unassigned | To Do | none |
+| COURTAL-15 | D1 | Decide the desktop layout of the website | Team | David Biris | Done | COURTAL-39 |
+| COURTAL-17 | D3 | Decide one level or a level per sport at sign-up | Team | David Biris | Done | none |
+| COURTAL-18 | D4 | Decide the app language | Team | David Biris | Done | none |
 | COURTAL-27 | D13 | Choose the email provider | Team | unassigned | To Do | none |
 | COURTAL-42 | E1-S2 | Build the form controls | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-41 |
 | COURTAL-43 | E1-S3 | Build the iOS-style sheet | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-41 |
@@ -83,7 +88,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 | Jira | Plan id | Title | Owner | Assignee | Status | Blocked by |
 |---|---|---|---|---|---|---|
-| COURTAL-16 | D2 | Decide how people join through the invite link | Team | unassigned | To Do | none |
+| COURTAL-16 | D2 | Decide how people join through the invite link | Team | David Biris | Done | none |
 | COURTAL-56 | E3-S1 | Write the API contract for games and invites | Agent A | David Biris | To Do | COURTAL-47 |
 | COURTAL-57 | E3-S2 | Create the game and membership tables | Agent A | David Biris | To Do | COURTAL-48 |
 | COURTAL-58 | E3-S3 | Implement creating, editing and cancelling a game | Agent A | David Biris | To Do | COURTAL-56, COURTAL-57 |

@@ -21,7 +21,14 @@ Stories that depend on a decision are linked with "is blocked by", so the board 
 
 **Question.** The kit only has phone screens (390 x 844). The website must also work well on a laptop or desktop. How should Courtal look on a wide screen?
 
-**Proposed answer.** Keep the phone design as the base and centre the app in a column on desktop. The floating tab bar becomes a side rail on the left, and sheets open as side panels or centred dialogs instead of sliding up from the bottom. Agent B prepares mock-ups in story E0-S9 so the team can decide by looking at real screens.
+**Decision (2026-12-08).** The phone design is the base.
+- On laptops and desktops the app sits in a centred column.
+- The floating tab bar becomes a side rail on the left.
+- Sheets open as side panels or centred dialogs instead of sliding up from the bottom.
+
+Agent B's mock-ups (E0-S9) work out the details in this direction.
+
+**Proposed answer before the decision.** Keep the phone design as the base and centre the app in a column on desktop. The floating tab bar becomes a side rail on the left, and sheets open as side panels or centred dialogs instead of sliding up from the bottom. Agent B prepares mock-ups in story E0-S9 so the team can decide by looking at real screens.
 
 **What this blocks.** The desktop variant of every screen, starting with the sheet component (E1-S3).
 
@@ -32,7 +39,12 @@ Stories that depend on a decision are linked with "is blocked by", so the board 
 1. Does the friend join straight away, or do they send a request the organiser must accept?
 2. Can they join with only their name, without creating an account?
 
-**Proposed answer.** Join straight away with a name only, as the prototype shows. The organiser shared the link with people they know, so approval adds friction for no gain. The organiser can still remove anyone. Strangers who come through the public lists still need approval (that part is already decided in the spec).
+**Decision (2026-12-08).**
+- **The organiser chooses.** When creating the share link, the organiser picks whether anyone with the link joins straight away, or has to be approved by the organiser first.
+- **An account is required.** A friend opening the link creates an account (or signs in) before joining; there are no name-only guests. This replaces the prototype's name-only join.
+- **Strangers** who find the game in the public lists still need approval, as the spec says.
+
+**Proposed answer before the decision.** Join straight away with a name only, as the prototype shows. The organiser shared the link with people they know, so approval adds friction for no gain. The organiser can still remove anyone. Strangers who come through the public lists still need approval (that part is already decided in the spec).
 
 **Things to weigh.** Name-only guests have no notifications and no chat access unless they later create an account. Decide whether a guest can be "upgraded" to an account and keep their spot.
 
@@ -42,7 +54,14 @@ Stories that depend on a decision are linked with "is blocked by", so the board 
 
 **Question.** At sign-up the spec says "Your level for each sport picked", but the prototype asks for one level and applies it to every sport. Which one is right?
 
-**Proposed answer.** One level per sport, as in the spec. A player can easily be advanced at football and a beginner at padel, and the level drives matching later.
+**Decision (2026-12-08).**
+- **No "About you" page.** It is removed from onboarding completely: no name, sports or level step at sign-up.
+- **The name** is taken from the Google or Apple account.
+- **Level** becomes a self-assessment on the profile page, added in a later story.
+
+**Still open.** Where the name comes from for people who sign up with email and password.
+
+**Proposed answer before the decision.** One level per sport, as in the spec. A player can easily be advanced at football and a beginner at padel, and the level drives matching later.
 
 **What this blocks.** E2-S8 (sign-up screens).
 
@@ -50,7 +69,11 @@ Stories that depend on a decision are linked with "is blocked by", so the board 
 
 **Question.** The prototype UI is in English and invites exist in Romanian and English. Should the website also be in Romanian at launch, and which language is the default?
 
-**Proposed answer.** English UI at launch, invites in both languages, Romanian UI as a later story. The website is still built with translations from day one so adding Romanian is only a matter of text.
+**Decision (2026-12-08).**
+- **Both languages.** Every feature is available in Romanian and in English from launch.
+- **Default.** Romanian if the device (browser) language is Romanian, otherwise English.
+
+**Proposed answer before the decision.** English UI at launch, invites in both languages, Romanian UI as a later story. The website is still built with translations from day one so adding Romanian is only a matter of text.
 
 **What this blocks.** E1-S6 (app shell and translation setup).
 
@@ -180,6 +203,74 @@ Pick an EU region (GDPR). We need two environments, staging and production, each
 **Proposed answer.** Decide at the start of milestone M6, with the website live and real usage data.
 
 **What this blocks.** The Android and iOS stories in epic E12.
+
+## TASK D17 | Choose the database and backend | team,decision | S | m0 | needs:
+
+**Question.** Which database and backend framework does Courtal use?
+
+**Decision.** PostgreSQL for the database and Spring Boot for the backend (Java 21, Gradle). The website and the mobile apps all use this one backend.
+
+**Why.** The team's choice when the project started.
+
+**Date.** 2026-12-07.
+
+## TASK D18 | Choose the website framework and the order of the frontends | team,decision | S | m0 | needs:
+
+**Question.** What is the website built with, and in what order are the frontends built?
+
+**Decision.**
+- **Order:** the website comes first, for phones and desktops. The Android and iOS apps come after the website is hosted, on the same backend.
+- **Framework:** Next.js (App Router) with TypeScript.
+
+**Why.**
+- The invite page has to load fast for people without the app, which favours server rendering.
+- The website is the most important frontend.
+
+**Date.** 2026-12-07.
+
+## TASK D19 | Split the work between the two coding agents | team,decision | S | m0 | needs:
+
+**Question.** How do the two coding agents share the work without editing the same files?
+
+**Decision.**
+- **Agent A:** backend, database, API contract and infrastructure (`api/`, `backend/`, `infra/`, label `backend`).
+- **Agent B:** the website (`web/`, label `web`).
+- **The team:** decisions, data collection and legal work (labels `team` and `decision`).
+
+**Why.** Each agent owns its own folders, and the API contract is the only meeting point.
+
+**Date.** 2026-12-07. Written down in `AGENTS.md` and `docs/agent-assignments.md` (COURTAL-110).
+
+## TASK D20 | Decide who issues are assigned to in Jira | team,decision | S | m0 | needs: D19
+
+**Question.** Who is the Jira assignee of each issue?
+
+**Decision.**
+- Agent A's issues (`backend`) go to **David Biris**.
+- Agent B's issues (`web`) go to **Marius Constantin MOLDOVAN**.
+- Team and decision issues stay unassigned until the team picks someone.
+
+New issues are assigned the same way with `python docs/backlog/create_jira_issues.py assign`.
+
+**Why.** The board should show who implements each issue.
+
+**Date.** 2026-12-07. Applied in COURTAL-111.
+
+## TASK D21 | Decide the screen sizes the website is tested at | team,decision | S | m0 | needs:
+
+**Question.** The kit's screenshots are 390 x 844. Is that size enough to test the website for real phones?
+
+**Decision.** No.
+- **The kit size, 390 x 844,** is only for comparing screens with `kit/screenshots/`.
+- **Playwright tests** run at five phone sizes and desktop: 360 x 800, 375 x 667, 390 x 844, 412 x 915, 430 x 932 and 1440 x 900.
+  - iPhone sizes run in WebKit and Android sizes in Chromium.
+  - Each size checks that nothing scrolls sideways or hides under the bars or the keyboard, and that tap targets are at least 44 px.
+- **Text zoom:** one run at 200%.
+- **Real phones:** invite links are tried on real phones on staging (M3), and every screen is checked on a real iPhone and a real Android phone before the public beta (E11-S7).
+
+**Why.** Many phones in Cluj are narrower, shorter or larger than the kit's size, and simulated phones do not behave like real ones.
+
+**Date.** 2026-12-07. Applied in COURTAL-112, and the table is in `AGENTS.md`, section 7.
 
 # EPIC E0 | Project foundations | m0
 
