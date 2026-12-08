@@ -631,8 +631,8 @@ paths:
       summary: The game as a calendar file
       description: |
         An `.ics` file for "Add to calendar": title, start and end in `Europe/Bucharest`, the venue as location and the
-        invite link. Adding it twice updates the same event. Not available for "Find one later" games until the time
-        is set.
+        invite link. Adding it twice updates the same event; a cancelled game's file marks the event cancelled. Not
+        available for "Find one later" games until the time is set. The title is in the browser's language.
       security: []
       responses:
         "200":
@@ -656,6 +656,17 @@ paths:
                 END:VCALENDAR
         "404":
           $ref: "#/components/responses/InviteNotFound"
+        "409":
+          description: A "Find one later" game whose time is not set yet.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/time-not-set
+                title: Time not set yet
+                status: 409
+                detail: The organiser has not picked the time yet.
 
   /api/v1/invites/{code}/join:
     parameters:

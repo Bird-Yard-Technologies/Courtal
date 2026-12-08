@@ -251,6 +251,65 @@ class InviteApiTest extends IntegrationTest {
         assertThat(join(code, newPlayer(), noWindow).statusCode()).isEqualTo(400);
     }
 
+    HttpResponse<String> calendar(String code, String language) throws Exception {
+        return send(HttpRequest.newBuilder(url("/api/v1/public/invites/" + code + "/calendar.ics"))
+                .header("Accept-Language", language)
+                .GET()
+                .build());
+    }
+
+    @Test
+    void anyoneWithTheCodeGetsTheCalendarFileAndItFollowsChanges() throws Exception {
+        JsonNode game = create(football("instant"));
+        String code = game.get("code").asString();
+
+        HttpResponse<String> r = calendar(code, "ro");
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        assertThat(r.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(ct -> assertThat(ct).startsWith("text/calendar"));
+        assertThat(r.headers().firstValue("Content-Disposition"))
+                .hasValue("attachment; filename=\"courtal-" + code + ".ics\"");
+        String ics = r.body().replace("\r\n ", "");
+        assertThat(ics)
+                .contains("UID:" + game.get("id").asString() + "@courtal.app")
+                .contains("SUMMARY:Fotbal 6v6")
+                .contains("LOCATION:Făget Sport Arena\\, Cluj-Napoca")
+                .contains("DTSTART;TZID=Europe/Bucharest:" + tomorrow.toString().replace("-", "") + "T190000")
+                .contains("DESCRIPTION:" + game.get("inviteLink").asString())
+                .contains("SEQUENCE:0")
+                .contains("STATUS:CONFIRMED");
+        assertThat(calendar(code, "en").body()).contains("SUMMARY:Football 6v6");
+
+        String id = game.get("id").asString();
+        send(HttpRequest.newBuilder(url("/api/v1/games/" + id))
+                .header("Authorization", "Bearer " + andrei)
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(
+                        json.writeValueAsString(football("instant").put("startTime", "20:00"))))
+                .build());
+        assertThat(calendar(code, "en").body()).contains("SEQUENCE:1").contains("T200000");
+
+        send(HttpRequest.newBuilder(url("/api/v1/games/" + id + "/cancel"))
+                .header("Authorization", "Bearer " + andrei)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build());
+        assertThat(calendar(code, "en").body()).contains("SEQUENCE:2").contains("STATUS:CANCELLED");
+    }
+
+    @Test
+    void findOneLaterGamesHaveNoCalendarFileYet() throws Exception {
+        ObjectNode later =
+                football("instant").put("court", "find_later").putNull("day").putNull("startTime");
+        later.putArray("candidateDays").add(tomorrow.toString());
+        later.putArray("timeWindowIds").add("evening");
+        String code = create(later).get("code").asString();
+
+        HttpResponse<String> r = calendar(code, "en");
+        assertThat(r.statusCode()).isEqualTo(409);
+        assertThat(r.body()).contains("https://courtal.app/problems/time-not-set");
+        assertThat(calendar("ZZZZZZ", "en").statusCode()).isEqualTo(404);
+    }
+
     @Test
     void twoPeopleTakingTheLastSpotCannotBothSucceed() throws Exception {
         String code = create(football("instant")).get("code").asString(); // one goalkeeper spot left
