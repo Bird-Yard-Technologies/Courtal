@@ -32,7 +32,7 @@ export async function BackendStatus() {
   const result = await fetchVersion(createApiClient(baseUrl));
 
   return (
-    <div lang={language} className="placeholder-status">
+    <div lang={language} className="placeholder-status text-secondary">
       <p>{t.running}</p>
       <p role="status" data-api={result.ok ? "ok" : "unreachable"}>
         {result.ok ? t.connected(result.version.name, result.version.version) : t.unreachable(baseUrl)}

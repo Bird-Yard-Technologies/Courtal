@@ -6,7 +6,7 @@ import { BackendStatus } from "./backend-status";
 export default function Home() {
   return (
     <main className="placeholder">
-      <h1>Courtal</h1>
+      <h1 className="text-sheet-title">Courtal</h1>
       <Suspense fallback={<p className="placeholder-status" aria-busy="true" />}>
         <BackendStatus />
       </Suspense>
