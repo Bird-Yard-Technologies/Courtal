@@ -26,6 +26,10 @@ security:
 tags:
   - name: system
     description: Information about the running backend.
+  - name: auth
+    description: Sign-up, sign-in with email, Google or Apple, sessions and password reset.
+  - name: me
+    description: The signed-in user's own account and profile.
 
 paths:
   /api/v1/version:
@@ -49,6 +53,357 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/v1/auth/csrf:
+    get:
+      tags: [auth]
+      operationId: getCsrfToken
+      summary: Get the CSRF cookie
+      description: |
+        Website only. Sets the `XSRF-TOKEN` cookie, readable by JavaScript. Every website request that changes data,
+        sign-in included, sends its value back in the `X-XSRF-TOKEN` header. Call it once when the website loads.
+      security: []
+      responses:
+        "204":
+          description: The `XSRF-TOKEN` cookie is set.
+          headers:
+            Set-Cookie:
+              description: "`XSRF-TOKEN=...; Path=/; Secure; SameSite=Lax`"
+              schema:
+                type: string
+
+  /api/v1/auth/sign-up:
+    post:
+      tags: [auth]
+      operationId: signUp
+      summary: Create an account with email and password
+      description: |
+        Creates the account and signs the person in. There is no "About you" step (decision D3):
+        - the first name starts as the part of the email before "@", and can be changed with `PATCH /api/v1/me`;
+        - sports and level are set later, in Profile.
+
+        The language comes from `language`, or else from `Accept-Language` (Romanian if it is Romanian, otherwise English).
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpRequest"
+            example:
+              email: andrei.pop@example.com
+              password: correct-horse-battery
+              language: ro
+      responses:
+        "201":
+          $ref: "#/components/responses/SessionCreated"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: An account with this email already exists.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/email-taken
+                title: Email already used
+                status: 409
+                detail: An account with this email already exists. Sign in instead.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/sign-in:
+    post:
+      tags: [auth]
+      operationId: signIn
+      summary: Sign in with email and password
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+            example:
+              email: andrei.pop@example.com
+              password: correct-horse-battery
+      responses:
+        "200":
+          $ref: "#/components/responses/SessionOk"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/InvalidCredentials"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/google:
+    post:
+      tags: [auth]
+      operationId: signInWithGoogle
+      summary: Sign in or sign up with Google
+      description: |
+        Send the ID token from Google's sign-in button.
+        - If its verified email matches an account, that account is linked and signed in.
+        - Otherwise a new account is created with the name from Google, and `newUser` is true.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleSignInRequest"
+            example:
+              idToken: eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...
+      responses:
+        "200":
+          $ref: "#/components/responses/SessionOk"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/InvalidToken"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/apple:
+    post:
+      tags: [auth]
+      operationId: signInWithApple
+      summary: Sign in or sign up with Apple
+      description: |
+        Send the identity token from Sign in with Apple. Apple sends the person's name only the first time, outside
+        the token, so pass `firstName` and `lastName` when you have them. The email may be a private relay address.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleSignInRequest"
+            example:
+              identityToken: eyJraWQiOiJXNldjT0tCIiwiYWxnIjoiUlMyNTYifQ...
+              firstName: Ioana
+      responses:
+        "200":
+          $ref: "#/components/responses/SessionOk"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/InvalidToken"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshSession
+      summary: Get a new access token
+      description: |
+        Exchanges the refresh token for a new access token and a new refresh token. The old refresh token stops
+        working; using it again signs that session out everywhere.
+        - Website: the refresh token is the `courtal_refresh` cookie, and no body is needed.
+        - Apps: send `refreshToken` in the body.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+            example:
+              refreshToken: rt_1c9f0a7e3b2d4f6a8c0e2b4d6f8a0c2e
+      responses:
+        "200":
+          $ref: "#/components/responses/SessionOk"
+        "401":
+          $ref: "#/components/responses/InvalidToken"
+
+  /api/v1/auth/sign-out:
+    post:
+      tags: [auth]
+      operationId: signOut
+      summary: Sign out this session
+      description: |
+        Revokes the refresh token and clears the website's cookies. Apps send their `refreshToken` in the body.
+        Signing out twice is fine.
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Signed out. The website's session cookies are cleared.
+
+  /api/v1/auth/password-reset:
+    post:
+      tags: [auth]
+      operationId: requestPasswordReset
+      summary: Send a password reset link
+      description: |
+        Always answers the same, whether or not the email has an account, so nobody can find out which emails are
+        registered. If it has one, a single-use link valid for 1 hour is emailed, in the account's language.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+            example:
+              email: andrei.pop@example.com
+      responses:
+        "202":
+          description: If this email has an account, a link is on its way.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/password-reset/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmPasswordReset
+      summary: Set a new password with the link from the email
+      description: The token is the one in the emailed link. It works once. Every other session of the account is signed out.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetConfirmRequest"
+            example:
+              token: pr_9b2e7c1d4a6f8e0b2c4d6e8f0a2b4c6d
+              newPassword: a-new-long-password
+      responses:
+        "204":
+          description: The password is changed. Sign in with the new one.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/InvalidToken"
+
+  /api/v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: The signed-in user
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                me:
+                  $ref: "#/components/examples/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      tags: [me]
+      operationId: updateMe
+      summary: Change name, city, main sport, language or avatar
+      description: |
+        Send only the fields to change. The website keeps `language` in step with the browser language (decision D4).
+        To clear `lastName` or `avatarUrl`, send an empty string; `null` is not accepted, because it cannot be told
+        apart from a field that was left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+            example:
+              firstName: Andrei
+              mainSport: football
+      responses:
+        "200":
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                me:
+                  $ref: "#/components/examples/Me"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags: [me]
+      operationId: deleteMe
+      summary: Delete my account
+      description: |
+        Deletes the account and its personal data, and signs out every session. It cannot be undone, so the client
+        asks the person first and then sends `confirm=true`. In games, the person's name is replaced by "Former player".
+      parameters:
+        - name: confirm
+          in: query
+          required: true
+          description: Must be `true`. Guards against deleting by accident.
+          schema:
+            type: boolean
+            const: true
+      responses:
+        "204":
+          description: The account is deleted and the session cookies are cleared.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/sports:
+    put:
+      tags: [me]
+      operationId: setMySports
+      summary: Set the sports I play, with my level and position
+      description: |
+        Replaces the whole list. Level and position are optional (decision D3): the player assesses their own level in
+        Profile, whenever they want. Sport, level and position ids come from the reference data (`kit/data/seed.json`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMySportsRequest"
+            example:
+              sports:
+                - sportId: football
+                  levelId: int
+                  preferredPositionId: def
+                - sportId: padel
+                  levelId: null
+                  preferredPositionId: null
+      responses:
+        "200":
+          description: The updated user, with the new list of sports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                me:
+                  $ref: "#/components/examples/Me"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -64,6 +419,20 @@ components:
       description: The mobile apps. The same tokens as the cookie, returned in the sign-in response body.
 
   parameters:
+    SessionDelivery:
+      name: Courtal-Session
+      in: header
+      required: false
+      description: |
+        How the session comes back.
+        - `cookie` (default, the website): as httpOnly cookies, `courtal_session` (access) and `courtal_refresh`.
+          The response body has no tokens.
+        - `body` (the mobile apps): in the response body, as `accessToken` and `refreshToken`, for the
+          `Authorization: Bearer` header.
+      schema:
+        type: string
+        enum: [cookie, body]
+        default: cookie
     Cursor:
       name: cursor
       in: query
@@ -84,6 +453,221 @@ components:
         default: 20
 
   schemas:
+    LevelId:
+      type: string
+      description: A level from the reference data. `beg` beginner, `int` intermediate, `adv` advanced.
+      enum: [beg, int, adv]
+
+    Language:
+      type: string
+      description: The person's language for the app, emails and notifications (decision D4).
+      enum: [ro, en]
+
+    SignInMethod:
+      type: string
+      enum: [email, google, apple]
+
+    Me:
+      type: object
+      description: |
+        The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
+        appear in any schema.
+      required: [id, email, firstName, lastName, cityId, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          description: The user's own email. Never shown to other players.
+        firstName:
+          type: string
+          description: Starts as the name from Google or Apple, or the part of the email before "@" (decision D3).
+        lastName:
+          type: [string, "null"]
+          description: Never shown to other players.
+        cityId:
+          type: string
+          description: A city id from the reference data. New accounts start in `cluj`.
+        mainSport:
+          type: string
+          description: "`all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise."
+        language:
+          $ref: "#/components/schemas/Language"
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+        sports:
+          type: array
+          description: The sports the user plays. Empty until they add one in Profile.
+          items:
+            $ref: "#/components/schemas/MySport"
+        signInMethods:
+          type: array
+          description: How this account can sign in.
+          items:
+            $ref: "#/components/schemas/SignInMethod"
+        createdAt:
+          type: string
+          format: date-time
+
+    MySport:
+      type: object
+      required: [sportId, levelId, preferredPositionId]
+      properties:
+        sportId:
+          type: string
+          description: A sport id from the reference data.
+        levelId:
+          description: The player's own assessment. `null` until they set it (decision D3).
+          oneOf:
+            - $ref: "#/components/schemas/LevelId"
+            - type: "null"
+        preferredPositionId:
+          type: [string, "null"]
+          description: A position id from the reference data that the sport uses, or `null`.
+
+    Session:
+      type: object
+      description: |
+        A signed-in session. With `Courtal-Session: body`, it carries the tokens; with the default `cookie`, the tokens
+        are in httpOnly cookies and `accessToken` and `refreshToken` are left out.
+      required: [user, newUser, accessTokenExpiresAt]
+      properties:
+        user:
+          $ref: "#/components/schemas/Me"
+        newUser:
+          type: boolean
+          description: True when this request created the account. The website then lands the person on Home.
+        accessToken:
+          type: string
+          description: "Body delivery only. Send it as `Authorization: Bearer ...`. Valid for about 15 minutes."
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+          description: Body delivery only. Exchange it at `/api/v1/auth/refresh`. Works once.
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+
+    SignUpRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          description: At least 10 characters. Common passwords are refused.
+        language:
+          $ref: "#/components/schemas/Language"
+
+    SignInRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 128
+
+    GoogleSignInRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken:
+          type: string
+          description: The ID token (a JWT) from Google's sign-in button.
+
+    AppleSignInRequest:
+      type: object
+      required: [identityToken]
+      properties:
+        identityToken:
+          type: string
+          description: The identity token (a JWT) from Sign in with Apple.
+        firstName:
+          type: string
+          maxLength: 100
+          description: Only the first time; Apple does not send the name again.
+        lastName:
+          type: string
+          maxLength: 100
+
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          description: Apps only. The website's refresh token travels in the `courtal_refresh` cookie.
+
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+
+    PasswordResetConfirmRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          description: The token from the emailed link.
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+
+    UpdateMeRequest:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          maxLength: 100
+          description: An empty string clears it.
+        cityId:
+          type: string
+        mainSport:
+          type: string
+          description: "`all`, or a sport id."
+        language:
+          $ref: "#/components/schemas/Language"
+        avatarUrl:
+          type: string
+          maxLength: 2048
+          description: An https URL, or an empty string to clear it.
+
+    SetMySportsRequest:
+      type: object
+      required: [sports]
+      properties:
+        sports:
+          type: array
+          maxItems: 5
+          description: The full list. A sport may appear once.
+          items:
+            $ref: "#/components/schemas/MySport"
+
     Version:
       type: object
       required: [name, version]
@@ -139,6 +723,72 @@ components:
           description: A short sentence saying what is wrong, ready to show next to the field.
 
   responses:
+    SessionCreated:
+      description: The account is created and the person is signed in.
+      headers:
+        Set-Cookie:
+          description: With cookie delivery, `courtal_session` and `courtal_refresh` (httpOnly, Secure, SameSite=Lax).
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Session"
+          examples:
+            session:
+              $ref: "#/components/examples/NewSession"
+    SessionOk:
+      description: Signed in.
+      headers:
+        Set-Cookie:
+          description: With cookie delivery, `courtal_session` and `courtal_refresh` (httpOnly, Secure, SameSite=Lax).
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Session"
+          examples:
+            session:
+              $ref: "#/components/examples/Session"
+    InvalidCredentials:
+      description: The email and password do not match an account. The answer is the same for an unknown email.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/invalid-credentials
+            title: Wrong email or password
+            status: 401
+            detail: Check your email and password and try again.
+    InvalidToken:
+      description: The token is invalid, expired or already used.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/invalid-token
+            title: Invalid or expired token
+            status: 401
+            detail: Sign in again.
+    TooManyRequests:
+      description: Too many attempts. Try again later.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/too-many-requests
+            title: Too many attempts
+            status: 429
+            detail: Wait a minute and try again.
     ValidationError:
       description: The request is not valid. `errors` lists every invalid field.
       content:
@@ -208,3 +858,59 @@ components:
             title: Something went wrong
             status: 500
             detail: Try again in a moment.
+
+  examples:
+    Me:
+      summary: A player who signed up with email and set one sport
+      value:
+        id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
+        email: andrei.pop@example.com
+        firstName: Andrei
+        lastName: Pop
+        cityId: cluj
+        mainSport: football
+        language: ro
+        avatarUrl: null
+        sports:
+          - sportId: football
+            levelId: int
+            preferredPositionId: def
+        signInMethods: [email]
+        createdAt: "2026-12-08T09:30:00Z"
+    Session:
+      summary: Signed in on the website (cookie delivery, no tokens in the body)
+      value:
+        user:
+          id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
+          email: andrei.pop@example.com
+          firstName: Andrei
+          lastName: Pop
+          cityId: cluj
+          mainSport: football
+          language: ro
+          avatarUrl: null
+          sports:
+            - sportId: football
+              levelId: int
+              preferredPositionId: def
+          signInMethods: [email]
+          createdAt: "2026-12-08T09:30:00Z"
+        newUser: false
+        accessTokenExpiresAt: "2026-12-08T09:45:00Z"
+    NewSession:
+      summary: Just signed up with email (decision D3, the name is the part before "@")
+      value:
+        user:
+          id: 8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d
+          email: andrei.pop@example.com
+          firstName: andrei.pop
+          lastName: null
+          cityId: cluj
+          mainSport: all
+          language: ro
+          avatarUrl: null
+          sports: []
+          signInMethods: [email]
+          createdAt: "2026-12-08T09:30:00Z"
+        newUser: true
+        accessTokenExpiresAt: "2026-12-08T09:45:00Z"
