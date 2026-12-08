@@ -1,0 +1,10 @@
+.next/
+node_modules/
+playwright-report/
+test-results/
+package-lock.json
+next-env.d.ts
+# Generated from api/openapi.yaml
+src/lib/api/schema.ts
+# Markdown follows the repository's own style (compact tables), like the docs outside web/
+*.md

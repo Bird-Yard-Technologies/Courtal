@@ -1,0 +1,118 @@
+import { expect, type Page } from "@playwright/test";
+
+export type LayoutCheckOptions = {
+  /** The smallest tap target, in CSS px. AGENTS.md section 4: 44. */
+  minTarget?: number;
+};
+
+/**
+ * The layout check every screen test calls (AGENTS.md section 7). It fails with a list of problems when:
+ * - the page scrolls sideways, or an element sticks out of the viewport (horizontal scrollers excepted);
+ * - a control cannot be seen in full: once scrolled as close to the middle of the screen as the page
+ *   allows, something else, such as a fixed bottom bar, covers it;
+ * - a control is smaller than 44 x 44 px.
+ *
+ * Opt-outs, each to be justified in the pull request:
+ * - `data-small-target-ok` on a control that may be smaller (an inline text link, for example);
+ * - `data-layout-ignore` on an element whose subtree is not checked.
+ */
+export async function expectLayoutOk(page: Page, options: LayoutCheckOptions = {}) {
+  const minTarget = options.minTarget ?? 44;
+
+  const problems = await page.evaluate(async (min) => {
+    const found: string[] = [];
+    const root = document.documentElement;
+    const viewportWidth = root.clientWidth;
+    const viewportHeight = window.innerHeight;
+
+    const describe = (el: Element) => {
+      const id = el.id ? `#${el.id}` : "";
+      const label = el.getAttribute("aria-label") ?? (el.textContent ?? "").trim().slice(0, 40);
+      return `<${el.tagName.toLowerCase()}${id}>${label ? ` "${label}"` : ""}`;
+    };
+    const isShown = (el: Element) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.opacity !== "0";
+    };
+    const insideHorizontalScroller = (el: Element) => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(p).overflowX)) return true;
+      }
+      return false;
+    };
+    const insideFixedChrome = (el: Element) => {
+      for (let p: Element | null = el; p; p = p.parentElement) {
+        if (["fixed", "sticky"].includes(getComputedStyle(p).position)) return true;
+      }
+      return false;
+    };
+    const ignored = (el: Element) => !!el.closest("[data-layout-ignore]");
+
+    // 1. Nothing scrolls sideways or sticks out.
+    if (root.scrollWidth > viewportWidth + 1) {
+      found.push(`The page scrolls sideways: ${root.scrollWidth}px wide in a ${viewportWidth}px viewport.`);
+    }
+    for (const el of Array.from(document.body.querySelectorAll("*"))) {
+      if (ignored(el) || !isShown(el) || insideHorizontalScroller(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.left < -1 || rect.right > viewportWidth + 1) {
+        found.push(
+          `Sticks out of the viewport (${Math.round(rect.left)} to ${Math.round(rect.right)}px): ${describe(el)}`,
+        );
+      }
+    }
+
+    // 2 and 3. Every control can be seen in full and is big enough to tap.
+    const controls = document.querySelectorAll(
+      [
+        "a[href]",
+        "button",
+        "input:not([type=hidden])",
+        "select",
+        "textarea",
+        "summary",
+        "[role=button]",
+        "[role=link]",
+        "[role=tab]",
+        "[role=switch]",
+        "[role=checkbox]",
+        "[role=radio]",
+        "[tabindex]:not([tabindex='-1'])",
+      ].join(","),
+    );
+    for (const el of Array.from(controls)) {
+      if (ignored(el) || !isShown(el)) continue;
+
+      const size = el.getBoundingClientRect();
+      if (!el.hasAttribute("data-small-target-ok") && (size.width < min - 0.5 || size.height < min - 0.5)) {
+        found.push(
+          `Tap target smaller than ${min}px (${Math.round(size.width)} x ${Math.round(size.height)}): ${describe(el)}`,
+        );
+      }
+
+      if (insideFixedChrome(el)) continue;
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const rect = el.getBoundingClientRect();
+      if (rect.height <= viewportHeight && (rect.top < -1 || rect.bottom > viewportHeight + 1)) {
+        found.push(`Cannot be scrolled fully into view: ${describe(el)}`);
+        continue;
+      }
+      const x = rect.left + rect.width / 2;
+      for (const y of [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2]) {
+        if (y < 0 || y > viewportHeight) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) {
+          found.push(`Hidden under ${describe(hit)}: ${describe(el)}`);
+          break;
+        }
+      }
+    }
+
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    return found;
+  }, minTarget);
+
+  expect(problems, `Layout problems:\n${problems.join("\n")}`).toEqual([]);
+}
