@@ -89,6 +89,17 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Above sheets:** sheets are modal dialogs, which cover the page and make it unusable. So the toast and the corner slot are drawn inside the top open sheet (`useTopLayerHost()` in `top-layer.ts`), and the pill keeps working there.
 - **Test page:** http://localhost:3000/gallery/chrome shows each piece next to the kit's screenshots.
 
+## Cards and avatars
+
+- **Where:** `src/components/cards`: `GameCard`, `VenueCard` and `Avatar`. Every text comes from the caller, in the page's language.
+- **Game card:** the court image, title, venue, date tile, spot dots, level and a tag for the state: `join`, `pending`, `in`, or `organiser` for your own game with the number of join requests.
+- **Venue card:** the court image with the booking badge ("Book online", "Online and phone", "Phone only"), the name and the sports.
+- **One tap target:** each card is a single link (`href`) or button (`onClick`).
+- **Its name is its own text,** so voice control finds a card by what you see. A game card's name starts with its `label`, such as "Football 6v6 at Făget Sport Arena, Wednesday 2 December, 20:30", then its spots, level and tag.
+- **Avatar:** the first letter of a name, 32, 36 or 68 px. Fresh for other players, Abyss with a green letter for you, green for the organiser. Next to a written name it is hidden from screen readers; on its own, give it a `label`.
+- **Images:** one court image per sport, copied from `kit/assets/images/`. They are placeholders until real venue photos arrive.
+- **Test page:** http://localhost:3000/gallery/cards shows each card and avatar next to the kit's screenshots.
+
 ## End-to-end tests
 
 Playwright runs every test at each size in `AGENTS.md` section 7, plus one run at 200% text zoom:
