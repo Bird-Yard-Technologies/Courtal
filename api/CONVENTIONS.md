@@ -92,6 +92,12 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
 | `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
 | `email-taken` | 409 | Sign-up with an email that already has an account |
+| `game-not-found` | 404 | No such game, or the user is not its organiser |
+| `invite-not-found` | 404 | No game has this invite code |
+| `spot-taken` | 409 | An edit would push a player out of their spot |
+| `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
+| `game-cancelled`, `game-past` | 409 | Joining a cancelled game, or one that already happened |
+| `already-joined` | 409 | Joining a game the person is already in or has asked for |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
@@ -109,7 +115,7 @@ There are two schemes, both declared on every endpoint unless it says `security:
   - the same tokens, returned in the sign-in response body;
   - they are sent as `Authorization: Bearer ...`.
 
-Public endpoints (the invite page, the version endpoint, sign-up and sign-in) set `security: []`.
+Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
 
 **How the session comes back.** The sign-in endpoints take a `Courtal-Session` header:
 - `cookie` (the default, the website) sets the `courtal_session` and `courtal_refresh` cookies;

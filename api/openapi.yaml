@@ -30,6 +30,10 @@ tags:
     description: Sign-up, sign-in with email, Google or Apple, sessions and password reset.
   - name: me
     description: The signed-in user's own account and profile.
+  - name: games
+    description: Organising a game, editing and cancelling it, and the invite message.
+  - name: invites
+    description: The invite link's page, its calendar file and joining from it.
 
 paths:
   /api/v1/version:
@@ -408,6 +412,294 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/games:
+    post:
+      tags: [games]
+      operationId: createGame
+      summary: Organise a game
+      description: |
+        Creates the game from the Organise form. The organiser takes the first spot. Rules:
+        - the venue must host the sport (or use `customVenueName`);
+        - `startTime` is 06:00 to 23:30 in 30-minute steps, `lengthMinutes` is 60, 90 or 120;
+        - `positionsEnabled` only for formats with named positions; when off, every spot is generic;
+        - with `court: find_later`, `day` and `startTime` are replaced by `candidateDays` and `timeWindowIds`;
+        - `openToEveryone` publishes only the `publicPositionIds` that still have free spots;
+        - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameInput"
+            examples:
+              football:
+                $ref: "#/components/examples/GameInput"
+      responses:
+        "201":
+          description: The game, as its organiser sees it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+              examples:
+                game:
+                  $ref: "#/components/examples/Game"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/games/{gameId}:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [games]
+      operationId: getGame
+      summary: A game, as its organiser sees it
+      description: Organiser only. Players see games through the endpoints of the Games tab (E4).
+      responses:
+        "200":
+          description: The game with its roster.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+              examples:
+                game:
+                  $ref: "#/components/examples/Game"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+    put:
+      tags: [games]
+      operationId: updateGame
+      summary: Edit a game
+      description: |
+        The same fields and rules as creating it. Players already in keep their spots; a change that would leave a
+        player without a spot (fewer spots of their position) is refused. Changes are recorded so players can be told
+        about them once notifications exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameInput"
+            examples:
+              football:
+                $ref: "#/components/examples/GameInput"
+      responses:
+        "200":
+          description: The updated game.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+              examples:
+                game:
+                  $ref: "#/components/examples/Game"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/GameConflict"
+
+  /api/v1/games/{gameId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [games]
+      operationId: cancelGame
+      summary: Cancel a game
+      description: The game leaves every list, its invite link says it is cancelled, and its players will be told.
+      responses:
+        "200":
+          description: The cancelled game, with `status` cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+              examples:
+                game:
+                  $ref: "#/components/examples/Game"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+
+  /api/v1/games/{gameId}/invite-message:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [games]
+      operationId: getInviteMessage
+      summary: The ready-made invite message
+      description: |
+        The message the organiser pastes into WhatsApp, built from `INVITE_TEMPLATES` in the seed, with the open spots
+        as they are now. The Share sheet shows Romanian first, as the prototype does.
+      parameters:
+        - name: language
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Language"
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteMessage"
+              example:
+                language: ro
+                link: https://courtal.app/g/7KQ2
+                text: |-
+                  Fotbal 6v6, sâmbătă la 19:00. Cine vine?
+                  La Făget Sport Arena, nivel mediu.
+                  Lipsesc 1 portar, 3 fundași, 2 mijlocași și 3 atacanți.
+                  Intră aici: courtal.app/g/7KQ2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+
+  /api/v1/me/played-with:
+    get:
+      tags: [games]
+      operationId: listPlayedWith
+      summary: People I played with
+      description: |
+        For "Invite people you played with": up to 12 people from the user's past games, most recent and most frequent
+        first. First name and initial only. Empty for new users; the website then hides the section.
+      responses:
+        "200":
+          description: A short list, never paged.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 12
+                items:
+                  $ref: "#/components/schemas/PlayedWith"
+              example:
+                - userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                  firstName: Vlad
+                  initial: V
+                - userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+                  firstName: Ioana
+                  initial: I
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/public/invites/{code}:
+    parameters:
+      - $ref: "#/components/parameters/InviteCode"
+    get:
+      tags: [invites]
+      operationId: getInvite
+      summary: The invite page's data
+      description: |
+        What the person who opens `courtal.app/g/{code}` may see: first names and open spots, never contact details or
+        last names. Works without an account. When the request is signed in, `myStatus` says whether the viewer is
+        already in.
+      security:
+        - {}
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The invite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicInvite"
+              examples:
+                invite:
+                  $ref: "#/components/examples/PublicInvite"
+        "404":
+          $ref: "#/components/responses/InviteNotFound"
+
+  /api/v1/public/invites/{code}/calendar.ics:
+    parameters:
+      - $ref: "#/components/parameters/InviteCode"
+    get:
+      tags: [invites]
+      operationId: getInviteCalendar
+      summary: The game as a calendar file
+      description: |
+        An `.ics` file for "Add to calendar": title, start and end in `Europe/Bucharest`, the venue as location and the
+        invite link. Adding it twice updates the same event. Not available for "Find one later" games until the time
+        is set.
+      security: []
+      responses:
+        "200":
+          description: The calendar file.
+          content:
+            text/calendar:
+              schema:
+                type: string
+              example: |
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Courtal//Courtal//EN
+                BEGIN:VEVENT
+                UID:3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a@courtal.app
+                DTSTART;TZID=Europe/Bucharest:20261212T190000
+                DTEND;TZID=Europe/Bucharest:20261212T203000
+                SUMMARY:Football 6v6
+                LOCATION:Făget Sport Arena
+                DESCRIPTION:https://courtal.app/g/7KQ2
+                END:VEVENT
+                END:VCALENDAR
+        "404":
+          $ref: "#/components/responses/InviteNotFound"
+
+  /api/v1/invites/{code}/join:
+    parameters:
+      - $ref: "#/components/parameters/InviteCode"
+    post:
+      tags: [invites]
+      operationId: joinFromInvite
+      summary: Take a spot from the invite link
+      description: |
+        Needs an account (D2): a signed-out visitor signs up or signs in first, then comes back to the invite page.
+        - With `linkJoin: instant`, the person is in straight away (`status: accepted`).
+        - With `linkJoin: approval`, it is a request the organiser accepts or declines (`status: requested`).
+
+        For "Find one later" games, send the days and time windows the person can play instead of a position.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinInviteRequest"
+            example:
+              positionId: def
+      responses:
+        "200":
+          description: In, or asked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinResult"
+              example:
+                gameId: 3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a
+                status: accepted
+                positionId: def
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/InviteNotFound"
+        "409":
+          $ref: "#/components/responses/JoinConflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -423,6 +715,21 @@ components:
       description: The mobile apps. The same tokens as the cookie, returned in the sign-in response body.
 
   parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InviteCode:
+      name: code
+      in: path
+      required: true
+      description: The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`.
+      schema:
+        type: string
+        pattern: "^[A-Z2-9]{4,8}$"
     SessionDelivery:
       name: Courtal-Session
       in: header
@@ -458,6 +765,372 @@ components:
         default: 20
 
   schemas:
+    CourtStatus:
+      type: string
+      description: "`have`: \"I have a court\", with a day and start time. `find_later`: \"Find one later\", with candidate days and time windows."
+      enum: [have, find_later]
+
+    Repeat:
+      type: string
+      description: Stored now; the series of games is created by the repeating games feature (E10).
+      enum: [once, weekly, biweekly]
+
+    LinkJoin:
+      type: string
+      description: "How people with the invite link join (D2): `instant` straight away, `approval` after the organiser accepts."
+      enum: [instant, approval]
+
+    GameStatus:
+      type: string
+      enum: [scheduled, cancelled, finished]
+
+    TimeWindowId:
+      type: string
+      description: A time window from the reference data.
+      enum: [anytime, morning, midday, afternoon, evening]
+
+    NamedSpot:
+      type: object
+      description: A person the organiser puts into a spot, by name or as someone they played with. Exactly one of `name` and `userId`.
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: The position; `null` when positions are off.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: A friend without an account, by first name.
+        userId:
+          type: string
+          format: uuid
+          description: Someone from "people you played with".
+
+    GameInput:
+      type: object
+      description: The Organise form. Creating and editing a game send the same fields.
+      required: [sportId, formatId, positionsEnabled, levelId, cityId, court, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, namedPlayers]
+      properties:
+        sportId:
+          type: string
+        formatId:
+          type: string
+          description: A format of the sport, for example `6v6`.
+        positionsEnabled:
+          type: boolean
+          description: '"Play with positions". Only for formats with named positions.'
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        cityId:
+          type: string
+        venueId:
+          type: [string, "null"]
+          description: A venue from the reference data that hosts the sport. Either this or `customVenueName`.
+        customVenueName:
+          type: [string, "null"]
+          maxLength: 100
+          description: A place the organiser typed. Either this or `venueId`.
+        court:
+          $ref: "#/components/schemas/CourtStatus"
+        day:
+          type: [string, "null"]
+          format: date
+          description: "`court: have` only. Today or one of the next 6 days, in Europe/Bucharest."
+        startTime:
+          type: [string, "null"]
+          pattern: "^([01][0-9]|2[0-3]):(00|30)$"
+          description: "`court: have` only. 06:00 to 23:30, in 30-minute steps, Europe/Bucharest time."
+        candidateDays:
+          type: array
+          description: "`court: find_later` only. The days the game could be on."
+          items:
+            type: string
+            format: date
+        timeWindowIds:
+          type: array
+          description: "`court: find_later` only. The parts of the day it could be in."
+          items:
+            $ref: "#/components/schemas/TimeWindowId"
+        lengthMinutes:
+          type: integer
+          enum: [60, 90, 120]
+        repeat:
+          $ref: "#/components/schemas/Repeat"
+        openToEveryone:
+          type: boolean
+          description: '"Open to everyone". Off by default: only people with the invite link can join.'
+        publicPositionIds:
+          type: array
+          description: With `openToEveryone`, the positions strangers may ask for. Empty when positions are off and the game is open to everyone means every spot.
+          items:
+            type: string
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+        organiserPositionId:
+          type: [string, "null"]
+          description: The organiser's own position. `null` takes the first one.
+        namedPlayers:
+          type: array
+          description: People the organiser already counts in, besides themselves.
+          items:
+            $ref: "#/components/schemas/NamedSpot"
+
+    RosterPlayer:
+      type: object
+      description: Someone holding a spot. First name only; never contact details or last names.
+      required: [firstName, initial, organiser, guest]
+      properties:
+        userId:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` for a friend the organiser added by name."
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        organiser:
+          type: boolean
+        guest:
+          type: boolean
+          description: Added by name, without an account.
+
+    RosterPosition:
+      type: object
+      description: One row of the roster, "filled of total".
+      required: [positionId, total, filled, players]
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: "`null` when positions are off: one row with every spot."
+        total:
+          type: integer
+        filled:
+          type: integer
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/RosterPlayer"
+
+    Venue:
+      type: object
+      required: [name]
+      properties:
+        id:
+          type: [string, "null"]
+          description: "`null` for a place the organiser typed."
+        name:
+          type: string
+
+    Game:
+      type: object
+      description: A game as its organiser sees it.
+      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        inviteLink:
+          type: string
+          format: uri
+        status:
+          $ref: "#/components/schemas/GameStatus"
+        title:
+          type: string
+          description: The format's title in the user's language, for example "Football 6v6" or "Fotbal 6v6".
+        sportId:
+          type: string
+        formatId:
+          type: string
+        positionsEnabled:
+          type: boolean
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        cityId:
+          type: string
+        venue:
+          $ref: "#/components/schemas/Venue"
+        court:
+          $ref: "#/components/schemas/CourtStatus"
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+          description: "`null` for \"Find one later\" games until the time is set."
+        endsAt:
+          type: [string, "null"]
+          format: date-time
+        candidateDays:
+          type: array
+          items:
+            type: string
+            format: date
+        timeWindowIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeWindowId"
+        lengthMinutes:
+          type: integer
+        repeat:
+          $ref: "#/components/schemas/Repeat"
+        openToEveryone:
+          type: boolean
+        publicPositionIds:
+          type: array
+          items:
+            type: string
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+        roster:
+          type: array
+          items:
+            $ref: "#/components/schemas/RosterPosition"
+        spotsOpen:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    InviteMessage:
+      type: object
+      required: [language, text, link]
+      properties:
+        language:
+          $ref: "#/components/schemas/Language"
+        text:
+          type: string
+          description: Ready to paste. Lines are separated by "\n".
+        link:
+          type: string
+          format: uri
+
+    PlayedWith:
+      type: object
+      required: [userId, firstName, initial]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+
+    OpenPosition:
+      type: object
+      required: [positionId, open]
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: "`null` when positions are off."
+        open:
+          type: integer
+
+    InvitePlayer:
+      type: object
+      required: [firstName, positionId]
+      properties:
+        firstName:
+          type: string
+        positionId:
+          type: [string, "null"]
+
+    MyInviteStatus:
+      type: string
+      description: The signed-in viewer's place in the game.
+      enum: [organiser, accepted, requested]
+
+    PublicInvite:
+      type: object
+      description: What anyone with the link may see. First names and open spots only.
+      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus]
+      properties:
+        code:
+          type: string
+        status:
+          $ref: "#/components/schemas/GameStatus"
+        title:
+          type: string
+          description: In the viewer's language (`Accept-Language`, D4).
+        sportId:
+          type: string
+        formatId:
+          type: string
+        organiserFirstName:
+          type: string
+        venueName:
+          type: string
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        court:
+          $ref: "#/components/schemas/CourtStatus"
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+        lengthMinutes:
+          type: integer
+        candidateDays:
+          type: array
+          items:
+            type: string
+            format: date
+        timeWindowIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeWindowId"
+        positionsEnabled:
+          type: boolean
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+        openPositions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenPosition"
+        players:
+          type: array
+          description: The people already in, by first name.
+          items:
+            $ref: "#/components/schemas/InvitePlayer"
+        myStatus:
+          description: "`null` when signed out or not in the game."
+          oneOf:
+            - $ref: "#/components/schemas/MyInviteStatus"
+            - type: "null"
+
+    JoinInviteRequest:
+      type: object
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: The spot's position. `null` when positions are off or for "Find one later" games.
+        availableDays:
+          type: array
+          description: '"Find one later" games: the days the person can play.'
+          items:
+            type: string
+            format: date
+        availableTimeWindowIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeWindowId"
+
+    JoinStatus:
+      type: string
+      enum: [accepted, requested]
+
+    JoinResult:
+      type: object
+      required: [gameId, status, positionId]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/JoinStatus"
+        positionId:
+          type: [string, "null"]
+
     LevelId:
       type: string
       description: A level from the reference data. `beg` beginner, `int` intermediate, `adv` advanced.
@@ -728,6 +1401,52 @@ components:
           description: A short sentence saying what is wrong, ready to show next to the field.
 
   responses:
+    GameNotFound:
+      description: No such game, or the user is not its organiser.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/game-not-found
+            title: Game not found
+            status: 404
+            detail: This game does not exist or is not yours.
+    InviteNotFound:
+      description: No game has this invite code.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/invite-not-found
+            title: Invite not found
+            status: 404
+            detail: This link does not lead to a game. Check it with the person who sent it.
+    GameConflict:
+      description: The change would push a player out of their spot.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/spot-taken
+            title: Spot taken
+            status: 409
+            detail: 2 defenders are already in. Keep at least 2 defender spots.
+    JoinConflict:
+      description: |
+        Joining is not possible now. `type` says why: `position-full`, `game-full`, `game-cancelled`, `game-past`
+        or `already-joined`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/position-full
+            title: Position full
+            status: 409
+            detail: The last defender spot was just taken. Pick another position.
     SessionCreated:
       description: The account is created and the person is signed in.
       headers:
@@ -865,6 +1584,127 @@ components:
             detail: Try again in a moment.
 
   examples:
+    GameInput:
+      summary: Football 6v6 at Făget Sport Arena, Saturday at 19:00
+      value:
+        sportId: football
+        formatId: 6v6
+        positionsEnabled: true
+        levelId: int
+        cityId: cluj
+        venueId: faget
+        customVenueName: null
+        court: have
+        day: "2026-12-12"
+        startTime: "19:00"
+        candidateDays: []
+        timeWindowIds: []
+        lengthMinutes: 90
+        repeat: once
+        openToEveryone: false
+        publicPositionIds: []
+        linkJoin: instant
+        organiserPositionId: gk
+        namedPlayers:
+          - positionId: def
+            name: Vlad
+          - positionId: fwd
+            userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+    Game:
+      summary: The organiser's view of that game
+      value:
+        id: 3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a
+        code: 7KQ2
+        inviteLink: https://courtal.app/g/7KQ2
+        status: scheduled
+        title: Football 6v6
+        sportId: football
+        formatId: 6v6
+        positionsEnabled: true
+        levelId: int
+        cityId: cluj
+        venue:
+          id: faget
+          name: Făget Sport Arena
+        court: have
+        startsAt: "2026-12-12T17:00:00Z"
+        endsAt: "2026-12-12T18:30:00Z"
+        candidateDays: []
+        timeWindowIds: []
+        lengthMinutes: 90
+        repeat: once
+        openToEveryone: false
+        publicPositionIds: []
+        linkJoin: instant
+        roster:
+          - positionId: gk
+            total: 2
+            filled: 1
+            players:
+              - userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
+                firstName: Andrei
+                initial: A
+                organiser: true
+                guest: false
+          - positionId: def
+            total: 4
+            filled: 1
+            players:
+              - userId: null
+                firstName: Vlad
+                initial: V
+                organiser: false
+                guest: true
+          - positionId: mid
+            total: 2
+            filled: 0
+            players: []
+          - positionId: fwd
+            total: 4
+            filled: 1
+            players:
+              - userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+                firstName: Ioana
+                initial: I
+                organiser: false
+                guest: false
+        spotsOpen: 9
+        createdAt: "2026-12-08T09:30:00Z"
+    PublicInvite:
+      summary: What a friend sees when they open the link
+      value:
+        code: 7KQ2
+        status: scheduled
+        title: Fotbal 6v6
+        sportId: football
+        formatId: 6v6
+        organiserFirstName: Andrei
+        venueName: Făget Sport Arena
+        levelId: int
+        court: have
+        startsAt: "2026-12-12T17:00:00Z"
+        lengthMinutes: 90
+        candidateDays: []
+        timeWindowIds: []
+        positionsEnabled: true
+        linkJoin: instant
+        openPositions:
+          - positionId: gk
+            open: 1
+          - positionId: def
+            open: 3
+          - positionId: mid
+            open: 2
+          - positionId: fwd
+            open: 3
+        players:
+          - firstName: Andrei
+            positionId: gk
+          - firstName: Vlad
+            positionId: def
+          - firstName: Ioana
+            positionId: fwd
+        myStatus: null
     Me:
       summary: A player who signed up with email and set one sport
       value:
