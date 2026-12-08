@@ -14,6 +14,7 @@ courtal:
     # High enough that ordinary tests never hit them; RateLimitTest checks the limits themselves.
     sign-in-limit: 1000
     sign-up-limit: 1000
+    invite-limit: 1000
   mail:
     from: Courtal <test@courtal.local>
   storage:
