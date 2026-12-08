@@ -1,0 +1,12 @@
+# Lint rules for openapi.yaml (`npm run lint`). Starts from Redocly's recommended set.
+extends:
+  - recommended
+rules:
+  # Public endpoints opt out of the global security with `security: []`, which is intended.
+  security-defined: error
+  operation-4xx-response: off
+  info-license: off
+  # Shared parameters and error responses are defined once for the stories that come next.
+  no-unused-components: off
+  # The servers are the local backend and the local mock on purpose.
+  no-server-example.com: off

@@ -3,6 +3,7 @@ plugins {
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
+    id("org.openapi.generator") version "7.28.0"
 }
 
 group = "app.courtal"
@@ -35,6 +36,51 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+springBoot {
+    // Writes build-info.properties, which the version endpoint reads.
+    buildInfo()
+}
+
+// Server interfaces and models generated from the API contract (api/openapi.yaml) on every build, so the backend
+// cannot drift from it. Controllers implement the generated *Api interfaces. Nothing generated is committed.
+val generatedApiDir = layout.buildDirectory.dir("generated/openapi")
+
+openApiGenerate {
+    generatorName = "spring"
+    inputSpec = rootProject.file("../api/openapi.yaml")
+    outputDir = generatedApiDir
+    apiPackage = "app.courtal.api"
+    modelPackage = "app.courtal.api.model"
+    modelNameSuffix = "Dto"
+    cleanupOutput = true
+    configOptions =
+        mapOf(
+            "interfaceOnly" to "true",
+            "useSpringBoot4" to "true",
+            "useJakartaEe" to "true",
+            "useTags" to "true",
+            "skipDefaultInterface" to "true",
+            "openApiNullable" to "false",
+            "documentationProvider" to "none",
+            "annotationLibrary" to "none",
+            "useBeanValidation" to "true",
+            "performBeanValidation" to "false",
+            "dateLibrary" to "java8",
+            "sourceFolder" to "src/main/java",
+            "hideGenerationTimestamp" to "true",
+        )
+}
+
+sourceSets {
+    main {
+        java.srcDir(generatedApiDir.map { it.dir("src/main/java") })
+    }
+}
+
+tasks.named("compileJava") {
+    dependsOn("openApiGenerate")
 }
 
 tasks.withType<Test> {

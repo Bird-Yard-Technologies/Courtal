@@ -1,0 +1,14 @@
+{
+  "name": "courtal-api",
+  "private": true,
+  "description": "Tools for the Courtal API contract: a mock server and a linter. The contract itself is openapi.yaml.",
+  "scripts": {
+    "mock": "prism mock openapi.yaml --host 0.0.0.0 --port 4010",
+    "mock:dynamic": "prism mock openapi.yaml --host 0.0.0.0 --port 4010 --dynamic",
+    "lint": "redocly lint openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.87.0",
+    "@stoplight/prism-cli": "5.16.0"
+  }
+}

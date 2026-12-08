@@ -1,0 +1,119 @@
+# API conventions
+
+Every endpoint in `openapi.yaml` follows these rules. The contract is written first, by agent A, and reviewed by agent B before anything is built on it (`AGENTS.md` section 5).
+
+## Paths
+
+- **Prefix:** every path starts with `/api/v1`.
+- **Path segments:**
+  - Collections are plural nouns in kebab-case, for example `/api/v1/games`, `/api/v1/match-requests`.
+  - One item is the collection plus its id, for example `/api/v1/games/{gameId}`.
+- **Actions that are not create, read, update or delete** are a verb under the item, sent with `POST`. For example, `POST /api/v1/games/{gameId}/cancel`.
+- **The signed-in user** is `/api/v1/me`, for example `/api/v1/me/games`.
+- **Public pages** (no account) live under `/api/v1/public`, for example `/api/v1/public/invites/{code}`.
+
+## Methods and status codes
+
+| Method | Used for | Success |
+|---|---|---|
+| `GET` | Read | `200` |
+| `POST` | Create, or an action | `201` with the created item, or `200` / `204` for actions |
+| `PATCH` | Change some fields | `200` with the updated item |
+| `PUT` | Replace a whole list, for example "my sports" | `200` |
+| `DELETE` | Remove | `204` |
+
+## Names and values
+
+- **operationId:** camelCase verb and noun: `getVersion`, `createGame`, `listMyGames`, `acceptJoinRequest`.
+- **Schemas:** PascalCase: `Game`, `JoinRequest`, `PublicInvite`. The backend's generated classes add `Dto`, for example `GameDto`.
+- **JSON properties:** camelCase: `startsAt`, `openPositions`, `nextCursor`.
+- **Enum values:** lowercase snake_case: `have`, `find_later`, `requested`, `instant`, `approval`.
+- **Reference data:** sports, formats, positions, levels and cities use the ids from `kit/data/seed.json` (`football`, `int`, `cluj`).
+
+## Ids, time and money
+
+- **Ids:** every id is a UUID string (`format: uuid`). Invite codes such as `7KQ2` are not ids; they are a separate `code` field.
+- **Timestamps:** UTC, ISO 8601 with `Z`, `format: date-time`, for example `2026-12-12T17:00:00Z`. Names end in `At`: `startsAt`, `createdAt`.
+- **Calendar days** ("today", "Saturday", the next 7 days) are computed in `Europe/Bucharest`, never in the server's or browser's zone.
+  - A plain day is `format: date`, for example `2026-12-12`.
+  - A time of day without a date is a `HH:mm` string, for example `19:00`.
+- **Durations:** whole minutes, in a property ending in `Minutes`, for example `lengthMinutes: 90`.
+- **Money:** an integer number of bani (1/100 RON) in a property ending in `Bani`, with the currency alongside if more than RON is ever needed.
+
+## Optional and empty values
+
+- **Optional:** a property that can be missing is not in `required`.
+- **Empty:** a property that can be empty uses `type: [string, "null"]` (OpenAPI 3.1).
+- **Lists:** never `null`; an empty list is `[]`.
+
+## Paging
+
+Lists that can grow use cursor-based paging.
+
+- **Request:** `?cursor=...&limit=20`. Use the shared `Cursor` and `Limit` parameters. `limit` is 1 to 100, default 20.
+- **Response:** an object with `items` (the page) and `nextCursor`. `nextCursor` is `null` on the last page.
+
+```json
+{ "items": [ { "id": "..." } ], "nextCursor": "eyJzdGFydHNBdCI6IjIwMjYtMTItMTJUMTc6MDA6MDBaIiwiaWQiOiIuLi4ifQ" }
+```
+
+- **The cursor is opaque.** Clients pass it back unchanged and never build or read one.
+  - The server encodes the sort key of the last item plus its id, so new items do not shift pages.
+  - A cursor that no longer makes sense gets a `400` validation problem.
+- **Short lists** that never grow beyond a few dozen items may return a plain array instead, and say so in their description. For example, the venues of one city, or the sports.
+
+## Errors
+
+Every error is problem+json (RFC 9457), with `Content-Type: application/problem+json`. Use the shared responses in `components/responses`: `ValidationError`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `InternalError`.
+
+```json
+{
+  "type": "https://courtal.app/problems/validation",
+  "title": "Some fields are not valid",
+  "status": 400,
+  "detail": "Check the fields listed in errors.",
+  "errors": [ { "field": "name", "message": "Enter a name." } ]
+}
+```
+
+- **`type`** identifies the kind of problem. Clients branch on `type` and `status`, never on `title` or `detail`.
+- **`errors`** appears only for validation problems, with one entry per invalid field. `message` is ready to show next to the field.
+- **Privacy:** an error never contains another player's email, phone number or last name (`AGENTS.md` section 4).
+
+| `type` (after `https://courtal.app/problems/`) | Status | When |
+|---|---|---|
+| `validation` | 400 | A field is missing or wrong |
+| `bad-request` | 400 | The body cannot be read |
+| `unauthorized` | 401 | Not signed in, or the session expired |
+| `forbidden` | 403 | Signed in, but not allowed (for example, not the organiser) |
+| `not-found` | 404 | Nothing there, or the user may not see it |
+| `conflict` | 409 | The state changed, for example the last spot was just taken |
+| `too-many-requests` | 429 | Rate limit reached |
+| `internal` | 500 | Our fault; the details are only in the server log |
+
+More specific types are added as features need them, for example `game-full`, and listed here.
+
+## Sign-in
+
+There are two schemes, both declared on every endpoint unless it says `security: []`:
+
+- **`cookieAuth`, the website:**
+  - the session is a secure, httpOnly, SameSite cookie set by the sign-in endpoints;
+  - JavaScript never sees the token, so a cross-site scripting bug cannot steal it;
+  - requests that change data also send the CSRF token in the `X-XSRF-TOKEN` header.
+- **`bearerAuth`, the mobile apps:**
+  - the same tokens, returned in the sign-in response body;
+  - they are sent as `Authorization: Bearer ...`.
+
+Public endpoints (the invite page, the version endpoint) set `security: []`.
+
+## Examples
+
+Every response has an `example`, with realistic data from the kit: Cluj venues, Romanian first names, the Football 6v6 at Făget Sport Arena. The Prism mock server returns these examples, so the website can be built before the endpoint exists.
+
+## Changing the contract
+
+1. Edit `openapi.yaml` in a pull request of the story that needs the change.
+2. Run `npm run lint` in `api/`.
+3. Agent B reviews it.
+4. The backend regenerates its interfaces on the next build. A controller that no longer matches the contract fails to compile.
