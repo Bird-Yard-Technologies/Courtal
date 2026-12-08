@@ -1,6 +1,7 @@
 package app.courtal.auth;
 
 import java.time.Duration;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -12,6 +13,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param cookieSecure whether session cookies are only sent over HTTPS; false only for local http
  * @param signInLimit attempts allowed per IP address and per email within {@code limitWindow}
  * @param signUpLimit sign-ups allowed per IP address within {@code limitWindow}
+ * @param googleClientIds the OAuth client ids whose Google ID tokens we accept (website, later Android and iOS)
+ * @param googleJwksUri where Google publishes its signing keys
  */
 @ConfigurationProperties("courtal.auth")
 public record AuthProperties(
@@ -21,4 +24,6 @@ public record AuthProperties(
         boolean cookieSecure,
         int signInLimit,
         int signUpLimit,
-        Duration limitWindow) {}
+        Duration limitWindow,
+        List<String> googleClientIds,
+        String googleJwksUri) {}

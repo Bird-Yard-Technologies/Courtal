@@ -81,6 +81,61 @@ public class AuthService {
         return user;
     }
 
+    /** The result of signing in with an outside provider. */
+    public record ProviderSignIn(User user, boolean created) {}
+
+    /**
+     * Google: the account already linked to this Google user; else the account with the same verified email, which
+     * gets Google linked; else a new account named after the Google profile.
+     */
+    @Transactional
+    public ProviderSignIn signInWithGoogle(GoogleSignIn.GoogleIdentity google, Language language) {
+        User linked =
+                users.findByIdentity(SignInProvider.google, google.subject()).orElse(null);
+        if (linked != null) {
+            linked.identity(SignInProvider.google).ifPresent(i -> {
+                i.setLastUsedAt(clock.instant());
+                i.setProviderEmail(google.email());
+            });
+            linked.getSports().size();
+            return new ProviderSignIn(linked, false);
+        }
+        if (google.email() == null || google.email().isBlank()) {
+            throw new ApiException(
+                    HttpStatus.UNAUTHORIZED,
+                    "invalid-token",
+                    "Invalid or expired token",
+                    "Your Google account has no email address.");
+        }
+        String email = User.normalizeEmail(google.email());
+        User existing = users.findByNormalizedEmail(email).orElse(null);
+        if (existing != null) {
+            if (!google.emailVerified()) {
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "email-taken",
+                        "Email already used",
+                        "An account with this email already exists. Sign in with your password.");
+            }
+            UserIdentity identity = existing.addIdentity(SignInProvider.google, google.subject());
+            identity.setProviderEmail(google.email());
+            identity.setLastUsedAt(clock.instant());
+            existing.getSports().size();
+            return new ProviderSignIn(existing, false);
+        }
+        String firstName = google.givenName() != null && !google.givenName().isBlank()
+                ? google.givenName().trim()
+                : email.substring(0, email.indexOf('@'));
+        User user = new User(email, firstName, language);
+        if (google.familyName() != null && !google.familyName().isBlank()) {
+            user.setLastName(google.familyName().trim());
+        }
+        UserIdentity identity = user.addIdentity(SignInProvider.google, google.subject());
+        identity.setProviderEmail(google.email());
+        identity.setLastUsedAt(clock.instant());
+        return new ProviderSignIn(users.saveAndFlush(user), true);
+    }
+
     @Transactional(readOnly = true)
     public User load(UUID userId) {
         User user = users.findWithDetailsById(userId)

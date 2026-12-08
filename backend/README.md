@@ -59,5 +59,9 @@ Code in `auth/`. The rules for clients are in `api/CONVENTIONS.md`.
 - **CSRF:** cookie requests that change data under `/api/` must send `X-XSRF-TOKEN`, the value of the `XSRF-TOKEN` cookie set by `GET /api/v1/auth/csrf`. Bearer and `Courtal-Session: body` requests carry no cookies and need none.
 - **Passwords:** Argon2id. At least 10 characters, and refused if common (`resources/auth/common-passwords.txt`), a sequence, or containing the email's name part.
 - **Rate limits:** in memory, per backend instance. Sign-in allows 10 tries per 5 minutes per IP and per email; sign-up allows 5 per IP. Change them with `courtal.auth.*`.
+- **Google:** `POST /api/v1/auth/google` checks the ID token's signature against Google's published keys, its expiry, its issuer, and its audience, which must be one of `GOOGLE_CLIENT_IDS`. With no client ids configured, it answers 501.
+  - A Google user already linked signs in to their account.
+  - Otherwise the account with the same *verified* email gets Google linked.
+  - Otherwise a new account is named after the Google profile.
 - **Access rules:** `/api/**` needs a signed-in user except `/api/v1/auth/**` and `/api/v1/version`. A 401 or 403 is problem+json.
 
