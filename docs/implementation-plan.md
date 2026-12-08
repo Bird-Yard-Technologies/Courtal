@@ -46,7 +46,7 @@ AGENTS.md   rules for both agents (CLAUDE.md points to it)
 ```
 
 ### Backend stack
-Java 21, Spring Boot 4, Gradle, Spring Web, Spring Security, Spring Data JPA, Flyway, Spring WebSocket (STOMP), Testcontainers for integration tests, openapi-generator for server interfaces, problem+json errors (RFC 9457). Local services in docker-compose: Postgres 16, MinIO (S3-compatible storage), Mailpit (catches emails).
+Java 21, Spring Boot 4, Gradle, Spring Web, Spring Security, Spring Data JPA, Flyway, Spring WebSocket (STOMP), Testcontainers for integration tests, openapi-generator for server interfaces, problem+json errors (RFC 9457). Local services in docker-compose: Postgres 16, RustFS (S3-compatible storage; MinIO no longer publishes community images), Mailpit (catches emails).
 
 ### Website stack
 Next.js (App Router), TypeScript strict, design tokens as CSS variables, Outfit served through `next/font` (no dependency on Google at runtime), generated API client (openapi-typescript + openapi-fetch), Vitest for units, Playwright for end-to-end tests at several phone sizes (listed in `AGENTS.md`) and screenshot checks against the kit at 390×844, Prism mock server so the website can be built before the backend endpoint exists.
@@ -130,7 +130,7 @@ Format: `ID · Title` (owner, size S/M/L), then acceptance criteria. "A" is the 
 - **E0-S4 · Spring Boot skeleton** (A, M)
   - Java 21, Gradle, profiles `local`, `test`, `prod`, health endpoint, Flyway, problem+json errors, Testcontainers base test.
 - **E0-S5 · Local environment** (A, S)
-  - `infra/docker-compose.yml` with Postgres 16, MinIO, Mailpit; one command to start everything; documented in README.
+  - `infra/docker-compose.yml` with Postgres 16, RustFS (S3-compatible), Mailpit; one command to start everything; documented in README.
 - **E0-S6 · API contract setup** (A, M)
   - `api/openapi.yaml` with conventions: UUID ids, UTC timestamps, `Europe/Bucharest` for display, cursor paging, error format, auth schemes (cookie and bearer).
   - Server interfaces generated in the Gradle build.

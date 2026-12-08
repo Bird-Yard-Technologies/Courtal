@@ -1,4 +1,25 @@
 # Tests run against a real PostgreSQL started by Testcontainers (see TestcontainersConfiguration). No H2.
+# Mail and storage point at nothing by default; the tests that need them start their own containers.
 spring:
   jpa:
     show-sql: false
+  mail:
+    host: localhost
+    port: 1
+
+courtal:
+  mail:
+    from: Courtal <test@courtal.local>
+  storage:
+    endpoint: http://localhost:1
+    region: eu-central-1
+    access-key: test
+    secret-key: test
+    bucket: test
+
+management:
+  health:
+    mail:
+      enabled: false
+    storage:
+      enabled: false

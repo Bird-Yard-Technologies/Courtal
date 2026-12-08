@@ -23,7 +23,31 @@ New here? Open `kit/prototype/courtal-prototype.html` in a browser and click thr
 
 ## Running it locally
 
-Not available yet. Local services arrive in COURTAL-35, the backend in COURTAL-34 and the website in COURTAL-37. Each of those stories adds its instructions here.
+You need Docker and Java 21. Node comes with the website (COURTAL-37).
+
+1. **Start the services** (PostgreSQL 16, S3-compatible storage, Mailpit):
+   ```
+   docker compose -f infra/docker-compose.yml up -d
+   ```
+   - The defaults work as they are. To change them, copy `.env.example` to `infra/.env`.
+   - Data survives restarts. `docker compose -f infra/docker-compose.yml down -v` wipes it.
+2. **Run the backend** on http://localhost:8080:
+   ```
+   cd backend
+   ./gradlew bootRun
+   ```
+   - `http://localhost:8080/actuator/health` shows the database, mail and storage as UP.
+   - To check email, run `./gradlew bootRun --args='--courtal.dev.test-email=you@example.com'` and open Mailpit.
+   - `./gradlew build` runs every test. Docker must be running.
+3. **Run the website:** instructions arrive with COURTAL-37.
+
+| Service | Address | Login |
+|---|---|---|
+| Backend | http://localhost:8080 | |
+| PostgreSQL | `localhost:5432`, database `courtal` | `courtal` / `courtal` |
+| S3 storage (RustFS) | http://localhost:9000, bucket `courtal-local` | `courtal` / `courtal-local-secret` |
+| S3 web console | http://localhost:9001 | same as above |
+| Mailpit (caught emails) | http://localhost:8025 | |
 
 ## How work is tracked
 
