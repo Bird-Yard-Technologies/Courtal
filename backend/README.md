@@ -34,4 +34,13 @@ Run them from this folder. Docker must be running, because the tests start Postg
 - **Health:** `GET /actuator/health`.
 - **Integration tests:** extend `IntegrationTest`. It starts the whole app on a random port against PostgreSQL 16.
 
-Reference data is loaded from `kit/data/seed.json` in COURTAL-40 (E0-S10).
+## Reference data
+
+Sports, formats, positions, levels, cities, venues and badges come from `kit/data/seed.json`, the build kit's single source.
+- **Packaging:** the build copies the file into the jar (`seed/seed.json`).
+- **Loading:** `reference/ReferenceDataLoader` loads it into the tables from migration `V2` every time the backend starts.
+  - It inserts new rows and updates a row only when a value changed. A second start logs "Reference data is up to date".
+  - Rows removed from the seed stay in the database, because games may point at them. The loader logs a warning instead.
+  - Sample data (`SAMPLE_*` keys) is never loaded.
+- **Ids:** the seed's own ids (`football`, `6v6`, `int`, `cluj`) are the primary keys. A format is identified by sport and format id together, because `6v6` and `doubles` exist in two sports.
+- **Changing the data:** change `seed.json` (with the team's approval, see `AGENTS.md` section 2) and restart. Never edit these tables by hand.
