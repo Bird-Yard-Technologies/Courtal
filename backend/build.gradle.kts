@@ -27,6 +27,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    // Argon2id password hashing.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation(platform("software.amazon.awssdk:bom:2.60.1"))
     implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")

@@ -1,0 +1,92 @@
+package app.courtal.auth;
+
+import app.courtal.common.error.ApiException;
+import app.courtal.user.Language;
+import app.courtal.user.SignInProvider;
+import app.courtal.user.User;
+import app.courtal.user.UserIdentity;
+import app.courtal.user.UserRepository;
+import java.time.Clock;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Email and password accounts. */
+@Service
+public class AuthService {
+
+    /** Compared against when the email is unknown, so a wrong email takes as long as a wrong password. */
+    private final String dummyHash;
+
+    private final UserRepository users;
+    private final PasswordEncoder passwords;
+    private final PasswordPolicy policy;
+    private final Clock clock;
+
+    AuthService(UserRepository users, PasswordEncoder passwords, PasswordPolicy policy, Clock clock) {
+        this.users = users;
+        this.passwords = passwords;
+        this.policy = policy;
+        this.clock = clock;
+        this.dummyHash = passwords.encode("not-a-real-password-" + UUID.randomUUID());
+    }
+
+    /**
+     * Creates an email account. The first name starts as the part of the email before "@" (decision D3) and can be
+     * changed later.
+     */
+    @Transactional
+    public User signUp(String email, String password, Language language) {
+        String normalized = User.normalizeEmail(email);
+        policy.check("password", password, normalized);
+        if (users.findByNormalizedEmail(normalized).isPresent()) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "email-taken",
+                    "Email already used",
+                    "An account with this email already exists. Sign in instead.");
+        }
+        User user = new User(normalized, normalized.substring(0, normalized.indexOf('@')), language);
+        UserIdentity identity = user.addIdentity(SignInProvider.email, normalized);
+        identity.setPasswordHash(passwords.encode(password));
+        identity.setLastUsedAt(clock.instant());
+        // The id is set in Java, so save() merges and returns the managed copy; that copy has createdAt filled.
+        return users.saveAndFlush(user);
+    }
+
+    /** The user if the email and password match an email account; otherwise 401, the same for an unknown email. */
+    @Transactional
+    public User signIn(String email, String password) {
+        String normalized = User.normalizeEmail(email);
+        UserIdentity identity = users.findByIdentity(SignInProvider.email, normalized)
+                .flatMap(u -> u.identity(SignInProvider.email))
+                .orElse(null);
+        String hash = identity == null ? dummyHash : identity.getPasswordHash();
+        boolean matches = passwords.matches(password, hash);
+        if (identity == null || !matches) {
+            throw new ApiException(
+                    HttpStatus.UNAUTHORIZED,
+                    "invalid-credentials",
+                    "Wrong email or password",
+                    "Check your email and password and try again.");
+        }
+        identity.setLastUsedAt(clock.instant());
+        if (passwords.upgradeEncoding(hash)) {
+            identity.setPasswordHash(passwords.encode(password));
+        }
+        User user = identity.getUser();
+        user.getSports().size(); // load inside the transaction, for the response
+        return user;
+    }
+
+    @Transactional(readOnly = true)
+    public User load(UUID userId) {
+        User user = users.findWithDetailsById(userId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.UNAUTHORIZED, "invalid-token", "Invalid or expired token", "Sign in again."));
+        user.getIdentities().size(); // load both collections inside the transaction
+        return user;
+    }
+}

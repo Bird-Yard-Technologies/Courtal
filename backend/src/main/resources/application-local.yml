@@ -9,6 +9,11 @@ spring:
     port: ${MAIL_PORT:1025}
 
 courtal:
+  auth:
+    # A fixed key for local development only. Production reads AUTH_JWT_SECRET.
+    jwt-secret: ${AUTH_JWT_SECRET:bG9jYWwtZGV2ZWxvcG1lbnQtb25seS1jb3VydGFsLWp3dC1rZXktMzJieXRlcw==}
+    # http://localhost has no TLS.
+    cookie-secure: false
   mail:
     from: ${MAIL_FROM:Courtal <hello@courtal.local>}
   storage:

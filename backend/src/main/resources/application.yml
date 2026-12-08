@@ -21,6 +21,13 @@ spring:
     time-zone: UTC
 
 courtal:
+  auth:
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    cookie-secure: true
+    sign-in-limit: 10
+    sign-up-limit: 5
+    limit-window: 5m
   reference-data:
     # kit/data/seed.json, copied into the jar by the build.
     seed: classpath:seed/seed.json
