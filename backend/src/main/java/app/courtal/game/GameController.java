@@ -7,7 +7,6 @@ import app.courtal.api.model.InviteMessageDto;
 import app.courtal.api.model.LanguageDto;
 import app.courtal.api.model.PlayedWithDto;
 import app.courtal.auth.CurrentUser;
-import app.courtal.common.error.ApiException;
 import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
 import app.courtal.user.UserRepository;
@@ -33,6 +32,7 @@ class GameController implements GamesApi {
     private final InviteMessages messages;
     private final ReferenceData reference;
     private final Clock clock;
+    private final PlayedWith playedWith;
 
     GameController(
             GameService service,
@@ -40,13 +40,15 @@ class GameController implements GamesApi {
             UserRepository users,
             InviteMessages messages,
             ReferenceData reference,
-            Clock clock) {
+            Clock clock,
+            PlayedWith playedWith) {
         this.service = service;
         this.mapper = mapper;
         this.users = users;
         this.messages = messages;
         this.reference = reference;
         this.clock = clock;
+        this.playedWith = playedWith;
     }
 
     @Override
@@ -131,7 +133,9 @@ class GameController implements GamesApi {
 
     @Override
     public ResponseEntity<List<PlayedWithDto>> listPlayedWith() {
-        throw ApiException.notImplemented("People you played with");
+        return ResponseEntity.ok(playedWith.of(CurrentUser.id()).stream()
+                .map(p -> new PlayedWithDto(p.userId(), p.firstName(), p.initial()))
+                .toList());
     }
 
     private Language language(UUID userId) {
