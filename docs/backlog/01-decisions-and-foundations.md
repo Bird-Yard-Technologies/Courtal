@@ -109,6 +109,8 @@ Agent B's mock-ups (E0-S9) work out the details in this direction.
 
 Requests are re-checked whenever an open game is created or changed. In this version players are matched only with open games, not with each other.
 
+**Also to decide.** How to match a player who has not set a level. Since D3, sign-up no longer asks for one.
+
 **What this blocks.** E6-S2 (matching service).
 
 ## TASK D8 | Decide how repeating games work | team,decision | M | m5 | needs:
@@ -476,15 +478,21 @@ Branch protection on `main`: pull requests only, all checks green, at least one 
 - The Games tab with a game sheet open.
 - The public invite page.
 
-**Proposed direction to show.**
+**Direction (decided in D1).**
 - The app sits in a centred column.
 - The floating tab bar becomes a side rail on the left.
 - Sheets open as side panels or centred dialogs, with Escape and a backdrop click to close (there is no swipe on desktop).
 
-Include one alternative if a different direction looks clearly better. The mock-ups can be static pages in the website or images, whichever is faster.
+The mock-ups work out the details in this direction:
+- the column width;
+- which sheets become side panels and which dialogs;
+- how the map backgrounds behave.
+
+They can be static pages in the website or images, whichever is faster.
 
 **Done when.**
-- The team has looked at the mock-ups and recorded the answer in decision D1.
+- The team has approved the mock-ups.
+- Any detail they settle is added to D1 in `docs/decisions.md`.
 
 ## STORY E0-S10 | Load the reference data from the build kit | backend | S | m0 | needs: E0-S2, E0-S4
 
@@ -571,6 +579,30 @@ Include one alternative if a different direction looks clearly better. The mock-
 - `AGENTS.md` lists the sizes and the real-phone check.
 - A person has merged it.
 
+## STORY E0-S14 | Update the stories to match decisions D1 to D4 | backend | S | m0 | needs: D1, D2, D3, D4
+
+**Why.** The team decided D1 to D4 on 2026-12-08. Several stories still describe the old proposals, such as name-only guests on the invite page and the "About you" step at sign-up. The agents follow the story text, so it has to say the same as the decisions.
+
+**What to change** in Jira and in `docs/backlog`:
+- **D1, desktop layout:** the stories for the desktop mock-ups, the sheet component and the app shell.
+- **D2, invite link:**
+  - the contract, game tables and creation rules;
+  - the organise form and the share sheet;
+  - the public invite API and page;
+  - join requests and the organiser sheet.
+- **D3, sign-up:**
+  - the accounts contract, user tables and profile API;
+  - the sign-up screens;
+  - matching, player profiles and the Profile tab.
+- **D4, languages:**
+  - translations in the app shell;
+  - the user's language for emails and notifications;
+  - the language rule in `AGENTS.md` section 4.
+
+**Done when.**
+- Every affected story says the same as `docs/decisions.md`.
+- A person has merged the pull request.
+
 # EPIC E1 | Website design system | m1
 
 The building blocks every website screen uses, matching `kit/docs/02-design-system.md` and the prototype pixel for pixel at phone size:
@@ -656,10 +688,14 @@ Getting these right once means every feature screen after this is mostly assembl
   - Focus moves into the sheet when it opens and returns to the button that opened it when it closes.
   - Focus stays inside while it is open, and the sheet has a proper dialog role and title.
 - **Motion.** The animation uses the design system curve, and is replaced by a simple fade when Reduce Motion is on.
-- **Desktop.** The desktop variant (side panel or dialog) follows decision D1 and can be added once it is decided.
+- **Desktop (decision D1).**
+  - On wide screens a sheet opens as a side panel or a centred dialog instead of sliding up, as in the E0-S9 mock-ups.
+  - It closes with Escape or a click on the backdrop.
+  - Stacking, URLs and focus work as on phones.
 
 **Done when.**
 - A demo sheet, and a sheet opened from it, behave as above on an iPhone, on an Android phone and with a mouse.
+- On desktop the same sheets open as side panels or dialogs.
 - The Playwright tests cover swipe, backdrop, Escape, stacking and back button.
 
 ## STORY E1-S4 | Build toasts, confirm dialogs, the tab bar and header pills | web | M | m1 | needs: E1-S1
@@ -720,11 +756,18 @@ Getting these right once means every feature screen after this is mostly assembl
 **What to build.**
 - **Routes** for Home, Courts, Games and Profile, with the tab bar. Sheets open on top of the current tab using the sheet component's URL handling.
 - **Signed-in check.** Pages behind sign-in send signed-out visitors to Welcome, then return them afterwards (finished in E2-S9). Public pages (Welcome, sign-up, the invite page) need no account.
-- **Breakpoints.** Phone first. Desktop layout per decision D1 once decided.
-- **Translations.** All user-facing text goes through a translation file from day one (next-intl or similar), with English as the default, so Romanian can be added later without touching components (decision D4).
+- **Breakpoints.** Phone first. On desktop (decision D1):
+  - the app sits in a centred column;
+  - the tab bar becomes a side rail on the left, as in the E0-S9 mock-ups.
+- **Romanian and English (decision D4).** Every feature is in both languages from launch.
+  - All user-facing text goes through translation files (next-intl or similar). Nothing is hard-coded in components.
+  - **Language choice:** Romanian when the browser language is Romanian, otherwise English. The server reads it from the `Accept-Language` header, so the first page already shows in the right language.
+  - **Who writes the text:** the prototype's wording is the English text. Each screen story ships its Romanian text too, and a Romanian speaker on the team reviews it in the pull request.
 - **Map background.** The light Cluj map behind the top of Home, and the dark one on Welcome (`kit/assets/images/cluj-light.svg` and `cluj-dark.svg`).
 - **Component gallery.** A page available only in development that shows every component in every state, used to compare against `kit/screenshots/`.
 
 **Done when.**
 - You can move between the four tabs, open and close a demo sheet on each, and reload without losing your place.
 - The gallery page lists every component built so far.
+- A page shows in Romanian in a browser set to Romanian, and in English otherwise.
+- The desktop layout shows the centred column and the side rail.

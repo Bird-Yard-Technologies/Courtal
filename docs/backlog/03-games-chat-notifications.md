@@ -60,6 +60,7 @@ Rule from the spec: games are private by default. Strangers only see a game when
 **What to build.** A clear set of statuses for each spot: requested, accepted, declined, removed, left.
 - **Player:**
   - **Ask to join** with a position (or without, when positions are off). Allowed only for open positions with a free spot and only once per game.
+  - **From the invite link** (decision D2): when the organiser chose approval for the link, people with the link can ask for any free spot, not only the public ones.
   - **Cancel my request** while it is pending.
   - **Leave** after being accepted. The spot opens up again.
 - **Organiser:**
@@ -86,6 +87,7 @@ Rule from the spec: games are private by default. Strangers only see a game when
   - **For a player:** the hero data, the info grid (When, Format, Level, Spots open), the open positions, "Organised by {name}" and the players with level, number of games and position.
   - **For the organiser:** the same, plus the requests waiting and the visibility (Private or Open to everyone).
 - **Public player profile:** initial, first name, level in the game's sport, games played and preferred position.
+- **Missing level.** It is empty for players who have not set one yet (decision D3).
 - **Privacy.** Last names, emails and phone numbers of other players never appear in any response. A test checks every response schema for this.
 
 **Done when.**
@@ -161,6 +163,7 @@ Rule from the spec: games are private by default. Strangers only see a game when
   - **Accepted:** shown live or on the next visit, with the toast "{Organiser} accepted you. You're in."
   - **You're in:** with Leave (asks for confirmation: "Leave this game?") and Group chat.
 - **Player profile sheet:** initial, name, level for the sport, games played and preferred position.
+- **Missing level.** Players may not have set a level yet (decision D3). Ask the team how to show that if the prototype has no case for it.
 
 **Done when.**
 - A second test user can ask to join a public game.
@@ -173,7 +176,7 @@ Rule from the spec: games are private by default. Strangers only see a game when
 **What to build.**
 - **Hero and info** as on the game sheet, plus Open in Google Maps.
 - **Group chat button,** plus a label showing "Private" or "Open to everyone".
-- **Want to join:** each request with name, position and level, and Decline or Accept.
+- **Want to join:** each request with name, position and level, and Decline or Accept. This includes requests from the invite link when the organiser chose approval (decision D2).
   - Tapping the name opens the player's profile sheet.
   - When a position is already full, Accept is not offered for it.
 - **Players:**
@@ -303,7 +306,11 @@ This epic adds the notification system to the backend, with email and web push f
   - a payment request or reminder;
   - a game was changed or cancelled;
   - the next occurrence of a repeating game.
-- **Storage.** Each notification is stored per user, with a type, a short text in the kit's tone, a link target (which game or chat) and read or unread.
+- **Storage.** Each notification is stored per user, with:
+  - a type;
+  - a short text in the kit's tone, in the user's language (Romanian or English, decision D4);
+  - a link target (which game or chat);
+  - read or unread.
 - **Endpoints:** list my notifications and mark them read.
 - **Noise control.** Group bursts, for example many chat messages become "3 new messages in Football 6v6".
 
@@ -323,7 +330,7 @@ This epic adds the notification system to the backend, with email and web push f
   - send with VAPID keys;
   - remove subscriptions the browser reports as expired.
 - **Email:**
-  - short emails with one link, sent through the provider from decision D13 (Mailpit locally);
+  - short emails with one link, in the user's language (decision D4), sent through the provider from decision D13 (Mailpit locally);
   - respect quiet grouping (no email per chat message).
 - **Later channels.** Firebase (Android) and Apple push (iOS) can be added later as extra channels without changing the events.
 

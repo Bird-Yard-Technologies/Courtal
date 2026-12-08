@@ -2,7 +2,7 @@
 
 People can create an account, sign in and tell Courtal what they play:
 - with email and password, Google or Apple;
-- with onboarding for sports and levels;
+- with no onboarding questions: the name comes from the Google or Apple account, and sports and level are set later in Profile (decision D3);
 - with profile basics, password reset and account deletion.
 
 The backend supports cookies for the website and bearer tokens for the future mobile apps from the start, so the apps need no auth rework later.
@@ -24,7 +24,9 @@ The backend supports cookies for the website and bearer tokens for the future mo
   - Set my sports and levels.
   - Delete my account.
 - **Schemas:**
-  - Me: id, first name, last name, city, main sport, avatar URL, sports with level and preferred position. No other players' contact details ever appear in any schema.
+  - Me: id, first name, last name, city, main sport, language (`ro` or `en`), avatar URL, sports with level and preferred position.
+    - The level can be empty (decision D3).
+    - No other players' contact details ever appear in any schema.
   - Session.
   - Validation errors.
 
@@ -42,9 +44,12 @@ Agent B reviews the pull request before it is merged.
 - **`users` table:**
   - id, first name, last name, email (unique, case-insensitive), auth provider(s);
   - city (default Cluj-Napoca), main sport (`all` or a sport);
+  - language (`ro` or `en`) for emails and notifications. It is set from the browser language at sign-up (decision D4).
   - optional avatar URL, notification settings;
   - created and updated times.
-- **`sport_profiles` table.** One row per user and sport, with level (beginner, intermediate, advanced) and an optional preferred position.
+- **`sport_profiles` table.** One row per user and sport, with:
+  - level (beginner, intermediate or advanced), empty until the player sets it in Profile (decision D3);
+  - an optional preferred position.
 - **`user_identities` table** for linked sign-in methods (email/password, Google subject id, Apple subject id). One person can use several.
 - **Deletion.** Deleting a user removes or anonymises their personal data. The exact rule is decided with D15, so for now design for it.
 
@@ -57,7 +62,7 @@ Agent B reviews the pull request before it is merged.
 **Why.** Email and password is the sign-in method that works for everyone, and it sets up the session system the other methods reuse.
 
 **What to build.**
-- **Sign-up** with first name, email and password:
+- **Sign-up** with email and password. Ask the team before finishing this part: decision D3 leaves open where the first name comes from for email sign-up.
   - passwords hashed with a strong algorithm (Argon2id or bcrypt);
   - a sensible minimum length and a check against common passwords.
 - **Sign-in:**
@@ -98,7 +103,7 @@ Agent B reviews the pull request before it is merged.
 - **Request a reset** by email address. The answer is always the same ("If this email has an account, we sent a link") so nobody can find out which emails are registered.
 - **The link:** a single-use token stored hashed, valid for 1 hour. Using it sets a new password and signs out all other sessions.
 - **Email sending** goes through a small interface, so the provider (decision D13) can be plugged in later. Locally, emails go to Mailpit.
-- **Email text:** short, in the kit's tone, no exclamation marks.
+- **Email text:** short, in the kit's tone, no exclamation marks, in the person's language (Romanian or English, decision D4).
 
 **Done when.**
 - An integration test requests a reset, reads the email from the test mail server, follows the link and signs in with the new password.
@@ -122,13 +127,13 @@ Agent B reviews the pull request before it is merged.
 - Tests with a signed test token pass.
 - With real credentials, signing in with Apple on the staging website works.
 
-## STORY E2-S7 | Implement the profile and onboarding API | backend | S | m1 | needs: E2-S2
+## STORY E2-S7 | Implement the profile API | backend | S | m1 | needs: E2-S2
 
-**Why.** After sign-up, people pick the sports they play and their level. Later they change their main sport, city and levels from Home and Profile.
+**Why.** Sign-up no longer asks for sports or level (decision D3). People set them later in Profile, and change their main sport and city from Home and Profile.
 
 **What to build.**
-- **Me:** read and update first and last name, city, main sport and avatar.
-- **My sports:** set the list of sports with a level each, plus an optional preferred position.
+- **Me:** read and update first and last name, city, main sport, language and avatar. The website keeps the language in step with the browser language (decision D4).
+- **My sports:** set the list of sports, each with an optional level and an optional preferred position.
 - **Validation:** only sports, levels, cities and positions that exist in the reference data.
 - **Delete my account:**
   - asks the client to confirm;
@@ -145,15 +150,21 @@ Agent B reviews the pull request before it is merged.
 - **Welcome.**
   - Dark Abyss background with the stylised dark Cluj map, a city pill at the top, the wordmark and the tagline "Find your game."
   - Buttons: Get started (green) and I have an account.
-- **Create account, step 1.** A sheet with Continue with Apple, Continue with Google, or email and password, then Continue.
-- **Create account, step 2, "About you".** "What do you play?" (pick one or more sports), then "Your level" (one per sport, or one for all, depending on decision D3), then Start playing.
+- **Create account.** A sheet with Continue with Apple, Continue with Google, or email and password, then Continue.
+- **No "About you" step (decision D3).**
+  - After creating the account the person lands straight on Home (or back on the invite link they came from).
+  - The name comes from the Google or Apple account.
+  - Sports and level are set later in Profile.
+  - The prototype's step 2 is not built.
+- **Email sign-up.** Where the first name comes from is still open in D3. Ask the team before building this part.
 - **Sign in, "Welcome back".** Sign in with Apple, Sign in with Google, or email and password, plus "Forgot password?" which starts the reset flow.
 - **Reset password page.** For the link in the email.
 - **Errors** appear next to the field, in short sentence-case text.
 
 **Done when.**
-- A new person can create an account with email and land on Home.
-- Google sign-in works locally.
+- A new person can sign up with Google locally and lands straight on Home, with their name from the Google account.
+- Email sign-up works as the team settles the open point in D3.
+- Every screen shows in Romanian or English, following the browser language (decision D4).
 - The screens match the screenshots at 390 x 844.
 - They work at every phone size in `AGENTS.md`, including with the keyboard open on each field.
 
@@ -180,7 +191,7 @@ The core loop of Courtal and the first thing the research points to:
 1. An organiser sets up a game.
 2. They get a link and a ready-made message in Romanian or English.
 3. They send it to friends on WhatsApp.
-4. A friend opens the link on their phone (with or without the app or an account) and takes a spot.
+4. A friend opens the link on their phone, signs in or creates an account, and takes a spot. Depending on the organiser's choice, they join straight away or ask and wait for the organiser (decision D2).
 
 This epic ends with milestone M2: the loop works end to end on a real phone.
 
@@ -194,9 +205,10 @@ This epic ends with milestone M2: the loop works end to end on a real phone.
   - Get the invite message in a given language.
   - Get the calendar file.
   - List "people you played with".
-- **Public endpoints** (no account): read an invite by code, and join it.
+- **Public endpoint** (no account): read an invite by code.
+- **Join from an invite** (account needed, decision D2): take a spot, or ask for one when the organiser wants to approve people.
 - **Schemas:**
-  - Game: sport, format, positions on or off, level, city, venue or custom venue name, court status ("I have a court" or "Find one later"), start, length, repeat, visibility, open positions, invite code, status, created by.
+  - Game: sport, format, positions on or off, level, city, venue or custom venue name, court status ("I have a court" or "Find one later"), start, length, repeat, visibility, open positions, how people with the link join (straight away or after approval, decision D2), invite code, status, created by.
   - Roster: spots per position, with who holds each.
   - Public invite: only what a stranger may see, meaning first names and open spots, never contact details.
 
@@ -217,12 +229,13 @@ Agent B reviews before merge.
   - court status (`have` or `later`), start time, length (60, 90 or 120 minutes);
   - series id (for repeating games later);
   - visibility (`private` by default, or `open`), the positions open to the public;
+  - how people with the invite link join: `instant` or `approval` (decision D2);
   - invite code, status (scheduled, cancelled, finished);
   - optional price and payment method;
   - timestamps.
 - **`memberships` table.** One row per spot:
   - the game;
-  - a user, or a guest name for people the organiser added by name or who joined from the invite page without an account;
+  - a user, or a guest name for people the organiser added by name. People who join from the invite link always have an account (decision D2);
   - position, role (organiser or player);
   - status (requested, accepted, declined, removed, left);
   - source (invite link, public, added by organiser);
@@ -248,6 +261,7 @@ Agent B reviews before merge.
   - "Play with positions" only for formats that have positions (football, volleyball 6v6, basketball 5v5, padel sides). When off, all spots are generic.
   - The organiser takes the first spot. They can add other people by name into specific spots.
   - Visibility is private unless "Open to everyone" is on. Then only the ticked positions with free spots are public.
+  - The organiser chooses how people with the invite link join: straight away, or by asking and waiting for the organiser's approval (decision D2).
   - "Find one later" games have candidate days and time windows instead of a start time.
 - **Edit a game.** Same rules. Changes are recorded so players can be notified once notifications exist (E9).
 - **Cancel a game:**
@@ -319,6 +333,9 @@ Agent B reviews before merge.
 13. **Who can join:**
     - "Open to everyone" is off by default, with the line "Only people with your invite link can join".
     - When on: "Anyone on Courtal can ask for the spots below", with a checkbox row per position that has free spots ("{n} left").
+    - **New (decision D2):** a choice for people with the invite link: they join straight away, or they ask and the organiser approves them.
+      - The prototype does not have it, so the wording follows the copy rules in `AGENTS.md` and the team checks it in the pull request.
+      - Ask the team which option is the default.
 14. **Create game:** disabled until the form is complete. Then the toast "Game created. Your group chat is ready." appears and the Share sheet opens.
 
 **Also.**
@@ -360,10 +377,11 @@ Agent B reviews before merge.
   - open spots per position, and the first names of people already in;
   - for "Find one later" games, the candidate days and times.
   - No emails, phone numbers or last names.
-- **Join from the invite:**
-  - a name and a spot, or the times the person can play for "Find one later" games;
-  - whether this joins straight away or creates a request follows decision D2;
-  - if the person is signed in, the spot is linked to their account instead of a guest name.
+- **Join from the invite** (an account is needed, decision D2):
+  - a spot, or the times the person can play for "Find one later" games;
+  - the spot is linked to the person's account. There are no name-only guests;
+  - if the organiser chose `instant`, the person is in straight away;
+  - if they chose `approval`, it creates a request. The organiser accepts or declines it with the request flow from E4-S3; until that exists, requests wait.
 - **Safety:**
   - rate limit per IP and per code;
   - reject joining a full position or a cancelled or past game;
@@ -373,11 +391,12 @@ Agent B reviews before merge.
 **Done when.**
 - Integration tests cover:
   - reading an invite;
-  - joining as a guest and as a signed-in user;
+  - joining straight away and asking to join;
+  - a signed-out join attempt (rejected);
   - a full spot, a cancelled game and the rate limit;
   - no personal data beyond first names in the response.
 
-## STORY E3-S8 | Build the public invite page | web | L | m2 | needs: D2, E3-S1
+## STORY E3-S8 | Build the public invite page | web | L | m2 | needs: D2, E3-S1, E2-S9
 
 **Why.** This is the page the organiser's friends open from WhatsApp, often on a phone without the app and without an account. It is the first impression Courtal makes on most new users, so it must be fast and simple (screenshot `11-invite`).
 
@@ -386,7 +405,10 @@ Agent B reviews before merge.
 - **Content:**
   - "{Organiser} invited you", the game card, date, venue and level.
   - **Pick your spot:** radio rows of positions with "{n} open". For "Find one later" games, "When can you play?" with tiles to pick from instead.
-  - **Your name,** then **Join game.** If the person is signed in, their name is prefilled.
+  - **Join game** (decision D2):
+    - A signed-out visitor is sent to create an account or sign in. They come back to this page with their spot still picked (E2-S9). There is no name-only join.
+    - When the organiser chose approval, the button asks to join instead, and the confirmation says the organiser will confirm.
+- **Language.** Romanian or English, following the visitor's browser language (decision D4).
 - **Confirmation:**
   - "You're in." with Add to calendar (downloads the `.ics` file from E3-S9) and Open in Google Maps (`https://www.google.com/maps/search/?api=1&query={venue}, Cluj-Napoca`);
   - for "Find one later" games, "{Organiser} will confirm the time."
@@ -402,7 +424,8 @@ Agent B reviews before merge.
 
 **Done when.**
 - Opening the link of a game created in E3-S5 on a real phone shows the page.
-- A friend can join with only a name, and the organiser sees them in the roster.
+- A friend without an account can create one from the link, come back to the page and join.
+- The organiser then sees them in the roster, or in the requests when approval is on.
 - The link preview shows correctly when pasted into WhatsApp.
 
 ## STORY E3-S9 | Provide a calendar file for each game | backend | S | m2 | needs: E3-S2

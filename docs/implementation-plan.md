@@ -72,10 +72,10 @@ These come from `kit/docs/04-open-decisions.md` and from the kit analysis. Each 
 
 | # | Decision | Proposed | Blocks |
 |---|---|---|---|
-| D1 | Desktop layout. The kit has phone designs only | Centred app column on desktop; tab bar becomes a side rail; sheets become side panels or dialogs. B makes a mock-up for approval (story E0-S9) | All web screens on desktop |
-| D2 | Joining via invite link: straight in or request? Account needed? | Straight in, name only, no account (as in the prototype). Organiser can remove | E3-S7, E3-S8 |
-| D3 | Onboarding level: one level for all sports (prototype) or one per sport (spec)? | One per sport, as the spec says | E2-S8 |
-| D4 | App UI language and default | English UI, invites in RO and EN; Romanian UI later | E1-S6 (i18n setup) |
+| D1 | Desktop layout. The kit has phone designs only | **Decided 2026-12-08:** centred app column; tab bar becomes a left side rail; sheets become side panels or dialogs. Details in the E0-S9 mock-ups | All web screens on desktop |
+| D2 | Joining via invite link: straight in or request? Account needed? | **Decided 2026-12-08:** the organiser chooses straight in or approval for the link; an account is required, no name-only guests | E3-S7, E3-S8 |
+| D3 | Onboarding level: one level for all sports (prototype) or one per sport (spec)? | **Decided 2026-12-08:** no "About you" step; name from Google or Apple; level self-assessed in Profile later. Open: name for email sign-up | E2-S8 |
+| D4 | App UI language and default | **Decided 2026-12-08:** Romanian and English for every feature; Romanian if the browser language is Romanian, otherwise English | E1-S6 (i18n setup) |
 | D5 | Cities at launch | Cluj-Napoca only; other cities shown as "coming soon" or hidden | E7, E6 |
 | D6 | Group chat lifetime | Read-only after the game ends, deleted after 30 days, one chat per occurrence | E5-S2 |
 | D7 | Matching rules for Find a match | Same sport and city, level within one step, overlapping time, distance; match with open games only; re-check when games change | E6-S2 |
@@ -96,7 +96,7 @@ The order follows the kit's build order. No dates, because the agents' pace is n
 | Milestone | Goal | Epics |
 |---|---|---|
 | **M0 Foundations** | Both agents can build, test and run everything locally | E0, start of E1 |
-| **M1 Accounts** | Sign up, sign in, onboarding, profile basics | E1, E2 |
+| **M1 Accounts** | Sign up, sign in, profile basics | E1, E2 |
 | **M2 Core loop** | Organise a game, share it, a friend opens the link on a phone and joins | E3, first stories of E4 |
 | **M3 Games and chat** | Browse open games, request to join, organiser tools, group chat, notifications. First staging deploy | E4, E5, E9, staging part of E11 |
 | **M4 Find and courts** | Find a match, courts list, profile and badges | E6, E7, E8 |
@@ -179,7 +179,7 @@ Format: `ID · Title` (owner, size S/M/L), then acceptance criteria. "A" is the 
   - Single-use expiring link by email; Mailpit locally.
 - **E2-S6 · Apple sign-in** (A, M)
   - Verify Apple identity tokens; handle private relay emails. Needs an Apple Developer account (Team).
-- **E2-S7 · Profile and onboarding API** (A, S)
+- **E2-S7 · Profile API** (A, S)
   - Read and update me, sports and levels, main sport, city; delete my account.
 - **E2-S8 · Welcome, create account and sign in screens** (B, M, needs D3)
   - Welcome with the dark map, Create account steps 1 and 2, Sign in, Forgot password, wording from the prototype.
@@ -190,7 +190,7 @@ Format: `ID · Title` (owner, size S/M/L), then acceptance criteria. "A" is the 
 
 - **E3-S1 · Contract: games, invites, public invite** (A, S)
 - **E3-S2 · Game and membership schema** (A, M)
-  - Game fields from `03-data-model.md`; membership with position, role, status, source; spots the organiser fills with a name only.
+  - Game fields from `03-data-model.md`; membership with position, role, status, source; spots the organiser fills with a name only (people joining from the link always have an account, D2).
   - Invite codes: short, unique, no look-alike characters.
 - **E3-S3 · Create, edit and cancel a game** (A, M)
   - Validation: venue offers the sport, start 06:00 to 23:30 in 30 minute steps, length 60, 90 or 120, positions only for formats that have them.

@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-103 issues: 47 for agent A, 32 for agent B, 24 for the team.
+104 issues: 48 for agent A, 32 for agent B, 24 for the team.
 
 
 ### M0 Foundations
@@ -46,6 +46,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-110 | E0-S11 | Write the agent assignment file | Agent A | David Biris | Done | none |
 | COURTAL-111 | E0-S12 | Assign every open issue to the person who implements it | Agent A | David Biris | Done | COURTAL-110 |
 | COURTAL-112 | E0-S13 | Test the website at real phone sizes, not only the kit's | Agent A | David Biris | Done | COURTAL-110 |
+| COURTAL-118 | E0-S14 | Update the stories to match decisions D1 to D4 | Agent A | David Biris | In Progress | COURTAL-15, COURTAL-16, COURTAL-17, COURTAL-18 |
 | COURTAL-33 | E0-S3 | Fix the design documents and agent notes in the kit | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-31 |
 | COURTAL-34 | E0-S4 | Create the Spring Boot backend skeleton | Agent A | David Biris | To Do | COURTAL-31 |
 | COURTAL-35 | E0-S5 | Set up the local development environment | Agent A | David Biris | To Do | COURTAL-31 |
@@ -80,7 +81,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-50 | E2-S4 | Implement sign-in with Google | Agent A | David Biris | To Do | COURTAL-49 |
 | COURTAL-51 | E2-S5 | Implement password reset by email | Agent A | David Biris | To Do | COURTAL-49 |
 | COURTAL-52 | E2-S6 | Implement sign-in with Apple | Agent A | David Biris | To Do | COURTAL-49 |
-| COURTAL-53 | E2-S7 | Implement the profile and onboarding API | Agent A | David Biris | To Do | COURTAL-48 |
+| COURTAL-53 | E2-S7 | Implement the profile API | Agent A | David Biris | To Do | COURTAL-48 |
 | COURTAL-54 | E2-S8 | Build the Welcome, Create account and Sign in screens | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-17, COURTAL-42, COURTAL-43, COURTAL-47 |
 | COURTAL-55 | E2-S9 | Handle the signed-in session on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-47, COURTAL-46 |
 
@@ -96,7 +97,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-60 | E3-S5 | Build the Organise a game sheet | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-56, COURTAL-42, COURTAL-43 |
 | COURTAL-61 | E3-S6 | Build the Share sheet | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-60, COURTAL-59 |
 | COURTAL-62 | E3-S7 | Implement the public invite API | Agent A | David Biris | To Do | COURTAL-16, COURTAL-58 |
-| COURTAL-63 | E3-S8 | Build the public invite page | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-16, COURTAL-56 |
+| COURTAL-63 | E3-S8 | Build the public invite page | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-16, COURTAL-56, COURTAL-55 |
 | COURTAL-64 | E3-S9 | Provide a calendar file for each game | Agent A | David Biris | To Do | COURTAL-57 |
 | COURTAL-65 | E3-S10 | List the people you played with | Agent A | David Biris | To Do | COURTAL-57 |
 | COURTAL-66 | E4-S1 | Write the API contract for open games, join requests and my games | Agent A | David Biris | To Do | COURTAL-56 |
