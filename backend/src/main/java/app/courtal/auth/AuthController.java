@@ -24,13 +24,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Email and password sign-up and sign-in, sessions and CSRF. Google, Apple and password reset come next. */
+/** Sign-up and sign-in (email and password, Google), sessions and CSRF. Apple and password reset come next. */
 @RestController
 class AuthController implements AuthApi {
 
     static final String BODY = "body";
 
     private final AuthService auth;
+    private final GoogleSignIn google;
     private final TokenService tokens;
     private final RefreshTokenService refreshTokens;
     private final SessionCookies cookies;
@@ -41,6 +42,7 @@ class AuthController implements AuthApi {
 
     AuthController(
             AuthService auth,
+            GoogleSignIn google,
             TokenService tokens,
             RefreshTokenService refreshTokens,
             SessionCookies cookies,
@@ -49,6 +51,7 @@ class AuthController implements AuthApi {
             HttpServletRequest request,
             Clock clock) {
         this.auth = auth;
+        this.google = google;
         this.tokens = tokens;
         this.refreshTokens = refreshTokens;
         this.cookies = cookies;
@@ -113,7 +116,11 @@ class AuthController implements AuthApi {
 
     @Override
     public ResponseEntity<SessionDto> signInWithGoogle(GoogleSignInRequestDto body, String delivery) {
-        throw ApiException.notImplemented("Sign in with Google");
+        limiter.hit("sign-in:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
+        GoogleSignIn.GoogleIdentity google = this.google.verify(body.getIdToken());
+        AuthService.ProviderSignIn result =
+                auth.signInWithGoogle(google, languageFromHeader(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+        return session(HttpStatus.OK, result.user(), result.created(), delivery);
     }
 
     @Override
