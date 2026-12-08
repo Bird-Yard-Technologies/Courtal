@@ -2,6 +2,11 @@
 
 The full brand rules are in `assets/brand/Courtal_Brand_Book_v1.pdf`. This file lists the values the prototype actually uses, so the app matches it.
 
+The brand book is older than this file and the prototype. Where they disagree, this file wins:
+- buttons and chips are never full pills;
+- no middle dot, em dash, en dash or exclamation mark;
+- Courtal does not take court bookings in this version, so the brand book's booking screens are not built.
+
 ## Brand
 
 - **Personality:**
@@ -29,6 +34,8 @@ The full brand rules are in `assets/brand/Courtal_Brand_Book_v1.pdf`. This file 
 | `white` | `#FFFFFF` | Cards, inputs, other people's chat bubbles |
 | `ink-2` | `#5B6E6A` | Secondary text, captions, hints |
 | `danger` | `#C4122F` | Destructive text (Cancel game, Remove confirm) |
+| `status-green` | `#0E8A10` | Status text on white cards ("Confirmed", "Open", "{n} requests waiting"). 4.5:1 on white |
+| `date-green` | `#0E7A10` | Weekday on date tiles. 5.5:1 on white, 5.0:1 on the date tile fill |
 | `sun` | `#FFD23F` | Marketing accent only. Never inside the app UI or the logo |
 
 Lines and fills are Abyss at low opacity:
@@ -36,7 +43,24 @@ Lines and fills are Abyss at low opacity:
 - Track fills: `rgba(15,46,42,.06)`.
 - Unselected switch: `rgba(15,46,42,.16)`.
 
-Readable pairs from the brand book: Abyss on Paper, Green on Abyss, Abyss on Green. Never green text on white.
+Readable pairs from the brand book: Abyss on Paper, Green on Abyss, Abyss on Green. Never Playin Green text on white (it is only 2:1). Green text on a light surface uses `status-green` or `date-green`.
+
+### One-off colours in the prototype
+
+The prototype also uses these colours, each in one component. Use them only where the prototype does; anywhere else, use a token above. The team may later fold them into the tokens or drop them.
+
+| Hex | Where |
+|---|---|
+| `#F2F5F1` | Date tile fill on game cards |
+| `#F1F3F0` | Medal fill of a locked badge (Profile) |
+| `#8A9A97` | Chevrons in pickers and rows, icon of a locked badge. 2.9:1 on white, just under the 3:1 WCAG asks for icons |
+| `#5F716D` | Unselected tab bar label and icon. 5.2:1 on white |
+| `#DDE7E4` | Venue line on game images |
+| `#A7BDB8` | Secondary text on dark game cards |
+| `#C9D6D3` | "{name} invited you" on the invite page header |
+| `#000000` | Sign in with Apple button (Apple asks for a black, white or outlined button) |
+
+`#9DB5AF` is in the source but never shown: it belongs to a dark tab bar variant that is switched off. Do not use it.
 
 ## Type
 
@@ -65,7 +89,7 @@ Readable pairs from the brand book: Abyss on Paper, Green on Abyss, Abyss on Gre
 | Segmented control track / segment | 12 / 9 |
 | Small buttons inside rows (Accept, Remove, Paid) | 10 |
 | Inputs | 12-14 |
-| Cards | 18-20 |
+| Cards | 22-24 (game, venue, stat and list cards); 26 for large image cards and menus; 18 for grouped form rows and inbox rows inside sheets |
 | Sheets | 38, inset 8 px from the screen edges |
 | Tab bar | 32 (floating, 64 px high, 18 px from the sides, 22 px from the bottom) |
 | Avatars, day buttons, radio dots | round |
