@@ -1,0 +1,296 @@
+/*
+ * The sheet, from the prototype's sheetStyle and bdStyle: inset 8 px from the screen's edges, radius 38, the
+ * sheet glass, over a backdrop of black at 28%. It slides up with the design system's curve.
+ */
+
+/* The native dialog covers the screen; the backdrop and the surface are drawn inside it. */
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--color-abyss);
+}
+
+.dialog::backdrop {
+  background: transparent;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+/* The page behind does not scroll while a sheet is open. */
+:global(html:has(dialog[data-sheet][open])) {
+  overflow: hidden;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-backdrop);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* Only the top sheet's backdrop shows, so stacked sheets do not darken the page twice. */
+.dialog[data-state="open"]:not([data-covered]) .backdrop {
+  opacity: 1;
+}
+
+.surface {
+  position: absolute;
+  right: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--sheet-height) - 8px);
+  overflow: hidden;
+  border: var(--sheet-border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet-background);
+  -webkit-backdrop-filter: var(--sheet-filter);
+  backdrop-filter: var(--sheet-filter);
+  box-shadow: var(--sheet-shadow);
+  transform: translateY(108%);
+  transition: transform var(--duration-sheet) var(--ease-sheet);
+}
+
+.dialog[data-state="open"] .surface {
+  transform: none;
+}
+
+/* Covered by a sheet opened from this one: it moves out of the way and comes back when that one closes. */
+.dialog[data-state="open"][data-covered] .surface {
+  transform: translateY(108%);
+}
+
+/*
+ * The grabber, as in the prototype: a full-width strip 24 px high with a 38 x 5 bar. A tap closes the
+ * sheet, as does a swipe down that starts on it.
+ *
+ * A deliberate exception to the 44 px tap target rule, decided in the COURTAL-43 review: it keeps the kit's
+ * layout, and it meets WCAG's 24 px minimum (AA). A slightly missed tap is harmless: the backdrop above it
+ * also closes the sheet, and the title below does nothing. Swiping, the backdrop and Escape are the main
+ * ways to close; screen readers reach it by focus, where size does not matter.
+ */
+.grabber {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grabber:active {
+  cursor: grabbing;
+}
+
+.grabberBar {
+  display: block;
+  width: 38px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-grabber);
+}
+
+.grabber:focus-visible {
+  outline: none;
+}
+
+.grabber:focus-visible .grabberBar {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+/* Desktop only (D1) */
+.closeButton {
+  display: none;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.title {
+  margin: 0;
+}
+
+.hiddenTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.footer {
+  flex: none;
+  padding: 12px 20px 22px;
+}
+
+/*
+ * Reduce Motion: a short fade instead of the slide. The global rule in tokens.css cuts transitions to
+ * nothing; this one is more specific, so the fade keeps its 0.2s.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .dialog .surface,
+  .dialog[data-state="open"][data-covered] .surface {
+    opacity: 0;
+    transform: none;
+    transition: opacity 0.2s ease !important;
+  }
+
+  .dialog[data-state="open"]:not([data-covered]) .surface {
+    opacity: 1;
+  }
+
+  .dialog .backdrop {
+    transition: opacity 0.2s ease !important;
+  }
+}
+
+/*
+ * Desktop (decision D1 and the COURTAL-39 mock-ups): long sheets become a 440 px side panel on the right,
+ * short steps a centred dialog at most 480 px wide. Both have a close button and no grabber.
+ */
+@media (min-width: 1024px) {
+  .grabber {
+    display: none;
+  }
+
+  .closeButton {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-abyss);
+    cursor: pointer;
+  }
+
+  .closeCircle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--glass-background);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .closeButton:focus-visible {
+    outline: none;
+  }
+
+  .closeButton:focus-visible .closeCircle {
+    outline: 2px solid var(--color-green);
+    outline-offset: 2px;
+  }
+
+  .body {
+    padding-top: 24px;
+  }
+
+  .title {
+    padding-right: 48px;
+  }
+
+  /* Side panel */
+  .dialog[data-desktop="panel"] .backdrop {
+    background: var(--color-backdrop-light);
+  }
+
+  .dialog[data-desktop="panel"] .surface {
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    left: auto;
+    width: 440px;
+    height: auto;
+    border-radius: 30px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      -4px 0 40px rgba(0, 0, 0, 0.18);
+    transform: translateX(calc(100% + 16px));
+  }
+
+  .dialog[data-desktop="panel"][data-state="open"] .surface {
+    transform: none;
+  }
+
+  .dialog[data-desktop="panel"][data-state="open"][data-covered] .surface {
+    transform: translateX(calc(100% + 16px));
+  }
+
+  /* Centred dialog */
+  .dialog[data-desktop="dialog"] .surface {
+    inset: 0;
+    width: min(480px, 100% - 32px);
+    height: fit-content;
+    max-height: calc(100% - 32px);
+    margin: auto;
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 0.2s ease,
+      transform var(--duration-sheet) var(--ease-sheet);
+  }
+
+  .dialog[data-desktop="dialog"][data-state="open"] .surface {
+    opacity: 1;
+    transform: none;
+  }
+
+  .dialog[data-desktop="dialog"][data-state="open"][data-covered] .surface {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dialog[data-desktop] .surface,
+    .dialog[data-desktop][data-state="open"][data-covered] .surface {
+      opacity: 0;
+      transform: none;
+    }
+
+    .dialog[data-desktop][data-state="open"]:not([data-covered]) .surface {
+      opacity: 1;
+    }
+  }
+}

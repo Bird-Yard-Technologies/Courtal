@@ -23,6 +23,13 @@
   --color-switch-off: rgba(15, 46, 42, 0.16);
   --color-unchecked: rgba(15, 46, 42, 0.3); /* ring of an unticked checkbox or radio */
   --color-backdrop: rgba(0, 0, 0, 0.28);
+  --color-backdrop-light: rgba(
+    0,
+    0,
+    0,
+    0.16
+  ); /* behind a side panel on desktop (D1), which keeps the page in view */
+  --color-grabber: rgba(15, 46, 42, 0.2); /* the bar at the top of a sheet */
 
   /* One-off colours: each is used by one component in the prototype, and only there */
   --color-date-tile: #f2f5f1; /* date tile fill on game cards */
@@ -95,8 +102,8 @@
 /* Floating chrome only: tab bar, header pills, menus */
 .glass {
   background: var(--glass-background);
-  backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border: var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -104,8 +111,8 @@
 /* Sheets */
 .glass-sheet {
   background: var(--sheet-background);
-  backdrop-filter: var(--sheet-filter);
   -webkit-backdrop-filter: var(--sheet-filter);
+  backdrop-filter: var(--sheet-filter);
   border: var(--sheet-border);
   box-shadow: var(--sheet-shadow);
 }

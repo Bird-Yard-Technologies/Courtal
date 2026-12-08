@@ -67,6 +67,17 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Screen readers:** chips, day buttons, time tiles and toggling row buttons announce pressed or not; the segmented control is a radio group with arrow keys; the switch is a switch; checkbox and radio rows are native inputs.
 - **Test page:** http://localhost:3000/gallery/controls shows each control next to the matching part of `kit/screenshots/`. Those parts are cut by `node scripts/crop-kit-references.mjs`.
 
+## Sheets
+
+- **Where:** `src/components/sheet`. Put a `<Sheet name="game" title=... closeLabel=...>` on the page, and open it with `openSheet("game:42")`. `closeSheet()` closes the top one.
+- **In the URL:** open sheets are `sheet` parameters, top one last (`?sheet=game:42&sheet=player:7`). A reload keeps them open, a link opens them, and the back button closes the top one. Closing from the page goes back through the history entry the sheet added, or replaces the URL if the sheet came with the page.
+- **Closing:** swipe down from the grabber (finger or mouse) or from the content once it is scrolled to the top, tap the backdrop, or press Escape. No back or close buttons on phones (kit rule).
+- **Stacking:** a sheet opened from another covers it; closing it uncovers the first one, as it was.
+- **Focus:** each sheet is a native modal `<dialog>`, named by its title. Focus moves in when it opens, stays inside, and goes back to what opened it when it closes.
+- **Desktop (D1):** from 1024 px wide, `desktop="panel"` (the default) opens a 440 px side panel and `desktop="dialog"` a centred dialog, both with a close button.
+- **Reduce Motion:** a 0.2 s fade instead of the slide.
+- **Test page:** http://localhost:3000/gallery/sheets has a sheet, a sheet opened from it and a dialog.
+
 ## End-to-end tests
 
 Playwright runs every test at each size in `AGENTS.md` section 7, plus one run at 200% text zoom:

@@ -1,0 +1,103 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+/*
+ * The open sheets live in the URL, one `sheet` parameter per sheet, the top one last:
+ *   /games?sheet=game:42&sheet=player:7
+ * So a reload keeps them open, a sheet can be linked to, and the back button closes the top one.
+ *
+ * Opening a sheet adds a history entry. Closing one from the page (swipe, backdrop, Escape, a button) goes
+ * back through that entry when it was added here, so the back button never reopens it. A sheet that came
+ * with the page (a link or a reload) has no entry of its own to go back through, so closing it replaces the
+ * URL instead of leaving the site.
+ */
+
+const PARAM = "sheet";
+const CHANGE = "courtal:sheets";
+const EMPTY: readonly string[] = [];
+
+/** How many of the current URL's sheets were opened here, each with its own history entry. */
+let pushed = 0;
+/** The stack's length at the last change, to tell which way the back and forward buttons went. */
+let knownLength = 0;
+let cache: { search: string; stack: readonly string[] } = { search: "", stack: EMPTY };
+
+function read(): readonly string[] {
+  const search = window.location.search;
+  if (cache.search !== search) {
+    const stack = new URLSearchParams(search).getAll(PARAM);
+    cache = { search, stack: stack.length ? stack : EMPTY };
+  }
+  return cache.stack;
+}
+
+if (typeof window !== "undefined") {
+  knownLength = read().length;
+  window.addEventListener("popstate", () => {
+    const length = read().length;
+    pushed = Math.max(0, pushed + length - knownLength);
+    knownLength = length;
+  });
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  window.addEventListener(CHANGE, onChange);
+  return () => {
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener(CHANGE, onChange);
+  };
+}
+
+function urlWith(stack: readonly string[]): string {
+  const url = new URL(window.location.href);
+  url.searchParams.delete(PARAM);
+  const others = url.searchParams.toString();
+  // Colons stay readable: ?sheet=game:42 rather than ?sheet=game%3A42.
+  const sheets = stack.map((entry) => `${PARAM}=${encodeURIComponent(entry).replaceAll("%3A", ":")}`);
+  const search = [others, ...sheets].filter(Boolean).join("&");
+  return `${url.pathname}${search ? `?${search}` : ""}${url.hash}`;
+}
+
+function changed(stack: readonly string[]) {
+  knownLength = stack.length;
+  window.dispatchEvent(new Event(CHANGE));
+}
+
+/** The open sheets, bottom first. Empty on the server, so sheets open once the page is in the browser. */
+export function useSheetStack(): readonly string[] {
+  return useSyncExternalStore(subscribe, read, () => EMPTY);
+}
+
+/**
+ * Opens a sheet on top of any open ones. `entry` is the sheet's name, optionally followed by a colon and a
+ * parameter, such as "game:42".
+ */
+export function openSheet(entry: string) {
+  const next = [...read(), entry];
+  window.history.pushState(null, "", urlWith(next));
+  pushed += 1;
+  changed(next);
+}
+
+/** Closes the top sheet, uncovering the one below it, if any. */
+export function closeSheet() {
+  const stack = read();
+  if (!stack.length) return;
+  if (pushed > 0) {
+    window.history.back();
+    return;
+  }
+  const next = stack.slice(0, -1);
+  window.history.replaceState(null, "", urlWith(next));
+  changed(next);
+}
+
+/** Splits "game:42" into its name and parameter. */
+export function parseEntry(entry: string): { name: string; param: string | undefined } {
+  const colon = entry.indexOf(":");
+  return colon === -1
+    ? { name: entry, param: undefined }
+    : { name: entry.slice(0, colon), param: entry.slice(colon + 1) };
+}
