@@ -62,8 +62,9 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decision:**
   - The "About you" page (name, sports, level) is removed from onboarding.
   - The name comes from the Google or Apple account.
+  - With email sign-up, the name is the part of the email before "@" (settled 2026-12-08, COURTAL-119).
+  - Anyone can change their name at any time.
   - Level becomes a self-assessment on the profile page, in a later story.
-- **Still open:** where the name comes from for email and password sign-up.
 - **Date:** 2026-12-08
 - **Jira:** COURTAL-17
 

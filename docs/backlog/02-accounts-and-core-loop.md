@@ -62,7 +62,7 @@ Agent B reviews the pull request before it is merged.
 **Why.** Email and password is the sign-in method that works for everyone, and it sets up the session system the other methods reuse.
 
 **What to build.**
-- **Sign-up** with email and password. Ask the team before finishing this part: decision D3 leaves open where the first name comes from for email sign-up.
+- **Sign-up** with email and password. The first name is set to the part of the email before "@" (decision D3); the person can change it at any time.
   - passwords hashed with a strong algorithm (Argon2id or bcrypt);
   - a sensible minimum length and a check against common passwords.
 - **Sign-in:**
@@ -132,7 +132,7 @@ Agent B reviews the pull request before it is merged.
 **Why.** Sign-up no longer asks for sports or level (decision D3). People set them later in Profile, and change their main sport and city from Home and Profile.
 
 **What to build.**
-- **Me:** read and update first and last name, city, main sport, language and avatar. The website keeps the language in step with the browser language (decision D4).
+- **Me:** read and update first and last name, city, main sport, language and avatar. The name can be changed at any time, whatever it was set from (decision D3). The website keeps the language in step with the browser language (decision D4).
 - **My sports:** set the list of sports, each with an optional level and an optional preferred position.
 - **Validation:** only sports, levels, cities and positions that exist in the reference data.
 - **Delete my account:**
@@ -156,14 +156,14 @@ Agent B reviews the pull request before it is merged.
   - The name comes from the Google or Apple account.
   - Sports and level are set later in Profile.
   - The prototype's step 2 is not built.
-- **Email sign-up.** Where the first name comes from is still open in D3. Ask the team before building this part.
+- **Email sign-up.** Only email and password; there is no name field. The name is the part of the email before "@" and can be changed at any time in Profile (decision D3).
 - **Sign in, "Welcome back".** Sign in with Apple, Sign in with Google, or email and password, plus "Forgot password?" which starts the reset flow.
 - **Reset password page.** For the link in the email.
 - **Errors** appear next to the field, in short sentence-case text.
 
 **Done when.**
 - A new person can sign up with Google locally and lands straight on Home, with their name from the Google account.
-- Email sign-up works as the team settles the open point in D3.
+- A new person can sign up with email and lands straight on Home, with the part of their email before "@" as their name.
 - Every screen shows in Romanian or English, following the browser language (decision D4).
 - The screens match the screenshots at 390 x 844.
 - They work at every phone size in `AGENTS.md`, including with the keyboard open on each field.

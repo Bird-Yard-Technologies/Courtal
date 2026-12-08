@@ -57,9 +57,9 @@ Agent B's mock-ups (E0-S9) work out the details in this direction.
 **Decision (2026-12-08).**
 - **No "About you" page.** It is removed from onboarding completely: no name, sports or level step at sign-up.
 - **The name** is taken from the Google or Apple account.
+- **Email sign-up:** the name is the part of the email address before "@".
+- **Changing the name:** anyone can change their name at any time.
 - **Level** becomes a self-assessment on the profile page, added in a later story.
-
-**Still open.** Where the name comes from for people who sign up with email and password.
 
 **Proposed answer before the decision.** One level per sport, as in the spec. A player can easily be advanced at football and a beginner at padel, and the level drives matching later.
 
@@ -601,6 +601,21 @@ They can be static pages in the website or images, whichever is faster.
 
 **Done when.**
 - Every affected story says the same as `docs/decisions.md`.
+- A person has merged the pull request.
+
+## STORY E0-S15 | Record how email sign-up gets a name | backend | S | m0 | needs: E0-S14
+
+**Why.** Decision D3 left one point open: where the first name comes from when someone signs up with email and password. The team settled it on 2026-12-08.
+
+**What to change** in Jira, `docs/backlog`, `docs/decisions.md` and `docs/implementation-plan.md`:
+- **D3:** with email sign-up, the name is the part of the email before "@". Anyone can change their name at any time.
+- **Stories:**
+  - E2-S3 and E2-S8: sign-up sets the name this way;
+  - E2-S7: the name can be updated;
+  - E8-S3: Profile lets people change their name.
+
+**Done when.**
+- The stories, D3 and `docs/decisions.md` say the same.
 - A person has merged the pull request.
 
 # EPIC E1 | Website design system | m1
