@@ -27,6 +27,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 class InviteController implements InvitesApi {
 
     private final InviteService invites;
+    private final CalendarFiles calendars;
     private final GameMapper mapper;
     private final ReferenceData reference;
     private final OptionalUser optionalUser;
@@ -44,6 +47,7 @@ class InviteController implements InvitesApi {
 
     InviteController(
             InviteService invites,
+            CalendarFiles calendars,
             GameMapper mapper,
             ReferenceData reference,
             OptionalUser optionalUser,
@@ -51,6 +55,7 @@ class InviteController implements InvitesApi {
             AuthProperties props,
             HttpServletRequest request) {
         this.invites = invites;
+        this.calendars = calendars;
         this.mapper = mapper;
         this.reference = reference;
         this.optionalUser = optionalUser;
@@ -120,7 +125,33 @@ class InviteController implements InvitesApi {
 
     @Override
     public ResponseEntity<String> getInviteCalendar(String code) {
-        throw ApiException.notImplemented("The calendar file");
+        limiter.hit("invite:ip:" + request.getRemoteAddr(), props.inviteLimit(), props.limitWindow());
+        Game game = invites.read(code);
+        if (game.getStartsAt() == null) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "time-not-set",
+                    "Time not set yet",
+                    "The organiser has not picked the time yet.");
+        }
+        boolean ro = prefersRomanian(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.getCustomVenueName();
+        String file = calendars.render(new CalendarFiles.Event(
+                game.getId(),
+                reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
+                game.getStartsAt(),
+                game.getEndsAt(),
+                venue + ", " + reference.cityName(game.getCityId(), ro),
+                mapper.inviteLink(game),
+                game.getStatus() == GameStatus.cancelled,
+                invites.changeCount(game.getId()),
+                game.getUpdatedAt()));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/calendar; charset=utf-8"))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"courtal-" + game.getInviteCode() + ".ics\"")
+                .body(file);
     }
 
     @Override

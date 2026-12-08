@@ -78,6 +78,12 @@ public class ReferenceData {
         return jdbc.queryForObject("SELECT name FROM venues WHERE id = ?", String.class, venueId);
     }
 
+    /** "Cluj-Napoca"; "București" or "Bucharest". */
+    public String cityName(String cityId, boolean romanian) {
+        return jdbc.queryForObject(
+                "SELECT " + (romanian ? "name_ro" : "name_en") + " FROM cities WHERE id = ?", String.class, cityId);
+    }
+
     private boolean exists(String sql, String id) {
         return id != null && Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, id));
     }

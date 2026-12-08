@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +27,13 @@ public class InviteService {
 
     private final GameRepository games;
     private final ReferenceData reference;
+    private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    InviteService(GameRepository games, ReferenceData reference, Clock clock) {
+    InviteService(GameRepository games, ReferenceData reference, JdbcTemplate jdbc, Clock clock) {
         this.games = games;
         this.reference = reference;
+        this.jdbc = jdbc;
         this.clock = clock;
     }
 
@@ -39,6 +42,12 @@ public class InviteService {
         Game game = games.findByInviteCode(normalize(code)).orElseThrow(InviteService::notFound);
         game.getMemberships().size();
         return game;
+    }
+
+    /** How many times the game was edited or cancelled: the calendar file's version. */
+    @Transactional(readOnly = true)
+    public int changeCount(UUID gameId) {
+        return jdbc.queryForObject("SELECT count(*) FROM game_changes WHERE game_id = ?", Integer.class, gameId);
     }
 
     /** The result of joining: in, or asked. */

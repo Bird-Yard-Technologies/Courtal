@@ -98,6 +98,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
 | `game-cancelled`, `game-past` | 409 | Joining a cancelled game, or one that already happened |
 | `already-joined` | 409 | Joining a game the person is already in or has asked for |
+| `time-not-set` | 409 | The calendar file of a "Find one later" game whose time is not set yet |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
