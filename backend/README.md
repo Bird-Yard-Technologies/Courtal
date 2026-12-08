@@ -63,5 +63,8 @@ Code in `auth/`. The rules for clients are in `api/CONVENTIONS.md`.
   - A Google user already linked signs in to their account.
   - Otherwise the account with the same *verified* email gets Google linked.
   - Otherwise a new account is named after the Google profile.
+- **Password reset:** `POST /api/v1/auth/password-reset` always answers 202. Email-and-password accounts get an email in their language.
+  - The email links to `COURTAL_WEB_URL/reset-password?token=...`. The token is stored hashed, works once, and expires after 1 hour.
+  - Confirming sets the new password, closes every other open link, and signs out every session.
 - **Access rules:** `/api/**` needs a signed-in user except `/api/v1/auth/**` and `/api/v1/version`. A 401 or 403 is problem+json.
 

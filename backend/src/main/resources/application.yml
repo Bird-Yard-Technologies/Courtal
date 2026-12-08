@@ -21,6 +21,8 @@ spring:
     time-zone: UTC
 
 courtal:
+  # The website's address, for links in emails (password reset, later invites).
+  web-url: ${COURTAL_WEB_URL:http://localhost:3000}
   auth:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
