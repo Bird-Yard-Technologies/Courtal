@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Home, desktop mock-up</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link href="mockups.css" rel="stylesheet" />
+  </head>
+  <body>
+    <script src="mockups.js"></script>
+    <script>
+      render(
+        () => `<div class="page"><div class="scroll">${homeColumn()}</div>${rail("home")}${bugPill()}</div>`,
+      );
+    </script>
+  </body>
+</html>

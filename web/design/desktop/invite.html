@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Public invite page, desktop mock-up</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link href="mockups.css" rel="stylesheet" />
+  </head>
+  <body>
+    <script src="mockups.js"></script>
+    <script>
+      // The public page at courtal.app/g/{code}: no rail and no app chrome, because most visitors have no
+      // account yet. Per D2 there is no name field: Join game sends a signed-out visitor to sign in first.
+      const d = day(4);
+      const pick = (label, left, on) =>
+        `<button class="group-row" aria-pressed="${on}" style="height:56px"><span class="name">${label}</span><span class="muted">${left}</span><span class="radio"></span></button>`;
+
+      render(
+        () => `<div class="page">
+        <div class="map" style="left:0;right:0;height:100%;mask-image:none"><img src="${IMG}cluj-light.svg" alt=""></div>
+        <main style="position:relative;height:100%;display:flex;align-items:center;justify-content:center;padding:40px">
+          <div style="display:grid;grid-template-columns:460px 400px;gap:28px;align-items:stretch">
+            <section style="position:relative;border-radius:26px;overflow:hidden;color:#FFFFFF;background:#0F2E2A;box-shadow:0 14px 34px rgba(15,46,42,.22);min-height:520px;display:flex">
+              <img src="${IMG}football.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55">
+              <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(15,46,42,.2) 0%, rgba(15,46,42,.92) 70%)"></div>
+              <div style="position:relative;padding:28px;display:flex;flex-direction:column;justify-content:space-between;width:100%">
+                <svg width="130" height="46" viewBox="0 0 280 100" role="img" aria-label="Courtal"><path d="M74 14H40C24 14 14 24 14 40v24c0 16 10 26 26 26h34" fill="none" stroke="#11D513" stroke-width="13" stroke-linecap="round"/><circle cx="57" cy="53.5" r="19.5" fill="#FFFFFF"/><circle cx="57" cy="53.5" r="12" fill="#11D513"/><text x="84" y="72" fill="#FFFFFF" font-family="Outfit, system-ui, sans-serif" font-size="68" font-weight="600" letter-spacing="-1">urtal</text></svg>
+                <div>
+                  <div style="font-size:16px;font-weight:500;color:#C9D6D3">Iarina invited you</div>
+                  <h1 style="margin:4px 0 0;font-size:40px;line-height:46px;font-weight:700;letter-spacing:-1.2px">Football 6v6</h1>
+                  <div style="font-size:18px;font-weight:600;color:#11D513;margin-top:8px">${d.long}, 19:00-20:30</div>
+                  <div style="font-size:16px;font-weight:500;color:#DDE7E4;margin-top:4px">Făget Sport Arena, Intermediate</div>
+                </div>
+              </div>
+            </section>
+            <section style="display:flex;flex-direction:column;justify-content:center">
+              <div class="label" style="margin:0 0 10px">Pick your spot</div>
+              <div class="card" style="border-radius:22px;overflow:hidden">
+                ${pick("Goalkeeper", "1 open", true)}${pick("Defender", "3 open", false)}${pick("Midfielder", "2 open", false)}${pick("Forward", "3 open", false)}
+              </div>
+              <button class="btn btn-primary" style="margin-top:24px">Join game</button>
+            </section>
+          </div>
+        </main>
+      </div>`,
+      );
+    </script>
+  </body>
+</html>
