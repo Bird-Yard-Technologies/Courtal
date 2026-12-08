@@ -1,0 +1,143 @@
+package app.courtal.game;
+
+import app.courtal.api.model.CourtStatusDto;
+import app.courtal.api.model.GameDto;
+import app.courtal.api.model.GameStatusDto;
+import app.courtal.api.model.LevelIdDto;
+import app.courtal.api.model.LinkJoinDto;
+import app.courtal.api.model.RepeatDto;
+import app.courtal.api.model.RosterPlayerDto;
+import app.courtal.api.model.RosterPositionDto;
+import app.courtal.api.model.TimeWindowIdDto;
+import app.courtal.api.model.VenueDto;
+import app.courtal.reference.ReferenceData;
+import app.courtal.reference.ReferenceData.FormatPosition;
+import app.courtal.user.Language;
+import java.net.URI;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/** A game as its organiser sees it. Players appear by first name only. */
+@Component
+public class GameMapper {
+
+    private final ReferenceData reference;
+    private final NamedParameterJdbcTemplate jdbc;
+    private final String webUrl;
+
+    GameMapper(ReferenceData reference, NamedParameterJdbcTemplate jdbc, @Value("${courtal.web-url}") String webUrl) {
+        this.reference = reference;
+        this.jdbc = jdbc;
+        this.webUrl = webUrl.replaceAll("/+$", "");
+    }
+
+    public String inviteLink(Game game) {
+        return webUrl + "/g/" + game.getInviteCode();
+    }
+
+    public GameDto toDto(Game game, Language viewerLanguage) {
+        boolean ro = viewerLanguage == Language.ro;
+        List<Membership> accepted = game.getMemberships().stream()
+                .filter(m -> m.getStatus() == MembershipStatus.accepted)
+                .toList();
+        Map<UUID, String> names = firstNames(accepted);
+
+        List<RosterPositionDto> roster = new ArrayList<>();
+        List<FormatPosition> rows = reference.formatPositions(game.getSportId(), game.getFormatId());
+        if (game.isPositionsEnabled()) {
+            for (FormatPosition row : rows) {
+                roster.add(rosterRow(row.positionId(), row.spots(), accepted, names, ro));
+            }
+        } else {
+            roster.add(rosterRow(
+                    null, rows.stream().mapToInt(FormatPosition::spots).sum(), accepted, names, ro));
+        }
+        int total = roster.stream().mapToInt(RosterPositionDto::getTotal).sum();
+
+        VenueDto venue = game.getVenueId() != null
+                ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
+                : new VenueDto(game.getCustomVenueName());
+
+        return new GameDto(
+                game.getId(),
+                game.getInviteCode(),
+                URI.create(inviteLink(game)),
+                GameStatusDto.fromValue(game.getStatus().name()),
+                reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
+                game.getSportId(),
+                game.getFormatId(),
+                game.isPositionsEnabled(),
+                LevelIdDto.fromValue(game.getLevelId()),
+                game.getCityId(),
+                venue,
+                CourtStatusDto.fromValue(game.getCourt().name()),
+                utc(game.getStartsAt()),
+                utc(game.getEndsAt()),
+                List.copyOf(game.getCandidateDays()),
+                game.getTimeWindowIds().stream().map(TimeWindowIdDto::fromValue).toList(),
+                game.getLengthMinutes(),
+                RepeatDto.fromValue(game.getRepeat().name()),
+                game.isOpenToEveryone(),
+                List.copyOf(game.getPublicPositionIds()),
+                LinkJoinDto.fromValue(game.getLinkJoin().name()),
+                roster,
+                total - accepted.size(),
+                utc(game.getCreatedAt()));
+    }
+
+    private RosterPositionDto rosterRow(
+            String positionId, int spots, List<Membership> accepted, Map<UUID, String> names, boolean ro) {
+        List<RosterPlayerDto> players = accepted.stream()
+                .filter(m -> Objects.equals(m.getPositionId(), positionId))
+                .map(m -> player(m, names, ro))
+                .toList();
+        return new RosterPositionDto(positionId, spots, players.size(), players);
+    }
+
+    static RosterPlayerDto player(Membership m, Map<UUID, String> names, boolean ro) {
+        String name;
+        if (m.getUserId() != null) {
+            name = names.getOrDefault(m.getUserId(), "?");
+        } else if (m.getGuestName() != null) {
+            name = m.getGuestName();
+        } else {
+            name = ro ? "Fost jucător" : "Former player";
+        }
+        return new RosterPlayerDto(
+                        name,
+                        name.substring(0, 1).toUpperCase(),
+                        m.getRole() == MembershipRole.organiser,
+                        m.getUserId() == null && m.getGuestName() != null)
+                .userId(m.getUserId());
+    }
+
+    /** First names of the users among these spots, in one query. */
+    Map<UUID, String> firstNames(List<Membership> memberships) {
+        List<UUID> ids = memberships.stream()
+                .map(Membership::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<UUID, String> names = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.query("SELECT id, first_name FROM users WHERE id IN (:ids)", Map.of("ids", ids), rs -> {
+                names.put(rs.getObject("id", UUID.class), rs.getString("first_name"));
+            });
+        }
+        return names;
+    }
+
+    static OffsetDateTime utc(Instant instant) {
+        return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
+    }
+}

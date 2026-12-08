@@ -1,5 +1,6 @@
 package app.courtal.reference;
 
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +33,49 @@ public class ReferenceData {
                 Boolean.class,
                 sportId,
                 positionId));
+    }
+
+    /** One row of a format's roster: a position and how many spots it has. */
+    public record FormatPosition(String positionId, int spots, boolean generic) {}
+
+    public boolean formatExists(String sportId, String formatId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM formats WHERE sport_id = ? AND id = ?)",
+                Boolean.class,
+                sportId,
+                formatId));
+    }
+
+    /** The format's positions in roster order, for example gk 2, def 4, mid 2, fwd 4 for Football 6v6. */
+    public List<FormatPosition> formatPositions(String sportId, String formatId) {
+        return jdbc.query(
+                "SELECT fp.position_id, fp.spots, p.generic FROM format_positions fp"
+                        + " JOIN positions p ON p.id = fp.position_id"
+                        + " WHERE fp.sport_id = ? AND fp.format_id = ? ORDER BY fp.sort_order",
+                (rs, i) -> new FormatPosition(rs.getString(1), rs.getInt(2), rs.getBoolean(3)),
+                sportId,
+                formatId);
+    }
+
+    /** "Football 6v6" or "Fotbal 6v6". */
+    public String formatTitle(String sportId, String formatId, boolean romanian) {
+        return jdbc.queryForObject(
+                "SELECT " + (romanian ? "title_ro" : "title_en") + " FROM formats WHERE sport_id = ? AND id = ?",
+                String.class,
+                sportId,
+                formatId);
+    }
+
+    public boolean venueHostsSport(String venueId, String sportId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM venue_sports WHERE venue_id = ? AND sport_id = ?)",
+                Boolean.class,
+                venueId,
+                sportId));
+    }
+
+    public String venueName(String venueId) {
+        return jdbc.queryForObject("SELECT name FROM venues WHERE id = ?", String.class, venueId);
     }
 
     private boolean exists(String sql, String id) {
