@@ -1,0 +1,17 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3.625rem 1.25rem 2rem;
+}
+
+.page h1,
+.page p {
+  margin: 0;
+}
+
+.page a {
+  margin-top: 1.5rem;
+}

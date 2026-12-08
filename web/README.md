@@ -55,7 +55,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Sun yellow:** it is for marketing only, so it is not a token.
 - **Glass:** `.glass` (tab bar, header pills, menus) and `.glass-sheet` (sheets) apply the two glass materials.
 - **Type:** `src/styles/type.css` has the text styles, from `.text-hero` to `.text-micro`. Sizes are in rem, so they follow the browser's text size.
-- **Font:** Outfit, weights 400 to 700, through `next/font` in `src/app/layout.tsx`. It is downloaded when the site is built and served by the website, so browsers never contact Google; the build itself needs internet access.
+- **Font:** Outfit, weights 400 to 700, through `next/font` in `src/app/[lang]/layout.tsx`. It is downloaded when the site is built and served by the website, so browsers never contact Google; the build itself needs internet access.
 - **Reduce Motion:** with it on, the motion durations drop to 0.01ms and every animation and transition is cut to nothing.
 - **Test page:** http://localhost:3000/gallery/tokens shows every token and text style. `src/styles/tokens.test.ts` checks the tokens against the design system document.
 

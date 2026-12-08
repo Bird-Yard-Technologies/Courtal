@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "title": "Courtal"
+  },
+  "tabs": {
+    "label": "Main",
+    "home": "Home",
+    "courts": "Courts",
+    "games": "Games",
+    "profile": "Profile"
+  },
+  "sheet": {
+    "close": "Close"
+  },
+  "home": {
+    "title": "Find your game."
+  },
+  "courts": {
+    "title": "Courts"
+  },
+  "games": {
+    "title": "Open games"
+  },
+  "profile": {
+    "title": "Profile"
+  },
+  "comingSoon": {
+    "body": "This screen is being built.",
+    "openSheet": "Open a sample sheet",
+    "sheetTitle": "Sample sheet",
+    "sheetBody": "Sheets like this one open on top of the screen you are on. Reload the page and it stays open."
+  },
+  "welcome": {
+    "tagline": "Find your game."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The link may be old or mistyped.",
+    "home": "Go to Home"
+  }
+}
