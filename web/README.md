@@ -48,6 +48,17 @@ const { data, error } = await api.GET("/api/v1/version");
 
 When the contract changes, run `npm run api:generate` and commit the result.
 
+## Design tokens and type
+
+- **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.
+- **One-off colours:** the prototype's one-off colours are tokens too, named after the one place they belong (`--color-date-tile`, `--color-chevron`...). Use them only there.
+- **Sun yellow:** it is for marketing only, so it is not a token.
+- **Glass:** `.glass` (tab bar, header pills, menus) and `.glass-sheet` (sheets) apply the two glass materials.
+- **Type:** `src/styles/type.css` has the text styles, from `.text-hero` to `.text-micro`. Sizes are in rem, so they follow the browser's text size.
+- **Font:** Outfit, weights 400 to 700, through `next/font` in `src/app/layout.tsx`. It is downloaded when the site is built and served by the website, so browsers never contact Google; the build itself needs internet access.
+- **Reduce Motion:** with it on, the motion durations drop to 0.01ms and every animation and transition is cut to nothing.
+- **Test page:** http://localhost:3000/gallery/tokens shows every token and text style. `src/styles/tokens.test.ts` checks the tokens against the design system document.
+
 ## End-to-end tests
 
 Playwright runs every test at each size in `AGENTS.md` section 7, plus one run at 200% text zoom:
