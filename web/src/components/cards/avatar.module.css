@@ -1,0 +1,49 @@
+/* The prototype's initial avatars (avSt and the Profile header). Sizes in rem, so they grow with the text. */
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+/* 32 px: the cost split */
+.small {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.8125rem;
+}
+
+/* 36 px: player and join request rows */
+.medium {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+/* 68 px: Profile */
+.large {
+  width: 4.25rem;
+  height: 4.25rem;
+  box-shadow: var(--shadow-avatar-large);
+  font-size: 1.6875rem;
+}
+
+.player {
+  background: var(--color-fresh);
+  color: var(--color-abyss);
+}
+
+.you {
+  background: var(--color-abyss);
+  color: var(--color-green);
+}
+
+.organiser {
+  background: var(--color-green);
+  color: var(--color-abyss);
+}

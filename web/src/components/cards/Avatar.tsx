@@ -1,0 +1,40 @@
+import styles from "./avatar.module.css";
+
+/**
+ * - player: another player, Fresh with an Abyss letter;
+ * - you: Abyss with a green letter;
+ * - organiser: green with an Abyss letter.
+ */
+export type AvatarTone = "player" | "you" | "organiser";
+
+/** The prototype's sizes: 32 px (cost split), 36 px (player and request rows), 68 px (Profile). */
+export type AvatarSize = "small" | "medium" | "large";
+
+export type AvatarProps = {
+  /** The player's first name; the avatar shows its first letter. */
+  name: string;
+  tone?: AvatarTone;
+  size?: AvatarSize;
+  /**
+   * A name for screen readers. Leave it out when the name is written next to the avatar, as in every row
+   * of the prototype: the avatar is then hidden from screen readers.
+   */
+  label?: string;
+};
+
+/** The first letter of a name, in capitals ("ștefan" gives "Ș"). */
+export function initialOf(name: string): string {
+  return (Array.from(name.trim())[0] ?? "").toLocaleUpperCase("ro");
+}
+
+/** A round avatar with the player's initial. */
+export function Avatar({ name, tone = "player", size = "medium", label }: AvatarProps) {
+  return (
+    <span
+      className={`${styles.avatar} ${styles[size]} ${styles[tone]}`}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      {initialOf(name)}
+    </span>
+  );
+}

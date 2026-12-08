@@ -1,0 +1,285 @@
+/*
+ * The game card and the venue card, from the prototype's open game cards (Home, Games, results) and venue
+ * cards (Courts). Sizes are the prototype's; text sizes are in rem so they follow the browser's text size.
+ * The prototype leaves the line height at the browser's default, so the cards do too.
+ */
+
+/* ---------- Shared ---------- */
+
+.gameCard,
+.venueCard {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--color-white);
+  color: var(--color-abyss);
+  font: inherit;
+  line-height: normal;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Text only screen readers hear */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gameCard:focus-visible,
+.venueCard:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+/* ---------- Game card ---------- */
+
+.gameCard {
+  position: relative;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-game-card);
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px 0 12px;
+}
+
+.thumb {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: var(--radius-thumb);
+  object-fit: cover;
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.venue {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--color-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.when {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.dateTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.125rem;
+  min-height: 3.25rem;
+  padding: 0 4px;
+  border-radius: var(--radius-tile);
+  background: var(--color-date-tile);
+  line-height: 1;
+}
+
+.weekday {
+  color: var(--color-date-green);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.day {
+  margin-top: 3px;
+  font-size: 1.4375rem;
+  font-weight: 600;
+}
+
+.time {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 14px 16px;
+}
+
+.spots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 160px;
+}
+
+/* A spot: filled green when taken, a ring when free. */
+.dot,
+.dotTaken {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-dot-empty);
+  border-radius: 50%;
+}
+
+.dotTaken {
+  border-color: var(--color-green);
+  background: var(--color-green);
+}
+
+.count {
+  color: var(--color-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.level {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* The tag on the right */
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-tile);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.join {
+  min-height: 2.375rem;
+  padding: 0 20px;
+  background: var(--color-fresh);
+  box-shadow: var(--shadow-join);
+  font-size: 0.9375rem;
+}
+
+.pending {
+  min-height: 2.125rem;
+  padding: 0 14px;
+  background: var(--color-tag);
+  font-size: 0.875rem;
+}
+
+.in {
+  min-height: 2.125rem;
+  padding: 0 14px;
+  background: var(--color-abyss);
+  color: var(--color-white);
+  font-size: 0.875rem;
+}
+
+.in svg {
+  flex: none;
+  color: var(--color-green);
+}
+
+/* Your own game, with the number of join requests: as in the prototype's "Organised by you" list. */
+.organiser {
+  min-height: 1.875rem;
+  padding: 0 12px;
+  background: var(--color-green);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Venue card ---------- */
+
+.venueCard {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card-large);
+  box-shadow: var(--shadow-venue-card);
+}
+
+.venueImage {
+  display: block;
+  position: relative;
+  height: 150px;
+}
+
+.venuePhoto {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+}
+
+/* The booking badge: dark glass on the photo, as in the prototype. */
+.booking {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  min-height: 1.875rem;
+  padding: 0 12px;
+  border: var(--image-badge-border);
+  border-radius: var(--radius-tile);
+  background: var(--image-badge-background);
+  -webkit-backdrop-filter: var(--image-badge-filter);
+  backdrop-filter: var(--image-badge-filter);
+  box-shadow: var(--image-badge-shadow);
+  color: var(--color-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.venueText {
+  display: block;
+  padding: 14px 16px 16px;
+}
+
+.venueName {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.venueSports {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
