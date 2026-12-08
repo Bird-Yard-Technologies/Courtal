@@ -59,6 +59,14 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Reduce Motion:** with it on, the motion durations drop to 0.01ms and every animation and transition is cut to nothing.
 - **Test page:** http://localhost:3000/gallery/tokens shows every token and text style. `src/styles/tokens.test.ts` checks the tokens against the design system document.
 
+## Form controls
+
+- **Where:** `src/components/controls`, imported from `@/components/controls`: `Button`, `RowButton`, `Chip`, `SegmentedControl`, `Switch` and `SwitchRow`, `CheckboxRow` in a `RowGroup`, `RadioGroup`, `DayButton`, `TimeTile`, `TextInput` and `TextArea`.
+- **No built-in text:** every label comes from the caller, so the controls work in Romanian and English.
+- **Tap targets:** every control is at least 44 x 44 px. Where the kit's shape is smaller (chips 38 px, segments 34 px, row buttons 36 px, the switch 32 px), the button around it is 44 px and a negative margin keeps the layout as in the prototype.
+- **Screen readers:** chips, day buttons, time tiles and toggling row buttons announce pressed or not; the segmented control is a radio group with arrow keys; the switch is a switch; checkbox and radio rows are native inputs.
+- **Test page:** http://localhost:3000/gallery/controls shows each control next to the matching part of `kit/screenshots/`. Those parts are cut by `node scripts/crop-kit-references.mjs`.
+
 ## End-to-end tests
 
 Playwright runs every test at each size in `AGENTS.md` section 7, plus one run at 200% text zoom:
