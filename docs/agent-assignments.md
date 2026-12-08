@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-97 issues: 46 for agent A, 32 for agent B, 19 for the team.
+98 issues: 47 for agent A, 32 for agent B, 19 for the team.
 
 
 ### M0 Foundations
@@ -45,6 +45,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-32 | E0-S2 | Fix the inconsistencies in the seed data | Agent A | David Biris | Done | COURTAL-31 |
 | COURTAL-110 | E0-S11 | Write the agent assignment file | Agent A | David Biris | Done | none |
 | COURTAL-111 | E0-S12 | Assign every open issue to the person who implements it | Agent A | David Biris | In Progress | COURTAL-110 |
+| COURTAL-112 | E0-S13 | Test the website at real phone sizes, not only the kit's | Agent A | David Biris | In Progress | COURTAL-110 |
 | COURTAL-33 | E0-S3 | Fix the design documents and agent notes in the kit | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-31 |
 | COURTAL-34 | E0-S4 | Create the Spring Boot backend skeleton | Agent A | David Biris | To Do | COURTAL-31 |
 | COURTAL-35 | E0-S5 | Set up the local development environment | Agent A | David Biris | To Do | COURTAL-31 |

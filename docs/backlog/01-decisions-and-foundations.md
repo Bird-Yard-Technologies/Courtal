@@ -346,12 +346,16 @@ It also needs:
 - **Config.** Environment-based config for the API base URL, with a switch to point at the Prism mock.
 - **Tests:**
   - Vitest for unit tests.
-  - Playwright for end-to-end tests, with a default phone viewport of 390 x 844 (the size of the kit's screenshots) and a desktop viewport.
+  - Playwright for end-to-end tests, with one project per phone size in `AGENTS.md` (section 7) and one for desktop:
+    - iPhone sizes run in WebKit and Android sizes in Chromium. Use Playwright's device profiles where one exists, so the height is the area left under the browser's bars, not the whole screen.
+    - A separate `kit` project at exactly 390 x 844, the size of the kit's screenshots, is used only to compare screens with `kit/screenshots/`.
+    - A shared layout check that every test can call: nothing scrolls sideways, nothing is hidden under a fixed bar, and tap targets are at least 44 px.
 - **Placeholder.** A page proving the generated client can call the example endpoint.
 
 **Done when.**
 - `npm run build`, `npm run lint`, `npm run typecheck` and `npm test` all pass.
 - The page loads with both the real backend and the mock.
+- The placeholder page's Playwright test and layout check pass at every phone size and on desktop.
 
 ## STORY E0-S8 | Set up continuous integration on GitHub | backend | S | m0 | needs: E0-S4, E0-S7
 
@@ -359,7 +363,7 @@ It also needs:
 
 **What to build.** GitHub Actions workflows that run on every pull request:
 - **Backend:** build, unit tests and integration tests with Testcontainers.
-- **Website:** lint, typecheck, unit tests and production build.
+- **Website:** lint, typecheck, unit tests, production build, and the Playwright tests at every phone size and on desktop.
 - **Contract:**
   - the OpenAPI file is valid;
   - the generated backend and website code is up to date with it (fails if someone changed the contract but did not regenerate).
@@ -453,6 +457,27 @@ Include one alternative if a different direction looks clearly better. The mock-
 **Done when.**
 - Every open backend issue is assigned to David Biris and every open web issue to Marius Constantin MOLDOVAN.
 - The assignment file shows the assignees.
+- A person has merged it.
+
+## STORY E0-S13 | Test the website at real phone sizes, not only the kit's | backend | S | m0 | needs: E0-S11
+
+**Why.** The website was going to be tested at one phone size, 390 x 844, because that is the size of the kit's screenshots. It is a real iPhone size, but many phones in Cluj are narrower (Android phones are often 360 px wide), shorter (iPhone SE) or larger. On a real phone the browser bars, the notch and the keyboard also take space. Testing at one size would let layout bugs through to most users.
+
+**What to change.**
+- **`AGENTS.md`:**
+  - defines the set of phone sizes the website is tested at;
+  - explains that 390 x 844 is only for comparing screens with the kit;
+  - adds checks on real phones before the public beta.
+- **Stories:**
+  - E0-S7 (website skeleton) sets up Playwright with those sizes;
+  - E0-S8 (CI) runs the phone tests;
+  - every story that says "matches the screenshots at 390 x 844" also has to work at the other sizes;
+  - E11-S7 (quality pass) lists the real phones to check.
+- **`docs/implementation-plan.md`:** says the same.
+
+**Done when.**
+- The stories in Jira and in `docs/backlog` say the same.
+- `AGENTS.md` lists the sizes and the real-phone check.
 - A person has merged it.
 
 # EPIC E1 | Website design system | m1

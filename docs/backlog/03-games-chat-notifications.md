@@ -116,6 +116,7 @@ Rule from the spec: games are private by default. Strangers only see a game when
 
 **Done when.**
 - Home matches the screenshots at 390 x 844 with real data from the backend.
+- It works at every phone size in `AGENTS.md`.
 - Changing the main sport updates the carousel and persists after reload.
 
 ## STORY E4-S6 | Build the Games tab | web | M | m3 | needs: E4-S1, E1-S5
