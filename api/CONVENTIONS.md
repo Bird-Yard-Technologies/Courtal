@@ -45,6 +45,7 @@ Every endpoint in `openapi.yaml` follows these rules. The contract is written fi
 - **Optional:** a property that can be missing is not in `required`.
 - **Empty:** a property that can be empty uses `type: [string, "null"]` (OpenAPI 3.1).
 - **Lists:** never `null`; an empty list is `[]`.
+- **PATCH requests:** a field that is left out is not changed. `null` is not accepted in a PATCH body, because the generated code cannot tell it apart from a missing field. To clear an optional text, send an empty string.
 
 ## Paging
 
@@ -88,6 +89,9 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `forbidden` | 403 | Signed in, but not allowed (for example, not the organiser) |
 | `not-found` | 404 | Nothing there, or the user may not see it |
 | `conflict` | 409 | The state changed, for example the last spot was just taken |
+| `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
+| `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
+| `email-taken` | 409 | Sign-up with an email that already has an account |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
@@ -105,7 +109,13 @@ There are two schemes, both declared on every endpoint unless it says `security:
   - the same tokens, returned in the sign-in response body;
   - they are sent as `Authorization: Bearer ...`.
 
-Public endpoints (the invite page, the version endpoint) set `security: []`.
+Public endpoints (the invite page, the version endpoint, sign-up and sign-in) set `security: []`.
+
+**How the session comes back.** The sign-in endpoints take a `Courtal-Session` header:
+- `cookie` (the default, the website) sets the `courtal_session` and `courtal_refresh` cookies;
+- `body` (the apps) returns `accessToken` and `refreshToken` in the response.
+
+**CSRF.** The website calls `GET /api/v1/auth/csrf` once to get the `XSRF-TOKEN` cookie, and sends its value as `X-XSRF-TOKEN` on every request that changes data.
 
 ## Examples
 
