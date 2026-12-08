@@ -79,7 +79,12 @@ export default function TokensPage() {
                 className={styles.shadow}
                 style={{
                   boxShadow: `var(${name})`,
-                  background: name === "--shadow-primary" ? "var(--color-green)" : undefined,
+                  background:
+                    name === "--shadow-primary"
+                      ? "var(--color-green)"
+                      : name === "--shadow-join"
+                        ? "var(--color-fresh)"
+                        : undefined,
                 }}
               />
               <span className="text-label">{name}</span>
