@@ -7,7 +7,11 @@ You are building Courtal, a mobile app for finding players, organising games and
 1. `docs/04-open-decisions.md`, once the team has filled in the answers. Until then, ask the team before you choose anything listed there.
 2. `prototype/courtal-prototype.html` and `screenshots/` for layout, flow, wording and behaviour. When the docs and the prototype disagree, the prototype wins on looks and wording, and you flag the difference.
 3. `docs/01-product-spec.md` for screens, flows and rules.
-4. `docs/02-design-system.md` and `assets/brand/Courtal_Brand_Book_v1.pdf` for visual rules.
+4. `docs/02-design-system.md`, then `assets/brand/Courtal_Brand_Book_v1.pdf`, for visual rules. The brand book is older than the design system and the prototype. Where they disagree, the design system wins on:
+   - button and chip shape: never full pills;
+   - punctuation: no middle dot, em dash or en dash;
+   - exclamation marks: none;
+   - court booking: Courtal does not take bookings in this version, so the brand book's booking screens are not built.
 5. `docs/03-data-model.md` for entities. Treat it as a starting point and adapt it to the chosen backend.
 6. `data/seed.json` for sports, formats, positions, venues, weekdays and invite templates (keys explained in `data/README.md`). Load it as seed data. Do not retype it.
 
@@ -26,7 +30,7 @@ You are building Courtal, a mobile app for finding players, organising games and
   - Glass (blur) is only for floating chrome: tab bar, header pills, sheets.
   - Buttons have a 14 px radius and chips 12 px, never full pills.
 - **Font:** Outfit (Google Fonts, SIL Open Font License). Weights 400, 500, 600, 700.
-- **Colours:** use only the tokens in `docs/02-design-system.md`. Text on green is always Abyss, never white.
+- **Colours:** use only the tokens in `docs/02-design-system.md`, and its one-off prototype colours only where the prototype uses them. Text on green is always Abyss, never white.
 - **Accessibility:**
   - Every icon-only button needs a label.
   - Tap targets are at least 44 px.
@@ -56,9 +60,21 @@ After each step, compare your screens with `screenshots/` side by side.
 `prototype/design-source/Main.dc.html` holds every screen and all the logic:
 - **Markup** sits at the top, inside `<x-dc>`. `<sc-if value="{{x}}">` and `<sc-for list="{{x}}" as="y">` are conditionals and loops, and `{{x}}` reads a value.
 - **Logic** sits in the `<script type="text/x-dc">` block:
-  - Data constants are at the top (`SP`, `PS`, `VENUES`, `OPEN`, `TPL`...).
+  - Data constants are at the top (`SP`, `PS`, `VENUES`, `OPEN`, `TPL`...). A few have other names in `data/seed.json`: `TPL` is `SAMPLE_MATCHES`, `APPS` is `SHARE_APPS` and `PRESETS` is `SEARCH_PRESETS`. Use the seed's names.
   - `base(start)` lists the start states.
-  - `renderVals()` computes every value the markup reads.
+  - `renderVals()` computes every value the markup reads, and a few that no screen shows (see below).
 - **Images:** the markup references them as `/_blob/<id>`. `assets/images/README.md` maps each id to its file.
 
-The other `.dc.html` files only open `Main` at a given start state, and `canvas.json` lays the screens out on the design canvas. You do not need these files to build the app.
+Most other `.dc.html` files only open `Main` at a given start state. `GamesCalendar.dc.html` is the exception: it is an older standalone design of the open games calendar, with its own markup and different sizes (a 34 px title, for example). Ignore it. `canvas.json` lays the screens out on the design canvas. You do not need these files to build the app.
+
+## Not in the design, do not build
+
+The prototype's logic computes these, but no screen shows them, so they are not part of the approved design. Do not build them unless a story asks for them.
+
+- Search presets for Find a match (`PRESETS`, `fPresets`).
+- "Play again" recents (`recents`).
+- Sport shortcuts on Home (`homeSports`).
+- "Upcoming" (`upcoming`).
+- The map marker (`marker`, `hasMarker`).
+- An instant Join that skips the organiser (`joinSel`, `joinLabel`).
+- The `joined` start state.
