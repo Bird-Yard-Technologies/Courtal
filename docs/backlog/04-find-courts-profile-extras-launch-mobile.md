@@ -213,7 +213,10 @@ Badges are checked when games finish, not on every page load.
 
 **What to build.**
 - **Top:** name and city, with stats for games played, organised and new players.
-- **Level per sport:** a bar and the number of games played. Tapping a sport lets the player change their level.
+- **Sports and level (decision D3).** Sign-up no longer asks, so this is where players add the sports they play and assess their own level.
+  - Each sport shows a bar and the number of games played. Tapping it changes the level.
+  - A sport without a level invites the player to set one.
+  - A fuller self-assessment can come in a later story.
 - **Badges:**
   - earned badges with their date;
   - badges in progress greyed out with "{have} of {target}";

@@ -56,7 +56,10 @@ Your Jira story's description says what to build and when it is done. If the sto
 - **New text:** short, sentence case, and talks to the user as "you".
 - **Punctuation:** never use the middle dot "·", an em dash or an en dash in user-facing text. Times keep a plain hyphen ("19:00-20:30").
 - **Tone:** no filler, no hype, no exclamation marks, nothing that sounds generated. Empty states are one or two plain sentences plus one action.
-- **Languages:** invite messages exist in Romanian and English. The app UI language is decision D4.
+- **Languages (decision D4):**
+  - every screen, message, email and notification is in Romanian and English;
+  - the default is Romanian when the browser language is Romanian, otherwise English;
+  - the prototype's wording is the English text, and a Romanian speaker on the team reviews the Romanian text.
 
 **Look and feel:**
 - **Sheets:** follow Apple defaults. Sheets have a grabber, close with a swipe down or a tap on the backdrop, and have no back or close buttons.
