@@ -1,0 +1,64 @@
+/*
+ * Small buttons inside list rows: Accept, Decline, Remove and Paid. The shape is 36 px high with a 10 px
+ * radius; the button around it is at least 44 px so it is easy to tap, and its negative margin keeps the
+ * row's layout as in the prototype. Once text zoom makes the shape taller than 44 px, the button is just
+ * the shape.
+ */
+.target {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  --shape: 2.25rem;
+  min-width: 44px;
+  min-height: max(44px, var(--shape));
+  margin-block: calc((var(--shape) - max(44px, var(--shape))) / 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shape {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--shape);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-row-button);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: rgba(15, 46, 42, 0.07);
+  color: var(--color-abyss);
+}
+
+.green .shape {
+  padding-inline: 0.875rem;
+  background: var(--color-green);
+}
+
+/* Paid: Abyss with green text once pressed */
+.target[aria-pressed="true"] .shape {
+  background: var(--color-abyss);
+  color: var(--color-green);
+}
+
+.target:focus-visible {
+  outline: none;
+}
+
+.target:focus-visible .shape {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.target:disabled {
+  cursor: default;
+}
+
+.target:disabled .shape {
+  opacity: 0.4;
+}
