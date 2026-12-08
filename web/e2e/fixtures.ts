@@ -1,4 +1,4 @@
-import { test as base } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
 
 export type Options = {
   /**
@@ -13,7 +13,7 @@ export const test = base.extend<Options>({
   textZoom: [1, { option: true }],
   // The fixture callback is named `provide`, not Playwright's usual `use`, so the React Hooks lint rule
   // does not mistake it for React's `use`.
-  page: async ({ page, textZoom }, provide) => {
+  page: async ({ page, textZoom, baseURL }, provide) => {
     if (textZoom !== 1) {
       await page.addInitScript((zoom) => {
         const apply = () => {
@@ -25,6 +25,18 @@ export const test = base.extend<Options>({
         if (document.head) apply();
         else document.addEventListener("DOMContentLoaded", apply, { once: true });
       }, textZoom);
+    }
+    // Wait for React to take the page over after every load, so no tap is lost (see HydrationMark.tsx).
+    // Pages made with setContent have no marker and are left alone.
+    for (const method of ["goto", "reload", "goBack", "goForward"] as const) {
+      const original = page[method].bind(page) as (...args: unknown[]) => ReturnType<Page["goto"]>;
+      (page as unknown as Record<string, unknown>)[method] = async (...args: unknown[]) => {
+        const response = await original(...args);
+        if (new URL(page.url()).origin === new URL(baseURL ?? page.url()).origin) {
+          await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+        }
+        return response;
+      };
     }
     await provide(page);
   },

@@ -10,7 +10,7 @@ export default async function HomePage() {
     <>
       <MapBackground tone="light" />
       <div className={styles.home}>
-        <ComingSoon title={t.home.title} />
+        <ComingSoon title={t.home.title} hero />
       </div>
     </>
   );

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
 
+import { HydrationMark } from "@/components/shell/HydrationMark";
 import { I18nProvider } from "@/i18n/client";
 import { getLanguage, getMessages } from "@/i18n/server";
 import { LANGUAGES } from "@/lib/language";
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         <I18nProvider language={language} messages={await getMessages()}>
           {children}
         </I18nProvider>
+        <HydrationMark />
       </body>
     </html>
   );
