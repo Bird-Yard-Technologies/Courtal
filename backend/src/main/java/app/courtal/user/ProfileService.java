@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,11 +23,14 @@ public class ProfileService {
     private final UserRepository users;
     private final ReferenceData reference;
     private final RefreshTokenService refreshTokens;
+    private final JdbcTemplate jdbc;
 
-    ProfileService(UserRepository users, ReferenceData reference, RefreshTokenService refreshTokens) {
+    ProfileService(
+            UserRepository users, ReferenceData reference, RefreshTokenService refreshTokens, JdbcTemplate jdbc) {
         this.users = users;
         this.reference = reference;
         this.refreshTokens = refreshTokens;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -120,13 +124,14 @@ public class ProfileService {
     }
 
     /**
-     * Deletes the account: the user row, their sign-in methods, sports, sessions and reset links. Games do not exist
-     * yet; when they do, their rows keep the place and show "Former player" (decision D15 settles the details).
+     * Deletes the account: the user row, their sign-in methods, sports, sessions and reset links. Their spots in games
+     * stay, marked as a former player and shown as "Former player" (decision D15 settles the details).
      */
     @Transactional
     public void delete(UUID userId) {
         User user = users.findById(userId).orElseThrow(ProfileService::gone);
         refreshTokens.revokeAll(userId);
+        jdbc.update("UPDATE memberships SET former_player = true WHERE user_id = ?", userId);
         users.delete(user);
     }
 
