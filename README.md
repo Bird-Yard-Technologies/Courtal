@@ -39,11 +39,13 @@ You need Docker and Java 21. Node comes with the website (COURTAL-37).
    - `http://localhost:8080/actuator/health` shows the database, mail and storage as UP.
    - To check email, run `./gradlew bootRun --args='--courtal.dev.test-email=you@example.com'` and open Mailpit.
    - `./gradlew build` runs every test. Docker must be running.
-3. **Run the website:** instructions arrive with COURTAL-37.
+3. **Mock API (optional):** to work on the website without the backend, run `npm install` once in `api/`, then `npm run mock`. It answers every endpoint on http://localhost:4010 with the examples from `api/openapi.yaml`.
+4. **Run the website:** instructions arrive with COURTAL-37.
 
 | Service | Address | Login |
 |---|---|---|
 | Backend | http://localhost:8080 | |
+| Mock API (Prism) | http://localhost:4010 | |
 | PostgreSQL | `localhost:5432`, database `courtal` | `courtal` / `courtal` |
 | S3 storage (RustFS) | http://localhost:9000, bucket `courtal-local` | `courtal` / `courtal-local-secret` |
 | S3 web console | http://localhost:9001 | same as above |

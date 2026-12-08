@@ -1,0 +1,210 @@
+openapi: 3.1.0
+info:
+  title: Courtal API
+  version: 0.1.0
+  summary: The one API behind the Courtal website and, later, the Android and iOS apps.
+  description: |
+    The single source of truth for every endpoint. The backend generates its interfaces from this file, and every
+    client generates its code from it. The rules every endpoint follows are in `CONVENTIONS.md`, next to this file.
+
+    - Ids are UUIDs.
+    - Timestamps are UTC (ISO 8601 with `Z`). Calendar days ("today", "Saturday") are computed in `Europe/Bucharest`.
+    - Lists use cursor-based paging: `cursor` and `limit` in, `items` and `nextCursor` out.
+    - Errors are problem+json (RFC 9457).
+    - The website signs in with an httpOnly cookie, the mobile apps with a bearer token.
+servers:
+  - url: http://localhost:8080
+    description: Local backend
+  - url: http://localhost:4010
+    description: Prism mock server (`npm run mock` in `api/`)
+
+# Every endpoint needs a signed-in user unless it says `security: []`.
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+
+tags:
+  - name: system
+    description: Information about the running backend.
+
+paths:
+  /api/v1/version:
+    get:
+      tags: [system]
+      operationId: getVersion
+      summary: Which version of the backend is running
+      description: Public. Used by the clients and by monitoring to see which build answers.
+      security: []
+      responses:
+        "200":
+          description: The running version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+              example:
+                name: courtal-backend
+                version: 0.0.1-SNAPSHOT
+                builtAt: "2026-12-08T09:30:00Z"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: courtal_session
+      description: |
+        The website. The session lives in a secure, httpOnly, SameSite cookie set by the sign-in endpoints.
+        Requests that change data also send the CSRF token in the `X-XSRF-TOKEN` header.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: The mobile apps. The same tokens as the cookie, returned in the sign-in response body.
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: How many items to return.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  schemas:
+    Version:
+      type: object
+      required: [name, version]
+      properties:
+        name:
+          type: string
+          description: The application name.
+        version:
+          type: string
+          description: The build version.
+        builtAt:
+          type: [string, "null"]
+          format: date-time
+          description: When this build was made, in UTC.
+
+    Problem:
+      type: object
+      description: An error, as problem+json (RFC 9457).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Identifies the kind of problem, for example `https://courtal.app/problems/validation`.
+        title:
+          type: string
+          description: A short, human-readable summary of the kind of problem.
+        status:
+          type: integer
+          format: int32
+          description: The HTTP status code.
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence.
+        instance:
+          type: string
+          description: The request path that produced the problem.
+        errors:
+          type: array
+          description: Present for validation problems. One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/FieldError"
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: The invalid field, as named in the request (for example `name` or `positions[0].count`).
+        message:
+          type: string
+          description: A short sentence saying what is wrong, ready to show next to the field.
+
+  responses:
+    ValidationError:
+      description: The request is not valid. `errors` lists every invalid field.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/validation
+            title: Some fields are not valid
+            status: 400
+            detail: Check the fields listed in errors.
+            errors:
+              - field: name
+                message: Enter a name.
+    Unauthorized:
+      description: The request needs a signed-in user.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Sign in to continue.
+    Forbidden:
+      description: The signed-in user may not do this.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/forbidden
+            title: Forbidden
+            status: 403
+            detail: Only the organiser can do this.
+    NotFound:
+      description: Nothing exists at this address, or the user may not see it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/not-found
+            title: Not Found
+            status: 404
+            detail: Nothing exists at this address.
+    Conflict:
+      description: The request conflicts with the current state, for example the last spot was just taken.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/conflict
+            title: Conflict
+            status: 409
+            detail: This spot was just taken.
+    InternalError:
+      description: Something went wrong on the server.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/internal
+            title: Something went wrong
+            status: 500
+            detail: Try again in a moment.

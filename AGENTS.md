@@ -93,7 +93,8 @@ Your Jira story's description says what to build and when it is done. If the sto
 5. **Contract first.**
    - Each feature epic starts with a contract story by agent A (the stories named "Write the API contract for ...").
    - Agent B reviews that pull request.
-   - Until the real endpoint is merged, agent B builds against the Prism mock server.
+   - Until the real endpoint is merged, agent B builds against the Prism mock server (`npm run mock` in `api/`).
+   - Every endpoint follows [`api/CONVENTIONS.md`](api/CONVENTIONS.md): paths, names, UUID ids, UTC timestamps, cursor paging, problem+json errors and the two sign-in schemes.
 6. **Pull request:**
    - **One per story.** The title is `COURTAL-<number> <story title>`.
    - **The description says** what changed, how it was tested, any difference from the kit you noticed, and screenshots for website changes.
