@@ -19,6 +19,8 @@ export const FILL_TOKENS = [
   "--color-switch-off",
   "--color-unchecked",
   "--color-backdrop",
+  "--color-backdrop-light",
+  "--color-grabber",
 ] as const;
 
 export const ONE_OFF_COLOR_TOKENS = [
