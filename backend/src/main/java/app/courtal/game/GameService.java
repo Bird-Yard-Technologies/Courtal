@@ -1,0 +1,427 @@
+package app.courtal.game;
+
+import app.courtal.api.model.GameInputDto;
+import app.courtal.api.model.NamedSpotDto;
+import app.courtal.api.model.TimeWindowIdDto;
+import app.courtal.common.error.ApiException;
+import app.courtal.common.error.ProblemHandler;
+import app.courtal.reference.ReferenceData;
+import app.courtal.reference.ReferenceData.FormatPosition;
+import app.courtal.user.UserRepository;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Organising, editing and cancelling games, with the rules from the spec, so every client gets them for free. Only
+ * the organiser can change a game; to anyone else it does not exist.
+ */
+@Service
+public class GameService {
+
+    public static final ZoneId CLUJ = ZoneId.of("Europe/Bucharest");
+    static final LocalTime FIRST_START = LocalTime.of(6, 0);
+    static final LocalTime LAST_START = LocalTime.of(23, 30);
+    static final int DAYS_AHEAD = 7;
+    static final int MAX_NAME = 60;
+
+    private final GameRepository games;
+    private final UserRepository users;
+    private final ReferenceData reference;
+    private final JdbcTemplate jdbc;
+    private final JsonMapper json;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    GameService(
+            GameRepository games,
+            UserRepository users,
+            ReferenceData reference,
+            JdbcTemplate jdbc,
+            JsonMapper json,
+            ApplicationEventPublisher events,
+            Clock clock) {
+        this.games = games;
+        this.users = users;
+        this.reference = reference;
+        this.jdbc = jdbc;
+        this.json = json;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public Game create(UUID organiserId, GameInputDto input) {
+        Plan plan = validate(input, organiserId);
+        String code = InviteCodes.next();
+        while (games.existsByInviteCode(code)) {
+            code = InviteCodes.next();
+        }
+        Game game =
+                new Game(organiserId, code, LinkJoin.valueOf(input.getLinkJoin().getValue()));
+        apply(game, input, plan);
+        Membership organiser =
+                game.addMembership(MembershipRole.organiser, MembershipSource.organiser, MembershipStatus.accepted);
+        organiser.setUserId(organiserId);
+        organiser.setPositionId(plan.organiserPositionId);
+        addNamed(game, plan.named);
+        return games.saveAndFlush(game);
+    }
+
+    @Transactional(readOnly = true)
+    public Game get(UUID organiserId, UUID gameId) {
+        return owned(organiserId, gameId);
+    }
+
+    /** Same fields and rules as creating. Players who joined themselves keep their spots, or the edit is refused. */
+    @Transactional
+    public Game update(UUID organiserId, UUID gameId, GameInputDto input) {
+        Game game = owned(organiserId, gameId);
+        if (game.getStatus() != GameStatus.scheduled) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT, "game-cancelled", "Game cancelled", "A cancelled game cannot be edited.");
+        }
+        Plan plan = validate(input, organiserId);
+        Map<String, Object> before = snapshot(game);
+
+        // Spots the organiser filled are replaced by the new list; everyone else keeps theirs.
+        List<Membership> keep = game.getMemberships().stream()
+                .filter(m -> m.isActive()
+                        && m.getRole() == MembershipRole.player
+                        && m.getSource() != MembershipSource.added_by_organiser)
+                .toList();
+        Map<String, Integer> used = new HashMap<>();
+        used.merge(key(plan.organiserPositionId), 1, Integer::sum);
+        plan.named.forEach(n -> used.merge(key(n.positionId()), 1, Integer::sum));
+        for (Membership m : keep) {
+            String position = input.getPositionsEnabled() ? m.getPositionId() : null;
+            if (input.getPositionsEnabled() && (position == null || !plan.capacity.containsKey(position))) {
+                throw spotTaken("Someone already joined without that position. Keep their position in the game.");
+            }
+            used.merge(key(position), 1, Integer::sum);
+        }
+        for (Map.Entry<String, Integer> e : used.entrySet()) {
+            int capacity = plan.capacity.getOrDefault(e.getKey(), 0);
+            if (e.getValue() > capacity) {
+                throw spotTaken("More people are in than this would leave room for. Keep at least " + e.getValue()
+                        + " spots" + (e.getKey().isEmpty() ? "" : " for " + e.getKey()) + ".");
+            }
+        }
+
+        apply(game, input, plan);
+        game.setLinkJoin(LinkJoin.valueOf(input.getLinkJoin().getValue()));
+        for (Membership m : game.getMemberships()) {
+            if (m.getRole() == MembershipRole.organiser) {
+                m.setPositionId(plan.organiserPositionId);
+            } else if (m.getSource() == MembershipSource.added_by_organiser && m.isActive()) {
+                m.setStatus(MembershipStatus.removed);
+            } else if (!input.getPositionsEnabled()) {
+                m.setPositionId(null);
+            }
+        }
+        // Write the removals first: the same person may be named again, and holds one active spot at a time.
+        games.saveAndFlush(game);
+        addNamed(game, plan.named);
+        games.saveAndFlush(game);
+
+        Map<String, Map<String, Object>> changes = diff(before, snapshot(game));
+        if (!changes.isEmpty()) {
+            record(game.getId(), organiserId, "edited", changes);
+            events.publishEvent(new GameEvents.GameEdited(game.getId(), organiserId, changes));
+        }
+        return game;
+    }
+
+    /** The game leaves every list and its link says it is cancelled. Cancelling twice changes nothing. */
+    @Transactional
+    public Game cancel(UUID organiserId, UUID gameId) {
+        Game game = owned(organiserId, gameId);
+        if (game.getStatus() == GameStatus.scheduled) {
+            game.cancel(clock.instant());
+            games.saveAndFlush(game);
+            record(game.getId(), organiserId, "cancelled", Map.of());
+            events.publishEvent(new GameEvents.GameCancelled(game.getId(), organiserId));
+        }
+        return game;
+    }
+
+    // ---------------------------------------------------------------- rules
+
+    private record Named(String positionId, String name, UUID userId) {}
+
+    /** What validation worked out: spots per position, the organiser's position, the people to add, the start. */
+    private record Plan(
+            Map<String, Integer> capacity, String organiserPositionId, List<Named> named, Instant startsAt) {}
+
+    private Plan validate(GameInputDto in, UUID organiserId) {
+        String sport = in.getSportId();
+        if (!reference.sportExists(sport)) {
+            throw field("sportId", "Choose a sport from the list.");
+        }
+        if (!reference.formatExists(sport, in.getFormatId())) {
+            throw field("formatId", "Choose a format this sport has.");
+        }
+        if (!reference.cityExists(in.getCityId())) {
+            throw field("cityId", "Choose a city from the list.");
+        }
+
+        // Where: a venue that hosts the sport, or a typed name. Exactly one.
+        String venue = blankToNull(in.getVenueId());
+        String typed = blankToNull(in.getCustomVenueName());
+        if ((venue == null) == (typed == null)) {
+            throw field("venueId", "Choose a venue or type where you play.");
+        }
+        if (venue != null && !reference.venueHostsSport(venue, sport)) {
+            throw field("venueId", "This venue does not host this sport. Choose another one.");
+        }
+
+        // When.
+        LocalDate today = LocalDate.now(clock.withZone(CLUJ));
+        Instant startsAt = null;
+        if ("have".equals(in.getCourt().getValue())) {
+            if (in.getDay() == null) {
+                throw field("day", "Choose a day.");
+            }
+            checkDay("day", in.getDay(), today);
+            if (in.getStartTime() == null) {
+                throw field("startTime", "Choose a start time.");
+            }
+            LocalTime time = LocalTime.parse(in.getStartTime());
+            if (time.isBefore(FIRST_START) || time.isAfter(LAST_START) || time.getMinute() % 30 != 0) {
+                throw field("startTime", "Start between 06:00 and 23:30, on the hour or half hour.");
+            }
+            startsAt = in.getDay().atTime(time).atZone(CLUJ).toInstant();
+            if (!startsAt.isAfter(clock.instant())) {
+                throw field("startTime", "This time has already passed. Choose a later one.");
+            }
+            if (!in.getCandidateDays().isEmpty() || !in.getTimeWindowIds().isEmpty()) {
+                throw field("candidateDays", "Days and time windows are only for \"Find one later\".");
+            }
+        } else {
+            if (in.getDay() != null || in.getStartTime() != null) {
+                throw field("day", "With \"Find one later\", choose days and time windows instead.");
+            }
+            if (in.getCandidateDays().isEmpty()) {
+                throw field("candidateDays", "Choose at least one day.");
+            }
+            if (new HashSet<>(in.getCandidateDays()).size()
+                    != in.getCandidateDays().size()) {
+                throw field("candidateDays", "Each day can be chosen once.");
+            }
+            for (LocalDate d : in.getCandidateDays()) {
+                checkDay("candidateDays", d, today);
+            }
+            if (in.getTimeWindowIds().isEmpty()) {
+                throw field("timeWindowIds", "Choose at least one time of day.");
+            }
+            if (new HashSet<>(in.getTimeWindowIds()).size()
+                    != in.getTimeWindowIds().size()) {
+                throw field("timeWindowIds", "Each time of day can be chosen once.");
+            }
+        }
+
+        // Positions and spots.
+        List<FormatPosition> rows = reference.formatPositions(sport, in.getFormatId());
+        boolean hasPositions = rows.size() > 1 || !rows.getFirst().positionId().equals("player");
+        boolean positions = Boolean.TRUE.equals(in.getPositionsEnabled());
+        if (positions && !hasPositions) {
+            throw field("positionsEnabled", "This format has no positions.");
+        }
+        Map<String, Integer> capacity = new LinkedHashMap<>();
+        if (positions) {
+            rows.forEach(r -> capacity.put(r.positionId(), r.spots()));
+        } else {
+            capacity.put("", rows.stream().mapToInt(FormatPosition::spots).sum());
+        }
+
+        String organiserPosition = blankToNull(in.getOrganiserPositionId());
+        if (positions) {
+            if (organiserPosition == null) {
+                organiserPosition = rows.getFirst().positionId();
+            } else if (!capacity.containsKey(organiserPosition)) {
+                throw field("organiserPositionId", "Choose a position this format has.");
+            }
+        } else if (organiserPosition != null) {
+            throw field("organiserPositionId", "Positions are off, so leave your position empty.");
+        }
+
+        Map<String, Integer> used = new HashMap<>();
+        used.merge(key(organiserPosition), 1, Integer::sum);
+        List<Named> named = new ArrayList<>();
+        Set<UUID> people = new HashSet<>();
+        people.add(organiserId);
+        for (int i = 0; i < in.getNamedPlayers().size(); i++) {
+            NamedSpotDto spot = in.getNamedPlayers().get(i);
+            String at = "namedPlayers[" + i + "]";
+            String name = blankToNull(spot.getName());
+            if ((name == null) == (spot.getUserId() == null)) {
+                throw field(at + ".name", "Add a name, or pick someone you played with.");
+            }
+            if (name != null && name.length() > MAX_NAME) {
+                throw field(at + ".name", "Use at most " + MAX_NAME + " characters.");
+            }
+            if (spot.getUserId() != null && (!users.existsById(spot.getUserId()) || !people.add(spot.getUserId()))) {
+                throw field(at + ".userId", "This person cannot be added.");
+            }
+            String position = blankToNull(spot.getPositionId());
+            if (positions && (position == null || !capacity.containsKey(position))) {
+                throw field(at + ".positionId", "Choose a position this format has.");
+            }
+            if (!positions && position != null) {
+                throw field(at + ".positionId", "Positions are off, so leave the position empty.");
+            }
+            if (used.merge(key(position), 1, Integer::sum) > capacity.get(key(position))) {
+                throw field(at + ".positionId", "This position is already full.");
+            }
+            named.add(new Named(position, name, spot.getUserId()));
+        }
+
+        // Who can join from the public list.
+        if (Boolean.TRUE.equals(in.getOpenToEveryone())) {
+            for (String p : in.getPublicPositionIds()) {
+                if (!positions || !capacity.containsKey(p)) {
+                    throw field("publicPositionIds", "Choose positions this game has.");
+                }
+            }
+            if (positions && in.getPublicPositionIds().isEmpty()) {
+                throw field("publicPositionIds", "Choose at least one position strangers can ask for.");
+            }
+        } else if (!in.getPublicPositionIds().isEmpty()) {
+            throw field("publicPositionIds", "Turn on \"Open to everyone\" to choose public positions.");
+        }
+
+        return new Plan(capacity, organiserPosition, named, startsAt);
+    }
+
+    private void checkDay(String field, LocalDate day, LocalDate today) {
+        if (day.isBefore(today) || !day.isBefore(today.plusDays(DAYS_AHEAD))) {
+            throw field(field, "Choose today or one of the next 6 days.");
+        }
+    }
+
+    private void apply(Game game, GameInputDto in, Plan plan) {
+        game.setSportId(in.getSportId());
+        game.setFormatId(in.getFormatId());
+        game.setPositionsEnabled(Boolean.TRUE.equals(in.getPositionsEnabled()));
+        game.setLevelId(in.getLevelId().getValue());
+        game.setCityId(in.getCityId());
+        game.setVenue(
+                blankToNull(in.getVenueId()),
+                blankToNull(in.getCustomVenueName()) == null
+                        ? null
+                        : in.getCustomVenueName().trim());
+        game.setCourt(Court.valueOf(in.getCourt().getValue()));
+        game.setStartsAt(plan.startsAt());
+        game.setCandidateDays(in.getCandidateDays().stream().sorted().toList());
+        game.setTimeWindowIds(
+                in.getTimeWindowIds().stream().map(TimeWindowIdDto::getValue).toList());
+        game.setLengthMinutes(in.getLengthMinutes().getValue());
+        game.setRepeat(Repeat.valueOf(in.getRepeat().getValue()));
+        game.setOpenToEveryone(Boolean.TRUE.equals(in.getOpenToEveryone()));
+        game.setPublicPositionIds(in.getPublicPositionIds());
+    }
+
+    private static void addNamed(Game game, List<Named> named) {
+        for (Named n : named) {
+            Membership m = game.addMembership(
+                    MembershipRole.player, MembershipSource.added_by_organiser, MembershipStatus.accepted);
+            m.setPositionId(n.positionId());
+            m.setGuestName(n.name() == null ? null : n.name().trim());
+            m.setUserId(n.userId());
+        }
+    }
+
+    private Game owned(UUID organiserId, UUID gameId) {
+        return games.findWithMembershipsById(gameId)
+                .filter(g -> organiserId.equals(g.getOrganiserId()))
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "game-not-found",
+                        "Game not found",
+                        "This game does not exist or is not yours."));
+    }
+
+    // ---------------------------------------------------------------- change log
+
+    private static Map<String, Object> snapshot(Game g) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("format", g.getSportId() + "/" + g.getFormatId());
+        s.put("positionsEnabled", g.isPositionsEnabled());
+        s.put("level", g.getLevelId());
+        s.put("city", g.getCityId());
+        s.put("venue", g.getVenueId() != null ? g.getVenueId() : g.getCustomVenueName());
+        s.put("court", g.getCourt().name());
+        s.put("startsAt", g.getStartsAt() == null ? null : g.getStartsAt().toString());
+        s.put(
+                "candidateDays",
+                g.getCandidateDays().stream().map(LocalDate::toString).toList());
+        s.put("timeWindows", List.copyOf(g.getTimeWindowIds()));
+        s.put("lengthMinutes", g.getLengthMinutes());
+        s.put("repeat", g.getRepeat().name());
+        s.put("openToEveryone", g.isOpenToEveryone());
+        s.put("publicPositions", List.copyOf(g.getPublicPositionIds()));
+        s.put("linkJoin", g.getLinkJoin().name());
+        return s;
+    }
+
+    private static Map<String, Map<String, Object>> diff(Map<String, Object> before, Map<String, Object> after) {
+        Map<String, Map<String, Object>> changes = new LinkedHashMap<>();
+        for (String k : before.keySet()) {
+            if (!Objects.equals(before.get(k), after.get(k))) {
+                Map<String, Object> change = new LinkedHashMap<>();
+                change.put("from", before.get(k));
+                change.put("to", after.get(k));
+                changes.put(k, change);
+            }
+        }
+        return changes;
+    }
+
+    private void record(UUID gameId, UUID by, String kind, Map<String, Map<String, Object>> changes) {
+        jdbc.update(
+                "INSERT INTO game_changes (id, game_id, changed_by, changed_at, kind, changes)"
+                        + " VALUES (?, ?, ?, ?, ?, ?::jsonb)",
+                UUID.randomUUID(),
+                gameId,
+                by,
+                Timestamp.from(clock.instant()),
+                kind,
+                json.writeValueAsString(changes));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static String key(String positionId) {
+        return positionId == null ? "" : positionId;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static ApiException field(String field, String message) {
+        return ProblemHandler.fieldProblem(field, message);
+    }
+
+    private static ApiException spotTaken(String detail) {
+        return new ApiException(HttpStatus.CONFLICT, "spot-taken", "Spot taken", detail);
+    }
+}
