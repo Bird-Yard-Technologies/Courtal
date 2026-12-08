@@ -1,5 +1,5 @@
-// Cuts the parts of kit/screenshots/ that the controls gallery shows next to each control, so the page can
-// put the website's controls beside the approved design. Run it again if a screenshot or a region changes:
+// Cuts the parts of kit/screenshots/ that the gallery pages show next to each component (controls and
+// chrome), so the pages can put the website's components beside the approved design. Run it again if a screenshot or a region changes:
 //   node scripts/crop-kit-references.mjs
 // Regions are in the screenshots' own pixels (780 x 1688, the 390 x 844 screen at 2x).
 import { readFile } from "node:fs/promises";
@@ -8,9 +8,10 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const SCREENSHOTS = new URL("../../kit/screenshots/", import.meta.url);
-const OUT = new URL("../src/app/gallery/controls/kit/", import.meta.url);
+const CONTROLS = new URL("../src/app/gallery/controls/kit/", import.meta.url);
+const CHROME = new URL("../src/app/gallery/chrome/kit/", import.meta.url);
 
-const REGIONS = {
+const CONTROL_REGIONS = {
   "chips-light": ["05-find.png", 40, 340, 740, 105],
   "chips-wrapped": ["20-bug.png", 40, 405, 700, 290],
   segmented: ["05-find.png", 40, 730, 700, 100],
@@ -28,15 +29,26 @@ const REGIONS = {
   textarea: ["20-bug.png", 40, 725, 700, 340],
 };
 
+const CHROME_REGIONS = {
+  "header-pills": ["03-home.png", 20, 100, 740, 112],
+  "bug-pill": ["03-home.png", 370, 10, 400, 84],
+  "tab-bar": ["14-games.png", 20, 1500, 740, 160],
+};
+
+const REGIONS = [
+  ...Object.entries(CONTROL_REGIONS).map(([name, region]) => [name, region, CONTROLS]),
+  ...Object.entries(CHROME_REGIONS).map(([name, region]) => [name, region, CHROME]),
+];
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 780, height: 1688 }, deviceScaleFactor: 1 });
-for (const [name, [file, x, y, width, height]] of Object.entries(REGIONS)) {
+for (const [name, [file, x, y, width, height], out] of REGIONS) {
   const png = await readFile(new URL(file, SCREENSHOTS));
   await page.setContent(
     `<style>body{margin:0}img{display:block}</style><img src="data:image/png;base64,${png.toString("base64")}">`,
   );
   await page.locator("img").evaluate((img) => img.decode());
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, OUT)), clip: { x, y, width, height } });
+  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, out)), clip: { x, y, width, height } });
   console.log(`${name}.png from ${file}`);
 }
 await browser.close();
