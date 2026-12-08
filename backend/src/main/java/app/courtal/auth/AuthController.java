@@ -24,7 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Sign-up and sign-in (email and password, Google), sessions and CSRF. Apple and password reset come next. */
+/** Sign-up and sign-in (email and password, Google), sessions, password reset and CSRF. Apple comes next. */
 @RestController
 class AuthController implements AuthApi {
 
@@ -32,6 +32,7 @@ class AuthController implements AuthApi {
 
     private final AuthService auth;
     private final GoogleSignIn google;
+    private final PasswordResetService passwordReset;
     private final TokenService tokens;
     private final RefreshTokenService refreshTokens;
     private final SessionCookies cookies;
@@ -43,6 +44,7 @@ class AuthController implements AuthApi {
     AuthController(
             AuthService auth,
             GoogleSignIn google,
+            PasswordResetService passwordReset,
             TokenService tokens,
             RefreshTokenService refreshTokens,
             SessionCookies cookies,
@@ -52,6 +54,7 @@ class AuthController implements AuthApi {
             Clock clock) {
         this.auth = auth;
         this.google = google;
+        this.passwordReset = passwordReset;
         this.tokens = tokens;
         this.refreshTokens = refreshTokens;
         this.cookies = cookies;
@@ -130,12 +133,17 @@ class AuthController implements AuthApi {
 
     @Override
     public ResponseEntity<Void> requestPasswordReset(PasswordResetRequestDto body) {
-        throw ApiException.notImplemented("Password reset");
+        limiter.hit("reset:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
+        limiter.hit("reset:email:" + User.normalizeEmail(body.getEmail()), 3, props.limitWindow());
+        passwordReset.request(body.getEmail());
+        return ResponseEntity.accepted().build();
     }
 
     @Override
     public ResponseEntity<Void> confirmPasswordReset(PasswordResetConfirmRequestDto body) {
-        throw ApiException.notImplemented("Password reset");
+        limiter.hit("reset-confirm:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
+        passwordReset.confirm(body.getToken(), body.getNewPassword());
+        return ResponseEntity.noContent().build();
     }
 
     private ResponseEntity<SessionDto> session(HttpStatus status, User user, boolean newUser, String delivery) {

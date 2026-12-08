@@ -256,7 +256,9 @@ paths:
       summary: Send a password reset link
       description: |
         Always answers the same, whether or not the email has an account, so nobody can find out which emails are
-        registered. If it has one, a single-use link valid for 1 hour is emailed, in the account's language.
+        registered. If it is an email-and-password account, a single-use link valid for 1 hour is emailed, in the
+        account's language. The link opens the website at `/reset-password?token=...`; that page sends the token to
+        `/api/v1/auth/password-reset/confirm`.
       security: []
       requestBody:
         required: true

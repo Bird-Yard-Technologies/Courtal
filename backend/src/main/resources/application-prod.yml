@@ -15,6 +15,7 @@ spring:
       mail.smtp.starttls.required: true
 
 courtal:
+  web-url: ${COURTAL_WEB_URL}
   auth:
     jwt-secret: ${AUTH_JWT_SECRET}
   mail:
