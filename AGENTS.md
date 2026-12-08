@@ -82,7 +82,7 @@ Your Jira story's description says what to build and when it is done. If the sto
    - `docs/agent-assignments.md` lists every issue in board order with exactly one owner (agent A, agent B or the team).
    - Take the first issue there that is yours, not Done, and has every blocker Done.
    - Never take an issue owned by someone else.
-2. **Start it in Jira first.** Assign it to your Jira assignee (see `docs/agent-assignments.md`) and move it to In Progress before you create the branch.
+2. **Start it in Jira first.** Your issues are already assigned to the person who runs you: agent A to David Biris, agent B to Marius Constantin MOLDOVAN (see `docs/agent-assignments.md`). Check the assignee, fix it if it is wrong, and move the issue to In Progress before you create the branch.
 3. **Branch:** `COURTAL-<number>-<short-name>`, from an up-to-date `main`, for example `COURTAL-34-spring-boot-skeleton`. The Jira key at the start links the branch to the issue.
 4. **Commits:** start the message with the key, for example `COURTAL-34 Add Flyway and the first migration`.
    - Use small, focused commits.
@@ -142,6 +142,6 @@ A story is done when:
 ## 8. Where the plan lives
 
 - **`docs/implementation-plan.md`** has the architecture, the milestones (M0 to M6), the decisions list and who does what.
-- **`docs/agent-assignments.md`** says which agent owns each issue and in what order to take them. Regenerate it with `python docs/backlog/create_jira_issues.py assignments` after issues are added or reordered.
+- **`docs/agent-assignments.md`** says which agent owns each issue and in what order to take them. After issues are added, run `python docs/backlog/create_jira_issues.py assign` to assign them, then `python docs/backlog/create_jira_issues.py assignments` to regenerate the file.
 - **`docs/backlog/`** has the full text of every Jira story. `jira-keys.json` maps plan ids such as `E3-S5` to Jira keys such as `COURTAL-60`.
 - **Jira:** project `COURTAL` at birdyard.atlassian.net, board 34. The board shows the current milestone; later work waits in the Backlog.
