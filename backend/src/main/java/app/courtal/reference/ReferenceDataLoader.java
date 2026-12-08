@@ -97,6 +97,7 @@ public class ReferenceDataLoader {
                     row(
                             "id", e.getKey(),
                             "label_en", text(p, "en"),
+                            "label_ro", text(p, "rl"),
                             "singular_en", text(p, "s"),
                             "plural_en", text(p, "pl"),
                             "singular_ro", text(p, "ro"),
@@ -118,6 +119,7 @@ public class ReferenceDataLoader {
                     row(
                             "id", sportId,
                             "name_en", text(sport, "en"),
+                            "name_ro", text(sport, "ro"),
                             "emoji", emoji.path(sportId).asString(""),
                             "default_format_id", text(defaultFormats, sportId),
                             "sort_order", sportOrder++)));
@@ -139,6 +141,8 @@ public class ReferenceDataLoader {
                                 formatId,
                                 "label_en",
                                 text(format, "en"),
+                                "label_ro",
+                                text(format, "ro"),
                                 "title_en",
                                 text(format, "t"),
                                 "title_ro",
@@ -183,6 +187,7 @@ public class ReferenceDataLoader {
                             "id", text(level, "id"),
                             "name_en", text(level, "en"),
                             "name_ro", text(level, "ro"),
+                            "label_ro", text(level, "rl"),
                             "sort_order", order++)));
         }
     }
@@ -193,7 +198,11 @@ public class ReferenceDataLoader {
             counter.add(upsert(
                     "cities",
                     List.of("id"),
-                    row("id", text(city, "id"), "name_en", text(city, "en"), "sort_order", order++)));
+                    row(
+                            "id", text(city, "id"),
+                            "name_en", text(city, "en"),
+                            "name_ro", text(city, "ro"),
+                            "sort_order", order++)));
         }
     }
 
@@ -212,6 +221,7 @@ public class ReferenceDataLoader {
                             "short_name", text(venue, "short"),
                             "booking_method", text(venue, "book"),
                             "booking_how", text(venue, "how"),
+                            "booking_how_ro", text(venue, "how_ro"),
                             "address", venue.hasNonNull("addr") ? text(venue, "addr") : null)));
 
             List<String> sportIds = new ArrayList<>();
@@ -239,6 +249,7 @@ public class ReferenceDataLoader {
                     row(
                             "id", text(badge, "id"),
                             "title_en", text(badge, "title"),
+                            "title_ro", text(badge, "title_ro"),
                             "target", badge.get("target").asInt(),
                             "icon_path", text(badge, "icon"),
                             "sort_order", order++)));

@@ -6,20 +6,22 @@ Fixed data taken from the prototype. Load it as seed data; never retype it. Keys
 
 | Key | What it holds |
 |---|---|
-| `SPORTS` | Each sport with its formats (`fm`). A format has `id`, `en` (short label), `t` (English title), `r` (Romanian title) and `p`, a list of `[positionId, count]`. The counts add up to the format's total players (Football 6v6 is 12) |
+| `SPORTS` | Each sport with `en` and `ro` names and its formats (`fm`). A format has `id`, `en` and `ro` (short label), `t` (English title), `r` (Romanian title) and `p`, a list of `[positionId, count]`. The counts add up to the format's total players (Football 6v6 is 12) |
 | `DEFAULT_FORMAT` | The format preselected for each sport |
-| `POSITIONS` | Names per position: `en` (label), `s` and `pl` (English singular and plural), `ro` and `rp` (Romanian singular and plural). `g: 1` marks a generic spot (Players, Right side, Left side): invite messages then count free spots instead of naming positions |
-| `VENUES` | The venues from the interviews: `id`, `name`, `short`, `sports`, `book` (`online`, `phone` or `mixed`), `how` (the booking line shown in the venue sheet), and `addr` when known. Addresses, coordinates, URLs and phones are still to be collected (COURTAL-85) |
-| `LEVELS` | `beg`, `int`, `adv` with English and Romanian names |
-| `CITIES` | City picker entries. Which are live at launch is decision D5 |
-| `TIME_WINDOWS` | Anytime, morning, midday, afternoon, evening: `h` (hours label), `t` (a default start time used by the prototype), `ro` (Romanian word used in invites) and `ph` (English phrase used in invites) |
-| `WEEKDAYS` | Monday to Sunday: `id`, `en`, `short` and `ro`. Used for day labels and invite messages |
+| `POSITIONS` | Names per position: `en` and `rl` (the English and Romanian label in pickers), `s` and `pl` (English singular and plural), `ro` and `rp` (Romanian singular and plural, used in invites). `g: 1` marks a generic spot (Players, Right side, Left side): invite messages then count free spots instead of naming positions |
+| `VENUES` | The venues from the interviews: `id`, `name`, `short`, `sports`, `book` (`online`, `phone` or `mixed`), `how` and `how_ro` (the booking line shown in the venue sheet, in English and Romanian), and `addr` when known. Addresses, coordinates, URLs and phones are still to be collected (COURTAL-85) |
+| `LEVELS` | `beg`, `int`, `adv`: `en` and `rl` (the English and Romanian label), and `ro` (the lower-case Romanian word used in invites, "nivel mediu") |
+| `CITIES` | City picker entries, with `en` and `ro` names ("Bucharest", "București"). Which are live at launch is decision D5 |
+| `TIME_WINDOWS` | Anytime, morning, midday, afternoon, evening: `en` and `rl` (label), `h` and `h_ro` (hours label), `t` (a default start time used by the prototype), `ro` (Romanian word used in invites) and `ph` (English phrase used in invites) |
+| `WEEKDAYS` | Monday to Sunday: `id`, `en` and `ro` (names; Romanian weekdays are lower case in a sentence), `short` and `short_ro` ("Mon", "Lun"). Used for day labels and invite messages |
 | `HOURS`, `WINDOW_HOURS` | The hours in the Find a match hour grid (08 to 22, each meaning that hour to the next), and which hours each time window covers |
 | `SPORT_EMOJI` | The emoji shown next to each sport in the main sport menu |
 | `INVITE_TEMPLATES` | The invite message in Romanian (`ro`) and English (`en`). See below |
-| `BADGES` | Badge definitions: `id`, `title`, `target` (how many times the thing must happen) and `icon` (an SVG path in a 24 x 24 box) |
+| `BADGES` | Badge definitions: `id`, `title` and `title_ro`, `target` (how many times the thing must happen) and `icon` (an SVG path in a 24 x 24 box) |
 | `SHARE_APPS` | The apps in the prototype's custom share sheet: label and SVG icon path. On real devices the system share sheet is used instead |
-| `SEARCH_PRESETS` | Quick picks for Find a match. **Not shown in the prototype; do not build them unless a story asks.** `days` is a rule, never fixed dates: `today`, `tomorrow`, `next_weekend` (the coming Saturday and Sunday; if today is Saturday or Sunday, today and the rest of that weekend) or `next_7_days`. `wins` lists time window ids |
+| `SEARCH_PRESETS` | Quick picks for Find a match. **Not shown in the prototype; do not build them unless a story asks.** `days` is a rule, never fixed dates: `today`, `tomorrow`, `next_weekend` (the coming Saturday and Sunday; if today is Saturday or Sunday, today and the rest of that weekend) or `next_7_days`. `wins` lists time window ids. `en`/`ro` and `sub`/`sub_ro` are the labels |
+
+**Languages (decision D4).** Every text the app shows has an English and a Romanian value. Where `ro` already holds the lower-case Romanian word used inside invite sentences, the Romanian label is `rl`. Romanian values were added in COURTAL-120.
 
 ## Sample data
 

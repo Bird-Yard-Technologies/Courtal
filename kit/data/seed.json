@@ -3,10 +3,12 @@
     {
       "id": "tennis",
       "en": "Tennis",
+      "ro": "Tenis",
       "fm": [
         {
           "id": "singles",
           "en": "Singles",
+          "ro": "Simplu",
           "t": "Tennis singles",
           "r": "Tenis simplu",
           "p": [
@@ -19,6 +21,7 @@
         {
           "id": "doubles",
           "en": "Doubles",
+          "ro": "Dublu",
           "t": "Tennis doubles",
           "r": "Tenis dublu",
           "p": [
@@ -33,10 +36,12 @@
     {
       "id": "football",
       "en": "Football",
+      "ro": "Fotbal",
       "fm": [
         {
           "id": "5v5",
           "en": "5v5",
+          "ro": "5v5",
           "t": "Football 5v5",
           "r": "Fotbal 5v5",
           "p": [
@@ -57,6 +62,7 @@
         {
           "id": "6v6",
           "en": "6v6",
+          "ro": "6v6",
           "t": "Football 6v6",
           "r": "Fotbal 6v6",
           "p": [
@@ -81,6 +87,7 @@
         {
           "id": "7v7",
           "en": "7v7",
+          "ro": "7v7",
           "t": "Football 7v7",
           "r": "Fotbal 7v7",
           "p": [
@@ -107,10 +114,12 @@
     {
       "id": "volleyball",
       "en": "Volleyball",
+      "ro": "Volei",
       "fm": [
         {
           "id": "6v6",
           "en": "6v6",
+          "ro": "6v6",
           "t": "Volleyball 6v6",
           "r": "Volei 6v6",
           "p": [
@@ -135,6 +144,7 @@
         {
           "id": "4v4",
           "en": "4v4",
+          "ro": "4v4",
           "t": "Volleyball 4v4",
           "r": "Volei 4v4",
           "p": [
@@ -149,10 +159,12 @@
     {
       "id": "padel",
       "en": "Padel",
+      "ro": "Padel",
       "fm": [
         {
           "id": "doubles",
           "en": "Doubles",
+          "ro": "Dublu",
           "t": "Padel doubles",
           "r": "Padel",
           "p": [
@@ -171,10 +183,12 @@
     {
       "id": "basketball",
       "en": "Basketball",
+      "ro": "Baschet",
       "fm": [
         {
           "id": "3v3",
           "en": "3v3",
+          "ro": "3v3",
           "t": "Basketball 3v3",
           "r": "Baschet 3v3",
           "p": [
@@ -187,6 +201,7 @@
         {
           "id": "5v5",
           "en": "5v5",
+          "ro": "5v5",
           "t": "Basketball 5v5",
           "r": "Baschet 5v5",
           "p": [
@@ -217,6 +232,7 @@
   "POSITIONS": {
     "player": {
       "en": "Players",
+      "rl": "Jucători",
       "g": 1,
       "s": "player",
       "pl": "players",
@@ -225,6 +241,7 @@
     },
     "right": {
       "en": "Right side",
+      "rl": "Dreapta",
       "g": 1,
       "s": "right side player",
       "pl": "right side players",
@@ -233,6 +250,7 @@
     },
     "left": {
       "en": "Left side",
+      "rl": "Stânga",
       "g": 1,
       "s": "left side player",
       "pl": "left side players",
@@ -241,6 +259,7 @@
     },
     "gk": {
       "en": "Goalkeeper",
+      "rl": "Portar",
       "s": "goalkeeper",
       "pl": "goalkeepers",
       "ro": "portar",
@@ -248,6 +267,7 @@
     },
     "def": {
       "en": "Defender",
+      "rl": "Fundaș",
       "s": "defender",
       "pl": "defenders",
       "ro": "fundaș",
@@ -255,6 +275,7 @@
     },
     "mid": {
       "en": "Midfielder",
+      "rl": "Mijlocaș",
       "s": "midfielder",
       "pl": "midfielders",
       "ro": "mijlocaș",
@@ -262,6 +283,7 @@
     },
     "fwd": {
       "en": "Forward",
+      "rl": "Atacant",
       "s": "forward",
       "pl": "forwards",
       "ro": "atacant",
@@ -269,6 +291,7 @@
     },
     "setter": {
       "en": "Setter",
+      "rl": "Ridicător",
       "s": "setter",
       "pl": "setters",
       "ro": "ridicător",
@@ -276,6 +299,7 @@
     },
     "outside": {
       "en": "Outside hitter",
+      "rl": "Extremă",
       "s": "outside hitter",
       "pl": "outside hitters",
       "ro": "extremă",
@@ -283,6 +307,7 @@
     },
     "middle": {
       "en": "Middle blocker",
+      "rl": "Jucător de centru",
       "s": "middle blocker",
       "pl": "middle blockers",
       "ro": "jucător de centru",
@@ -290,6 +315,7 @@
     },
     "opp": {
       "en": "Opposite",
+      "rl": "Universal",
       "s": "opposite",
       "pl": "opposites",
       "ro": "universal",
@@ -297,6 +323,7 @@
     },
     "guard": {
       "en": "Guard",
+      "rl": "Fundaș",
       "s": "guard",
       "pl": "guards",
       "ro": "fundaș",
@@ -304,6 +331,7 @@
     },
     "bfwd": {
       "en": "Forward",
+      "rl": "Extremă",
       "s": "forward",
       "pl": "forwards",
       "ro": "extremă",
@@ -311,6 +339,7 @@
     },
     "center": {
       "en": "Center",
+      "rl": "Pivot",
       "s": "center",
       "pl": "centers",
       "ro": "pivot",
@@ -326,7 +355,8 @@
         "tennis"
       ],
       "book": "online",
-      "how": "Online, card payment"
+      "how": "Online, card payment",
+      "how_ro": "Online, plata cu cardul"
     },
     {
       "id": "unirea",
@@ -337,7 +367,8 @@
         "football"
       ],
       "book": "mixed",
-      "how": "Tennis online, football by phone"
+      "how": "Tennis online, football by phone",
+      "how_ro": "Tenis online, fotbal la telefon"
     },
     {
       "id": "porumb",
@@ -348,6 +379,7 @@
       ],
       "book": "phone",
       "how": "By phone",
+      "how_ro": "La telefon",
       "addr": "Str. Augustin Bunea 1"
     },
     {
@@ -358,7 +390,8 @@
         "tennis"
       ],
       "book": "phone",
-      "how": "By phone"
+      "how": "By phone",
+      "how_ro": "La telefon"
     },
     {
       "id": "casapadel",
@@ -368,7 +401,8 @@
         "padel"
       ],
       "book": "online",
-      "how": "Online, via Playtomic"
+      "how": "Online, via Playtomic",
+      "how_ro": "Online, prin Playtomic"
     },
     {
       "id": "cmc",
@@ -379,6 +413,7 @@
       ],
       "book": "phone",
       "how": "By phone",
+      "how_ro": "La telefon",
       "addr": "Str. Augustin Bunea 1"
     },
     {
@@ -389,57 +424,69 @@
         "football"
       ],
       "book": "phone",
-      "how": "By phone"
+      "how": "By phone",
+      "how_ro": "La telefon"
     }
   ],
   "LEVELS": [
     {
       "id": "beg",
       "en": "Beginner",
+      "rl": "Începător",
       "ro": "începător"
     },
     {
       "id": "int",
       "en": "Intermediate",
+      "rl": "Mediu",
       "ro": "mediu"
     },
     {
       "id": "adv",
       "en": "Advanced",
+      "rl": "Avansat",
       "ro": "avansat"
     }
   ],
   "CITIES": [
     {
       "id": "cluj",
-      "en": "Cluj-Napoca"
+      "en": "Cluj-Napoca",
+      "ro": "Cluj-Napoca"
     },
     {
       "id": "buc",
-      "en": "Bucharest"
+      "en": "Bucharest",
+      "ro": "București"
     },
     {
       "id": "bv",
-      "en": "Brașov"
+      "en": "Brașov",
+      "ro": "Brașov"
     },
     {
       "id": "tm",
-      "en": "Timișoara"
+      "en": "Timișoara",
+      "ro": "Timișoara"
     },
     {
       "id": "iasi",
-      "en": "Iași"
+      "en": "Iași",
+      "ro": "Iași"
     },
     {
       "id": "bm",
-      "en": "Baia Mare"
+      "en": "Baia Mare",
+      "ro": "Baia Mare"
     }
   ],
   "TIME_WINDOWS": [
     {
       "id": "anytime",
       "en": "Anytime",
+      "rl": "Oricând",
       "h": "Any hour",
+      "h_ro": "Orice oră",
       "t": "18:00",
       "ro": "oricând",
       "ph": "at any time"
@@ -447,7 +494,9 @@
     {
       "id": "morning",
       "en": "Morning",
+      "rl": "Dimineața",
       "h": "08-12",
+      "h_ro": "08-12",
       "t": "10:00",
       "ro": "dimineața",
       "ph": "in the morning"
@@ -455,7 +504,9 @@
     {
       "id": "midday",
       "en": "Midday",
+      "rl": "La prânz",
       "h": "12-16",
+      "h_ro": "12-16",
       "t": "13:00",
       "ro": "la prânz",
       "ph": "at midday"
@@ -463,7 +514,9 @@
     {
       "id": "afternoon",
       "en": "Afternoon",
+      "rl": "După-amiaza",
       "h": "16-19",
+      "h_ro": "16-19",
       "t": "17:30",
       "ro": "după-amiaza",
       "ph": "in the afternoon"
@@ -471,7 +524,9 @@
     {
       "id": "evening",
       "en": "Evening",
+      "rl": "Seara",
       "h": "19-23",
+      "h_ro": "19-23",
       "t": "19:30",
       "ro": "seara",
       "ph": "in the evening"
@@ -482,42 +537,49 @@
       "id": "mon",
       "en": "Monday",
       "short": "Mon",
+      "short_ro": "Lun",
       "ro": "luni"
     },
     {
       "id": "tue",
       "en": "Tuesday",
       "short": "Tue",
+      "short_ro": "Mar",
       "ro": "marți"
     },
     {
       "id": "wed",
       "en": "Wednesday",
       "short": "Wed",
+      "short_ro": "Mie",
       "ro": "miercuri"
     },
     {
       "id": "thu",
       "en": "Thursday",
       "short": "Thu",
+      "short_ro": "Joi",
       "ro": "joi"
     },
     {
       "id": "fri",
       "en": "Friday",
       "short": "Fri",
+      "short_ro": "Vin",
       "ro": "vineri"
     },
     {
       "id": "sat",
       "en": "Saturday",
       "short": "Sat",
+      "short_ro": "Sâm",
       "ro": "sâmbătă"
     },
     {
       "id": "sun",
       "en": "Sunday",
       "short": "Sun",
+      "short_ro": "Dum",
       "ro": "duminică"
     }
   ],
@@ -686,36 +748,42 @@
     {
       "id": "first_game",
       "title": "First game",
+      "title_ro": "Primul meci",
       "target": 1,
       "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9.5c5.4 1.4 11.4 1.4 16.8 0M3.6 14.5c5.4-1.4 11.4-1.4 16.8 0"
     },
     {
       "id": "first_organised",
       "title": "First game organised",
+      "title_ro": "Primul meci organizat",
       "target": 1,
       "icon": "M5.5 21V4M5.5 4.5h11l-2.2 4 2.2 4h-11"
     },
     {
       "id": "full_squad",
       "title": "Full squad",
+      "title_ro": "Echipă completă",
       "target": 1,
       "icon": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"
     },
     {
       "id": "three_sports",
       "title": "Three sports",
+      "title_ro": "Trei sporturi",
       "target": 3,
       "icon": "M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"
     },
     {
       "id": "new_people_5",
       "title": "5 games with new people",
+      "title_ro": "5 meciuri cu oameni noi",
       "target": 5,
       "icon": "M9 5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM2.8 20c.8-3.4 3.2-5.3 6.2-5.3s5.4 1.9 6.2 5.3M18 8v6M15 11h6"
     },
     {
       "id": "weeks_in_row_4",
       "title": "4 weeks in a row",
+      "title_ro": "4 săptămâni la rând",
       "target": 4,
       "icon": "M12 3c1 3 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.2 1-3.5 2.2-4.5 0 2 .9 3.2 2.1 3.2 0-3-1-5.2.2-8.2z"
     }
@@ -1060,7 +1128,9 @@
     {
       "id": "tonight",
       "en": "Tonight",
+      "ro": "Diseară",
       "sub": "Today, 19-23",
+      "sub_ro": "Azi, 19-23",
       "days": "today",
       "wins": [
         "evening"
@@ -1069,7 +1139,9 @@
     {
       "id": "tomorrow",
       "en": "Tomorrow",
+      "ro": "Mâine",
       "sub": "Any time",
+      "sub_ro": "Oricând",
       "days": "tomorrow",
       "wins": [
         "anytime"
@@ -1078,7 +1150,9 @@
     {
       "id": "weekend",
       "en": "This weekend",
+      "ro": "Weekendul acesta",
       "sub": "Sat and Sun, any time",
+      "sub_ro": "Sâm și dum, oricând",
       "days": "next_weekend",
       "wins": [
         "anytime"
@@ -1087,7 +1161,9 @@
     {
       "id": "week",
       "en": "Anytime this week",
+      "ro": "Oricând săptămâna asta",
       "sub": "No restrictions",
+      "sub_ro": "Fără restricții",
       "days": "next_7_days",
       "wins": [
         "anytime"
@@ -1096,7 +1172,9 @@
     {
       "id": "custom",
       "en": "Choose days and times",
-      "sub": "Set the hours for each day"
+      "ro": "Alege zilele și orele",
+      "sub": "Set the hours for each day",
+      "sub_ro": "Setează orele pentru fiecare zi"
     }
   ]
 }
