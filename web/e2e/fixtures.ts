@@ -1,0 +1,33 @@
+import { test as base } from "@playwright/test";
+
+export type Options = {
+  /**
+   * Browser text zoom: 2 is 200%. Simulated by scaling the root font size, which is what browser text
+   * zoom does to a page whose text is sized in rem. Real text zoom on phones is checked by hand (E11-S7).
+   */
+  textZoom: number;
+};
+
+/** Use this `test` in every spec, so each one also runs at 200% text zoom in the `text-zoom-200` project. */
+export const test = base.extend<Options>({
+  textZoom: [1, { option: true }],
+  // The fixture callback is named `provide`, not Playwright's usual `use`, so the React Hooks lint rule
+  // does not mistake it for React's `use`.
+  page: async ({ page, textZoom }, provide) => {
+    if (textZoom !== 1) {
+      await page.addInitScript((zoom) => {
+        const apply = () => {
+          const style = document.createElement("style");
+          style.dataset.e2eTextZoom = "";
+          style.textContent = `html { font-size: ${zoom * 100}% !important; }`;
+          document.head.appendChild(style);
+        };
+        if (document.head) apply();
+        else document.addEventListener("DOMContentLoaded", apply, { once: true });
+      }, textZoom);
+    }
+    await provide(page);
+  },
+});
+
+export { expect } from "@playwright/test";

@@ -2,6 +2,68 @@
 
 The Courtal website (Next.js, TypeScript), for phones and desktops. It also serves the public invite page `courtal.app/g/{code}`.
 
-**Owner:** agent B (website).
+**Owner:** agent B (website). Rules for every change are in the root `AGENTS.md`. `web/AGENTS.md` is written by Next.js itself and points to the docs bundled with this Next.js version.
 
-**Set up in:** COURTAL-37 (E0-S7, Next.js skeleton).
+## Running it
+
+You need Node.js 24.15 or later.
+
+1. Run `npm install` once, here and in `api/`.
+2. Start the API, either:
+   - the **real backend** on http://localhost:8080 (see the root `README.md`), then `npm run dev`; or
+   - the **mock server**: `npm run mock` in one terminal, then `npm run dev:mock` in another.
+3. Open http://localhost:3000.
+
+The browser never calls the backend directly. It calls `/api/...` on the website, which forwards to `COURTAL_API_URL`, so the session cookies stay on the website's own address.
+
+| Variable | Default | What it is |
+|---|---|---|
+| `COURTAL_API_URL` | `http://localhost:8080` | The backend, or the mock server at `http://localhost:4010`. Read when the website is built and when it starts. Put it in `web/.env.local` to change it locally |
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server on http://localhost:3000, against `COURTAL_API_URL` |
+| `npm run dev:mock` | The same, against the mock server |
+| `npm run mock` | Starts the Prism mock server from `api/` |
+| `npm run build`, `npm start` | Production build and server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, strict |
+| `npm run format`, `npm run format:check` | Prettier |
+| `npm test` | Unit tests (Vitest), `src/**/*.test.ts(x)` |
+| `npm run e2e` | End-to-end tests (Playwright). Starts the mock server and a production build itself |
+| `npm run e2e:install` | Downloads the Chromium and WebKit browsers Playwright needs, once |
+| `npm run api:generate` | Regenerates `src/lib/api/schema.ts` from `api/openapi.yaml` |
+| `npm run api:check` | Fails if `src/lib/api/schema.ts` is out of date with the contract (for CI) |
+
+## The API client
+
+`src/lib/api/schema.ts` is generated from the contract; never edit it by hand. `createApiClient()` in `src/lib/api/client.ts` gives a typed client for every endpoint:
+
+```ts
+const api = createApiClient(apiUrl()); // on the server; in the browser use createApiClient("")
+const { data, error } = await api.GET("/api/v1/version");
+```
+
+When the contract changes, run `npm run api:generate` and commit the result.
+
+## End-to-end tests
+
+Playwright runs every test at each size in `AGENTS.md` section 7, plus one run at 200% text zoom:
+
+| Project | Size (screen, then viewport under the browser's bars) | Engine |
+|---|---|---|
+| `android-small` | 360 x 800, viewport 360 x 724 | Chromium |
+| `iphone-small` | 375 x 667, viewport 375 x 548 | WebKit |
+| `iphone-kit-size` | 390 x 844, viewport 390 x 664 (iPhone 13) | WebKit |
+| `android-large` | 412 x 915, viewport 412 x 839 (Pixel 7) | Chromium |
+| `iphone-large` | 430 x 932, viewport 430 x 739 (iPhone 15 Plus) | WebKit |
+| `desktop` | 1440 x 900 | Chromium |
+| `text-zoom-200` | Pixel 7 at 200% text size | Chromium |
+| `kit` | exactly 390 x 844 at 2x, the size of `kit/screenshots/` | WebKit |
+
+- Import `test` and `expect` from `e2e/fixtures.ts`, not from `@playwright/test`, so the text zoom applies.
+- Call `expectLayoutOk(page)` from `e2e/layout.ts` on every screen. It fails if the page scrolls sideways, if a control stays hidden under a fixed bar, or if a tap target is smaller than 44 px.
+- Screen comparisons with the kit go in `*.kit.spec.ts` files. They run only in the `kit` project.
+- To test against a running backend instead of the mock: `E2E_API_URL=http://localhost:8080 npm run e2e`.
