@@ -8,10 +8,17 @@ import app.courtal.api.model.LanguageDto;
 import app.courtal.api.model.PlayedWithDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.error.ApiException;
+import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
 import app.courtal.user.UserRepository;
 import java.net.URI;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,11 +30,23 @@ class GameController implements GamesApi {
     private final GameService service;
     private final GameMapper mapper;
     private final UserRepository users;
+    private final InviteMessages messages;
+    private final ReferenceData reference;
+    private final Clock clock;
 
-    GameController(GameService service, GameMapper mapper, UserRepository users) {
+    GameController(
+            GameService service,
+            GameMapper mapper,
+            UserRepository users,
+            InviteMessages messages,
+            ReferenceData reference,
+            Clock clock) {
         this.service = service;
         this.mapper = mapper;
         this.users = users;
+        this.messages = messages;
+        this.reference = reference;
+        this.clock = clock;
     }
 
     @Override
@@ -58,7 +77,56 @@ class GameController implements GamesApi {
 
     @Override
     public ResponseEntity<InviteMessageDto> getInviteMessage(LanguageDto language, UUID gameId) {
-        throw ApiException.notImplemented("The invite message");
+        Game game = service.get(CurrentUser.id(), gameId);
+        String link = mapper.inviteLink(game);
+        String text = messages.render(inviteInput(game, link), language.getValue());
+        return ResponseEntity.ok(new InviteMessageDto(language, text, URI.create(link)));
+    }
+
+    /** The message's inputs from the game as it is now, with days seen from today in Cluj. */
+    private InviteMessages.Input inviteInput(Game game, String link) {
+        Map<String, Integer> filled = new HashMap<>();
+        game.getMemberships().stream()
+                .filter(m -> m.getStatus() == MembershipStatus.accepted)
+                .forEach(m -> filled.merge(m.getPositionId() == null ? "" : m.getPositionId(), 1, Integer::sum));
+        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.getCustomVenueName();
+        LocalDate today = LocalDate.now(clock.withZone(GameService.CLUJ));
+        if (game.getCourt() == Court.find_later) {
+            return new InviteMessages.Input(
+                    game.getSportId(),
+                    game.getFormatId(),
+                    game.isPositionsEnabled(),
+                    game.getLevelId(),
+                    venue,
+                    true,
+                    null,
+                    game.getRepeat().name(),
+                    null,
+                    game.getCandidateDays().stream()
+                            .map(d -> InviteMessages.weekdayId(d.getDayOfWeek()))
+                            .distinct()
+                            .toList(),
+                    game.getTimeWindowIds(),
+                    filled,
+                    link);
+        }
+        ZonedDateTime start = game.getStartsAt().atZone(GameService.CLUJ);
+        return new InviteMessages.Input(
+                game.getSportId(),
+                game.getFormatId(),
+                game.isPositionsEnabled(),
+                game.getLevelId(),
+                venue,
+                false,
+                game.getRepeat() == Repeat.once
+                        ? InviteMessages.whenOf(start.toLocalDate(), today)
+                        : InviteMessages.weekdayId(start.getDayOfWeek()),
+                game.getRepeat().name(),
+                start.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")),
+                List.of(),
+                List.of(),
+                filled,
+                link);
     }
 
     @Override

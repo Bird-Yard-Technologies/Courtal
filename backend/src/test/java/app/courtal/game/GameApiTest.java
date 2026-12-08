@@ -371,6 +371,29 @@ class GameApiTest extends IntegrationTest {
     }
 
     @Test
+    void theInviteMessageFollowsTheGameInBothLanguages() throws Exception {
+        JsonNode game = created(football());
+        String path = "/api/v1/games/" + game.get("id").asString() + "/invite-message";
+
+        HttpResponse<String> ro = call(andrei, "GET", path + "?language=ro", null);
+        assertThat(ro.statusCode()).as(ro.body()).isEqualTo(200);
+        JsonNode message = json.readTree(ro.body());
+        assertThat(message.get("language").asString()).isEqualTo("ro");
+        assertThat(message.get("link").asString())
+                .isEqualTo(game.get("inviteLink").asString());
+        assertThat(message.get("text").asString())
+                .isEqualTo("Fotbal 6v6, mâine la 19:00. Cine vine?\nLa Făget Sport Arena, nivel mediu.\n"
+                        + "Lipsesc 1 portar, 3 fundași, 2 mijlocași și 3 atacanți.\n"
+                        + "Intră aici: courtal.test/g/" + game.get("code").asString());
+
+        JsonNode en =
+                json.readTree(call(andrei, "GET", path + "?language=en", null).body());
+        assertThat(en.get("text").asString()).startsWith("Football 6v6, tomorrow at 19:00. Who's in?");
+
+        assertThat(call(ioana, "GET", path + "?language=ro", null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
     void needsASignedInUser() throws Exception {
         HttpResponse<String> r = send(HttpRequest.newBuilder(url("/api/v1/games"))
                 .header("Content-Type", "application/json")
