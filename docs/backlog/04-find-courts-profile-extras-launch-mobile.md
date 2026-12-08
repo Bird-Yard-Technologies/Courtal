@@ -344,7 +344,7 @@ Each is split into a backend story and a website story so the two agents can wor
   - severity: small thing, annoying or blocks me;
   - optional screenshot;
   - device, browser or OS version, app version, and the screen that was open.
-- **Screenshots** are stored in object storage (MinIO locally), with a size limit and image type check.
+- **Screenshots** are stored in object storage (an S3-compatible store; RustFS locally), with a size limit and image type check.
 - **Team access.** A way for the team to see new reports: a simple list endpoint for a team role, plus an email to the team for "Blocks me" reports.
 
 **Done when.**

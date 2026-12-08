@@ -394,7 +394,7 @@ When this epic is done, agent A and agent B can work in parallel without touchin
 
 **What to build.** An `infra/docker-compose.yml` with:
 - **PostgreSQL 16**, with a named volume so data survives restarts.
-- **MinIO**, an S3-compatible store for bug report screenshots and later venue photos.
+- **An S3-compatible store** for bug report screenshots and later venue photos. RustFS, because MinIO no longer publishes community Docker images.
 - **Mailpit**, which catches every email the backend sends and shows it in a web page, so password reset and notifications can be tested without a real provider.
 
 It also needs:
