@@ -78,6 +78,17 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Reduce Motion:** a 0.2 s fade instead of the slide.
 - **Test page:** http://localhost:3000/gallery/sheets has a sheet, a sheet opened from it and a dialog.
 
+## Chrome: toasts, confirm dialogs, tab bar and header pills
+
+- **Where:** `src/components/chrome`. Every piece takes its text from the caller, in the page's language.
+- **Toast:** mount `<Toaster />` once per page and call `showToast("Game link copied")`. It shows at the top for 1.8 s, a new one replaces the current one, and screen readers announce it.
+- **Confirm dialog:** `<ConfirmDialog open title body cancelLabel confirmLabel onCancel onConfirm />`, before destructive actions. Focus starts on the neutral button, Escape is the neutral button, and a tap outside does nothing (as on iOS).
+- **Tab bar:** `<TabBar items current label />`, with links to the four tabs. Leave room for it at the bottom of the page with `var(--tab-bar-clearance)`.
+- **Header pills:** `CityPill`, `ChatButton` (with the unread badge) and `ProfileButton`, for the top of Home.
+- **Corner slot:** `<CornerSlot>` holds the "Something not working?" pill (`BugReportPill`, wired up in E10-S8) in the top right corner.
+- **Above sheets:** sheets are modal dialogs, which cover the page and make it unusable. So the toast and the corner slot are drawn inside the top open sheet (`useTopLayerHost()` in `top-layer.ts`), and the pill keeps working there.
+- **Test page:** http://localhost:3000/gallery/chrome shows each piece next to the kit's screenshots.
+
 ## End-to-end tests
 
 Playwright runs every test at each size in `AGENTS.md` section 7, plus one run at 200% text zoom:

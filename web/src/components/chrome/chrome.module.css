@@ -1,0 +1,393 @@
+/*
+ * The chrome that frames every screen: toast, confirm dialog, tab bar, header pills and the corner slot.
+ * Values come from the prototype's styles (toastStyle, the confirm dialog, tabBarSt, tbItem, the Home header
+ * and bugBtnSt).
+ */
+
+/* Light glass, from the design system. Each piece below adjusts the shadow or the background to the prototype. */
+.tabBar,
+.cityPill,
+.round,
+.bugPillShape {
+  border: var(--glass-border);
+  background: var(--glass-background);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+}
+
+/* ---------- Toast ---------- */
+
+.toastRegion {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 54px);
+  left: 16px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Abyss at 82% with blur and white text. Fades in, and out after TOAST_MS. */
+.toast {
+  max-width: 100%;
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(15, 46, 42, 0.82);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 30px rgba(15, 46, 42, 0.28);
+  color: var(--color-white);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
+}
+
+.toast[data-visible] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s;
+  animation: toast-in 0.25s;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Confirm dialog ---------- */
+
+/* The native dialog is the alert: centred by the browser, 284 px wide, Paper at 92% with blur. */
+.confirm {
+  width: min(17.75rem, 100% - 32px);
+  max-width: none;
+  max-height: calc(100% - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 30px;
+  background: rgba(250, 250, 247, 0.92);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 24px 60px rgba(0, 0, 0, 0.25);
+  color: var(--color-abyss);
+  animation: confirm-in 0.2s ease-out;
+}
+
+.confirm::backdrop {
+  background: rgba(0, 0, 0, 0.32);
+  animation: confirm-in 0.2s ease-out;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+  }
+}
+
+:global(html:has(dialog[role="alertdialog"][open])) {
+  overflow: hidden;
+}
+
+.confirmText {
+  padding: 22px 20px 16px;
+  text-align: center;
+}
+
+.confirmTitle {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.confirmBody {
+  margin: 4px 0 0;
+  color: var(--color-ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.confirmButtons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid rgba(15, 46, 42, 0.1);
+}
+
+.confirmCancel,
+.confirmAction {
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.confirmCancel {
+  color: var(--color-abyss);
+  font-weight: 500;
+}
+
+.confirmAction {
+  border-left: 1px solid rgba(15, 46, 42, 0.1);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.confirmCancel:focus-visible,
+.confirmAction:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -4px;
+  border-radius: 14px;
+}
+
+/* ---------- Tab bar ---------- */
+
+/*
+ * Floating: 18 px from the sides and 22 px from the bottom (above the home indicator on real phones).
+ * Wider than a phone, it keeps a phone's width and stays centred; the desktop side rail (D1) replaces it
+ * with the app shell (COURTAL-46).
+ */
+.tabBar {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  left: max(18px, (100% - 604px) / 2);
+  right: max(18px, (100% - 604px) / 2);
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  min-height: 64px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: var(--radius-tab-bar);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(15, 46, 42, 0.04),
+    0 12px 34px rgba(15, 46, 42, 0.14),
+    0 1px 3px rgba(15, 46, 42, 0.06);
+}
+
+.tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 54px;
+  border-radius: 27px;
+  color: var(--color-tab-inactive);
+  text-decoration: none;
+  transition: background 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab[aria-current="page"] {
+  background: rgba(15, 46, 42, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: var(--color-abyss);
+}
+
+.tab svg {
+  flex: none;
+}
+
+.tabLabel {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+/* ---------- Header pills ---------- */
+
+/* Light glass at 55%, the low end of the design system's range, as on Home in the prototype. */
+.cityPill,
+.round {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.cityPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0 14px 0 6px;
+  box-sizing: border-box;
+  border-radius: var(--radius-chip);
+}
+
+.citySymbol {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--color-abyss);
+}
+
+.cityName {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The round buttons are 40 px, as in the kit. The button around them is 44 px, and a negative margin keeps
+ * the kit's layout. With larger text the circle grows, and the button is just the circle.
+ */
+.roundButton {
+  --shape: 2.5rem;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: max(44px, var(--shape));
+  min-height: max(44px, var(--shape));
+  margin: calc((var(--shape) - max(44px, var(--shape))) / 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.round {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--shape);
+  height: var(--shape);
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+.initial {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Green with Abyss text, ringed in Paper so it stands off the glass. */
+.badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-paper);
+  border-radius: 9px;
+  background: var(--color-green);
+  color: var(--color-abyss);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.roundButton:focus-visible {
+  outline: none;
+}
+
+.roundButton:focus-visible .round {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+/* ---------- Corner slot and the bug report pill ---------- */
+
+/* 12 px from the top (below the status bar on real phones) and 14 px from the right. Above sheets (35). */
+.cornerSlot {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: 14px;
+  z-index: 35;
+  display: flex;
+}
+
+/* With a desktop side panel open (440 px, 8 px from the edge), it moves to the left of the panel. */
+@media (min-width: 1024px) {
+  :global(dialog[data-desktop="panel"]) > .cornerSlot {
+    right: calc(440px + 8px + 14px);
+  }
+}
+
+.bugPill {
+  --shape: 1.625rem; /* 26 px, and taller with larger text */
+  display: flex;
+  align-items: center;
+  min-height: max(44px, var(--shape));
+  margin-block: calc((var(--shape) - max(44px, var(--shape))) / 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bugPillShape {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--shape);
+  padding: 2px 10px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 14px rgba(15, 46, 42, 0.12);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.bugPillShape svg {
+  flex: none;
+}
+
+.bugPill:focus-visible {
+  outline: none;
+}
+
+.bugPill:focus-visible .bugPillShape {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
