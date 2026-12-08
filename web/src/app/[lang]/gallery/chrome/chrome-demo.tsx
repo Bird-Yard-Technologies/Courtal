@@ -23,7 +23,7 @@ import headerPills from "./kit/header-pills.png";
 import tabBar from "./kit/tab-bar.png";
 import styles from "./page.module.css";
 
-// The test page is in English, with the prototype's wording; the website's languages arrive with COURTAL-46.
+// The gallery is in English, with the prototype's wording: it is a tool for the team, not a screen.
 const CLOSE = "Close";
 
 type ConfirmKind = "cancelGame" | "leave" | "cancelRequest";

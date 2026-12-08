@@ -4,9 +4,8 @@ import { ControlsDemo } from "./controls-demo";
 import styles from "./page.module.css";
 import { loadGallerySeed } from "./seed";
 
-// A test page for the team and the agents, not a product screen: it shows every form control next to the
-// part of kit/screenshots/ it comes from, so they can be compared. It is not linked from anywhere and not
-// indexed. The component gallery (COURTAL-46) takes it over.
+// A gallery page: it shows every form control next to the part of kit/screenshots/ it comes from, so they can
+// be compared. It is part of the component gallery (see ../layout.tsx).
 export const metadata: Metadata = {
   title: "Form controls",
   robots: { index: false, follow: false },

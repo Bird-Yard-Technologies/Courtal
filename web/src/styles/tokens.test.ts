@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { ALL_TOKENS } from "@/app/gallery/tokens/tokens";
+import { ALL_TOKENS } from "@/app/[lang]/gallery/tokens/tokens";
 
 const tokensCss = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
 const designSystem = readFileSync(new URL("../../../kit/docs/02-design-system.md", import.meta.url), "utf8");

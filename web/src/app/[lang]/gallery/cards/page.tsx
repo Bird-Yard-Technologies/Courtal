@@ -4,9 +4,8 @@ import { CardsDemo } from "./cards-demo";
 import styles from "./page.module.css";
 import { loadCardSeed } from "./seed";
 
-// A test page for the team and the agents, not a product screen: the game card in each state, the venue card
-// and the avatars, next to the matching parts of kit/screenshots/. It is not linked from anywhere and not
-// indexed. The component gallery (COURTAL-46) takes it over.
+// A gallery page: the game card in each state, the venue card and the avatars, next to the matching parts of
+// kit/screenshots/. It is part of the component gallery (see ../layout.tsx).
 export const metadata: Metadata = {
   title: "Cards",
   robots: { index: false, follow: false },

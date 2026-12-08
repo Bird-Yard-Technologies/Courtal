@@ -6,9 +6,8 @@ import type { Metadata } from "next";
 import { ChromeDemo } from "./chrome-demo";
 import styles from "./page.module.css";
 
-// A test page for the team and the agents, not a product screen: the toast, confirm dialogs, header pills,
-// tab bar and the corner slot, next to the matching parts of kit/screenshots/. It is not linked from anywhere
-// and not indexed. The component gallery (COURTAL-46) takes it over.
+// A gallery page: the toast, confirm dialogs, header pills, tab bar and the corner slot, next to the matching
+// parts of kit/screenshots/. It is part of the component gallery (see ../layout.tsx).
 export const metadata: Metadata = {
   title: "Chrome",
   robots: { index: false, follow: false },

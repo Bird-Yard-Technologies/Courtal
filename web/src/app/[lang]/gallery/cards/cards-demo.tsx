@@ -12,7 +12,7 @@ import venueCard from "./kit/venue-card.png";
 import styles from "./page.module.css";
 import type { SampleGame, SampleVenue } from "./seed";
 
-// The test page is in English, with the prototype's wording; the website's languages arrive with COURTAL-46.
+// The gallery is in English, with the prototype's wording: it is a tool for the team, not a screen.
 
 /** The prototype's tag for each state. */
 const STATUS_LABEL: Record<Exclude<GameCardStatus, "organiser">, string> = {
