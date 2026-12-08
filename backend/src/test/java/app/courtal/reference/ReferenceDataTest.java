@@ -114,6 +114,39 @@ class ReferenceDataTest extends IntegrationTest {
     }
 
     @Test
+    void everyLabelHasARomanianValue() {
+        // Decision D4: every text the app shows exists in Romanian too.
+        Map<String, String> columns = Map.ofEntries(
+                Map.entry("sports", "name_ro"),
+                Map.entry("formats", "label_ro"),
+                Map.entry("positions", "label_ro"),
+                Map.entry("levels", "label_ro"),
+                Map.entry("cities", "name_ro"),
+                Map.entry("venues", "booking_how_ro"),
+                Map.entry("badges", "title_ro"));
+        columns.forEach((table, column) -> assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM " + table + " WHERE trim(" + column + ") = ''", Integer.class))
+                .as("rows of %s with an empty %s", table, column)
+                .isZero());
+
+        assertThat(jdbc.queryForObject("SELECT name_ro FROM sports WHERE id = 'football'", String.class))
+                .isEqualTo("Fotbal");
+        assertThat(jdbc.queryForObject(
+                        "SELECT label_ro FROM formats WHERE sport_id = 'tennis' AND id = 'singles'", String.class))
+                .isEqualTo("Simplu");
+        assertThat(jdbc.queryForObject("SELECT label_ro FROM positions WHERE id = 'gk'", String.class))
+                .isEqualTo("Portar");
+        assertThat(jdbc.queryForObject("SELECT label_ro FROM levels WHERE id = 'int'", String.class))
+                .isEqualTo("Mediu");
+        assertThat(jdbc.queryForObject("SELECT name_ro FROM cities WHERE id = 'buc'", String.class))
+                .isEqualTo("București");
+        assertThat(jdbc.queryForObject("SELECT booking_how_ro FROM venues WHERE id = 'faget'", String.class))
+                .isEqualTo("La telefon");
+        assertThat(jdbc.queryForObject("SELECT title_ro FROM badges WHERE id = 'first_game'", String.class))
+                .isEqualTo("Primul meci");
+    }
+
+    @Test
     void runningTwiceChangesNothing() {
         assertThat(loader.load()).isEqualTo(new ReferenceDataLoader.Result(0, 0));
     }

@@ -618,6 +618,26 @@ They can be static pages in the website or images, whichever is faster.
 - The stories, D3 and `docs/decisions.md` say the same.
 - A person has merged the pull request.
 
+## STORY E0-S16 | Add the Romanian text to the seed data | backend | S | m1 | needs: E0-S10
+
+**Why.** Decision D4 puts every feature in Romanian and English. The seed in `kit/data/seed.json` has Romanian only for invite messages, weekdays, levels and positions in invites. Sport names, labels, cities, badge titles and the venues' booking line are English only. The team approved changing the kit for this (2026-12-08).
+
+**What to change.**
+- **`kit/data/seed.json`:** a Romanian value next to every English text that the app shows:
+  - sports and format labels;
+  - position, level and time-window labels;
+  - cities and short weekday names;
+  - the venues' booking line;
+  - badge titles;
+  - the search presets.
+- **`kit/data/README.md`:** documents the new keys.
+- **The backend:** stores the new values with the reference data (a new migration, and the loader).
+
+**Done when.**
+- Every user-facing English text in the seed's reference data has a Romanian value.
+- The backend loads it, and the tests check it.
+- A person has merged the pull request; a Romanian speaker on the team reviews the text.
+
 # EPIC E1 | Website design system | m1
 
 The building blocks every website screen uses, matching `kit/docs/02-design-system.md` and the prototype pixel for pixel at phone size:

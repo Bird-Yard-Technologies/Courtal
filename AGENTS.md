@@ -28,7 +28,7 @@ Two agents work in this repository at the same time. Read this whole file before
 
 - **Your own folders only.** Agent A edits only `api/`, `backend/` and `infra/`. Agent B edits only `web/`. This is what keeps the two agents out of each other's way.
 - **API changes go through agent A.** If agent B needs an API change, comment on the Jira story and agent A changes the contract. Agent B never edits `api/`.
-- **`kit/` needs the team's approval.** Only stories that say so may change it (COURTAL-32 and COURTAL-33), and the team approves the pull request.
+- **`kit/` needs the team's approval.** Only stories that say so may change it (COURTAL-32, COURTAL-33 and COURTAL-120), and the team approves the pull request.
 - **`docs/` and the root files** (this file, `README.md`, `.gitignore` and so on) change only when a story asks for it.
 
 ## 3. Sources of truth, in order
