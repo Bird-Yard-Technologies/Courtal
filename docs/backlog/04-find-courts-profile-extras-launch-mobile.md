@@ -213,6 +213,7 @@ Badges are checked when games finish, not on every page load.
 
 **What to build.**
 - **Top:** name and city, with stats for games played, organised and new players.
+- **Change your name** at any time (decision D3). It starts as the name from Google or Apple, or the part of the email before "@".
 - **Sports and level (decision D3).** Sign-up no longer asks, so this is where players add the sports they play and assess their own level.
   - Each sport shows a bar and the number of games played. Tapping it changes the level.
   - A sport without a level invites the player to set one.

@@ -74,7 +74,7 @@ These come from `kit/docs/04-open-decisions.md` and from the kit analysis. Each 
 |---|---|---|---|
 | D1 | Desktop layout. The kit has phone designs only | **Decided 2026-12-08:** centred app column; tab bar becomes a left side rail; sheets become side panels or dialogs. Details in the E0-S9 mock-ups | All web screens on desktop |
 | D2 | Joining via invite link: straight in or request? Account needed? | **Decided 2026-12-08:** the organiser chooses straight in or approval for the link; an account is required, no name-only guests | E3-S7, E3-S8 |
-| D3 | Onboarding level: one level for all sports (prototype) or one per sport (spec)? | **Decided 2026-12-08:** no "About you" step; name from Google or Apple; level self-assessed in Profile later. Open: name for email sign-up | E2-S8 |
+| D3 | Onboarding level: one level for all sports (prototype) or one per sport (spec)? | **Decided 2026-12-08:** no "About you" step; name from Google or Apple, or the part of the email before "@"; changeable any time; level self-assessed in Profile later | E2-S8 |
 | D4 | App UI language and default | **Decided 2026-12-08:** Romanian and English for every feature; Romanian if the browser language is Romanian, otherwise English | E1-S6 (i18n setup) |
 | D5 | Cities at launch | Cluj-Napoca only; other cities shown as "coming soon" or hidden | E7, E6 |
 | D6 | Group chat lifetime | Read-only after the game ends, deleted after 30 days, one chat per occurrence | E5-S2 |
