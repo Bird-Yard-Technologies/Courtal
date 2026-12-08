@@ -33,8 +33,9 @@
 
       const panel = () => `<button class="backdrop" aria-label="Close"></button>
         <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="org-title">
+          ${closeButton()}
           <div class="panel-body">
-            <h2 class="sheet-title" id="org-title">Organise a game</h2>
+            <h2 class="sheet-title" id="org-title" style="padding-right:48px">Organise a game</h2>
             <div class="label" style="margin:22px 0 8px">Sport</div>
             <div class="chips">
               <button class="chip">Tennis</button><button class="chip" aria-pressed="true">Football</button><button class="chip">Volleyball</button><button class="chip">Padel</button><button class="chip">Basketball</button>

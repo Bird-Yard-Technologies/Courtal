@@ -112,6 +112,7 @@ const ICON = {
   profile: `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 21c1-4.3 4.1-6.8 8-6.8s7 2.5 8 6.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
   chat: `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.1-2.9-.4L4.5 19.5l1.2-3.6C4.3 14.6 3.5 12.9 3.5 11c0-3.9 3.8-7 8.5-7z" fill="none" stroke="#0F2E2A" stroke-width="2" stroke-linejoin="round"/></svg>`,
   alert: `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.5v5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1.4" fill="currentColor"/></svg>`,
+  close: `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="#0F2E2A" stroke-width="2.6" stroke-linecap="round"/></svg>`,
   chevronDown: `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="#0F2E2A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   chevronRight: `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="#8A9A97" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   pin: `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" fill="none" stroke="#0F2E2A" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="none" stroke="#0F2E2A" stroke-width="2"/></svg>`,
@@ -128,6 +129,11 @@ function rail(active) {
 
 function bugPill() {
   return `<button class="bug-pill glass">${ICON.alert}Something not working?</button>`;
+}
+
+/** Desktop only: the close button in the top right corner of a panel or dialog. */
+function closeButton(style = "") {
+  return `<button class="panel-close glass" aria-label="Close" style="${style}">${ICON.close}</button>`;
 }
 
 function dots(taken, total) {
@@ -211,4 +217,4 @@ function render(build) {
 }
 
 // The pages call these from their own scripts.
-Object.assign(window, { rail, bugPill, homeColumn, render });
+Object.assign(window, { rail, bugPill, closeButton, homeColumn, render });

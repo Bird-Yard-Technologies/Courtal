@@ -589,6 +589,32 @@ button {
     -4px 0 40px rgba(0, 0, 0, 0.18);
 }
 
+/*
+ * Desktop only (team decision on COURTAL-39): panels and dialogs get a close button in the top right
+ * corner, as well as Escape and a click on the backdrop. Phones keep Apple's sheets with no close button.
+ * 36 px visible, 44 px to click.
+ */
+.panel-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.panel-close::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
 .panel-body {
   flex: 1;
   min-height: 0;
