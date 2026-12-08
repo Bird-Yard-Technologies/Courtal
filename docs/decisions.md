@@ -14,7 +14,22 @@ When the team decides:
 | Stack | PostgreSQL database; Spring Boot (Java 21) backend shared by all frontends | 2026-12-07 |
 | Frontends | Website (Next.js) first, for phones and desktops. Android and iOS apps after the website is hosted | 2026-12-07 |
 | Work split | Agent A: backend, database, API contract, infrastructure. Agent B: website | 2026-12-07 |
-| Hosting | To be chosen later (D14); everything runs in Docker | 2026-12-07 |
+| Hosting | To be chosen later (D14, still open); everything runs in Docker | 2026-12-07 |
+
+These are recorded in Jira as D17 to D21, together with two decisions made on the same day:
+- **D20, assignees (COURTAL-116):** agent A's issues go to David Biris and agent B's to Marius Constantin MOLDOVAN. Team issues stay unassigned.
+- **D21, test sizes (COURTAL-117):**
+  - 390 x 844 is only for comparing with the kit.
+  - The website is tested at the phone sizes in `AGENTS.md` section 7.
+  - Real phones are checked before the beta.
+
+| Jira | Decision |
+|---|---|
+| D17 (COURTAL-113) | Stack |
+| D18 (COURTAL-114) | Frontends |
+| D19 (COURTAL-115) | Work split |
+| D20 (COURTAL-116) | Assignees |
+| D21 (COURTAL-117) | Phone test sizes |
 
 ## Open decisions as they are settled
 
@@ -26,4 +41,35 @@ When the team decides:
 - **Jira:** COURTAL-16
 -->
 
-None yet.
+### D1 · Desktop layout of the website
+- **Decision:**
+  - The phone design is the base, and on laptops and desktops the app sits in a centred column.
+  - The floating tab bar becomes a side rail on the left.
+  - Sheets open as side panels or centred dialogs.
+  - The E0-S9 mock-ups work out the details in this direction.
+- **Date:** 2026-12-08
+- **Jira:** COURTAL-15
+
+### D2 · How people join through the invite link
+- **Decision:**
+  - When creating the share link, the organiser chooses whether anyone with the link joins straight away or needs the organiser's approval.
+  - Joining requires an account; there are no name-only guests. This replaces the prototype's name-only join.
+  - Strangers from the public lists still need approval.
+- **Date:** 2026-12-08
+- **Jira:** COURTAL-16
+
+### D3 · Sign-up without the "About you" page
+- **Decision:**
+  - The "About you" page (name, sports, level) is removed from onboarding.
+  - The name comes from the Google or Apple account.
+  - Level becomes a self-assessment on the profile page, in a later story.
+- **Still open:** where the name comes from for email and password sign-up.
+- **Date:** 2026-12-08
+- **Jira:** COURTAL-17
+
+### D4 · Languages
+- **Decision:**
+  - Every feature is available in Romanian and English from launch.
+  - The default is Romanian if the device (browser) language is Romanian, otherwise English.
+- **Date:** 2026-12-08
+- **Jira:** COURTAL-18
