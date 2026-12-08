@@ -47,6 +47,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - The floating tab bar becomes a side rail on the left.
   - Sheets open as side panels or centred dialogs.
   - The E0-S9 mock-ups work out the details in this direction.
+  - On desktop only, side panels and dialogs have a close button in the top right corner, as well as closing with Escape and a click on the backdrop. On phones, sheets keep Apple's defaults, with no close button. (Settled in the COURTAL-39 review.)
 - **Date:** 2026-12-08
 - **Jira:** COURTAL-15
 

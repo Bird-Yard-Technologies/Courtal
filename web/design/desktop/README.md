@@ -53,7 +53,8 @@ The map is drawn for a phone screen (390 x 844). Stretched across a desktop wind
 **Centred dialog:** at most 480 px wide, the sheet's glass and radius, centred over a backdrop of black at 28%, as on the phone.
 
 **Closing and keyboard:**
-- Escape or a click on the backdrop closes a panel or dialog, as the story asks.
+- **Close button, desktop only** (decided by the team on 2026-12-08): every panel and dialog has a close button in its top right corner. It is a 36 px light glass circle with an Abyss cross, clickable over 44 px and labelled "Close". Over an image, as in the game sheet, it sits inside the image's corner. Phones keep Apple's sheets, with no close button.
+- Escape or a click on the backdrop also closes a panel or dialog, as the story asks.
 - When one opens, the focus moves into it and stays there. When it closes, the focus goes back to what opened it.
 - The rail items are links, with the current one marked for screen readers.
 
@@ -69,7 +70,8 @@ The map is drawn for a phone screen (390 x 844). Stretched across a desktop wind
 
 ## Questions for the team
 
-1. **No close button.** Following `AGENTS.md`, panels and dialogs have no close button; Escape and the backdrop close them. People on a desktop often look for one. Do we keep it this way, or add one on desktop only?
-2. **Widths.** Are the 640 px column and the 440 px panel right, and is 1024 px the right width to switch from the phone layout?
-3. **Panel or dialog.** Is the split in the Sheets table right? Share and Find a match are the ones that could go either way.
-4. **Hover.** The kit designs no hover states. The proposal is to darken buttons and cards slightly on hover, with no new colours.
+Settled so far: close buttons on desktop only (see Closing and keyboard). Still open:
+
+1. **Widths.** Are the 640 px column and the 440 px panel right, and is 1024 px the right width to switch from the phone layout?
+2. **Panel or dialog.** Is the split in the Sheets table right? Share and Find a match are the ones that could go either way.
+3. **Hover.** The kit designs no hover states. The proposal is to darken buttons and cards slightly on hover, with no new colours.
