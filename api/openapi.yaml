@@ -804,6 +804,9 @@ paths:
       description: |
         From the public list: always a request the organiser accepts or declines, never an instant join. Only for
         public positions with a free spot, once per game. (Friends with the invite link use `/api/v1/invites/{code}/join`.)
+        Besides the `JoinConflict` types, a 409 can be `request-declined` (the organiser already declined or removed
+        this person; cancelling your own request or leaving does not count) or `time-not-set` ("Find one later" games
+        take players through the invite link, which asks when they can play).
       requestBody:
         required: true
         content:
@@ -841,7 +844,7 @@ paths:
       summary: Cancel my request, or leave the game
       description: |
         A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
-        leave their own game; they cancel it instead.
+        leave their own game; they cancel it instead. Cancelled and past games keep their roster.
       responses:
         "204":
           description: Done.
@@ -850,7 +853,8 @@ paths:
         "404":
           $ref: "#/components/responses/GameNotFound"
         "409":
-          description: Nothing to cancel, or the organiser tried to leave.
+          description: |
+            `not-in-game` (nothing to cancel), `organiser-cannot-leave`, `game-cancelled` or `game-past`.
           content:
             application/problem+json:
               schema:
@@ -880,7 +884,12 @@ paths:
       tags: [open-games]
       operationId: actOnMember
       summary: Accept, decline or remove
-      description: Organiser only. Accepting fails cleanly if the position filled up in the meantime.
+      description: |
+        Organiser only; to anyone else the game does not exist. Accepting fails cleanly if the position filled up in
+        the meantime. A 404 with type `member-not-found` means the membership is not in this game. Besides the
+        `JoinConflict` types, a 409 can be `not-a-request` (accept or decline on something that is not a waiting
+        request), `not-a-player` (remove on someone not in the game) or `organiser-cannot-leave` (remove on the
+        organiser).
       responses:
         "200":
           description: The game sheet after the change, with the requests list.

@@ -3,7 +3,10 @@ package app.courtal.game;
 import java.util.Map;
 import java.util.UUID;
 
-/** Published after a game changes, for notifications (E9) and the group chat (E5) to listen to. */
+/**
+ * Published after a game or its roster changes, for notifications (E9) and the group chat (E5) to listen to. Each
+ * event names who caused it ({@code by}), so nobody is told about their own action.
+ */
 public final class GameEvents {
 
     private GameEvents() {}
@@ -11,4 +14,23 @@ public final class GameEvents {
     public record GameEdited(UUID gameId, UUID changedBy, Map<String, Map<String, Object>> changes) {}
 
     public record GameCancelled(UUID gameId, UUID cancelledBy) {}
+
+    /** Someone asked for a spot and waits for the organiser: from the public list, or a link that needs approval. */
+    public record JoinRequested(UUID gameId, UUID membershipId, UUID userId, MembershipSource source) {}
+
+    /** Someone took a spot straight away with an invite link set to join instantly (decision D2). */
+    public record PlayerJoined(UUID gameId, UUID membershipId, UUID userId, MembershipSource source) {}
+
+    public record RequestAccepted(UUID gameId, UUID membershipId, UUID userId, UUID by) {}
+
+    public record RequestDeclined(UUID gameId, UUID membershipId, UUID userId, UUID by) {}
+
+    /** The player withdrew their request before the organiser answered. */
+    public record RequestCancelled(UUID gameId, UUID membershipId, UUID userId) {}
+
+    /** An accepted player left; their spot is open again. */
+    public record PlayerLeft(UUID gameId, UUID membershipId, UUID userId) {}
+
+    /** The organiser removed a player. {@code userId} is {@code null} for a friend added by name. */
+    public record PlayerRemoved(UUID gameId, UUID membershipId, UUID userId, UUID by) {}
 }
