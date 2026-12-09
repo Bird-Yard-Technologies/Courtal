@@ -47,4 +47,16 @@ describe("the sheet stack in the URL", () => {
     expect(window.location.search).toBe("");
     expect(window.history.length).toBe(length);
   });
+
+  it("replaces the top sheet in its own history entry, as Create game does with the Share sheet", async () => {
+    const { openSheet, replaceSheet, useSheetStack } = await freshStore();
+    const { result } = renderHook(() => useSheetStack());
+
+    act(() => openSheet("organise"));
+    const length = window.history.length;
+    act(() => replaceSheet("share:7"));
+    expect(window.location.search).toBe("?sheet=share:7");
+    expect(result.current).toEqual(["share:7"]);
+    expect(window.history.length).toBe(length);
+  });
 });

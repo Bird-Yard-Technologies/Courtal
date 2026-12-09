@@ -94,6 +94,21 @@ export function closeSheet() {
   changed(next);
 }
 
+/**
+ * Replaces the top sheet with another, as when Create game turns the Organise sheet into the Share sheet.
+ * It reuses the top sheet's history entry, so closing the new sheet goes back to the page below.
+ */
+export function replaceSheet(entry: string) {
+  const stack = read();
+  if (!stack.length) {
+    openSheet(entry);
+    return;
+  }
+  const next = [...stack.slice(0, -1), entry];
+  window.history.replaceState(null, "", urlWith(next));
+  changed(next);
+}
+
 /** Splits "game:42" into its name and parameter. */
 export function parseEntry(entry: string): { name: string; param: string | undefined } {
   const colon = entry.indexOf(":");
