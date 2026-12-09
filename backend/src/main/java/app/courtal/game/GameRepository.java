@@ -23,4 +23,9 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT g FROM Game g WHERE g.inviteCode = :inviteCode")
     Optional<Game> lockByInviteCode(String inviteCode);
+
+    /** Locks the game's row for a roster change: asking, answering, leaving and removing never overbook. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Game g WHERE g.id = :id")
+    Optional<Game> lockById(UUID id);
 }

@@ -1,0 +1,220 @@
+package app.courtal.game;
+
+import app.courtal.api.model.MemberActionDto;
+import app.courtal.common.error.ApiException;
+import app.courtal.common.error.ProblemHandler;
+import app.courtal.reference.ReferenceData;
+import app.courtal.reference.ReferenceData.FormatPosition;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Who holds a spot. Strangers ask from the public list and the organiser decides; players cancel their request or
+ * leave; the organiser accepts, declines or removes. Every change locks the game's row first, so two people can never
+ * take the last spot together, and publishes an event for notifications and the chat.
+ *
+ * <p>Statuses: {@code requested} becomes {@code accepted} or {@code declined} (organiser) or {@code left} (the player
+ * cancelled); {@code accepted} becomes {@code left} (the player left) or {@code removed} (organiser).
+ */
+@Service
+public class RosterService {
+
+    private final GameRepository games;
+    private final ReferenceData reference;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    RosterService(GameRepository games, ReferenceData reference, ApplicationEventPublisher events, Clock clock) {
+        this.games = games;
+        this.reference = reference;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    /** The game as the viewer may see it: its players and requesters, its organiser, or anyone if it is open. */
+    @Transactional(readOnly = true)
+    public Game visible(UUID viewer, UUID gameId) {
+        Game game = games.findWithMembershipsById(gameId).orElseThrow(RosterService::gameNotFound);
+        if (!canSee(game, viewer)) {
+            throw gameNotFound();
+        }
+        return game;
+    }
+
+    /** From the public list: always a request, only for a public position with a free spot, once per game. */
+    @Transactional
+    public Membership ask(UUID userId, UUID gameId, String positionId) {
+        Game game = games.lockById(gameId).orElseThrow(RosterService::gameNotFound);
+        if (!canSee(game, userId)) {
+            throw gameNotFound();
+        }
+        if (userId.equals(game.getOrganiserId()) || active(game, userId).isPresent()) {
+            throw conflict("already-joined", "Already in", "You are already in this game, or waiting to be.");
+        }
+        if (!game.isOpenToEveryone()) {
+            throw gameNotFound();
+        }
+        checkOn(game);
+        if (game.getCourt() == Court.find_later) {
+            throw conflict("time-not-set", "Time not set yet", "Ask the organiser for the invite link.");
+        }
+        boolean turnedDown = game.getMemberships().stream()
+                .anyMatch(m -> userId.equals(m.getUserId())
+                        && (m.getStatus() == MembershipStatus.declined || m.getStatus() == MembershipStatus.removed));
+        if (turnedDown) {
+            throw conflict("request-declined", "Already answered", "The organiser already answered your request.");
+        }
+
+        String position = positionId == null || positionId.isBlank() ? null : positionId.trim();
+        List<FormatPosition> rows = reference.formatPositions(game.getSportId(), game.getFormatId());
+        if (game.isPositionsEnabled()) {
+            if (position == null) {
+                throw ProblemHandler.fieldProblem("positionId", "Pick a position.");
+            }
+            if (!game.getPublicPositionIds().contains(position)) {
+                throw ProblemHandler.fieldProblem("positionId", "Pick a position open to everyone.");
+            }
+        } else if (position != null) {
+            throw ProblemHandler.fieldProblem("positionId", "This game has no positions.");
+        }
+        checkRoom(game, rows, position);
+
+        Membership m =
+                game.addMembership(MembershipRole.player, MembershipSource.public_list, MembershipStatus.requested);
+        m.setUserId(userId);
+        m.setPositionId(position);
+        games.saveAndFlush(game);
+        events.publishEvent(new GameEvents.JoinRequested(game.getId(), m.getId(), userId, m.getSource()));
+        return m;
+    }
+
+    /** A pending request is cancelled; an accepted player leaves and the spot opens again. */
+    @Transactional
+    public void leave(UUID userId, UUID gameId) {
+        Game game = games.lockById(gameId).orElseThrow(RosterService::gameNotFound);
+        if (!canSee(game, userId)) {
+            throw gameNotFound();
+        }
+        if (userId.equals(game.getOrganiserId())) {
+            throw conflict("organiser-cannot-leave", "Organiser cannot leave", "Cancel the game instead.");
+        }
+        Membership m = active(game, userId)
+                .orElseThrow(() -> conflict("not-in-game", "Not in this game", "You have no spot or request here."));
+        checkOn(game);
+        boolean wasRequest = m.getStatus() == MembershipStatus.requested;
+        m.setStatus(MembershipStatus.left);
+        games.saveAndFlush(game);
+        events.publishEvent(
+                wasRequest
+                        ? new GameEvents.RequestCancelled(game.getId(), m.getId(), userId)
+                        : new GameEvents.PlayerLeft(game.getId(), m.getId(), userId));
+    }
+
+    /** Organiser only: accept or decline a request, or remove a player. Accepting fails if the spot is gone. */
+    @Transactional
+    public Game act(UUID organiserId, UUID gameId, UUID membershipId, MemberActionDto action) {
+        Game game = games.lockById(gameId)
+                .filter(g -> organiserId.equals(g.getOrganiserId()))
+                .orElseThrow(RosterService::gameNotFound);
+        Membership m = game.getMemberships().stream()
+                .filter(x -> x.getId().equals(membershipId))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "member-not-found",
+                        "Player not found",
+                        "This person is not in the game or has no request waiting."));
+        checkOn(game);
+
+        switch (action) {
+            case ACCEPT -> {
+                requireRequest(m);
+                checkRoom(game, reference.formatPositions(game.getSportId(), game.getFormatId()), m.getPositionId());
+                m.setStatus(MembershipStatus.accepted);
+                games.saveAndFlush(game);
+                events.publishEvent(
+                        new GameEvents.RequestAccepted(game.getId(), m.getId(), m.getUserId(), organiserId));
+            }
+            case DECLINE -> {
+                requireRequest(m);
+                m.setStatus(MembershipStatus.declined);
+                games.saveAndFlush(game);
+                events.publishEvent(
+                        new GameEvents.RequestDeclined(game.getId(), m.getId(), m.getUserId(), organiserId));
+            }
+            case REMOVE -> {
+                if (m.getRole() == MembershipRole.organiser) {
+                    throw conflict("organiser-cannot-leave", "Organiser cannot leave", "Cancel the game instead.");
+                }
+                if (m.getStatus() != MembershipStatus.accepted) {
+                    throw conflict("not-a-player", "Not a player", "Only players in the game can be removed.");
+                }
+                m.setStatus(MembershipStatus.removed);
+                games.saveAndFlush(game);
+                events.publishEvent(new GameEvents.PlayerRemoved(game.getId(), m.getId(), m.getUserId(), organiserId));
+            }
+        }
+        game.getMemberships().size();
+        return game;
+    }
+
+    // ---------------------------------------------------------------- rules
+
+    static boolean canSee(Game game, UUID viewer) {
+        return viewer.equals(game.getOrganiserId())
+                || game.isOpenToEveryone()
+                || game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()));
+    }
+
+    private static Optional<Membership> active(Game game, UUID userId) {
+        return game.getMemberships().stream()
+                .filter(m -> m.isActive() && userId.equals(m.getUserId()))
+                .findFirst();
+    }
+
+    /** Cancelled and past games keep their roster as it was. */
+    private void checkOn(Game game) {
+        if (game.getStatus() == GameStatus.cancelled) {
+            throw conflict("game-cancelled", "Game cancelled", "This game was cancelled.");
+        }
+        Instant now = clock.instant();
+        boolean past = game.getCourt() == Court.have
+                ? !game.getStartsAt().isAfter(now)
+                : game.getCandidateDays().stream()
+                        .allMatch(d -> d.isBefore(LocalDate.now(clock.withZone(GameService.CLUJ))));
+        if (game.getStatus() == GameStatus.finished || past) {
+            throw conflict("game-past", "Game over", "This game has already happened.");
+        }
+    }
+
+    private static void checkRoom(Game game, List<FormatPosition> rows, String position) {
+        if (GameSheet.isFull(game, rows, position)) {
+            throw position == null
+                    ? conflict("game-full", "Game full", "Every spot is taken.")
+                    : conflict("position-full", "Position full", "This position is full. Pick another one.");
+        }
+    }
+
+    private static void requireRequest(Membership m) {
+        if (m.getStatus() != MembershipStatus.requested) {
+            throw conflict("not-a-request", "Already answered", "This request was already answered or withdrawn.");
+        }
+    }
+
+    static ApiException gameNotFound() {
+        return new ApiException(
+                HttpStatus.NOT_FOUND, "game-not-found", "Game not found", "This game does not exist or is not yours.");
+    }
+
+    private static ApiException conflict(String type, String title, String detail) {
+        return new ApiException(HttpStatus.CONFLICT, type, title, detail);
+    }
+}
