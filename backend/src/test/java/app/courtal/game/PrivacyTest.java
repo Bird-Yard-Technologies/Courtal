@@ -11,6 +11,7 @@ import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -61,9 +62,9 @@ class PrivacyTest extends GameTestSupport {
                         todo.push(schemas.get(name));
                     }
                 }
-                m.values().forEach(todo::push);
+                m.values().stream().filter(Objects::nonNull).forEach(todo::push);
             } else if (node instanceof List<?> l) {
-                l.forEach(todo::push);
+                l.stream().filter(Objects::nonNull).forEach(todo::push);
             }
         }
         assertThat(reached).contains("GameDetail", "PlayerSummary", "OpenGame", "MyGame", "PlayerProfile", "Me");
