@@ -36,3 +36,17 @@ export type OrganiseReference = {
   venues: Venue[];
   timeWindows: { id: TimeWindowId; label: string; hours: string }[];
 };
+
+/** The reference data the Share sheet needs to describe a game, with labels in one language. */
+export type ShareReference = {
+  /** Position names inside a sentence: "1 goalkeeper", "3 defenders"; "1 portar", "3 fundași". */
+  positions: Record<string, { one: string; other: string; generic: boolean }>;
+  /** "Intermediate", "Mediu". */
+  levels: Record<LevelId, string>;
+  /** Time windows inside a sentence: "evening", "seara". */
+  timeWindows: Record<TimeWindowId, string>;
+  /** Short weekdays, Monday first: "Mon", "Lun". */
+  weekdays: string[];
+  /** The share apps' SVG icon paths from SHARE_APPS, by lower-case label: "whatsapp", "mail". */
+  appIcons: Record<string, string>;
+};

@@ -48,3 +48,37 @@ export function daysFrom(today: string, count: number, language: Language): Cale
 export function weekdayOf(date: string, language: Language): string {
   return formatDate(noonOf(date), language, { weekday: "long" });
 }
+
+/** The calendar day of a UTC timestamp in Bucharest, as "YYYY-MM-DD". */
+export function bucharestDate(timestamp: string): string {
+  return bucharestToday(new Date(timestamp));
+}
+
+/** The time of a UTC timestamp in Bucharest: "19:00". */
+export function bucharestTime(timestamp: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(timestamp));
+}
+
+/** The day after a "YYYY-MM-DD" date. */
+export function nextDay(date: string): string {
+  return noonOf(date, 1).toISOString().slice(0, 10);
+}
+
+/** 0 for Monday to 6 for Sunday, the order of WEEKDAYS in the seed. */
+export function weekdayIndex(date: string): number {
+  return (noonOf(date).getUTCDay() + 6) % 7;
+}
+
+/** A date at the start of a line: "Saturday 5 Dec", "Sâmbătă 5 dec". */
+export function longDate(date: string, language: Language): string {
+  const day = noonOf(date);
+  const weekday = formatDate(day, language, { weekday: "long" });
+  const month = formatDate(day, language, { month: "short" }).replace(".", "");
+  const text = `${weekday} ${day.getUTCDate()} ${month}`;
+  return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
+}

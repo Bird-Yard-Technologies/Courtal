@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 
 import { showToast } from "@/components/chrome";
 import {
@@ -18,7 +18,8 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { bucharestToday, daysFrom, weekdayOf } from "@/lib/dates";
+import { daysFrom, weekdayOf } from "@/lib/dates";
+import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { rememberGame } from "@/features/share/game-cache";
 
@@ -46,17 +47,6 @@ type Teammate = components["schemas"]["PlayedWith"];
 
 /** The sheet's name in the URL: `?sheet=organise`. */
 export const ORGANISE_SHEET = "organise";
-
-const noSubscribe = () => () => {};
-
-/** Today in Bucharest, read in the browser only, so the build never fixes a date. */
-function useToday(): string | null {
-  return useSyncExternalStore(
-    noSubscribe,
-    () => bucharestToday(),
-    () => null,
-  );
-}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

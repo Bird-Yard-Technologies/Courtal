@@ -1,1 +1,10 @@
-export type { Format, LevelId, OrganiseReference, Position, Sport, TimeWindowId, Venue } from "./types";
+export type {
+  Format,
+  LevelId,
+  OrganiseReference,
+  Position,
+  ShareReference,
+  Sport,
+  TimeWindowId,
+  Venue,
+} from "./types";
