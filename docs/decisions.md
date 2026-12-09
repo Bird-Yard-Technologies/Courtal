@@ -75,3 +75,12 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - The default is Romanian if the device (browser) language is Romanian, otherwise English.
 - **Date:** 2026-12-08
 - **Jira:** COURTAL-18
+
+### D6 · How long a group chat lives
+- **Decision:**
+  - Players can write in the chat until the game ends, as in the kit.
+  - When the game ends, the chat becomes read-only.
+  - The chat and its messages are deleted one year after the game ends.
+  - Each game of a repeating series gets its own chat, so last week's talk stays out of this week's game.
+- **Date:** 2026-12-09
+- **Jira:** COURTAL-20
