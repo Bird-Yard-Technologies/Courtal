@@ -83,7 +83,9 @@ public class GameService {
         organiser.setUserId(organiserId);
         organiser.setPositionId(plan.organiserPositionId);
         addNamed(game, plan.named);
-        return games.saveAndFlush(game);
+        Game saved = games.saveAndFlush(game);
+        events.publishEvent(new GameEvents.GameCreated(saved.getId(), organiserId));
+        return saved;
     }
 
     @Transactional(readOnly = true)
