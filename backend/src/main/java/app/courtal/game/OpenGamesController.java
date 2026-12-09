@@ -10,7 +10,6 @@ import app.courtal.api.model.MyGamesPageDto;
 import app.courtal.api.model.OpenGamesPageDto;
 import app.courtal.api.model.PlayerProfileDto;
 import app.courtal.auth.CurrentUser;
-import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
 import app.courtal.user.User;
 import app.courtal.user.UserRepository;
@@ -26,12 +25,22 @@ class OpenGamesController implements OpenGamesApi {
     private final OpenGames openGames;
     private final RosterService roster;
     private final GameSheet sheet;
+    private final MyGames myGames;
+    private final PlayerProfiles profiles;
     private final UserRepository users;
 
-    OpenGamesController(OpenGames openGames, RosterService roster, GameSheet sheet, UserRepository users) {
+    OpenGamesController(
+            OpenGames openGames,
+            RosterService roster,
+            GameSheet sheet,
+            MyGames myGames,
+            PlayerProfiles profiles,
+            UserRepository users) {
         this.openGames = openGames;
         this.roster = roster;
         this.sheet = sheet;
+        this.myGames = myGames;
+        this.profiles = profiles;
         this.users = users;
     }
 
@@ -66,16 +75,14 @@ class OpenGamesController implements OpenGamesApi {
         return ResponseEntity.ok(sheet.of(roster.act(me, gameId, membershipId, action), me, language(me)));
     }
 
-    // My games and player profiles arrive with COURTAL-69.
-
     @Override
     public ResponseEntity<MyGamesPageDto> listMyGames(String role, String when, String cursor, Integer limit) {
-        throw ApiException.notImplemented("My games");
+        return ResponseEntity.ok(myGames.list(CurrentUser.id(), role, when, cursor, limit));
     }
 
     @Override
     public ResponseEntity<PlayerProfileDto> getPlayerProfile(String sportId, UUID userId) {
-        throw ApiException.notImplemented("Player profiles");
+        return ResponseEntity.ok(profiles.of(userId, sportId));
     }
 
     private Language language(UUID userId) {
