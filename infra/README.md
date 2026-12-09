@@ -22,4 +22,34 @@ docker compose -f infra/docker-compose.yml up -d
 - **Why RustFS:** the plan said MinIO, but MinIO no longer publishes community Docker images. RustFS speaks the same S3 API. The backend uses the plain AWS S3 SDK, so any S3-compatible store works, including the one used in production (decision D14).
 - **Settings:** every setting has a local default. To change them, copy `../.env.example` to `infra/.env`.
 
-Production containers come in E11.
+## Production
+
+`docker-compose.prod.yml` runs the whole stack on one machine. Use it on a single server (a VPS), or as the reference for another provider; where Courtal runs is decision D14, still open.
+
+```
+cp infra/production.env.example infra/.env    # then fill it in
+docker compose -f infra/docker-compose.prod.yml up -d
+```
+
+| Service | Image | What it does |
+|---|---|---|
+| `proxy` | `caddy` | The only public ports (80 and 443). Sends `/api/*` and the chat's `/ws` to the backend and everything else to the website, so both share one address and the session cookies stay first-party. With a domain name in `SITE_ADDRESS`, it gets and renews the HTTPS certificate by itself |
+| `web` | `courtal-web` | The website (`next start`) |
+| `backend` | `courtal-backend` | The API and the chat's live connection |
+| `postgres` | `postgres:16-alpine` | The database, kept in the `postgres-data` volume |
+| `s3`, `s3-init` | `rustfs/rustfs`, `amazon/aws-cli` | Storage on the same machine, only with the `bundled-storage` profile. With a hosted S3-compatible service, leave the profile out and set `S3_ENDPOINT` |
+
+- **Settings:** only environment variables. [`production.env.example`](production.env.example) lists every one, with what it is for and which are required.
+- **Images:** `infra/docker/backend.Dockerfile` and `infra/docker/web.Dockerfile`, built from the repository root. Both run as a non-root user and have a health check. The [Images workflow](../.github/workflows/images.yml) publishes them to `ghcr.io/bird-yard-technologies/courtal-backend` and `courtal-web` on every merge to main, tagged `latest` and `sha-<short commit>`. Set `COURTAL_VERSION` to a `sha-` tag to pin a version. To build them on the machine instead, add `--build`.
+- **Database migrations:** Flyway runs them when the backend starts, before it reports ready. PostgreSQL's lock lets only one backend migrate at a time, and a failed migration stops the backend rather than starting it on a half-migrated database. Migrations are only ever added, never edited, so a new version starts on the old schema's data.
+- **Health:** the backend is ready at `/actuator/health/readiness`, which is not public: the proxy only forwards `/api` and `/ws`. The website waits for a ready backend, and the proxy for a ready website.
+- **One backend:** the chat's live connection keeps its subscribers in the backend's memory. Running several backends needs an external message broker first.
+- **Registry access:** the images are private while the repository is. On the server, sign in once with `docker login ghcr.io` and a GitHub token that can read packages.
+
+### Trying it on a developer machine
+
+1. Copy `production.env.example` to `infra/.env`.
+2. Fill in `POSTGRES_PASSWORD`, `AUTH_JWT_SECRET` (`openssl rand -base64 32`) and `S3_SECRET_KEY`.
+3. If port 80 is taken, set `HTTP_PORT=8088` and `COURTAL_WEB_URL=http://localhost:8088`.
+4. Run `docker compose -f infra/docker-compose.prod.yml up -d --build`.
+5. Open `COURTAL_WEB_URL`. Emails go nowhere until `MAIL_HOST` points at a real provider (decision D13).
