@@ -165,7 +165,7 @@
   box-shadow: var(--shadow-card-strong);
   font-size: 0.9375rem;
   line-height: 1.4667;
-  font-weight: 500;
+  font-weight: 400;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
