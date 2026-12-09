@@ -915,6 +915,8 @@ paths:
       description: |
         The games I joined (pending or accepted) or organised. Upcoming games first, soonest first; with `when=past`,
         the most recent first.
+        A game is upcoming until it ends. Cancelled games are left out. "Find one later" games sort by their first
+        candidate day and stay upcoming until the last one has passed.
       parameters:
         - name: role
           in: query
