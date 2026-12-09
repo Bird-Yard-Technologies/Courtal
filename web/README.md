@@ -76,8 +76,16 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The form:** `form.ts` holds the form's state, its changes and `toGameInput()`, which turns it into the API's `GameInput`. `form.test.ts` covers them.
 - **Reference data:** sports, formats, positions, levels, cities, venues and time windows come from `kit/data/seed.json`, read by `src/lib/reference/seed.ts` when the pages are built. The website must therefore be built from the whole repository, not from `web/` alone.
 - **Dates:** the day buttons show the next seven days in `Europe/Bucharest`, worked out in the browser (`src/lib/dates.ts`), so the build never fixes a date.
-- **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`. The Share sheet only shows the game and its link until COURTAL-61.
+- **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`.
 - **Signing in:** creating a game needs a session, and the website has no sign-in yet (COURTAL-54 and 55). The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
+
+## Share a game
+
+- **Where:** `src/features/share/`. The Share sheet opens after Create game as `?sheet=share:{gameId}`, and a reload loads the game again from the API.
+- **The game card:** `summary.ts` writes its lines (date, venue and level, who is still needed) in the page's language, from the game and the seed (`shareReference()` in `src/lib/reference/seed.ts`). `summary.test.ts` covers them.
+- **The message:** `GET /api/v1/games/{gameId}/invite-message`, Romanian first as in the prototype. The mock server always answers with its Romanian example, so the end-to-end tests answer it themselves in both languages.
+- **Share invite:** the phone's own share sheet (`navigator.share`) with the message, which holds the link. Where there is none, as on most desktops, `ShareMenu.tsx` offers WhatsApp (`wa.me`), email (`mailto:`) and Copy message, in the look of the prototype's share panel.
+- **Not working yet:** "Open the group chat" waits for the group chat (E5) and "See what players get" for the invite page (COURTAL-63); both are shown, disabled.
 
 ## Design tokens and type
 
