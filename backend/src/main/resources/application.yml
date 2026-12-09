@@ -17,6 +17,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      # Bug report screenshots are at most 5 MB (checked by the app); a little room for the other fields.
+      max-file-size: 6MB
+      max-request-size: 7MB
   jackson:
     time-zone: UTC
 
@@ -45,6 +50,9 @@ courtal:
     close-every: 1m
     # Browsers may open the live connection (/ws) only from these origins. The apps send no Origin header.
     allowed-origins: ${COURTAL_WEB_URL:http://localhost:3000}
+  team:
+    # Comma-separated emails of the Courtal team: they can list bug reports and get "Blocks me" reports by email.
+    emails: ${TEAM_EMAILS:}
   games:
     # How often games whose end time passed are marked finished (COURTAL-88).
     finish-every: 1m
