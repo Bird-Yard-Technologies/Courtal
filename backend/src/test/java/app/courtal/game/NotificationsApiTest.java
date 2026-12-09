@@ -1,0 +1,224 @@
+package app.courtal.game;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.courtal.notification.NotificationTexts;
+import app.courtal.notification.NotificationType;
+import app.courtal.notification.Notifications;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/** Each game event notifies the right people, in their language, never the person who caused it. */
+class NotificationsApiTest extends GameTestSupport {
+
+    @Autowired
+    Notifications notifications;
+
+    Person andrei;
+    Person mara;
+    Person ioana;
+
+    @BeforeEach
+    void people() throws Exception {
+        andrei = person("andrei", "en");
+        mara = person("mara", "ro");
+        ioana = person("ioana", "en");
+    }
+
+    JsonNode inbox(Person who) throws Exception {
+        return ok(call(who.token(), "GET", "/api/v1/me/notifications", null));
+    }
+
+    List<String> texts(Person who) throws Exception {
+        List<String> texts = new ArrayList<>();
+        inbox(who)
+                .get("items")
+                .forEach(n -> texts.add(
+                        n.get("type").asString() + ": " + n.get("text").asString()));
+        return texts;
+    }
+
+    String membershipOf(JsonNode game, Person who) throws Exception {
+        JsonNode sheet = ok(detail(andrei, game));
+        for (JsonNode r : sheet.get("requests")) {
+            if (r.get("player").get("userId").asString().equals(who.id().toString())) {
+                return r.get("membershipId").asString();
+            }
+        }
+        throw new AssertionError(who + " has no request");
+    }
+
+    @Test
+    void aJoinRequestTellsTheOrganiserAndBurstsAreGrouped() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", true, "def", "fwd"));
+        ok(ask(mara, game, "def"));
+
+        JsonNode page = inbox(andrei);
+        assertThat(page.get("unreadCount").asInt()).isEqualTo(1);
+        JsonNode first = page.get("items").get(0);
+        assertThat(first.get("type").asString()).isEqualTo("join_request");
+        assertThat(first.get("text").asString()).isEqualTo("Mara asked to join Football 6v6");
+        assertThat(first.get("gameId").asString()).isEqualTo(game.get("id").asString());
+        assertThat(first.get("chatId").isNull()).isTrue();
+        assertThat(first.get("count").asInt()).isEqualTo(1);
+        assertThat(first.get("read").asBoolean()).isFalse();
+        assertThat(texts(mara)).isEmpty();
+
+        ok(ask(ioana, game, "fwd"));
+        page = inbox(andrei);
+        assertThat(page.get("items")).hasSize(1);
+        assertThat(page.get("items").get(0).get("text").asString()).isEqualTo("2 people asked to join Football 6v6");
+        assertThat(page.get("items").get(0).get("count").asInt()).isEqualTo(2);
+
+        // Once read, the next request starts a new notification.
+        ok(call(andrei.token(), "POST", "/api/v1/me/notifications/read", json.createObjectNode()));
+        ok(ask(person("radu", "en"), game, "def"));
+        page = inbox(andrei);
+        assertThat(page.get("unreadCount").asInt()).isEqualTo(1);
+        assertThat(page.get("items")).hasSize(2);
+        assertThat(page.get("items").get(0).get("text").asString()).isEqualTo("Radu asked to join Football 6v6");
+        assertThat(page.get("items").get(1).get("read").asBoolean()).isTrue();
+    }
+
+    @Test
+    void anApprovalLinkRequestTellsTheOrganiserButAnInstantJoinDoesNot() throws Exception {
+        ObjectNode body = football(tomorrow, "19:00", false);
+        body.put("linkJoin", "approval");
+        ok(joinByLink(mara, create(andrei, body), "mid"));
+        assertThat(texts(andrei)).containsExactly("join_request: Mara asked to join Football 6v6");
+
+        ok(joinByLink(ioana, create(andrei, football(tomorrow, "20:00", false)), "mid"));
+        assertThat(texts(andrei)).hasSize(1);
+    }
+
+    @Test
+    void theAnswerTellsThePersonWhoAskedInTheirLanguage() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", true, "def", "fwd"));
+        ok(ask(mara, game, "def"));
+        ok(ask(ioana, game, "fwd"));
+        ok(act(andrei, game, membershipOf(game, mara), "accept"));
+        ok(act(andrei, game, membershipOf(game, ioana), "decline"));
+
+        assertThat(texts(mara)).containsExactly("request_accepted: Andrei te-a acceptat în Fotbal 6v6");
+        assertThat(texts(ioana)).containsExactly("request_declined: Andrei declined your request for Football 6v6");
+        assertThat(texts(andrei)).containsExactly("join_request: 2 people asked to join Football 6v6");
+    }
+
+    @Test
+    void changesAndCancellingTellEveryoneInTheGameButTheOrganiser() throws Exception {
+        ObjectNode body = football(tomorrow, "19:00", true, "fwd");
+        JsonNode game = create(andrei, body);
+        ok(joinByLink(mara, game, "mid"));
+        ok(ask(ioana, game, "fwd"));
+        ok(call(andrei.token(), "POST", "/api/v1/me/notifications/read", json.createObjectNode()));
+
+        body.put("startTime", "20:00");
+        ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
+        body.put("startTime", "20:30");
+        ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
+        assertThat(texts(mara)).containsExactly("game_changed: Andrei a schimbat Fotbal 6v6. Vezi detaliile.");
+        assertThat(inbox(mara).get("items").get(0).get("count").asInt()).isEqualTo(2);
+        assertThat(texts(ioana)).containsExactly("game_changed: Andrei changed Football 6v6. Check the details.");
+
+        ok(call(andrei.token(), "POST", "/api/v1/games/" + game.get("id").asString() + "/cancel", null));
+        assertThat(texts(mara)).first().isEqualTo("game_cancelled: Andrei a anulat Fotbal 6v6");
+        assertThat(texts(ioana)).first().isEqualTo("game_cancelled: Andrei cancelled Football 6v6");
+        assertThat(inbox(andrei).get("unreadCount").asInt()).isZero();
+    }
+
+    @Test
+    void leavingCancellingARequestAndRemovalTellNobody() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", false));
+        ok(joinByLink(mara, game, "mid"));
+        ok(leave(mara, game));
+        ok(joinByLink(ioana, game, "mid"));
+        JsonNode sheet = ok(detail(andrei, game));
+        String ioanaSpot = null;
+        for (JsonNode p : sheet.get("players")) {
+            if (ioana.id().toString().equals(p.get("userId").asString())) {
+                ioanaSpot = p.get("membershipId").asString();
+            }
+        }
+        ok(act(andrei, game, ioanaSpot, "remove"));
+
+        JsonNode open = create(andrei, football(tomorrow, "20:00", true, "def"));
+        ok(ask(mara, open, "def"));
+        ok(leave(mara, open));
+
+        assertThat(texts(mara)).isEmpty();
+        assertThat(texts(ioana)).isEmpty();
+        assertThat(texts(andrei)).containsExactly("join_request: Mara asked to join Football 6v6");
+    }
+
+    @Test
+    void markingReadByIdIgnoresOtherPeoplesNotifications() throws Exception {
+        JsonNode one = create(andrei, football(tomorrow, "19:00", true, "def"));
+        JsonNode two = create(andrei, football(tomorrow, "20:00", true, "def"));
+        ok(ask(mara, one, "def"));
+        ok(ask(mara, two, "def"));
+        JsonNode items = inbox(andrei).get("items");
+        assertThat(items).hasSize(2);
+
+        ObjectNode body = json.createObjectNode();
+        body.putArray("ids").add(items.get(0).get("id").asString());
+        ok(call(mara.token(), "POST", "/api/v1/me/notifications/read", body));
+        assertThat(inbox(andrei).get("unreadCount").asInt()).isEqualTo(2);
+        ok(call(andrei.token(), "POST", "/api/v1/me/notifications/read", body));
+        assertThat(inbox(andrei).get("unreadCount").asInt()).isEqualTo(1);
+
+        JsonNode page = ok(call(andrei.token(), "GET", "/api/v1/me/notifications?limit=1", null));
+        assertThat(page.get("items")).hasSize(1);
+        JsonNode rest = ok(call(
+                andrei.token(),
+                "GET",
+                "/api/v1/me/notifications?limit=1&cursor="
+                        + page.get("nextCursor").asString(),
+                null));
+        assertThat(rest.get("items")).hasSize(1);
+        assertThat(rest.get("nextCursor").isNull()).isTrue();
+        assertThat(rest.get("items").get(0).get("id").asString())
+                .isNotEqualTo(page.get("items").get(0).get("id").asString());
+
+        assertThat(get("/api/v1/me/notifications").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void chatMessagesAreGroupedPerChat() throws Exception {
+        UUID chat = UUID.randomUUID();
+        for (int i = 0; i < 3; i++) {
+            notifications.notify(
+                    andrei.id(),
+                    NotificationType.chat_message,
+                    null,
+                    chat,
+                    chat.toString(),
+                    (lang, n) -> NotificationTexts.chatMessage(lang, n, "Football 6v6"));
+        }
+        for (int i = 0; i < 20; i++) {
+            notifications.notify(
+                    mara.id(),
+                    NotificationType.chat_message,
+                    null,
+                    chat,
+                    chat.toString(),
+                    (lang, n) -> NotificationTexts.chatMessage(lang, n, "Fotbal 6v6"));
+        }
+        assertThat(texts(andrei)).containsExactly("chat_message: 3 new messages in Football 6v6");
+        assertThat(inbox(andrei).get("items").get(0).get("chatId").asString()).isEqualTo(chat.toString());
+        assertThat(texts(mara)).containsExactly("chat_message: 20 de mesaje noi în Fotbal 6v6");
+        // A person who no longer exists is skipped.
+        notifications.notify(
+                UUID.randomUUID(),
+                NotificationType.chat_message,
+                null,
+                chat,
+                chat.toString(),
+                (lang, n) -> NotificationTexts.chatMessage(lang, n, "Football 6v6"));
+    }
+}
