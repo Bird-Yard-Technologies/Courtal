@@ -19,6 +19,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { daysFrom, weekdayOf } from "@/lib/dates";
+import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { rememberGame } from "@/features/share/game-cache";
@@ -69,32 +70,32 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
   };
 
   const open = useSheetStack().some((entry) => entry.split(":")[0] === ORGANISE_SHEET);
-  const [firstName, setFirstName] = useState<string | null>(null);
   const [teammates, setTeammates] = useState<Teammate[]>([]);
   const [busy, setBusy] = useState(false);
 
-  // The organiser's name, main sport and city, and the people they played with, once the sheet opens.
+  // The organiser's name, main sport and city come from the shared user, so a main sport chosen on Home
+  // is preselected here. Each time the sheet opens with the form untouched, it starts from them.
+  const meState = useMe();
+  const me = meState.status === "ready" ? meState.me : undefined;
+  const firstName = me?.firstName ?? null;
+  const mainSport = me?.mainSport;
+  const homeCity = me?.cityId;
+  useEffect(() => {
+    if (!open || !mainSport || touched.current) return;
+    const sport = mainSport === "all" ? undefined : mainSport;
+    dispatch({ type: "reset", state: initialState(reference, sport, homeCity) });
+  }, [open, mainSport, homeCity, reference]);
+
+  // The people they played with, once the sheet opens.
   const loaded = useRef(false);
   useEffect(() => {
     if (!open || loaded.current) return;
     loaded.current = true;
-    const api = browserApi();
-    api
-      .GET("/api/v1/me")
-      .then(({ data }) => {
-        if (!data) return;
-        setFirstName(data.firstName);
-        if (!touched.current) {
-          const sport = data.mainSport === "all" ? undefined : data.mainSport;
-          dispatch({ type: "reset", state: initialState(reference, sport, data.cityId) });
-        }
-      })
-      .catch(() => {});
-    api
+    browserApi()
       .GET("/api/v1/me/played-with")
       .then(({ data }) => setTeammates(data ?? []))
       .catch(() => {});
-  }, [open, reference]);
+  }, [open]);
 
   const today = useToday();
   const week = today ? daysFrom(today, 7, language) : [];
