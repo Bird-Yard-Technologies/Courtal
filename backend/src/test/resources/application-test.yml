@@ -18,6 +18,9 @@ courtal:
   chat:
     # The tests run the closing job themselves.
     close-every: 1h
+  games:
+    # The tests run the finishing job themselves.
+    finish-every: 1h
   mail:
     from: Courtal <test@courtal.local>
   storage:

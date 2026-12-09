@@ -49,6 +49,8 @@ tags:
       matched is decision D7 (COURTAL-21); the contract only carries the request and the facts about each match.
   - name: venues
     description: Courts and the places that have them, for the Courts tab, the venue sheet and Organise.
+  - name: stats
+    description: The numbers and the history on the Profile tab, computed from finished games.
 paths:
   /api/v1/version:
     get:
@@ -1473,6 +1475,56 @@ paths:
         "404":
           $ref: "#/components/responses/VenueNotFound"
 
+  /api/v1/me/stats:
+    get:
+      tags: [stats]
+      operationId: getMyStats
+      summary: My numbers on the Profile tab
+      description: |
+        Counted from finished games only: a game is finished once its end time has passed, unless it was cancelled.
+        - `gamesPlayed`: games I was in, as a player or the organiser.
+        - `organised`: those of them I organised.
+        - `newPlayers`: people with an account I met in those games, each counted once.
+        - `sports`: per sport, my level and games played. Every sport I set a level for or played, in the seed's order.
+      responses:
+        "200":
+          description: My numbers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyStats"
+              examples:
+                andrei:
+                  $ref: "#/components/examples/MyStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/history:
+    get:
+      tags: [stats]
+      operationId: listMyHistory
+      summary: My past games
+      description: |
+        The History list on the Profile tab: finished games I was in, newest first. `newToYou` counts the people with
+        an account I played with for the first time in that game; meeting them again later does not count again.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of past games.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+              examples:
+                andrei:
+                  $ref: "#/components/examples/HistoryPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1987,6 +2039,78 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VenueDetail"
+
+    SportStats:
+      type: object
+      required: [sportId, levelId, gamesPlayed]
+      properties:
+        sportId:
+          type: string
+        levelId:
+          description: The level I set for the sport; `null` when I have not set one.
+          oneOf:
+            - $ref: "#/components/schemas/LevelId"
+            - type: "null"
+        gamesPlayed:
+          type: integer
+
+    MyStats:
+      type: object
+      required: [gamesPlayed, organised, newPlayers, sports]
+      properties:
+        gamesPlayed:
+          type: integer
+        organised:
+          type: integer
+        newPlayers:
+          type: integer
+          description: '"New players": people met through Courtal.'
+        sports:
+          type: array
+          items:
+            $ref: "#/components/schemas/SportStats"
+
+    HistoryGame:
+      type: object
+      description: |
+        A row of History, for example "4 players, 2 new to you", or for a game I organised "Organised by you, 3 new
+        to you" with "Full, 12 of 12 players" when every spot was taken.
+      required: [gameId, title, sportId, startsAt, venue, players, total, newToYou, organisedByMe]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: In the user's language.
+        sportId:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        venue:
+          $ref: "#/components/schemas/Venue"
+        players:
+          type: integer
+          description: Everyone who played, the organiser and friends added by name included.
+        total:
+          type: integer
+          description: The format's spots; the game was full when `players` equals `total`.
+        newToYou:
+          type: integer
+        organisedByMe:
+          type: boolean
+
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryGame"
+        nextCursor:
+          type: [string, "null"]
 
     NotificationType:
       type: string
@@ -3019,7 +3143,9 @@ components:
             status: 404
             detail: This link does not lead to a game. Check it with the person who sent it.
     GameConflict:
-      description: The change would push a player out of their spot.
+      description: |
+        The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
+        or already happened (`game-past`).
       content:
         application/problem+json:
           schema:
@@ -3478,6 +3604,46 @@ components:
             bookingUrl: null
             phone: null
             photos: []
+    MyStats:
+      summary: A player with games in two sports
+      value:
+        gamesPlayed: 27
+        organised: 6
+        newPlayers: 19
+        sports:
+          - sportId: tennis
+            levelId: int
+            gamesPlayed: 21
+          - sportId: football
+            levelId: beg
+            gamesPlayed: 6
+    HistoryPage:
+      summary: Two past games, from the kit's sample history
+      value:
+        items:
+          - gameId: 5d7f9b1d-3f5b-4d7f-9b1d-3f5b7d9f1b3d
+            title: Tennis doubles
+            sportId: tennis
+            startsAt: "2026-11-28T08:00:00Z"
+            venue:
+              id: clujana
+              name: Terenuri tenis Clujana
+            players: 4
+            total: 4
+            newToYou: 2
+            organisedByMe: false
+          - gameId: 6e8a0c2e-4a6c-4e8a-8c2e-4a6c8e0a2c4f
+            title: Football 6v6
+            sportId: football
+            startsAt: "2026-11-26T17:00:00Z"
+            venue:
+              id: faget
+              name: Făget Sport Arena
+            players: 12
+            total: 12
+            newToYou: 3
+            organisedByMe: true
+        nextCursor: null
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:
