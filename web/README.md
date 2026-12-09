@@ -70,6 +70,15 @@ When the contract changes, run `npm run api:generate` and commit the result.
   - **Where it is served:** in development only, or in a build made with `COURTAL_GALLERY=on`. It is in English and never indexed.
   - **Completeness:** `catalogue.test.ts` fails when a component in `src/components` is missing from `catalogue.ts`.
 
+## Organise a game
+
+- **Where:** `src/features/organise/`. The sheet opens from Home's "Organise a game" button and lives in the tabs' layout, so `?sheet=organise` opens it on any tab.
+- **The form:** `form.ts` holds the form's state, its changes and `toGameInput()`, which turns it into the API's `GameInput`. `form.test.ts` covers them.
+- **Reference data:** sports, formats, positions, levels, cities, venues and time windows come from `kit/data/seed.json`, read by `src/lib/reference/seed.ts` when the pages are built. The website must therefore be built from the whole repository, not from `web/` alone.
+- **Dates:** the day buttons show the next seven days in `Europe/Bucharest`, worked out in the browser (`src/lib/dates.ts`), so the build never fixes a date.
+- **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`. The Share sheet only shows the game and its link until COURTAL-61.
+- **Signing in:** creating a game needs a session, and the website has no sign-in yet (COURTAL-54 and 55). The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
+
 ## Design tokens and type
 
 - **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.

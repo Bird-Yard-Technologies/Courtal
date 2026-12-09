@@ -3,7 +3,7 @@
 import { useSelectedLayoutSegment } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { TabBar, type TabId } from "@/components/chrome";
+import { TabBar, Toaster, type TabId } from "@/components/chrome";
 import { useMessages } from "@/i18n/client";
 
 import styles from "./shell.module.css";
@@ -39,6 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         current={current}
         items={TABS.map((tab) => ({ ...tab, label: t.tabs[tab.id] }))}
       />
+      <Toaster />
     </div>
   );
 }

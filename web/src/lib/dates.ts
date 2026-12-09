@@ -1,0 +1,50 @@
+import type { Language } from "@/lib/language";
+
+/** Every date and time in Courtal is in Cluj-Napoca's time zone (AGENTS.md section 6). */
+export const ZONE = "Europe/Bucharest";
+
+const LOCALE: Record<Language, string> = { en: "en-GB", ro: "ro-RO" };
+
+/** Today in Bucharest, as "YYYY-MM-DD". */
+export function bucharestToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(now);
+}
+
+/** Noon UTC on a "YYYY-MM-DD" date: the same calendar day in Bucharest, so formatters give that day. */
+function noonOf(date: string, addDays = 0): Date {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + addDays, 12));
+}
+
+function formatDate(date: Date, language: Language, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(LOCALE[language], { timeZone: ZONE, ...options }).format(date);
+}
+
+export type CalendarDay = {
+  /** "YYYY-MM-DD", as the API takes it. */
+  date: string;
+  /** The weekday's initial, shown above the circle: "T", or "J" in Romanian. */
+  initial: string;
+  /** The day of the month. */
+  day: number;
+  /** The full date for screen readers: "Thursday 10 December", "joi, 10 decembrie". */
+  label: string;
+};
+
+/** `count` days from `today` ("YYYY-MM-DD"), today first. */
+export function daysFrom(today: string, count: number, language: Language): CalendarDay[] {
+  return Array.from({ length: count }, (_, i) => {
+    const date = noonOf(today, i);
+    return {
+      date: date.toISOString().slice(0, 10),
+      initial: formatDate(date, language, { weekday: "narrow" }).toLocaleUpperCase(LOCALE[language]),
+      day: date.getUTCDate(),
+      label: formatDate(date, language, { weekday: "long", day: "numeric", month: "long" }),
+    };
+  });
+}
+
+/** The weekday of a "YYYY-MM-DD" date, as written inside a sentence: "Wednesday", "miercuri". */
+export function weekdayOf(date: string, language: Language): string {
+  return formatDate(noonOf(date), language, { weekday: "long" });
+}

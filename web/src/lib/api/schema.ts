@@ -531,6 +531,9 @@ export interface paths {
          * Ask to join an open game
          * @description From the public list: always a request the organiser accepts or declines, never an instant join. Only for
          *     public positions with a free spot, once per game. (Friends with the invite link use `/api/v1/invites/{code}/join`.)
+         *     Besides the `JoinConflict` types, a 409 can be `request-declined` (the organiser already declined or removed
+         *     this person; cancelling your own request or leaving does not count) or `time-not-set` ("Find one later" games
+         *     take players through the invite link, which asks when they can play).
          */
         post: operations["askToJoin"];
         delete?: never;
@@ -554,7 +557,7 @@ export interface paths {
         /**
          * Cancel my request, or leave the game
          * @description A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
-         *     leave their own game; they cancel it instead.
+         *     leave their own game; they cancel it instead. Cancelled and past games keep their roster.
          */
         delete: operations["leaveGame"];
         options?: never;
@@ -578,7 +581,11 @@ export interface paths {
         put?: never;
         /**
          * Accept, decline or remove
-         * @description Organiser only. Accepting fails cleanly if the position filled up in the meantime.
+         * @description Organiser only; to anyone else the game does not exist. Accepting fails cleanly if the position filled up in
+         *     the meantime. A 404 with type `member-not-found` means the membership is not in this game. Besides the
+         *     `JoinConflict` types, a 409 can be `not-a-request` (accept or decline on something that is not a waiting
+         *     request), `not-a-player` (remove on someone not in the game) or `organiser-cannot-leave` (remove on the
+         *     organiser).
          */
         post: operations["actOnMember"];
         delete?: never;
@@ -598,6 +605,8 @@ export interface paths {
          * My games
          * @description The games I joined (pending or accepted) or organised. Upcoming games first, soonest first; with `when=past`,
          *     the most recent first.
+         *     A game is upcoming until it ends. Cancelled games are left out. "Find one later" games sort by their first
+         *     candidate day and stay upcoming until the last one has passed.
          */
         get: operations["listMyGames"];
         put?: never;
@@ -631,10 +640,689 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My notifications
+         * @description Newest activity first. Bursts are grouped while unread: a second request to join the same game, or a second
+         *     chat message, updates the unread notification (its `count`, `text` and `updatedAt`) instead of adding one.
+         *     The text is written in the user's language when the notification is created or updated (D4). Nobody is
+         *     notified about their own action. `unreadCount` counts every unread notification, not only this page's.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark notifications read
+         * @description The ones listed in `ids`, or all of them when `ids` is left out or empty. Ids that are not mine are ignored.
+         */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My chats, the Chats inbox
+         * @description The chats of the games I organise or play in (accepted). Latest activity first: the last message, or when the
+         *     chat was created. `unreadCount` counts every chat with unread messages, for the badge on the chat icon.
+         */
+        get: operations["listChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{chatId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A chat's header
+         * @description The title, "{n} players", and whether the chat is still open. Members only; to others it does not exist.
+         */
+        get: operations["getChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A game's chat
+         * @description For the ways in from a game: the share screen, the organiser sheet and the game sheet once you are in. The
+         *     organiser and accepted players only; to others it does not exist.
+         */
+        get: operations["getGameChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{chatId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A chat's messages
+         * @description Newest first, with paging; the chat screen shows them oldest at the top. Members only.
+         */
+        get: operations["listChatMessages"];
+        put?: never;
+        /**
+         * Send a message
+         * @description Messages are sent here, not over the live connection. The message is also pushed to every member subscribed
+         *     to the chat's topic, the sender included, as a `message` event; clients drop the copy whose `id` they already
+         *     have. A read-only chat answers 409 `chat-closed`.
+         */
+        post: operations["sendChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{chatId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a chat read
+         * @description Everything in the chat up to now. Opening a chat marks it read. Also works on a read-only chat.
+         */
+        post: operations["markChatRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/match-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My open requests
+         * @description For "Your requests" on Home. Only open requests, newest first; cancelled ones are left out. A person can have
+         *     more than one.
+         */
+        get: operations["listMatchRequests"];
+        put?: never;
+        /**
+         * Send a request
+         * @description "Send request" on the Find a match sheet. The request stays open until the person cancels it; matches are
+         *     listed with `GET /api/v1/me/match-requests/{requestId}/matches`.
+         */
+        post: operations["createMatchRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/match-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One of my requests
+         * @description Open or cancelled. Someone else's request does not exist.
+         */
+        get: operations["getMatchRequest"];
+        /**
+         * Edit a request
+         * @description Replaces everything the person picked, for example after changing the filters on the results screen. Only
+         *     open requests can be edited.
+         */
+        put: operations["updateMatchRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/match-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a request
+         * @description "Cancel request" on the results screen. Cancelling twice changes nothing.
+         */
+        post: operations["cancelMatchRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/match-requests/{requestId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The matches for one request
+         * @description The results screen: open games that fit the request now, soonest first. Which games fit is decision D7
+         *     (COURTAL-21). Games the person organises, and games they already asked for or joined, are left out. A
+         *     cancelled request has no matches.
+         *
+         *     On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
+         */
+        get: operations["listMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Venues in a city
+         * @description The Courts tab and the venue chips in Organise. Sorted by name. `q` searches the name and short name; case and
+         *     accents do not matter, so "faget" finds "Făget".
+         */
+        get: operations["listVenues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        /** One venue, for the venue sheet */
+        get: operations["getVenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My numbers on the Profile tab
+         * @description Counted from finished games only: a game is finished once its end time has passed, unless it was cancelled.
+         *     - `gamesPlayed`: games I was in, as a player or the organiser.
+         *     - `organised`: those of them I organised.
+         *     - `newPlayers`: people with an account I met in those games, each counted once.
+         *     - `sports`: per sport, my level and games played. Every sport I set a level for or played, in the seed's order.
+         */
+        get: operations["getMyStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My past games
+         * @description The History list on the Profile tab: finished games I was in, newest first. `newToYou` counts the people with
+         *     an account I played with for the first time in that game; meeting them again later does not count again.
+         */
+        get: operations["listMyHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Who wrote a message. First name only. */
+        ChatPerson: {
+            /**
+             * Format: uuid
+             * @description `null` once the person deleted their account.
+             */
+            userId: string | null;
+            firstName: string;
+            initial: string;
+        };
+        /**
+         * @description What a system message says. Clients write the text in the viewer's language, with the prototype's wording:
+         *     - `chat_opened`: to the organiser, "Group chat for your game. It closes when the game ends."; to everyone else,
+         *       "You joined the group chat. It closes when the game ends."
+         * @enum {string}
+         */
+        ChatSystemKey: "chat_opened";
+        ChatMessage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chatId: string;
+            /** @enum {string} */
+            kind: "text" | "system";
+            /** @description For `system` messages; `null` for `text`. */
+            systemKey: components["schemas"]["ChatSystemKey"] | null;
+            /** @description `null` for system messages. Your own messages carry your `userId`: show them on the right. */
+            sender: components["schemas"]["ChatPerson"] | null;
+            /** @description What the person wrote; `null` for system messages. */
+            text: string | null;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        ChatMessagesPage: {
+            /** @description Newest first. */
+            items: components["schemas"]["ChatMessage"][];
+            nextCursor: string | null;
+        };
+        SendChatMessageRequest: {
+            /** @description Leading and trailing spaces are trimmed; a message of only spaces is a 400. */
+            text: string;
+        };
+        /** @description The chat screen's header. */
+        Chat: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            gameId: string;
+            /** @description The game's title in the user's language. */
+            title: string;
+            /** @description For the sport image. */
+            sportId: string;
+            /**
+             * Format: date-time
+             * @description `null` for a Find one later game whose time is not set.
+             */
+            startsAt: string | null;
+            /** @description The organiser and accepted players, for "{n} players, until the game ends". */
+            playerCount: number;
+            /** @description True when the viewer organises the game. */
+            organiser: boolean;
+            /**
+             * @description True once the chat has closed: messages can be read but not sent. Decision D6 (COURTAL-20): a chat
+             *     closes when its game ends or is cancelled, and is deleted one year after the game ends.
+             */
+            readOnly: boolean;
+            /**
+             * Format: date-time
+             * @description When the chat becomes (or became) read-only, the game's end; `null` while the time is not set.
+             */
+            closesAt: string | null;
+            unread: boolean;
+        };
+        /** @description A row of the Chats inbox. */
+        ChatSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            gameId: string;
+            title: string;
+            sportId: string;
+            /**
+             * Format: date-time
+             * @description For the day shown on the row.
+             */
+            startsAt: string | null;
+            lastMessage: components["schemas"]["ChatMessage"] | null;
+            /** @description The green dot. */
+            unread: boolean;
+            readOnly: boolean;
+        };
+        ChatsPage: {
+            items: components["schemas"]["ChatSummary"][];
+            nextCursor: string | null;
+            /** @description Chats with unread messages. */
+            unreadCount: number;
+        };
+        /**
+         * @description The body of every frame pushed on a chat's topic over the live connection (see `CHAT.md`). No REST endpoint
+         *     returns it; it is here so clients can generate its type.
+         *     - `message`: a new message, in `message`.
+         *     - `closed`: the chat became read-only; `message` is `null`.
+         */
+        ChatEvent: {
+            /** @enum {string} */
+            type: "message" | "closed";
+            /** Format: uuid */
+            chatId: string;
+            message: components["schemas"]["ChatMessage"] | null;
+        };
+        /**
+         * @description A request stays `open` until the person cancels it.
+         * @enum {string}
+         */
+        MatchRequestStatus: "open" | "cancelled";
+        /**
+         * @description How far the player will go, from the Find a match sheet.
+         * @enum {integer}
+         */
+        DistanceKm: 3 | 5 | 10;
+        /** @description A place on the map, in WGS 84 degrees. */
+        Point: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+        };
+        /** @description The hours someone can play on one day, with "Per day" on. */
+        DayHours: {
+            /** Format: date */
+            day: string;
+            /**
+             * @description Start hours from the hour grid, 8 to 22 (the seed's `HOURS`); 19 means 19:00-20:00. At least one, no
+             *     repeats.
+             */
+            hours: number[];
+        };
+        /**
+         * @description What the Find a match sheet sends. Times come one of two ways, as `perDay` says:
+         *     - `perDay` false: `timeWindowIds` has at least one window and applies to every day in `days`;
+         *       `hoursByDay` is empty.
+         *     - `perDay` true: `hoursByDay` has one entry for each day in `days`, and `timeWindowIds` is empty.
+         *
+         *     Anything else is a 400 on the field that is wrong.
+         */
+        MatchRequestInput: {
+            sportId: string;
+            levelId: components["schemas"]["LevelId"];
+            cityId: string;
+            distanceKm: components["schemas"]["DistanceKm"];
+            /**
+             * @description Where the distance is measured from, when the device shared it ("Near you"). `null` when it did not;
+             *     what the distance is measured from then is part of decision D7.
+             */
+            near: components["schemas"]["Point"] | null;
+            /** @description Real dates in Europe/Bucharest, from today to 6 days ahead ("Every day" sends all seven). No repeats. */
+            days: string[];
+            /** @description The "Per day" switch. */
+            perDay: boolean;
+            /** @description No repeats. */
+            timeWindowIds: components["schemas"]["TimeWindowId"][];
+            /** @description One entry per day, in any order. */
+            hoursByDay: components["schemas"]["DayHours"][];
+        };
+        MatchRequest: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["MatchRequestStatus"];
+            sportId: string;
+            levelId: components["schemas"]["LevelId"];
+            cityId: string;
+            distanceKm: components["schemas"]["DistanceKm"];
+            near: components["schemas"]["Point"] | null;
+            days: string[];
+            perDay: boolean;
+            timeWindowIds: components["schemas"]["TimeWindowId"][];
+            hoursByDay: components["schemas"]["DayHours"][];
+            /** @description How many games fit now, for "{n} matches". 0 for a cancelled request. */
+            matchCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MatchRequestsPage: {
+            items: components["schemas"]["MatchRequest"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description Why this game came up, as facts about the game next to the request. The website does not show them yet;
+         *     they are here so a later screen can ("Tomorrow evening, 2.4 km away").
+         */
+        MatchFacts: {
+            /**
+             * Format: date
+             * @description The game's day in Europe/Bucharest, one of the request's `days`.
+             */
+            day: string;
+            /** @description The game's start hour in Europe/Bucharest. */
+            startHour: number;
+            /** @description The request's window the start falls in; `null` with "Per day" on. */
+            timeWindowId: components["schemas"]["TimeWindowId"] | null;
+            /**
+             * Format: double
+             * @description From where the distance is measured to the venue, rounded to 0.1 km; `null` when unknown.
+             */
+            distanceKm: number | null;
+        };
+        /** @description A match card on the results screen. */
+        Match: {
+            game: components["schemas"]["OpenGame"];
+            facts: components["schemas"]["MatchFacts"];
+        };
+        MatchesPage: {
+            items: components["schemas"]["Match"][];
+            nextCursor: string | null;
+            requestStatus: components["schemas"]["MatchRequestStatus"];
+        };
+        /**
+         * @description How a court is booked, from the seed: `online`, `phone`, or `mixed` (some sports online, others by phone;
+         *     `bookingNote` says which).
+         * @enum {string}
+         */
+        BookingMethod: "online" | "phone" | "mixed";
+        /**
+         * @description A venue with everything known about it. Addresses, coordinates, booking links, phones and photos are still
+         *     being collected (COURTAL-85); until then they are `null` or empty, and the venue sheet leaves them out.
+         */
+        VenueDetail: {
+            id: string;
+            cityId: string;
+            name: string;
+            shortName: string;
+            sportIds: string[];
+            bookingMethod: components["schemas"]["BookingMethod"];
+            /** @description The booking line of the venue sheet in the user's language, for example "Online, card payment". */
+            bookingNote: string;
+            address: string | null;
+            location: components["schemas"]["Point"] | null;
+            /** Format: uri */
+            bookingUrl: string | null;
+            /** @description The venue's own booking phone number, as people dial it. */
+            phone: string | null;
+            /** @description Photo addresses, the main one first. */
+            photos: string[];
+        };
+        VenuesList: {
+            items: components["schemas"]["VenueDetail"][];
+        };
+        SportStats: {
+            sportId: string;
+            /** @description The level I set for the sport; `null` when I have not set one. */
+            levelId: components["schemas"]["LevelId"] | null;
+            gamesPlayed: number;
+        };
+        MyStats: {
+            gamesPlayed: number;
+            organised: number;
+            /** @description "New players": people met through Courtal. */
+            newPlayers: number;
+            sports: components["schemas"]["SportStats"][];
+        };
+        /**
+         * @description A row of History, for example "4 players, 2 new to you", or for a game I organised "Organised by you, 3 new
+         *     to you" with "Full, 12 of 12 players" when every spot was taken.
+         */
+        HistoryGame: {
+            /** Format: uuid */
+            gameId: string;
+            /** @description In the user's language. */
+            title: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            venue: components["schemas"]["Venue"];
+            /** @description Everyone who played, the organiser and friends added by name included. */
+            players: number;
+            /** @description The format's spots; the game was full when `players` equals `total`. */
+            total: number;
+            newToYou: number;
+            organisedByMe: boolean;
+        };
+        HistoryPage: {
+            items: components["schemas"]["HistoryGame"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description Who gets which (from `kit/docs/03-data-model.md`):
+         *     - `join_request`: the organiser, when someone asks to join.
+         *     - `request_accepted`, `request_declined`: the person who asked.
+         *     - `game_changed`, `game_cancelled`: everyone in the game or waiting to be, except the organiser.
+         *     - `chat_message`: the chat's members (group chat, E5).
+         *     - `match_found`: the person whose match request it fits (E6).
+         *     - `payment_request`, `payment_reminder`: the player asked to pay (E10).
+         *     - `next_occurrence`: the players of a repeating game (E10).
+         * @enum {string}
+         */
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["NotificationType"];
+            /** @description Short, ready to show, in the user's language. */
+            text: string;
+            /**
+             * Format: uuid
+             * @description The game to open on tap, if any.
+             */
+            gameId: string | null;
+            /**
+             * Format: uuid
+             * @description The chat to open on tap, if any; it wins over `gameId`.
+             */
+            chatId: string | null;
+            /** @description How many events this notification groups. */
+            count: number;
+            read: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description The latest event it groups. The list is sorted by this.
+             */
+            updatedAt: string;
+        };
+        NotificationsPage: {
+            items: components["schemas"]["Notification"][];
+            nextCursor: string | null;
+            unreadCount: number;
+        };
+        MarkNotificationsReadRequest: {
+            /** @description Leave out, or send an empty list, to mark everything read. */
+            ids?: string[];
+        };
         /** @enum {string} */
         MemberAction: "accept" | "decline" | "remove";
         /**
@@ -1134,6 +1822,74 @@ export interface components {
         };
     };
     responses: {
+        /** @description No such chat, or the user is not one of its members. */
+        ChatNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/chat-not-found",
+                 *       "title": "Chat not found",
+                 *       "status": 404,
+                 *       "detail": "This chat does not exist or you are not in its game."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No such request, or it is someone else's. */
+        MatchRequestNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/match-request-not-found",
+                 *       "title": "Request not found",
+                 *       "status": 404,
+                 *       "detail": "This request does not exist or is not yours."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The request is cancelled and can no longer be edited. */
+        MatchRequestCancelled: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/match-request-cancelled",
+                 *       "title": "Request cancelled",
+                 *       "status": 409,
+                 *       "detail": "This request is cancelled. Send a new one instead."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No venue has this id. */
+        VenueNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/venue-not-found",
+                 *       "title": "Venue not found",
+                 *       "status": 404,
+                 *       "detail": "This venue does not exist."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No such game, or the user is not its organiser. */
         GameNotFound: {
             headers: {
@@ -1168,7 +1924,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The change would push a player out of their spot. */
+        /**
+         * @description The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
+         *     or already happened (`game-past`).
+         */
         GameConflict: {
             headers: {
                 [name: string]: unknown;
@@ -1390,7 +2149,9 @@ export interface components {
         };
     };
     parameters: {
+        ChatId: string;
         GameId: string;
+        MatchRequestId: string;
         /**
          * @description The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
          *     people type links by hand.
@@ -2285,7 +3046,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
-            /** @description Nothing to cancel, or the organiser tried to leave. */
+            /** @description `nothing-to-cancel`, `organiser-cannot-leave`, `game-cancelled` or `game-past`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2404,6 +3165,520 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of notifications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MarkNotificationsReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listChats: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of chats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatsPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ChatNotFound"];
+        };
+    };
+    getGameChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ChatNotFound"];
+        };
+    };
+    listChatMessages: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessagesPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ChatNotFound"];
+        };
+    };
+    sendChatMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "Eu aduc mingea."
+                 *     }
+                 */
+                "application/json": components["schemas"]["SendChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d",
+                     *       "chatId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+                     *       "kind": "text",
+                     *       "systemKey": null,
+                     *       "sender": {
+                     *         "userId": "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+                     *         "firstName": "Vlad",
+                     *         "initial": "V"
+                     *       },
+                     *       "text": "Eu aduc mingea.",
+                     *       "sentAt": "2026-12-10T15:02:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ChatNotFound"];
+            /** @description The chat is read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/chat-closed",
+                     *       "title": "Chat closed",
+                     *       "status": 409,
+                     *       "detail": "This chat has closed. You can still read it."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    markChatRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chatId: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ChatNotFound"];
+        };
+    };
+    listMatchRequests: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequestsPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMatchRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequest"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getMatchRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MatchRequestNotFound"];
+        };
+    };
+    updateMatchRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequest"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MatchRequestNotFound"];
+            409: components["responses"]["MatchRequestCancelled"];
+        };
+    };
+    cancelMatchRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MatchRequestNotFound"];
+        };
+    };
+    listMatches: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                requestId: components["parameters"]["MatchRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchesPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MatchRequestNotFound"];
+        };
+    };
+    listVenues: {
+        parameters: {
+            query?: {
+                cityId?: string;
+                /** @description Only venues that host this sport. Leave it out, or send `all`, for every sport. */
+                sportId?: string;
+                /** @description Part of the name or short name. Blank is the same as leaving it out. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The venues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenuesList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The venue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["VenueNotFound"];
+        };
+    };
+    getMyStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My numbers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStats"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMyHistory: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of past games. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

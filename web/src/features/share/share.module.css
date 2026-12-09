@@ -1,0 +1,20 @@
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1.125rem;
+  padding: 1rem;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card-strong);
+}
+
+.summary p {
+  margin: 0;
+}
+
+.link {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

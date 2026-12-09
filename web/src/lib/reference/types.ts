@@ -1,0 +1,38 @@
+import type { components } from "@/lib/api/schema";
+
+export type LevelId = components["schemas"]["LevelId"];
+export type TimeWindowId = components["schemas"]["TimeWindowId"];
+
+/** A format of a sport, such as Football 6v6, with its positions and how many players each has. */
+export type Format = {
+  id: string;
+  /** The short label in the format picker: "6v6", "Doubles". */
+  label: string;
+  /** The full name: "Football 6v6". */
+  title: string;
+  positions: { id: string; count: number }[];
+};
+
+export type Sport = { id: string; label: string; defaultFormatId: string; formats: Format[] };
+
+export type Position = {
+  /** The label in pickers: "Goalkeeper". */
+  label: string;
+  /** A generic spot (Players, Right side, Left side) rather than a named position. */
+  generic: boolean;
+};
+
+export type Venue = { id: string; name: string; short: string; sports: string[]; cityId: string };
+
+/**
+ * The reference data the Organise sheet needs, from kit/data/seed.json, with labels in one language. The
+ * ids are the ones the API uses (api/CONVENTIONS.md).
+ */
+export type OrganiseReference = {
+  sports: Sport[];
+  positions: Record<string, Position>;
+  levels: { id: LevelId; label: string }[];
+  cities: { id: string; label: string }[];
+  venues: Venue[];
+  timeWindows: { id: TimeWindowId; label: string; hours: string }[];
+};

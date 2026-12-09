@@ -1,0 +1,358 @@
+import type { components } from "@/lib/api/schema";
+import type { Format, LevelId, OrganiseReference, Sport, TimeWindowId } from "@/lib/reference";
+
+export type GameInput = components["schemas"]["GameInput"];
+export type CourtStatus = components["schemas"]["CourtStatus"];
+export type Repeat = components["schemas"]["Repeat"];
+export type LinkJoin = components["schemas"]["LinkJoin"];
+export type LengthMinutes = GameInput["lengthMinutes"];
+
+/** Someone in a spot: the organiser, a friend added by name, or someone from "people you played with". */
+export type Spot =
+  { kind: "you" } | { kind: "name"; name: string } | { kind: "friend"; userId: string; firstName: string };
+
+/** One row of "Players". `positionId` is null for the single row of a game without positions. */
+export type Row = { positionId: string | null; labelId: string; total: number };
+
+export type OrganiseState = {
+  sportId: string;
+  formatId: string;
+  /** "Play with positions". Only used by formats with more than one position. */
+  positionsOn: boolean;
+  levelId: LevelId;
+  /** The people in each row of "Players", in the order of `rowsOf()`. */
+  slots: Spot[][];
+  /** The row whose name field is open, after a tap on +. */
+  adding: number | null;
+  draft: string;
+  cityId: string;
+  venueId: string | null;
+  venueText: string;
+  court: CourtStatus;
+  /** "I have a court": the day, "YYYY-MM-DD", and the start, "19:00". */
+  day: string | null;
+  time: string | null;
+  lengthMinutes: LengthMinutes;
+  repeat: Repeat;
+  /** "Find one later": the days and time windows players pick from. */
+  days: string[];
+  windows: TimeWindowId[];
+  openToEveryone: boolean;
+  /** Rows of "Open these spots" the organiser unticked. Every row with free spots starts ticked. */
+  closedRows: number[];
+  /** How people with the invite link join (D2). Starts on "join straight away" (team answer, 2026-12-09). */
+  linkJoin: LinkJoin;
+};
+
+/** The organiser's first choices, from the prototype: Intermediate, I have a court, 90 minutes, once. */
+export const DEFAULTS = {
+  levelId: "int" as LevelId,
+  cityId: "cluj",
+  lengthMinutes: 90 as LengthMinutes,
+  linkJoin: "instant" as LinkJoin,
+};
+
+/** The start hours: every hour from 06:00 to 23:00. */
+export const HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
+export const LENGTHS: readonly LengthMinutes[] = [60, 90, 120];
+export const REPEATS: readonly Repeat[] = ["once", "weekly", "biweekly"];
+
+export function sportOf(reference: OrganiseReference, sportId: string): Sport {
+  return reference.sports.find((sport) => sport.id === sportId) ?? reference.sports[0];
+}
+
+export function formatOf(
+  reference: OrganiseReference,
+  state: Pick<OrganiseState, "sportId" | "formatId">,
+): Format {
+  const sport = sportOf(reference, state.sportId);
+  return sport.formats.find((format) => format.id === state.formatId) ?? sport.formats[0];
+}
+
+/** Whether the format has named positions, so "Play with positions" is shown. */
+export function hasPositionChoice(format: Format): boolean {
+  return format.positions.length > 1;
+}
+
+/** Whether the game is played with positions, as the API's `positionsEnabled`. */
+export function positionsEnabled(reference: OrganiseReference, state: OrganiseState): boolean {
+  return hasPositionChoice(formatOf(reference, state)) && state.positionsOn;
+}
+
+/** The rows of "Players": one per position, or a single "Players" row with every spot. */
+export function rowsOf(
+  reference: OrganiseReference,
+  state: Pick<OrganiseState, "sportId" | "formatId" | "positionsOn">,
+): Row[] {
+  const format = formatOf(reference, state);
+  if (hasPositionChoice(format) && state.positionsOn) {
+    return format.positions.map((p) => ({ positionId: p.id, labelId: p.id, total: p.count }));
+  }
+  const total = format.positions.reduce((sum, p) => sum + p.count, 0);
+  return [{ positionId: null, labelId: "player", total }];
+}
+
+function emptySlots(rows: Row[]): Spot[][] {
+  return rows.map((_, i) => (i === 0 ? [{ kind: "you" }] : []));
+}
+
+/** A new form. `sportId` is the user's main sport when they have one. */
+export function initialState(reference: OrganiseReference, sportId?: string, cityId?: string): OrganiseState {
+  const sport = sportOf(reference, sportId ?? reference.sports[0].id);
+  const base = { sportId: sport.id, formatId: sport.defaultFormatId, positionsOn: true };
+  return {
+    ...base,
+    levelId: DEFAULTS.levelId,
+    slots: emptySlots(rowsOf(reference, base)),
+    adding: null,
+    draft: "",
+    cityId: reference.cities.some((city) => city.id === cityId) ? cityId! : DEFAULTS.cityId,
+    venueId: null,
+    venueText: "",
+    court: "have",
+    day: null,
+    time: null,
+    lengthMinutes: DEFAULTS.lengthMinutes,
+    repeat: "once",
+    days: [],
+    windows: [],
+    openToEveryone: false,
+    closedRows: [],
+    linkJoin: DEFAULTS.linkJoin,
+  };
+}
+
+/** The venues to pick from: those in the chosen city that host the sport. Empty means "type a name". */
+export function venuesFor(reference: OrganiseReference, state: Pick<OrganiseState, "sportId" | "cityId">) {
+  return reference.venues.filter((v) => v.cityId === state.cityId && v.sports.includes(state.sportId));
+}
+
+/** The venue's name, picked or typed, or null when there is none yet. */
+export function venueName(reference: OrganiseReference, state: OrganiseState): string | null {
+  const venues = venuesFor(reference, state);
+  if (venues.length) return venues.find((v) => v.id === state.venueId)?.name ?? null;
+  return state.venueText.trim() || null;
+}
+
+export function filledCount(state: OrganiseState): number {
+  return state.slots.reduce((sum, row) => sum + row.length, 0);
+}
+
+/** The first row with a free spot, or -1 when the game is full. */
+export function firstFreeRow(reference: OrganiseReference, state: OrganiseState): number {
+  const rows = rowsOf(reference, state);
+  return rows.findIndex((row, i) => (state.slots[i]?.length ?? 0) < row.total);
+}
+
+/** Free spots per row, for "Open these spots". */
+export function freeSpots(reference: OrganiseReference, state: OrganiseState): number[] {
+  return rowsOf(reference, state).map((row, i) => row.total - (state.slots[i]?.length ?? 0));
+}
+
+/** Whether Create game can be used: a venue, day and time, or for "Find one later" days and times. */
+export function canCreate(reference: OrganiseReference, state: OrganiseState): boolean {
+  if (state.court === "find_later") return state.days.length > 0 && state.windows.length > 0;
+  return venueName(reference, state) !== null && state.day !== null && state.time !== null;
+}
+
+export type Action =
+  | { type: "sport"; sportId: string }
+  | { type: "format"; formatId: string }
+  | { type: "positions"; on: boolean }
+  | { type: "level"; levelId: LevelId }
+  | { type: "startAdding"; row: number }
+  | { type: "draft"; value: string }
+  | { type: "confirmAdding" }
+  | { type: "remove"; row: number; index: number }
+  | { type: "invite"; userId: string; firstName: string }
+  | { type: "city"; cityId: string }
+  | { type: "venue"; venueId: string }
+  | { type: "venueText"; value: string }
+  | { type: "court"; court: CourtStatus }
+  | { type: "day"; date: string }
+  | { type: "hour"; hour: number }
+  | { type: "minutes"; minutes: "00" | "30" }
+  | { type: "length"; minutes: LengthMinutes }
+  | { type: "repeat"; repeat: Repeat }
+  | { type: "toggleDay"; date: string }
+  | { type: "toggleWindow"; windowId: TimeWindowId }
+  | { type: "openToEveryone"; on: boolean }
+  | { type: "toggleOpenRow"; row: number }
+  | { type: "linkJoin"; linkJoin: LinkJoin }
+  | { type: "reset"; state: OrganiseState };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function toggle<T>(list: readonly T[], item: T): T[] {
+  return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+}
+
+/** Puts a spot into the first row with room, or returns null when every spot is taken. */
+function placeInFirstFree(reference: OrganiseReference, state: OrganiseState, spot: Spot): Spot[][] | null {
+  const row = firstFreeRow(reference, state);
+  if (row < 0) return null;
+  return state.slots.map((r, i) => (i === row ? [...r, spot] : r));
+}
+
+/** Changes the form, as the prototype's Organise sheet does. */
+export function makeReducer(reference: OrganiseReference) {
+  return function reduce(state: OrganiseState, action: Action): OrganiseState {
+    switch (action.type) {
+      case "sport": {
+        const sport = sportOf(reference, action.sportId);
+        const next = {
+          ...state,
+          sportId: sport.id,
+          formatId: sport.defaultFormatId,
+          venueId: null,
+          adding: null,
+        };
+        return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
+      }
+      case "format": {
+        const next = { ...state, formatId: action.formatId, adding: null };
+        return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
+      }
+      case "positions": {
+        // Keep everyone: all in one row without positions, or back into positions in order with them.
+        const people = state.slots.flat();
+        const next = { ...state, positionsOn: action.on, adding: null, closedRows: [] };
+        const rows = rowsOf(reference, next);
+        const slots: Spot[][] = rows.map(() => []);
+        slots[0].push({ kind: "you" });
+        for (const spot of people) {
+          if (spot.kind === "you") continue;
+          const row = rows.findIndex((r, i) => slots[i].length < r.total);
+          if (row >= 0) slots[row].push(spot);
+        }
+        return { ...next, slots };
+      }
+      case "level":
+        return { ...state, levelId: action.levelId };
+      case "startAdding":
+        return { ...state, adding: action.row, draft: "" };
+      case "draft":
+        return { ...state, draft: action.value };
+      case "confirmAdding": {
+        const name = state.draft.trim();
+        const row = state.adding;
+        if (!name || row === null) return state;
+        const total = rowsOf(reference, state)[row]?.total ?? 0;
+        if ((state.slots[row]?.length ?? 0) >= total) return { ...state, adding: null, draft: "" };
+        const slots = state.slots.map((r, i) => (i === row ? [...r, { kind: "name" as const, name }] : r));
+        return { ...state, slots, adding: null, draft: "" };
+      }
+      case "remove": {
+        const spot = state.slots[action.row]?.[action.index];
+        if (!spot || spot.kind === "you") return state;
+        const slots = state.slots.map((r, i) =>
+          i === action.row ? r.filter((_, j) => j !== action.index) : r,
+        );
+        return { ...state, slots };
+      }
+      case "invite": {
+        const already = state.slots.flat().some((s) => s.kind === "friend" && s.userId === action.userId);
+        if (already) return state;
+        const slots = placeInFirstFree(reference, state, {
+          kind: "friend",
+          userId: action.userId,
+          firstName: action.firstName,
+        });
+        return slots ? { ...state, slots } : state;
+      }
+      case "city":
+        return { ...state, cityId: action.cityId, venueId: null };
+      case "venue":
+        return { ...state, venueId: action.venueId };
+      case "venueText":
+        return { ...state, venueText: action.value };
+      case "court":
+        return { ...state, court: action.court };
+      case "day":
+        return { ...state, day: action.date };
+      case "hour": {
+        const minutes = state.time?.split(":")[1] ?? "00";
+        return { ...state, time: `${pad(action.hour)}:${minutes}` };
+      }
+      case "minutes": {
+        // As in the prototype, picking the minutes first starts from 19.
+        const hour = state.time?.split(":")[0] ?? "19";
+        return { ...state, time: `${hour}:${action.minutes}` };
+      }
+      case "length":
+        return { ...state, lengthMinutes: action.minutes };
+      case "repeat":
+        return { ...state, repeat: action.repeat };
+      case "toggleDay":
+        return { ...state, days: toggle(state.days, action.date).sort() };
+      case "toggleWindow": {
+        // Anytime stands alone: picking it clears the others, and picking another clears Anytime.
+        if (action.windowId === "anytime") {
+          return { ...state, windows: state.windows.includes("anytime") ? [] : ["anytime"] };
+        }
+        return {
+          ...state,
+          windows: toggle(
+            state.windows.filter((w) => w !== "anytime"),
+            action.windowId,
+          ),
+        };
+      }
+      case "openToEveryone":
+        return { ...state, openToEveryone: action.on };
+      case "toggleOpenRow":
+        return { ...state, closedRows: toggle(state.closedRows, action.row) };
+      case "linkJoin":
+        return { ...state, linkJoin: action.linkJoin };
+      case "reset":
+        return action.state;
+    }
+  };
+}
+
+/** The form as the API's `GameInput`. Call only when `canCreate()` is true. */
+export function toGameInput(reference: OrganiseReference, state: OrganiseState): GameInput {
+  const withPositions = positionsEnabled(reference, state);
+  const rows = rowsOf(reference, state);
+  const free = freeSpots(reference, state);
+  const positionOf = (row: number) => (withPositions ? rows[row].positionId : null);
+  const later = state.court === "find_later";
+  const venues = venuesFor(reference, state);
+
+  let organiserPositionId: string | null = null;
+  const namedPlayers: GameInput["namedPlayers"] = [];
+  state.slots.forEach((row, i) => {
+    for (const spot of row) {
+      if (spot.kind === "you") organiserPositionId = positionOf(i);
+      else if (spot.kind === "name") namedPlayers.push({ positionId: positionOf(i), name: spot.name });
+      else namedPlayers.push({ positionId: positionOf(i), userId: spot.userId });
+    }
+  });
+
+  // Rows strangers may ask for: those with free spots the organiser left ticked.
+  const openRows = rows.map((_, i) => i).filter((i) => free[i] > 0 && !state.closedRows.includes(i));
+  const openToEveryone = state.openToEveryone && openRows.length > 0;
+
+  return {
+    sportId: state.sportId,
+    formatId: formatOf(reference, state).id,
+    positionsEnabled: withPositions,
+    levelId: state.levelId,
+    cityId: state.cityId,
+    venueId: later || !venues.length ? null : state.venueId,
+    customVenueName: later || venues.length ? null : state.venueText.trim() || null,
+    court: state.court,
+    day: later ? null : state.day,
+    startTime: later ? null : state.time,
+    candidateDays: later ? state.days : [],
+    timeWindowIds: later ? state.windows : [],
+    lengthMinutes: state.lengthMinutes,
+    repeat: state.repeat,
+    openToEveryone,
+    // Without positions, an empty list opens every spot (GameInput.publicPositionIds).
+    publicPositionIds: openToEveryone && withPositions ? openRows.map((i) => rows[i].positionId!) : [],
+    linkJoin: state.linkJoin,
+    organiserPositionId,
+    namedPlayers,
+  };
+}
