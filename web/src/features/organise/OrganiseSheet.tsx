@@ -1,0 +1,672 @@
+"use client";
+
+import { useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+
+import { showToast } from "@/components/chrome";
+import {
+  Button,
+  CheckboxRow,
+  Chip,
+  DayButton,
+  SegmentedControl,
+  SwitchRow,
+  TextInput,
+  TimeTile,
+} from "@/components/controls";
+import { replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { format } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
+import { bucharestToday, daysFrom, weekdayOf } from "@/lib/dates";
+import type { OrganiseReference } from "@/lib/reference";
+import { rememberGame } from "@/features/share/game-cache";
+
+import {
+  canCreate,
+  filledCount,
+  firstFreeRow,
+  formatOf,
+  freeSpots,
+  hasPositionChoice,
+  HOURS,
+  initialState,
+  LENGTHS,
+  makeReducer,
+  positionsEnabled,
+  REPEATS,
+  rowsOf,
+  toGameInput,
+  venuesFor,
+  type OrganiseState,
+} from "./form";
+import styles from "./organise.module.css";
+
+type Teammate = components["schemas"]["PlayedWith"];
+
+/** The sheet's name in the URL: `?sheet=organise`. */
+export const ORGANISE_SHEET = "organise";
+
+const noSubscribe = () => () => {};
+
+/** Today in Bucharest, read in the browser only, so the build never fixes a date. */
+function useToday(): string | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => bucharestToday(),
+    () => null,
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * The Organise a game sheet (screenshot 09-organise). The form stays filled in while the sheet is closed
+ * and opened again; Create game sends it to the API, then the Share sheet takes its place.
+ */
+export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
+  const language = useLanguage();
+  const messages = useMessages();
+  const t = messages.organise;
+  const id = useId();
+
+  const reduce = useMemo(() => makeReducer(reference), [reference]);
+  const [state, dispatch] = useReducer(reduce, reference, (ref) => initialState(ref));
+  const touched = useRef(false);
+  const act: typeof dispatch = (action) => {
+    touched.current = true;
+    dispatch(action);
+  };
+
+  const open = useSheetStack().some((entry) => entry.split(":")[0] === ORGANISE_SHEET);
+  const [firstName, setFirstName] = useState<string | null>(null);
+  const [teammates, setTeammates] = useState<Teammate[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  // The organiser's name, main sport and city, and the people they played with, once the sheet opens.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!open || loaded.current) return;
+    loaded.current = true;
+    const api = browserApi();
+    api
+      .GET("/api/v1/me")
+      .then(({ data }) => {
+        if (!data) return;
+        setFirstName(data.firstName);
+        if (!touched.current) {
+          const sport = data.mainSport === "all" ? undefined : data.mainSport;
+          dispatch({ type: "reset", state: initialState(reference, sport, data.cityId) });
+        }
+      })
+      .catch(() => {});
+    api
+      .GET("/api/v1/me/played-with")
+      .then(({ data }) => setTeammates(data ?? []))
+      .catch(() => {});
+  }, [open, reference]);
+
+  const today = useToday();
+  const week = today ? daysFrom(today, 7, language) : [];
+
+  const sport = reference.sports.find((s) => s.id === state.sportId) ?? reference.sports[0];
+  const fmt = formatOf(reference, state);
+  const rows = rowsOf(reference, state);
+  const free = freeSpots(reference, state);
+  const total = rows.reduce((sum, row) => sum + row.total, 0);
+  const withPositions = positionsEnabled(reference, state);
+  const venues = venuesFor(reference, state);
+  const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
+  const ready = canCreate(reference, state);
+  const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
+  const invitable = teammates.filter((p) => !added.has(p.userId));
+  const positionLabel = (labelId: string) =>
+    labelId === "player" ? t.players : (reference.positions[labelId]?.label ?? labelId);
+  const firstPosition = reference.positions[fmt.positions[0].id]?.label ?? "";
+
+  async function create() {
+    if (!ready || busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, response } = await api.POST("/api/v1/games", {
+        body: toGameInput(reference, state),
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        rememberGame(data);
+        touched.current = false;
+        dispatch({ type: "reset", state: initialState(reference, state.sportId, state.cityId) });
+        showToast(t.created);
+        replaceSheet(`share:${data.id}`);
+      } else {
+        showToast(response.status === 401 ? t.signIn : t.failed);
+      }
+    } catch {
+      showToast(t.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function invite(person: Teammate) {
+    if (firstFreeRow(reference, state) < 0) {
+      showToast(t.noSpots);
+      return;
+    }
+    act({ type: "invite", userId: person.userId, firstName: person.firstName });
+    showToast(format(t.invited, { name: person.firstName }));
+  }
+
+  return (
+    <Sheet
+      name={ORGANISE_SHEET}
+      title={t.title}
+      closeLabel={messages.sheet.close}
+      height={95}
+      footer={
+        <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={create}>
+          {t.create}
+        </Button>
+      }
+    >
+      <h3 id={`${id}-sport`} className={styles.label}>
+        {t.sport}
+      </h3>
+      <div className={styles.chipScroller} role="group" aria-labelledby={`${id}-sport`}>
+        {reference.sports.map((s) => (
+          <Chip key={s.id} pressed={s.id === sport.id} onClick={() => act({ type: "sport", sportId: s.id })}>
+            {s.label}
+          </Chip>
+        ))}
+      </div>
+
+      <div className={`${styles.labelRow} ${styles.afterChips}`}>
+        <h3 id={`${id}-format`} className={styles.label}>
+          {t.format}
+        </h3>
+        <span className={styles.aside}>{format(t.playerCount, { count: total })}</span>
+      </div>
+      <SegmentedControl
+        labelledBy={`${id}-format`}
+        options={sport.formats.map((f) => ({ value: f.id, label: f.label }))}
+        value={fmt.id}
+        onChange={(formatId) => act({ type: "format", formatId })}
+      />
+      {hasPositionChoice(fmt) && (
+        <SwitchRow
+          className={styles.positions}
+          title={t.positions}
+          description={
+            state.positionsOn
+              ? format(t.positionsOn, { position: firstPosition.toLocaleLowerCase(language) })
+              : t.positionsOff
+          }
+          checked={state.positionsOn}
+          onChange={(on) => act({ type: "positions", on })}
+        />
+      )}
+
+      <h3 id={`${id}-level`} className={styles.label}>
+        {t.level}
+      </h3>
+      <SegmentedControl
+        labelledBy={`${id}-level`}
+        options={reference.levels.map((l) => ({ value: l.id, label: l.label }))}
+        value={state.levelId}
+        onChange={(levelId) => act({ type: "level", levelId })}
+      />
+
+      <div className={styles.labelRow}>
+        <h3 className={styles.label}>{t.players}</h3>
+        <span className={styles.aside}>{format(t.filled, { filled: filledCount(state), total })}</span>
+      </div>
+      <div className={styles.card}>
+        {rows.map((row, r) => (
+          <PlayerRow
+            key={`${fmt.id}-${row.labelId}`}
+            label={positionLabel(row.labelId)}
+            total={row.total}
+            spots={state.slots[r] ?? []}
+            adding={state.adding === r}
+            draft={state.draft}
+            firstName={firstName}
+            row={r}
+            act={act}
+          />
+        ))}
+      </div>
+
+      {invitable.length > 0 && (
+        <>
+          <h3 id={`${id}-played`} className={styles.smallLabel}>
+            {t.playedWith}
+          </h3>
+          <div className={styles.chipScroller} role="group" aria-labelledby={`${id}-played`}>
+            {invitable.map((person) => (
+              <Chip key={person.userId} pressed={false} onClick={() => invite(person)}>
+                {format(t.invite, { name: person.firstName })}
+              </Chip>
+            ))}
+          </div>
+        </>
+      )}
+
+      <h3 id={`${id}-where`} className={styles.label}>
+        {t.where}
+      </h3>
+      <CityPicker
+        labelledBy={`${id}-where`}
+        cities={reference.cities}
+        cityId={city.id}
+        sub={city.id === "cluj" ? t.nearYou : t.otherCity}
+        onPick={(cityId) => act({ type: "city", cityId })}
+      />
+
+      <h3 id={`${id}-court`} className={styles.label}>
+        {t.court}
+      </h3>
+      <SegmentedControl
+        labelledBy={`${id}-court`}
+        options={[
+          { value: "have", label: t.haveCourt },
+          { value: "find_later", label: t.findLater },
+        ]}
+        value={state.court}
+        onChange={(court) => act({ type: "court", court })}
+      />
+
+      {state.court === "have" ? (
+        <>
+          <p className={styles.hint}>{t.haveHint}</p>
+          {venues.length > 0 ? (
+            <>
+              <h3 id={`${id}-venue`} className={styles.label}>
+                {t.venue}
+              </h3>
+              <div className={styles.chipWrap} role="group" aria-labelledby={`${id}-venue`}>
+                {venues.map((v) => (
+                  <Chip
+                    key={v.id}
+                    pressed={state.venueId === v.id}
+                    onClick={() => act({ type: "venue", venueId: v.id })}
+                  >
+                    {v.short}
+                  </Chip>
+                ))}
+              </div>
+            </>
+          ) : (
+            <TextInput
+              className={styles.venueField}
+              label={t.venue}
+              placeholder={t.venueName}
+              enterKeyHint="done"
+              maxLength={100}
+              value={state.venueText}
+              onChange={(event) => act({ type: "venueText", value: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+            />
+          )}
+
+          <h3 id={`${id}-day`} className={styles.label}>
+            {t.day}
+          </h3>
+          <div className={styles.days} role="group" aria-labelledby={`${id}-day`}>
+            {week.map((d) => (
+              <DayButton
+                key={d.date}
+                weekday={d.initial}
+                day={d.day}
+                label={d.label}
+                pressed={state.day === d.date}
+                onClick={() => act({ type: "day", date: d.date })}
+              />
+            ))}
+          </div>
+
+          <h3 id={`${id}-start`} className={styles.label}>
+            {t.start}
+          </h3>
+          <StartTimes labelledBy={`${id}-start`} time={state.time} act={act} />
+          <div className={styles.minutes}>
+            <span id={`${id}-minutes`} className={styles.hintLabel}>
+              {t.minutes}
+            </span>
+            <SegmentedControl
+              className={styles.minutesControl}
+              labelledBy={`${id}-minutes`}
+              options={[
+                { value: "00", label: ":00" },
+                { value: "30", label: ":30" },
+              ]}
+              value={(state.time?.split(":")[1] ?? "00") as "00" | "30"}
+              onChange={(minutes) => act({ type: "minutes", minutes })}
+            />
+          </div>
+
+          <h3 id={`${id}-length`} className={styles.label}>
+            {t.length}
+          </h3>
+          <SegmentedControl
+            labelledBy={`${id}-length`}
+            options={LENGTHS.map((m) => ({
+              value: String(m),
+              label: format(t.lengthOption, { minutes: m }),
+            }))}
+            value={String(state.lengthMinutes)}
+            onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
+          />
+
+          <h3 id={`${id}-repeat`} className={styles.label}>
+            {t.repeat}
+          </h3>
+          <SegmentedControl
+            labelledBy={`${id}-repeat`}
+            options={REPEATS.map((r) => ({ value: r, label: t[r] }))}
+            value={state.repeat}
+            onChange={(repeat) => act({ type: "repeat", repeat })}
+          />
+          {state.repeat !== "once" && (
+            <p className={styles.repeatLine}>
+              {state.day && state.time
+                ? format(state.repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly, {
+                    weekday: weekdayOf(state.day, language),
+                    time: state.time,
+                  })
+                : t.pickDay}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className={styles.hint}>{t.laterHint}</p>
+          <h3 id={`${id}-days`} className={styles.label}>
+            {t.days}
+          </h3>
+          <div className={styles.days} role="group" aria-labelledby={`${id}-days`}>
+            {week.map((d) => (
+              <DayButton
+                key={d.date}
+                weekday={d.initial}
+                day={d.day}
+                label={d.label}
+                pressed={state.days.includes(d.date)}
+                onClick={() => act({ type: "toggleDay", date: d.date })}
+              />
+            ))}
+          </div>
+          <h3 id={`${id}-times`} className={styles.label}>
+            {t.times}
+          </h3>
+          <div className={styles.tiles} role="group" aria-labelledby={`${id}-times`}>
+            {reference.timeWindows.map((w) => (
+              <TimeTile
+                key={w.id}
+                className={w.id === "anytime" ? styles.wideTile : undefined}
+                title={w.label}
+                detail={w.hours}
+                pressed={state.windows.includes(w.id)}
+                onClick={() => act({ type: "toggleWindow", windowId: w.id })}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      <h3 className={styles.label}>{t.whoCanJoin}</h3>
+      <div className={styles.card}>
+        <SwitchRow
+          className={styles.cardSwitch}
+          title={t.openToEveryone}
+          description={state.openToEveryone ? t.openOn : t.openOff}
+          checked={state.openToEveryone}
+          onChange={(on) => act({ type: "openToEveryone", on })}
+        />
+        {state.openToEveryone && (
+          <div role="group" aria-labelledby={`${id}-open`}>
+            <p id={`${id}-open`} className={styles.openLabel}>
+              {t.openTheseSpots}
+            </p>
+            {rows.map((row, r) =>
+              free[r] > 0 ? (
+                <CheckboxRow
+                  key={`${fmt.id}-${row.labelId}`}
+                  className={styles.cardRow}
+                  label={withPositions ? positionLabel(row.labelId) : t.openSpots}
+                  detail={format(t.left, { count: free[r] })}
+                  checked={!state.closedRows.includes(r)}
+                  onChange={() => act({ type: "toggleOpenRow", row: r })}
+                />
+              ) : null,
+            )}
+          </div>
+        )}
+        <SwitchRow
+          className={`${styles.cardSwitch} ${styles.divided}`}
+          title={t.approve}
+          description={state.linkJoin === "instant" ? t.approveOn : t.approveOff}
+          checked={state.linkJoin === "instant"}
+          onChange={(on) => act({ type: "linkJoin", linkJoin: on ? "instant" : "approval" })}
+        />
+      </div>
+    </Sheet>
+  );
+}
+
+type Act = (action: Parameters<ReturnType<typeof makeReducer>>[1]) => void;
+
+/** One row of "Players": the position, "filled of total", and a circle per spot. */
+function PlayerRow({
+  label,
+  total,
+  spots,
+  adding,
+  draft,
+  firstName,
+  row,
+  act,
+}: {
+  label: string;
+  total: number;
+  spots: OrganiseState["slots"][number];
+  adding: boolean;
+  draft: string;
+  firstName: string | null;
+  row: number;
+  act: Act;
+}) {
+  const t = useMessages().organise;
+  const id = useId();
+  return (
+    <div className={styles.playerRow} role="group" aria-labelledby={`${id}-label`}>
+      <div className={styles.playerHead}>
+        <span id={`${id}-label`} className={styles.playerLabel}>
+          {label}
+        </span>
+        <span className={styles.aside}>{format(t.rowCount, { filled: spots.length, total })}</span>
+      </div>
+      <div className={styles.spots}>
+        {Array.from({ length: total }, (_, j) => {
+          const spot = spots[j];
+          if (spot?.kind === "you") {
+            return (
+              <span key={j} className={styles.spot} role="img" aria-label={t.you}>
+                <span className={`${styles.circle} ${styles.you}`}>
+                  {firstName ? Array.from(firstName)[0]?.toLocaleUpperCase("ro") : ""}
+                </span>
+              </span>
+            );
+          }
+          if (spot) {
+            const name = spot.kind === "name" ? spot.name : spot.firstName;
+            return (
+              <button
+                key={j}
+                type="button"
+                className={styles.spot}
+                aria-label={format(t.remove, { name })}
+                onClick={() => act({ type: "remove", row, index: j })}
+              >
+                <span className={`${styles.circle} ${styles.taken}`} aria-hidden="true">
+                  {Array.from(name)[0]?.toLocaleUpperCase("ro")}
+                </span>
+              </button>
+            );
+          }
+          const active = adding && j === spots.length;
+          return (
+            <button
+              key={j}
+              type="button"
+              className={styles.spot}
+              aria-label={t.addPlayer}
+              aria-expanded={j === spots.length ? adding : undefined}
+              onClick={() => act({ type: "startAdding", row })}
+            >
+              <span
+                className={`${styles.circle} ${active ? styles.addActive : styles.add}`}
+                aria-hidden="true"
+              >
+                +
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {adding && (
+        <form
+          className={styles.addForm}
+          onSubmit={(event) => {
+            event.preventDefault();
+            act({ type: "confirmAdding" });
+          }}
+        >
+          <input
+            className={styles.nameInput}
+            aria-label={t.playerName}
+            placeholder={t.namePlaceholder}
+            enterKeyHint="done"
+            autoComplete="off"
+            maxLength={60}
+            // The field opens because the organiser tapped + to type a name.
+            autoFocus
+            value={draft}
+            onChange={(event) => act({ type: "draft", value: event.target.value })}
+          />
+          <button type="submit" className={styles.addButton}>
+            {t.add}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** "Where": the city, which opens a list of cities to pick from. */
+function CityPicker({
+  labelledBy,
+  cities,
+  cityId,
+  sub,
+  onPick,
+}: {
+  labelledBy: string;
+  cities: OrganiseReference["cities"];
+  cityId: string;
+  sub: string;
+  onPick: (cityId: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const current = cities.find((c) => c.id === cityId) ?? cities[0];
+  return (
+    <div className={styles.card}>
+      <button
+        type="button"
+        className={styles.cityButton}
+        aria-expanded={expanded}
+        aria-controls={listId}
+        aria-describedby={labelledBy}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <span className={styles.pin} aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24">
+            <path
+              d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        </span>
+        <span className={styles.cityText}>
+          <span className={styles.cityName}>{current.label}</span>
+          <span className={styles.citySub}>{sub}</span>
+        </span>
+        <svg
+          className={styles.chevron}
+          data-open={expanded || undefined}
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path
+            d="m6 9 6 6 6-6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      {expanded && (
+        <div id={listId} role="radiogroup" aria-labelledby={labelledBy}>
+          {cities.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={c.id === current.id}
+              className={styles.cityOption}
+              onClick={() => {
+                onPick(c.id);
+                setExpanded(false);
+              }}
+            >
+              <span className={styles.cityOptionLabel}>{c.label}</span>
+              <span className={styles.radio} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Start": a tile per hour from 06:00 to 23:00. The chosen hour shows the chosen minutes. */
+function StartTimes({ labelledBy, time, act }: { labelledBy: string; time: string | null; act: Act }) {
+  const [hour, minutes = "00"] = time ? time.split(":") : [];
+  return (
+    <div className={styles.times} role="group" aria-labelledby={labelledBy}>
+      {HOURS.map((h) => {
+        const on = hour !== undefined && Number(hour) === h;
+        return (
+          <Chip
+            key={h}
+            className={styles.timeChip}
+            pressed={on}
+            onClick={() => act({ type: "hour", hour: h })}
+          >
+            {`${pad(h)}:${on ? minutes : "00"}`}
+          </Chip>
+        );
+      })}
+    </div>
+  );
+}

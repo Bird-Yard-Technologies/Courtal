@@ -1,0 +1,396 @@
+/*
+ * The Organise a game sheet, from the prototype's Organise markup (Main.dc.html). Tap targets are at least
+ * 44 px; where the prototype draws a smaller shape (the 40 px spots), the button around it is 44 px and the
+ * gaps are smaller, so the shapes sit where they do in the prototype.
+ */
+
+.label {
+  margin: 1.375rem 0 0.625rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.375rem 0 0.625rem;
+}
+
+/* After a chip row, whose own padding already adds space */
+.afterChips {
+  margin-top: 0.875rem;
+}
+
+.labelRow .label {
+  margin: 0;
+}
+
+.aside {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+
+.smallLabel {
+  margin: 0.875rem 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.hint,
+.repeatLine {
+  margin: 0.625rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-ink-2);
+}
+
+.repeatLine {
+  margin-top: 0.5rem;
+}
+
+.hintLabel {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* Chips that scroll sideways, edge to edge of the sheet */
+.chipScroller {
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 4px 20px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chipScroller::-webkit-scrollbar {
+  display: none;
+}
+
+.chipWrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+.positions {
+  margin-top: 12px;
+}
+
+/* White cards: Players, Where and Who can join. The prototype's radius is 20 to 22 px. */
+.card {
+  border-radius: 22px;
+  background: var(--color-white);
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.08),
+    0 2px 4px rgba(15, 46, 42, 0.06),
+    0 14px 34px rgba(15, 46, 42, 0.14);
+  overflow: hidden;
+}
+
+/* Players */
+.playerRow {
+  padding: 14px 16px;
+}
+
+.playerRow + .playerRow {
+  border-top: 1px solid var(--color-divider);
+}
+
+.playerHead {
+  display: flex;
+  line-height: 1.25;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.playerLabel {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  /* The 44 px buttons stick out 2 px around the 40 px circles */
+  margin: 8px 0 -2px -2px;
+}
+
+.spot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-abyss);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.spot {
+  cursor: pointer;
+}
+
+.circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.you {
+  background: var(--color-abyss);
+  color: var(--color-green);
+  box-shadow: 0 4px 12px rgba(15, 46, 42, 0.22);
+}
+
+.taken {
+  background: var(--color-fresh);
+  color: var(--color-abyss);
+}
+
+.add,
+.addActive {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--color-ink-2);
+  border: 1.5px dashed rgba(15, 46, 42, 0.3);
+}
+
+.addActive {
+  border: 1.5px solid var(--color-abyss);
+}
+
+.spot:focus-visible {
+  outline: none;
+}
+
+.spot:focus-visible .circle {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.addForm {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-track);
+  font: inherit;
+  font-size: 1rem;
+  color: var(--color-abyss);
+}
+
+.nameInput::placeholder {
+  color: var(--color-placeholder);
+}
+
+.nameInput:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 1px;
+}
+
+.addButton {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-abyss);
+  color: var(--color-white);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addButton:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+/* Where */
+.cityButton,
+.cityOption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: var(--color-white);
+  font: inherit;
+  color: var(--color-abyss);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cityButton {
+  min-height: 60px;
+  padding: 8px 16px;
+}
+
+.pin {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--color-fresh);
+}
+
+.cityText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cityName {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.citySub {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-chevron);
+  transition: transform 0.2s;
+}
+
+.chevron[data-open] {
+  transform: rotate(180deg);
+}
+
+.cityOption {
+  min-height: 50px;
+  padding: 4px 16px 4px 64px;
+  border-top: 1px solid var(--color-divider);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.cityOptionLabel {
+  flex: 1;
+}
+
+.radio {
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-unchecked);
+  border-radius: 50%;
+  background: var(--color-white);
+}
+
+.cityOption[aria-checked="true"] .radio {
+  border: 7px solid var(--color-green);
+}
+
+.cityButton:focus-visible,
+.cityOption:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+/* Court */
+.venueField {
+  margin-top: 1.125rem;
+}
+
+.days {
+  display: flex;
+  justify-content: space-between;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.timeChip {
+  width: 100%;
+}
+
+.minutes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.minutesControl {
+  width: 140px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.wideTile {
+  grid-column: 1 / -1;
+}
+
+/* Who can join: the switches and checkboxes sit inside one card, with a hairline between them */
+.card .cardSwitch {
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.card .divided,
+.card .cardRow {
+  border-top: 1px solid var(--color-divider);
+}
+
+.openLabel {
+  margin: 0;
+  padding: 14px 16px 6px;
+  border-top: 1px solid var(--color-divider);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
