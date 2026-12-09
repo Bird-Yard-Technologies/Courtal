@@ -107,6 +107,8 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `player-not-found` | 404 | A player profile for someone who does not exist |
 | `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
 | `chat-closed` | 409 | Sending a message to a read-only chat |
+| `match-request-not-found` | 404 | A match request that does not exist or is someone else's |
+| `match-request-cancelled` | 409 | Editing a cancelled match request |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
