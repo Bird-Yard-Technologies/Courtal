@@ -18,6 +18,9 @@ public final class GameEvents {
 
     public record GameCancelled(UUID gameId, UUID cancelledBy) {}
 
+    /** The game's end time passed and it was not cancelled; marked by {@link GameFinisher}. */
+    public record GameFinished(UUID gameId) {}
+
     /** Someone asked for a spot and waits for the organiser: from the public list, or a link that needs approval. */
     public record JoinRequested(UUID gameId, UUID membershipId, UUID userId, MembershipSource source) {}
 

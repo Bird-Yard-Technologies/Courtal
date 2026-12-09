@@ -97,6 +97,10 @@ public class GameService {
     @Transactional
     public Game update(UUID organiserId, UUID gameId, GameInputDto input) {
         Game game = owned(organiserId, gameId);
+        if (game.getStatus() == GameStatus.finished) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT, "game-past", "Game over", "This game already happened and cannot be edited.");
+        }
         if (game.getStatus() != GameStatus.scheduled) {
             throw new ApiException(
                     HttpStatus.CONFLICT, "game-cancelled", "Game cancelled", "A cancelled game cannot be edited.");

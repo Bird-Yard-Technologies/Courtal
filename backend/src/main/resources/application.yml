@@ -45,6 +45,9 @@ courtal:
     close-every: 1m
     # Browsers may open the live connection (/ws) only from these origins. The apps send no Origin header.
     allowed-origins: ${COURTAL_WEB_URL:http://localhost:3000}
+  games:
+    # How often games whose end time passed are marked finished (COURTAL-88).
+    finish-every: 1m
   reference-data:
     # kit/data/seed.json, copied into the jar by the build.
     seed: classpath:seed/seed.json
