@@ -1400,12 +1400,12 @@ components:
         readOnly:
           type: boolean
           description: |
-            True once the chat has closed: messages can be read but not sent. When a chat closes is decision D6
-            (COURTAL-20); clients only read this flag, `closesAt` and the live `closed` event.
+            True once the chat has closed: messages can be read but not sent. Decision D6 (COURTAL-20): a chat
+            closes when its game ends or is cancelled, and is deleted one year after the game ends.
         closesAt:
           type: [string, "null"]
           format: date-time
-          description: When the chat becomes read-only, when known.
+          description: When the chat becomes (or became) read-only, the game's end; `null` while the time is not set.
         unread:
           type: boolean
 

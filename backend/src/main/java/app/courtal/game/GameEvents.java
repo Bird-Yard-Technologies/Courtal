@@ -11,6 +11,9 @@ public final class GameEvents {
 
     private GameEvents() {}
 
+    /** A new game, with its organiser and any friends added by name already in it. */
+    public record GameCreated(UUID gameId, UUID organiserId) {}
+
     public record GameEdited(UUID gameId, UUID changedBy, Map<String, Map<String, Object>> changes) {}
 
     public record GameCancelled(UUID gameId, UUID cancelledBy) {}
