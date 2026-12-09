@@ -174,7 +174,7 @@ class RosterApiTest extends GameTestSupport {
                 .singleElement()
                 .satisfies(e -> assertThat(e.userId()).isEqualTo(ioana.id()));
 
-        assertProblem(leave(ioana, game), 409, "not-in-game");
+        assertProblem(leave(ioana, game), 409, "nothing-to-cancel");
         assertProblem(leave(andrei, game), 409, "organiser-cannot-leave");
     }
 

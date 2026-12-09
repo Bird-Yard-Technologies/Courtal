@@ -860,7 +860,7 @@ paths:
           $ref: "#/components/responses/GameNotFound"
         "409":
           description: |
-            `not-in-game` (nothing to cancel), `organiser-cannot-leave`, `game-cancelled` or `game-past`.
+            `nothing-to-cancel`, `organiser-cannot-leave`, `game-cancelled` or `game-past`.
           content:
             application/problem+json:
               schema:

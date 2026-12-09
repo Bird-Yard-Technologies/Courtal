@@ -107,7 +107,8 @@ public class RosterService {
             throw conflict("organiser-cannot-leave", "Organiser cannot leave", "Cancel the game instead.");
         }
         Membership m = active(game, userId)
-                .orElseThrow(() -> conflict("not-in-game", "Not in this game", "You have no spot or request here."));
+                .orElseThrow(
+                        () -> conflict("nothing-to-cancel", "Not in this game", "You have no spot or request here."));
         checkOn(game);
         boolean wasRequest = m.getStatus() == MembershipStatus.requested;
         m.setStatus(MembershipStatus.left);

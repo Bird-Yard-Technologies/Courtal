@@ -96,11 +96,15 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
 | `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
-| `game-cancelled`, `game-past` | 409 | Joining a cancelled game, or one that already happened |
+| `game-cancelled`, `game-past` | 409 | Joining, leaving or changing the roster of a cancelled game, or one that already happened |
 | `already-joined` | 409 | Joining a game the person is already in or has asked for |
-| `time-not-set` | 409 | The calendar file of a "Find one later" game whose time is not set yet |
-| `organiser-cannot-leave` | 409 | The organiser tried to leave their own game; they cancel it instead |
+| `time-not-set` | 409 | The calendar file of a "Find one later" game whose time is not set yet, or asking to join one from the public list |
+| `request-declined` | 409 | Asking again after the organiser declined or removed you |
+| `organiser-cannot-leave` | 409 | The organiser tried to leave their own game, or to remove themselves; they cancel it instead |
 | `nothing-to-cancel` | 409 | Leaving a game the user is not in |
+| `member-not-found` | 404 | Accept, decline or remove on a membership that is not in this game |
+| `not-a-request`, `not-a-player` | 409 | Accept or decline on something that is not a waiting request; remove on someone not in the game |
+| `player-not-found` | 404 | A player profile for someone who does not exist |
 | `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
 | `chat-closed` | 409 | Sending a message to a read-only chat |
 | `too-many-requests` | 429 | Rate limit reached |
