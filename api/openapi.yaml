@@ -1699,7 +1699,6 @@ components:
             repeats.
           minItems: 1
           maxItems: 15
-          uniqueItems: true
           items:
             type: integer
             minimum: 8
@@ -1737,7 +1736,6 @@ components:
             Real dates in Europe/Bucharest, from today to 6 days ahead ("Every day" sends all seven). No repeats.
           minItems: 1
           maxItems: 7
-          uniqueItems: true
           items:
             type: string
             format: date
@@ -1746,11 +1744,12 @@ components:
           description: The "Per day" switch.
         timeWindowIds:
           type: array
-          uniqueItems: true
+          description: No repeats.
           items:
             $ref: "#/components/schemas/TimeWindowId"
         hoursByDay:
           type: array
+          description: One entry per day, in any order.
           items:
             $ref: "#/components/schemas/DayHours"
 
