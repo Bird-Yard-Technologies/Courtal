@@ -101,6 +101,8 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `time-not-set` | 409 | The calendar file of a "Find one later" game whose time is not set yet |
 | `organiser-cannot-leave` | 409 | The organiser tried to leave their own game; they cancel it instead |
 | `nothing-to-cancel` | 409 | Leaving a game the user is not in |
+| `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
+| `chat-closed` | 409 | Sending a message to a read-only chat |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
@@ -125,6 +127,10 @@ Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`.
 - `body` (the apps) returns `accessToken` and `refreshToken` in the response.
 
 **CSRF.** The website calls `GET /api/v1/auth/csrf` once to get the `XSRF-TOKEN` cookie, and sends its value as `X-XSRF-TOKEN` on every request that changes data.
+
+## Live updates
+
+The group chat pushes new messages over a STOMP WebSocket connection at `/ws`. How to connect, sign in and subscribe, and the format of what arrives, are in [`CHAT.md`](CHAT.md).
 
 ## Examples
 

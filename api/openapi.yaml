@@ -38,6 +38,10 @@ tags:
     description: Open games, the game sheet, join requests, the organiser's actions, my games and player profiles.
   - name: notifications
     description: The in-app list of things that happened to me, and marking them read.
+  - name: chats
+    description: |
+      The group chat of each game: the Chats inbox, history, sending and read state. New messages arrive over a
+      live STOMP connection, described in `CHAT.md` next to this file; its event format is the `ChatEvent` schema.
 
 paths:
   /api/v1/version:
@@ -1046,6 +1050,178 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/chats:
+    get:
+      tags: [chats]
+      operationId: listChats
+      summary: My chats, the Chats inbox
+      description: |
+        The chats of the games I organise or play in (accepted). Latest activity first: the last message, or when the
+        chat was created. `unreadCount` counts every chat with unread messages, for the badge on the chat icon.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of chats.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatsPage"
+              examples:
+                inbox:
+                  $ref: "#/components/examples/ChatsPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/chats/{chatId}:
+    parameters:
+      - $ref: "#/components/parameters/ChatId"
+    get:
+      tags: [chats]
+      operationId: getChat
+      summary: A chat's header
+      description: |
+        The title, "{n} players", and whether the chat is still open. Members only; to others it does not exist.
+      responses:
+        "200":
+          description: The chat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Chat"
+              examples:
+                football:
+                  $ref: "#/components/examples/Chat"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ChatNotFound"
+
+  /api/v1/games/{gameId}/chat:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [chats]
+      operationId: getGameChat
+      summary: A game's chat
+      description: |
+        For the ways in from a game: the share screen, the organiser sheet and the game sheet once you are in. The
+        organiser and accepted players only; to others it does not exist.
+      responses:
+        "200":
+          description: The chat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Chat"
+              examples:
+                football:
+                  $ref: "#/components/examples/Chat"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ChatNotFound"
+
+  /api/v1/chats/{chatId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ChatId"
+    get:
+      tags: [chats]
+      operationId: listChatMessages
+      summary: A chat's messages
+      description: Newest first, with paging; the chat screen shows them oldest at the top. Members only.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of messages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessagesPage"
+              examples:
+                football:
+                  $ref: "#/components/examples/ChatMessagesPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ChatNotFound"
+    post:
+      tags: [chats]
+      operationId: sendChatMessage
+      summary: Send a message
+      description: |
+        Messages are sent here, not over the live connection. The message is also pushed to every member subscribed
+        to the chat's topic, the sender included, as a `message` event; clients drop the copy whose `id` they already
+        have. A read-only chat answers 409 `chat-closed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendChatMessageRequest"
+            example:
+              text: Eu aduc mingea.
+      responses:
+        "201":
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+              example:
+                id: 6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
+                chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+                kind: text
+                systemKey: null
+                sender:
+                  userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+                  firstName: Vlad
+                  initial: V
+                text: Eu aduc mingea.
+                sentAt: "2026-12-10T15:02:00Z"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ChatNotFound"
+        "409":
+          description: The chat is read-only.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/chat-closed
+                title: Chat closed
+                status: 409
+                detail: This chat has closed. You can still read it.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/chats/{chatId}/read:
+    parameters:
+      - $ref: "#/components/parameters/ChatId"
+    post:
+      tags: [chats]
+      operationId: markChatRead
+      summary: Mark a chat read
+      description: Everything in the chat up to now. Opening a chat marks it read. Also works on a read-only chat.
+      responses:
+        "204":
+          description: Done.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ChatNotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1061,6 +1237,13 @@ components:
       description: The mobile apps. The same tokens as the cookie, returned in the sign-in response body.
 
   parameters:
+    ChatId:
+      name: chatId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     GameId:
       name: gameId
       in: path
@@ -1113,6 +1296,182 @@ components:
         default: 20
 
   schemas:
+    ChatPerson:
+      type: object
+      description: Who wrote a message. First name only.
+      required: [userId, firstName, initial]
+      properties:
+        userId:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` once the person deleted their account."
+        firstName:
+          type: string
+        initial:
+          type: string
+
+    ChatSystemKey:
+      type: string
+      description: |
+        What a system message says. Clients write the text in the viewer's language, with the prototype's wording:
+        - `chat_opened`: to the organiser, "Group chat for your game. It closes when the game ends."; to everyone else,
+          "You joined the group chat. It closes when the game ends."
+      enum: [chat_opened]
+
+    ChatMessage:
+      type: object
+      required: [id, chatId, kind, systemKey, sender, text, sentAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        chatId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [text, system]
+        systemKey:
+          description: For `system` messages; `null` for `text`.
+          oneOf:
+            - $ref: "#/components/schemas/ChatSystemKey"
+            - type: "null"
+        sender:
+          description: "`null` for system messages. Your own messages carry your `userId`: show them on the right."
+          oneOf:
+            - $ref: "#/components/schemas/ChatPerson"
+            - type: "null"
+        text:
+          type: [string, "null"]
+          description: What the person wrote; `null` for system messages.
+        sentAt:
+          type: string
+          format: date-time
+
+    ChatMessagesPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+        nextCursor:
+          type: [string, "null"]
+
+    SendChatMessageRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Leading and trailing spaces are trimmed; a message of only spaces is a 400.
+
+    Chat:
+      type: object
+      description: The chat screen's header.
+      required: [id, gameId, title, sportId, startsAt, playerCount, organiser, readOnly, closesAt, unread]
+      properties:
+        id:
+          type: string
+          format: uuid
+        gameId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: The game's title in the user's language.
+        sportId:
+          type: string
+          description: For the sport image.
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+          description: "`null` for a Find one later game whose time is not set."
+        playerCount:
+          type: integer
+          description: The organiser and accepted players, for "{n} players, until the game ends".
+        organiser:
+          type: boolean
+          description: True when the viewer organises the game.
+        readOnly:
+          type: boolean
+          description: |
+            True once the chat has closed: messages can be read but not sent. When a chat closes is decision D6
+            (COURTAL-20); clients only read this flag, `closesAt` and the live `closed` event.
+        closesAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the chat becomes read-only, when known.
+        unread:
+          type: boolean
+
+    ChatSummary:
+      type: object
+      description: A row of the Chats inbox.
+      required: [id, gameId, title, sportId, startsAt, lastMessage, unread, readOnly]
+      properties:
+        id:
+          type: string
+          format: uuid
+        gameId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        sportId:
+          type: string
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+          description: For the day shown on the row.
+        lastMessage:
+          oneOf:
+            - $ref: "#/components/schemas/ChatMessage"
+            - type: "null"
+        unread:
+          type: boolean
+          description: The green dot.
+        readOnly:
+          type: boolean
+
+    ChatsPage:
+      type: object
+      required: [items, nextCursor, unreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatSummary"
+        nextCursor:
+          type: [string, "null"]
+        unreadCount:
+          type: integer
+          description: Chats with unread messages.
+
+    ChatEvent:
+      type: object
+      description: |
+        The body of every frame pushed on a chat's topic over the live connection (see `CHAT.md`). No REST endpoint
+        returns it; it is here so clients can generate its type.
+        - `message`: a new message, in `message`.
+        - `closed`: the chat became read-only; `message` is `null`.
+      required: [type, chatId, message]
+      properties:
+        type:
+          type: string
+          enum: [message, closed]
+        chatId:
+          type: string
+          format: uuid
+        message:
+          oneOf:
+            - $ref: "#/components/schemas/ChatMessage"
+            - type: "null"
+
     NotificationType:
       type: string
       description: |
@@ -2077,6 +2436,17 @@ components:
           description: A short sentence saying what is wrong, ready to show next to the field.
 
   responses:
+    ChatNotFound:
+      description: No such chat, or the user is not one of its members.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/chat-not-found
+            title: Chat not found
+            status: 404
+            detail: This chat does not exist or you are not in its game.
     GameNotFound:
       description: No such game, or the user is not its organiser.
       content:
@@ -2260,6 +2630,83 @@ components:
             detail: Try again in a moment.
 
   examples:
+    Chat:
+      summary: Vlad's Football 6v6, as Vlad sees it
+      value:
+        id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+        gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+        title: Football 6v6
+        sportId: football
+        startsAt: "2026-12-10T18:30:00Z"
+        playerCount: 9
+        organiser: true
+        readOnly: false
+        closesAt: "2026-12-10T20:00:00Z"
+        unread: false
+    ChatMessagesPage:
+      summary: The start of the Football 6v6 chat
+      value:
+        items:
+          - id: 7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e
+            chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            kind: text
+            systemKey: null
+            sender:
+              userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+              firstName: Mara
+              initial: M
+            text: Ajung la 18:20.
+            sentAt: "2026-12-10T15:05:00Z"
+          - id: 6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
+            chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            kind: text
+            systemKey: null
+            sender:
+              userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+              firstName: Vlad
+              initial: V
+            text: Eu aduc mingea.
+            sentAt: "2026-12-10T15:02:00Z"
+          - id: 5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c
+            chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            kind: system
+            systemKey: chat_opened
+            sender: null
+            text: null
+            sentAt: "2026-12-08T09:00:00Z"
+        nextCursor: null
+    ChatsPage:
+      summary: Two chats, one unread
+      value:
+        items:
+          - id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+            title: Football 6v6
+            sportId: football
+            startsAt: "2026-12-10T18:30:00Z"
+            lastMessage:
+              id: 7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e
+              chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+              kind: text
+              systemKey: null
+              sender:
+                userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+                firstName: Mara
+                initial: M
+              text: Ajung la 18:20.
+              sentAt: "2026-12-10T15:05:00Z"
+            unread: true
+            readOnly: false
+          - id: 3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f
+            gameId: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
+            title: Tennis doubles
+            sportId: tennis
+            startsAt: "2026-12-09T17:00:00Z"
+            lastMessage: null
+            unread: false
+            readOnly: false
+        nextCursor: null
+        unreadCount: 1
     NotificationsPage:
       summary: Vlad's notifications
       value:
