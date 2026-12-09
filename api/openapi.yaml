@@ -1502,6 +1502,33 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/me/badges:
+    get:
+      tags: [stats]
+      operationId: listMyBadges
+      summary: My badges
+      description: |
+        Every badge from the seed in its order, earned or in progress ("4 of 5"). Progress is updated when games
+        finish, not when this is read.
+        - `first_game`, `first_organised`: a finished game played, or organised.
+        - `full_squad`: a finished game I organised had every spot taken.
+        - `three_sports`: finished games in three different sports.
+        - `new_people_5`: five finished games where I met at least one person for the first time.
+        - `weeks_in_row_4`: at least one finished game in each of four consecutive weeks, Monday to Sunday in
+          Europe/Bucharest. Progress is the longest run so far.
+      responses:
+        "200":
+          description: My badges.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BadgesList"
+              examples:
+                andrei:
+                  $ref: "#/components/examples/BadgesList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/me/history:
     get:
       tags: [stats]
@@ -2173,6 +2200,37 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SportStats"
+
+    Badge:
+      type: object
+      required: [id, title, iconPath, target, progress, earnedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: In the user's language.
+        iconPath:
+          type: string
+          description: An SVG path in a 24 x 24 box, from the seed.
+        target:
+          type: integer
+        progress:
+          type: integer
+          description: From 0 to `target`; "4 of 5".
+        earnedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When it was earned; `null` while in progress.
+
+    BadgesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Badge"
 
     HistoryGame:
       type: object
@@ -3828,6 +3886,28 @@ components:
           - sportId: football
             levelId: beg
             gamesPlayed: 6
+    BadgesList:
+      summary: Two badges earned, one in progress
+      value:
+        items:
+          - id: first_game
+            title: First game
+            iconPath: M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20
+            target: 1
+            progress: 1
+            earnedAt: "2026-11-14T19:30:00Z"
+          - id: three_sports
+            title: Three sports
+            iconPath: M4 12h16M12 4v16
+            target: 3
+            progress: 3
+            earnedAt: "2026-11-26T20:00:00Z"
+          - id: new_people_5
+            title: 5 games with new people
+            iconPath: M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0
+            target: 5
+            progress: 4
+            earnedAt: null
     HistoryPage:
       summary: Two past games, from the kit's sample history
       value:

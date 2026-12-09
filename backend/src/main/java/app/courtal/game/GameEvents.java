@@ -21,6 +21,9 @@ public final class GameEvents {
     /** The game's end time passed and it was not cancelled; marked by {@link GameFinisher}. */
     public record GameFinished(UUID gameId) {}
 
+    /** A person earned a badge (COURTAL-89), for the Home feed and a notification. */
+    public record BadgeEarned(UUID userId, String badgeId, java.time.Instant earnedAt) {}
+
     /** Someone asked for a spot and waits for the organiser: from the public list, or a link that needs approval. */
     public record JoinRequested(UUID gameId, UUID membershipId, UUID userId, MembershipSource source) {}
 
