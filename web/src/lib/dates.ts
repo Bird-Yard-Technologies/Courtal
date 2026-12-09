@@ -82,3 +82,15 @@ export function longDate(date: string, language: Language): string {
   const text = `${weekday} ${day.getUTCDate()} ${month}`;
   return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
 }
+
+/** A date as screen readers hear it: "Thursday 10 December", "joi, 10 decembrie". */
+export function spokenDate(date: string, language: Language): string {
+  return formatDate(noonOf(date), language, { weekday: "long", day: "numeric", month: "long" });
+}
+
+/** The hour in Bucharest, 0 to 23. */
+export function bucharestHour(now: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" }).format(now),
+  );
+}

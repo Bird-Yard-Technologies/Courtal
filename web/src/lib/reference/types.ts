@@ -50,3 +50,15 @@ export type ShareReference = {
   /** The share apps' SVG icon paths from SHARE_APPS, by lower-case label: "whatsapp", "mail". */
   appIcons: Record<string, string>;
 };
+
+/** The reference data Home needs, with labels in one language. */
+export type HomeReference = {
+  /** The main sport menu, in the seed's order, each with its emoji. "All" is added by Home. */
+  sports: { id: string; label: string; emoji: string }[];
+  /** City names by id, for the city pill: "Cluj-Napoca". */
+  cities: Record<string, string>;
+  /** "Intermediate", "Mediu". */
+  levels: Record<LevelId, string>;
+  /** Short weekdays, Monday first, for the game cards' date tiles: "Wed", "Mie". */
+  weekdays: string[];
+};

@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Language } from "@/lib/language";
 
-import type { LevelId, OrganiseReference, ShareReference, TimeWindowId } from "./types";
+import type { HomeReference, LevelId, OrganiseReference, ShareReference, TimeWindowId } from "./types";
 
 /** The parts of kit/data/seed.json the website reads. kit/data/README.md explains every key. */
 export type Seed = {
@@ -25,6 +25,7 @@ export type Seed = {
   TIME_WINDOWS: Array<{ id: TimeWindowId; en: string; rl: string; ro: string; h: string; h_ro: string }>;
   WEEKDAYS: Array<{ id: string; en: string; short: string; short_ro: string; ro: string }>;
   SHARE_APPS: Array<{ label: string; icon: string }>;
+  SPORT_EMOJI: Record<string, string>;
 };
 
 /** The city every venue in the seed is in: the venues come from interviews in Cluj-Napoca. */
@@ -104,5 +105,23 @@ export function shareReference(language: Language, seed: Seed = readSeed()): Sha
     ) as Record<TimeWindowId, string>,
     weekdays: seed.WEEKDAYS.map((day) => (ro ? day.short_ro : day.short)),
     appIcons: Object.fromEntries(seed.SHARE_APPS.map((app) => [app.label.toLowerCase(), app.icon])),
+  };
+}
+
+/** Home's reference data: the main sport menu, the city pill and the game cards, in the page's language. */
+export function homeReference(language: Language, seed: Seed = readSeed()): HomeReference {
+  const ro = language === "ro";
+  return {
+    sports: seed.SPORTS.map((sport) => ({
+      id: sport.id,
+      label: ro ? sport.ro : sport.en,
+      emoji: seed.SPORT_EMOJI[sport.id] ?? "",
+    })),
+    cities: Object.fromEntries(seed.CITIES.map((city) => [city.id, ro ? city.ro : city.en])),
+    levels: Object.fromEntries(seed.LEVELS.map((level) => [level.id, ro ? level.rl : level.en])) as Record<
+      LevelId,
+      string
+    >,
+    weekdays: seed.WEEKDAYS.map((day) => (ro ? day.short_ro : day.short)),
   };
 }
