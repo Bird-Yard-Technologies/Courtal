@@ -964,6 +964,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My badges
+         * @description Every badge from the seed in its order, earned or in progress ("4 of 5"). Progress is updated when games
+         *     finish, not when this is read.
+         *     - `first_game`, `first_organised`: a finished game played, or organised.
+         *     - `full_squad`: a finished game I organised had every spot taken.
+         *     - `three_sports`: finished games in three different sports.
+         *     - `new_people_5`: five finished games where I met at least one person for the first time.
+         *     - `weeks_in_row_4`: at least one finished game in each of four consecutive weeks, Monday to Sunday in
+         *       Europe/Bucharest. Progress is the longest run so far.
+         */
+        get: operations["listMyBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/history": {
         parameters: {
             query?: never;
@@ -977,6 +1004,54 @@ export interface paths {
          *     an account I played with for the first time in that game; meeting them again later does not count again.
          */
         get: operations["listMyHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bug-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The team's list of reports
+         * @description Newest first. Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403.
+         */
+        get: operations["listBugReports"];
+        put?: never;
+        /**
+         * Send a bug report
+         * @description The bug report sheet. A form with an optional screenshot: PNG, JPEG or WebP, at most 5 MB, checked by its
+         *     content and not only its name. Reports marked "Blocks me" are also emailed to the team. At most 10 reports per
+         *     person per hour.
+         */
+        post: operations["sendBugReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bug-reports/{reportId}/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A report's screenshot
+         * @description Only for the team. A report without a screenshot, or an unknown report, is 404.
+         */
+        get: operations["getBugReportScreenshot"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1251,6 +1326,24 @@ export interface components {
             newPlayers: number;
             sports: components["schemas"]["SportStats"][];
         };
+        Badge: {
+            id: string;
+            /** @description In the user's language. */
+            title: string;
+            /** @description An SVG path in a 24 x 24 box, from the seed. */
+            iconPath: string;
+            target: number;
+            /** @description From 0 to `target`; "4 of 5". */
+            progress: number;
+            /**
+             * Format: date-time
+             * @description When it was earned; `null` while in progress.
+             */
+            earnedAt: string | null;
+        };
+        BadgesList: {
+            items: components["schemas"]["Badge"][];
+        };
         /**
          * @description A row of History, for example "4 players, 2 new to you", or for a game I organised "Organised by you, 3 new
          *     to you" with "Full, 12 of 12 players" when every spot was taken.
@@ -1273,6 +1366,66 @@ export interface components {
         };
         HistoryPage: {
             items: components["schemas"]["HistoryGame"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description "Where" on the bug report sheet: Home, Find a match, Organise, Games, Chat, Courts, Profile or Something else.
+         * @enum {string}
+         */
+        BugArea: "home" | "find" | "organise" | "games" | "chat" | "courts" | "profile" | "other";
+        /**
+         * @description "How much does it get in the way?": Small thing, Annoying or Blocks me.
+         * @enum {string}
+         */
+        BugSeverity: "small" | "annoying" | "blocks";
+        BugReportForm: {
+            area: components["schemas"]["BugArea"];
+            /** @description "What happened?" Trimmed; only spaces is a 400. */
+            text: string;
+            severity: components["schemas"]["BugSeverity"];
+            /** @description The screen or sheet that was open, for example `#find` or `game-sheet`. */
+            screen?: string;
+            /** @description The phone or computer model, when known. */
+            device?: string;
+            /** @description The operating system and version, for example "iOS 18.2". */
+            os?: string;
+            /** @description The browser and version, for example "Safari 18.2"; empty in the apps. */
+            browser?: string;
+            /** @description The website's build or the app's version. */
+            appVersion?: string;
+            /**
+             * Format: binary
+             * @description PNG, JPEG or WebP, at most 5 MB. Leave it out when "Add a screenshot" is off.
+             */
+            screenshot?: string;
+        };
+        BugReportReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A report as the team sees it. The reporter appears by first name only. */
+        BugReport: {
+            /** Format: uuid */
+            id: string;
+            area: components["schemas"]["BugArea"];
+            text: string;
+            severity: components["schemas"]["BugSeverity"];
+            screen: string | null;
+            device: string | null;
+            os: string | null;
+            browser: string | null;
+            appVersion: string | null;
+            /** @description When true, `GET /api/v1/bug-reports/{reportId}/screenshot` returns it. */
+            hasScreenshot: boolean;
+            /** @description `null` once the person deleted their account. */
+            reporter: components["schemas"]["ChatPerson"] | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BugReportsPage: {
+            items: components["schemas"]["BugReport"][];
             nextCursor: string | null;
         };
         /**
@@ -3654,6 +3807,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listMyBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My badges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     listMyHistory: {
         parameters: {
             query?: {
@@ -3679,6 +3853,96 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listBugReports: {
+        parameters: {
+            query?: {
+                /** @description Only reports of this severity. */
+                severity?: components["schemas"]["BugSeverity"];
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of reports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReportsPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    sendBugReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["BugReportForm"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0a2c4e6a-8c0e-4a2c-8e4a-6c8e0a2c4e6a",
+                     *       "createdAt": "2026-12-10T09:15:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BugReportReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBugReportScreenshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as it was sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }
