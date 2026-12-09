@@ -1,6 +1,7 @@
 package app.courtal.game;
 
 import app.courtal.api.StatsApi;
+import app.courtal.api.model.BadgesListDto;
 import app.courtal.api.model.HistoryPageDto;
 import app.courtal.api.model.MyStatsDto;
 import app.courtal.auth.CurrentUser;
@@ -12,9 +13,16 @@ import org.springframework.web.bind.annotation.RestController;
 class StatsController implements StatsApi {
 
     private final PlayerHistory history;
+    private final Badges badges;
 
-    StatsController(PlayerHistory history) {
+    StatsController(PlayerHistory history, Badges badges) {
         this.history = history;
+        this.badges = badges;
+    }
+
+    @Override
+    public ResponseEntity<BadgesListDto> listMyBadges() {
+        return ResponseEntity.ok(badges.list(CurrentUser.id()));
     }
 
     @Override

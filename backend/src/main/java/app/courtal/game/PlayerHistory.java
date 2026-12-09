@@ -34,7 +34,7 @@ public class PlayerHistory {
      * People with an account I met for the first time in game {@code g}: in it with me, and in no finished game with
      * me before it (by start time, then id).
      */
-    private static final String NEW_TO_ME = """
+    static final String NEW_TO_ME = """
             (SELECT count(DISTINCT p.user_id) FROM memberships p
              WHERE p.game_id = g.id AND p.status = 'accepted' AND p.user_id IS NOT NULL AND p.user_id <> :me
                AND NOT EXISTS (
