@@ -1,0 +1,258 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, Route } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import { expectLayoutOk } from "./layout";
+
+/*
+ * Home (COURTAL-70). Prism always answers with its examples, so the tests answer /me and the open games
+ * themselves: /me keeps the main sport a PATCH saved, as the backend does, and the open games follow the
+ * sport asked for. Until sign-in exists on the website (COURTAL-54 and 55), the tests set the session cookie.
+ */
+
+const ME = {
+  id: "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63",
+  email: "iarina@example.com",
+  firstName: "Iarina",
+  lastName: null,
+  cityId: "cluj",
+  mainSport: "all",
+  language: "en",
+  avatarUrl: null,
+  sports: [],
+  signInMethods: ["email"],
+  createdAt: "2026-11-01T10:00:00Z",
+};
+
+const game = (id: string, title: string, sportId: string, startsAt: string) => ({
+  id,
+  title,
+  sportId,
+  formatId: sportId === "tennis" ? "doubles" : "6v6",
+  venue:
+    sportId === "tennis"
+      ? { id: "clujana", name: "Terenuri tenis Clujana" }
+      : { id: "faget", name: "Făget Sport Arena" },
+  startsAt,
+  lengthMinutes: 90,
+  levelId: "int",
+  filled: 3,
+  total: sportId === "tennis" ? 4 : 12,
+  publicPositions: [{ positionId: null, open: 1 }],
+  organiserFirstName: "Mara",
+  myStatus: null,
+});
+
+const GAMES = [
+  game("1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d", "Tennis doubles", "tennis", "2026-12-09T17:00:00Z"),
+  game("9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c", "Football 6v6", "football", "2026-12-10T18:00:00Z"),
+  game("2b4d6f8a-0c1e-4a3b-9d5f-7e9a1c3b5d7f", "Tennis singles", "tennis", "2026-12-11T08:00:00Z"),
+];
+
+type Server = { mainSport: string; sportsAsked: string[]; failSave: boolean; games: typeof GAMES };
+
+/** Signs in, fixes the time at 15:00 in Cluj, and answers /me and the open games. */
+async function setUp(page: Page, baseURL: string | undefined, changes: Partial<Server> = {}) {
+  const server: Server = { mainSport: "all", sportsAsked: [], failSave: false, games: GAMES, ...changes };
+  await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
+  await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
+  await page.route("**/api/v1/me", async (route: Route) => {
+    const request = route.request();
+    if (request.method() === "PATCH") {
+      if (server.failSave) return route.fulfill({ status: 500, json: { status: 500, title: "Error" } });
+      server.mainSport = (request.postDataJSON() as { mainSport: string }).mainSport;
+    }
+    if (request.method() === "GET" || request.method() === "PATCH") {
+      return route.fulfill({ json: { ...ME, mainSport: server.mainSport } });
+    }
+    return route.fallback();
+  });
+  await page.route("**/api/v1/open-games?*", async (route: Route) => {
+    const sportId = new URL(route.request().url()).searchParams.get("sportId") ?? "all";
+    server.sportsAsked.push(sportId);
+    const items = server.games.filter((g) => sportId === "all" || g.sportId === sportId);
+    await route.fulfill({ json: { items, nextCursor: null } });
+  });
+  return server;
+}
+
+const sportButton = (page: Page) => page.getByRole("button", { name: /^Your main sport:/ });
+const menu = (page: Page) => page.getByRole("menu", { name: "Your main sport" });
+const carousel = (page: Page) => page.getByRole("region", { name: "Open games near you" }).getByRole("list");
+const cardTitles = (page: Page) => carousel(page).getByRole("listitem");
+
+/** Opens Home and waits for the user and the open games. */
+async function openHome(page: Page) {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /^(Your main sport|Sportul tău principal):/ })).toBeVisible();
+}
+
+test.describe("Home", () => {
+  test("shows the greeting, the main sport, the actions and the open games, as in the screenshot", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    await openHome(page);
+
+    await expect(page.getByText("Cluj-Napoca", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Chats", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Profile", exact: true })).toHaveText("I");
+    await expect(page.getByText("Good afternoon, Iarina")).toBeVisible();
+    await expect(sportButton(page)).toHaveText(/All sports/);
+    await expect(page.getByRole("heading", { level: 1, name: "Find your game." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Find a match" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Organise a game" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Open games near you" })).toBeVisible();
+    await expect(cardTitles(page)).toHaveCount(3);
+    await expect(
+      carousel(page).getByRole("button", {
+        name: /^Tennis doubles at Terenuri tenis Clujana, Wednesday 9 December, 19:00/,
+      }),
+    ).toBeVisible();
+    await expectLayoutOk(page);
+
+    // The tab bar is left out: its glass takes the colour of whatever scrolls under it (with large text,
+    // the green Find a match button), which axe cannot judge. shell.spec.ts checks it on its own.
+    const results = await new AxeBuilder({ page }).exclude('nav[aria-label="Main"]').analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("changing the main sport filters the open games and stays after a reload", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    await openHome(page);
+    await expect(cardTitles(page)).toHaveCount(3);
+
+    await sportButton(page).click();
+    await expect(menu(page)).toBeVisible();
+    await expect(menu(page).getByRole("menuitemradio")).toHaveText([
+      "All",
+      "🎾Tennis",
+      "⚽Football",
+      "🏐Volleyball",
+      "🎾Padel",
+      "🏀Basketball",
+    ]);
+    await expect(menu(page).getByRole("menuitemradio", { name: "All", exact: true })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expectLayoutOk(page, { within: '[role="menu"]' });
+
+    await menu(page).getByRole("menuitemradio", { name: "Tennis" }).click();
+    await expect(menu(page)).toHaveCount(0);
+    await expect(sportButton(page)).toHaveText(/Tennis/);
+    await expect(cardTitles(page)).toHaveCount(2);
+    await expect(carousel(page)).not.toContainText("Football 6v6");
+    await expect.poll(() => server.mainSport).toBe("tennis");
+
+    await page.reload();
+    await expect(sportButton(page)).toHaveText(/Tennis/);
+    await expect(cardTitles(page)).toHaveCount(2);
+    expect(server.sportsAsked).toContain("tennis");
+
+    await sportButton(page).click();
+    await expect(menu(page).getByRole("menuitemradio", { name: "Tennis" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+
+  test("Organise a game starts with the main sport chosen on Home", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openHome(page);
+    await sportButton(page).click();
+    await menu(page).getByRole("menuitemradio", { name: "Basketball" }).click();
+    await expect(sportButton(page)).toHaveText(/Basketball/);
+
+    await page.getByRole("button", { name: "Organise a game" }).click();
+    const sheet = page.locator('dialog[data-sheet="organise"]');
+    await expect(sheet).toHaveAttribute("data-state", "open");
+    await expect(
+      sheet.getByRole("group", { name: "Sport" }).getByRole("button", { name: "Basketball" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("the main sport menu works with the keyboard", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, { mainSport: "football" });
+    await openHome(page);
+
+    await sportButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page).getByRole("menuitemradio", { name: "Football" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu(page).getByRole("menuitemradio", { name: "Volleyball" })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(menu(page).getByRole("menuitemradio", { name: "Basketball" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu(page).getByRole("menuitemradio", { name: "All", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(sportButton(page)).toBeFocused();
+    await expect(sportButton(page)).toHaveText(/Football/);
+
+    await page.keyboard.press("ArrowDown");
+    await expect(menu(page).getByRole("menuitemradio", { name: "Football" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(sportButton(page)).toHaveText(/Tennis/);
+    await expect(sportButton(page)).toBeFocused();
+  });
+
+  test("a tap outside closes the menu without changing the sport", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openHome(page);
+    await sportButton(page).click();
+    await expect(menu(page)).toBeVisible();
+    // The top left corner, clear of the menu at every size.
+    await page.mouse.click(8, 8);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(sportButton(page)).toHaveText(/All sports/);
+  });
+
+  test("goes back to the sport before when saving fails", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, { failSave: true });
+    await openHome(page);
+    await sportButton(page).click();
+    await menu(page).getByRole("menuitemradio", { name: "Padel" }).click();
+    await expect(page.getByRole("status")).toHaveText("Your main sport could not be saved.");
+    await expect(sportButton(page)).toHaveText(/All sports/);
+  });
+
+  test("says so when there are no open games", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, { games: [] });
+    await openHome(page);
+    await expect(page.getByText("No open games this week.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Open games near you" }).getByRole("list")).toHaveCount(0);
+  });
+
+  test("See all goes to the Games tab", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openHome(page);
+    await page.getByRole("link", { name: "See all" }).click();
+    await expect(page).toHaveURL("/games");
+  });
+
+  test.describe("in a Romanian browser", () => {
+    test.use({ locale: "ro-RO" });
+
+    test("greets and labels in Romanian", async ({ page, baseURL }) => {
+      await setUp(page, baseURL);
+      await openHome(page);
+      await expect(page.getByText("Bună ziua, Iarina")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Găsește-ți meciul." })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Găsește un meci" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 2, name: "Meciuri deschise lângă tine" }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Sportul tău principal:/ })).toHaveText(
+        /Toate sporturile/,
+      );
+      await expectLayoutOk(page);
+    });
+  });
+});

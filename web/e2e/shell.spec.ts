@@ -38,7 +38,8 @@ test.describe("app shell", () => {
     }
   });
 
-  for (const tab of TABS) {
+  // Home opens real sheets now (home.spec.ts and organise.spec.ts); the other tabs still have the sample.
+  for (const tab of TABS.slice(1)) {
     test(`${tab.name}: opens a sheet on top, keeps both through a reload, and closes it`, async ({
       page,
     }) => {
