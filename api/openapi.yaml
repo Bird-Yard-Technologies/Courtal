@@ -47,6 +47,8 @@ tags:
     description: |
       Find a match: the requests a player keeps open, and the open games that fit each one. When a request is
       matched is decision D7 (COURTAL-21); the contract only carries the request and the facts about each match.
+  - name: venues
+    description: Courts and the places that have them, for the Courts tab, the venue sheet and Organise.
 paths:
   /api/v1/version:
     get:
@@ -1401,6 +1403,76 @@ paths:
         "404":
           $ref: "#/components/responses/MatchRequestNotFound"
 
+  /api/v1/venues:
+    get:
+      tags: [venues]
+      operationId: listVenues
+      summary: Venues in a city
+      description: |
+        The Courts tab and the venue chips in Organise. Sorted by name. `q` searches the name and short name; case and
+        accents do not matter, so "faget" finds "Făget".
+      parameters:
+        - name: cityId
+          in: query
+          required: false
+          schema:
+            type: string
+            default: cluj
+        - name: sportId
+          in: query
+          required: false
+          description: Only venues that host this sport. Leave it out, or send `all`, for every sport.
+          schema:
+            type: string
+            default: all
+        - name: q
+          in: query
+          required: false
+          description: Part of the name or short name. Blank is the same as leaving it out.
+          schema:
+            type: string
+            maxLength: 60
+      responses:
+        "200":
+          description: The venues.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenuesList"
+              examples:
+                cluj:
+                  $ref: "#/components/examples/VenuesList"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/venues/{venueId}:
+    parameters:
+      - name: venueId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [venues]
+      operationId: getVenue
+      summary: One venue, for the venue sheet
+      responses:
+        "200":
+          description: The venue.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueDetail"
+              examples:
+                clujana:
+                  $ref: "#/components/examples/VenueDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/VenueNotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1856,6 +1928,65 @@ components:
           type: [string, "null"]
         requestStatus:
           $ref: "#/components/schemas/MatchRequestStatus"
+
+    BookingMethod:
+      type: string
+      description: |
+        How a court is booked, from the seed: `online`, `phone`, or `mixed` (some sports online, others by phone;
+        `bookingNote` says which).
+      enum: [online, phone, mixed]
+
+    VenueDetail:
+      type: object
+      description: |
+        A venue with everything known about it. Addresses, coordinates, booking links, phones and photos are still
+        being collected (COURTAL-85); until then they are `null` or empty, and the venue sheet leaves them out.
+      required: [id, cityId, name, shortName, sportIds, bookingMethod, bookingNote, address, location, bookingUrl, phone, photos]
+      properties:
+        id:
+          type: string
+        cityId:
+          type: string
+        name:
+          type: string
+        shortName:
+          type: string
+        sportIds:
+          type: array
+          items:
+            type: string
+        bookingMethod:
+          $ref: "#/components/schemas/BookingMethod"
+        bookingNote:
+          type: string
+          description: The booking line of the venue sheet in the user's language, for example "Online, card payment".
+        address:
+          type: [string, "null"]
+        location:
+          oneOf:
+            - $ref: "#/components/schemas/Point"
+            - type: "null"
+        bookingUrl:
+          type: [string, "null"]
+          format: uri
+        phone:
+          type: [string, "null"]
+          description: The venue's own booking phone number, as people dial it.
+        photos:
+          type: array
+          description: Photo addresses, the main one first.
+          items:
+            type: string
+            format: uri
+
+    VenuesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VenueDetail"
 
     NotificationType:
       type: string
@@ -2854,6 +2985,17 @@ components:
             title: Request cancelled
             status: 409
             detail: This request is cancelled. Send a new one instead.
+    VenueNotFound:
+      description: No venue has this id.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/venue-not-found
+            title: Venue not found
+            status: 404
+            detail: This venue does not exist.
     GameNotFound:
       description: No such game, or the user is not its organiser.
       content:
@@ -3305,6 +3447,37 @@ components:
         items: []
         nextCursor: null
         requestStatus: open
+    VenueDetail:
+      summary: A venue whose details are still being collected
+      value:
+        id: clujana
+        cityId: cluj
+        name: Terenuri tenis Clujana
+        shortName: Clujana
+        sportIds: [tennis]
+        bookingMethod: online
+        bookingNote: Online, card payment
+        address: null
+        location: null
+        bookingUrl: null
+        phone: null
+        photos: []
+    VenuesList:
+      summary: Tennis venues in Cluj-Napoca
+      value:
+        items:
+          - id: clujana
+            cityId: cluj
+            name: Terenuri tenis Clujana
+            shortName: Clujana
+            sportIds: [tennis]
+            bookingMethod: online
+            bookingNote: Online, card payment
+            address: null
+            location: null
+            bookingUrl: null
+            phone: null
+            photos: []
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:

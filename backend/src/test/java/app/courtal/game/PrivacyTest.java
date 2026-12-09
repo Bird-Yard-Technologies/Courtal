@@ -29,6 +29,9 @@ class PrivacyTest extends GameTestSupport {
     /** The signed-in user's own account: the only place their email and last name belong. */
     private static final Set<String> OWN_ACCOUNT = Set.of("Me");
 
+    /** Places, not people: a venue's booking phone is public business information. */
+    private static final Map<String, Set<String>> PUBLIC_BUSINESS_DETAILS = Map.of("VenueDetail", Set.of("phone"));
+
     @Test
     @SuppressWarnings("unchecked")
     void noResponseSchemaCarriesContactDetailsOfOthers() throws Exception {
@@ -76,6 +79,9 @@ class PrivacyTest extends GameTestSupport {
             Map<String, Object> schema = (Map<String, Object>) schemas.get(name);
             if (schema.get("properties") instanceof Map<?, ?> props) {
                 for (Object property : props.keySet()) {
+                    if (PUBLIC_BUSINESS_DETAILS.getOrDefault(name, Set.of()).contains(property.toString())) {
+                        continue;
+                    }
                     assertThat(property.toString()).as("%s.%s", name, property).doesNotMatch(CONTACT);
                 }
             }
