@@ -43,6 +43,10 @@ tags:
       The group chat of each game: the Chats inbox, history, sending and read state. New messages arrive over a
       live STOMP connection, described in `CHAT.md` next to this file; its event format is the `ChatEvent` schema.
 
+  - name: match-requests
+    description: |
+      Find a match: the requests a player keeps open, and the open games that fit each one. When a request is
+      matched is decision D7 (COURTAL-21); the contract only carries the request and the facts about each match.
 paths:
   /api/v1/version:
     get:
@@ -1222,6 +1226,181 @@ paths:
         "404":
           $ref: "#/components/responses/ChatNotFound"
 
+  /api/v1/me/match-requests:
+    get:
+      tags: [match-requests]
+      operationId: listMatchRequests
+      summary: My open requests
+      description: |
+        For "Your requests" on Home. Only open requests, newest first; cancelled ones are left out. A person can have
+        more than one.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchRequestsPage"
+              examples:
+                two:
+                  $ref: "#/components/examples/MatchRequestsPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [match-requests]
+      operationId: createMatchRequest
+      summary: Send a request
+      description: |
+        "Send request" on the Find a match sheet. The request stays open until the person cancels it; matches are
+        listed with `GET /api/v1/me/match-requests/{requestId}/matches`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchRequestInput"
+            examples:
+              windows:
+                $ref: "#/components/examples/MatchRequestInput"
+              perDay:
+                $ref: "#/components/examples/MatchRequestInputPerDay"
+      responses:
+        "201":
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchRequest"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MatchRequest"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/me/match-requests/{requestId}:
+    parameters:
+      - $ref: "#/components/parameters/MatchRequestId"
+    get:
+      tags: [match-requests]
+      operationId: getMatchRequest
+      summary: One of my requests
+      description: Open or cancelled. Someone else's request does not exist.
+      responses:
+        "200":
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchRequest"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MatchRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MatchRequestNotFound"
+    put:
+      tags: [match-requests]
+      operationId: updateMatchRequest
+      summary: Edit a request
+      description: |
+        Replaces everything the person picked, for example after changing the filters on the results screen. Only
+        open requests can be edited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchRequestInput"
+            examples:
+              windows:
+                $ref: "#/components/examples/MatchRequestInput"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchRequest"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MatchRequest"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MatchRequestNotFound"
+        "409":
+          $ref: "#/components/responses/MatchRequestCancelled"
+
+  /api/v1/me/match-requests/{requestId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/MatchRequestId"
+    post:
+      tags: [match-requests]
+      operationId: cancelMatchRequest
+      summary: Cancel a request
+      description: '"Cancel request" on the results screen. Cancelling twice changes nothing.'
+      responses:
+        "200":
+          description: Cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchRequest"
+              examples:
+                cancelled:
+                  $ref: "#/components/examples/MatchRequestCancelled"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MatchRequestNotFound"
+
+  /api/v1/me/match-requests/{requestId}/matches:
+    parameters:
+      - $ref: "#/components/parameters/MatchRequestId"
+    get:
+      tags: [match-requests]
+      operationId: listMatches
+      summary: The matches for one request
+      description: |
+        The results screen: open games that fit the request now, soonest first. Which games fit is decision D7
+        (COURTAL-21). Games the person organises, and games they already asked for or joined, are left out. A
+        cancelled request has no matches.
+
+        On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of matches.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchesPage"
+              examples:
+                two:
+                  $ref: "#/components/examples/MatchesPage"
+                none:
+                  $ref: "#/components/examples/MatchesPageEmpty"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MatchRequestNotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1246,6 +1425,13 @@ components:
         format: uuid
     GameId:
       name: gameId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MatchRequestId:
+      name: requestId
       in: path
       required: true
       schema:
@@ -1471,6 +1657,206 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ChatMessage"
             - type: "null"
+
+    MatchRequestStatus:
+      type: string
+      description: A request stays `open` until the person cancels it.
+      enum: [open, cancelled]
+
+    DistanceKm:
+      type: integer
+      description: How far the player will go, from the Find a match sheet.
+      enum: [3, 5, 10]
+
+    Point:
+      type: object
+      description: A place on the map, in WGS 84 degrees.
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+
+    DayHours:
+      type: object
+      description: The hours someone can play on one day, with "Per day" on.
+      required: [day, hours]
+      properties:
+        day:
+          type: string
+          format: date
+        hours:
+          type: array
+          description: |
+            Start hours from the hour grid, 8 to 22 (the seed's `HOURS`); 19 means 19:00-20:00. At least one, no
+            repeats.
+          minItems: 1
+          maxItems: 15
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 8
+            maximum: 22
+
+    MatchRequestInput:
+      type: object
+      description: |
+        What the Find a match sheet sends. Times come one of two ways, as `perDay` says:
+        - `perDay` false: `timeWindowIds` has at least one window and applies to every day in `days`;
+          `hoursByDay` is empty.
+        - `perDay` true: `hoursByDay` has one entry for each day in `days`, and `timeWindowIds` is empty.
+
+        Anything else is a 400 on the field that is wrong.
+      required: [sportId, levelId, cityId, distanceKm, near, days, perDay, timeWindowIds, hoursByDay]
+      properties:
+        sportId:
+          type: string
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        cityId:
+          type: string
+        distanceKm:
+          $ref: "#/components/schemas/DistanceKm"
+        near:
+          description: |
+            Where the distance is measured from, when the device shared it ("Near you"). `null` when it did not;
+            what the distance is measured from then is part of decision D7.
+          oneOf:
+            - $ref: "#/components/schemas/Point"
+            - type: "null"
+        days:
+          type: array
+          description: |
+            Real dates in Europe/Bucharest, from today to 6 days ahead ("Every day" sends all seven). No repeats.
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: string
+            format: date
+        perDay:
+          type: boolean
+          description: The "Per day" switch.
+        timeWindowIds:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/TimeWindowId"
+        hoursByDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayHours"
+
+    MatchRequest:
+      type: object
+      required: [id, status, sportId, levelId, cityId, distanceKm, near, days, perDay, timeWindowIds, hoursByDay, matchCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/MatchRequestStatus"
+        sportId:
+          type: string
+        levelId:
+          $ref: "#/components/schemas/LevelId"
+        cityId:
+          type: string
+        distanceKm:
+          $ref: "#/components/schemas/DistanceKm"
+        near:
+          oneOf:
+            - $ref: "#/components/schemas/Point"
+            - type: "null"
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+        perDay:
+          type: boolean
+        timeWindowIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeWindowId"
+        hoursByDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayHours"
+        matchCount:
+          type: integer
+          description: How many games fit now, for "{n} matches". 0 for a cancelled request.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    MatchRequestsPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchRequest"
+        nextCursor:
+          type: [string, "null"]
+
+    MatchFacts:
+      type: object
+      description: |
+        Why this game came up, as facts about the game next to the request. The website does not show them yet;
+        they are here so a later screen can ("Tomorrow evening, 2.4 km away").
+      required: [day, startHour, timeWindowId, distanceKm]
+      properties:
+        day:
+          type: string
+          format: date
+          description: The game's day in Europe/Bucharest, one of the request's `days`.
+        startHour:
+          type: integer
+          description: The game's start hour in Europe/Bucharest.
+        timeWindowId:
+          description: The request's window the start falls in; `null` with "Per day" on.
+          oneOf:
+            - $ref: "#/components/schemas/TimeWindowId"
+            - type: "null"
+        distanceKm:
+          type: [number, "null"]
+          format: double
+          description: From where the distance is measured to the venue, rounded to 0.1 km; `null` when unknown.
+
+    Match:
+      type: object
+      description: A match card on the results screen.
+      required: [game, facts]
+      properties:
+        game:
+          $ref: "#/components/schemas/OpenGame"
+        facts:
+          $ref: "#/components/schemas/MatchFacts"
+
+    MatchesPage:
+      type: object
+      required: [items, nextCursor, requestStatus]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        nextCursor:
+          type: [string, "null"]
+        requestStatus:
+          $ref: "#/components/schemas/MatchRequestStatus"
 
     NotificationType:
       type: string
@@ -2447,6 +2833,28 @@ components:
             title: Chat not found
             status: 404
             detail: This chat does not exist or you are not in its game.
+    MatchRequestNotFound:
+      description: No such request, or it is someone else's.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/match-request-not-found
+            title: Request not found
+            status: 404
+            detail: This request does not exist or is not yours.
+    MatchRequestCancelled:
+      description: The request is cancelled and can no longer be edited.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/match-request-cancelled
+            title: Request cancelled
+            status: 409
+            detail: This request is cancelled. Send a new one instead.
     GameNotFound:
       description: No such game, or the user is not its organiser.
       content:
@@ -2731,6 +3139,173 @@ components:
             updatedAt: "2026-12-07T18:02:00Z"
         nextCursor: null
         unreadCount: 1
+    MatchRequestInput:
+      summary: Tennis, intermediate, two evenings, within 5 km
+      value:
+        sportId: tennis
+        levelId: int
+        cityId: cluj
+        distanceKm: 5
+        near:
+          lat: 46.7712
+          lng: 23.6236
+        days: ["2026-12-09", "2026-12-11"]
+        perDay: false
+        timeWindowIds: [evening]
+        hoursByDay: []
+    MatchRequestInputPerDay:
+      summary: Football with Per day on, without a location
+      value:
+        sportId: football
+        levelId: beg
+        cityId: cluj
+        distanceKm: 10
+        near: null
+        days: ["2026-12-12", "2026-12-13"]
+        perDay: true
+        timeWindowIds: []
+        hoursByDay:
+          - day: "2026-12-12"
+            hours: [10, 11, 12]
+          - day: "2026-12-13"
+            hours: [18, 19]
+    MatchRequest:
+      summary: An open tennis request with two matches
+      value:
+        id: 8e0a2c4e-6a8c-4e0a-9c2e-4a6c8e0a2c4e
+        status: open
+        sportId: tennis
+        levelId: int
+        cityId: cluj
+        distanceKm: 5
+        near:
+          lat: 46.7712
+          lng: 23.6236
+        days: ["2026-12-09", "2026-12-11"]
+        perDay: false
+        timeWindowIds: [evening]
+        hoursByDay: []
+        matchCount: 2
+        createdAt: "2026-12-08T09:30:00Z"
+        updatedAt: "2026-12-08T09:30:00Z"
+    MatchRequestCancelled:
+      summary: The same request, cancelled
+      value:
+        id: 8e0a2c4e-6a8c-4e0a-9c2e-4a6c8e0a2c4e
+        status: cancelled
+        sportId: tennis
+        levelId: int
+        cityId: cluj
+        distanceKm: 5
+        near:
+          lat: 46.7712
+          lng: 23.6236
+        days: ["2026-12-09", "2026-12-11"]
+        perDay: false
+        timeWindowIds: [evening]
+        hoursByDay: []
+        matchCount: 0
+        createdAt: "2026-12-08T09:30:00Z"
+        updatedAt: "2026-12-08T12:00:00Z"
+    MatchRequestsPage:
+      summary: Two open requests, one with two matches and one with none
+      value:
+        items:
+          - id: 8e0a2c4e-6a8c-4e0a-9c2e-4a6c8e0a2c4e
+            status: open
+            sportId: tennis
+            levelId: int
+            cityId: cluj
+            distanceKm: 5
+            near:
+              lat: 46.7712
+              lng: 23.6236
+            days: ["2026-12-09", "2026-12-11"]
+            perDay: false
+            timeWindowIds: [evening]
+            hoursByDay: []
+            matchCount: 2
+            createdAt: "2026-12-08T09:30:00Z"
+            updatedAt: "2026-12-08T09:30:00Z"
+          - id: 2c4e6a8c-0e2a-4c4e-8a0c-6e8a0c2e4a6c
+            status: open
+            sportId: football
+            levelId: beg
+            cityId: cluj
+            distanceKm: 10
+            near: null
+            days: ["2026-12-12", "2026-12-13"]
+            perDay: true
+            timeWindowIds: []
+            hoursByDay:
+              - day: "2026-12-12"
+                hours: [10, 11, 12]
+              - day: "2026-12-13"
+                hours: [18, 19]
+            matchCount: 0
+            createdAt: "2026-12-08T08:00:00Z"
+            updatedAt: "2026-12-08T08:00:00Z"
+        nextCursor: null
+    MatchesPage:
+      summary: Two matches for the tennis request
+      value:
+        items:
+          -
+            game:
+              id: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
+              title: Tennis doubles
+              sportId: tennis
+              formatId: doubles
+              venue:
+                id: clujana
+                name: Terenuri tenis Clujana
+              startsAt: "2026-12-09T17:00:00Z"
+              lengthMinutes: 90
+              levelId: int
+              filled: 3
+              total: 4
+              publicPositions:
+                - positionId: null
+                  open: 1
+              organiserFirstName: Mara
+              myStatus: null
+            facts:
+              day: "2026-12-09"
+              startHour: 19
+              timeWindowId: evening
+              distanceKm: 2.4
+          -
+            game:
+              id: 4b6d8f0a-2c4e-4a6b-8d0f-1a3c5e7a9b1d
+              title: Tennis singles
+              sportId: tennis
+              formatId: singles
+              venue:
+                id: unirea
+                name: Baza Sportivă Unirea
+              startsAt: "2026-12-11T18:00:00Z"
+              lengthMinutes: 60
+              levelId: beg
+              filled: 1
+              total: 2
+              publicPositions:
+                - positionId: null
+                  open: 1
+              organiserFirstName: Ioana
+              myStatus: null
+            facts:
+              day: "2026-12-11"
+              startHour: 20
+              timeWindowId: evening
+              distanceKm: null
+        nextCursor: null
+        requestStatus: open
+    MatchesPageEmpty:
+      summary: No matches yet for the football request
+      value:
+        items: []
+        nextCursor: null
+        requestStatus: open
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:
