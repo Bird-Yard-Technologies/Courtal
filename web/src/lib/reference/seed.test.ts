@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { organiseReference, readSeed } from "./seed";
+import { organiseReference, readSeed, shareReference } from "./seed";
 
 describe("the Organise sheet's reference data", () => {
   it("comes from kit/data/seed.json, with the API's ids", () => {
@@ -33,5 +33,26 @@ describe("the Organise sheet's reference data", () => {
     expect(reference.levels.find((l) => l.id === "int")!.label).toBe("Mediu");
     expect(reference.cities.find((c) => c.id === "buc")!.label).toBe("București");
     expect(reference.timeWindows[0]).toEqual({ id: "anytime", label: "Oricând", hours: "Orice oră" });
+  });
+});
+
+describe("the Share sheet's reference data", () => {
+  it("has position names in the singular and plural, for sentences", () => {
+    const en = shareReference("en");
+    expect(en.positions.def).toEqual({ one: "defender", other: "defenders", generic: false });
+    expect(en.positions.player.generic).toBe(true);
+    expect(en.levels.int).toBe("Intermediate");
+    expect(en.timeWindows.evening).toBe("evening");
+    expect(en.weekdays[5]).toBe("Sat");
+    expect(en.appIcons.whatsapp).toMatch(/^M/);
+    expect(en.appIcons.mail).toMatch(/^M/);
+  });
+
+  it("has them in Romanian", () => {
+    const ro = shareReference("ro");
+    expect(ro.positions.def).toEqual({ one: "fundaș", other: "fundași", generic: false });
+    expect(ro.levels.int).toBe("Mediu");
+    expect(ro.timeWindows.evening).toBe("seara");
+    expect(ro.weekdays[5]).toBe("Sâm");
   });
 });

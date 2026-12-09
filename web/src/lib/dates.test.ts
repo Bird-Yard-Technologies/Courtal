@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { bucharestToday, daysFrom, weekdayOf } from "./dates";
+import {
+  bucharestDate,
+  bucharestTime,
+  bucharestToday,
+  daysFrom,
+  longDate,
+  nextDay,
+  weekdayIndex,
+  weekdayOf,
+} from "./dates";
 
 describe("dates in Bucharest", () => {
   it("knows today in Bucharest, which is ahead of UTC", () => {
@@ -29,5 +38,24 @@ describe("dates in Bucharest", () => {
     expect(thursday.label).toBe("joi, 10 decembrie");
     expect(weekdayOf("2026-12-09", "ro")).toBe("miercuri");
     expect(weekdayOf("2026-12-09", "en")).toBe("Wednesday");
+  });
+});
+
+describe("game times in Bucharest", () => {
+  it("turns UTC timestamps into the day and time in Bucharest, in winter and in summer", () => {
+    expect(bucharestTime("2026-12-12T17:00:00Z")).toBe("19:00");
+    expect(bucharestTime("2026-07-12T17:00:00Z")).toBe("20:00");
+    expect(bucharestDate("2026-12-12T22:30:00Z")).toBe("2026-12-13");
+  });
+
+  it("writes a date at the start of a line", () => {
+    expect(longDate("2026-12-05", "en")).toBe("Saturday 5 Dec");
+    expect(longDate("2026-12-05", "ro")).toBe("Sâmbătă 5 dec");
+  });
+
+  it("counts weekdays from Monday and steps over the end of a year", () => {
+    expect(weekdayIndex("2026-12-07")).toBe(0);
+    expect(weekdayIndex("2026-12-13")).toBe(6);
+    expect(nextDay("2026-12-31")).toBe("2027-01-01");
   });
 });

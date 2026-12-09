@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Language } from "@/lib/language";
 
-import type { LevelId, OrganiseReference, TimeWindowId } from "./types";
+import type { LevelId, OrganiseReference, ShareReference, TimeWindowId } from "./types";
 
 /** The parts of kit/data/seed.json the website reads. kit/data/README.md explains every key. */
 export type Seed = {
@@ -15,11 +15,16 @@ export type Seed = {
     fm: Array<{ id: string; en: string; ro: string; t: string; r: string; p: Array<[string, number]> }>;
   }>;
   DEFAULT_FORMAT: Record<string, string>;
-  POSITIONS: Record<string, { en: string; rl: string; g?: number }>;
-  LEVELS: Array<{ id: LevelId; en: string; rl: string }>;
+  POSITIONS: Record<
+    string,
+    { en: string; rl: string; g?: number; s: string; pl: string; ro: string; rp: string }
+  >;
+  LEVELS: Array<{ id: LevelId; en: string; rl: string; ro: string }>;
   CITIES: Array<{ id: string; en: string; ro: string }>;
   VENUES: Array<{ id: string; name: string; short: string; sports: string[] }>;
-  TIME_WINDOWS: Array<{ id: TimeWindowId; en: string; rl: string; h: string; h_ro: string }>;
+  TIME_WINDOWS: Array<{ id: TimeWindowId; en: string; rl: string; ro: string; h: string; h_ro: string }>;
+  WEEKDAYS: Array<{ id: string; en: string; short: string; short_ro: string; ro: string }>;
+  SHARE_APPS: Array<{ label: string; icon: string }>;
 };
 
 /** The city every venue in the seed is in: the venues come from interviews in Cluj-Napoca. */
@@ -73,5 +78,31 @@ export function organiseReference(language: Language, seed: Seed = readSeed()): 
       label: ro ? w.rl : w.en,
       hours: ro ? w.h_ro : w.h,
     })),
+  };
+}
+
+/** The Share sheet's reference data, to describe a game in the page's language. */
+export function shareReference(language: Language, seed: Seed = readSeed()): ShareReference {
+  const ro = language === "ro";
+  return {
+    positions: Object.fromEntries(
+      Object.entries(seed.POSITIONS).map(([id, position]) => [
+        id,
+        {
+          one: ro ? position.ro : position.s,
+          other: ro ? position.rp : position.pl,
+          generic: position.g === 1,
+        },
+      ]),
+    ),
+    levels: Object.fromEntries(seed.LEVELS.map((level) => [level.id, ro ? level.rl : level.en])) as Record<
+      LevelId,
+      string
+    >,
+    timeWindows: Object.fromEntries(
+      seed.TIME_WINDOWS.map((w) => [w.id, ro ? w.ro : w.en.toLocaleLowerCase("en")]),
+    ) as Record<TimeWindowId, string>,
+    weekdays: seed.WEEKDAYS.map((day) => (ro ? day.short_ro : day.short)),
+    appIcons: Object.fromEntries(seed.SHARE_APPS.map((app) => [app.label.toLowerCase(), app.icon])),
   };
 }

@@ -100,13 +100,13 @@ test.describe("Organise a game", () => {
     const share = page.locator('dialog[data-sheet="share"]');
     await expect(share).toHaveAttribute("data-state", "open");
     await expect(share.getByRole("heading", { name: "Your game is ready." })).toBeVisible();
-    await expect(share.getByText("courtal.app/g/7KQ2")).toBeVisible();
+    await expect(share.getByText("courtal.app/g/7KQ2", { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\?sheet=share:[0-9a-f-]+$/);
     await expect(sheet(page)).toHaveCount(0);
 
     // The Share sheet loads the game again after a reload, and closing it goes back to Home.
     await page.reload();
-    await expect(share.getByText("courtal.app/g/7KQ2")).toBeVisible();
+    await expect(share.getByText("courtal.app/g/7KQ2", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(share).toHaveCount(0);
     await expect(page).toHaveURL("/");

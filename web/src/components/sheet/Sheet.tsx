@@ -155,11 +155,14 @@ export function Sheet({
       tabIndex={-1}
       style={{ "--sheet-height": `${height}dvh` } as CSSProperties}
       onCancel={(event) => {
+        // React passes on the events of a dialog inside the sheet, such as a menu: those are not for the sheet.
+        if (event.target !== event.currentTarget) return;
         // Escape: animate out instead of disappearing at once.
         event.preventDefault();
         close();
       }}
-      onClose={() => {
+      onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
         // The browser closed it on its own (some do after repeated Escapes): keep the URL in step.
         if (present) {
           finish();
