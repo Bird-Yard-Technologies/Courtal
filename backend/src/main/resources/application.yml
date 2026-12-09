@@ -27,6 +27,9 @@ courtal:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
     cookie-secure: true
+    # Empty: the session cookies belong to the exact host (the website's address). Set it only to share them with
+    # subdomains, for example "courtal.app" for www.courtal.app too.
+    cookie-domain: ${AUTH_COOKIE_DOMAIN:}
     sign-in-limit: 10
     sign-up-limit: 5
     limit-window: 5m

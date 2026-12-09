@@ -57,6 +57,7 @@ public class SessionCookies {
 
     private String cookie(String name, String value, String path, Duration maxAge) {
         return ResponseCookie.from(name, value)
+                .domain(props.cookieDomain() == null || props.cookieDomain().isBlank() ? null : props.cookieDomain())
                 .httpOnly(true)
                 .secure(props.cookieSecure())
                 .sameSite("Lax")
