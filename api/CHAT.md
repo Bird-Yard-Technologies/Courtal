@@ -15,7 +15,7 @@ This file covers what OpenAPI cannot describe: the live connection that pushes n
 | Endpoint | `/ws` on the API's host, for example `wss://api.courtal.app/ws` |
 | Topic per chat | `/topic/chats/{chatId}` |
 | Frame body | JSON, the `ChatEvent` schema in `openapi.yaml` |
-| Sending | `POST /api/v1/chats/{chatId}/messages`, never a STOMP `SEND` |
+| Sending | `POST /api/v1/chats/{chatId}/messages`, never a STOMP `SEND` (answered with an `ERROR` frame, `message:send-over-rest`) |
 
 ## Signing in
 
@@ -82,7 +82,11 @@ A client learns that a chat is read-only in three ways:
 2. the live `closed` event, if it is connected at that moment;
 3. `409 chat-closed` when it tries to send.
 
-`closesAt` says when the chat will close, when that is known. When a chat closes, and what happens to it afterwards, is decision D6 (COURTAL-20), still open. The contract does not depend on the answer: clients only read the flag, the date and the event.
+`closesAt` says when the chat closes, when that is known. Decision D6 (COURTAL-20):
+- people write in the chat until the game ends; a Find one later game's chat stays open until its time is set and the game ends;
+- when the game ends, or is cancelled, the chat becomes read-only and the `closed` event is pushed;
+- one year after the game ends, the chat and its messages are deleted, and it answers `chat-not-found`;
+- each game of a repeating series has its own chat.
 
 ## Missed messages and order
 
