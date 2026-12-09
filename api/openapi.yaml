@@ -51,6 +51,9 @@ tags:
     description: Courts and the places that have them, for the Courts tab, the venue sheet and Organise.
   - name: stats
     description: The numbers and the history on the Profile tab, computed from finished games.
+  - name: bug-reports
+    description: |
+      "Something not working?": reports sent from the screen where something went wrong, and the team's list of them.
 paths:
   /api/v1/version:
     get:
@@ -1525,6 +1528,107 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/bug-reports:
+    post:
+      tags: [bug-reports]
+      operationId: sendBugReport
+      summary: Send a bug report
+      description: |
+        The bug report sheet. A form with an optional screenshot: PNG, JPEG or WebP, at most 5 MB, checked by its
+        content and not only its name. Reports marked "Blocks me" are also emailed to the team. At most 10 reports per
+        person per hour.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BugReportForm"
+            encoding:
+              screenshot:
+                contentType: image/png, image/jpeg, image/webp
+      responses:
+        "201":
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BugReportReceipt"
+              example:
+                id: 0a2c4e6a-8c0e-4a2c-8e4a-6c8e0a2c4e6a
+                createdAt: "2026-12-10T09:15:00Z"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    get:
+      tags: [bug-reports]
+      operationId: listBugReports
+      summary: The team's list of reports
+      description: Newest first. Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403.
+      parameters:
+        - name: severity
+          in: query
+          required: false
+          description: Only reports of this severity.
+          schema:
+            $ref: "#/components/schemas/BugSeverity"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BugReportsPage"
+              examples:
+                two:
+                  $ref: "#/components/examples/BugReportsPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/bug-reports/{reportId}/screenshot:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [bug-reports]
+      operationId: getBugReportScreenshot
+      summary: A report's screenshot
+      description: Only for the team. A report without a screenshot, or an unknown report, is 404.
+      responses:
+        "200":
+          description: The image as it was sent.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -2109,6 +2213,113 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HistoryGame"
+        nextCursor:
+          type: [string, "null"]
+
+    BugArea:
+      type: string
+      description: |
+        "Where" on the bug report sheet: Home, Find a match, Organise, Games, Chat, Courts, Profile or Something else.
+      enum: [home, find, organise, games, chat, courts, profile, other]
+
+    BugSeverity:
+      type: string
+      description: '"How much does it get in the way?": Small thing, Annoying or Blocks me.'
+      enum: [small, annoying, blocks]
+
+    BugReportForm:
+      type: object
+      required: [area, text, severity]
+      properties:
+        area:
+          $ref: "#/components/schemas/BugArea"
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: '"What happened?" Trimmed; only spaces is a 400.'
+        severity:
+          $ref: "#/components/schemas/BugSeverity"
+        screen:
+          type: string
+          maxLength: 200
+          description: The screen or sheet that was open, for example `#find` or `game-sheet`.
+        device:
+          type: string
+          maxLength: 200
+          description: The phone or computer model, when known.
+        os:
+          type: string
+          maxLength: 100
+          description: The operating system and version, for example "iOS 18.2".
+        browser:
+          type: string
+          maxLength: 100
+          description: The browser and version, for example "Safari 18.2"; empty in the apps.
+        appVersion:
+          type: string
+          maxLength: 50
+          description: The website's build or the app's version.
+        screenshot:
+          type: string
+          format: binary
+          description: PNG, JPEG or WebP, at most 5 MB. Leave it out when "Add a screenshot" is off.
+
+    BugReportReceipt:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    BugReport:
+      type: object
+      description: A report as the team sees it. The reporter appears by first name only.
+      required: [id, area, text, severity, screen, device, os, browser, appVersion, hasScreenshot, reporter, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        area:
+          $ref: "#/components/schemas/BugArea"
+        text:
+          type: string
+        severity:
+          $ref: "#/components/schemas/BugSeverity"
+        screen:
+          type: [string, "null"]
+        device:
+          type: [string, "null"]
+        os:
+          type: [string, "null"]
+        browser:
+          type: [string, "null"]
+        appVersion:
+          type: [string, "null"]
+        hasScreenshot:
+          type: boolean
+          description: When true, `GET /api/v1/bug-reports/{reportId}/screenshot` returns it.
+        reporter:
+          description: "`null` once the person deleted their account."
+          oneOf:
+            - $ref: "#/components/schemas/ChatPerson"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+
+    BugReportsPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BugReport"
         nextCursor:
           type: [string, "null"]
 
@@ -3643,6 +3854,41 @@ components:
             total: 12
             newToYou: 3
             organisedByMe: true
+        nextCursor: null
+    BugReportsPage:
+      summary: Two reports, one with a screenshot
+      value:
+        items:
+          - id: 0a2c4e6a-8c0e-4a2c-8e4a-6c8e0a2c4e6a
+            area: find
+            text: The Send request button stays grey after I pick the days.
+            severity: blocks
+            screen: "#find"
+            device: iPhone 13
+            os: iOS 18.2
+            browser: Safari 18.2
+            appVersion: web 0.1.0
+            hasScreenshot: true
+            reporter:
+              userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+              firstName: Mara
+              initial: M
+            createdAt: "2026-12-10T09:15:00Z"
+          - id: 1b3d5f7b-9d1f-4b3d-9f5b-7d9f1b3d5f7b
+            area: chat
+            text: Messages arrive twice when I come back to the chat.
+            severity: annoying
+            screen: chat
+            device: null
+            os: Windows 11
+            browser: Chrome 131
+            appVersion: web 0.1.0
+            hasScreenshot: false
+            reporter:
+              userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+              firstName: Vlad
+              initial: V
+            createdAt: "2026-12-09T20:40:00Z"
         nextCursor: null
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games

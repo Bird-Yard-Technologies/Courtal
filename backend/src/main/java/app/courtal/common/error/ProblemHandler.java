@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -43,6 +45,19 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
                 .flatMap(r -> r.getResolvableErrors().stream()
                         .map(e -> new FieldError(r.getMethodParameter().getParameterName(), e.getDefaultMessage())))
                 .toList();
+        return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /**
+     * A query, path or form value of the wrong type, for example an enum value that does not exist: a field error on
+     * that parameter, like any other validation problem.
+     */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String field = ex instanceof MethodArgumentTypeMismatchException m ? m.getName() : ex.getPropertyName();
+        List<FieldError> errors =
+                List.of(new FieldError(field == null ? "request" : field, "This value is not allowed."));
         return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
     }
 
