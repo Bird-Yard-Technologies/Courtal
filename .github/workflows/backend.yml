@@ -1,0 +1,56 @@
+# Backend: formatting, build, unit tests and integration tests against PostgreSQL (Testcontainers).
+# Runs when the backend, the contract it is generated from, or the seed data it packages changes.
+name: Backend
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "api/openapi.yaml"
+      - "kit/data/seed.json"
+      - ".github/workflows/backend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "api/openapi.yaml"
+      - "kit/data/seed.json"
+      - ".github/workflows/backend.yml"
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # `build` regenerates the server interfaces from api/openapi.yaml, so a controller that no longer matches the
+      # contract fails to compile. It also runs spotlessCheck and every test. Docker is on the runner for Testcontainers.
+      - name: Build, check formatting and run every test
+        run: ./gradlew build
+
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/build/reports/tests/
+          retention-days: 7

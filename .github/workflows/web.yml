@@ -1,0 +1,100 @@
+# Website: lint, formatting, types, unit tests, the generated API types, a production build and the Playwright tests
+# at every phone size, on desktop and at 200% text zoom (AGENTS.md section 7). The end-to-end tests run against the
+# Prism mock server, so they need the api/ folder too.
+name: Website
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - "kit/**"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "kit/**"
+      - ".github/workflows/web.yml"
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formatting
+        run: npm run format:check
+
+      - name: Types
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      # Fails when someone changed the contract and the website's generated types were not regenerated.
+      # Last, so a stale schema does not hide problems in the steps above.
+      - name: API types up to date with api/openapi.yaml
+        run: npm run api:check
+
+  e2e:
+    name: Playwright at every size
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            api/package-lock.json
+
+      - name: Install the website and the mock server
+        run: |
+          npm ci --prefix web
+          npm ci --prefix api
+
+      - name: Install the browsers
+        working-directory: web
+        run: npx playwright install --with-deps chromium webkit
+
+      # Starts the mock server and a production build itself (web/playwright.config.ts).
+      - name: End-to-end tests
+        working-directory: web
+        run: npm run e2e
+
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 7
