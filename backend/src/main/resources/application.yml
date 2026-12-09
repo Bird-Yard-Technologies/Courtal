@@ -27,6 +27,9 @@ courtal:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
     cookie-secure: true
+    # Empty: the session cookies belong to the exact host (the website's address). Set it only to share them with
+    # subdomains, for example "courtal.app" for www.courtal.app too.
+    cookie-domain: ${AUTH_COOKIE_DOMAIN:}
     sign-in-limit: 10
     sign-up-limit: 5
     limit-window: 5m
@@ -34,6 +37,17 @@ courtal:
     # Comma-separated OAuth client ids from Google Cloud (website, later the apps). Empty: Google sign-in answers 501.
     google-client-ids: ${GOOGLE_CLIENT_IDS:}
     google-jwks-uri: https://www.googleapis.com/oauth2/v3/certs
+  chat:
+    # Messages one person may send within send-window (COURTAL-75).
+    send-limit: 30
+    send-window: 1m
+    # How often chats of finished games are closed and year-old ones deleted (decision D6).
+    close-every: 1m
+    # Browsers may open the live connection (/ws) only from these origins. The apps send no Origin header.
+    allowed-origins: ${COURTAL_WEB_URL:http://localhost:3000}
+  games:
+    # How often games whose end time passed are marked finished (COURTAL-88).
+    finish-every: 1m
   reference-data:
     # kit/data/seed.json, copied into the jar by the build.
     seed: classpath:seed/seed.json

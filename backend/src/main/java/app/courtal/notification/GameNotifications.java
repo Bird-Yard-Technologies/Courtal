@@ -1,0 +1,160 @@
+package app.courtal.notification;
+
+import app.courtal.game.GameEvents;
+import app.courtal.user.Language;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * Turns game and roster events into notifications, once the change is committed. Nobody hears about their own action.
+ * A failure here is logged and never undoes the change that caused it.
+ *
+ * <p>Joining with an instant link, cancelling a request, leaving and being removed notify nobody: they are not in the
+ * list of notifications to plan ({@code kit/docs/03-data-model.md}).
+ */
+@Component
+class GameNotifications {
+
+    private static final Logger log = LoggerFactory.getLogger(GameNotifications.class);
+
+    private final Notifications notifications;
+    private final NamedParameterJdbcTemplate jdbc;
+
+    GameNotifications(Notifications notifications, NamedParameterJdbcTemplate jdbc) {
+        this.notifications = notifications;
+        this.jdbc = jdbc;
+    }
+
+    /** What the texts need about a game. */
+    private record GameInfo(UUID organiserId, String organiserName, String titleEn, String titleRo) {
+        String title(Language lang) {
+            return lang == Language.ro ? titleRo : titleEn;
+        }
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.JoinRequested e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            if (g.organiserId() == null || g.organiserId().equals(e.userId())) {
+                return;
+            }
+            String name = firstName(e.userId());
+            notifications.notify(
+                    g.organiserId(),
+                    NotificationType.join_request,
+                    e.gameId(),
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> NotificationTexts.joinRequest(lang, n, name, g.title(lang)));
+        });
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.RequestAccepted e) {
+        safely(e, () -> answered(e.gameId(), e.userId(), e.by(), true));
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.RequestDeclined e) {
+        safely(e, () -> answered(e.gameId(), e.userId(), e.by(), false));
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.GameEdited e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            for (UUID player : people(e.gameId(), e.changedBy())) {
+                notifications.notify(
+                        player,
+                        NotificationType.game_changed,
+                        e.gameId(),
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.gameChanged(lang, g.organiserName(), g.title(lang)));
+            }
+        });
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.GameCancelled e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            for (UUID player : people(e.gameId(), e.cancelledBy())) {
+                notifications.notify(
+                        player,
+                        NotificationType.game_cancelled,
+                        e.gameId(),
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.gameCancelled(lang, g.organiserName(), g.title(lang)));
+            }
+        });
+    }
+
+    private void answered(UUID gameId, UUID userId, UUID by, boolean accepted) {
+        if (userId == null || userId.equals(by)) {
+            return;
+        }
+        GameInfo g = game(gameId);
+        notifications.notify(
+                userId,
+                accepted ? NotificationType.request_accepted : NotificationType.request_declined,
+                gameId,
+                null,
+                gameId.toString(),
+                (lang, n) -> accepted
+                        ? NotificationTexts.requestAccepted(lang, g.organiserName(), g.title(lang))
+                        : NotificationTexts.requestDeclined(lang, g.organiserName(), g.title(lang)));
+    }
+
+    private GameInfo game(UUID gameId) {
+        return jdbc.queryForObject(
+                "SELECT g.organiser_id, u.first_name, f.title_en, f.title_ro FROM games g"
+                        + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
+                        + " LEFT JOIN users u ON u.id = g.organiser_id WHERE g.id = :id",
+                Map.of("id", gameId),
+                (rs, i) -> new GameInfo(
+                        rs.getObject("organiser_id", UUID.class),
+                        Objects.requireNonNullElse(rs.getString("first_name"), "?"),
+                        rs.getString("title_en"),
+                        rs.getString("title_ro")));
+    }
+
+    /** Everyone in the game or waiting to be, with an account, except {@code except}. */
+    private List<UUID> people(UUID gameId, UUID except) {
+        return jdbc.queryForList(
+                "SELECT DISTINCT user_id FROM memberships WHERE game_id = :game AND user_id IS NOT NULL"
+                        + " AND user_id <> :except AND status IN ('requested', 'accepted')",
+                Map.of("game", gameId, "except", except),
+                UUID.class);
+    }
+
+    private String firstName(UUID userId) {
+        List<String> names =
+                jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", userId), String.class);
+        return names.isEmpty() ? "?" : names.getFirst();
+    }
+
+    private static void safely(Object event, Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException ex) {
+            log.error("Could not notify about {}", event, ex);
+        }
+    }
+}

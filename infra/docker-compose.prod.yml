@@ -1,0 +1,121 @@
+# Courtal in production on one machine: database, backend, website and the HTTPS entry point.
+# Use it on a single server (a VPS), or as the reference for another provider (decision D14 is still open).
+#
+#   cp infra/production.env.example infra/.env     # then fill in the values
+#   docker compose -f infra/docker-compose.prod.yml up -d
+#
+# Images come from the GitHub container registry; CI publishes them on every merge to main. To build them on this
+# machine instead, add --build. Every setting comes from infra/.env; production.env.example lists them all.
+name: courtal-prod
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-courtal}
+      POSTGRES_USER: ${POSTGRES_USER:-courtal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *restart
+    image: ${COURTAL_IMAGES:-ghcr.io/bird-yard-technologies}/courtal-backend:${COURTAL_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: infra/docker/backend.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-courtal}
+      DB_USERNAME: ${POSTGRES_USER:-courtal}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
+      COURTAL_WEB_URL: ${COURTAL_WEB_URL:?Set COURTAL_WEB_URL in infra/.env}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET in infra/.env}
+      AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      MAIL_HOST: ${MAIL_HOST:?Set MAIL_HOST in infra/.env}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in infra/.env}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:9000}
+      S3_REGION: ${S3_REGION:-eu-central-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in infra/.env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in infra/.env}
+      S3_BUCKET: ${S3_BUCKET:-courtal}
+
+  web:
+    <<: *restart
+    image: ${COURTAL_IMAGES:-ghcr.io/bird-yard-technologies}/courtal-web:${COURTAL_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      COURTAL_API_URL: http://backend:8080
+
+  # The only service with public ports. HTTPS certificates are kept in the caddy-data volume.
+  proxy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # Storage on this machine, for when there is no hosted S3-compatible service. Turned on by the
+  # bundled-storage profile (COMPOSE_PROFILES in infra/.env); with a hosted service, leave it off and set S3_ENDPOINT.
+  s3:
+    <<: *restart
+    image: rustfs/rustfs:1.0.7
+    profiles: [bundled-storage]
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in infra/.env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in infra/.env}
+      RUSTFS_REGION: ${S3_REGION:-eu-central-1}
+    volumes:
+      - s3-data:/data
+
+  s3-init:
+    image: amazon/aws-cli:2.43.4
+    profiles: [bundled-storage]
+    depends_on:
+      - s3
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in infra/.env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in infra/.env}
+      AWS_DEFAULT_REGION: ${S3_REGION:-eu-central-1}
+      S3_BUCKET: ${S3_BUCKET:-courtal}
+    volumes:
+      - ./scripts/create-bucket.sh:/create-bucket.sh:ro
+    entrypoint: ["/bin/sh", "/create-bucket.sh"]
+    restart: "no"
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
+  s3-data:

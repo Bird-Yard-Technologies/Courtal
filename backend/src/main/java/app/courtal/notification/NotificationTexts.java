@@ -1,0 +1,55 @@
+package app.courtal.notification;
+
+import app.courtal.user.Language;
+
+/**
+ * The short texts of notifications, in English and Romanian (D4). Plain sentences in the kit's tone: no exclamation
+ * marks, no dashes. {@code count} is how many events a notification groups.
+ */
+public final class NotificationTexts {
+
+    private NotificationTexts() {}
+
+    public static String joinRequest(Language lang, int count, String name, String title) {
+        if (lang == Language.ro) {
+            return count == 1
+                    ? name + " a cerut un loc în " + title
+                    : ro(count, "persoane") + " au cerut un loc în " + title;
+        }
+        return count == 1 ? name + " asked to join " + title : count + " people asked to join " + title;
+    }
+
+    public static String requestAccepted(Language lang, String organiser, String title) {
+        return lang == Language.ro ? organiser + " te-a acceptat în " + title : organiser + " accepted you in " + title;
+    }
+
+    public static String requestDeclined(Language lang, String organiser, String title) {
+        return lang == Language.ro
+                ? organiser + " nu a acceptat cererea ta pentru " + title
+                : organiser + " declined your request for " + title;
+    }
+
+    public static String gameChanged(Language lang, String organiser, String title) {
+        return lang == Language.ro
+                ? organiser + " a schimbat " + title + ". Vezi detaliile."
+                : organiser + " changed " + title + ". Check the details.";
+    }
+
+    public static String gameCancelled(Language lang, String organiser, String title) {
+        return lang == Language.ro ? organiser + " a anulat " + title : organiser + " cancelled " + title;
+    }
+
+    public static String chatMessage(Language lang, int count, String title) {
+        if (lang == Language.ro) {
+            return count == 1 ? "Mesaj nou în " + title : ro(count, "mesaje noi") + " în " + title;
+        }
+        return count == 1 ? "New message in " + title : count + " new messages in " + title;
+    }
+
+    /** Romanian puts "de" between a number and its noun from 20 on, except after 1 to 19 in the last two digits. */
+    static String ro(int count, String noun) {
+        int lastTwo = count % 100;
+        boolean de = count >= 20 && (lastTwo == 0 || lastTwo >= 20);
+        return count + (de ? " de " : " ") + noun;
+    }
+}

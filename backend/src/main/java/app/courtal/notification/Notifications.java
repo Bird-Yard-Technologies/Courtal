@@ -1,0 +1,131 @@
+package app.courtal.notification;
+
+import app.courtal.api.model.NotificationDto;
+import app.courtal.api.model.NotificationTypeDto;
+import app.courtal.api.model.NotificationsPageDto;
+import app.courtal.common.PageCursor;
+import app.courtal.user.Language;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Stores notifications per person and lists them. Every feature notifies through {@link #notify}; a burst of the same
+ * type about the same game or chat updates the person's unread notification instead of adding another one.
+ */
+@Service
+public class Notifications {
+
+    /** Writes the text in the recipient's language, for how many events the notification now groups. */
+    @FunctionalInterface
+    public interface Text {
+        String render(Language language, int count);
+    }
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final Clock clock;
+
+    Notifications(NamedParameterJdbcTemplate jdbc, Clock clock) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /**
+     * Notifies one person. {@code groupKey} says what bursts are grouped by, usually the game or chat id. A recipient
+     * who no longer exists is skipped.
+     */
+    @Transactional
+    public void notify(UUID recipient, NotificationType type, UUID gameId, UUID chatId, String groupKey, Text text) {
+        List<String> found =
+                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", recipient), String.class);
+        if (found.isEmpty()) {
+            return;
+        }
+        Language language = Language.valueOf(found.getFirst());
+        Timestamp now = Timestamp.from(clock.instant());
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("id", UUID.randomUUID())
+                .addValue("user", recipient)
+                .addValue("type", type.name())
+                .addValue("text", text.render(language, 1))
+                .addValue("game", gameId)
+                .addValue("chat", chatId)
+                .addValue("key", groupKey)
+                .addValue("now", now);
+        record Upserted(UUID id, int count) {}
+        Upserted row = jdbc.queryForObject(
+                """
+                INSERT INTO notifications (id, user_id, type, text, game_id, chat_id, group_key, created_at, updated_at)
+                VALUES (:id, :user, :type, :text, :game, :chat, :key, :now, :now)
+                ON CONFLICT (user_id, type, group_key) WHERE read_at IS NULL
+                DO UPDATE SET count = notifications.count + 1, updated_at = :now
+                RETURNING id, count
+                """, p, (rs, i) -> new Upserted(rs.getObject("id", UUID.class), rs.getInt("count")));
+        if (row.count() > 1) {
+            jdbc.update(
+                    "UPDATE notifications SET text = :text WHERE id = :id",
+                    Map.of("text", text.render(language, row.count()), "id", row.id()));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationsPageDto list(UUID userId, String cursor, int limit) {
+        PageCursor after = PageCursor.decode(cursor);
+        MapSqlParameterSource p =
+                new MapSqlParameterSource().addValue("user", userId).addValue("limit", limit + 1);
+        String sql = "SELECT id, type, text, game_id, chat_id, count, read_at, created_at, updated_at"
+                + " FROM notifications WHERE user_id = :user";
+        if (after != null) {
+            sql += " AND (updated_at, id) < (:afterAt, :afterId)";
+            p.addValue("afterAt", Timestamp.from(after.at())).addValue("afterId", after.id());
+        }
+        sql += " ORDER BY updated_at DESC, id DESC LIMIT :limit";
+        List<NotificationDto> rows = jdbc.query(
+                sql,
+                p,
+                (rs, i) -> new NotificationDto(
+                        rs.getObject("id", UUID.class),
+                        NotificationTypeDto.fromValue(rs.getString("type")),
+                        rs.getString("text"),
+                        rs.getObject("game_id", UUID.class),
+                        rs.getObject("chat_id", UUID.class),
+                        rs.getInt("count"),
+                        rs.getTimestamp("read_at") != null,
+                        rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),
+                        rs.getTimestamp("updated_at").toInstant().atOffset(ZoneOffset.UTC)));
+        boolean more = rows.size() > limit;
+        List<NotificationDto> page = more ? rows.subList(0, limit) : rows;
+        Integer unread = jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE user_id = :user AND read_at IS NULL",
+                Map.of("user", userId),
+                Integer.class);
+        String next = null;
+        if (more) {
+            NotificationDto last = page.getLast();
+            next = new PageCursor(last.getUpdatedAt().toInstant(), last.getId()).encode();
+        }
+        return new NotificationsPageDto(page, next, unread);
+    }
+
+    /** Marks these notifications read, or all of them when {@code ids} is empty. Other people's ids are ignored. */
+    @Transactional
+    public void markRead(UUID userId, List<UUID> ids) {
+        Instant now = clock.instant();
+        MapSqlParameterSource p =
+                new MapSqlParameterSource().addValue("user", userId).addValue("now", Timestamp.from(now));
+        String sql = "UPDATE notifications SET read_at = :now WHERE user_id = :user AND read_at IS NULL";
+        if (ids != null && !ids.isEmpty()) {
+            sql += " AND id IN (:ids)";
+            p.addValue("ids", ids);
+        }
+        jdbc.update(sql, p);
+    }
+}

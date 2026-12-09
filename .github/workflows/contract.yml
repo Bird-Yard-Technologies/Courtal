@@ -1,0 +1,92 @@
+# The API contract: the OpenAPI file is valid, and the code generated from it is up to date.
+# - The backend generates its interfaces on every build, so the Backend workflow (which also runs on contract changes)
+#   fails when the backend no longer matches.
+# - The website commits its generated types. Agent A changes the contract and cannot edit web/, so on a contract pull
+#   request a stale web/src/lib/api/schema.ts is reported as a warning for agent B to regenerate, not a failure. The
+#   Website workflow fails on it as soon as web/ changes.
+name: Contract
+
+on:
+  pull_request:
+    paths:
+      - "api/**"
+      - ".github/workflows/contract.yml"
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - ".github/workflows/contract.yml"
+
+concurrency:
+  group: contract-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: OpenAPI is valid
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint openapi.yaml
+        run: npm run lint
+
+  backend-generation:
+    name: Backend matches the contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Regenerates the interfaces and compiles the controllers that implement them.
+      - name: Generate and compile
+        run: ./gradlew compileJava
+
+  web-types:
+    name: Website types (warning only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: Compare web/src/lib/api/schema.ts with the contract
+        run: |
+          if ! npm run api:check; then
+            echo "::warning file=web/src/lib/api/schema.ts::The website's API types are out of date with api/openapi.yaml. Agent B: run npm run api:generate in web/."
+          fi

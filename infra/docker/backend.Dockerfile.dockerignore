@@ -1,0 +1,8 @@
+# Only what the backend build reads. Build context: the repository root.
+*
+!api/openapi.yaml
+!kit/data/seed.json
+!backend/
+backend/build/
+backend/.gradle/
+backend/bin/

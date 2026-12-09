@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -28,12 +29,19 @@ public class InviteService {
     private final GameRepository games;
     private final ReferenceData reference;
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    InviteService(GameRepository games, ReferenceData reference, JdbcTemplate jdbc, Clock clock) {
+    InviteService(
+            GameRepository games,
+            ReferenceData reference,
+            JdbcTemplate jdbc,
+            ApplicationEventPublisher events,
+            Clock clock) {
         this.games = games;
         this.reference = reference;
         this.jdbc = jdbc;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -124,6 +132,10 @@ public class InviteService {
         m.setPositionId(position);
         m.getAvailability().addAll(availability);
         games.saveAndFlush(game);
+        events.publishEvent(
+                status == MembershipStatus.accepted
+                        ? new GameEvents.PlayerJoined(game.getId(), m.getId(), userId, m.getSource())
+                        : new GameEvents.JoinRequested(game.getId(), m.getId(), userId, m.getSource()));
         return new Joined(game, m);
     }
 
