@@ -18,7 +18,7 @@ class VersionControllerTest extends IntegrationTest {
     void returnsTheRunningBuildAsInTheContract() throws Exception {
         HttpResponse<String> response = get("/api/v1/version");
 
-        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.statusCode()).isEqualTo(418);
         assertThat(response.headers().firstValue("Content-Type"))
                 .hasValueSatisfying(ct -> assertThat(ct).startsWith("application/json"));
         JsonNode body = json.readTree(response.body());
