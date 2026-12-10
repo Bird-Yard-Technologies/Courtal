@@ -84,3 +84,11 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Each game of a repeating series gets its own chat, so last week's talk stays out of this week's game.
 - **Date:** 2026-12-09
 - **Jira:** COURTAL-20
+
+### D9 · What Courtal does with payments
+- **Decision:**
+  - There are no real payments in the app: Courtal never moves money.
+  - Payment requests only, as in the prototype. The organiser sets the court price and a method (a Revolut link, a bank transfer to an IBAN, or cash), Courtal works out each share and sends the requests.
+  - "Paid" is marked by hand by the organiser.
+- **Date:** 2026-12-10
+- **Jira:** COURTAL-23
