@@ -274,7 +274,7 @@ function Footer({
 
   if (game.myStatus === "requested") {
     return (
-      <div className={styles.pending} role="status">
+      <div className={styles.pending} aria-live="polite">
         <span className={styles.pendingText}>{format(t.waiting, { name: game.organiser.firstName })}</span>
         <button
           type="button"
@@ -292,7 +292,7 @@ function Footer({
   if (game.myStatus === "accepted") {
     return (
       <>
-        <div className={styles.in} role="status">
+        <div className={styles.in} aria-live="polite">
           <span className={styles.inText}>
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path
