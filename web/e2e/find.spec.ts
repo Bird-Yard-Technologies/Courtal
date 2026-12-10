@@ -327,6 +327,31 @@ test.describe("Find a match", () => {
     await expect(s).toHaveCount(0);
   });
 
+  test("starts a new request afresh after editing one, and sends it as new", async ({ page }) => {
+    await page.goto(`/?sheet=find:${REQUEST_ID}`);
+    const s = sheet(page);
+    await expect(s.getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
+    // A change, then the sheet closed without saving.
+    await cell(page, "Sunday 13 December", 10).click();
+    await page.keyboard.press("Escape");
+    await expect(s).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Find a match" }).click();
+    await expect(s).toHaveAttribute("data-state", "open");
+    await expect(page).toHaveURL(/\?sheet=find$/);
+    await expect(s.getByRole("button", { name: "Tennis", pressed: true })).toBeVisible();
+    await expect(perDay(page)).toHaveAttribute("aria-checked", "false");
+    await expect(sendButton(page)).toBeDisabled();
+
+    await days(page).getByRole("button", { name: "Saturday 12 December" }).click();
+    await s.getByRole("button", { name: /^Evening/ }).click();
+    const body = await sendAndReadBody(page, "POST");
+    expect(body).toMatchObject({ sportId: "tennis", days: ["2026-12-12"], timeWindowIds: ["evening"] });
+    await expect(page.getByRole("status")).toHaveText(
+      "Request sent. We'll tell you as soon as someone fits.",
+    );
+  });
+
   test("is in Romanian for Romanian pages", async ({ page }) => {
     await page.goto("/ro?sheet=find");
     const s = sheet(page);

@@ -54,8 +54,10 @@ export function FindSheet({ reference }: { reference: FindReference }) {
     dispatch(action);
   };
   const [busy, setBusy] = useState(false);
-  /** The request being edited, once it has loaded. */
+  /** The request last loaded to edit. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** Whether the form holds a request loaded to edit, so a new request starts afresh instead. */
+  const holdsRequest = useRef(false);
 
   const today = useToday();
   const week = useMemo(() => (today ? daysFrom(today, 7, language) : []), [today, language]);
@@ -64,16 +66,20 @@ export function FindSheet({ reference }: { reference: FindReference }) {
   const entry = useSheetStack().find((e) => parseEntry(e).name === FIND_SHEET);
   const open = entry !== undefined;
   const requestId = entry ? parseEntry(entry).param : undefined;
+  /** The request Send request saves: only the one the sheet is open on, never one edited earlier. */
+  const editingNow = requestId && editing === requestId ? editing : null;
 
   // A new request starts from the main sport, the level they play it at and their city, as long as the
-  // form is untouched.
+  // form is untouched. After editing a request, saved or not, it starts afresh.
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
   const mainSport = me?.mainSport && me.mainSport !== "all" ? me.mainSport : undefined;
   const mainLevel = me?.sports.find((s) => s.sportId === mainSport)?.levelId ?? undefined;
   const homeCity = me?.cityId;
   useEffect(() => {
-    if (!open || requestId || touched.current) return;
+    if (!open || requestId || (touched.current && !holdsRequest.current)) return;
+    holdsRequest.current = false;
+    touched.current = false;
     dispatch({
       type: "reset",
       state: initialState(reference, { sportId: mainSport, levelId: mainLevel, cityId: homeCity }),
@@ -90,6 +96,7 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         if (!current) return;
         if (data && data.status === "open") {
           touched.current = false;
+          holdsRequest.current = true;
           dispatch({ type: "reset", state: fromRequest(data, weekDates) });
           setEditing(data.id);
         } else {
@@ -108,7 +115,7 @@ export function FindSheet({ reference }: { reference: FindReference }) {
   }, [requestId, weekDates, t]);
 
   const days = daysIn(state, weekDates);
-  const ready = canSend(state, weekDates) && (!requestId || editing === requestId);
+  const ready = canSend(state, weekDates) && (!requestId || editingNow !== null);
   const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
   const gridDays: GridDay[] = week
     .filter((d) => days.includes(d.date))
@@ -121,17 +128,17 @@ export function FindSheet({ reference }: { reference: FindReference }) {
       const api = browserApi();
       const body = toInput(reference, state, weekDates);
       const headers = await csrfHeaders(api);
-      const { data, response } = editing
+      const { data, response } = editingNow
         ? await api.PUT("/api/v1/me/match-requests/{requestId}", {
-            params: { path: { requestId: editing } },
+            params: { path: { requestId: editingNow } },
             body,
             headers,
           })
         : await api.POST("/api/v1/me/match-requests", { body, headers });
       if (data) {
-        showToast(editing ? t.saved : t.sent);
+        showToast(editingNow ? t.saved : t.sent);
         touched.current = false;
-        if (!editing) {
+        if (!editingNow) {
           dispatch({
             type: "reset",
             state: initialState(reference, {
