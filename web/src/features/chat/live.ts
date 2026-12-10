@@ -62,6 +62,12 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
   let live = false;
   let attempt = 0;
   let mustRefresh = false;
+  /**
+   * Whether the session was already refreshed since the last time the chat was live. A server that still
+   * says `unauthorized` after a fresh session (a CSRF token that does not match, say) is then tried again
+   * with the growing waits, not refreshed and reconnected at once over and over.
+   */
+  let refreshed = false;
   let lastHeard = 0;
   /** How long the server may stay silent before the connection counts as dead; 0 without heartbeats. */
   let silenceLimit = 0;
@@ -86,8 +92,9 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
     clearTimers();
     if (stopped) return;
     status("offline");
-    if (mustRefresh && options.refreshSession) {
+    if (mustRefresh && options.refreshSession && !refreshed) {
       mustRefresh = false;
+      refreshed = true;
       void options.refreshSession().then((ok) => {
         if (stopped || socket) return;
         if (ok) open();
@@ -95,6 +102,7 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
       });
       return;
     }
+    mustRefresh = false;
     retryLater();
   };
 
@@ -164,6 +172,7 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
           send(ws, encodeFrame({ command: "SUBSCRIBE", headers: { id: "sub-0", destination }, body: "" }));
           live = true;
           attempt = 0;
+          refreshed = false;
           status("live");
           catchUpTimer = setTimeout(() => {
             if (ws === socket && live) handlers.onLive();

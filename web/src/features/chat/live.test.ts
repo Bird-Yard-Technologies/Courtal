@@ -208,6 +208,35 @@ describe("the live connection", () => {
     stop();
   });
 
+  it("waits before trying again when the server still says unauthorized after a refresh", async () => {
+    const refreshSession = vi.fn(async () => true);
+    const { stop } = await start(handlers(), { refreshSession });
+    const refuse = async () => {
+      last().accept();
+      await vi.advanceTimersByTimeAsync(0);
+      last().push("ERROR\nmessage:unauthorized\n\n\0");
+      last().drop();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await refuse();
+    expect(refreshSession).toHaveBeenCalledOnce();
+    expect(FakeSocket.all).toHaveLength(2);
+    // Refused again with the fresh session: no second refresh, and no new socket until the first wait.
+    await refuse();
+    expect(refreshSession).toHaveBeenCalledOnce();
+    expect(FakeSocket.all).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all).toHaveLength(3);
+    // Once live again, a later unauthorized refreshes again.
+    await handshake();
+    last().push("ERROR\nmessage:unauthorized\n\n\0");
+    last().drop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshSession).toHaveBeenCalledTimes(2);
+    expect(FakeSocket.all).toHaveLength(4);
+    stop();
+  });
+
   it("stops for good when the chat is not ours", async () => {
     const { h } = await start();
     await handshake();
