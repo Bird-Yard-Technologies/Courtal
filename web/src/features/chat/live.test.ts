@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CATCH_UP_DELAY_MS, connectChatLive, type LiveHandlers } from "./live";
+import { CATCH_UP_DELAY_MS, connectChatLive, type ChatEvent, type LiveStatus } from "./live";
 import { decodeFrames } from "./stomp";
 
 const CHAT = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
@@ -70,8 +70,13 @@ const event = (chatId: string, id: string) =>
     },
   })}\0`;
 
-function handlers(): LiveHandlers & { [K in keyof LiveHandlers]-?: ReturnType<typeof vi.fn> } {
-  return { onEvent: vi.fn(), onLive: vi.fn(), onGone: vi.fn(), onStatus: vi.fn() };
+function handlers() {
+  return {
+    onEvent: vi.fn<(event: ChatEvent) => void>(),
+    onLive: vi.fn<() => void>(),
+    onGone: vi.fn<() => void>(),
+    onStatus: vi.fn<(status: LiveStatus) => void>(),
+  };
 }
 
 async function start(h = handlers(), extra: { refreshSession?: () => Promise<boolean> } = {}) {
