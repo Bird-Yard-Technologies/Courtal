@@ -38,8 +38,8 @@ test.describe("app shell", () => {
     }
   });
 
-  // Home opens real sheets now (home.spec.ts and organise.spec.ts); the other tabs still have the sample.
-  for (const tab of TABS.slice(1)) {
+  // Home and Games are built (home.spec.ts, games.spec.ts); Courts and Profile still have the sample sheet.
+  for (const tab of TABS.filter((t) => t.name === "Courts" || t.name === "Profile")) {
     test(`${tab.name}: opens a sheet on top, keeps both through a reload, and closes it`, async ({
       page,
     }) => {

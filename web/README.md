@@ -93,8 +93,18 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The user:** `src/lib/me.ts` loads `GET /api/v1/me` once and shares it: Home's greeting, initial and main sport, and the Organise sheet's preselected sport, all read it with `useMe()`.
 - **The greeting:** good morning, afternoon or evening by the hour in Cluj, turning at 12:00 and 18:00 as in the prototype. It is filled in only in the browser, so a built page never fixes the time.
 - **Main sport:** `SportMenu.tsx`, the button next to the greeting and its menu (All or one sport, with the seed's emoji). A pick shows at once and is saved with `PATCH /api/v1/me`; if saving fails, the sport goes back and a toast says so. It filters the open games and preselects the sport in Organise.
-- **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. `home.ts` turns each game into a card, with dates in Cluj's time.
+- **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
 - **Not working yet:** the Chats button (E5), Find a match (E6-S3) and the game cards (the game sheet, E4-S7) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
+
+## Games tab
+
+- **Where:** `src/features/games/`, shown by `src/app/[lang]/(app)/games/page.tsx`.
+- **The week:** seven days from today in Cluj, never the prototype's fixed December week. The open games come from `GET /api/v1/open-games` for that week, every sport, and the sport chips filter them in the browser.
+- **Calendar** (the default): the week strip with a green dot for each open game (up to three) and a dark one on days you organise a game, then the chosen day's games under "Today", "Tomorrow, Fri 11 Dec" or "Saturday 12 December".
+- **List:** "Organised by you", then "Players needed", this week's open games in time order.
+- **Your games:** `GET /api/v1/me/games?role=organised`, the ones with a time this week, tagged with their requests. Their level comes from `GET /api/v1/games/{gameId}`, because the list of your games has none.
+- **In the URL:** the view, sport and day (`?view=list&sport=tennis&day=2026-12-12`), so a reload keeps them; `games-query.ts` reads and writes them. Without a sport in the URL the filter starts on your main sport.
+- **Cards:** `card.ts` turns open games and your games into game cards; Home uses it too. Tapping a card shows "This screen is being built." until the game sheet (E4-S7) and the organiser sheet (E4-S8) exist.
 
 ## Design tokens and type
 
