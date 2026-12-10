@@ -1,0 +1,302 @@
+package app.courtal.game;
+
+import app.courtal.api.model.CostSplitDto;
+import app.courtal.api.model.CostSplitInputDto;
+import app.courtal.api.model.CostSplitPlayerDto;
+import app.courtal.api.model.MyPaymentDto;
+import app.courtal.api.model.PaymentMethodDto;
+import app.courtal.common.error.ApiException;
+import app.courtal.user.Language;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Split the cost (decision D9): the organiser sets the court price and how to pay, Courtal works out each share, sends
+ * payment requests and reminders, and keeps the Paid marks the organiser sets by hand. No money moves through
+ * Courtal.
+ */
+@Service
+public class CostSplits {
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    CostSplits(NamedParameterJdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock) {
+        this.jdbc = jdbc;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    /** The share of one filled spot: the price divided by the spots, rounded up to the whole RON. */
+    static int share(int priceRon, int filledSpots) {
+        return (priceRon + filledSpots - 1) / Math.max(filledSpots, 1);
+    }
+
+    @Transactional(readOnly = true)
+    public CostSplitDto get(UUID me, UUID gameId) {
+        own(me, gameId, false);
+        return split(gameId, me);
+    }
+
+    @Transactional
+    public CostSplitDto set(UUID me, UUID gameId, CostSplitInputDto input) {
+        Owned game = own(me, gameId, true);
+        requireNotCancelled(game);
+        String details =
+                input.getPaymentDetails() == null || input.getPaymentDetails().isBlank()
+                        ? null
+                        : input.getPaymentDetails().strip();
+        jdbc.update(
+                "UPDATE games SET price_bani = :bani, payment_method = :method, payment_details = :details,"
+                        + " updated_at = :now WHERE id = :game",
+                new MapSqlParameterSource()
+                        .addValue("bani", input.getPriceRon() * 100)
+                        .addValue("method", input.getMethod().getValue())
+                        .addValue("details", details)
+                        .addValue("now", now())
+                        .addValue("game", gameId));
+        return split(gameId, me);
+    }
+
+    @Transactional
+    public CostSplitDto setPaid(UUID me, UUID gameId, UUID membershipId, boolean paid) {
+        own(me, gameId, true);
+        int updated = jdbc.update(
+                "UPDATE memberships SET paid = :paid, paid_at = CASE WHEN CAST(:paid AS boolean) THEN CAST(:now AS timestamptz) END, updated_at = :now"
+                        + " WHERE id = :membership AND game_id = :game AND role = 'player' AND status = 'accepted'",
+                new MapSqlParameterSource()
+                        .addValue("paid", paid)
+                        .addValue("now", now())
+                        .addValue("membership", membershipId)
+                        .addValue("game", gameId));
+        if (updated == 0) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND, "member-not-found", "Player not found", "This person is not in this game.");
+        }
+        return split(gameId, me);
+    }
+
+    /** "Send payment requests": every unpaid player with an account is asked for the share, once. */
+    @Transactional
+    public CostSplitDto sendRequests(UUID me, UUID gameId) {
+        Owned game = own(me, gameId, true);
+        requireNotCancelled(game);
+        if (game.priceRon() == null) {
+            throw conflict("price-not-set", "Price not set", "Set the court price before sending payment requests.");
+        }
+        if (game.requestsSentAt() != null) {
+            throw conflict(
+                    "requests-already-sent", "Requests already sent", "Requests are out. Send a reminder instead.");
+        }
+        ask(game, false);
+        jdbc.update(
+                "UPDATE games SET payment_requests_sent_at = :now WHERE id = :game",
+                Map.of("now", now(), "game", gameId));
+        events.publishEvent(new GameEvents.PaymentRequestsSent(gameId, false));
+        return split(gameId, me);
+    }
+
+    /** "Send a reminder": only unpaid players with an account, with the current share. */
+    @Transactional
+    public CostSplitDto sendReminder(UUID me, UUID gameId) {
+        Owned game = own(me, gameId, true);
+        requireNotCancelled(game);
+        if (game.requestsSentAt() == null) {
+            throw conflict("requests-not-sent", "No requests yet", "Send payment requests first.");
+        }
+        ask(game, true);
+        events.publishEvent(new GameEvents.PaymentRequestsSent(gameId, true));
+        return split(gameId, me);
+    }
+
+    @Transactional(readOnly = true)
+    public MyPaymentDto myPayment(UUID me, UUID gameId) {
+        Language lang = language(me);
+        return jdbc
+                .query(
+                        """
+                        SELECT r.amount_ron, r.method, r.requested_at, m.paid, g.payment_details,
+                               coalesce(o.first_name, '?') AS organiser, f.title_en, f.title_ro
+                        FROM payment_requests r
+                        JOIN memberships m ON m.id = r.membership_id
+                        JOIN games g ON g.id = r.game_id
+                        JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id
+                        LEFT JOIN users o ON o.id = g.organiser_id
+                        WHERE r.game_id = :game AND r.user_id = :me
+                        """,
+                        Map.of("game", gameId, "me", me),
+                        (rs, i) -> new MyPaymentDto(
+                                gameId,
+                                lang == Language.ro ? rs.getString("title_ro") : rs.getString("title_en"),
+                                rs.getString("organiser"),
+                                rs.getInt("amount_ron"),
+                                PaymentMethodDto.fromValue(rs.getString("method")),
+                                rs.getString("payment_details"),
+                                rs.getBoolean("paid"),
+                                rs.getTimestamp("requested_at").toInstant().atOffset(ZoneOffset.UTC)))
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "payment-not-found",
+                        "No payment request",
+                        "You have no payment request for this game."));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private record Owned(UUID id, String status, Integer priceRon, String method, Instant requestsSentAt) {}
+
+    /** The game, if {@code me} organises it; locked when it is about to change. To anyone else it does not exist. */
+    private Owned own(UUID me, UUID gameId, boolean lock) {
+        return jdbc
+                .query(
+                        "SELECT id, status, price_bani, payment_method, payment_requests_sent_at FROM games"
+                                + " WHERE id = :game AND organiser_id = :me" + (lock ? " FOR UPDATE" : ""),
+                        Map.of("game", gameId, "me", me),
+                        (rs, i) -> {
+                            Integer bani = (Integer) rs.getObject("price_bani");
+                            Timestamp sent = rs.getTimestamp("payment_requests_sent_at");
+                            return new Owned(
+                                    rs.getObject("id", UUID.class),
+                                    rs.getString("status"),
+                                    bani == null ? null : bani / 100,
+                                    rs.getString("payment_method"),
+                                    sent == null ? null : sent.toInstant());
+                        })
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "game-not-found",
+                        "Game not found",
+                        "This game does not exist or is not yours."));
+    }
+
+    /** Asks every unpaid player with an account for the current share; a reminder updates existing requests. */
+    private void ask(Owned game, boolean reminder) {
+        int share = share(game.priceRon(), filledSpots(game.id()));
+        Timestamp now = now();
+        record Target(UUID membershipId, UUID userId, boolean requested) {}
+        List<Target> targets = jdbc.query(
+                """
+                SELECT m.id, m.user_id, r.membership_id IS NOT NULL AS requested
+                FROM memberships m LEFT JOIN payment_requests r ON r.membership_id = m.id
+                WHERE m.game_id = :game AND m.role = 'player' AND m.status = 'accepted'
+                  AND m.user_id IS NOT NULL AND NOT m.paid
+                """,
+                Map.of("game", game.id()),
+                (rs, i) -> new Target(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("user_id", UUID.class),
+                        rs.getBoolean("requested")));
+        for (Target t : targets) {
+            MapSqlParameterSource p = new MapSqlParameterSource()
+                    .addValue("membership", t.membershipId())
+                    .addValue("game", game.id())
+                    .addValue("user", t.userId())
+                    .addValue("amount", share)
+                    .addValue("method", game.method())
+                    .addValue("now", now);
+            if (t.requested()) {
+                jdbc.update(
+                        "UPDATE payment_requests SET amount_ron = :amount, method = :method, reminded_at = :now"
+                                + " WHERE membership_id = :membership",
+                        p);
+            } else {
+                jdbc.update(
+                        "INSERT INTO payment_requests (membership_id, game_id, user_id, amount_ron, method, requested_at)"
+                                + " VALUES (:membership, :game, :user, :amount, :method, :now)",
+                        p);
+            }
+            events.publishEvent(
+                    new GameEvents.PaymentRequested(game.id(), t.userId(), share, reminder && t.requested()));
+        }
+    }
+
+    private CostSplitDto split(UUID gameId, UUID me) {
+        Language lang = language(me);
+        record Row(Integer priceRon, String method, String details, Timestamp sentAt) {}
+        Row game = jdbc.queryForObject(
+                "SELECT price_bani, payment_method, payment_details, payment_requests_sent_at FROM games WHERE id = :game",
+                Map.of("game", gameId),
+                (rs, i) -> {
+                    Integer bani = (Integer) rs.getObject("price_bani");
+                    return new Row(
+                            bani == null ? null : bani / 100,
+                            rs.getString("payment_method"),
+                            rs.getString("payment_details"),
+                            rs.getTimestamp("payment_requests_sent_at"));
+                });
+        int filled = filledSpots(gameId);
+        List<CostSplitPlayerDto> players = jdbc.query("""
+                SELECT m.id, m.user_id, m.paid, r.membership_id IS NOT NULL AS requested,
+                       coalesce(u.first_name, m.guest_name) AS name
+                FROM memberships m
+                LEFT JOIN users u ON u.id = m.user_id
+                LEFT JOIN payment_requests r ON r.membership_id = m.id
+                WHERE m.game_id = :game AND m.role = 'player' AND m.status = 'accepted'
+                ORDER BY m.created_at, m.id
+                """, Map.of("game", gameId), (rs, i) -> {
+            String name = rs.getString("name");
+            return new CostSplitPlayerDto(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("user_id", UUID.class),
+                    name != null ? name : lang == Language.ro ? "Fost jucător" : "Former player",
+                    rs.getBoolean("paid"),
+                    rs.getBoolean("requested"));
+        });
+        OffsetDateTime sent =
+                game.sentAt() == null ? null : game.sentAt().toInstant().atOffset(ZoneOffset.UTC);
+        return new CostSplitDto(
+                game.priceRon(),
+                game.method() == null ? null : PaymentMethodDto.fromValue(game.method()),
+                game.details(),
+                filled,
+                game.priceRon() == null ? null : share(game.priceRon(), filled),
+                sent,
+                players);
+    }
+
+    private int filledSpots(UUID gameId) {
+        Integer n = jdbc.queryForObject(
+                "SELECT count(*) FROM memberships WHERE game_id = :game AND status = 'accepted'",
+                Map.of("game", gameId),
+                Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    private static void requireNotCancelled(Owned game) {
+        if ("cancelled".equals(game.status())) {
+            throw conflict("game-cancelled", "Game cancelled", "This game was cancelled.");
+        }
+    }
+
+    private static ApiException conflict(String type, String title, String detail) {
+        return new ApiException(HttpStatus.CONFLICT, type, title, detail);
+    }
+
+    private Language language(UUID me) {
+        List<String> found =
+                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
+        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+    }
+
+    private Timestamp now() {
+        return Timestamp.from(clock.instant().truncatedTo(ChronoUnit.MICROS));
+    }
+}

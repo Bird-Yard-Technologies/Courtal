@@ -24,6 +24,15 @@ public final class GameEvents {
     /** A person earned a badge (COURTAL-89), for the Home feed and a notification. */
     public record BadgeEarned(UUID userId, String badgeId, java.time.Instant earnedAt) {}
 
+    /**
+     * The organiser sent payment requests, or a reminder (decision D9): one event per player asked to pay, with the
+     * amount asked.
+     */
+    public record PaymentRequested(UUID gameId, UUID userId, int amountRon, boolean reminder) {}
+
+    /** Payment requests or a reminder went out for a game; the chat says so. */
+    public record PaymentRequestsSent(UUID gameId, boolean reminder) {}
+
     /** Someone asked for a spot and waits for the organiser: from the public list, or a link that needs approval. */
     public record JoinRequested(UUID gameId, UUID membershipId, UUID userId, MembershipSource source) {}
 
