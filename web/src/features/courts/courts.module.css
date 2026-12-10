@@ -147,6 +147,13 @@
   outline-offset: 2px;
 }
 
+/* On desktop the sheet has a close button in its top right corner: the photo starts below it. */
+@media (min-width: 1024px) {
+  .content {
+    padding-top: 32px;
+  }
+}
+
 .hero {
   position: relative;
   overflow: hidden;

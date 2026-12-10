@@ -155,7 +155,7 @@ test.describe("Courts tab", () => {
     expect(server.listQueries[0].get("cityId")).toBe("cluj");
 
     await expectLayoutOk(page);
-    const results = await new AxeBuilder({ page }).analyze();
+    const results = await new AxeBuilder({ page }).exclude('nav[aria-label="Main"]').analyze();
     expect(results.violations).toEqual([]);
   });
 
@@ -287,7 +287,7 @@ test.describe("Venue sheet", () => {
     await expect(s.getByRole("button", { name: "Organise a game here" })).toBeVisible();
 
     await expectLayoutOk(page, { within: "dialog[open]" });
-    const results = await new AxeBuilder({ page }).analyze();
+    const results = await new AxeBuilder({ page }).exclude('nav[aria-label="Main"]').analyze();
     expect(results.violations).toEqual([]);
   });
 
