@@ -1,0 +1,204 @@
+import type { SportId } from "@/components/cards/sport-images";
+import { format, type Messages } from "@/i18n/messages";
+import type { components } from "@/lib/api/schema";
+import { bucharestDate, bucharestTime, longDate, nextDay, shortDate } from "@/lib/dates";
+import type { Language } from "@/lib/language";
+
+import { plural } from "../games/card";
+
+import type { GameSheetReference } from "./reference";
+
+export type GameDetail = components["schemas"]["GameDetail"];
+export type PlayerSummary = components["schemas"]["PlayerSummary"];
+export type PlayerProfile = components["schemas"]["PlayerProfile"];
+export type MyStatus = GameDetail["myStatus"];
+
+type Texts = Messages["gameSheet"];
+
+const SPORTS: readonly string[] = ["tennis", "football", "padel", "volleyball", "basketball"];
+
+/** The sport's court image; football for a sport without one. */
+export function sportImage(sportId: string): SportId {
+  return (SPORTS.includes(sportId) ? sportId : "football") as SportId;
+}
+
+/** "Today", "Tomorrow" or the date as the prototype's dayTag writes it, with `other` for the rest. */
+function dayName(date: string, today: string, t: Texts, other: string): string {
+  if (date === today) return t.today;
+  if (date === nextDay(today)) return t.tomorrow;
+  return other;
+}
+
+/** The hero's tag: "Thu 3 Dec, 20:30", "Today, 19:30". Empty for a game without a time. */
+export function heroDate(game: GameDetail, t: Texts, language: Language, today: string): string {
+  if (!game.startsAt) return "";
+  const date = bucharestDate(game.startsAt);
+  return `${dayName(date, today, t, shortDate(date, language))}, ${bucharestTime(game.startsAt)}`;
+}
+
+/** "When": "Thursday 3 Dec, 20:30-22:00", "Tomorrow, 19:00-20:30", or "Players pick a time". */
+export function whenText(game: GameDetail, t: Texts, language: Language, today: string): string {
+  if (!game.startsAt) return t.playersPickTime;
+  const date = bucharestDate(game.startsAt);
+  const end = game.endsAt ? `-${bucharestTime(game.endsAt)}` : "";
+  return `${dayName(date, today, t, longDate(date, language))}, ${bucharestTime(game.startsAt)}${end}`;
+}
+
+/** Every spot in the game: the players in it (organiser and friends added by name included) and the free ones. */
+export function totalSpots(game: GameDetail): number {
+  return game.players.length + game.spotsOpen;
+}
+
+/** The four boxes under the hero: When, Format, Level, Spots open. */
+export function infoGrid(
+  game: GameDetail,
+  ref: GameSheetReference,
+  t: Texts,
+  language: Language,
+  today: string,
+): { key: string; label: string; value: string }[] {
+  return [
+    { key: "when", label: t.when, value: whenText(game, t, language, today) },
+    { key: "format", label: t.format, value: game.title },
+    { key: "level", label: t.level, value: levelLabel(game.levelId, ref) },
+    {
+      key: "spots",
+      label: t.spotsOpen,
+      value: format(t.spots, { open: game.spotsOpen, total: totalSpots(game) }),
+    },
+  ];
+}
+
+export function levelLabel(levelId: string | null | undefined, ref: GameSheetReference): string {
+  return ref.levels.find((level) => level.id === levelId)?.label ?? "";
+}
+
+/** The prototype's Google Maps search: the venue's name and the city. */
+export function mapsUrl(venueName: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venueName}, Cluj-Napoca`)}`;
+}
+
+/** The positions you can pick, with how many are open; only those with a free spot. */
+export function pickablePositions(
+  game: GameDetail,
+  ref: GameSheetReference,
+): { positionId: string; label: string; open: number }[] {
+  if (!game.positionsEnabled) return [];
+  return game.openPositions.flatMap(({ positionId, open }) =>
+    positionId && open > 0
+      ? [{ positionId, label: ref.positions[positionId]?.label ?? positionId, open }]
+      : [],
+  );
+}
+
+/** Whether you choose a position before asking: only in games with positions, before you have asked. */
+export function showsPicker(game: GameDetail): boolean {
+  return game.positionsEnabled && !game.myStatus;
+}
+
+/** The main button: "Ask to join as goalkeeper", "Ask to join", or "Pick a position first". */
+export function askLabel(
+  game: GameDetail,
+  picked: string | null,
+  ref: GameSheetReference,
+  t: Texts,
+): { label: string; ready: boolean } {
+  if (!game.positionsEnabled) return { label: t.ask, ready: true };
+  if (!picked) return { label: t.pickFirst, ready: false };
+  return { label: format(t.askAs, { position: ref.positions[picked]?.inSentence ?? picked }), ready: true };
+}
+
+/** The picked position, if it is still one you can pick. */
+export function validPick(game: GameDetail, picked: string | null, ref: GameSheetReference): string | null {
+  return picked && pickablePositions(game, ref).some((p) => p.positionId === picked) ? picked : null;
+}
+
+export type PlayerRow = {
+  key: string;
+  userId: string | null;
+  name: string;
+  initial: string;
+  tone: "player" | "you" | "organiser";
+  /** "Intermediate, 27 games", or "27 games" when the player has not set a level (D3). Empty for a guest. */
+  sub: string;
+  /** The position, in games with several. */
+  position: string;
+  /** "player" opens their profile, "you" opens your Profile tab, "none" for a friend added by name. */
+  opens: "player" | "you" | "none";
+};
+
+export function gamesCount(n: number, t: Texts, language: Language): string {
+  return plural(n, { one: t.gamesOne, other: t.gamesOther, many: t.gamesMany }, language);
+}
+
+/**
+ * The players under "Organised by {name}", in the API's order (organiser first), as the prototype lists
+ * them: the organiser in green as "{name}, organiser", you in Abyss as "You", the others in Fresh.
+ */
+export function playerRows(
+  game: GameDetail,
+  myId: string | undefined,
+  ref: GameSheetReference,
+  t: Texts,
+  language: Language,
+): PlayerRow[] {
+  // Positions are only on in formats with more than one (the Organise sheet's switch).
+  const withPositions = game.positionsEnabled;
+  return game.players.map((player, index) => {
+    const isMe = !!myId && player.userId === myId;
+    const level = levelLabel(player.levelId, ref);
+    const games = gamesCount(player.gamesPlayed, t, language);
+    return {
+      key: player.userId ?? `guest-${index}`,
+      userId: player.userId,
+      name: isMe
+        ? t.you
+        : player.organiser
+          ? format(t.organiser, { name: player.firstName })
+          : player.firstName,
+      initial: player.initial,
+      tone: isMe ? "you" : player.organiser ? "organiser" : "player",
+      // A friend added by name has no account, so no level or games to show.
+      sub: player.guest ? "" : level ? format(t.levelGames, { level, games }) : games,
+      position: withPositions && player.positionId ? (ref.positions[player.positionId]?.label ?? "") : "",
+      opens: isMe ? "you" : player.userId ? "player" : "none",
+    };
+  });
+}
+
+/** What the player sheet says under the level: "Usually plays defender", or "40 games on Courtal". */
+export function positionLine(
+  profile: PlayerProfile,
+  ref: GameSheetReference,
+  t: Texts,
+  language: Language,
+): string {
+  const position = profile.preferredPositionId ? ref.positions[profile.preferredPositionId] : undefined;
+  if (position) return format(t.usuallyPlays, { position: position.inSentence });
+  return plural(
+    profile.gamesPlayed,
+    { one: t.onCourtalOne, other: t.onCourtalOther, many: t.onCourtalMany },
+    language,
+  );
+}
+
+/** The problem types a join or leave can fail with (api/openapi.yaml, JoinConflict and askToJoin). */
+export function problemMessage(type: string | undefined, fallback: string, t: Texts): string {
+  const name = type?.split("/").pop();
+  switch (name) {
+    case "position-full":
+      return t.positionFull;
+    case "game-full":
+      return t.gameFull;
+    case "game-cancelled":
+      return t.gameCancelled;
+    case "game-past":
+      return t.gamePast;
+    case "request-declined":
+      return t.declined;
+    case "time-not-set":
+      return t.timeNotSet;
+    default:
+      return fallback;
+  }
+}
