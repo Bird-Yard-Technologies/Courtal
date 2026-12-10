@@ -187,6 +187,38 @@ test.describe("Courts tab", () => {
     await expect(page.getByText("7 venues in Cluj-Napoca")).toBeVisible();
   });
 
+  test("draws no clear button of the browser's own in the search box", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openCourts(page);
+    await search(page).fill("stadion");
+
+    // Chrome's clear button is blue and Safari's grey, at the right end of the field. With a short word typed,
+    // that end of the field must be plain white.
+    const png = (await search(page).screenshot()).toString("base64");
+    const stray = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data: pixels, width, height } = context.getImageData(0, 0, image.width, image.height);
+      let count = 0;
+      // The middle of the right quarter, where a clear button sits, clear of the box's edges.
+      for (let y = Math.floor(height * 0.25); y < height * 0.75; y++) {
+        for (let x = Math.floor(width * 0.75); x < width; x++) {
+          const i = (y * width + x) * 4;
+          const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+          if (r < 235 || g < 235 || b < 235) count++;
+        }
+      }
+      return count;
+    }, png);
+    expect(stray).toBe(0);
+  });
+
   test("says when nothing matches and offers to organise a game", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     await openCourts(page);

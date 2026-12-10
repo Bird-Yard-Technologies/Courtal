@@ -80,6 +80,15 @@
   appearance: none;
 }
 
+/*
+ * The kit's search box has no clear button. Chrome draws its own blue one and Safari a grey one, in colours
+ * outside the tokens, so both are hidden.
+ */
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
+
 /* Sport chips in one row that scrolls sideways, running to the screen's edges. */
 .chips {
   display: flex;
