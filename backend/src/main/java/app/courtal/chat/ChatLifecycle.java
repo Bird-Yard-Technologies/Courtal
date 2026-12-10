@@ -1,5 +1,7 @@
 package app.courtal.chat;
 
+import app.courtal.api.model.ChatMessageDto;
+import app.courtal.api.model.ChatSystemKeyDto;
 import app.courtal.game.GameEvents;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -73,6 +75,39 @@ class ChatLifecycle {
     @EventListener
     public void on(GameEvents.GameEdited e) {
         sync(e.gameId());
+    }
+
+    /**
+     * The chat says when payment requests or a reminder went out. It is posted even in a read-only chat: people often
+     * pay after the game.
+     */
+    @EventListener
+    public void on(GameEvents.PaymentRequestsSent e) {
+        ChatSystemKeyDto key = e.reminder() ? ChatSystemKeyDto.PAYMENT_REMINDER : ChatSystemKeyDto.PAYMENT_REQUESTED;
+        List<UUID> chat =
+                jdbc.queryForList("SELECT id FROM chats WHERE game_id = :game", Map.of("game", e.gameId()), UUID.class);
+        if (chat.isEmpty()) {
+            return;
+        }
+        UUID chatId = chat.getFirst();
+        UUID id = UUID.randomUUID();
+        java.time.Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        Map<String, Object> p = Map.of("id", id, "chat", chatId, "key", key.getValue(), "now", Timestamp.from(now));
+        jdbc.update(
+                "INSERT INTO chat_messages (id, chat_id, kind, system_key, sent_at)"
+                        + " VALUES (:id, :chat, 'system', :key, :now)",
+                p);
+        jdbc.update("UPDATE chats SET last_activity_at = :now WHERE id = :chat", p);
+        events.publishEvent(new ChatEvents.SystemPosted(
+                chatId,
+                new ChatMessageDto(
+                        id,
+                        chatId,
+                        ChatMessageDto.KindEnum.SYSTEM,
+                        key,
+                        null,
+                        null,
+                        now.atOffset(java.time.ZoneOffset.UTC))));
     }
 
     /** A cancelled game's chat becomes read-only straight away. */
