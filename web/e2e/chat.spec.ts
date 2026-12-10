@@ -313,6 +313,8 @@ test.describe("Chat sheet", () => {
     await field(page).fill("Rămâne și după reîncărcare.");
     await field(page).press("Enter");
     await expect(sheet(page).getByText("Rămâne și după reîncărcare.")).toBeVisible();
+    // Stored once it is no longer faded.
+    await expect(sheet(page).locator("[data-pending]")).toHaveCount(0);
     await page.reload();
     await expect(sheet(page)).toHaveAttribute("data-state", "open");
     await expect(sheet(page).getByText("Rămâne și după reîncărcare.")).toBeVisible();

@@ -35,14 +35,15 @@
 
 .header {
   flex: none;
-  padding: 4px 20px 12px;
+  /* 1 px rather than the prototype's 4: the title then sits where it does in the screenshot. */
+  padding: 1px 20px 12px;
   border-bottom: 1px solid var(--color-divider);
 }
 
 .title {
   margin: 0;
   font-size: 1.25rem;
-  line-height: 1.25;
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
