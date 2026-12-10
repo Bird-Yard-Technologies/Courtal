@@ -83,6 +83,29 @@ export function longDate(date: string, language: Language): string {
   return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
 }
 
+/** A short date for titles: "Wed 2 Dec", "Mie 2 dec". */
+export function shortDate(date: string, language: Language): string {
+  const day = noonOf(date);
+  const weekday = formatDate(day, language, { weekday: "short" }).replace(".", "");
+  const month = formatDate(day, language, { month: "short" }).replace(".", "");
+  const text = `${weekday} ${day.getUTCDate()} ${month}`;
+  return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
+}
+
+/** A date in full for titles: "Friday 4 December", "Vineri 4 decembrie". */
+export function fullDate(date: string, language: Language): string {
+  const day = noonOf(date);
+  const weekday = formatDate(day, language, { weekday: "long" });
+  const month = formatDate(day, language, { month: "long" });
+  const text = `${weekday} ${day.getUTCDate()} ${month}`;
+  return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
+}
+
+/** The date `days` days after `date`: "YYYY-MM-DD". */
+export function addDays(date: string, days: number): string {
+  return noonOf(date, days).toISOString().slice(0, 10);
+}
+
 /** A date as screen readers hear it: "Thursday 10 December", "joi, 10 decembrie". */
 export function spokenDate(date: string, language: Language): string {
   return formatDate(noonOf(date), language, { weekday: "long", day: "numeric", month: "long" });

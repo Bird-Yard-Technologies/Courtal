@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addDays,
   bucharestDate,
   bucharestHour,
   bucharestTime,
   bucharestToday,
   daysFrom,
+  fullDate,
   longDate,
   nextDay,
+  shortDate,
   spokenDate,
   weekdayIndex,
   weekdayOf,
@@ -72,5 +75,18 @@ describe("the hour and spoken dates", () => {
   it("writes a date in full for screen readers", () => {
     expect(spokenDate("2026-12-09", "en")).toBe("Wednesday 9 December");
     expect(spokenDate("2026-12-09", "ro")).toBe("miercuri, 9 decembrie");
+  });
+});
+
+describe("title dates", () => {
+  it("writes short and full dates, capitalised", () => {
+    expect(shortDate("2026-12-02", "en")).toBe("Wed 2 Dec");
+    expect(shortDate("2026-12-02", "ro")).toBe("Mie 2 dec");
+    expect(fullDate("2026-12-04", "en")).toBe("Friday 4 December");
+    expect(fullDate("2026-12-04", "ro")).toBe("Vineri 4 decembrie");
+  });
+
+  it("adds days over the end of a year", () => {
+    expect(addDays("2026-12-28", 6)).toBe("2027-01-03");
   });
 });
