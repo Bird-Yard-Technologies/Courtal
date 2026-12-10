@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { CATCH_UP_DELAY_MS, connectChatLive, type LiveHandlers } from "./live";
+import { decodeFrames } from "./stomp";
+
+const CHAT = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+
+/** Plays the server's side of a WebSocket. */
+class FakeSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 3;
+  static all: FakeSocket[] = [];
+
+  readyState = FakeSocket.CONNECTING;
+  sent: string[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  constructor(
+    public url: string,
+    public protocols: string[],
+  ) {
+    FakeSocket.all.push(this);
+  }
+
+  send(data: string) {
+    this.sent.push(data);
+  }
+
+  close() {
+    this.readyState = FakeSocket.CLOSED;
+  }
+
+  accept() {
+    this.readyState = FakeSocket.OPEN;
+    this.onopen?.();
+  }
+
+  push(data: string) {
+    this.onmessage?.({ data });
+  }
+
+  drop() {
+    this.readyState = FakeSocket.CLOSED;
+    this.onclose?.();
+  }
+
+  frames() {
+    return this.sent.flatMap((data) => decodeFrames(data));
+  }
+}
+
+const last = () => FakeSocket.all[FakeSocket.all.length - 1];
+const connected = "CONNECTED\nversion:1.2\nheart-beat:10000,10000\n\n\0";
+const event = (chatId: string, id: string) =>
+  `MESSAGE\ndestination:/topic/chats/${chatId}\ncontent-type:application/json\n\n${JSON.stringify({
+    type: "message",
+    chatId,
+    message: {
+      id,
+      chatId,
+      kind: "text",
+      systemKey: null,
+      sender: null,
+      text: "Salut",
+      sentAt: "2026-12-10T15:00:00Z",
+    },
+  })}\0`;
+
+function handlers(): LiveHandlers & { [K in keyof LiveHandlers]-?: ReturnType<typeof vi.fn> } {
+  return { onEvent: vi.fn(), onLive: vi.fn(), onGone: vi.fn(), onStatus: vi.fn() };
+}
+
+async function start(h = handlers(), extra: { refreshSession?: () => Promise<boolean> } = {}) {
+  const stop = connectChatLive(CHAT, h, {
+    url: "ws://courtal.test/ws",
+    connectHeaders: async () => ({ "X-XSRF-TOKEN": "token" }),
+    WebSocket: FakeSocket as unknown as typeof WebSocket,
+    ...extra,
+  });
+  return { h, stop };
+}
+
+/** Opens the latest socket and answers CONNECT. */
+async function handshake() {
+  last().accept();
+  await vi.advanceTimersByTimeAsync(0);
+  last().push(connected);
+}
+
+describe("the live connection", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakeSocket.all = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("connects with STOMP 1.2, the CSRF token and heartbeats, subscribes, then asks to catch up", async () => {
+    const { h, stop } = await start();
+    expect(last().url).toBe("ws://courtal.test/ws");
+    expect(last().protocols).toEqual(["v12.stomp"]);
+    await handshake();
+
+    const [connect, subscribe] = last().frames();
+    expect(connect.command).toBe("CONNECT");
+    expect(connect.headers).toMatchObject({
+      "accept-version": "1.2",
+      "heart-beat": "10000,10000",
+      "X-XSRF-TOKEN": "token",
+    });
+    expect(subscribe).toEqual({
+      command: "SUBSCRIBE",
+      headers: { id: "sub-0", destination: `/topic/chats/${CHAT}` },
+      body: "",
+    });
+    expect(h.onStatus).toHaveBeenLastCalledWith("live");
+    expect(h.onLive).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS);
+    expect(h.onLive).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it("passes on this chat's events and ignores others", async () => {
+    const { h, stop } = await start();
+    await handshake();
+    last().push(event(CHAT, "m1"));
+    last().push(event("another", "m2"));
+    last().push("\n");
+    expect(h.onEvent).toHaveBeenCalledOnce();
+    expect(h.onEvent.mock.calls[0][0]).toMatchObject({ type: "message", message: { id: "m1" } });
+    stop();
+  });
+
+  it("reconnects after a drop, waiting longer each time, and catches up again", async () => {
+    const { h, stop } = await start();
+    await handshake();
+    await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS);
+
+    last().drop();
+    expect(h.onStatus).toHaveBeenLastCalledWith("offline");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(FakeSocket.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeSocket.all).toHaveLength(2);
+
+    last().drop();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(FakeSocket.all).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeSocket.all).toHaveLength(3);
+
+    await handshake();
+    await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS);
+    expect(h.onLive).toHaveBeenCalledTimes(2);
+
+    // Connected again, so the next drop starts from the shortest wait.
+    last().drop();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all).toHaveLength(4);
+    stop();
+  });
+
+  it("tries again at once when the browser comes back online", async () => {
+    const { stop } = await start();
+    await handshake();
+    last().drop();
+    window.dispatchEvent(new Event("online"));
+    expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("sends heartbeats, and replaces a connection that went silent", async () => {
+    const { h, stop } = await start();
+    await handshake();
+    const first = last();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(first.sent.at(-1)).toBe("\n");
+
+    // Nothing from the server for 30 seconds: the connection is dead.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(h.onStatus).toHaveBeenLastCalledWith("offline");
+    expect(first.readyState).toBe(FakeSocket.CLOSED);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("refreshes the session when the server says unauthorized, then connects again", async () => {
+    const refreshSession = vi.fn(async () => true);
+    const { stop } = await start(handlers(), { refreshSession });
+    last().accept();
+    await vi.advanceTimersByTimeAsync(0);
+    last().push("ERROR\nmessage:unauthorized\n\n\0");
+    last().drop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshSession).toHaveBeenCalledOnce();
+    expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("stops for good when the chat is not ours", async () => {
+    const { h } = await start();
+    await handshake();
+    last().push("ERROR\nmessage:chat-not-found\n\n\0");
+    expect(h.onGone).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("disconnects when closed, and does not come back", async () => {
+    const { h, stop } = await start();
+    await handshake();
+    stop();
+    expect(last().frames().at(-1)?.command).toBe("DISCONNECT");
+    expect(last().readyState).toBe(FakeSocket.CLOSED);
+    await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS + 60_000);
+    window.dispatchEvent(new Event("online"));
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(h.onLive).not.toHaveBeenCalled();
+  });
+});
