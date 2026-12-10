@@ -1060,6 +1060,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/cost-split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The organiser's cost split
+         * @description "Split the cost" on the organiser sheet. The organiser only; to anyone else the game does not exist. Before a
+         *     price is set, `priceRon`, `method` and `shareRon` are `null`.
+         */
+        get: operations["getCostSplit"];
+        /**
+         * Set the court price and the payment method
+         * @description Each share is the price divided by the filled spots (the organiser and friends added by name included), rounded
+         *     up to the whole RON: 200 RON for 7 players is 29 RON each. Requests already sent keep their amount until the
+         *     next reminder. A cancelled game answers 409 `game-cancelled`.
+         */
+        put: operations["setCostSplit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/cost-split/players/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a player Paid or Not paid
+         * @description The Paid / Not paid toggle, set by hand by the organiser. Works for friends added by name too. A membership that
+         *     is not a player in this game answers 404 `member-not-found`.
+         */
+        put: operations["setPlayerPaid"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/payment-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send payment requests
+         * @description "Send payment requests". Every player with an account who has not paid gets a request with the share and the
+         *     method, as a `payment_request` notification, and the game's chat gets the `payment_requested` system message.
+         *     The organiser and friends added by name get none. Sending again answers 409 `requests-already-sent`: the next
+         *     step is a reminder. Without a price, 409 `price-not-set`.
+         */
+        post: operations["sendPaymentRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/payment-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a reminder
+         * @description "Send a reminder", once requests were sent. Only players with an account who have not paid get it, as a
+         *     `payment_reminder` notification with the current share; someone who joined after the requests gets their
+         *     request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
+         */
+        post: operations["sendPaymentReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/my-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * My payment request for a game
+         * @description What a player owes for a game, with the organiser's Revolut link or IBAN. The payment details appear only here,
+         *     to the player the request is for, never in public views. 404 `payment-not-found` when I have no request.
+         */
+        get: operations["getMyPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1078,9 +1203,11 @@ export interface components {
          * @description What a system message says. Clients write the text in the viewer's language, with the prototype's wording:
          *     - `chat_opened`: to the organiser, "Group chat for your game. It closes when the game ends."; to everyone else,
          *       "You joined the group chat. It closes when the game ends."
+         *     - `payment_requested`: "Payment requests sent." (COURTAL-93; the details are in each player's request)
+         *     - `payment_reminder`: "Payment reminder sent to who has not paid."
          * @enum {string}
          */
-        ChatSystemKey: "chat_opened";
+        ChatSystemKey: "chat_opened" | "payment_requested" | "payment_reminder";
         ChatMessage: {
             /** Format: uuid */
             id: string;
@@ -1427,6 +1554,66 @@ export interface components {
         BugReportsPage: {
             items: components["schemas"]["BugReport"][];
             nextCursor: string | null;
+        };
+        /**
+         * @description How players pay the organiser. Courtal never moves the money (decision D9).
+         * @enum {string}
+         */
+        PaymentMethod: "revolut" | "transfer" | "cash";
+        CostSplitInput: {
+            /** @description The court price in whole RON. */
+            priceRon: number;
+            method: components["schemas"]["PaymentMethod"];
+            /**
+             * @description The organiser's Revolut link (with `revolut`) or IBAN (with `transfer`), shown only to players inside their
+             *     own request. `null` for cash, or when the organiser shares it another way.
+             */
+            paymentDetails: string | null;
+        };
+        SetPaidRequest: {
+            paid: boolean;
+        };
+        CostSplitPlayer: {
+            /** Format: uuid */
+            membershipId: string;
+            /**
+             * Format: uuid
+             * @description `null` for a friend added by name, who gets no requests.
+             */
+            userId: string | null;
+            firstName: string;
+            paid: boolean;
+            /** @description A request was sent to this player. */
+            requested: boolean;
+        };
+        CostSplit: {
+            priceRon: number | null;
+            method: components["schemas"]["PaymentMethod"] | null;
+            paymentDetails: string | null;
+            /** @description Everyone in the game, the organiser included; "Each of {n} players pays". */
+            filledSpots: number;
+            /** @description The price divided by `filledSpots`, rounded up to the whole RON. */
+            shareRon: number | null;
+            /**
+             * Format: date-time
+             * @description When requests were sent; while `null` the button is "Send payment requests", then "Send a reminder".
+             */
+            requestsSentAt: string | null;
+            /** @description Everyone in the game except the organiser, in roster order. */
+            players: components["schemas"]["CostSplitPlayer"][];
+        };
+        MyPayment: {
+            /** Format: uuid */
+            gameId: string;
+            /** @description In the user's language. */
+            title: string;
+            organiserFirstName: string;
+            amountRon: number;
+            method: components["schemas"]["PaymentMethod"];
+            paymentDetails: string | null;
+            paid: boolean;
+            /** Format: date-time */
+            requestedAt: string;
         };
         /**
          * @description Who gets which (from `kit/docs/03-data-model.md`):
@@ -2038,6 +2225,43 @@ export interface components {
                  *       "title": "Venue not found",
                  *       "status": 404,
                  *       "detail": "This venue does not exist."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The cost split cannot do this now. `type` says why: `game-cancelled`, `price-not-set`, `requests-already-sent`
+         *     or `requests-not-sent`.
+         */
+        PaymentConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/price-not-set",
+                 *       "title": "Price not set",
+                 *       "status": 409,
+                 *       "detail": "Set the court price before sending payment requests."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description I have no payment request for this game. */
+        PaymentNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/payment-not-found",
+                 *       "title": "No payment request",
+                 *       "status": 404,
+                 *       "detail": "You have no payment request for this game."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -3943,6 +4167,189 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getCostSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cost split. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+        };
+    };
+    setCostSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "priceRon": 200,
+                 *       "method": "revolut",
+                 *       "paymentDetails": "https://revolut.me/andreipop"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CostSplitInput"];
+            };
+        };
+        responses: {
+            /** @description The cost split. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["PaymentConflict"];
+        };
+    };
+    setPlayerPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "paid": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetPaidRequest"];
+            };
+        };
+        responses: {
+            /** @description The cost split. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["PaymentConflict"];
+        };
+    };
+    sendPaymentRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cost split. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["PaymentConflict"];
+        };
+    };
+    sendPaymentReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cost split. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["PaymentConflict"];
+        };
+    };
+    getMyPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "gameId": "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c",
+                     *       "title": "Football 6v6",
+                     *       "organiserFirstName": "Andrei",
+                     *       "amountRon": 29,
+                     *       "method": "revolut",
+                     *       "paymentDetails": "https://revolut.me/andreipop",
+                     *       "paid": false,
+                     *       "requestedAt": "2026-12-10T21:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MyPayment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["PaymentNotFound"];
         };
     };
 }
