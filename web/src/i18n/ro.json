@@ -29,18 +29,43 @@
     "openGames": "Meciuri deschise lângă tine",
     "seeAll": "Vezi toate",
     "noGames": "Niciun meci deschis săptămâna asta.",
-    "gamesFailed": "Meciurile deschise nu au putut fi încărcate.",
-    "join": "Intră",
-    "pending": "În așteptare",
-    "in": "Ești în joc",
-    "spots": "{filled} din {total}",
-    "cardLabel": "{title} la {venue}, {date}, {time}"
+    "gamesFailed": "Meciurile deschise nu au putut fi încărcate."
   },
   "courts": {
     "title": "Terenuri"
   },
   "games": {
-    "title": "Meciuri deschise"
+    "title": "Meciuri deschise",
+    "subtitle": "Lângă tine săptămâna asta",
+    "view": "Vizualizare",
+    "list": "Listă",
+    "calendar": "Calendar",
+    "sport": "Sport",
+    "all": "Toate",
+    "days": "Ziua",
+    "today": "Azi",
+    "tomorrow": "Mâine, {date}",
+    "gamesOne": "1 meci",
+    "gamesOther": "{n} meciuri",
+    "gamesMany": "{n} de meciuri",
+    "noGames": "niciun meci",
+    "dayLabel": "{date}, {count}",
+    "noGamesDay": "Niciun meci deschis în ziua asta.",
+    "noGamesWeek": "Niciun meci deschis săptămâna asta.",
+    "organisedByYou": "Organizate de tine",
+    "playersNeeded": "Se caută jucători",
+    "failed": "Meciurile deschise nu au putut fi încărcate."
+  },
+  "gameCard": {
+    "join": "Intră",
+    "pending": "În așteptare",
+    "in": "Ești în joc",
+    "spots": "{filled} din {total}",
+    "cardLabel": "{title} la {venue}, {date}, {time}",
+    "requestsOne": "1 cerere",
+    "requestsOther": "{n} cereri",
+    "requestsMany": "{n} de cereri",
+    "yourGame": "Meciul tău"
   },
   "profile": {
     "title": "Profil"

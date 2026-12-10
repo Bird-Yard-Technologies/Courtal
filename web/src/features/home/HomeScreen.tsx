@@ -14,7 +14,9 @@ import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 
-import { cardContent, greeting, type OpenGame } from "./home";
+import { cardContent, type OpenGame } from "../games/card";
+
+import { greeting } from "./home";
 import styles from "./home.module.css";
 import { SportMenu } from "./SportMenu";
 
@@ -136,7 +138,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
             {games.map((game) => (
               <li key={game.id} className={styles.slide}>
                 {/* The game sheet opens once E4-S7 builds it. */}
-                <GameCard {...cardContent(game, reference, t, language)} onClick={notYet} />
+                <GameCard {...cardContent(game, reference, messages.gameCard, language)} onClick={notYet} />
               </li>
             ))}
           </ul>
