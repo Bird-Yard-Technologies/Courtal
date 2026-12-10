@@ -106,6 +106,15 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **In the URL:** the view, sport and day (`?view=list&sport=tennis&day=2026-12-12`), so a reload keeps them; `games-query.ts` reads and writes them. Without a sport in the URL the filter starts on your main sport.
 - **Cards:** `card.ts` turns open games and your games into game cards; Home uses it too. Tapping a card shows "This screen is being built." until the game sheet (E4-S7) and the organiser sheet (E4-S8) exist.
 
+## Game sheet
+
+- **Where:** `src/features/game/`. Tapping an open game's card on Home or the Games tab opens it as `?sheet=game:{gameId}` (`OpenGameCard.tsx`); your own games still show "This screen is being built." until the organiser sheet (E4-S8). `GameSheets.tsx` puts the game sheet and the player sheet in the app layout, with the seed in the page's language (`reference.ts`).
+- **The game:** `GET /api/v1/games/{gameId}/detail`, loaded each time the sheet opens: the hero, When, Format, Level, Spots open, Open in Google Maps, Pick your position (only positions with a free spot) and "Organised by {name}" with the players. `detail.ts` writes every line and `detail.test.ts` covers it.
+- **Joining:** Ask to join sends `POST /api/v1/games/{gameId}/join-requests` with the position. Waiting shows "Waiting for {organiser} to accept you" with Cancel; You're in shows Leave, which asks first, and Group chat. Cancel and Leave are `DELETE /api/v1/games/{gameId}/my-spot`.
+- **The accept:** while you wait and the sheet is open, it asks the API again every 5 seconds and when you come back to the page (`use-game-detail.ts`). The games you wait for are kept in the browser (`my-status.ts`), so "{organiser} accepted you. You're in." shows once, live or the next time you open the sheet. The cards show your latest place in the game without loading the list again.
+- **Players:** tapping a player opens their profile on top as `?sheet=player:{userId}:{sportId}` (`PlayerSheet.tsx`, `GET /api/v1/players/{userId}`), and closing it uncovers the game. Tapping yourself goes to Profile. A friend added by name has no profile and no level or games. A player without a level (decision D3) shows only their games; how to show a missing level is asked on COURTAL-72.
+- **Not working yet:** Group chat shows "This screen is being built." until it opens the chat sheet (COURTAL-76).
+
 ## Design tokens and type
 
 - **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.

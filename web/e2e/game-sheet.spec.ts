@@ -1,0 +1,450 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, Route } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import { expectLayoutOk } from "./layout";
+
+/*
+ * The game sheet and the join flow (COURTAL-72). The tests play the backend with page.route: they answer the
+ * game sheet, the join request, Cancel and Leave, and the player profiles, and keep your place in the game
+ * so that "the organiser accepts" is the test changing it. The time is fixed at Thursday 10 December 2026,
+ * 15:00 in Cluj. Until sign-in exists on the website (COURTAL-54 and 55), the tests set the session cookie.
+ */
+
+const ME_ID = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
+const ME = {
+  id: ME_ID,
+  email: "iarina@example.com",
+  firstName: "Iarina",
+  lastName: null,
+  cityId: "cluj",
+  mainSport: "all",
+  language: "en",
+  avatarUrl: null,
+  sports: [],
+  signInMethods: ["email"],
+  createdAt: "2026-11-01T10:00:00Z",
+};
+
+const GAME_ID = "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c";
+const MINE_ID = "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a";
+const FAGET = { id: "faget", name: "Făget Sport Arena" };
+const VLAD_ID = "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a";
+const CRISTI_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+const ANA_ID = "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5";
+
+type Status = null | "requested" | "accepted";
+
+const summary = (
+  userId: string | null,
+  firstName: string,
+  levelId: string | null,
+  gamesPlayed: number,
+  positionId: string,
+  extra: { organiser?: boolean; guest?: boolean } = {},
+) => ({
+  membershipId: null,
+  userId,
+  firstName,
+  initial: firstName.charAt(0),
+  levelId,
+  gamesPlayed,
+  positionId,
+  organiser: extra.organiser ?? false,
+  guest: extra.guest ?? false,
+});
+
+const VLAD = summary(VLAD_ID, "Vlad", "int", 27, "mid", { organiser: true });
+
+/** Screenshot 15-gamedetail, a week later: Vlad's Football 6v6 on Thursday 17 December at 20:30, 3 of 12 open. */
+function detail(status: Status) {
+  const players = [
+    VLAD,
+    summary(CRISTI_ID, "Cristi", "adv", 40, "def"),
+    // Ana has not set a level yet (decision D3).
+    summary(ANA_ID, "Ana", null, 1, "def"),
+    summary(null, "Bogdan", null, 0, "mid", { guest: true }),
+    ...["Dan", "Paul", "Tudor", "Mihai"].map((name, i) =>
+      summary(`0000000${i}-1111-4111-8111-111111111111`, name, "int", 10 + i, "mid"),
+    ),
+  ];
+  if (status === "accepted") players.push(summary(ME_ID, "Iarina", "int", 12, "gk"));
+  return {
+    id: GAME_ID,
+    code: "7KQ2WD",
+    status: "scheduled",
+    title: "Football 6v6",
+    sportId: "football",
+    formatId: "6v6",
+    positionsEnabled: true,
+    levelId: "int",
+    venue: FAGET,
+    court: "have",
+    startsAt: "2026-12-17T18:30:00Z",
+    endsAt: "2026-12-17T20:00:00Z",
+    lengthMinutes: 90,
+    spotsOpen: status === "accepted" ? 3 : 4,
+    openPositions:
+      status === "accepted"
+        ? [
+            { positionId: "gk", open: 0 },
+            { positionId: "def", open: 1 },
+            { positionId: "mid", open: 0 },
+            { positionId: "fwd", open: 2 },
+          ]
+        : [
+            { positionId: "gk", open: 1 },
+            { positionId: "def", open: 1 },
+            { positionId: "fwd", open: 2 },
+          ],
+    organiser: VLAD,
+    players,
+    myStatus: status,
+  };
+}
+
+const openGame = (status: Status) => ({
+  id: GAME_ID,
+  title: "Football 6v6",
+  sportId: "football",
+  formatId: "6v6",
+  venue: FAGET,
+  startsAt: "2026-12-17T18:30:00Z",
+  lengthMinutes: 90,
+  levelId: "int",
+  filled: 8,
+  total: 12,
+  publicPositions: [
+    { positionId: "gk", open: 1 },
+    { positionId: "def", open: 1 },
+    { positionId: "fwd", open: 2 },
+  ],
+  organiserFirstName: "Vlad",
+  myStatus: status,
+});
+
+const PROFILES: Record<string, object> = {
+  [CRISTI_ID]: {
+    firstName: "Cristi",
+    initial: "C",
+    levelId: "adv",
+    gamesPlayed: 40,
+    preferredPositionId: "def",
+  },
+  [ANA_ID]: { firstName: "Ana", initial: "A", levelId: null, gamesPlayed: 1, preferredPositionId: null },
+  [VLAD_ID]: { firstName: "Vlad", initial: "V", levelId: "int", gamesPlayed: 27, preferredPositionId: "mid" },
+};
+
+type Server = { status: Status; asked: unknown[]; spotDeleted: number; profilesAsked: string[] };
+
+async function setUp(page: Page, baseURL: string | undefined, status: Status = null) {
+  const server: Server = { status, asked: [], spotDeleted: 0, profilesAsked: [] };
+  await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
+  await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
+  await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: ME }));
+  await page.route("**/api/v1/auth/csrf", (route: Route) => route.fulfill({ status: 204 }));
+  // The list keeps what it said when the page loaded, as a real list would until it is loaded again.
+  const listed = status;
+  await page.route("**/api/v1/open-games?*", (route: Route) =>
+    route.fulfill({ json: { items: [openGame(listed)], nextCursor: null } }),
+  );
+  await page.route("**/api/v1/me/games?*", (route: Route) => {
+    const role = new URL(route.request().url()).searchParams.get("role");
+    const items =
+      role === "organised"
+        ? [
+            {
+              id: MINE_ID,
+              title: "Tennis singles",
+              sportId: "tennis",
+              venue: { id: "clujana", name: "Terenuri tenis Clujana" },
+              startsAt: "2026-12-10T16:00:00Z",
+              status: "scheduled",
+              myStatus: "organiser",
+              organiserFirstName: "Iarina",
+              filled: 1,
+              total: 2,
+              waitingRequests: 1,
+            },
+          ]
+        : [];
+    return route.fulfill({ json: { items, nextCursor: null } });
+  });
+  await page.route(`**/api/v1/games/${MINE_ID}`, (route: Route) =>
+    route.fulfill({ json: { id: MINE_ID, levelId: "int", candidateDays: [] } }),
+  );
+  await page.route("**/api/v1/games/*/detail", (route: Route) =>
+    route.fulfill({ json: detail(server.status) }),
+  );
+  await page.route("**/api/v1/games/*/join-requests", (route: Route) => {
+    const body = route.request().postDataJSON() as { positionId: string | null };
+    server.asked.push(body);
+    server.status = "requested";
+    return route.fulfill({ json: { gameId: GAME_ID, status: "requested", positionId: body.positionId } });
+  });
+  await page.route("**/api/v1/games/*/my-spot", (route: Route) => {
+    server.spotDeleted += 1;
+    server.status = null;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/v1/players/*?*", (route: Route) => {
+    const url = new URL(route.request().url());
+    const userId = url.pathname.split("/").pop() ?? "";
+    server.profilesAsked.push(`${userId}:${url.searchParams.get("sportId")}`);
+    const profile = PROFILES[userId];
+    if (!profile) return route.fulfill({ status: 404, json: { status: 404, title: "Not found" } });
+    return route.fulfill({ json: { userId, sportId: "football", ...profile } });
+  });
+  return server;
+}
+
+const sheet = (page: Page) => page.locator('dialog[data-sheet="game"]');
+const playerSheet = (page: Page) => page.locator('dialog[data-sheet="player"]');
+const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+const card = (page: Page) => page.getByRole("button", { name: /^Football 6v6 at Făget Sport Arena/ });
+
+/** Opens Home and taps the open game's card. */
+async function openFromHome(page: Page) {
+  await page.goto("/");
+  await card(page).click();
+  await expect(sheet(page)).toHaveAttribute("data-state", "open");
+  await expect(sheet(page).getByText("Organised by Vlad")).toBeVisible();
+}
+
+async function closeSheet(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toBeHidden();
+}
+
+test.describe("Game sheet", () => {
+  test("shows the game as in the screenshot, with the position picker first", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openFromHome(page);
+    const s = sheet(page);
+
+    await expect(page).toHaveURL(new RegExp(`[?&]sheet=game:${GAME_ID}`));
+    await expect(s.getByText("Thu 17 Dec, 20:30")).toBeVisible();
+    await expect(s.getByRole("heading", { name: "Football 6v6" })).toBeAttached();
+    await expect(s.getByText("Făget Sport Arena", { exact: true })).toBeVisible();
+    for (const [label, value] of [
+      ["When", "Thursday 17 Dec, 20:30-22:00"],
+      ["Format", "Football 6v6"],
+      ["Level", "Intermediate"],
+      ["Spots open", "4 of 12"],
+    ]) {
+      await expect(s.locator("dt", { hasText: label }).locator("+ dd")).toHaveText(value);
+    }
+    await expect(s.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=F%C4%83get%20Sport%20Arena%2C%20Cluj-Napoca",
+    );
+
+    const picker = s.getByRole("group", { name: "Pick your position" });
+    await expect(picker.getByRole("radio")).toHaveCount(3);
+    await expect(picker.getByText("Goalkeeper")).toBeVisible();
+    await expect(picker.getByText("2 open")).toBeVisible();
+    await expect(s.getByRole("button", { name: "Pick a position first" })).toBeDisabled();
+
+    // The picker comes before the players.
+    const pickerTop = (await picker.boundingBox())!.y;
+    const playersTop = (await s.getByRole("list", { name: "Players" }).boundingBox())!.y;
+    expect(pickerTop).toBeLessThan(playersTop);
+
+    const players = s.getByRole("list", { name: "Players" }).getByRole("listitem");
+    await expect(players).toHaveCount(8);
+    await expect(players.nth(0)).toContainText("Vlad, organiser");
+    await expect(players.nth(0)).toContainText("Intermediate, 27 games");
+    await expect(players.nth(0)).toContainText("Midfielder");
+    await expect(players.nth(1)).toContainText("Advanced, 40 games");
+    // No level (decision D3): only the games.
+    await expect(players.nth(2)).toContainText("1 game");
+    await expect(players.nth(2)).not.toContainText("Intermediate");
+    // A friend added by name has no profile to open.
+    await expect(players.nth(3).getByRole("button")).toHaveCount(0);
+
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="game"]').analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("asks to join as the position picked, waits for the organiser, and cancels", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    await openFromHome(page);
+    const s = sheet(page);
+
+    await s.getByRole("radio", { name: /Goalkeeper/ }).click();
+    await s.getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    expect(server.asked).toEqual([{ positionId: "gk" }]);
+    await expect(s.getByRole("group", { name: "Pick your position" })).toBeHidden();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+
+    // The card says so at once.
+    await closeSheet(page);
+    await expect(card(page)).toContainText("Pending");
+
+    await card(page).click();
+    await s.getByRole("button", { name: "Cancel your request" }).click();
+    await expect(toast(page, "Request cancelled")).toBeVisible();
+    // Your pick stays, as in the prototype.
+    await expect(s.getByRole("button", { name: "Ask to join as goalkeeper" })).toBeEnabled();
+    await expect(s.getByRole("radio", { name: /Goalkeeper/ })).toBeChecked();
+    expect(server.spotDeleted).toBe(1);
+  });
+
+  test("shows the accept without a reload while the sheet is open", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "requested");
+    await openFromHome(page);
+    await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
+
+    // Vlad accepts in his browser.
+    server.status = "accepted";
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible({ timeout: 12_000 });
+    await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
+  });
+
+  test("shows the accept when you open the sheet again", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openFromHome(page);
+    await sheet(page)
+      .getByRole("radio", { name: /Defender/ })
+      .click();
+    await sheet(page).getByRole("button", { name: "Ask to join as defender" }).click();
+    await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
+    await closeSheet(page);
+
+    server.status = "accepted";
+    await page.reload();
+    await card(page).click();
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
+    await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
+    await expect(card(page)).toContainText("You're in");
+  });
+
+  test("shows You're in with Leave, which asks first, and Group chat", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    await openFromHome(page);
+    const s = sheet(page);
+
+    await expect(s.getByText("You're in", { exact: true })).toBeVisible();
+    await expect(s.getByRole("list", { name: "Players" })).toContainText("You");
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+
+    // The chat sheet comes with COURTAL-76.
+    await s.getByRole("button", { name: "Group chat" }).click();
+    await expect(toast(page, "This screen is being built.")).toBeVisible();
+
+    await s.getByRole("button", { name: "Leave this game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(confirm).toContainText("Vlad gets a message and your spot opens up.");
+    await confirm.getByRole("button", { name: "Stay" }).click();
+    await expect(confirm).toBeHidden();
+    expect(server.spotDeleted).toBe(0);
+
+    await s.getByRole("button", { name: "Leave this game" }).click();
+    await confirm.getByRole("button", { name: "Leave" }).click();
+    await expect(toast(page, "You left the game")).toBeVisible();
+    await expect(s.getByRole("button", { name: "Pick a position first" })).toBeVisible();
+    expect(server.spotDeleted).toBe(1);
+  });
+
+  test("opens a player's profile on top, and closing it goes back to the game", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openFromHome(page);
+
+    await sheet(page)
+      .getByRole("button", { name: /^Cristi/ })
+      .click();
+    const p = playerSheet(page);
+    await expect(p).toHaveAttribute("data-state", "open");
+    await expect(page).toHaveURL(new RegExp(`sheet=player:${CRISTI_ID}:football`));
+    expect(server.profilesAsked).toEqual([`${CRISTI_ID}:football`]);
+    await expect(p.getByRole("heading", { name: "Cristi" })).toBeAttached();
+    await expect(p.locator("dt", { hasText: "Games" }).locator("+ dd")).toHaveText("40");
+    await expect(p.getByText("Football")).toBeVisible();
+    await expect(p.getByText("Advanced")).toBeVisible();
+    await expect(p.getByText("Usually plays defender")).toBeVisible();
+    await expect(p).not.toContainText("@");
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="player"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="player"]').analyze();
+    expect(results.violations).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(p).toBeHidden();
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+    await expect(sheet(page).getByText("Organised by Vlad")).toBeVisible();
+  });
+
+  test("leaves the level out of a profile without one (decision D3)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, "accepted");
+    await openFromHome(page);
+    // Works after joining too.
+    await sheet(page).getByRole("button", { name: /^Ana/ }).click();
+    const p = playerSheet(page);
+    await expect(p.getByText("1 game on Courtal")).toBeVisible();
+    for (const level of ["Beginner", "Intermediate", "Advanced"]) await expect(p).not.toContainText(level);
+  });
+
+  test("opens from the Games tab; your own game still waits for the organiser sheet", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    await page.goto("/games?view=list");
+    await page.getByRole("button", { name: /^Tennis singles/ }).click();
+    await expect(toast(page, "This screen is being built.")).toBeVisible();
+    await expect(sheet(page)).toBeHidden();
+
+    await card(page).click();
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+    await expect(sheet(page).getByText("Organised by Vlad")).toBeVisible();
+  });
+
+  test("stays open through a reload", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await expect(sheet(page).getByText("Organised by Vlad")).toBeVisible();
+  });
+
+  test("works with the keyboard", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openFromHome(page);
+    const s = sheet(page);
+    await s.getByRole("radio", { name: /Goalkeeper/ }).focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await expect(s.getByRole("radio", { name: /Defender/ })).toBeChecked();
+    await s.getByRole("button", { name: "Ask to join as defender" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    expect(server.asked).toEqual([{ positionId: "def" }]);
+
+    await s.getByRole("button", { name: /^Cristi/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(playerSheet(page)).toHaveAttribute("data-state", "open");
+    await page.keyboard.press("Escape");
+    await expect(playerSheet(page)).toBeHidden();
+    await expect(s.getByRole("button", { name: /^Cristi/ })).toBeFocused();
+  });
+});
+
+test.describe("Game sheet in Romanian", () => {
+  test.use({ locale: "ro-RO" });
+
+  test("shows the game and the join flow in Romanian", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    const s = sheet(page);
+    await expect(s.getByText("Organizat de Vlad")).toBeVisible();
+    await expect(s.getByText("Joi 17 dec, 20:30-22:00")).toBeVisible();
+    await expect(s.getByRole("group", { name: "Alege-ți poziția" })).toBeVisible();
+    await expect(s.getByText("Vlad, organizator")).toBeVisible();
+    await s.getByRole("radio", { name: /Portar/ }).click();
+    await s.getByRole("button", { name: "Cere să intri ca portar" }).click();
+    await expect(s.getByText("Aștepți ca Vlad să te accepte")).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+});
