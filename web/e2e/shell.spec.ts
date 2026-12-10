@@ -42,7 +42,6 @@ test.describe("app shell", () => {
   // stories that build Courts (COURTAL-87) and Profile (COURTAL-90) each remove their own line; the line
   // between them lets the two merge cleanly.
   const sampleSheetTabs: string[] = [];
-  sampleSheetTabs.push("Courts");
   // Courts and Profile still show the sample sheet.
   sampleSheetTabs.push("Profile");
   for (const tab of TABS.filter((t) => sampleSheetTabs.includes(t.name))) {
@@ -122,7 +121,7 @@ test.describe("app shell", () => {
 
   test("on desktop, moves the column clear of an open side panel", async ({ page }) => {
     test.skip(!isDesktop(page), "Side panels are desktop only.");
-    await page.goto("/courts");
+    await page.goto("/profile");
     const before = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
     await openSample(page);
     const after = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
