@@ -82,7 +82,7 @@
     "gamesPlayedMany": "{n} games played",
     "noGamesYet": "No games yet",
     "setLevel": "Set your level",
-    "levelButton": "{sport}, {level}, {games}. Change your level",
+    "changeLevel": "Change your level",
     "addSport": "Add a sport",
     "noSports": "Add the sports you play and set your level.",
     "badges": "Badges",

@@ -82,7 +82,7 @@
     "gamesPlayedMany": "{n} de meciuri jucate",
     "noGamesYet": "Niciun meci încă",
     "setLevel": "Alege-ți nivelul",
-    "levelButton": "{sport}, {level}, {games}. Schimbă-ți nivelul",
+    "changeLevel": "Schimbă-ți nivelul",
     "addSport": "Adaugă un sport",
     "noSports": "Adaugă sporturile pe care le joci și alege-ți nivelul.",
     "badges": "Insigne",

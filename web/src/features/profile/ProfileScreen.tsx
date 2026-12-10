@@ -168,7 +168,6 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
                 key={row.sportId}
                 type="button"
                 className={styles.levelRow}
-                aria-label={row.label}
                 onClick={() => cycleLevel(row.sportId, row.levelId)}
               >
                 <span className={styles.levelHead}>
@@ -181,6 +180,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
                   ))}
                 </span>
                 <span className={styles.levelNote}>{row.note}</span>
+                <span className={styles.hidden}>{t.changeLevel}</span>
               </button>
             ))}
             <button type="button" className={styles.addRow} onClick={() => openSheet(ADD_SPORT_SHEET)}>

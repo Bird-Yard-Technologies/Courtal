@@ -76,7 +76,6 @@ describe("levelRows", () => {
       ["Football", "Beginner", 1, "1 game played"],
       ["Padel", "Beginner", 1, "1 game played"],
     ]);
-    expect(rows[0].label).toBe("Tennis, Intermediate, 3 games played. Change your level");
   });
 
   it("invites you to set a level for a sport without one", () => {

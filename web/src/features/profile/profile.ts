@@ -34,7 +34,6 @@ export type LevelRow = {
   /** How many of the bars are green: 1 for Beginner to 3 for Advanced, 0 without a level. */
   filled: number;
   note: string;
-  label: string;
 };
 
 /**
@@ -66,7 +65,6 @@ export function levelRows(
         level,
         filled: index + 1,
         note,
-        label: format(t.levelButton, { sport: sport.label, level, games: note }),
       };
     });
 }
