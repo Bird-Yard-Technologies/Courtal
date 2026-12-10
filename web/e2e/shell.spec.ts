@@ -121,11 +121,17 @@ test.describe("app shell", () => {
 
   test("on desktop, moves the column clear of an open side panel", async ({ page }) => {
     test.skip(!isDesktop(page), "Side panels are desktop only.");
-    await page.goto("/profile");
+    // Organise a game on Home: a real sheet that opens as a side panel, on a screen that is always built.
+    await page.goto("/");
     const before = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
-    await openSample(page);
+    await page.getByRole("button", { name: "Organise a game" }).click();
+    const organise = page.locator('dialog[data-sheet="organise"]');
+    await expect(organise).toHaveAttribute("data-state", "open");
+    await expect(organise).toHaveAttribute("data-desktop", "panel");
+    // Let the slide finish before measuring.
+    await page.waitForTimeout(500);
     const after = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
-    const panel = (await sampleSheet(page).locator("[class*=surface]").boundingBox())!;
+    const panel = (await organise.locator("[class*=surface]").boundingBox())!;
 
     expect(after.x).toBeLessThan(before.x);
     // The column (640 px) now fits between the rail (ends at 100 px) and the panel.
