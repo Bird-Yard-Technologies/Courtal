@@ -79,6 +79,15 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`.
 - **Signing in:** creating a game needs a session, and the website has no sign-in yet (COURTAL-54 and 55). The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
 
+## Find a match
+
+- **Where:** `src/features/find/`. The sheet opens from Home's "Find a match" button as `?sheet=find`, and lives in the tabs' layout. `?sheet=find:{requestId}` opens an open request to edit.
+- **The form:** `form.ts` holds the state, its changes, `canSend()` (Send request stays disabled until there is a day and a time, or an hour on every day with "Per day" on) and `toInput()`, which builds the contract's `MatchRequestInput`. `form.test.ts` covers them.
+- **Reference data:** `reference.ts` adds the seed's `HOURS` and `WINDOW_HOURS` (the hour grid, and which hours each time tile covers) to the Organise sheet's sports, levels, cities and time windows.
+- **The hour grid:** `HourGrid.tsx`, with the geometry in `drag.ts`. A tap or a click picks an hour; a mouse drags in any direction; a finger drags sideways (or holds a cell for a moment) to start selecting, as in the iPhone Photos app, and a drag up or down scrolls the sheet. A drag picks the rectangle from where it started, and the sheet scrolls near its edges. Every cell is a button, so the keyboard works too.
+- **Sending:** `POST /api/v1/me/match-requests`, or `PUT /api/v1/me/match-requests/{requestId}` when editing. Then a toast shows and the sheet closes; searching, results and Your requests come with COURTAL-84. `near` is always `null`: the website does not ask for the device's position (decision D7).
+- **Tests:** `e2e/find.spec.ts`; finger drags come from `e2e/find-touch.ts` (real touch input in Chromium, touch events in WebKit). Real phones are still needed (E11-S7).
+
 ## Share a game
 
 - **Where:** `src/features/share/`. The Share sheet opens after Create game as `?sheet=share:{gameId}`, and a reload loads the game again from the API.
