@@ -87,7 +87,12 @@ export async function setMainSport(mainSport: string): Promise<boolean> {
   }
 }
 
-/** For tests: forget the user, as after a reload. */
+/** Shows a user the API sent back after a change, such as a new name or level on Profile, on every screen. */
+export function setMe(me: Me) {
+  set({ status: "ready", me });
+}
+
+/** Forgets the user, as after a reload: in tests, and after signing out or deleting the account. */
 export function resetMe() {
   state = LOADING;
   request = null;
