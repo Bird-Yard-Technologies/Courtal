@@ -38,8 +38,14 @@ test.describe("app shell", () => {
     }
   });
 
-  // Home and Games are built (home.spec.ts, games.spec.ts); Courts and Profile still have the sample sheet.
-  for (const tab of TABS.filter((t) => t.name === "Courts" || t.name === "Profile")) {
+  // The tabs that still have the sample sheet. Home and Games are built (home.spec.ts, games.spec.ts). The
+  // stories that build Courts (COURTAL-87) and Profile (COURTAL-90) each remove their own line; the line
+  // between them lets the two merge cleanly.
+  const sampleSheetTabs: string[] = [];
+  sampleSheetTabs.push("Courts");
+  // Courts and Profile still show the sample sheet.
+  sampleSheetTabs.push("Profile");
+  for (const tab of TABS.filter((t) => sampleSheetTabs.includes(t.name))) {
     test(`${tab.name}: opens a sheet on top, keeps both through a reload, and closes it`, async ({
       page,
     }) => {
