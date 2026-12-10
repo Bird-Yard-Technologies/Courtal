@@ -54,6 +54,10 @@ tags:
   - name: bug-reports
     description: |
       "Something not working?": reports sent from the screen where something went wrong, and the team's list of them.
+  - name: payments
+    description: |
+      Split the cost on the organiser sheet, and payment requests. Courtal never moves money (decision D9): it works
+      out each share, sends the requests and keeps the Paid marks the organiser sets by hand.
 paths:
   /api/v1/version:
     get:
@@ -1656,6 +1660,198 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/games/{gameId}/cost-split:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [payments]
+      operationId: getCostSplit
+      summary: The organiser's cost split
+      description: |
+        "Split the cost" on the organiser sheet. The organiser only; to anyone else the game does not exist. Before a
+        price is set, `priceRon`, `method` and `shareRon` are `null`.
+      responses:
+        "200":
+          description: The cost split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                football:
+                  $ref: "#/components/examples/CostSplit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+    put:
+      tags: [payments]
+      operationId: setCostSplit
+      summary: Set the court price and the payment method
+      description: |
+        Each share is the price divided by the filled spots (the organiser and friends added by name included), rounded
+        up to the whole RON: 200 RON for 7 players is 29 RON each. Requests already sent keep their amount until the
+        next reminder. A cancelled game answers 409 `game-cancelled`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CostSplitInput"
+            example:
+              priceRon: 200
+              method: revolut
+              paymentDetails: https://revolut.me/andreipop
+      responses:
+        "200":
+          description: The cost split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                football:
+                  $ref: "#/components/examples/CostSplit"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/PaymentConflict"
+
+  /api/v1/games/{gameId}/cost-split/players/{membershipId}:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [payments]
+      operationId: setPlayerPaid
+      summary: Mark a player Paid or Not paid
+      description: |
+        The Paid / Not paid toggle, set by hand by the organiser. Works for friends added by name too. A membership that
+        is not a player in this game answers 404 `member-not-found`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPaidRequest"
+            example:
+              paid: true
+      responses:
+        "200":
+          description: The cost split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                football:
+                  $ref: "#/components/examples/CostSplit"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/PaymentConflict"
+
+  /api/v1/games/{gameId}/payment-requests:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [payments]
+      operationId: sendPaymentRequests
+      summary: Send payment requests
+      description: |
+        "Send payment requests". Every player with an account who has not paid gets a request with the share and the
+        method, as a `payment_request` notification, and the game's chat gets the `payment_requested` system message.
+        The organiser and friends added by name get none. Sending again answers 409 `requests-already-sent`: the next
+        step is a reminder. Without a price, 409 `price-not-set`.
+      responses:
+        "200":
+          description: The cost split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                football:
+                  $ref: "#/components/examples/CostSplit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/PaymentConflict"
+
+  /api/v1/games/{gameId}/payment-reminders:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [payments]
+      operationId: sendPaymentReminder
+      summary: Send a reminder
+      description: |
+        "Send a reminder", once requests were sent. Only players with an account who have not paid get it, as a
+        `payment_reminder` notification with the current share; someone who joined after the requests gets their
+        request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
+      responses:
+        "200":
+          description: The cost split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                football:
+                  $ref: "#/components/examples/CostSplit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/PaymentConflict"
+
+  /api/v1/games/{gameId}/my-payment:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [payments]
+      operationId: getMyPayment
+      summary: My payment request for a game
+      description: |
+        What a player owes for a game, with the organiser's Revolut link or IBAN. The payment details appear only here,
+        to the player the request is for, never in public views. 404 `payment-not-found` when I have no request.
+      responses:
+        "200":
+          description: My request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyPayment"
+              example:
+                gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+                title: Football 6v6
+                organiserFirstName: Andrei
+                amountRon: 29
+                method: revolut
+                paymentDetails: https://revolut.me/andreipop
+                paid: false
+                requestedAt: "2026-12-10T21:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/PaymentNotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1757,7 +1953,9 @@ components:
         What a system message says. Clients write the text in the viewer's language, with the prototype's wording:
         - `chat_opened`: to the organiser, "Group chat for your game. It closes when the game ends."; to everyone else,
           "You joined the group chat. It closes when the game ends."
-      enum: [chat_opened]
+        - `payment_requested`: "Payment requests sent." (COURTAL-93; the details are in each player's request)
+        - `payment_reminder`: "Payment reminder sent to who has not paid."
+      enum: [chat_opened, payment_requested, payment_reminder]
 
     ChatMessage:
       type: object
@@ -2380,6 +2578,107 @@ components:
             $ref: "#/components/schemas/BugReport"
         nextCursor:
           type: [string, "null"]
+
+    PaymentMethod:
+      type: string
+      description: How players pay the organiser. Courtal never moves the money (decision D9).
+      enum: [revolut, transfer, cash]
+
+    CostSplitInput:
+      type: object
+      required: [priceRon, method, paymentDetails]
+      properties:
+        priceRon:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: The court price in whole RON.
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentDetails:
+          type: [string, "null"]
+          maxLength: 200
+          description: |
+            The organiser's Revolut link (with `revolut`) or IBAN (with `transfer`), shown only to players inside their
+            own request. `null` for cash, or when the organiser shares it another way.
+
+    SetPaidRequest:
+      type: object
+      required: [paid]
+      properties:
+        paid:
+          type: boolean
+
+    CostSplitPlayer:
+      type: object
+      required: [membershipId, userId, firstName, paid, requested]
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        userId:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` for a friend added by name, who gets no requests."
+        firstName:
+          type: string
+        paid:
+          type: boolean
+        requested:
+          type: boolean
+          description: A request was sent to this player.
+
+    CostSplit:
+      type: object
+      required: [priceRon, method, paymentDetails, filledSpots, shareRon, requestsSentAt, players]
+      properties:
+        priceRon:
+          type: [integer, "null"]
+        method:
+          oneOf:
+            - $ref: "#/components/schemas/PaymentMethod"
+            - type: "null"
+        paymentDetails:
+          type: [string, "null"]
+        filledSpots:
+          type: integer
+          description: Everyone in the game, the organiser included; "Each of {n} players pays".
+        shareRon:
+          type: [integer, "null"]
+          description: The price divided by `filledSpots`, rounded up to the whole RON.
+        requestsSentAt:
+          type: [string, "null"]
+          format: date-time
+          description: When requests were sent; while `null` the button is "Send payment requests", then "Send a reminder".
+        players:
+          type: array
+          description: Everyone in the game except the organiser, in roster order.
+          items:
+            $ref: "#/components/schemas/CostSplitPlayer"
+
+    MyPayment:
+      type: object
+      required: [gameId, title, organiserFirstName, amountRon, method, paymentDetails, paid, requestedAt]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: In the user's language.
+        organiserFirstName:
+          type: string
+        amountRon:
+          type: integer
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentDetails:
+          type: [string, "null"]
+        paid:
+          type: boolean
+        requestedAt:
+          type: string
+          format: date-time
 
     NotificationType:
       type: string
@@ -3389,6 +3688,30 @@ components:
             title: Venue not found
             status: 404
             detail: This venue does not exist.
+    PaymentConflict:
+      description: |
+        The cost split cannot do this now. `type` says why: `game-cancelled`, `price-not-set`, `requests-already-sent`
+        or `requests-not-sent`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/price-not-set
+            title: Price not set
+            status: 409
+            detail: Set the court price before sending payment requests.
+    PaymentNotFound:
+      description: I have no payment request for this game.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/payment-not-found
+            title: No payment request
+            status: 404
+            detail: You have no payment request for this game.
     GameNotFound:
       description: No such game, or the user is not its organiser.
       content:
@@ -3970,6 +4293,26 @@ components:
               initial: V
             createdAt: "2026-12-09T20:40:00Z"
         nextCursor: null
+    CostSplit:
+      summary: 200 RON for 7 players, requests sent, one player paid
+      value:
+        priceRon: 200
+        method: revolut
+        paymentDetails: https://revolut.me/andreipop
+        filledSpots: 7
+        shareRon: 29
+        requestsSentAt: "2026-12-10T21:00:00Z"
+        players:
+          - membershipId: 2a4c6e8a-0c2e-4a4c-8e6a-8c0e2a4c6e8a
+            userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+            firstName: Mara
+            paid: true
+            requested: true
+          - membershipId: 3b5d7f9b-1d3f-4b5d-9f7b-9d1f3b5d7f9b
+            userId: null
+            firstName: Vlad
+            paid: false
+            requested: false
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:

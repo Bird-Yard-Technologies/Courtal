@@ -106,6 +106,23 @@ class GameNotifications {
         });
     }
 
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.PaymentRequested e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            notifications.notify(
+                    e.userId(),
+                    e.reminder() ? NotificationType.payment_reminder : NotificationType.payment_request,
+                    e.gameId(),
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> e.reminder()
+                            ? NotificationTexts.paymentReminder(lang, g.organiserName(), e.amountRon(), g.title(lang))
+                            : NotificationTexts.paymentRequest(lang, g.organiserName(), e.amountRon(), g.title(lang)));
+        });
+    }
+
     private void answered(UUID gameId, UUID userId, UUID by, boolean accepted) {
         if (userId == null || userId.equals(by)) {
             return;

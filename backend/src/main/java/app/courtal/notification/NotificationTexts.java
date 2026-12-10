@@ -39,6 +39,18 @@ public final class NotificationTexts {
         return lang == Language.ro ? organiser + " a anulat " + title : organiser + " cancelled " + title;
     }
 
+    public static String paymentRequest(Language lang, String organiser, int amountRon, String title) {
+        return lang == Language.ro
+                ? organiser + " ți-a cerut " + amountRon + " RON pentru " + title
+                : organiser + " asked you to pay " + amountRon + " RON for " + title;
+    }
+
+    public static String paymentReminder(Language lang, String organiser, int amountRon, String title) {
+        return lang == Language.ro
+                ? "Mai ai de plătit " + amountRon + " RON lui " + organiser + " pentru " + title
+                : "You still owe " + organiser + " " + amountRon + " RON for " + title;
+    }
+
     public static String chatMessage(Language lang, int count, String title) {
         if (lang == Language.ro) {
             return count == 1 ? "Mesaj nou în " + title : ro(count, "mesaje noi") + " în " + title;

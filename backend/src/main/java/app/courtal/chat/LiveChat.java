@@ -43,6 +43,11 @@ class LiveChat {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
+    void on(ChatEvents.SystemPosted e) {
+        push(new ChatEventDto(ChatEventDto.TypeEnum.MESSAGE, e.chatId(), e.message()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
     void on(ChatEvents.ChatClosed e) {
         push(new ChatEventDto(ChatEventDto.TypeEnum.CLOSED, e.chatId(), null));
     }
