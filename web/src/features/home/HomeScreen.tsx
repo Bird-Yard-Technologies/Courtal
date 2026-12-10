@@ -111,8 +111,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
       </div>
       <h1 className={`text-hero ${styles.title}`}>{t.title}</h1>
       <div className={styles.actions}>
-        {/* Find a match opens its sheet once E6-S3 builds it. */}
-        <Button fullWidth onClick={notYet}>
+        <Button fullWidth onClick={() => openSheet("find")}>
           {t.find}
         </Button>
         <Button variant="dark" fullWidth onClick={() => openSheet("organise")}>

@@ -556,8 +556,8 @@ function PlayerRow({
   );
 }
 
-/** "Where": the city, which opens a list of cities to pick from. */
-function CityPicker({
+/** "Where": the city, which opens a list of cities to pick from. The Find a match sheet uses it too. */
+export function CityPicker({
   labelledBy,
   cities,
   cityId,
