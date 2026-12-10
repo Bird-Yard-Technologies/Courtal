@@ -13,13 +13,7 @@ import { useMe } from "@/lib/me";
 import type { HomeReference, LevelId } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
 
-import {
-  cardContent,
-  organisedCardContent,
-  organisedLaterCardContent,
-  type MyGame,
-  type OpenGame,
-} from "./card";
+import { organisedCardContent, organisedLaterCardContent, type MyGame, type OpenGame } from "./card";
 import styles from "./games.module.css";
 import {
   chosenDay,
@@ -35,6 +29,7 @@ import {
 } from "./games";
 import { setGamesQuery, useGamesQuery, type GamesView } from "./games-query";
 import { WeekStrip } from "./WeekStrip";
+import { OpenGameCard } from "../game/OpenGameCard";
 
 /** At most this many pages of open games for one week; 100 games each. */
 const MAX_PAGES = 5;
@@ -154,9 +149,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
   // For what opens a sheet still being built: the game sheet (E4-S7) and the organiser sheet (E4-S8).
   const notYet = () => showToast(messages.comingSoon.body);
 
-  const openCard = (game: OpenGame) => (
-    <GameCard {...cardContent(game, reference, messages.gameCard, language)} onClick={notYet} />
-  );
+  const openCard = (game: OpenGame) => <OpenGameCard game={game} reference={reference} />;
   const mineCard = (game: TimedGame, yourGame: boolean) => (
     <GameCard
       {...organisedCardContent(
