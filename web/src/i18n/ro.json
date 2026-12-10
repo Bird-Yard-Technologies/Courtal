@@ -165,6 +165,23 @@
     "and": "și",
     "or": "sau"
   },
+  "chat": {
+    "title": "Chat de grup",
+    "playersOne": "1 jucător",
+    "playersFew": "{n} jucători",
+    "playersOther": "{n} de jucători",
+    "untilGameEnds": "{players}, până se termină meciul",
+    "openedOrganiser": "Chatul de grup al meciului tău. Se închide când se termină meciul.",
+    "openedPlayer": "Ai intrat în chatul de grup. Se închide când se termină meciul.",
+    "messages": "Mesaje",
+    "message": "Mesaj",
+    "send": "Trimite",
+    "you": "Tu",
+    "said": "{name}: {text}",
+    "closed": "Chatul s-a închis. Îl poți citi în continuare.",
+    "failed": "Chatul nu a putut fi încărcat.",
+    "notSent": "Mesajul nu a fost trimis. Încearcă din nou."
+  },
   "comingSoon": {
     "body": "Ecranul acesta e în lucru.",
     "openSheet": "Deschide un panou de probă",
