@@ -13,6 +13,9 @@ final class ChatEvents {
 
     record ChatClosed(UUID chatId) {}
 
+    /** A system message was added to a chat, for example when payment requests went out. */
+    record SystemPosted(UUID chatId, ChatMessageDto message) {}
+
     /** These people left the game or were removed, so they lose the chat and their live subscription to it. */
     record MembersRemoved(UUID chatId, List<UUID> userIds) {}
 }

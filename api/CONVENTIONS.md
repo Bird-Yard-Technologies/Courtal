@@ -110,6 +110,9 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `match-request-not-found` | 404 | A match request that does not exist or is someone else's |
 | `match-request-cancelled` | 409 | Editing a cancelled match request |
 | `venue-not-found` | 404 | A venue id that does not exist |
+| `price-not-set` | 409 | Sending payment requests before the court price is set |
+| `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
+| `payment-not-found` | 404 | Reading my payment request for a game where I have none |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
