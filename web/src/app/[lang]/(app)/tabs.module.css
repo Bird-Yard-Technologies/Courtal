@@ -14,8 +14,3 @@
 .action {
   margin-top: 24px;
 }
-
-/* Home's headline sits lower, under the map, as in the prototype. */
-.home {
-  padding-top: 264px;
-}

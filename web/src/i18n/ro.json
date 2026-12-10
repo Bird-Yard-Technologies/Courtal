@@ -14,7 +14,27 @@
   },
   "home": {
     "title": "Găsește-ți meciul.",
-    "organise": "Organizează un meci"
+    "organise": "Organizează un meci",
+    "find": "Găsește un meci",
+    "morning": "Bună dimineața",
+    "afternoon": "Bună ziua",
+    "evening": "Bună seara",
+    "greeting": "{greeting}, {name}",
+    "allSports": "Toate sporturile",
+    "all": "Toate",
+    "mainSport": "Sportul tău principal",
+    "saveFailed": "Sportul principal nu a putut fi salvat.",
+    "chats": "Chaturi",
+    "chatsUnread": "Chaturi, {n} necitite",
+    "openGames": "Meciuri deschise lângă tine",
+    "seeAll": "Vezi toate",
+    "noGames": "Niciun meci deschis săptămâna asta.",
+    "gamesFailed": "Meciurile deschise nu au putut fi încărcate.",
+    "join": "Intră",
+    "pending": "În așteptare",
+    "in": "Ești în joc",
+    "spots": "{filled} din {total}",
+    "cardLabel": "{title} la {venue}, {date}, {time}"
   },
   "courts": {
     "title": "Terenuri"

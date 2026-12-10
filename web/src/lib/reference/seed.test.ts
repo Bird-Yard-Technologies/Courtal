@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { organiseReference, readSeed, shareReference } from "./seed";
+import { homeReference, organiseReference, readSeed, shareReference } from "./seed";
 
 describe("the Organise sheet's reference data", () => {
   it("comes from kit/data/seed.json, with the API's ids", () => {
@@ -54,5 +54,24 @@ describe("the Share sheet's reference data", () => {
     expect(ro.levels.int).toBe("Mediu");
     expect(ro.timeWindows.evening).toBe("seara");
     expect(ro.weekdays[5]).toBe("Sâm");
+  });
+});
+
+describe("Home's reference data", () => {
+  it("has the sports for the main sport menu, with their emoji", () => {
+    const en = homeReference("en");
+    expect(en.sports.map((s) => s.id)).toEqual(["tennis", "football", "volleyball", "padel", "basketball"]);
+    expect(en.sports[1]).toEqual({ id: "football", label: "Football", emoji: "⚽" });
+    expect(en.cities.cluj).toBe("Cluj-Napoca");
+    expect(en.levels.adv).toBe("Advanced");
+    expect(en.weekdays[2]).toBe("Wed");
+  });
+
+  it("has them in Romanian", () => {
+    const ro = homeReference("ro");
+    expect(ro.sports[1].label).toBe("Fotbal");
+    expect(ro.cities.buc).toBe("București");
+    expect(ro.levels.int).toBe("Mediu");
+    expect(ro.weekdays[2]).toBe("Mie");
   });
 });

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   bucharestDate,
+  bucharestHour,
   bucharestTime,
   bucharestToday,
   daysFrom,
   longDate,
   nextDay,
+  spokenDate,
   weekdayIndex,
   weekdayOf,
 } from "./dates";
@@ -57,5 +59,18 @@ describe("game times in Bucharest", () => {
     expect(weekdayIndex("2026-12-07")).toBe(0);
     expect(weekdayIndex("2026-12-13")).toBe(6);
     expect(nextDay("2026-12-31")).toBe("2027-01-01");
+  });
+});
+
+describe("the hour and spoken dates", () => {
+  it("reads the hour in Bucharest, in winter and in summer", () => {
+    expect(bucharestHour(new Date("2026-12-10T10:30:00Z"))).toBe(12);
+    expect(bucharestHour(new Date("2026-07-10T10:30:00Z"))).toBe(13);
+    expect(bucharestHour(new Date("2026-12-10T22:00:00Z"))).toBe(0);
+  });
+
+  it("writes a date in full for screen readers", () => {
+    expect(spokenDate("2026-12-09", "en")).toBe("Wednesday 9 December");
+    expect(spokenDate("2026-12-09", "ro")).toBe("miercuri, 9 decembrie");
   });
 });

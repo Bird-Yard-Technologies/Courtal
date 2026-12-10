@@ -14,7 +14,27 @@
   },
   "home": {
     "title": "Find your game.",
-    "organise": "Organise a game"
+    "organise": "Organise a game",
+    "find": "Find a match",
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "greeting": "{greeting}, {name}",
+    "allSports": "All sports",
+    "all": "All",
+    "mainSport": "Your main sport",
+    "saveFailed": "Your main sport could not be saved.",
+    "chats": "Chats",
+    "chatsUnread": "Chats, {n} unread",
+    "openGames": "Open games near you",
+    "seeAll": "See all",
+    "noGames": "No open games this week.",
+    "gamesFailed": "Open games could not be loaded.",
+    "join": "Join",
+    "pending": "Pending",
+    "in": "You're in",
+    "spots": "{filled} of {total}",
+    "cardLabel": "{title} at {venue}, {date}, {time}"
   },
   "courts": {
     "title": "Courts"

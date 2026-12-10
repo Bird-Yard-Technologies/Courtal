@@ -87,6 +87,15 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Share invite:** the phone's own share sheet (`navigator.share`) with the message, which holds the link. Where there is none, as on most desktops, `ShareMenu.tsx` offers WhatsApp (`wa.me`), email (`mailto:`) and Copy message, in the look of the prototype's share panel.
 - **Not working yet:** "Open the group chat" waits for the group chat (E5) and "See what players get" for the invite page (COURTAL-63); both are shown, disabled.
 
+## Home
+
+- **Where:** `src/features/home/`, shown by `src/app/[lang]/(app)/page.tsx` over the light Cluj map.
+- **The user:** `src/lib/me.ts` loads `GET /api/v1/me` once and shares it: Home's greeting, initial and main sport, and the Organise sheet's preselected sport, all read it with `useMe()`.
+- **The greeting:** good morning, afternoon or evening by the hour in Cluj, turning at 12:00 and 18:00 as in the prototype. It is filled in only in the browser, so a built page never fixes the time.
+- **Main sport:** `SportMenu.tsx`, the button next to the greeting and its menu (All or one sport, with the seed's emoji). A pick shows at once and is saved with `PATCH /api/v1/me`; if saving fails, the sport goes back and a toast says so. It filters the open games and preselects the sport in Organise.
+- **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. `home.ts` turns each game into a card, with dates in Cluj's time.
+- **Not working yet:** the Chats button (E5), Find a match (E6-S3) and the game cards (the game sheet, E4-S7) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
+
 ## Design tokens and type
 
 - **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.

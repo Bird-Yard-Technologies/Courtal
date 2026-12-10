@@ -1,17 +1,14 @@
 import { MapBackground } from "@/components/shell";
-import { getMessages } from "@/i18n/server";
-
-import { ComingSoon } from "./coming-soon";
-import styles from "./tabs.module.css";
+import { HomeScreen } from "@/features/home/HomeScreen";
+import { getLanguage } from "@/i18n/server";
+import { homeReference } from "@/lib/reference/seed";
 
 export default async function HomePage() {
-  const t = await getMessages();
+  const language = await getLanguage();
   return (
     <>
       <MapBackground tone="light" />
-      <div className={styles.home}>
-        <ComingSoon title={t.home.title} hero organise />
-      </div>
+      <HomeScreen reference={homeReference(language)} />
     </>
   );
 }
