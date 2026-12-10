@@ -23,6 +23,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Not the API (forwarded to the backend in next.config.ts), Next's own files, or files such as icon.svg.
-  matcher: ["/((?!api/|_next/|_vercel/|.*\\.[^/]+$).*)"],
+  // Not the API or the chat's live connection (forwarded to the backend in next.config.ts), Next's own
+  // files, or files such as icon.svg.
+  matcher: ["/((?!api/|ws$|_next/|_vercel/|.*\\.[^/]+$).*)"],
 };

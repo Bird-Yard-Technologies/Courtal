@@ -12,6 +12,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import type { ShareReference } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
+import { openChat } from "@/features/chat/open-chat";
 
 import { recalledGame, type Game } from "./game-cache";
 import { ShareMenu } from "./ShareMenu";
@@ -236,8 +237,8 @@ export function ShareSheet({ reference }: { reference: ShareReference }) {
             {message === null ? <span className={styles.failed}>{t.messageFailed}</span> : (message ?? "")}
           </p>
 
-          {/* Shown now as the story asks; the group chat (E5) and the invite page (COURTAL-63) make them work. */}
-          <Button variant="fresh" fullWidth className={styles.chat} disabled>
+          {/* The chat opens on top, so closing it comes back here. The preview waits for COURTAL-63. */}
+          <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
             {t.openChat}
           </Button>
           <button type="button" className={styles.preview} disabled>

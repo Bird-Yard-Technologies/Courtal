@@ -1,0 +1,233 @@
+/*
+ * The chat sheet (screenshot 17-chat), from the prototype's chat screen: a header with a divider, the
+ * messages scrolling between, and the message field at the bottom with a divider above.
+ */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * The room fills the sheet's body edge to edge, so the header and the field stay put while only the
+ * messages scroll. The margins undo the body's padding (sheet.module.css: 6 px 20 px 20 px).
+ */
+.room {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% + 26px);
+  margin: -6px -20px -20px;
+}
+
+.failed {
+  margin: 1rem 0 0;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  flex: none;
+  padding: 4px 20px 12px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Messages ---------- */
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.system {
+  align-self: center;
+  max-width: 85%;
+  padding: 6px 12px;
+  border-radius: 10px;
+  /* The prototype's 5% Abyss, a shade lighter than --color-track. */
+  background: rgba(15, 46, 42, 0.05);
+  color: var(--color-ink-2);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+  text-align: center;
+}
+
+.other,
+.mine {
+  max-width: 78%;
+}
+
+.other {
+  align-self: flex-start;
+}
+
+.mine {
+  align-self: flex-end;
+}
+
+.name {
+  margin: 0 0 3px 4px;
+  color: var(--color-ink-2);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.bubble {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.other .bubble {
+  border-radius: 18px 18px 18px 6px;
+  background: var(--color-white);
+  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.08);
+}
+
+.mine .bubble {
+  border-radius: 18px 18px 6px 18px;
+  background: var(--color-abyss);
+  color: var(--color-white);
+}
+
+/* Sent, waiting for the server. */
+.mine[data-pending] .bubble {
+  opacity: 0.6;
+}
+
+/* ---------- Message field ---------- */
+
+.footer {
+  flex: none;
+  border-top: 1px solid var(--color-divider);
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px 22px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: var(--color-white);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.375;
+  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.09);
+}
+
+.input::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-green);
+  color: var(--color-abyss);
+  cursor: pointer;
+}
+
+.send:focus-visible {
+  outline: 2px solid var(--color-abyss);
+  outline-offset: 2px;
+}
+
+.notSent {
+  margin: 0;
+  padding: 10px 16px 0;
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+.closed {
+  margin: 0;
+  padding: 14px 20px 22px;
+  color: var(--color-ink-2);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* Desktop (decision D1): the body has 24 px at the top and no grabber; leave room for the close button. */
+@media (min-width: 1024px) {
+  .room {
+    height: calc(100% + 44px);
+    margin-top: -24px;
+  }
+
+  .header {
+    padding: 22px 64px 12px 20px;
+  }
+}
