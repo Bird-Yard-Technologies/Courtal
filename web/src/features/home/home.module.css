@@ -31,7 +31,7 @@
   min-height: max(44px, 2.25rem);
   /* Centred where the prototype's 36 px row is, and the headline as close under it. */
   margin-top: calc(196px - 4px);
-  margin-bottom: calc(2.25rem - max(44px, 2.25rem));
+  margin-bottom: calc((2.25rem - max(44px, 2.25rem)) / 2);
 }
 
 .greeting {
