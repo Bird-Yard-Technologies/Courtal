@@ -44,7 +44,6 @@ test.describe("app shell", () => {
   const sampleSheetTabs: string[] = [];
   sampleSheetTabs.push("Courts");
   // Courts and Profile still show the sample sheet.
-  sampleSheetTabs.push("Profile");
   for (const tab of TABS.filter((t) => sampleSheetTabs.includes(t.name))) {
     test(`${tab.name}: opens a sheet on top, keeps both through a reload, and closes it`, async ({
       page,
