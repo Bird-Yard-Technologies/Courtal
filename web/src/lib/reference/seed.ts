@@ -108,7 +108,7 @@ export function shareReference(language: Language, seed: Seed = readSeed()): Sha
   };
 }
 
-/** Home's reference data: the main sport menu, the city pill and the game cards, in the page's language. */
+/** Home's and the Games tab's reference data: sport menus and chips, the city pill and game cards. */
 export function homeReference(language: Language, seed: Seed = readSeed()): HomeReference {
   const ro = language === "ro";
   return {

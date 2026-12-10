@@ -1,0 +1,189 @@
+/* The Games tab, from the prototype: 58 px from the top and 20 px from the sides. */
+.page {
+  padding: 3.625rem 20px 0;
+}
+
+.title {
+  margin: 0;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.views {
+  margin-top: 16px;
+}
+
+/* Sport chips in one row that scrolls sideways, running to the screen's edges. */
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 16px -20px 0;
+  padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chips > * {
+  flex: none;
+}
+
+/* ---------- Week strip ---------- */
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
+.weekDay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-abyss);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.weekInitial {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* A 38 px circle, smaller only when large text leaves the columns narrower. */
+.weekCircle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(2.375rem, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.weekDay[data-today] .weekCircle {
+  background: var(--color-track);
+}
+
+.weekDay[aria-pressed="true"] .weekCircle {
+  background: var(--color-abyss);
+  color: var(--color-white);
+}
+
+.weekDay:focus-visible {
+  outline: none;
+}
+
+.weekDay:focus-visible .weekCircle {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.weekDots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.dotOpen,
+.dotMine {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-green);
+}
+
+.dotMine {
+  background: var(--color-abyss);
+}
+
+/* ---------- The day's games ---------- */
+
+.dayHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+
+.dayTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.dayCount {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li > * {
+  width: 100%;
+}
+
+.empty {
+  margin: 0;
+  padding-top: 40px;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* ---------- List ---------- */
+
+.listTitle {
+  margin: 26px 0 10px;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

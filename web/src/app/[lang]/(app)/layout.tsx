@@ -13,6 +13,13 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {children}
       <OrganiseSheet reference={organiseReference(language)} />
       <ShareSheet reference={shareReference(language)} />
+      {/* Each sheet still to come goes under its own line, so stories built side by side merge cleanly. */}
+      {/* The game sheet (COURTAL-72) */}
+      {/* The chat sheet (COURTAL-76) */}
+      {/* The Find a match sheet (COURTAL-83) */}
+      {/* The venue sheet (COURTAL-87) */}
+      {/* The Profile tab's sheets (COURTAL-90) */}
+      {/* The bug report (COURTAL-98) */}
     </AppShell>
   );
 }

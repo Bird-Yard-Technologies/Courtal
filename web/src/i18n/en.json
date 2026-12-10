@@ -29,18 +29,46 @@
     "openGames": "Open games near you",
     "seeAll": "See all",
     "noGames": "No open games this week.",
-    "gamesFailed": "Open games could not be loaded.",
-    "join": "Join",
-    "pending": "Pending",
-    "in": "You're in",
-    "spots": "{filled} of {total}",
-    "cardLabel": "{title} at {venue}, {date}, {time}"
+    "gamesFailed": "Open games could not be loaded."
   },
   "courts": {
     "title": "Courts"
   },
   "games": {
-    "title": "Open games"
+    "title": "Open games",
+    "subtitle": "Near you this week",
+    "view": "View",
+    "list": "List",
+    "calendar": "Calendar",
+    "sport": "Sport",
+    "all": "All",
+    "days": "Day",
+    "today": "Today",
+    "tomorrow": "Tomorrow, {date}",
+    "gamesOne": "1 game",
+    "gamesOther": "{n} games",
+    "gamesMany": "{n} games",
+    "noGames": "no games",
+    "dayLabel": "{date}, {count}",
+    "noGamesDay": "No open games this day.",
+    "noGamesWeek": "No open games this week.",
+    "organisedByYou": "Organised by you",
+    "playersNeeded": "Players needed",
+    "failed": "Open games could not be loaded."
+  },
+  "gameCard": {
+    "join": "Join",
+    "pending": "Pending",
+    "in": "You're in",
+    "spots": "{filled} of {total}",
+    "cardLabel": "{title} at {venue}, {date}, {time}",
+    "requestsOne": "1 request",
+    "requestsOther": "{n} requests",
+    "requestsMany": "{n} requests",
+    "yourGame": "Your game",
+    "week": "Week",
+    "noCourt": "No court yet",
+    "cardLabelLater": "{title}, no court yet, players pick a time"
   },
   "profile": {
     "title": "Profile"

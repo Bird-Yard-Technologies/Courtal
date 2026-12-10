@@ -1,0 +1,155 @@
+import type { GameCardStatus } from "@/components/cards";
+import type { SportId } from "@/components/cards/sport-images";
+import { format, type Messages } from "@/i18n/messages";
+import type { components } from "@/lib/api/schema";
+import { bucharestDate, bucharestTime, spokenDate, weekdayIndex } from "@/lib/dates";
+import type { Language } from "@/lib/language";
+import type { LevelId } from "@/lib/reference";
+
+export type OpenGame = components["schemas"]["OpenGame"];
+export type MyGame = components["schemas"]["MyGame"];
+
+type Texts = Messages["gameCard"];
+
+/** What a card needs from the reference data: levels by id and short weekdays, Monday first. */
+export type CardReference = { levels: Record<LevelId, string>; weekdays: string[] };
+
+/** What a game card shows, in the page's language. */
+export type CardContent = {
+  label: string;
+  sport: SportId;
+  title: string;
+  venue: string;
+  weekday: string;
+  day: string;
+  time: string;
+  spotsTaken: number;
+  spotsTotal: number;
+  spotsLabel: string;
+  level: string;
+  status: GameCardStatus;
+  statusLabel?: string;
+};
+
+/**
+ * Picks the form of a count: "1 game", "3 games"; in Romanian also the form for 20 and more, "20 de meciuri".
+ * Each text has `{n}` for the number.
+ */
+export function plural(
+  n: number,
+  forms: { one: string; other: string; many: string },
+  language: Language,
+): string {
+  if (n === 1) return forms.one;
+  const lastTwo = n % 100;
+  const form = language === "ro" && n !== 0 && (lastTwo === 0 || lastTwo >= 20) ? forms.many : forms.other;
+  return format(form, { n });
+}
+
+const SPORTS: readonly string[] = ["tennis", "football", "padel", "volleyball", "basketball"];
+
+function sportOf(id: string): SportId {
+  return (SPORTS.includes(id) ? id : "football") as SportId;
+}
+
+function common(
+  game: {
+    title: string;
+    sportId: string;
+    venue: { name: string };
+    startsAt: string;
+    filled: number;
+    total: number;
+  },
+  levelId: LevelId | undefined,
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+) {
+  const date = bucharestDate(game.startsAt);
+  const time = bucharestTime(game.startsAt);
+  return {
+    label: format(t.cardLabel, {
+      title: game.title,
+      venue: game.venue.name,
+      date: spokenDate(date, language),
+      time,
+    }),
+    sport: sportOf(game.sportId),
+    title: game.title,
+    venue: game.venue.name,
+    weekday: ref.weekdays[weekdayIndex(date)],
+    day: String(Number(date.slice(8, 10))),
+    time,
+    spotsTaken: game.filled,
+    spotsTotal: game.total,
+    spotsLabel: format(t.spots, { filled: game.filled, total: game.total }),
+    level: levelId ? ref.levels[levelId] : "",
+  };
+}
+
+/** An open game from the API as a card: date tile in Cluj's time, spots, level and the Join tag. */
+export function cardContent(game: OpenGame, ref: CardReference, t: Texts, language: Language): CardContent {
+  const status: GameCardStatus =
+    game.myStatus === "accepted"
+      ? "in"
+      : game.myStatus === "requested"
+        ? "pending"
+        : (game.myStatus ?? "join");
+  const statusLabel = { join: t.join, pending: t.pending, in: t.in, organiser: undefined }[status];
+  return { ...common(game, game.levelId, ref, t, language), status, statusLabel };
+}
+
+/**
+ * A game you organise as a card, tagged with the requests waiting ("2 requests"). Without requests the tag
+ * says "Your game" when `yourGame` is set (the calendar), and is left out otherwise (the list).
+ */
+export function organisedCardContent(
+  game: MyGame & { startsAt: string },
+  levelId: LevelId | undefined,
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+  { yourGame }: { yourGame: boolean },
+): CardContent {
+  const statusLabel = requestsLabel(game.waitingRequests, t, language) ?? (yourGame ? t.yourGame : undefined);
+  return { ...common(game, levelId, ref, t, language), status: "organiser", statusLabel };
+}
+
+function requestsLabel(requests: number, t: Texts, language: Language): string | undefined {
+  return requests
+    ? plural(requests, { one: t.requestsOne, other: t.requestsOther, many: t.requestsMany }, language)
+    : undefined;
+}
+
+/**
+ * A game you organise with "Find one later", which has no time yet, as in the prototype: "Week" on the date
+ * tile over the first day it could be on (from today), no time, and "No court yet". Tagged with the requests
+ * waiting, if any.
+ */
+export function organisedLaterCardContent(
+  game: MyGame,
+  details: { levelId?: LevelId; candidateDays?: readonly string[] },
+  today: string,
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+): CardContent {
+  const days = [...(details.candidateDays ?? [])].sort();
+  const first = days.find((day) => day >= today) ?? days[0];
+  return {
+    label: format(t.cardLabelLater, { title: game.title }),
+    sport: sportOf(game.sportId),
+    title: game.title,
+    venue: t.noCourt,
+    weekday: t.week,
+    day: first ? String(Number(first.slice(8, 10))) : "",
+    time: "",
+    spotsTaken: game.filled,
+    spotsTotal: game.total,
+    spotsLabel: format(t.spots, { filled: game.filled, total: game.total }),
+    level: details.levelId ? ref.levels[details.levelId] : "",
+    status: "organiser",
+    statusLabel: requestsLabel(game.waitingRequests, t, language),
+  };
+}
