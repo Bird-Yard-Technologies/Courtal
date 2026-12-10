@@ -65,7 +65,10 @@
     "requestsOne": "1 request",
     "requestsOther": "{n} requests",
     "requestsMany": "{n} requests",
-    "yourGame": "Your game"
+    "yourGame": "Your game",
+    "week": "Week",
+    "noCourt": "No court yet",
+    "cardLabelLater": "{title}, no court yet, players pick a time"
   },
   "profile": {
     "title": "Profile"

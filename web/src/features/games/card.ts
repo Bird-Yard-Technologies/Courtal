@@ -112,11 +112,44 @@ export function organisedCardContent(
   language: Language,
   { yourGame }: { yourGame: boolean },
 ): CardContent {
-  const requests = game.waitingRequests;
-  const statusLabel = requests
-    ? plural(requests, { one: t.requestsOne, other: t.requestsOther, many: t.requestsMany }, language)
-    : yourGame
-      ? t.yourGame
-      : undefined;
+  const statusLabel = requestsLabel(game.waitingRequests, t, language) ?? (yourGame ? t.yourGame : undefined);
   return { ...common(game, levelId, ref, t, language), status: "organiser", statusLabel };
+}
+
+function requestsLabel(requests: number, t: Texts, language: Language): string | undefined {
+  return requests
+    ? plural(requests, { one: t.requestsOne, other: t.requestsOther, many: t.requestsMany }, language)
+    : undefined;
+}
+
+/**
+ * A game you organise with "Find one later", which has no time yet, as in the prototype: "Week" on the date
+ * tile over the first day it could be on (from today), no time, and "No court yet". Tagged with the requests
+ * waiting, if any.
+ */
+export function organisedLaterCardContent(
+  game: MyGame,
+  details: { levelId?: LevelId; candidateDays?: readonly string[] },
+  today: string,
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+): CardContent {
+  const days = [...(details.candidateDays ?? [])].sort();
+  const first = days.find((day) => day >= today) ?? days[0];
+  return {
+    label: format(t.cardLabelLater, { title: game.title }),
+    sport: sportOf(game.sportId),
+    title: game.title,
+    venue: t.noCourt,
+    weekday: t.week,
+    day: first ? String(Number(first.slice(8, 10))) : "",
+    time: "",
+    spotsTaken: game.filled,
+    spotsTotal: game.total,
+    spotsLabel: format(t.spots, { filled: game.filled, total: game.total }),
+    level: details.levelId ? ref.levels[details.levelId] : "",
+    status: "organiser",
+    statusLabel: requestsLabel(game.waitingRequests, t, language),
+  };
 }

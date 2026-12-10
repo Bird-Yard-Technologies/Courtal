@@ -77,6 +77,22 @@ const OPEN = [
 ];
 
 const MINE_ID = "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a";
+const LATER_ID = "7e9a1c3b-5d7f-4b2c-8e0a-2c4e6a8b0d1f";
+const PAST_ID = "8f0b2d4c-6e8a-4c3d-9f1b-3d5f7b9c1e2a";
+
+const untimed = (id: string, title: string, sportId: string) => ({
+  id,
+  title,
+  sportId,
+  venue: { id: null, name: "" },
+  startsAt: null,
+  status: "scheduled",
+  myStatus: "organiser",
+  organiserFirstName: "Iarina",
+  filled: 2,
+  total: 12,
+  waitingRequests: 1,
+});
 const MINE = [
   {
     id: MINE_ID,
@@ -93,7 +109,18 @@ const MINE = [
   },
   // Next week's game stays off this week's tab.
   { ...game("5d7f9b1c-3e4a-4c6d-9f8a-0b2c4d6e8f0a", "Padel doubles", "padel", "2026-12-19T09:00:00Z", 2, 4) },
+  // "Find one later": no time yet. It shows in the list under "Organised by you".
+  { ...untimed(LATER_ID, "Volleyball 6v6", "volleyball"), waitingRequests: 0 },
+  // "Find one later" whose days have all passed: it stays off.
+  untimed(PAST_ID, "Tennis singles", "tennis"),
 ];
+
+/** What GET /games/{gameId} adds: the level, and the days a game without a time could be on. */
+const DETAILS: Record<string, { levelId: string; candidateDays: string[] }> = {
+  [MINE_ID]: { levelId: "adv", candidateDays: [] },
+  [LATER_ID]: { levelId: "beg", candidateDays: ["2026-12-15", "2026-12-13"] },
+  [PAST_ID]: { levelId: "int", candidateDays: ["2026-12-08", "2026-12-09"] },
+};
 
 type Server = { openQueries: URLSearchParams[]; open: typeof OPEN };
 
@@ -115,14 +142,15 @@ async function setUp(
   await page.route("**/api/v1/me/games?*", (route: Route) =>
     route.fulfill({
       json: {
-        items: MINE.map((g) => ({ ...g, status: "scheduled", myStatus: "organiser", waitingRequests: 2 })),
+        items: MINE.map((g) => ({ waitingRequests: 2, ...g, status: "scheduled", myStatus: "organiser" })),
         nextCursor: null,
       },
     }),
   );
-  await page.route(/\/api\/v1\/games\/[0-9a-f-]+$/, (route: Route) =>
-    route.fulfill({ json: { id: MINE_ID, levelId: "adv" } }),
-  );
+  await page.route(/\/api\/v1\/games\/[0-9a-f-]+$/, (route: Route) => {
+    const id = new URL(route.request().url()).pathname.split("/").pop()!;
+    return route.fulfill({ json: { id, ...(DETAILS[id] ?? { levelId: "int", candidateDays: [] }) } });
+  });
   return server;
 }
 
@@ -232,9 +260,16 @@ test.describe("Games tab", () => {
     await openGames(page, "/games?view=list");
 
     const organised = page.getByRole("region", { name: "Organised by you" });
-    await expect(organised.getByRole("listitem")).toHaveCount(1);
-    await expect(organised).toContainText("Football 6v6");
-    await expect(organised).toContainText("2 requests");
+    await expect(organised.getByRole("listitem")).toHaveCount(2);
+    await expect(organised.getByRole("listitem").nth(0)).toContainText("Football 6v6");
+    await expect(organised.getByRole("listitem").nth(0)).toContainText("2 requests");
+    // Without a time, as in the prototype: "Week" over the first day it could be on, and no court yet.
+    const later = organised.getByRole("listitem").nth(1);
+    await expect(later.getByRole("button")).toHaveAccessibleName(
+      /^Volleyball 6v6, no court yet, players pick a time, 2 of 12 ?, Beginner$/,
+    );
+    await expect(later).toContainText("Week13");
+    await expect(later).toContainText("No court yet");
 
     const needed = page.getByRole("region", { name: "Players needed" });
     await expect(needed.getByRole("listitem")).toHaveCount(4);
@@ -250,9 +285,28 @@ test.describe("Games tab", () => {
 
     await chip(page, "Tennis").click();
     await expect(needed.getByRole("listitem")).toHaveCount(2);
+    // Your own games follow the filter too, and the past "Find one later" tennis game stays off.
+    await expect(organised).toHaveCount(0);
+    await chip(page, "Volleyball").click();
+    await expect(organised.getByRole("listitem")).toHaveCount(1);
+    await expect(organised).toContainText("Volleyball 6v6");
     await chip(page, "Basketball").click();
     await expect(needed.getByText("No open games this week.")).toBeVisible();
     await expect(needed.getByRole("list")).toHaveCount(0);
+  });
+
+  test("hides your own game when another sport is chosen", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openGames(page, "/games?sport=tennis&day=2026-12-12");
+    await expect(day(page, /^Saturday 12 December/)).toHaveAccessibleName("Saturday 12 December, 1 game");
+    await expect(page.locator("main [class*=dotMine]")).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page)).toContainText("Tennis singles");
+
+    await chip(page, "Football").click();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page)).toContainText("Football 6v6");
+    await expect(page.locator("main [class*=dotMine]")).toHaveCount(1);
   });
 
   test("starts the filter on your main sport", async ({ page, baseURL }) => {

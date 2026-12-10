@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { messagesFor } from "@/i18n/messages";
 
 import type { MyGame } from "./card";
-import { chosenDay, dayTitle, dotsFor, gamesCount, onDay, organisedThisWeek } from "./games";
+import { chosenDay, dayTitle, dotsFor, gamesCount, onDay, organisedLater, organisedThisWeek } from "./games";
 import { parseGamesQuery } from "./games-query";
 
 const en = messagesFor("en").games;
@@ -81,5 +81,22 @@ describe("the Games tab", () => {
     });
     expect(parseGamesQuery("?view=grid&day=tomorrow").view).toBe("calendar");
     expect(parseGamesQuery("?day=tomorrow").day).toBeNull();
+  });
+
+  it("keeps your games without a time while one of their days is still ahead", () => {
+    const later = (id: string, status = "scheduled") => ({ id, startsAt: null, status }) as unknown as MyGame;
+    const games = [
+      later("ahead"),
+      later("past"),
+      later("unknown"),
+      later("cancelled", "cancelled"),
+      mine("2026-12-12T17:00:00Z"),
+    ];
+    const days = {
+      ahead: ["2026-12-08", "2026-12-12"],
+      past: ["2026-12-08", "2026-12-09"],
+      cancelled: ["2026-12-12"],
+    };
+    expect(organisedLater(games, days, "2026-12-10").map((g) => g.id)).toEqual(["ahead", "unknown"]);
   });
 });

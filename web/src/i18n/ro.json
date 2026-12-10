@@ -65,7 +65,10 @@
     "requestsOne": "1 cerere",
     "requestsOther": "{n} cereri",
     "requestsMany": "{n} de cereri",
-    "yourGame": "Meciul tău"
+    "yourGame": "Meciul tău",
+    "week": "Săpt",
+    "noCourt": "Încă fără teren",
+    "cardLabelLater": "{title}, încă fără teren, jucătorii aleg ora"
   },
   "profile": {
     "title": "Profil"

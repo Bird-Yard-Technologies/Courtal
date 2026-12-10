@@ -37,6 +37,22 @@ export function organisedThisWeek(games: readonly MyGame[], week: readonly strin
 }
 
 /**
+ * The games you organise with "Find one later", which have no time yet: scheduled, and with at least one day
+ * they could be on from today. While their days are not known, they show.
+ */
+export function organisedLater(
+  games: readonly MyGame[],
+  candidateDays: Readonly<Record<string, readonly string[]>>,
+  today: string,
+): MyGame[] {
+  return games.filter((game) => {
+    if (game.status !== "scheduled" || game.startsAt !== null) return false;
+    const days = candidateDays[game.id];
+    return !days?.length || days.some((day) => day >= today);
+  });
+}
+
+/**
  * The dots under a day in the week strip, as in the prototype: a green dot for each open game, up to three,
  * and a dark one when you organise a game that day (then up to two green ones).
  */

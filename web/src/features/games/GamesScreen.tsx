@@ -13,15 +13,23 @@ import { useMe } from "@/lib/me";
 import type { HomeReference, LevelId } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
 
-import { cardContent, organisedCardContent, type MyGame, type OpenGame } from "./card";
+import {
+  cardContent,
+  organisedCardContent,
+  organisedLaterCardContent,
+  type MyGame,
+  type OpenGame,
+} from "./card";
 import styles from "./games.module.css";
 import {
   chosenDay,
   dayTitle,
   dotsFor,
+  forSport,
   gamesCount,
   onDay,
   openForSport,
+  organisedLater,
   organisedThisWeek,
   type TimedGame,
 } from "./games";
@@ -67,13 +75,16 @@ function useOpenGames(cityId: string | undefined, today: string | null): Loaded<
   return loaded?.key === key ? loaded.games : undefined;
 }
 
+/** What only the game itself has: its level, and the days a game without a time could be on. */
+type Details = { levelId: LevelId; candidateDays: string[] };
+
 /**
- * The upcoming games you organise, with the level of each, which only the game itself has. Empty when they
- * could not be loaded: the open games still show.
+ * The upcoming games you organise, with the details of each. Empty when they could not be loaded: the open
+ * games still show.
  */
-function useOrganised(signedIn: boolean): { games: MyGame[]; levels: Record<string, LevelId> } {
+function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<string, Details> } {
   const [games, setGames] = useState<MyGame[]>([]);
-  const [levels, setLevels] = useState<Record<string, LevelId>>({});
+  const [details, setDetails] = useState<Record<string, Details>>({});
   useEffect(() => {
     if (!signedIn) return;
     let current = true;
@@ -87,18 +98,25 @@ function useOrganised(signedIn: boolean): { games: MyGame[]; levels: Record<stri
           data.items.map((game) =>
             api
               .GET("/api/v1/games/{gameId}", { params: { path: { gameId: game.id } } })
-              .then(({ data: detail }) => (detail ? ([game.id, detail.levelId] as const) : null))
+              .then(({ data: detail }) =>
+                detail
+                  ? ([
+                      game.id,
+                      { levelId: detail.levelId, candidateDays: detail.candidateDays ?? [] },
+                    ] as const)
+                  : null,
+              )
               .catch(() => null),
           ),
         );
-        if (current) setLevels(Object.fromEntries(found.filter((entry) => entry !== null)));
+        if (current) setDetails(Object.fromEntries(found.filter((entry) => entry !== null)));
       })
       .catch(() => {});
     return () => {
       current = false;
     };
   }, [signedIn]);
-  return { games, levels };
+  return { games, details };
 }
 
 /**
@@ -123,7 +141,14 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
   const week = today ? daysFrom(today, 7, language) : [];
   const dates = week.map((d) => d.date);
   const day = today ? chosenDay(query.day, dates) : null;
-  const mine = organisedThisWeek(organised.games, dates);
+  // Your own games follow the sport filter too.
+  const mine = organisedThisWeek(organised.games, dates).filter((game) => forSport(game, sport));
+  const candidateDays = Object.fromEntries(
+    Object.entries(organised.details).map(([id, detail]) => [id, detail.candidateDays]),
+  );
+  const later = today
+    ? organisedLater(organised.games, candidateDays, today).filter((game) => forSport(game, sport))
+    : [];
   const forFilter = open ? openForSport(open, sport) : [];
 
   // For what opens a sheet still being built: the game sheet (E4-S7) and the organiser sheet (E4-S8).
@@ -134,9 +159,30 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
   );
   const mineCard = (game: TimedGame, yourGame: boolean) => (
     <GameCard
-      {...organisedCardContent(game, organised.levels[game.id], reference, messages.gameCard, language, {
-        yourGame,
-      })}
+      {...organisedCardContent(
+        game,
+        organised.details[game.id]?.levelId,
+        reference,
+        messages.gameCard,
+        language,
+        {
+          yourGame,
+        },
+      )}
+      onClick={notYet}
+    />
+  );
+
+  const laterCard = (game: MyGame) => (
+    <GameCard
+      {...organisedLaterCardContent(
+        game,
+        organised.details[game.id] ?? {},
+        today ?? "",
+        reference,
+        messages.gameCard,
+        language,
+      )}
       onClick={notYet}
     />
   );
@@ -215,7 +261,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
 
       {query.view === "list" ? (
         <>
-          {mine.length ? (
+          {mine.length || later.length ? (
             <section aria-labelledby="organised-by-you">
               <h2 id="organised-by-you" className={`text-section-title ${styles.listTitle}`}>
                 {t.organisedByYou}
@@ -223,6 +269,9 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
               <ul className={styles.cards}>
                 {mine.map((game) => (
                   <li key={game.id}>{mineCard(game, false)}</li>
+                ))}
+                {later.map((game) => (
+                  <li key={game.id}>{laterCard(game)}</li>
                 ))}
               </ul>
             </section>

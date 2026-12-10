@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { messagesFor } from "@/i18n/messages";
 import { homeReference } from "@/lib/reference/seed";
 
-import { cardContent, organisedCardContent, plural, type MyGame, type OpenGame } from "./card";
+import {
+  cardContent,
+  organisedCardContent,
+  organisedLaterCardContent,
+  plural,
+  type MyGame,
+  type OpenGame,
+} from "./card";
 
 const en = { ref: homeReference("en"), t: messagesFor("en").gameCard };
 const ro = { ref: homeReference("ro"), t: messagesFor("ro").gameCard };
@@ -138,5 +145,59 @@ describe("plural", () => {
     const enForms = { one: "1 game", other: "{n} games", many: "{n} games" };
     expect(plural(1, enForms, "en")).toBe("1 game");
     expect(plural(20, enForms, "en")).toBe("20 games");
+  });
+});
+
+describe("a game you organise without a time", () => {
+  const game = {
+    id: "g",
+    title: "Volleyball 6v6",
+    sportId: "volleyball",
+    venue: { id: null, name: "" },
+    startsAt: null,
+    status: "scheduled",
+    myStatus: "organiser",
+    organiserFirstName: "Iarina",
+    filled: 2,
+    total: 12,
+    waitingRequests: 0,
+  } as const;
+
+  it("shows the week over its first day from today, no time and no court yet", () => {
+    const card = organisedLaterCardContent(
+      game,
+      { levelId: "beg", candidateDays: ["2026-12-15", "2026-12-08", "2026-12-13"] },
+      "2026-12-10",
+      en.ref,
+      en.t,
+      "en",
+    );
+    expect(card).toMatchObject({
+      label: "Volleyball 6v6, no court yet, players pick a time",
+      venue: "No court yet",
+      weekday: "Week",
+      day: "13",
+      time: "",
+      level: "Beginner",
+      status: "organiser",
+      statusLabel: undefined,
+    });
+  });
+
+  it("is tagged with its requests, in Romanian too", () => {
+    const card = organisedLaterCardContent(
+      { ...game, waitingRequests: 3 },
+      {},
+      "2026-12-10",
+      ro.ref,
+      ro.t,
+      "ro",
+    );
+    expect(card).toMatchObject({
+      weekday: "Săpt",
+      day: "",
+      venue: "Încă fără teren",
+      statusLabel: "3 cereri",
+    });
   });
 });
