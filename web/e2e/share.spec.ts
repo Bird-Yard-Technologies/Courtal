@@ -85,8 +85,8 @@ test.describe("Share sheet", () => {
     await expect(s.getByText("courtal.app/g/7KQ2", { exact: true })).toBeVisible();
     await expect(s.getByRole("radio", { name: "Romanian" })).toHaveAttribute("aria-checked", "true");
     await expect(s.getByText("Intră aici: courtal.app/g/7KQ2", { exact: false })).toBeVisible();
-    // Shown now; the group chat (E5) and the invite page (COURTAL-63) make them work.
-    await expect(s.getByRole("button", { name: "Open the group chat" })).toBeDisabled();
+    // The chat opens from here (chat.spec.ts); the invite page (COURTAL-63) will make the preview work.
+    await expect(s.getByRole("button", { name: "Open the group chat" })).toBeEnabled();
     await expect(s.getByRole("button", { name: "See what players get" })).toBeDisabled();
   });
 

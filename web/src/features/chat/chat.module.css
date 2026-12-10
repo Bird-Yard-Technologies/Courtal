@@ -65,6 +65,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /*
+   * The sheet keeps your place itself when older messages load above (ChatSheet.tsx). Chrome's scroll
+   * anchoring would move the view as well, and the two together jumped to the bottom.
+   */
+  overflow-anchor: none;
 }
 
 .scroller:focus-visible {
