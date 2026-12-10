@@ -1,4 +1,5 @@
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
+import { GameSheets } from "@/features/game/GameSheets";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { AppShell } from "@/components/shell";
 import { getLanguage } from "@/i18n/server";
@@ -15,6 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <ShareSheet reference={shareReference(language)} />
       {/* Each sheet still to come goes under its own line, so stories built side by side merge cleanly. */}
       {/* The game sheet (COURTAL-72) */}
+      <GameSheets />
       {/* The chat sheet (COURTAL-76) */}
       {/* The Find a match sheet (COURTAL-83) */}
       {/* The venue sheet (COURTAL-87) */}

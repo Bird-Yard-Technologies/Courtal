@@ -1,0 +1,441 @@
+/*
+ * The game sheet (screenshot 15-gamedetail) and the player sheet. Values come from the prototype's game and
+ * player sheets in Main.dc.html. Sizes are in rem where they hold text, so they grow with text zoom.
+ */
+
+.failed {
+  margin: 1rem 0 0;
+  color: var(--color-ink-2);
+}
+
+/* ---------- The hero: the court image, the date tag, the title and the venue ---------- */
+
+/* The prototype's sheet has 16 px sides for the image and 20 px for the rest; the sheet body has 20 px. */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 176px;
+  margin: 0 -4px;
+  overflow: hidden;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px rgba(15, 46, 42, 0.16);
+}
+
+.heroImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 46, 42, 0) 30%, rgba(15, 46, 42, 0.85) 100%);
+}
+
+/* Glass on the image: floating chrome, as the prototype's date tag. */
+.heroDate {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  max-width: calc(100% - 24px);
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  background: rgba(15, 46, 42, 0.35);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  color: var(--color-white);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+/* On desktop the sheet's close button sits over the image's top right corner (D1). */
+@media (min-width: 1024px) {
+  .heroDate {
+    right: 56px;
+  }
+}
+
+/* In the flow, so a long title or big text makes the hero taller instead of spilling out. */
+.heroText {
+  position: relative;
+  padding: 92px 16px 14px;
+  color: var(--color-white);
+}
+
+.heroTitle {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.1667;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+
+.heroVenue {
+  margin: 2px 0 0;
+  color: var(--color-venue-on-image);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Info, Google Maps and the position picker ---------- */
+
+.info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.infoBox {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--color-white);
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.09),
+    0 6px 16px rgba(15, 46, 42, 0.07);
+}
+
+.infoLabel {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.infoValue {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.maps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 8px 16px;
+  border-radius: var(--radius-button);
+  background: var(--color-white);
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.09),
+    0 6px 16px rgba(15, 46, 42, 0.07);
+  color: var(--color-abyss);
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.maps svg {
+  flex: none;
+}
+
+.maps:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.picker {
+  margin-top: 18px;
+}
+
+.sectionTitle {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--color-abyss);
+}
+
+/* ---------- Organised by, and the players ---------- */
+
+.orgLine {
+  margin: 18px 0 6px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.players {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow:
+    0 0 0 1px rgba(15, 46, 42, 0.09),
+    0 6px 16px rgba(15, 46, 42, 0.07);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-abyss);
+  font: inherit;
+  text-align: left;
+}
+
+button.player {
+  cursor: pointer;
+}
+
+button.player:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.playerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.playerName {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.playerSub {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.playerPosition {
+  flex: none;
+  max-width: 40%;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  text-align: right;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-chevron);
+}
+
+/* ---------- The footer: waiting, and you're in ---------- */
+
+.pending,
+.in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--radius-button);
+}
+
+.pending {
+  background: var(--color-white);
+  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.06);
+}
+
+.in {
+  background: var(--color-abyss);
+  color: var(--color-white);
+}
+
+.pendingText {
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+.inText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.inText svg {
+  flex: none;
+}
+
+/* Cancel and Leave: 40 px to see, as in the prototype, inside a 44 px tap target. */
+.rowButton {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--color-tag);
+  background-clip: padding-box;
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rowButtonDark {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: var(--color-white);
+}
+
+.rowButton:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 0;
+}
+
+.rowButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chat {
+  height: auto;
+  min-height: 52px;
+  margin-top: 10px;
+  font-size: 1rem;
+}
+
+/* ---------- The player sheet ---------- */
+
+.profileHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profileHead > span:first-child {
+  box-shadow: var(--shadow-avatar-large);
+}
+
+.avatarSpace {
+  flex: none;
+  width: 4.25rem;
+  height: 4.25rem;
+}
+
+.profileName {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0 0;
+}
+
+/* The number above its label, as the prototype's tiles. */
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 12px 12px 10px;
+  border-radius: 20px;
+  background: var(--color-white);
+  box-shadow: var(--shadow-card-strong);
+}
+
+.statValue {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.1667;
+  font-weight: 700;
+}
+
+.statLabel {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.levelCard {
+  margin-top: 14px;
+  padding: 14px 16px 16px;
+  border-radius: 20px;
+  background: var(--color-white);
+  box-shadow: var(--shadow-card-strong);
+}
+
+.levelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.levelSport {
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.levelName {
+  font-size: 0.875rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.bars {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(15, 46, 42, 0.1);
+}
+
+.bar[data-on] {
+  background: var(--color-green);
+}
+
+.levelLine {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
