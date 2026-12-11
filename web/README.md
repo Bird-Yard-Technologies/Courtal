@@ -84,8 +84,8 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Where:** `src/features/find/`. The sheet opens from Home's "Find a match" button as `?sheet=find`, and lives in the tabs' layout. `?sheet=find:{requestId}` opens an open request to edit.
 - **The form:** `form.ts` holds the state, its changes, `canSend()` (Send request stays disabled until there is a day and a time, or an hour on every day with "Per day" on) and `toInput()`, which builds the contract's `MatchRequestInput`. `form.test.ts` covers them.
 - **Reference data:** `reference.ts` adds the seed's `HOURS` and `WINDOW_HOURS` (the hour grid, and which hours each time tile covers) to the Organise sheet's sports, levels, cities and time windows.
-- **The hour grid:** `HourGrid.tsx`, with the geometry in `drag.ts`. A tap or a click picks an hour; a mouse drags in any direction; a finger drags sideways (or holds a cell for a moment) to start selecting, as in the iPhone Photos app, and a drag up or down scrolls the sheet. A drag picks the rectangle from where it started, and the sheet scrolls near its edges. Every cell is a button, so the keyboard works too.
-- **Sending:** `POST /api/v1/me/match-requests`, or `PUT /api/v1/me/match-requests/{requestId}` when editing. Then a toast shows and the sheet closes; searching, results and Your requests come with COURTAL-84. `near` is always `null`: the website does not ask for the device's position (decision D7).
+- **The hour grid:** `HourGrid.tsx`, with the geometry in `drag.ts`. A tap or a click picks an hour; a mouse drags in any direction; a finger drags sideways (or holds a cell for a moment) to start selecting, as in the iPhone Photos app, and a drag up or down scrolls the sheet. A finger that lands between two cells counts as on the nearest one, and a second finger ends the drag. A drag picks the rectangle from where it started, and the sheet scrolls near its edges. Every cell is a button, so the keyboard works too.
+- **Sending:** `POST /api/v1/me/match-requests`, or `PUT /api/v1/me/match-requests/{requestId}` when editing. Then a toast shows and the sheet closes; searching, results and Your requests come with COURTAL-84. `near` is `null` for a new request: the website does not ask for the device's position (decision D7). An edited request sends back the `near` it came with, because saving replaces the whole request. While a request to edit loads, the form cannot be used.
 - **Tests:** `e2e/find.spec.ts`; finger drags come from `e2e/find-touch.ts` (real touch input in Chromium, touch events in WebKit). Real phones are still needed (E11-S7).
 
 ## Share a game
@@ -103,7 +103,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The greeting:** good morning, afternoon or evening by the hour in Cluj, turning at 12:00 and 18:00 as in the prototype. It is filled in only in the browser, so a built page never fixes the time.
 - **Main sport:** `SportMenu.tsx`, the button next to the greeting and its menu (All or one sport, with the seed's emoji). A pick shows at once and is saved with `PATCH /api/v1/me`; if saving fails, the sport goes back and a toast says so. It filters the open games and preselects the sport in Organise.
 - **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
-- **Not working yet:** the Chats button (E5), Find a match (E6-S3) and the game cards (the game sheet, E4-S7) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
+- **Not working yet:** the Chats button (E5) and the game cards (the game sheet, E4-S7) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
 
 ## Games tab
 
