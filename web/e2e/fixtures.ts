@@ -1,19 +1,33 @@
 import { test as base, type Page } from "@playwright/test";
 
+import { standInForGoogle } from "./google";
+
 export type Options = {
   /**
    * Browser text zoom: 2 is 200%. Simulated by scaling the root font size, which is what browser text
    * zoom does to a page whose text is sized in rem. Real text zoom on phones is checked by hand (E11-S7).
    */
   textZoom: number;
+  /**
+   * Whether the browser starts signed in: with the backend's session cookie, which opens the pages that
+   * need an account (src/proxy.ts) and which the mock server asks for. Set it to false for a
+   * signed-out visitor: `test.use({ signedIn: false })`.
+   */
+  signedIn: boolean;
 };
 
 /** Use this `test` in every spec, so each one also runs at 200% text zoom in the `text-zoom-200` project. */
 export const test = base.extend<Options>({
   textZoom: [1, { option: true }],
+  signedIn: [true, { option: true }],
   // The fixture callback is named `provide`, not Playwright's usual `use`, so the React Hooks lint rule
   // does not mistake it for React's `use`.
-  page: async ({ page, textZoom, baseURL }, provide) => {
+  page: async ({ page, textZoom, signedIn, baseURL }, provide) => {
+    // The sign-in sheets load Google's script; a test may answer it differently with its own route.
+    await standInForGoogle(page);
+    if (signedIn && baseURL) {
+      await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL }]);
+    }
     if (textZoom !== 1) {
       await page.addInitScript((zoom) => {
         const apply = () => {
