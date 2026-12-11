@@ -23,6 +23,8 @@ export const FILL_TOKENS = [
   "--color-grabber",
   "--color-tag",
   "--color-dot-empty",
+  "--color-level-bar",
+  "--color-progress-track",
 ] as const;
 
 export const ONE_OFF_COLOR_TOKENS = [
@@ -51,6 +53,8 @@ export const RADIUS_TOKENS = [
   "--radius-tab-bar",
   "--radius-thumb",
   "--radius-tile",
+  "--radius-bar",
+  "--radius-history-image",
 ] as const;
 
 export const SHADOW_TOKENS = [
@@ -62,6 +66,8 @@ export const SHADOW_TOKENS = [
   "--shadow-venue-card",
   "--shadow-join",
   "--shadow-avatar-large",
+  "--shadow-medal",
+  "--shadow-medal-locked",
 ] as const;
 
 export const GLASS_TOKENS = [
