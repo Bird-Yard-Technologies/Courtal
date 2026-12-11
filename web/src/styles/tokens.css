@@ -62,6 +62,8 @@
   --radius-input: 14px;
   --radius-card: 24px; /* game, venue, stat and list cards (22 to 24 in the prototype) */
   --radius-card-large: 26px; /* large image cards and menus */
+  --radius-hero: 22px; /* the court image at the top of the game sheet */
+  --radius-stat: 20px; /* the stat and level cards on the player sheet */
   --radius-group: 18px; /* grouped form rows and inbox rows inside sheets */
   --radius-sheet: 38px;
   --radius-tab-bar: 32px;
@@ -74,6 +76,9 @@
   --shadow-card: 0 0 0 1px rgba(15, 46, 42, 0.08), 0 8px 20px rgba(15, 46, 42, 0.1);
   --shadow-card-strong: 0 0 0 1px rgba(15, 46, 42, 0.08), 0 10px 26px rgba(15, 46, 42, 0.12);
   --shadow-control: 0 0 0 1px rgba(15, 46, 42, 0.06), 0 4px 12px rgba(15, 46, 42, 0.06);
+  /* The game sheet: its info boxes and lists, and the court image at the top */
+  --shadow-info: 0 0 0 1px rgba(15, 46, 42, 0.09), 0 6px 16px rgba(15, 46, 42, 0.07);
+  --shadow-hero: 0 12px 30px rgba(15, 46, 42, 0.16);
   --shadow-primary: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 10px 26px rgba(17, 213, 19, 0.28);
   /* The prototype's card shadows, deeper than --shadow-card (see the COURTAL-45 pull request) */
   --shadow-game-card:

@@ -4,17 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { GameCard, initialOf } from "@/components/cards";
+import { initialOf } from "@/components/cards";
 import { ChatButton, CityPill, ProfileButton, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
-import { useLanguage, useMessages } from "@/i18n/client";
+import { useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 
-import { cardContent, type OpenGame } from "../games/card";
+import { listLoaded } from "../game/my-status";
+import { OpenGameCard } from "../game/OpenGameCard";
+import type { OpenGame } from "../games/card";
 
 import { greeting } from "./home";
 import styles from "./home.module.css";
@@ -39,9 +41,15 @@ function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGa
   useEffect(() => {
     if (!query) return;
     let current = true;
+    const askedAt = performance.now();
     browserApi()
       .GET("/api/v1/open-games", { params: { query: { cityId: query.cityId, sportId: query.sportId } } })
-      .then(({ data }) => current && setLoaded({ key, games: data?.items ?? null }))
+      .then(({ data }) => {
+        if (!current) return;
+        setLoaded({ key, games: data?.items ?? null });
+        // The list is newer than what the game sheet saw before it was asked for.
+        if (data) listLoaded(askedAt);
+      })
       .catch(() => current && setLoaded({ key, games: null }));
     return () => {
       current = false;
@@ -60,7 +68,6 @@ function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGa
 export function HomeScreen({ reference }: { reference: HomeReference }) {
   const messages = useMessages();
   const t = messages.home;
-  const language = useLanguage();
   const router = useRouter();
   const hour = useHour();
   const meState = useMe();
@@ -135,8 +142,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
           <ul className={styles.carousel}>
             {games.map((game) => (
               <li key={game.id} className={styles.slide}>
-                {/* The game sheet opens once E4-S7 builds it. */}
-                <GameCard {...cardContent(game, reference, messages.gameCard, language)} onClick={notYet} />
+                <OpenGameCard game={game} reference={reference} />
               </li>
             ))}
           </ul>

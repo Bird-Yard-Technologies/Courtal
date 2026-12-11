@@ -160,7 +160,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The greeting:** good morning, afternoon or evening by the hour in Cluj, turning at 12:00 and 18:00 as in the prototype. It is filled in only in the browser, so a built page never fixes the time.
 - **Main sport:** `SportMenu.tsx`, the button next to the greeting and its menu (All or one sport, with the seed's emoji). A pick shows at once and is saved with `PATCH /api/v1/me`; if saving fails, the sport goes back and a toast says so. It filters the open games and preselects the sport in Organise.
 - **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
-- **Not working yet:** the Chats button (E5) and the game cards (the game sheet, E4-S7) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
+- **Not working yet:** the Chats button (E5) shows "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
 
 ## Courts tab
 
@@ -179,7 +179,16 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **List:** "Organised by you", then "Players needed", this week's open games in time order.
 - **Your games:** `GET /api/v1/me/games?role=organised`. The ones with a time this week show on their day and in the list, tagged with their requests. The ones without a time ("Find one later") show only in the list, under "Organised by you", as in the prototype: "Week" on the date tile over the first day they could be on, and "No court yet". How other players should see those is open (D22, COURTAL-121). Your games follow the sport filter like the open games. Their level and possible days come from `GET /api/v1/games/{gameId}`, because the list of your games has neither.
 - **In the URL:** the view, sport and day (`?view=list&sport=tennis&day=2026-12-12`), so a reload keeps them; `games-query.ts` reads and writes them. Without a sport in the URL the filter starts on your main sport.
-- **Cards:** `card.ts` turns open games and your games into game cards; Home uses it too. Tapping a card shows "This screen is being built." until the game sheet (E4-S7) and the organiser sheet (E4-S8) exist.
+- **Cards:** `card.ts` turns open games and your games into game cards; Home uses it too. Tapping an open game opens the game sheet; your own games show "This screen is being built." until the organiser sheet (E4-S8) exists.
+
+## Game sheet
+
+- **Where:** `src/features/game/`. Tapping an open game's card on Home or the Games tab opens it as `?sheet=game:{gameId}` (`OpenGameCard.tsx`); your own games still show "This screen is being built." until the organiser sheet (E4-S8). `GameSheets.tsx` puts the game sheet and the player sheet in the app layout, with the seed in the page's language (`reference.ts`).
+- **The game:** `GET /api/v1/games/{gameId}/detail`, loaded each time the sheet opens: the hero, When, Format, Level, Spots open, Open in Google Maps, Pick your position (only positions with a free spot) and "Organised by {name}" with the players. `detail.ts` writes every line and `detail.test.ts` covers it.
+- **Joining:** Ask to join sends `POST /api/v1/games/{gameId}/join-requests` with the position. Waiting shows "Waiting for {organiser} to accept you" with Cancel; You're in shows Leave, which asks first, and Group chat. Cancel and Leave are `DELETE /api/v1/games/{gameId}/my-spot`, so Cancel loads the game again first: a request accepted a moment ago is not left without the question. A game that was cancelled, is over, is full or has no time yet says so at the bottom, with no picker and no button.
+- **The accept:** while you wait and the sheet is open, it asks the API again every 5 seconds and when you come back to the page (`use-game-detail.ts`). The games you wait for are kept in the browser (`my-status.ts`), so "{organiser} accepted you. You're in." shows once, live or the next time you open the sheet. A refresh that fails keeps the game on the sheet and the sheet goes on asking. The cards show your latest place in the game without loading the list again; a list loaded later takes over from what the sheet saw (`listLoaded`).
+- **Players:** tapping a player opens their profile on top as `?sheet=player:{userId}:{sportId}` (`PlayerSheet.tsx`, `GET /api/v1/players/{userId}`), and closing it uncovers the game. Tapping yourself closes the sheets and goes to Profile. A profile that could not be loaded is tried again the next time it opens. A friend added by name has no profile and no level or games. A player without a level (decision D3) shows only their games; how to show a missing level is asked on COURTAL-72.
+- **Not working yet:** Group chat shows "This screen is being built." until it opens the chat sheet (COURTAL-76).
 
 ## Design tokens and type
 

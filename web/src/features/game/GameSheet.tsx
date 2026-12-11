@@ -1,0 +1,426 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Avatar } from "@/components/cards";
+import { SPORT_IMAGES } from "@/components/cards/sport-images";
+import { ConfirmDialog, showToast } from "@/components/chrome";
+import { Button, RadioGroup } from "@/components/controls";
+import { closeSheet, closeSheetsThen, openSheet, Sheet, topSheet, useSheetParam } from "@/components/sheet";
+import { format } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { useMe } from "@/lib/me";
+import { useToday } from "@/lib/use-today";
+
+import {
+  askLabel,
+  closedNote,
+  heroDate,
+  infoGrid,
+  mapsUrl,
+  openCount,
+  pickablePositions,
+  playerRows,
+  problemMessage,
+  showsPicker,
+  sportImage,
+  validPick,
+  type GameDetail,
+  type PlayerRow,
+} from "./detail";
+import { noteStatus } from "./my-status";
+import { PLAYER_SHEET, rememberPlayer } from "./PlayerSheet";
+import type { GameSheetReference } from "./reference";
+import { useGameDetail } from "./use-game-detail";
+import styles from "./game.module.css";
+
+/** The sheet's name in the URL: `?sheet=game:{gameId}`. */
+export const GAME_SHEET = "game";
+
+type Problem = { type?: string };
+
+/** Closes the game's sheet if it is the one on top: never another game's, or a sheet opened over it. */
+function closeGame(gameId: string) {
+  if (topSheet() === `${GAME_SHEET}:${gameId}`) closeSheet();
+}
+
+/**
+ * The game sheet (screenshot 15-gamedetail): the game as a player sees it, where they pick a position and
+ * ask to join, follow their request, and leave. Tapping a player opens their profile on top.
+ */
+export function GameSheet({ reference }: { reference: GameSheetReference }) {
+  const messages = useMessages();
+  const t = messages.gameSheet;
+  const language = useLanguage();
+  const today = useToday();
+  const router = useRouter();
+  const meState = useMe();
+  const myId = meState.status === "ready" ? meState.me.id : undefined;
+
+  const { param: gameId, open } = useSheetParam(GAME_SHEET);
+  const { detail, reload, patch } = useGameDetail(gameId, open, (loaded) => {
+    if (noteStatus(loaded.id, loaded.myStatus)) {
+      showToast(format(t.accepted, { name: loaded.organiser.firstName }));
+    }
+  });
+
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  const picked = detail ? validPick(detail, picks[detail.id] ?? null, reference) : null;
+
+  async function ask(game: GameDetail) {
+    const { ready } = askLabel(game, picked, reference, t);
+    if (!ready || busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error, response } = await api.POST("/api/v1/games/{gameId}/join-requests", {
+        params: { path: { gameId: game.id } },
+        body: { positionId: game.positionsEnabled ? picked : null },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        // Asked: show it at once, also if the game cannot be loaded again just now.
+        patch({ myStatus: "requested" });
+        noteStatus(game.id, "requested");
+      } else {
+        const message =
+          response.status === 401 ? t.signIn : problemMessage((error as Problem)?.type, t.askFailed, t);
+        if (message) showToast(message);
+      }
+      await reload();
+    } catch {
+      showToast(t.askFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Cancels your request, or leaves the game. */
+  async function giveUpSpot(game: GameDetail, kind: "cancel" | "leave") {
+    if (busy) return;
+    setBusy(true);
+    const failed = kind === "cancel" ? t.cancelFailed : t.leaveFailed;
+    try {
+      if (kind === "cancel") {
+        // Cancel and Leave are one call in the API. A request the organiser accepted a moment ago is a
+        // spot in the game, and leaving that takes the question first: so look again before cancelling.
+        const now = await reload();
+        if (now.kind === "failed") {
+          showToast(failed);
+          return;
+        }
+        if (now.kind === "gone") {
+          closeGame(game.id);
+          return;
+        }
+        // Accepted, or no longer a request: the sheet now shows how things are.
+        if (now.detail.myStatus !== "requested") return;
+      }
+      const api = browserApi();
+      const { error, response } = await api.DELETE("/api/v1/games/{gameId}/my-spot", {
+        params: { path: { gameId: game.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (response.ok) {
+        showToast(kind === "cancel" ? t.requestCancelled : t.left);
+        // You are out: show it at once, also if the game cannot be loaded again just now.
+        patch({ myStatus: null });
+        noteStatus(game.id, null);
+        // A game that is not open to everyone is gone once you are out of it.
+        if ((await reload()).kind === "gone") closeGame(game.id);
+      } else {
+        const message = problemMessage((error as Problem | undefined)?.type, failed, t);
+        if (message) showToast(message);
+        await reload();
+      }
+    } catch {
+      showToast(failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openPlayer(row: PlayerRow, game: GameDetail) {
+    if (row.opens === "you") {
+      // To your Profile tab, with the sheets closed: they must not stay open over it.
+      closeSheetsThen(() => router.push("/profile"));
+      return;
+    }
+    if (row.opens !== "player" || !row.userId) return;
+    const player = game.players.find((p) => p.userId === row.userId);
+    if (player) rememberPlayer(game.sportId, player);
+    openSheet(`${PLAYER_SHEET}:${row.userId}:${game.sportId}`);
+  }
+
+  const game = detail ?? undefined;
+  const footer = game ? (
+    <Footer
+      game={game}
+      picked={picked}
+      busy={busy}
+      reference={reference}
+      onAsk={() => ask(game)}
+      onCancel={() => giveUpSpot(game, "cancel")}
+      onLeave={() => setConfirmLeave(true)}
+    />
+  ) : undefined;
+
+  return (
+    <Sheet
+      name={GAME_SHEET}
+      title={game ? game.title : t.title}
+      hideTitle
+      closeLabel={messages.sheet.close}
+      height={90}
+      footer={footer}
+    >
+      {detail === null ? <p className={styles.failed}>{t.failed}</p> : null}
+      {game ? (
+        <>
+          <div className={styles.hero}>
+            <Image
+              src={SPORT_IMAGES[sportImage(game.sportId)]}
+              alt=""
+              className={styles.heroImage}
+              sizes="(min-width: 1024px) 420px, 100vw"
+              priority
+            />
+            <div className={styles.heroShade} />
+            {today && game.startsAt ? (
+              <span className={styles.heroDate}>{heroDate(game, t, language, today)}</span>
+            ) : null}
+            <div className={styles.heroText}>
+              <p className={styles.heroTitle} aria-hidden="true">
+                {game.title}
+              </p>
+              <p className={styles.heroVenue}>{game.venue.name}</p>
+            </div>
+          </div>
+
+          <div>
+            <dl className={styles.info}>
+              {today
+                ? infoGrid(game, reference, t, language, today).map((item) => (
+                    <div key={item.key} className={styles.infoBox}>
+                      <dt className={styles.infoLabel}>{item.label}</dt>
+                      <dd className={styles.infoValue}>{item.value}</dd>
+                    </div>
+                  ))
+                : null}
+            </dl>
+            {game.venue.name ? (
+              <a
+                className={styles.maps}
+                href={mapsUrl(game.venue.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <PinIcon />
+                {t.maps}
+              </a>
+            ) : null}
+
+            {showsPicker(game, t) ? (
+              <RadioGroup
+                className={styles.picker}
+                legend={<span className={styles.sectionTitle}>{t.pickPosition}</span>}
+                name={`position-${game.id}`}
+                options={pickablePositions(game, reference).map((p) => ({
+                  value: p.positionId,
+                  label: p.label,
+                  detail: openCount(p.open, t, language),
+                }))}
+                value={picked}
+                onChange={(positionId) => setPicks((all) => ({ ...all, [game.id]: positionId }))}
+              />
+            ) : null}
+
+            <h3 className={styles.orgLine}>{format(t.organisedBy, { name: game.organiser.firstName })}</h3>
+            <ul className={styles.players} aria-label={t.players}>
+              {playerRows(game, myId, reference, t, language).map((row) => (
+                <li key={row.key}>
+                  <PlayerRowView row={row} onOpen={() => openPlayer(row, game)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <ConfirmDialog
+            open={confirmLeave}
+            title={t.leaveTitle}
+            body={format(t.leaveBody, { name: game.organiser.firstName })}
+            cancelLabel={t.stay}
+            confirmLabel={t.leave}
+            onCancel={() => setConfirmLeave(false)}
+            onConfirm={() => {
+              setConfirmLeave(false);
+              void giveUpSpot(game, "leave");
+            }}
+          />
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** The bottom of the sheet: Ask to join, the request waiting with Cancel, or You're in with Leave and Group chat. */
+function Footer({
+  game,
+  picked,
+  busy,
+  reference,
+  onAsk,
+  onCancel,
+  onLeave,
+}: {
+  game: GameDetail;
+  picked: string | null;
+  busy: boolean;
+  reference: GameSheetReference;
+  onAsk: () => void;
+  onCancel: () => void;
+  onLeave: () => void;
+}) {
+  const messages = useMessages();
+  const t = messages.gameSheet;
+
+  // A game that was cancelled or is over has nothing left to cancel, leave or ask for.
+  if (game.status !== "scheduled") return <p className={styles.closed}>{closedNote(game, t)}</p>;
+
+  if (game.myStatus === "requested") {
+    return (
+      <div className={styles.pending} aria-live="polite">
+        <span className={styles.pendingText}>{format(t.waiting, { name: game.organiser.firstName })}</span>
+        <button
+          type="button"
+          className={styles.rowButton}
+          aria-label={t.cancelLabel}
+          disabled={busy}
+          onClick={onCancel}
+        >
+          {t.cancel}
+        </button>
+      </div>
+    );
+  }
+
+  // A spot still to confirm in a repeating game (decision D8) is yours, and leaving is how you say no. It
+  // gets its own Confirm with COURTAL-92; until then the website cannot make such a game.
+  if (game.myStatus === "accepted" || game.myStatus === "to_confirm") {
+    return (
+      <>
+        <div className={styles.in} aria-live="polite">
+          <span className={styles.inText}>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m5 12.5 4.5 4.5L19 7.5"
+                fill="none"
+                stroke="var(--color-green)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {t.in}
+          </span>
+          <button
+            type="button"
+            className={`${styles.rowButton} ${styles.rowButtonDark}`}
+            aria-label={t.leaveLabel}
+            disabled={busy}
+            onClick={onLeave}
+          >
+            {t.leave}
+          </button>
+        </div>
+        {/* The chat sheet is COURTAL-76; this opens it once both are merged. */}
+        <Button
+          variant="fresh"
+          fullWidth
+          className={styles.chat}
+          onClick={() => showToast(messages.comingSoon.body)}
+        >
+          <ChatIcon />
+          {t.groupChat}
+        </Button>
+      </>
+    );
+  }
+
+  // Your own game: the organiser sheet is COURTAL-73.
+  if (game.myStatus === "organiser") return null;
+
+  // Cancelled, over, full or without a time: it says why, instead of a button that cannot work.
+  const closed = closedNote(game, t);
+  if (closed) return <p className={styles.closed}>{closed}</p>;
+
+  const { label, ready } = askLabel(game, picked, reference, t);
+  return (
+    <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={onAsk}>
+      {label}
+    </Button>
+  );
+}
+
+function PlayerRowView({ row, onOpen }: { row: PlayerRow; onOpen: () => void }) {
+  const content = (
+    <>
+      <Avatar name={row.initial} tone={row.tone} />
+      <span className={styles.playerText}>
+        <span className={styles.playerName}>{row.name}</span>
+        {row.sub ? <span className={styles.playerSub}>{row.sub}</span> : null}
+      </span>
+      {row.position ? <span className={styles.playerPosition}>{row.position}</span> : null}
+    </>
+  );
+  if (row.opens === "none") return <div className={styles.player}>{content}</div>;
+  return (
+    <button type="button" className={styles.player} onClick={onOpen}>
+      {content}
+      <svg className={styles.chevron} width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="m9 6 6 6-6 6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
+function PinIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.1-2.9-.4L4.5 19.5l1.2-3.6C4.3 14.6 3.5 12.9 3.5 11c0-3.9 3.8-7 8.5-7z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
