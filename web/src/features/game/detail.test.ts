@@ -1,0 +1,311 @@
+import { describe, expect, it } from "vitest";
+
+import { messagesFor } from "@/i18n/messages";
+
+import {
+  askLabel,
+  heroDate,
+  infoGrid,
+  mapsUrl,
+  pickablePositions,
+  playerRows,
+  positionLine,
+  closedNote,
+  openCount,
+  problemMessage,
+  showsPicker,
+  totalSpots,
+  validPick,
+  whenText,
+  type GameDetail,
+  type PlayerProfile,
+  type PlayerSummary,
+} from "./detail";
+import { gameSheetReference } from "./reference";
+
+const en = { ref: gameSheetReference("en"), t: messagesFor("en").gameSheet };
+const ro = { ref: gameSheetReference("ro"), t: messagesFor("ro").gameSheet };
+
+const TODAY = "2026-12-10";
+const ME = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
+
+const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
+  membershipId: null,
+  userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+  firstName: "Cristi",
+  initial: "C",
+  levelId: "adv",
+  gamesPlayed: 40,
+  positionId: "def",
+  organiser: false,
+  guest: false,
+  ...changes,
+});
+
+const VLAD = player({
+  userId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  firstName: "Vlad",
+  initial: "V",
+  levelId: "int",
+  gamesPlayed: 27,
+  positionId: "mid",
+  organiser: true,
+});
+
+/** Screenshot 15-gamedetail: Vlad's Football 6v6 on Thursday 17 December at 20:30, 3 of 12 open. */
+function football(changes: Partial<GameDetail> = {}): GameDetail {
+  const players = [
+    VLAD,
+    player({}),
+    ...Array.from({ length: 7 }, (_, i) =>
+      player({ userId: `0000000${i}-0000-4000-8000-000000000000`, firstName: `P${i}`, positionId: "mid" }),
+    ),
+  ];
+  return {
+    id: "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c",
+    code: "7KQ2WD",
+    status: "scheduled",
+    title: "Football 6v6",
+    sportId: "football",
+    formatId: "6v6",
+    positionsEnabled: true,
+    levelId: "int",
+    venue: { id: "faget", name: "Făget Sport Arena" },
+    court: "have",
+    startsAt: "2026-12-17T18:30:00Z",
+    endsAt: "2026-12-17T20:00:00Z",
+    lengthMinutes: 90,
+    spotsOpen: 3,
+    openPositions: [
+      { positionId: "gk", open: 1 },
+      { positionId: "def", open: 1 },
+      { positionId: "fwd", open: 1 },
+    ],
+    organiser: VLAD,
+    players,
+    myStatus: null,
+    ...changes,
+  };
+}
+
+describe("dates", () => {
+  it("writes the hero tag and When as the screenshot, in Cluj's time", () => {
+    expect(heroDate(football(), en.t, "en", TODAY)).toBe("Thu 17 Dec, 20:30");
+    expect(whenText(football(), en.t, "en", TODAY)).toBe("Thursday 17 Dec, 20:30-22:00");
+  });
+
+  it("says Today and Tomorrow, as the prototype's dayTag", () => {
+    const today = football({ startsAt: "2026-12-10T17:30:00Z", endsAt: "2026-12-10T19:00:00Z" });
+    const tomorrow = football({ startsAt: "2026-12-11T17:30:00Z", endsAt: "2026-12-11T19:00:00Z" });
+    expect(heroDate(today, en.t, "en", TODAY)).toBe("Today, 19:30");
+    expect(whenText(tomorrow, en.t, "en", TODAY)).toBe("Tomorrow, 19:30-21:00");
+    expect(whenText(tomorrow, ro.t, "ro", TODAY)).toBe("Mâine, 19:30-21:00");
+  });
+
+  it("writes Romanian dates", () => {
+    expect(heroDate(football(), ro.t, "ro", TODAY)).toBe("Joi 17 dec, 20:30");
+    expect(whenText(football(), ro.t, "ro", TODAY)).toBe("Joi 17 dec, 20:30-22:00");
+  });
+
+  it("has no tag for a game without a time, and says the players pick one", () => {
+    const later = football({ court: "find_later", startsAt: null, endsAt: null });
+    expect(heroDate(later, en.t, "en", TODAY)).toBe("");
+    expect(whenText(later, en.t, "en", TODAY)).toBe("Players pick a time");
+  });
+});
+
+describe("infoGrid", () => {
+  it("has When, Format, Level and Spots open, as the screenshot", () => {
+    expect(infoGrid(football(), en.ref, en.t, "en", TODAY).map((i) => [i.label, i.value])).toEqual([
+      ["When", "Thursday 17 Dec, 20:30-22:00"],
+      ["Format", "Football 6v6"],
+      ["Level", "Intermediate"],
+      ["Spots open", "3 of 12"],
+    ]);
+  });
+
+  it("counts every spot: the players in the game and the free ones", () => {
+    expect(totalSpots(football())).toBe(12);
+  });
+
+  it("is in Romanian", () => {
+    expect(infoGrid(football(), ro.ref, ro.t, "ro", TODAY).map((i) => i.label)).toEqual([
+      "Când",
+      "Format",
+      "Nivel",
+      "Locuri libere",
+    ]);
+  });
+});
+
+describe("the position picker and the main button", () => {
+  it("lists the positions with a free spot, as the screenshot", () => {
+    const game = football({ openPositions: [...football().openPositions, { positionId: "mid", open: 0 }] });
+    expect(pickablePositions(game, en.ref)).toEqual([
+      { positionId: "gk", label: "Goalkeeper", open: 1 },
+      { positionId: "def", label: "Defender", open: 1 },
+      { positionId: "fwd", label: "Forward", open: 1 },
+    ]);
+  });
+
+  it("asks for a position first, then names it", () => {
+    expect(askLabel(football(), null, en.ref, en.t)).toEqual({
+      label: "Pick a position first",
+      ready: false,
+    });
+    expect(askLabel(football(), "gk", en.ref, en.t)).toEqual({
+      label: "Ask to join as goalkeeper",
+      ready: true,
+    });
+    expect(askLabel(football(), "def", ro.ref, ro.t).label).toBe("Cere să intri ca fundaș");
+  });
+
+  it("has no picker in a game without positions", () => {
+    const tennis = football({ positionsEnabled: false, openPositions: [{ positionId: null, open: 1 }] });
+    expect(showsPicker(tennis, en.t)).toBe(false);
+    expect(pickablePositions(tennis, en.ref)).toEqual([]);
+    expect(askLabel(tennis, null, en.ref, en.t)).toEqual({ label: "Ask to join", ready: true });
+  });
+
+  it("hides the picker once you have asked", () => {
+    expect(showsPicker(football(), en.t)).toBe(true);
+    expect(showsPicker(football({ myStatus: "requested" }), en.t)).toBe(false);
+    expect(showsPicker(football({ myStatus: "accepted" }), en.t)).toBe(false);
+  });
+
+  it("says why a game takes no requests, and hides the picker then", () => {
+    expect(closedNote(football(), en.t)).toBeNull();
+    const closed: [Parameters<typeof football>[0], string][] = [
+      [{ status: "cancelled" }, "This game was cancelled."],
+      [{ status: "finished" }, "This game has already happened."],
+      [{ spotsOpen: 0, openPositions: [] }, "This game is full."],
+      [{ startsAt: null, endsAt: null }, "This game has no time yet. Ask the organiser for the invite link."],
+    ];
+    for (const [changes, note] of closed) {
+      expect(closedNote(football(changes), en.t)).toBe(note);
+      expect(showsPicker(football(changes), en.t)).toBe(false);
+    }
+    // Cancelled comes first: a cancelled game that was full says it was cancelled.
+    expect(closedNote(football({ status: "cancelled", spotsOpen: 0 }), ro.t)).toBe("Meciul a fost anulat.");
+  });
+
+  it("counts the open spots of a position in both languages", () => {
+    expect([1, 2, 20].map((n) => openCount(n, en.t, "en"))).toEqual(["1 open", "2 open", "20 open"]);
+    expect([1, 2, 20].map((n) => openCount(n, ro.t, "ro"))).toEqual(["1 liber", "2 libere", "20 libere"]);
+  });
+
+  it("forgets a pick that filled up", () => {
+    const full = football({
+      openPositions: [
+        { positionId: "gk", open: 0 },
+        { positionId: "def", open: 1 },
+      ],
+    });
+    expect(validPick(full, "gk", en.ref)).toBeNull();
+    expect(validPick(full, "def", en.ref)).toBe("def");
+  });
+});
+
+describe("playerRows", () => {
+  it("shows the organiser, then the players with level, games and position", () => {
+    const [vlad, cristi] = playerRows(football(), ME, en.ref, en.t, "en");
+    expect(vlad).toMatchObject({
+      name: "Vlad, organiser",
+      tone: "organiser",
+      sub: "Intermediate, 27 games",
+      position: "Midfielder",
+      opens: "player",
+    });
+    expect(cristi).toMatchObject({
+      name: "Cristi",
+      tone: "player",
+      sub: "Advanced, 40 games",
+      position: "Defender",
+    });
+  });
+
+  it("shows you as You, opening your Profile", () => {
+    const game = football({ players: [VLAD, player({ userId: ME, firstName: "Iarina", initial: "I" })] });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[1]).toMatchObject({
+      name: "You",
+      tone: "you",
+      opens: "you",
+    });
+  });
+
+  it("leaves the level out when a player has not set one (decision D3)", () => {
+    const game = football({ players: [VLAD, player({ levelId: null, gamesPlayed: 1 })] });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[1].sub).toBe("1 game");
+  });
+
+  it("shows a friend added by name without level or games, and does not open a profile", () => {
+    const game = football({
+      players: [
+        VLAD,
+        player({ userId: null, firstName: "Bogdan", levelId: null, gamesPlayed: 0, guest: true }),
+      ],
+    });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[1]).toMatchObject({ sub: "", opens: "none" });
+  });
+
+  it("shows no position in a game without positions", () => {
+    const game = football({ positionsEnabled: false, players: [player({ positionId: null })] });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[0].position).toBe("");
+  });
+
+  it("counts games in Romanian", () => {
+    const game = football({ players: [player({ gamesPlayed: 20 }), player({ gamesPlayed: 3 })] });
+    expect(playerRows(game, ME, ro.ref, ro.t, "ro").map((r) => r.sub)).toEqual([
+      "Avansat, 20 de meciuri",
+      "Avansat, 3 meciuri",
+    ]);
+  });
+});
+
+describe("the player sheet", () => {
+  const profile = (changes: Partial<PlayerProfile> = {}): PlayerProfile => ({
+    userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+    firstName: "Cristi",
+    initial: "C",
+    sportId: "football",
+    levelId: "adv",
+    gamesPlayed: 40,
+    preferredPositionId: "def",
+    ...changes,
+  });
+
+  it("says where they usually play, as the prototype", () => {
+    expect(positionLine(profile(), en.ref, en.t, "en")).toBe("Usually plays defender");
+    expect(positionLine(profile(), ro.ref, ro.t, "ro")).toBe("De obicei joacă fundaș");
+  });
+
+  it("counts their games when they have no position", () => {
+    expect(positionLine(profile({ preferredPositionId: null }), en.ref, en.t, "en")).toBe(
+      "40 games on Courtal",
+    );
+    expect(positionLine(profile({ preferredPositionId: null, gamesPlayed: 1 }), en.ref, en.t, "en")).toBe(
+      "1 game on Courtal",
+    );
+  });
+});
+
+describe("helpers", () => {
+  it("searches Google Maps for the venue in Cluj-Napoca", () => {
+    expect(mapsUrl("Făget Sport Arena")).toBe(
+      "https://www.google.com/maps/search/?api=1&query=F%C4%83get%20Sport%20Arena%2C%20Cluj-Napoca",
+    );
+  });
+
+  it("explains why joining failed", () => {
+    expect(problemMessage("https://courtal.app/problems/position-full", "x", en.t)).toBe(
+      "That position just filled up. Pick another one.",
+    );
+    expect(problemMessage("https://courtal.app/problems/request-declined", "x", en.t)).toBe(
+      "You cannot ask to join this game again.",
+    );
+    expect(problemMessage(undefined, "Fallback", en.t)).toBe("Fallback");
+    // Nothing to say: the sheet loads the game again and shows how things are.
+    expect(problemMessage("https://courtal.app/problems/already-joined", "x", en.t)).toBeNull();
+    expect(problemMessage("https://courtal.app/problems/nothing-to-cancel", "x", en.t)).toBeNull();
+  });
+});

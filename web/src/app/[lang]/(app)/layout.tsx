@@ -1,5 +1,6 @@
 import { SessionKeeper } from "@/features/auth/SessionKeeper";
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
+import { GameSheets } from "@/features/game/GameSheets";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { ChatSheet } from "@/features/chat/ChatSheet";
 import { ChatsSheet } from "@/features/chat/ChatsSheet";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <ShareSheet reference={shareReference(language)} />
       {/* Each sheet still to come goes under its own line, so stories built side by side merge cleanly. */}
       {/* The game sheet (COURTAL-72) */}
+      <GameSheets />
       {/* The chat sheet (COURTAL-76) */}
       <ChatSheet />
       {/* The Chats inbox (COURTAL-77) */}

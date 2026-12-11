@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 /*
  * The open sheets live in the URL, one `sheet` parameter per sheet, the top one last:
@@ -92,6 +92,51 @@ export function closeSheet() {
   const next = stack.slice(0, -1);
   window.history.replaceState(null, "", urlWith(next));
   changed(next);
+}
+
+/** The top sheet's entry as it is now, such as "game:42": for code that must check before it closes one. */
+export function topSheet(): string | undefined {
+  return read().at(-1);
+}
+
+/**
+ * Closes every open sheet, then runs `then`: for a row inside a sheet that goes to another page. Going
+ * there with the sheets still in the URL's history would leave them open over the new page.
+ */
+export function closeSheetsThen(then: () => void) {
+  const open = read().length;
+  const finish = () => {
+    // Sheets that came with the page have no history entry to go back through.
+    if (read().length) {
+      window.history.replaceState(null, "", urlWith([]));
+      changed([]);
+    }
+    then();
+  };
+  const back = Math.min(pushed, open);
+  if (!back) {
+    finish();
+    return;
+  }
+  window.addEventListener("popstate", finish, { once: true });
+  window.history.go(-back);
+}
+
+/**
+ * The parameter of the sheet called `name` in the URL, such as the game's id in "game:42", and whether that
+ * sheet is open. The parameter is kept after it closes, so the sheet still shows its content while it
+ * slides away.
+ */
+export function useSheetParam(name: string): { param: string | undefined; open: boolean } {
+  const stack = useSheetStack();
+  let param: string | undefined;
+  for (const entry of stack) {
+    const parsed = parseEntry(entry);
+    if (parsed.name === name) param = parsed.param;
+  }
+  const [last, setLast] = useState(param);
+  if (param && param !== last) setLast(param);
+  return { param: param ?? last, open: param !== undefined };
 }
 
 /**
