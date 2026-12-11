@@ -103,6 +103,18 @@ async function signIn(page: Page) {
   await s.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+/**
+ * Signs out from the Profile tab. It waits until the whole page has arrived first: the sections above
+ * Settings push it down as they load, and a tap made meanwhile lands beside the button.
+ */
+async function signOut(page: Page) {
+  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your games" }).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Badges" }).getByRole("listitem")).toHaveCount(6);
+  await expect(page.locator("main ul").first()).not.toHaveAttribute("aria-busy");
+  await page.getByRole("region", { name: "Settings" }).getByRole("button", { name: "Sign out" }).click();
+}
+
 const cookieNames = async (page: Page) => (await page.context().cookies()).map((cookie) => cookie.name);
 const stamp = (page: Page) => page.evaluate(() => window.localStorage.getItem("courtal.session"));
 
@@ -262,7 +274,7 @@ test.describe("Signing out", () => {
     // The server marked this browser as signed in when it served the page.
     expect(await cookieNames(page)).toEqual(expect.arrayContaining(["courtal_session", "courtal_signed_in"]));
 
-    await page.getByRole("region", { name: "Settings" }).getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page).toHaveURL("/welcome");
     await expect(page.getByRole("button", { name: "Get started", exact: true })).toBeVisible();
     const left = await cookieNames(page);
@@ -290,7 +302,7 @@ test.describe("Signing out", () => {
     await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
     await other.locator("html[data-hydrated]").waitFor({ state: "attached" });
 
-    await page.getByRole("region", { name: "Settings" }).getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page).toHaveURL("/welcome");
     await expect(other).toHaveURL("/welcome");
     await other.close();
