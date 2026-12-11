@@ -237,13 +237,13 @@ export function ShareSheet({ reference }: { reference: ShareReference }) {
             {message === null ? <span className={styles.failed}>{t.messageFailed}</span> : (message ?? "")}
           </p>
 
-          {/* The chat opens on top, so closing it comes back here. The preview waits for COURTAL-63. */}
+          {/* The chat opens on top, so closing it comes back here. The preview is the invite page itself. */}
           <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
             {t.openChat}
           </Button>
-          <button type="button" className={styles.preview} disabled>
+          <a className={styles.preview} href={`/g/${encodeURIComponent(game.code)}`}>
             {t.preview}
-          </button>
+          </a>
 
           <ShareMenu
             open={menuOpen}

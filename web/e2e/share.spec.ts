@@ -85,9 +85,9 @@ test.describe("Share sheet", () => {
     await expect(s.getByText("courtal.app/g/7KQ2", { exact: true })).toBeVisible();
     await expect(s.getByRole("radio", { name: "Romanian" })).toHaveAttribute("aria-checked", "true");
     await expect(s.getByText("Intră aici: courtal.app/g/7KQ2", { exact: false })).toBeVisible();
-    // The chat opens from here (chat.spec.ts); the invite page (COURTAL-63) will make the preview work.
+    // The chat opens from here (chat.spec.ts), and the preview is the invite page (invite.spec.ts).
     await expect(s.getByRole("button", { name: "Open the group chat" })).toBeEnabled();
-    await expect(s.getByRole("button", { name: "See what players get" })).toBeDisabled();
+    await expect(s.getByRole("link", { name: "See what players get" })).toHaveAttribute("href", "/g/7KQ2");
   });
 
   test("copies the link and shows Copied for a moment", async ({ page, baseURL }) => {
