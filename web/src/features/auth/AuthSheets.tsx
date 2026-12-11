@@ -1,0 +1,225 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import { showToast } from "@/components/chrome";
+import { Button } from "@/components/controls";
+import { Sheet } from "@/components/sheet";
+import { useLanguage, useMessages } from "@/i18n/client";
+
+import { enterApp, requestPasswordReset, signIn, signInWithGoogle, signUp } from "./auth-api";
+import styles from "./auth.module.css";
+import { checkForm, errorsFor, type AuthMode, type FormErrors } from "./errors";
+import { onGoogleCredential } from "./google";
+import { GoogleButton } from "./GoogleButton";
+import { SIGN_IN_SHEET, SIGN_UP_SHEET } from "./sheet-names";
+import { checkEmail, EMAIL_MAX, PASSWORD_MAX } from "./validate";
+
+/**
+ * Create account and Welcome back (screenshot 02-signup and the prototype's sign-in sheet): Apple, Google,
+ * or email and password. There is no "About you" step (decision D3): a new person lands straight on Home.
+ */
+export function AuthSheets() {
+  return (
+    <>
+      <AuthSheet mode="signup" />
+      <AuthSheet mode="signin" />
+    </>
+  );
+}
+
+function AuthSheet({ mode }: { mode: AuthMode }) {
+  const messages = useMessages();
+  const t = messages.auth;
+  const [busy, setBusy] = useState(false);
+  const signup = mode === "signup";
+  const formId = `auth-${mode}`;
+
+  return (
+    <Sheet
+      name={signup ? SIGN_UP_SHEET : SIGN_IN_SHEET}
+      title={signup ? t.createAccount : t.welcomeBack}
+      closeLabel={messages.sheet.close}
+      // 90% and 82% in the prototype.
+      height={signup ? 90 : 82}
+      desktop="dialog"
+      footer={
+        <Button type="submit" form={formId} fullWidth disabled={busy} aria-busy={busy || undefined}>
+          {signup ? t.continue : t.signIn}
+        </Button>
+      }
+    >
+      <AuthForm mode={mode} formId={formId} busy={busy} setBusy={setBusy} />
+    </Sheet>
+  );
+}
+
+type AuthFormProps = { mode: AuthMode; formId: string; busy: boolean; setBusy: (busy: boolean) => void };
+
+/** The sheet's content. It is inside the sheet, so it starts empty each time the sheet opens. */
+function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
+  const t = useMessages().auth;
+  const language = useLanguage();
+  const signup = mode === "signup";
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<FormErrors>({});
+  const emailField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+
+  // Google's button hands its ID token to whichever sheet is open.
+  useEffect(
+    () =>
+      onGoogleCredential(async (idToken) => {
+        setBusy(true);
+        const result = await signInWithGoogle(idToken);
+        if (result.ok) {
+          enterApp();
+          return;
+        }
+        setBusy(false);
+        showToast(
+          result.why === "unavailable"
+            ? t.googleUnavailable
+            : result.why === "too-many"
+              ? t.tooMany
+              : t.googleFailed,
+        );
+      }),
+    [setBusy, t],
+  );
+
+  /** Shows the errors and puts the cursor in the first field that has one. */
+  function show(next: FormErrors) {
+    setErrors(next);
+    if (next.email) emailField.current?.focus();
+    else if (next.password) passwordField.current?.focus();
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const found = checkForm(email, password, mode, t);
+    if (found.email || found.password) {
+      show(found);
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    const result = signup ? await signUp(email, password, language) : await signIn(email, password);
+    if (result.ok) {
+      // Stays busy while Home loads.
+      enterApp();
+      return;
+    }
+    setBusy(false);
+    show(errorsFor(result, mode, t));
+  }
+
+  /** The prototype's "Reset link sent": the link goes to the email typed in the field. */
+  async function forgot() {
+    if (busy) return;
+    const problem = checkEmail(email);
+    if (problem) {
+      show({ email: problem === "missing" ? t.forgotNeedsEmail : t.emailInvalid });
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    const result = await requestPasswordReset(email);
+    setBusy(false);
+    if (result.ok) showToast(t.resetSent);
+    else if (result.why === "fields") show({ email: t.emailInvalid });
+    else setErrors({ form: result.why === "too-many" ? t.tooMany : t.resetFailed });
+  }
+
+  return (
+    <>
+      <div className={styles.providers}>
+        <button type="button" className={styles.apple} onClick={() => showToast(t.appleUnavailable)}>
+          {signup ? t.continueWithApple : t.signInWithApple}
+        </button>
+        <GoogleButton
+          text={signup ? "continue_with" : "signin_with"}
+          label={signup ? t.continueWithGoogle : t.signInWithGoogle}
+          onUnavailable={() => showToast(t.googleUnavailable)}
+        />
+      </div>
+      <div className={styles.or}>
+        <span className={styles.orLine} />
+        {t.or}
+        <span className={styles.orLine} />
+      </div>
+      <form id={formId} className={styles.form} onSubmit={submit} noValidate>
+        <div className={styles.fields}>
+          <div className={styles.field}>
+            <input
+              ref={emailField}
+              className={styles.input}
+              type="email"
+              name="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              maxLength={EMAIL_MAX}
+              aria-label={t.email}
+              placeholder={t.email}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (errors.email || errors.form) setErrors({ ...errors, email: undefined, form: undefined });
+              }}
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? `${formId}-email-error` : undefined}
+            />
+            {errors.email ? (
+              <p id={`${formId}-email-error`} className={styles.fieldError}>
+                {errors.email}
+              </p>
+            ) : null}
+          </div>
+          <div className={styles.field}>
+            <input
+              ref={passwordField}
+              className={styles.input}
+              type="password"
+              name="password"
+              autoComplete={signup ? "new-password" : "current-password"}
+              enterKeyHint="go"
+              maxLength={PASSWORD_MAX}
+              aria-label={t.password}
+              placeholder={t.password}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (errors.password || errors.form) {
+                  setErrors({ ...errors, password: undefined, form: undefined });
+                }
+              }}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? `${formId}-password-error` : undefined}
+            />
+            {errors.password ? (
+              <p id={`${formId}-password-error`} className={styles.fieldError}>
+                {errors.password}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {errors.form ? (
+          <p className={styles.formError} role="alert">
+            {errors.form}
+          </p>
+        ) : null}
+        {signup ? null : (
+          <button type="button" className={styles.forgot} onClick={forgot} disabled={busy}>
+            {t.forgot}
+          </button>
+        )}
+      </form>
+    </>
+  );
+}
