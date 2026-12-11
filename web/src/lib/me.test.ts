@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "./api/client";
-import { loadMe, resetMe, setMainSport } from "./me";
+import { currentMe, loadMe, resetMe, setMainSport, setMe, type Me } from "./me";
 
 // The browser client, with an address Node can fetch and whatever `fetch` the test stubs.
 vi.mock("./api/browser", () => {
@@ -59,6 +59,20 @@ describe("me", () => {
     resetMe();
     fetchMock.mockRejectedValue(new TypeError("offline"));
     expect((await loadMe()).status).toBe("failed");
+  });
+
+  it("shows a changed user, and forgets the user when asked", async () => {
+    fetchMock.mockImplementation(async () => json(ME));
+    expect(currentMe()).toBeUndefined();
+    await loadMe();
+    expect(currentMe()).toEqual(ME);
+    setMe({ ...(ME as Me), firstName: "Andi" });
+    expect((await loadMe()).me?.firstName).toBe("Andi");
+    resetMe();
+    expect(currentMe()).toBeUndefined();
+    // The next screen loads the user again.
+    expect((await loadMe()).me?.firstName).toBe("Andrei");
+    expect(requests()).toEqual(["GET /api/v1/me", "GET /api/v1/me"]);
   });
 
   it("saves the main sport to the profile", async () => {
