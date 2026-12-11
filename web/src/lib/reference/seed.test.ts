@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { homeReference, organiseReference, readSeed, shareReference } from "./seed";
+import {
+  homeReference,
+  invitePreviewReference,
+  inviteReference,
+  organiseReference,
+  readSeed,
+  shareReference,
+} from "./seed";
 
 describe("the Organise sheet's reference data", () => {
   it("comes from kit/data/seed.json, with the API's ids", () => {
@@ -73,5 +80,52 @@ describe("Home's reference data", () => {
     expect(ro.cities.buc).toBe("București");
     expect(ro.levels.int).toBe("Mediu");
     expect(ro.weekdays[2]).toBe("Mie");
+  });
+});
+
+describe("the invite page's reference data", () => {
+  it("names positions for the rows and for sentences, and the city for the map", () => {
+    const reference = inviteReference("en");
+    expect(reference.positions.gk).toEqual({
+      label: "Goalkeeper",
+      one: "goalkeeper",
+      other: "goalkeepers",
+      generic: false,
+    });
+    expect(reference.positions.player.generic).toBe(true);
+    expect(reference.levels.int).toBe("Intermediate");
+    expect(reference.timeWindows.evening).toEqual({ label: "Evening", hours: "19-23" });
+    expect(reference.weekdays).toHaveLength(7);
+    expect(reference.weekdays[5]).toBe("Sat");
+    expect(reference.city).toBe("Cluj-Napoca");
+  });
+
+  it("has labels in Romanian", () => {
+    const reference = inviteReference("ro");
+    expect(reference.positions.gk).toMatchObject({ label: "Portar", one: "portar", other: "portari" });
+    expect(reference.levels.int).toBe("Mediu");
+    expect(reference.timeWindows.evening.label).toBe("Seara");
+    expect(reference.weekdays[5]).toBe("Sâm");
+  });
+
+  it("takes the link preview's lines from the seed's invite message", () => {
+    expect(invitePreviewReference("en")).toMatchObject({
+      fixedTitle: "{format}, {when} at {time}. Who's in?",
+      fixedPlace: "At {venue}, {level} level.",
+      laterTitle: "{format} this week. Who's in?",
+      laterLevel: "{Level} level.",
+      and: "and",
+    });
+    expect(invitePreviewReference("en").weekdays[5]).toBe("Saturday");
+    expect(invitePreviewReference("en").levels.int).toBe("intermediate");
+    expect(invitePreviewReference("ro")).toMatchObject({
+      fixedTitle: "{format}, {when} la {time}. Cine vine?",
+      fixedPlace: "La {venue}, nivel {level}.",
+      laterTitle: "{format} săptămâna asta. Cine vine?",
+      laterLevel: "Nivel {level}.",
+      and: "și",
+    });
+    expect(invitePreviewReference("ro").weekdays[5]).toBe("sâmbătă");
+    expect(invitePreviewReference("ro").levels.int).toBe("mediu");
   });
 });

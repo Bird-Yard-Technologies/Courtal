@@ -62,3 +62,38 @@ export type HomeReference = {
   /** Short weekdays, Monday first, for the game cards' date tiles: "Wed", "Mie". */
   weekdays: string[];
 };
+
+/** The reference data the invite page needs, with labels in one language. */
+export type InviteReference = {
+  /** "Goalkeeper" in the rows, and "1 goalkeeper", "3 defenders" inside a sentence. */
+  positions: Record<string, { label: string; one: string; other: string; generic: boolean }>;
+  /** "Intermediate", "Mediu". */
+  levels: Record<LevelId, string>;
+  /** "Evening" with its hours, "19-23". */
+  timeWindows: Record<TimeWindowId, { label: string; hours: string }>;
+  /** Short weekdays, Monday first: "Sat", "Sâm". */
+  weekdays: string[];
+  /** The city the venues are in, for the Google Maps search: "Cluj-Napoca". */
+  city: string;
+};
+
+/**
+ * What the link preview of an invite is written with: the first lines of the seed's invite message
+ * (INVITE_TEMPLATES), so the card in WhatsApp reads like the message above it.
+ */
+export type InvitePreviewReference = {
+  /** "{format}, {when} at {time}. Who's in?" */
+  fixedTitle: string;
+  /** "At {venue}, {level} level." */
+  fixedPlace: string;
+  /** "{format} this week. Who's in?" */
+  laterTitle: string;
+  /** "{Level} level." */
+  laterLevel: string;
+  need: { positions: string; one_spot: string; spots: string; full: string };
+  and: string;
+  /** Weekdays inside a sentence, Monday first: "Saturday", "sâmbătă". */
+  weekdays: string[];
+  /** Levels inside a sentence: "intermediate", "mediu". */
+  levels: Record<LevelId, string>;
+};
