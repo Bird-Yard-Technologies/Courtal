@@ -48,7 +48,7 @@ type Message = {
   id: string;
   chatId: string;
   kind: "text" | "system";
-  systemKey: "chat_opened" | null;
+  systemKey: "chat_opened" | "payment_requested" | "payment_reminder" | null;
   sender: { userId: string | null; firstName: string; initial: string } | null;
   text: string | null;
   sentAt: string;
@@ -95,6 +95,11 @@ type Server = {
   cursors: (string | null)[];
   /** The status the next sends get instead of 201. */
   sendStatus: number | null;
+  /** How many of the next loads of messages fail. */
+  failLoads: number;
+  /** The session has run out: the messages answer 401 until it is refreshed. */
+  expired: boolean;
+  refreshes: number;
   sockets: WebSocketRoute[];
   subscriptions: string[];
 };
@@ -111,6 +116,9 @@ async function setUp(
     reads: 0,
     cursors: [],
     sendStatus: null,
+    failLoads: 0,
+    expired: false,
+    refreshes: 0,
     sockets: [],
     subscriptions: [],
   };
@@ -120,6 +128,11 @@ async function setUp(
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
   // Any game: the Share sheet opens the chat of the mock server's example game.
   await page.route("**/api/v1/games/*/chat", (route) => route.fulfill({ json: server.chat }));
+  await page.route("**/api/v1/auth/refresh", async (route) => {
+    server.refreshes += 1;
+    server.expired = false;
+    await route.fulfill({ status: 204 });
+  });
   await page.route(`**/api/v1/chats/${CHAT_ID}/read`, async (route) => {
     server.reads += 1;
     await route.fulfill({ status: 204 });
@@ -128,20 +141,27 @@ async function setUp(
     (url) => url.pathname === `/api/v1/chats/${CHAT_ID}/messages`,
     async (route) => {
       const request = route.request();
+      const problem = (status: number, type: string) =>
+        route.fulfill({
+          status,
+          contentType: "application/problem+json",
+          body: JSON.stringify({ type: `https://courtal.app/problems/${type}`, title: type, status }),
+        });
+      if (server.expired) {
+        await problem(401, "unauthorized");
+        return;
+      }
+      if (request.method() === "GET" && server.failLoads > 0) {
+        server.failLoads -= 1;
+        await problem(500, "internal");
+        return;
+      }
       if (request.method() === "POST") {
         const body = request.postDataJSON() as { text: string };
         server.sent.push(body.text);
         if (server.sendStatus) {
-          const closed = server.sendStatus === 409;
-          await route.fulfill({
-            status: server.sendStatus,
-            contentType: "application/problem+json",
-            body: JSON.stringify({
-              type: `https://courtal.app/problems/${closed ? "chat-closed" : "internal"}`,
-              title: closed ? "Chat closed" : "Something went wrong",
-              status: server.sendStatus,
-            }),
-          });
+          const types: Record<number, string> = { 404: "chat-not-found", 409: "chat-closed" };
+          await problem(server.sendStatus, types[server.sendStatus] ?? "internal");
           return;
         }
         const message = text(IARINA, body.text.trim(), 30 + server.sent.length);
@@ -347,6 +367,131 @@ test.describe("Chat sheet", () => {
     ).toBeInViewport();
     await page.waitForTimeout(300);
     expect(server.cursors.filter((c) => c === "30")).toHaveLength(1);
+  });
+
+  test("starts over after a long drop, so no message is skipped", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openChat(page, server);
+    await server.sockets[0].close();
+    await expect(room(page)).not.toHaveAttribute("data-live", "live");
+    // More was sent meanwhile than the chat loads at once to catch up (five pages of 30).
+    server.messages.push(
+      ...Array.from({ length: 170 }, (_, i) => text(i % 2 ? VLAD : MARA, `Ratat ${i + 1}`, 50 + i)),
+    );
+    await expect.poll(() => server.sockets.length, { timeout: 5_000 }).toBe(2);
+    await expect(sheet(page).getByText("Ratat 170", { exact: true })).toBeInViewport();
+    // The newest 150 are there, and what was on screen before is not: between the two, 20 are missing.
+    await expect(sheet(page).getByText("Ratat 21", { exact: true })).toBeAttached();
+    await expect(sheet(page).getByText("Ratat 20", { exact: true })).toHaveCount(0);
+    await expect(sheet(page).getByText("Eu aduc mingea.")).toHaveCount(0);
+
+    // Scrolling up loads them, then the old messages: nothing is skipped.
+    const older = page.waitForRequest((r) => r.url().includes("cursor=150"));
+    await messages(page).evaluate((el) => el.scrollTo({ top: 0 }));
+    await older;
+    await expect(sheet(page).getByText("Ratat 1", { exact: true })).toBeAttached();
+    await expect(sheet(page).getByText("Eu aduc mingea.")).toBeAttached();
+    await expect(messages(page).locator("li")).toHaveCount(173);
+  });
+
+  test("opens at the newest message when your account answers late", async ({ page, baseURL }) => {
+    const many = [
+      OPENED,
+      ...Array.from({ length: 44 }, (_, i) => text(i % 2 ? VLAD : MARA, `Mesajul ${i + 1}`, i)),
+    ];
+    const server = await setUp(page, baseURL, { messages: many });
+    await page.route("**/api/v1/me", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.fulfill({ json: ME });
+    });
+    await openChat(page, server);
+    await expect(sheet(page).getByText("Mesajul 44", { exact: true })).toBeInViewport();
+    // Nothing older was loaded while the messages could not be drawn yet.
+    expect(server.cursors.filter((c) => c !== null)).toEqual([]);
+  });
+
+  test("marks a message that arrived on a hidden page read when you come back", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openChat(page, server);
+    const setVisibility = (state: "hidden" | "visible") =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+    // Let the reads of opening the chat pass.
+    await page.waitForTimeout(1_500);
+    const readsBefore = server.reads;
+
+    await setVisibility("hidden");
+    const message = text(MARA, "Am ajuns la teren.", 40);
+    server.messages.push(message);
+    push(server, { type: "message", message });
+    await expect(messages(page).getByText("Am ajuns la teren.")).toBeAttached();
+    await page.waitForTimeout(1_500);
+    // Nobody has seen it yet.
+    expect(server.reads).toBe(readsBefore);
+
+    await setVisibility("visible");
+    await expect.poll(() => server.reads).toBe(readsBefore + 1);
+  });
+
+  test("tries again by itself when the messages could not be loaded", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.failLoads = 3;
+    await page.goto(`/games?sheet=chat:${GAME_ID}`);
+    await expect(messages(page).getByText("This chat could not be loaded.")).toBeVisible();
+    await expect(sheet(page).getByText("Eu aduc mingea.")).toBeVisible({ timeout: 10_000 });
+    await expect(messages(page).getByText("This chat could not be loaded.")).toHaveCount(0);
+    await expect(sheet(page).getByText("Ajung cu 5 minute mai târziu.")).toBeInViewport();
+  });
+
+  test("gets a new session when it ran out, and sends the message", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openChat(page, server);
+    server.expired = true;
+    await field(page).fill("Sesiune nouă");
+    await field(page).press("Enter");
+    await expect(messages(page).getByText("Sesiune nouă")).toBeVisible();
+    await expect(sheet(page).locator("[data-pending]")).toHaveCount(0);
+    await expect(sheet(page).getByRole("alert")).toHaveCount(0);
+    expect(server.refreshes).toBe(1);
+    expect(server.sent).toEqual(["Sesiune nouă"]);
+  });
+
+  test("says so when you are no longer in the game", async ({ page, baseURL }) => {
+    const gone = "You are no longer in this game, so you cannot see its chat.";
+    const server = await setUp(page, baseURL, { chat: { organiser: false } });
+    await openChat(page, server);
+    // The organiser removed you: the server ends your subscription.
+    server.sockets.at(-1)!.send("ERROR\nmessage:chat-not-found\n\n\0");
+    await expect(sheet(page).getByText(gone)).toBeVisible();
+    await expect(field(page)).toHaveCount(0);
+    await expect(sheet(page).getByText("Eu aduc mingea.")).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="chat"]' });
+
+    // The same when a message is what finds out.
+    await page.reload();
+    await expect(room(page)).toHaveAttribute("data-live", "live");
+    server.sendStatus = 404;
+    await field(page).fill("Mai sunt aici?");
+    await field(page).press("Enter");
+    await expect(sheet(page).getByText(gone)).toBeVisible();
+    await expect(field(page)).toHaveCount(0);
+  });
+
+  test("shows the payment messages in the middle, like the first one", async ({ page, baseURL }) => {
+    const system = (systemKey: Message["systemKey"], minutes: number): Message => ({
+      ...OPENED,
+      id: `00000000-0000-4000-9000-${String(minutes).padStart(12, "0")}`,
+      systemKey,
+      sentAt: at(minutes),
+    });
+    const server = await setUp(page, baseURL, {
+      messages: [...SCREENSHOT(), system("payment_requested", 5), system("payment_reminder", 6)],
+    });
+    await openChat(page, server);
+    await expect(messages(page).getByText("Payment requests sent.")).toBeVisible();
+    await expect(messages(page).getByText("Payment reminder sent to who has not paid.")).toBeVisible();
   });
 
   test("a closed chat can be read but not written to", async ({ page, baseURL }) => {

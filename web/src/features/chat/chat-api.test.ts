@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
 
-import { loadMissed, sendMessage } from "./chat-api";
+import {
+  loadMessages,
+  loadMissed,
+  markRead,
+  MAX_CATCH_UP_PAGES,
+  refreshSession,
+  sendMessage,
+} from "./chat-api";
 
 const CHAT = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 
@@ -30,31 +37,126 @@ function pagedApi() {
   return { api: createApiClient("http://api.test", fetch), fetch };
 }
 
+const ids = (missed: Awaited<ReturnType<typeof loadMissed>>) =>
+  typeof missed === "string" ? missed : missed.messages.map((m) => m.id);
+
 describe("loadMissed", () => {
   it("loads pages until it reaches a message already on screen", async () => {
     const { api, fetch } = pagedApi();
     const missed = await loadMissed(CHAT, new Set(["m3", "m2"]), api);
-    expect(missed?.map((m) => m.id)).toEqual(["m6", "m5", "m4", "m3"]);
+    expect(ids(missed)).toEqual(["m6", "m5", "m4", "m3"]);
+    expect(missed).toMatchObject({ joins: true });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("loads only the newest page when nothing is on screen yet", async () => {
+  it("loads only the newest page when nothing is on screen yet, and says where the older ones start", async () => {
     const { api, fetch } = pagedApi();
-    expect((await loadMissed(CHAT, new Set(), api))?.map((m) => m.id)).toEqual(["m6", "m5"]);
+    const missed = await loadMissed(CHAT, new Set(), api);
+    expect(ids(missed)).toEqual(["m6", "m5"]);
+    expect(missed).toMatchObject({ joins: false, olderCursor: "p2" });
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it("stops at the oldest page", async () => {
+  it("stops at the oldest page: the whole chat, with nothing before it", async () => {
     const { api, fetch } = pagedApi();
-    expect(await loadMissed(CHAT, new Set(["gone"]), api)).toHaveLength(6);
+    const missed = await loadMissed(CHAT, new Set(["gone"]), api);
+    expect(ids(missed)).toHaveLength(6);
+    expect(missed).toMatchObject({ joins: false, olderCursor: null });
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("gives null when the API cannot be reached", async () => {
-    const api = createApiClient("http://api.test", async () => {
+  it("starts over when more was missed than it loads at once, so no hole is left", async () => {
+    // Endless pages of two, none of them on screen.
+    let n = 1000;
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const page = Number(url.searchParams.get("cursor") ?? 0);
+      return Response.json({ items: [message(`m${n--}`), message(`m${n--}`)], nextCursor: String(page + 1) });
+    });
+    const missed = await loadMissed(CHAT, new Set(["old"]), createApiClient("http://api.test", fetch));
+    expect(fetch).toHaveBeenCalledTimes(MAX_CATCH_UP_PAGES);
+    expect(ids(missed)).toHaveLength(MAX_CATCH_UP_PAGES * 2);
+    // The messages before these load from here as you scroll up.
+    expect(missed).toMatchObject({ joins: false, olderCursor: String(MAX_CATCH_UP_PAGES) });
+  });
+
+  it("starts over from what it has when a later page fails, and asks for that page again on scroll", async () => {
+    const { fetch } = pagedApi();
+    let calls = 0;
+    const flaky = createApiClient("http://api.test", async (input) => {
+      calls += 1;
+      return calls === 2 ? Response.json({ status: 500 }, { status: 500 }) : fetch(input);
+    });
+    const missed = await loadMissed(CHAT, new Set(["m1"]), flaky);
+    expect(ids(missed)).toEqual(["m6", "m5"]);
+    expect(missed).toMatchObject({ joins: false, olderCursor: "p2" });
+  });
+
+  it("says failed when the API cannot be reached, and gone when the chat is not yours", async () => {
+    const offline = createApiClient("http://api.test", async () => {
       throw new TypeError("offline");
     });
-    expect(await loadMissed(CHAT, new Set(["m1"]), api)).toBeNull();
+    expect(await loadMissed(CHAT, new Set(["m1"]), offline)).toBe("failed");
+    const notFound = createApiClient("http://api.test", async () =>
+      Response.json({ type: "https://courtal.app/problems/chat-not-found", status: 404 }, { status: 404 }),
+    );
+    expect(await loadMissed(CHAT, new Set(["m1"]), notFound)).toBe("gone");
+    expect(await loadMessages(CHAT, undefined, notFound)).toBe("gone");
+  });
+});
+
+describe("a session that ran out", () => {
+  /** Answers 401 until the session is refreshed. */
+  function expiring() {
+    let fresh = false;
+    const calls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const request = input as Request;
+      const path = new URL(request.url).pathname;
+      calls.push(`${request.method} ${path}`);
+      if (path.endsWith("/auth/csrf")) return new Response(null, { status: 204 });
+      if (path.endsWith("/auth/refresh")) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        fresh = true;
+        return new Response(null, { status: 204 });
+      }
+      if (!fresh) return Response.json({ status: 401 }, { status: 401 });
+      if (request.method === "POST" && path.endsWith("/messages")) {
+        return Response.json(message("new"), { status: 201 });
+      }
+      if (request.method === "POST") return new Response(null, { status: 204 });
+      return Response.json({ items: [message("m1")], nextCursor: null });
+    });
+    return { api: createApiClient("http://api.test", fetch), calls };
+  }
+  const refreshes = (calls: string[]) => calls.filter((c) => c.endsWith("/auth/refresh")).length;
+
+  it("is refreshed once, and the message is sent again", async () => {
+    const { api, calls } = expiring();
+    expect(await sendMessage(CHAT, "Salut", api)).toMatchObject({ ok: true, message: { id: "new" } });
+    expect(refreshes(calls)).toBe(1);
+    expect(calls.filter((c) => c.endsWith("/messages"))).toHaveLength(2);
+  });
+
+  it("is refreshed once for calls made at the same time", async () => {
+    const { api, calls } = expiring();
+    const [page, read, live] = await Promise.all([
+      loadMessages(CHAT, undefined, api),
+      markRead(CHAT, api),
+      refreshSession(api),
+    ]);
+    expect(page).toMatchObject({ items: [{ id: "m1" }] });
+    expect(read).toBe(true);
+    expect(live).toBe(true);
+    expect(refreshes(calls)).toBe(1);
+  });
+
+  it("gives the first answer when the refresh does not work", async () => {
+    const api = createApiClient("http://api.test", async () =>
+      Response.json({ status: 401 }, { status: 401 }),
+    );
+    expect(await loadMessages(CHAT, undefined, api)).toBe("failed");
+    expect(await markRead(CHAT, api)).toBe(false);
   });
 });
 
@@ -70,7 +172,7 @@ describe("sendMessage", () => {
     expect(sent).toEqual({ text: "Eu aduc mingea." });
   });
 
-  it("tells a closed chat apart from other failures", async () => {
+  it("tells a closed chat and a chat that is not yours apart from other failures", async () => {
     const problem = (type: string, status: number) =>
       createApiClient("http://api.test", async () =>
         Response.json(
@@ -78,7 +180,9 @@ describe("sendMessage", () => {
           { status, headers: { "Content-Type": "application/problem+json" } },
         ),
       );
-    expect(await sendMessage(CHAT, "x", problem("chat-closed", 409))).toEqual({ ok: false, closed: true });
-    expect(await sendMessage(CHAT, "x", problem("internal", 500))).toEqual({ ok: false, closed: false });
+    expect(await sendMessage(CHAT, "x", problem("chat-closed", 409))).toEqual({ ok: false, why: "closed" });
+    expect(await sendMessage(CHAT, "x", problem("internal", 500))).toEqual({ ok: false, why: "failed" });
+    // You left the game, or were removed.
+    expect(await sendMessage(CHAT, "x", problem("chat-not-found", 404))).toEqual({ ok: false, why: "gone" });
   });
 });

@@ -9,10 +9,11 @@ import { csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
 
 import { loadGameChat, loadMessages, loadMissed, markRead, refreshSession, sendMessage } from "./chat-api";
-import { connectChatLive, type ChatEvent, type LiveStatus } from "./live";
+import { connectChatLive, RETRY_DELAYS_MS, type ChatEvent, type LiveStatus } from "./live";
 import {
   chatRows,
   chatSubtitle,
+  compareMessages,
   MAX_MESSAGE_LENGTH,
   mergeMessages,
   type Chat,
@@ -92,14 +93,18 @@ function ChatRoom({ chat }: { chat: Chat }) {
   const language = useLanguage();
   const me = useMe();
   const myId = me.me?.id;
+  // Whose messages are yours is not known before /me answers, so no message is drawn until then.
+  const shown = me.status !== "loading";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  /** `gone`: the chat is not yours any more, because you left the game or were removed. */
+  const [status, setStatus] = useState<"loading" | "ready" | "failed" | "gone">("loading");
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [closedHere, setClosedHere] = useState(false);
   // Closed when the header says so, or since it loaded: the live "closed" event, or a send answered 409.
   const readOnly = chat.readOnly || closedHere;
+  const gone = status === "gone";
   const [live, setLive] = useState<LiveStatus>("connecting");
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<Pending[]>([]);
@@ -113,11 +118,19 @@ function ChatRoom({ chat }: { chat: Chat }) {
   const scrollIntent = useRef<{ kind: "bottom" } | { kind: "keep"; height: number; top: number } | null>(
     null,
   );
-  /** The ids of every message added, at once, so a message arriving twice is never added twice. */
+  /** Every message the chat has, oldest first, changed at once; the state follows it. */
+  const list = useRef<ChatMessage[]>([]);
+  /** Their ids, so a message arriving twice is never added twice. */
   const known = useRef(new Set<string>());
+  /** Whether the chat has its newest page, and with it where the older messages start. */
+  const started = useRef(false);
+  /** Goes up each time the chat starts over, so a page of older messages asked for before is dropped. */
+  const generation = useRef(0);
   const loadingOlderNow = useRef(false);
   const myIdRef = useRef(myId);
   const readTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Something arrived that the server has not been told is read: the page was hidden, or the call failed. */
+  const unread = useRef(false);
 
   useEffect(() => {
     myIdRef.current = myId;
@@ -128,55 +141,116 @@ function ChatRoom({ chat }: { chat: Chat }) {
     return !el || el.scrollHeight - el.scrollTop - el.clientHeight < STICK_TO_BOTTOM_PX;
   };
 
+  /** Marks the chat read, or notes that it is still to do: a chat on a hidden page has not been read. */
+  const read = useCallback(() => {
+    if (document.visibilityState === "hidden") {
+      unread.current = true;
+      return;
+    }
+    unread.current = false;
+    void markRead(chat.id).then((ok) => {
+      if (!ok) unread.current = true;
+    });
+  }, [chat.id]);
+
   const markReadSoon = useCallback(() => {
     if (readTimer.current) return;
     readTimer.current = setTimeout(() => {
       readTimer.current = undefined;
-      if (document.visibilityState !== "hidden") void markRead(chat.id);
+      read();
     }, MARK_READ_MS);
-  }, [chat.id]);
+  }, [read]);
   useEffect(() => () => clearTimeout(readTimer.current), []);
+
+  // Back on the page: what arrived meanwhile is read now.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && unread.current) read();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [read]);
+
+  const show = useCallback((next: ChatMessage[]) => {
+    list.current = next;
+    known.current = new Set(next.map((m) => m.id));
+    setMessages(next);
+  }, []);
 
   /**
    * Adds the messages not on screen yet, and says where the view goes: to the bottom, to the bottom only if
    * it was there ("follow", for messages that arrive), or where it was ("keep", for older ones above). With
    * nothing new nothing is redrawn, so no scroll is left waiting for a later redraw. True when one was new.
    */
-  const addMessages = useCallback((incoming: ChatMessage[], view: "bottom" | "follow" | "keep") => {
-    const fresh = incoming.filter((m) => !known.current.has(m.id));
-    if (!fresh.length) return false;
-    for (const m of fresh) known.current.add(m.id);
-    const el = scroller.current;
-    if (view === "bottom" || (view === "follow" && nearBottom())) {
-      scrollIntent.current = { kind: "bottom" };
-    } else if (view === "keep" && el) {
-      scrollIntent.current = { kind: "keep", height: el.scrollHeight, top: el.scrollTop };
-    }
-    setMessages((current) => mergeMessages(current, fresh));
-    return true;
-  }, []);
+  const addMessages = useCallback(
+    (incoming: ChatMessage[], view: "bottom" | "follow" | "keep") => {
+      const fresh = incoming.filter((m) => !known.current.has(m.id));
+      if (!fresh.length) return false;
+      const el = scroller.current;
+      if (view === "bottom" || (view === "follow" && nearBottom())) {
+        scrollIntent.current = { kind: "bottom" };
+      } else if (view === "keep" && el) {
+        scrollIntent.current = { kind: "keep", height: el.scrollHeight, top: el.scrollTop };
+      }
+      show(mergeMessages(list.current, fresh));
+      return true;
+    },
+    [show],
+  );
 
-  // The newest page, then marked read.
+  /**
+   * Starts from the newest messages: the first page, or what catching up found when it could not reach what
+   * was on screen. Older messages load from `cursor` as you scroll up, so nothing is skipped in between.
+   * Messages that arrived live in the meantime are newer than all of these and stay.
+   */
+  const startFrom = useCallback(
+    (newest: ChatMessage[], cursor: string | null) => {
+      const base = mergeMessages([], newest);
+      const last = base[base.length - 1];
+      const later = last ? list.current.filter((m) => compareMessages(m, last) > 0) : list.current;
+      started.current = true;
+      generation.current += 1;
+      scrollIntent.current = { kind: "bottom" };
+      show(mergeMessages(base, later));
+      setOlderCursor(cursor);
+      setStatus("ready");
+    },
+    [show],
+  );
+
+  // The newest page, then marked read. One that could not be loaded is asked for again, with growing waits.
   useEffect(() => {
     let current = true;
-    void loadMessages(chat.id).then((page) => {
-      if (!current) return;
-      if (!page) {
-        setStatus("failed");
-        return;
-      }
-      addMessages(page.items, "bottom");
-      setOlderCursor(page.nextCursor);
-      setStatus("ready");
-      void markRead(chat.id);
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (attempt: number) => {
+      void loadMessages(chat.id).then((page) => {
+        if (!current) return;
+        if (page === "gone") {
+          setStatus("gone");
+        } else if (page === "failed") {
+          // Catching up may have brought the messages in the meantime.
+          if (started.current) return;
+          setStatus("failed");
+          const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+          timer = setTimeout(() => load(attempt + 1), delay);
+        } else {
+          if (started.current) addMessages(page.items, "follow");
+          else startFrom(page.items, page.nextCursor);
+          read();
+        }
+      });
+    };
+    load(0);
     return () => {
       current = false;
+      clearTimeout(timer);
     };
-  }, [chat.id, addMessages]);
+  }, [chat.id, addMessages, startFrom, read]);
 
-  // The live connection, for as long as the chat is on screen.
+  // The live connection, for as long as the chat is on screen and yours.
   useEffect(() => {
+    if (gone) return;
+    let current = true;
     const onEvent = (event: ChatEvent) => {
       if (event.type === "closed") {
         setClosedHere(true);
@@ -202,22 +276,38 @@ function ChatRoom({ chat }: { chat: Chat }) {
       addMessages([message], "follow");
     };
     const onLive = () => {
-      void loadMissed(chat.id, known.current).then((missed) => {
-        if (missed && addMessages(missed, "follow")) markReadSoon();
+      // Before the newest page is there, every id is new: ask for that page, not for what was missed.
+      void loadMissed(chat.id, started.current ? known.current : new Set()).then((missed) => {
+        if (!current || missed === "failed") return;
+        if (missed === "gone") {
+          setStatus("gone");
+          return;
+        }
+        if (missed.joins) {
+          if (addMessages(missed.messages, "follow")) markReadSoon();
+        } else {
+          startFrom(missed.messages, missed.olderCursor);
+          markReadSoon();
+        }
       });
     };
-    return connectChatLive(
+    const stop = connectChatLive(
       chat.id,
-      { onEvent, onLive, onStatus: setLive },
+      { onEvent, onLive, onGone: () => setStatus("gone"), onStatus: setLive },
       { connectHeaders: () => csrfHeaders(), refreshSession: () => refreshSession() },
     );
-  }, [chat.id, addMessages, markReadSoon, t.said]);
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [chat.id, gone, addMessages, startFrom, markReadSoon, t.said]);
 
-  // Keep the place: at the bottom for new messages, or where you were when older ones load above.
+  // Keep the place: at the bottom for new messages, or where you were when older ones load above. Until
+  // the messages are drawn there is no place to keep, and the wish waits.
   useLayoutEffect(() => {
     const el = scroller.current;
     const intent = scrollIntent.current;
-    if (!el || !intent) return;
+    if (!el || !intent || !shown) return;
     scrollIntent.current = null;
     el.scrollTop =
       intent.kind === "bottom" ? el.scrollHeight : intent.top + (el.scrollHeight - intent.height);
@@ -228,10 +318,13 @@ function ChatRoom({ chat }: { chat: Chat }) {
     if (!olderCursor || loadingOlderNow.current) return;
     loadingOlderNow.current = true;
     setLoadingOlder(true);
+    const asked = generation.current;
     void loadMessages(chat.id, olderCursor).then((page) => {
       loadingOlderNow.current = false;
       setLoadingOlder(false);
-      if (!page) return;
+      if (page === "gone") setStatus("gone");
+      // The chat started over meanwhile: this page belongs before messages that are no longer there.
+      if (typeof page === "string" || asked !== generation.current) return;
       addMessages(page.items, "keep");
       setOlderCursor(page.nextCursor);
     });
@@ -240,8 +333,8 @@ function ChatRoom({ chat }: { chat: Chat }) {
   // A first page that does not fill the screen cannot be scrolled up: load more until it does.
   useEffect(() => {
     const el = scroller.current;
-    if (status === "ready" && el && el.scrollHeight <= el.clientHeight) loadOlder();
-  }, [status, messages, loadOlder]);
+    if (shown && status === "ready" && el && el.scrollHeight <= el.clientHeight) loadOlder();
+  }, [shown, status, messages, loadOlder]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -257,19 +350,35 @@ function ChatRoom({ chat }: { chat: Chat }) {
     setPending((list) => (wasPending(list) ? list.filter((p) => p.key !== key) : list));
     if (result.ok) {
       addMessages([result.message], "bottom");
-    } else if (result.closed) {
+    } else if (result.why === "closed") {
       setClosedHere(true);
+    } else if (result.why === "gone") {
+      setStatus("gone");
     } else {
       setNotSent(true);
-      setDraft((now) => now || text);
+      // Back into the field, in front of anything typed since, so neither is lost.
+      setDraft((now) => (now.trim() ? `${text} ${now}` : text));
       input.current?.focus();
     }
   }
 
   const rows = useMemo(
-    () => (me.status === "loading" ? [] : chatRows(messages, myId, chat.organiser, t)),
-    [me.status, messages, myId, chat.organiser, t],
+    () => (shown ? chatRows(messages, myId, chat.organiser, t) : []),
+    [shown, messages, myId, chat.organiser, t],
   );
+
+  if (gone) {
+    return (
+      <div className={styles.room}>
+        <div className={styles.header}>
+          <p className={styles.title} aria-hidden="true">
+            {chat.title}
+          </p>
+        </div>
+        <p className={styles.gone}>{t.gone}</p>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.room} data-live={live} data-read-only={readOnly || undefined}>

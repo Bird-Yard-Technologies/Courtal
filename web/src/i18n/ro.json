@@ -173,6 +173,8 @@
     "untilGameEnds": "{players}, până se termină meciul",
     "openedOrganiser": "Chatul de grup al meciului tău. Se închide când se termină meciul.",
     "openedPlayer": "Ai intrat în chatul de grup. Se închide când se termină meciul.",
+    "paymentRequested": "Cererile de plată au fost trimise.",
+    "paymentReminder": "Reamintire de plată trimisă celor care nu au plătit.",
     "messages": "Mesaje",
     "message": "Mesaj",
     "send": "Trimite",
@@ -180,6 +182,7 @@
     "said": "{name}: {text}",
     "closed": "Chatul s-a închis. Îl poți citi în continuare.",
     "failed": "Chatul nu a putut fi încărcat.",
+    "gone": "Nu mai ești în acest meci, așa că nu îi mai poți vedea chatul.",
     "notSent": "Mesajul nu a fost trimis. Încearcă din nou."
   },
   "comingSoon": {

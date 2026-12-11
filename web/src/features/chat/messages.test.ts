@@ -71,6 +71,22 @@ describe("chatRows", () => {
     ]);
   });
 
+  it("shows the payment system messages, in both languages", () => {
+    const payments = (["payment_requested", "payment_reminder"] as const).map((systemKey, i) => ({
+      ...OPENED,
+      id: `p${i}`,
+      systemKey,
+    }));
+    expect(chatRows(payments, ME, false, en.chat).map((r) => r.text)).toEqual([
+      "Payment requests sent.",
+      "Payment reminder sent to who has not paid.",
+    ]);
+    expect(chatRows(payments, ME, true, ro.chat).map((r) => r.text)).toEqual([
+      "Cererile de plată au fost trimise.",
+      "Reamintire de plată trimisă celor care nu au plătit.",
+    ]);
+  });
+
   it("tells a player they joined", () => {
     expect(chatRows([OPENED], ME, false, en.chat)[0]).toMatchObject({
       text: "You joined the group chat. It closes when the game ends.",
