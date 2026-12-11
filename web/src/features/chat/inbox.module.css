@@ -35,6 +35,11 @@
   list-style: none;
 }
 
+/* "Past chats", over the chats that have closed: the sheet's own title style. */
+.pastTitle {
+  margin: 28px 0 0;
+}
+
 .row {
   display: flex;
   align-items: center;

@@ -7,6 +7,7 @@ import {
   chatsLabel,
   closed,
   dayLabel,
+  groupRows,
   inboxRows,
   lastLine,
   markedRead,
@@ -245,6 +246,18 @@ describe("a row of the inbox", () => {
     const context = { myId: ME, organiser: {}, today: "2026-12-10", t: en.chat, language: "en" as const };
     const rows = inboxRows([chat("a"), chat("b", { readOnly: true })], context);
     expect(rows.map((row) => row.closed)).toEqual([false, true]);
+  });
+
+  it("puts the chats that have closed after the others, each part in the order the API gave", () => {
+    const context = { myId: ME, organiser: {}, today: "2026-12-10", t: en.chat, language: "en" as const };
+    const rows = inboxRows(
+      [chat("a", { readOnly: true }), chat("b"), chat("c", { readOnly: true }), chat("d")],
+      context,
+    );
+    const { current, past } = groupRows(rows);
+    expect(current.map((row) => row.id)).toEqual(["b", "d"]);
+    expect(past.map((row) => row.id)).toEqual(["a", "c"]);
+    expect(groupRows([])).toEqual({ current: [], past: [] });
   });
 });
 

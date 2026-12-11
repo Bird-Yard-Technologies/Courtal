@@ -403,6 +403,7 @@
     "inboxEmpty": "No chats yet. Join or organise a game and its chat shows up here.",
     "inboxFailed": "Your chats could not be loaded.",
     "unread": "Unread",
+    "pastChats": "Past chats",
     "closedChat": "Closed",
     "unreadOne": "Chats, {n} unread",
     "unreadFew": "Chats, {n} unread",

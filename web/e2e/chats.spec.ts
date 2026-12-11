@@ -410,38 +410,90 @@ test.describe("Chats inbox", () => {
     await expectLayoutOk(page, { within: 'dialog[data-sheet="chats"]' });
   });
 
-  test("keeps a chat that has closed, greyed, and it can still be read", async ({ page, baseURL }) => {
+  test("keeps the chats that have closed under Past chats, greyed, and they can still be read", async ({
+    page,
+    baseURL,
+  }) => {
+    // The closed chat has the latest activity: it still goes under the open ones.
     const chats = SCREENSHOT();
-    chats[2].readOnly = true;
-    const server = await setUp(page, baseURL, chats);
+    chats[0].readOnly = true;
+    chats[0].unread = false;
+    const server = await setUp(page, baseURL, [chats[0], chats[1], chats[2]]);
     await openHome(page, server);
     await openInbox(page);
 
-    const padel = rows(page).nth(2).getByRole("button");
-    await expect(padel).toHaveAttribute("data-closed", "true");
-    await expect(padel.getByText("Closed")).toBeAttached();
-    await expect(rows(page).nth(0).getByRole("button")).not.toHaveAttribute("data-closed");
+    const sheet = inbox(page);
+    await expect(sheet.getByRole("heading", { name: "Past chats", level: 3 })).toBeVisible();
+    const current = sheet.getByRole("list", { name: "Chats", exact: true }).getByRole("listitem");
+    const past = sheet.getByRole("list", { name: "Past chats" }).getByRole("listitem");
+    await expect(current).toHaveCount(2);
+    await expect(current.nth(0)).toContainText("Tennis doubles");
+    await expect(current.nth(1)).toContainText("Padel doubles");
+    await expect(past).toHaveCount(1);
+    await expect(past.nth(0)).toContainText("Football 6v6");
+    // The title sits between the two lists, in the sheet's own title style. Read in one go: the sheet may
+    // still be sliding up.
+    const tops = await sheet.evaluate((el) => {
+      const top = (node: Element | null | undefined) => node!.getBoundingClientRect().top;
+      const lists = el.querySelectorAll("ul");
+      return [top(lists[0].lastElementChild), top(el.querySelector("h3")), top(lists[1].firstElementChild)];
+    });
+    expect(tops[1]).toBeGreaterThan(tops[0]);
+    expect(tops[2]).toBeGreaterThan(tops[1]);
+    const size = (name: string) =>
+      sheet.getByRole("heading", { name, exact: true }).evaluate((el) => getComputedStyle(el).fontSize);
+    expect(await size("Past chats")).toBe(await size("Chats"));
+
+    const closedRow = past.nth(0).getByRole("button");
+    await expect(closedRow).toHaveAttribute("data-closed", "true");
+    await expect(closedRow.getByText("Closed")).toBeAttached();
+    await expect(current.nth(0).getByRole("button")).not.toHaveAttribute("data-closed");
     // Grey, and still readable.
     await expectLayoutOk(page, { within: 'dialog[data-sheet="chats"]' });
     const results = await new AxeBuilder({ page }).include('dialog[data-sheet="chats"]').analyze();
     expect(results.violations).toEqual([]);
 
-    await padel.click();
+    await closedRow.click();
     await expect(chatSheet(page).getByText("This chat has closed. You can still read it.")).toBeVisible();
-    await expect(chatSheet(page).getByText("Am o rachetă în plus dacă are cineva nevoie.")).toBeVisible();
+    await expect(chatSheet(page).getByText("Ajung cu 5 minute mai târziu.", { exact: true })).toBeVisible();
   });
 
-  test("greys a chat when it closes while the inbox is open", async ({ page, baseURL }) => {
+  test("shows no Past chats title while no chat has closed, and only that part when all have", async ({
+    page,
+    baseURL,
+  }) => {
     const server = await setUp(page, baseURL);
     await openHome(page, server);
     await openInbox(page);
-    const football = rows(page).nth(0).getByRole("button");
+    await expect(rows(page)).toHaveCount(3);
+    await expect(inbox(page).getByRole("heading", { name: "Past chats" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(inbox(page)).toHaveCount(0);
+
+    for (const chat of server.chats) chat.readOnly = true;
+    await page.clock.setFixedTime(new Date("2026-12-10T13:01:00Z"));
+    await openInbox(page);
+    await expect(inbox(page).getByRole("heading", { name: "Past chats" })).toBeVisible();
+    await expect(inbox(page).getByRole("list", { name: "Past chats" }).getByRole("listitem")).toHaveCount(3);
+    await expect(inbox(page).getByRole("list", { name: "Chats", exact: true })).toHaveCount(0);
+    await expect(inbox(page).getByText("No chats yet.")).toHaveCount(0);
+  });
+
+  test("moves a chat under Past chats when it closes while the inbox is open", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openHome(page, server);
+    await openInbox(page);
+    const football = rows(page).filter({ hasText: "Football 6v6" }).getByRole("button");
     await expect(football).not.toHaveAttribute("data-closed");
+    await expect(inbox(page).getByRole("heading", { name: "Past chats" })).toHaveCount(0);
     const body = JSON.stringify({ type: "closed", chatId: FOOTBALL, message: null });
     server.sockets[0].ws.send(
       `MESSAGE\ndestination:/topic/chats/${FOOTBALL}\ncontent-type:application/json\n\n${body}\0`,
     );
     await expect(football).toHaveAttribute("data-closed", "true");
+    const past = inbox(page).getByRole("list", { name: "Past chats" }).getByRole("listitem");
+    await expect(past).toHaveCount(1);
+    await expect(past).toContainText("Football 6v6");
   });
 
   test("counts a system message as unread, like any other", async ({ page, baseURL }) => {

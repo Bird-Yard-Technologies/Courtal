@@ -403,6 +403,7 @@
     "inboxEmpty": "Încă nu ai chaturi. Intră într-un meci sau organizează unul și chatul lui apare aici.",
     "inboxFailed": "Chaturile tale nu au putut fi încărcate.",
     "unread": "Necitit",
+    "pastChats": "Chaturi trecute",
     "closedChat": "Închis",
     "unreadOne": "Chaturi, {n} necitit",
     "unreadFew": "Chaturi, {n} necitite",

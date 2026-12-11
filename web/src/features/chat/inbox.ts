@@ -125,6 +125,14 @@ export function inboxRows(
 }
 
 /**
+ * The inbox in two parts: the chats you can still write in, then the ones that have closed, which go under
+ * "Past chats". Each part keeps the API's order, latest activity first.
+ */
+export function groupRows(rows: readonly InboxRow[]): { current: InboxRow[]; past: InboxRow[] } {
+  return { current: rows.filter((row) => !row.closed), past: rows.filter((row) => row.closed) };
+}
+
+/**
  * The chat button's name for screen readers: "Chats", or "Chats, 2 unread". Romanian has three forms:
  * "1 necitit", "2 necitite", "20 de necitite".
  */
