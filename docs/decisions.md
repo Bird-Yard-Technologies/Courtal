@@ -102,3 +102,11 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - The email provider is a separate decision (D13).
 - **Date:** 2026-12-11
 - **Jira:** COURTAL-28
+
+### D13 · Email provider
+- **Decision:**
+  - For now, Courtal sends its emails (password reset, notifications, "Blocks me" bug reports) through the Google Workspace SMTP relay (`smtp-relay.gmail.com`), from the team's existing Workspace on `courtal.ro`.
+  - Staging keeps Mailpit, so no email leaves staging.
+  - To revisit if volume grows or spam complaints appear: move app email to a transactional provider on a subdomain (for example Brevo on `mail.courtal.ro`), so it does not share reputation with the team's own mail. That is a settings change only.
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-27

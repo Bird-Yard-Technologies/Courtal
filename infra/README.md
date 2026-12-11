@@ -52,7 +52,7 @@ docker compose -f infra/docker-compose.prod.yml up -d
 2. Fill in `POSTGRES_PASSWORD`, `AUTH_JWT_SECRET` (`openssl rand -base64 32`) and `S3_SECRET_KEY`.
 3. If port 80 is taken, set `HTTP_PORT=8088` and `COURTAL_WEB_URL=http://localhost:8088`.
 4. Run `docker compose -f infra/docker-compose.prod.yml up -d --build`.
-5. Open `COURTAL_WEB_URL`. Emails go nowhere until `MAIL_HOST` points at a real provider (decision D13).
+5. Open `COURTAL_WEB_URL`. Emails go nowhere until `MAIL_HOST` points at a real mail server (decision D13: the Google Workspace relay).
 
 ## Staging
 
