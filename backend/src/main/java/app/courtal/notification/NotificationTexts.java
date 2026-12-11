@@ -58,6 +58,21 @@ public final class NotificationTexts {
         return count == 1 ? "New message in " + title : count + " new messages in " + title;
     }
 
+    /**
+     * The body of a notification email: the notification's text, one link and why the email came. The subject is the
+     * text itself.
+     */
+    public static String email(Language lang, String text, String link) {
+        if (lang == Language.ro) {
+            return text + "\n\nDeschide în Courtal: " + link + "\n\n"
+                    + "Primești acest email pentru că ai notificările pe email pornite. Le poți opri din setările de"
+                    + " notificări din Courtal.\n";
+        }
+        return text + "\n\nOpen in Courtal: " + link + "\n\n"
+                + "You get this email because email notifications are on. You can turn them off in Courtal's"
+                + " notification settings.\n";
+    }
+
     /** Romanian puts "de" between a number and its noun from 20 on, except after 1 to 19 in the last two digits. */
     static String ro(int count, String noun) {
         int lastTwo = count % 100;

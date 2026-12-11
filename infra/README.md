@@ -62,6 +62,7 @@ https://staging.courtal.ro runs on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsi
 - **Search engines:** [`Caddyfile.staging`](Caddyfile.staging) sends `X-Robots-Tag: noindex`. There is no `robots.txt` block, because WhatsApp and other link preview crawlers must still read invite pages. To let only the team in, turn on the `basic_auth` block in that file; link previews then stop working.
 - **Memory:** Java is capped at 300 MB (`BACKEND_JAVA_OPTIONS`) and the server has a 2 GB swap file.
 - **Storage:** RustFS on the same server (`bundled-storage`).
+- **Push:** staging has its own VAPID key pair in `.env` (`PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`), made on the server with the commands in `production.env.example`.
 - **Deploys:** the [Deploy staging workflow](../.github/workflows/deploy-staging.yml) deploys each commit on main once CI has passed on it. It connects as the `deploy` user, whose key may only run `courtal-deploy` ([`scripts/deploy-receive.sh`](scripts/deploy-receive.sh)). That command takes the image tag, a short-lived registry token and the stack's files, then runs [`scripts/deploy.sh`](scripts/deploy.sh), which waits until every service is healthy. To go back to an earlier version, revert the change on main: the revert deploys like any other commit. Only images still on the server can be started by hand, since unused ones are removed after each deploy.
 - **Demo games:** `DEMO_PASSWORD=... python infra/scripts/staging-demo.py https://staging.courtal.ro` creates the seed's sample open games, from today, with demo organisers.
 
