@@ -15,6 +15,8 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 
+import { openChat } from "../chat/open-chat";
+
 import {
   askLabel,
   closedNote,
@@ -339,13 +341,7 @@ function Footer({
             {t.leave}
           </button>
         </div>
-        {/* The chat sheet is COURTAL-76; this opens it once both are merged. */}
-        <Button
-          variant="fresh"
-          fullWidth
-          className={styles.chat}
-          onClick={() => showToast(messages.comingSoon.body)}
-        >
+        <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
           <ChatIcon />
           {t.groupChat}
         </Button>
