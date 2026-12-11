@@ -26,6 +26,7 @@ export const FILL_TOKENS = [
   "--color-dot-empty",
   "--color-level-bar",
   "--color-progress-track",
+  "--color-or-line",
 ] as const;
 
 export const ONE_OFF_COLOR_TOKENS = [
@@ -73,6 +74,9 @@ export const SHADOW_TOKENS = [
   "--shadow-avatar-large",
   "--shadow-medal",
   "--shadow-medal-locked",
+  "--shadow-apple",
+  "--shadow-google",
+  "--shadow-field-card",
 ] as const;
 
 export const GLASS_TOKENS = [
@@ -88,6 +92,12 @@ export const GLASS_TOKENS = [
   "--image-badge-filter",
   "--image-badge-border",
   "--image-badge-shadow",
+  "--welcome-glass-background",
+  "--welcome-glass-filter",
+  "--welcome-pill-border",
+  "--welcome-pill-shadow",
+  "--welcome-button-border",
+  "--welcome-button-shadow",
 ] as const;
 
 export const MOTION_TOKENS = [
