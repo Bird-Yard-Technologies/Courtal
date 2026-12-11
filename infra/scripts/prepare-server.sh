@@ -15,7 +15,7 @@ deploy_key=${1:?Give the deploy public key as the first argument}
 export DEBIAN_FRONTEND=noninteractive
 
 echo "== Swap"
-if ! swapon --show | grep -q /swapfile; then
+if ! grep -q '^/swapfile ' /proc/swaps; then
 	fallocate -l 2G /swapfile
 	chmod 600 /swapfile
 	mkswap /swapfile >/dev/null
