@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { GameCard, initialOf } from "@/components/cards";
-import { ChatButton, CityPill, ProfileButton, showToast } from "@/components/chrome";
+import { CityPill, ProfileButton, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
@@ -14,6 +14,7 @@ import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 
+import { InboxButton } from "../chat/InboxButton";
 import { cardContent, type OpenGame } from "../games/card";
 
 import { greeting } from "./home";
@@ -74,7 +75,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
 
   const sportOptions = [{ id: "all", label: t.all, emoji: "" }, ...reference.sports];
 
-  // For what opens a screen still being built: the Chats inbox (E5) and the game sheet (E4-S7).
+  // For what opens a screen still being built: the game sheet (E4-S7).
   const notYet = () => showToast(messages.comingSoon.body);
 
   async function chooseSport(sportId: string) {
@@ -86,8 +87,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
       <header className={styles.header}>
         <CityPill city={reference.cities[cityId] ?? reference.cities.cluj} />
         <div className={styles.headerButtons}>
-          {/* The Chats inbox comes with the group chat (E5), and its unread badge with it. */}
-          <ChatButton label={t.chats} unread={0} onClick={notYet} />
+          <InboxButton />
           <ProfileButton
             initial={me ? initialOf(me.firstName) : ""}
             label={messages.tabs.profile}

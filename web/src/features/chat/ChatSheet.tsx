@@ -9,6 +9,7 @@ import { csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
 
 import { loadGameChat, loadMessages, loadMissed, markRead, refreshSession, sendMessage } from "./chat-api";
+import { chatClosed, chatOpened } from "./inbox-store";
 import { connectChatLive, RETRY_DELAYS_MS, type ChatEvent, type LiveStatus } from "./live";
 import {
   chatRows,
@@ -71,6 +72,13 @@ export function ChatSheet() {
   const t = messages.chat;
   const { gameId, open } = useChatGameId();
   const chat = useGameChat(gameId, open);
+
+  // The Chats inbox and Home's badge count this chat as read while it is open.
+  useEffect(() => {
+    if (!open || !gameId) return;
+    chatOpened(gameId);
+    return () => chatClosed(gameId);
+  }, [open, gameId]);
 
   return (
     <Sheet
