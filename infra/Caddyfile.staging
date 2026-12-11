@@ -29,6 +29,14 @@
 	# 	team <hash>
 	# }
 
+	# Temporary, until the website sends signed-out visitors to Welcome itself (COURTAL-55): Home without a session
+	# cookie goes to the sign-in screens. Signed-in people send courtal_session on every page and are not affected.
+	@signedOutHome {
+		path / /en /ro /en/ /ro/
+		not header Cookie *courtal_session=*
+	}
+	redir @signedOutHome /welcome 302
+
 	handle /mailpit* {
 		reverse_proxy mailpit:8025
 	}
