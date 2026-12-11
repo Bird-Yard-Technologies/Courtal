@@ -10,6 +10,19 @@
 {$SITE_ADDRESS:http://localhost} {
 	encode zstd gzip
 
+	# Security headers for every response (COURTAL-103). "?" keeps a header the backend already set on API answers.
+	# The script and style rules of the Content-Security-Policy belong to the website, which needs nonces for them.
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
+		?Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		-Server
+		-X-Powered-By
+	}
+
 	header X-Robots-Tag "noindex, nofollow"
 
 	# basic_auth {
