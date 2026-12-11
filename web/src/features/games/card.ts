@@ -90,8 +90,11 @@ function common(
 
 /** An open game from the API as a card: date tile in Cluj's time, spots, level and the Join tag. */
 export function cardContent(game: OpenGame, ref: CardReference, t: Texts, language: Language): CardContent {
+  // `to_confirm`: a repeating game kept your spot from last time and you have not confirmed this week yet
+  // (decision D8). It shows as "You're in" until repeating games are built on the website (COURTAL-92);
+  // until then the website cannot make such a game.
   const status: GameCardStatus =
-    game.myStatus === "accepted"
+    game.myStatus === "accepted" || game.myStatus === "to_confirm"
       ? "in"
       : game.myStatus === "requested"
         ? "pending"
