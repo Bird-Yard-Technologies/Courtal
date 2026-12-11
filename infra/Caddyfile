@@ -1,10 +1,12 @@
-# The one public entry point of the production stack (docker-compose.prod.yml).
+# The one public entry point of the production stack (docker-compose.prod.yml), at https://courtal.ro (decision D14).
 # - The API and the chat's live connection go to the backend.
 # - Everything else goes to the website.
 # Both share one address, so the session cookies stay first-party.
 #
-# SITE_ADDRESS is the public address. With a domain name (for example courtal.app), Caddy gets and renews the HTTPS
-# certificate by itself; ports 80 and 443 must reach this machine. "http://localhost" serves plain HTTP for a local try.
+# SITE_ADDRESS is the public address. With a domain name (courtal.ro), Caddy gets and renews the HTTPS certificate by
+# itself; ports 80 and 443 must reach this machine. "http://localhost" serves plain HTTP for a local try.
+# OLD_SITE_ADDRESS is an address that only sends visitors on to COURTAL_WEB_URL (staging.courtal.ro, since staging was
+# folded into production on 2026-12-11).
 
 {$SITE_ADDRESS:http://localhost} {
 	encode zstd gzip
@@ -22,6 +24,19 @@
 		-X-Powered-By
 	}
 
+	# Until the public launch, search engines are told not to index Courtal; the database is reset at launch (D14).
+	# There is no robots.txt block on purpose: WhatsApp and other link preview crawlers must still read invite pages.
+	# Remove this line at launch.
+	header X-Robots-Tag "noindex, nofollow"
+
+	# Temporary, until the website sends signed-out visitors to Welcome itself (COURTAL-55): Home without a session
+	# cookie goes to the sign-in screens. Signed-in people send courtal_session on every page and are not affected.
+	@signedOutHome {
+		path / /en /ro /en/ /ro/
+		not header Cookie *courtal_session=*
+	}
+	redir @signedOutHome /welcome 302
+
 	@backend path /api/* /ws /ws/*
 	handle @backend {
 		reverse_proxy backend:8080
@@ -30,4 +45,9 @@
 	handle {
 		reverse_proxy web:3000
 	}
+}
+
+# A former address: every request goes on to the same path at the public address.
+{$OLD_SITE_ADDRESS:http://old.localhost} {
+	redir {$COURTAL_WEB_URL:http://localhost}{uri} permanent
 }

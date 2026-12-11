@@ -1,5 +1,5 @@
 # Courtal in production on one machine: database, backend, website and the HTTPS entry point.
-# Use it on a single server (a VPS); decision D14 runs it on Hetzner Cloud. Staging adds docker-compose.staging.yml.
+# Use it on a single server (a VPS); decision D14 runs it on Hetzner Cloud as https://courtal.ro.
 #
 #   cp infra/production.env.example infra/.env     # then fill in the values
 #   docker compose -f infra/docker-compose.prod.yml up -d
@@ -86,6 +86,8 @@ services:
         condition: service_healthy
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+      OLD_SITE_ADDRESS: ${OLD_SITE_ADDRESS:-http://old.localhost}
+      COURTAL_WEB_URL: ${COURTAL_WEB_URL:?Set COURTAL_WEB_URL in infra/.env}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
