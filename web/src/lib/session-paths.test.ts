@@ -15,6 +15,8 @@ describe("needsAccount", () => {
       "/en/welcome",
       "/reset-password",
       "/gallery/tokens",
+      "/g/7KQ2",
+      "/ro/g/7KQ2",
       "/gamesx",
       "/i/abc",
     ]) {
@@ -38,6 +40,13 @@ describe("safeNext", () => {
     expect(safeNext("/games?view=list&sheet=game:42")).toBe("/games?view=list&sheet=game:42");
     expect(safeNext("/ro/profile?sheet=profile-name#top")).toBe("/ro/profile?sheet=profile-name#top");
     expect(safeNext("/")).toBe("/");
+  });
+
+  it("accepts an invite page with the visitor's choice", () => {
+    expect(safeNext("/g/7KQ2?spot=def")).toBe("/g/7KQ2?spot=def");
+    expect(
+      welcomeAddress("/ro/g/7KQ2?times=2026-12-12.evening%2C2026-12-13.morning", { language: "ro" }),
+    ).toBe("/ro/welcome?next=%2Fro%2Fg%2F7KQ2%3Ftimes%3D2026-12-12.evening%252C2026-12-13.morning");
   });
 
   it("refuses anything that could lead to another website", () => {

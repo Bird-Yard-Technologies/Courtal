@@ -1,4 +1,4 @@
-import { Toaster } from "@/components/chrome";
+import { Toaster, Wordmark } from "@/components/chrome";
 import { MapBackground } from "@/components/shell";
 import { AuthSheets } from "@/features/auth/AuthSheets";
 import { WelcomeActions } from "@/features/auth/WelcomeActions";
@@ -27,28 +27,7 @@ export default async function WelcomePage() {
       </p>
       <div className={styles.brand}>
         <h1 className={styles.wordmark} aria-label="Courtal">
-          <svg width="250" height="90" viewBox="0 0 280 100" aria-hidden="true">
-            <path
-              d="M74 14H40C24 14 14 24 14 40v24c0 16 10 26 26 26h34"
-              fill="none"
-              stroke="var(--color-green)"
-              strokeWidth="13"
-              strokeLinecap="round"
-            />
-            <circle cx="57" cy="53.5" r="19.5" fill="var(--color-white)" />
-            <circle cx="57" cy="53.5" r="12" fill="var(--color-green)" />
-            <text
-              x="84"
-              y="72"
-              fill="var(--color-white)"
-              fontFamily="var(--font-sans)"
-              fontSize="68"
-              fontWeight="600"
-              letterSpacing="-1"
-            >
-              urtal
-            </text>
-          </svg>
+          <Wordmark width={250} height={90} />
         </h1>
         <p className={styles.tagline}>{t.welcome.tagline}</p>
       </div>

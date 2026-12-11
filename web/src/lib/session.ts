@@ -38,10 +38,15 @@ const REFRESH_TIMEOUT_MS = 15_000;
 /** The longest wait a timer takes. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-/** Leaving the page, in one place so tests can watch it. It replaces the page in the history. */
+/** Leaving the page, in one place so tests can watch it. */
 export const navigation = {
+  /** Replaces the page in the history, so Back does not return to it. */
   go(address: string) {
     window.location.replace(address);
+  },
+  /** Keeps the page in the history, so Back returns to it. */
+  open(address: string) {
+    window.location.assign(address);
   },
 };
 

@@ -54,7 +54,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 
 - **Pages:** `src/app/[lang]/`.
   - **The four tabs** (`(app)/`): Home at `/`, `/courts`, `/games` and `/profile`, inside `AppShell` (`src/components/shell`). Until their screens are built, each shows its title and a sample sheet.
-  - **Public pages** (`(public)/`): Welcome at `/welcome` with the Create account and Welcome back sheets, and `/reset-password` (see "Welcome and sign-in"). The invite page `/g/{code}` joins them later. `src/proxy.ts` sends signed-out visitors from the tabs to Welcome (see "The signed-in session").
+  - **Public pages** (`(public)/`): Welcome at `/welcome` with the Create account and Welcome back sheets, `/reset-password` (see "Welcome and sign-in") and the invite page `/g/{code}` (see "The invite page"). `src/proxy.ts` sends signed-out visitors from the tabs to Welcome (see "The signed-in session").
   - **Anything else** shows a not-found page in the visitor's language.
 - **Layout:**
   - **Phones:** the page fills the width, at most 640 px, with the floating tab bar.
@@ -124,7 +124,24 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The game card:** `summary.ts` writes its lines (date, venue and level, who is still needed) in the page's language, from the game and the seed (`shareReference()` in `src/lib/reference/seed.ts`). `summary.test.ts` covers them.
 - **The message:** `GET /api/v1/games/{gameId}/invite-message`, Romanian first as in the prototype. The mock server always answers with its Romanian example, so the end-to-end tests answer it themselves in both languages.
 - **Share invite:** the phone's own share sheet (`navigator.share`) with the message, which holds the link. Where there is none, as on most desktops, `ShareMenu.tsx` offers WhatsApp (`wa.me`), email (`mailto:`) and Copy message, in the look of the prototype's share panel.
-- **Open the group chat** opens the chat sheet on top (see Chat). **Not working yet:** "See what players get" waits for the invite page (COURTAL-63); it is shown, disabled.
+- **Open the group chat** opens the chat sheet on top (see Chat). **See what players get** is a link to the game's invite page.
+
+## The invite page
+
+- **Where:** `src/app/[lang]/(public)/g/[code]/page.tsx` and `src/features/invite/`. It is what the organiser's friends open from WhatsApp, with or without an account (screenshot 11-invite).
+- **Rendered on the server**, in the visitor's language:
+  - The page reads `GET /api/v1/public/invites/{code}` as a signed-out visitor, once for the link preview and the page. The page's HTML is the same for everyone.
+  - It passes the visitor's `X-Forwarded-For` on, because the API limits invite reads per address and would otherwise count every visitor as the website itself.
+  - A code the API could not have made (`validCode()`) shows "Game not found" without asking the API.
+- **Link preview:** `generateMetadata` writes the title, the description and the sport's court image as Open Graph tags. `preview.ts` writes the texts with the first lines of the seed's invite message (`INVITE_TEMPLATES`), so the card reads like the message above it: "Football 6v6, Saturday at 19:00. Who's in?". Next sends the tags in the `<head>` to apps that do not run scripts, WhatsApp included. Invite pages are private, so they carry `noindex`.
+- **A signed-in visitor:** the browser reads the invite again (`InviteView.tsx`), and the answer says whether they are already in, asked to join or organise the game.
+- **Joining (decision D2):** there is no name to type.
+  - Signed out, Join game opens `/welcome?next=/g/{code}?spot=def&sheet=signup`. After signing up or in, the visitor is back on the page with the spot still picked (`inviteAddress()` and `pickFrom()` in `invite.ts`), and taps Join game.
+  - Signed in, it calls `POST /api/v1/invites/{code}/join`. With approval on, the button is "Ask to join" and the page says who has to accept.
+  - "Find one later" games show "When can you play?" with one tile per day and time of day. The API takes days and times of day as two lists, so the tiles are sent as every day and every time of day among them.
+- **Is the game over?** The server only trusts the game's own status. The browser also checks its clock once the page runs: the API refuses to join from the game's start.
+- **Not built:** the "Get the app" prompt, which stays hidden until the apps exist.
+- **Tests:** `invite.test.ts`, `preview.test.ts` and `invite-api.test.ts`, and `e2e/invite.spec.ts`. The mock server has one example game, on 12 December 2026, so the end-to-end tests set the browser's clock before it.
 
 ## Chat
 

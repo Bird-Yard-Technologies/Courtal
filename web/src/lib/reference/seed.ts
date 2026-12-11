@@ -4,7 +4,15 @@ import path from "node:path";
 
 import type { Language } from "@/lib/language";
 
-import type { HomeReference, LevelId, OrganiseReference, ShareReference, TimeWindowId } from "./types";
+import type {
+  HomeReference,
+  InvitePreviewReference,
+  InviteReference,
+  LevelId,
+  OrganiseReference,
+  ShareReference,
+  TimeWindowId,
+} from "./types";
 
 /** The parts of kit/data/seed.json the website reads. kit/data/README.md explains every key. */
 export type Seed = {
@@ -29,6 +37,15 @@ export type Seed = {
   /** The hours each time window covers. */
   WINDOW_HOURS: Record<TimeWindowId, number[]>;
   SHARE_APPS: Array<{ label: string; icon: string }>;
+  INVITE_TEMPLATES: Record<
+    Language,
+    {
+      fixed: string;
+      later: string;
+      need: { positions: string; one_spot: string; spots: string; full: string };
+      and: string;
+    }
+  >;
   SPORT_EMOJI: Record<string, string>;
 };
 
@@ -127,5 +144,58 @@ export function homeReference(language: Language, seed: Seed = readSeed()): Home
       string
     >,
     weekdays: seed.WEEKDAYS.map((day) => (ro ? day.short_ro : day.short)),
+  };
+}
+
+/** The invite page's reference data: the rows, the tiles and the lines under the game's title. */
+export function inviteReference(language: Language, seed: Seed = readSeed()): InviteReference {
+  const ro = language === "ro";
+  const city = seed.CITIES.find((c) => c.id === VENUE_CITY) ?? seed.CITIES[0];
+  return {
+    positions: Object.fromEntries(
+      Object.entries(seed.POSITIONS).map(([id, position]) => [
+        id,
+        {
+          label: ro ? position.rl : position.en,
+          one: ro ? position.ro : position.s,
+          other: ro ? position.rp : position.pl,
+          generic: position.g === 1,
+        },
+      ]),
+    ),
+    levels: Object.fromEntries(seed.LEVELS.map((level) => [level.id, ro ? level.rl : level.en])) as Record<
+      LevelId,
+      string
+    >,
+    timeWindows: Object.fromEntries(
+      seed.TIME_WINDOWS.map((w) => [w.id, { label: ro ? w.rl : w.en, hours: ro ? w.h_ro : w.h }]),
+    ) as InviteReference["timeWindows"],
+    weekdays: seed.WEEKDAYS.map((day) => (ro ? day.short_ro : day.short)),
+    city: ro ? city.ro : city.en,
+  };
+}
+
+/**
+ * The lines of the seed's invite message that the link preview uses. The message's last line, with the
+ * link, is left out, and so is the organiser's own "I'm free ..." line.
+ */
+export function invitePreviewReference(language: Language, seed: Seed = readSeed()): InvitePreviewReference {
+  const ro = language === "ro";
+  const templates = seed.INVITE_TEMPLATES[language];
+  const [fixedTitle = "", fixedPlace = ""] = templates.fixed.split("\n");
+  const laterLines = templates.later.split("\n");
+  // "{Level} level. {need}." in English, "Nivel {level}. {need}." in Romanian: only its first sentence.
+  const laterLevel = (laterLines[2] ?? "").replace(/\s*\{need\}\.?$/, "");
+  return {
+    fixedTitle,
+    fixedPlace,
+    laterTitle: laterLines[0] ?? "",
+    laterLevel,
+    need: templates.need,
+    and: templates.and,
+    weekdays: seed.WEEKDAYS.map((day) => (ro ? day.ro : day.en)),
+    levels: Object.fromEntries(
+      seed.LEVELS.map((level) => [level.id, ro ? level.ro : level.en.toLocaleLowerCase("en")]),
+    ) as Record<LevelId, string>,
   };
 }
