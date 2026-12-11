@@ -1,0 +1,44 @@
+# Staging's entry point (docker-compose.staging.yml). The same routes as Caddyfile, plus:
+# - an X-Robots-Tag header, so search engines do not index staging. There is no robots.txt block on purpose: link
+#   preview crawlers (WhatsApp and others) must still read the pages, to show the preview of an invite link;
+# - the Mailpit inbox at /mailpit/, which has its own password (MAILPIT_UI_AUTH).
+#
+# To let only the team in, uncomment the basic_auth block and put a hash from
+#   docker compose exec proxy caddy hash-password
+# in it. Link previews in WhatsApp then stop working, because the crawler cannot sign in.
+
+{$SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	# Security headers for every response (COURTAL-103). "?" keeps a header the backend already set on API answers.
+	# The script and style rules of the Content-Security-Policy belong to the website, which needs nonces for them.
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
+		?Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		-Server
+		-X-Powered-By
+	}
+
+	header X-Robots-Tag "noindex, nofollow"
+
+	# basic_auth {
+	# 	team <hash>
+	# }
+
+	handle /mailpit* {
+		reverse_proxy mailpit:8025
+	}
+
+	@backend path /api/* /ws /ws/*
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

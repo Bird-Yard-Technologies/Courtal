@@ -69,6 +69,15 @@ public class CostSplits {
                         .addValue("details", details)
                         .addValue("now", now())
                         .addValue("game", gameId));
+        // A repeating game: the next games of its series get the same price and way to pay (E10).
+        jdbc.update("""
+                UPDATE game_series s
+                SET template = s.template || jsonb_build_object('priceBani', g.price_bani,
+                                                                'paymentMethod', g.payment_method,
+                                                                'paymentDetails', g.payment_details)
+                FROM games g
+                WHERE g.id = :game AND s.id = g.series_id AND s.status <> 'ended'
+                """, new MapSqlParameterSource().addValue("game", gameId));
         return split(gameId, me);
     }
 

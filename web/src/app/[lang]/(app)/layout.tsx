@@ -3,6 +3,8 @@ import { GameSheets } from "@/features/game/GameSheets";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { AppShell } from "@/components/shell";
 import { getLanguage } from "@/i18n/server";
+import { VenueSheet } from "@/features/courts/VenueSheet";
+import { homeReference as venueReference } from "@/lib/reference/seed";
 import { organiseReference, shareReference } from "@/lib/reference/seed";
 
 // The four tabs. They will need an account: E2-S9 sends signed-out visitors to Welcome from src/proxy.ts.
@@ -20,6 +22,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {/* The chat sheet (COURTAL-76) */}
       {/* The Find a match sheet (COURTAL-83) */}
       {/* The venue sheet (COURTAL-87) */}
+      <VenueSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
       {/* The bug report (COURTAL-98) */}
     </AppShell>

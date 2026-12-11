@@ -31,13 +31,15 @@ tags:
   - name: me
     description: The signed-in user's own account and profile.
   - name: games
-    description: Organising a game, editing and cancelling it, and the invite message.
+    description: Organising a game, editing and cancelling it, the invite message, and repeating games (series).
   - name: invites
     description: The invite link's page, its calendar file and joining from it.
   - name: open-games
     description: Open games, the game sheet, join requests, the organiser's actions, my games and player profiles.
   - name: notifications
-    description: The in-app list of things that happened to me, and marking them read.
+    description: |
+      The in-app list of things that happened to me, and marking them read. Which types also reach me by email and
+      by browser push, and the browsers that receive push.
   - name: chats
     description: |
       The group chat of each game: the Chats inbox, history, sending and read state. New messages arrive over a
@@ -502,6 +504,21 @@ paths:
         The same fields and rules as creating it. Players already in keep their spots; a change that would leave a
         player without a spot (fewer spots of their position) is refused. Changes are recorded so players can be told
         about them once notifications exist.
+
+        For a game of a series, `scope` says what the edit changes (E10):
+        - `this` (default): only this game. `repeat` must stay as the series has it.
+        - `following`: this game and the ones the series creates after it. The next games copy this game's settings,
+          weekday and time. `repeat: once` ends the series; switching between `weekly` and `biweekly` changes it.
+
+        For a game that is not in a series, `scope` is ignored, and turning `repeat` on starts a series from it.
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [this, following]
+            default: this
       requestBody:
         required: true
         content:
@@ -886,6 +903,103 @@ paths:
                 status: 409
                 detail: Cancel the game instead.
 
+  /api/v1/games/{gameId}/my-spot/confirm:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [open-games]
+      operationId: confirmMySpot
+      summary: Confirm I play in this game of a series
+      description: |
+        D8: the next game of a series keeps last time's players in their spots, each with `myStatus: to_confirm`, and
+        each confirms for this week. Confirming makes it `accepted`. To say no, leave the game (`DELETE my-spot`),
+        which frees the spot. Confirming twice changes nothing.
+      responses:
+        "200":
+          description: The game sheet after confirming.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          description: "`nothing-to-cancel` (I have no spot in this game), `game-cancelled` or `game-past`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/series/{seriesId}:
+    parameters:
+      - name: seriesId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [games]
+      operationId: getSeries
+      summary: A repeating game's series
+      description: Organiser only; to anyone else it does not exist.
+      responses:
+        "200":
+          description: The series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+              examples:
+                weekly:
+                  $ref: "#/components/examples/Series"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SeriesNotFound"
+    put:
+      tags: [games]
+      operationId: updateSeries
+      summary: Pause, resume or end a series, or set its last day
+      description: |
+        Organiser only. Send both fields, as `GET` gave them, with the change.
+        - `status: paused` stops creating games until `status: active` again. On resume, the next game is the first
+          one on the series' weekday that is still at least a day away.
+        - `status: ended` stops it for good. A game already created stays; cancel it on its own if needed.
+        - `endsOn` is the last day a game may be on; `null` repeats with no end.
+
+        Games already created are not changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeriesUpdate"
+            example:
+              status: paused
+              endsOn: null
+      responses:
+        "200":
+          description: The series after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SeriesNotFound"
+        "409":
+          description: "`series-ended`: an ended series cannot be changed."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/games/{gameId}/members/{membershipId}/{action}:
     parameters:
       - $ref: "#/components/parameters/GameId"
@@ -1057,6 +1171,114 @@ paths:
               $ref: "#/components/schemas/MarkNotificationsReadRequest"
             example:
               ids: [4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8]
+      responses:
+        "204":
+          description: Done.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/notification-settings:
+    get:
+      tags: [notifications]
+      operationId: getNotificationSettings
+      summary: Which notifications reach me by email and push
+      description: |
+        One row per notification type, always all of them. The in-app list always gets every notification; these
+        settings only decide the extra channels. Defaults until changed:
+        - `join_request`, `request_accepted`, `request_declined`: email and push;
+        - `chat_message`: push only;
+        - every other type: email and push.
+
+        Grouping also holds here: a burst grouped into one notification sends one email, when it starts, and updates the
+        same push instead of adding more.
+
+        `pushPublicKey` is the server's VAPID key for `pushManager.subscribe({ applicationServerKey })`, or `null`
+        when push is not set up on this server.
+      responses:
+        "200":
+          description: My settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+              examples:
+                defaults:
+                  $ref: "#/components/examples/NotificationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      tags: [notifications]
+      operationId: updateNotificationSettings
+      summary: Turn email or push on or off for some types
+      description: Only the types listed change. Answers with all the settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+            example:
+              items:
+                - type: chat_message
+                  email: false
+                  push: false
+      responses:
+        "200":
+          description: My settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/push-subscriptions:
+    post:
+      tags: [notifications]
+      operationId: addPushSubscription
+      summary: Receive push in this browser
+      description: |
+        Send the browser's `PushSubscription` after `pushManager.subscribe`, as `subscription.toJSON()` gives it.
+        - Sending the same endpoint again updates it; if it belonged to someone else (a shared browser), it moves to me.
+        - The endpoint must be an HTTPS address of a known push service (Google, Mozilla, Apple, Microsoft).
+        - The server removes a subscription by itself when the push service says it expired.
+
+        Each push carries a `PushMessage` as JSON, for the service worker to show.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionInput"
+            example:
+              endpoint: https://fcm.googleapis.com/fcm/send/dpH5lCsTSSM:APA91bHqjZxM0VImWWqDRN7U0a3AycjUf4O-byuxb_wJsKRaKvV_iKw56s16ekq6FUqoCF7k2nqWj1vvbqJWiMvH9N7krCPj4IQi3sQZqF0eEe8lU3b5HAjhcmkR2Rr2uS6P2AOENzGq
+              keys:
+                p256dh: BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM
+                auth: tBHItJI5svbpez7KI4CCXg
+      responses:
+        "204":
+          description: This browser now receives my push notifications.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags: [notifications]
+      operationId: removePushSubscription
+      summary: Stop push in this browser
+      description: For turning push off in this browser, or on sign-out. An endpoint that is not mine is ignored.
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: The subscription's endpoint, URL-encoded.
+          schema:
+            type: string
+            maxLength: 1000
       responses:
         "204":
           description: Done.
@@ -2751,14 +2973,155 @@ components:
             type: string
             format: uuid
 
+    NotificationSetting:
+      type: object
+      required: [type, email, push]
+      properties:
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        email:
+          type: boolean
+        push:
+          type: boolean
+
+    NotificationSettings:
+      type: object
+      required: [items, pushPublicKey]
+      properties:
+        items:
+          type: array
+          description: Every notification type, in the order of `NotificationType`.
+          items:
+            $ref: "#/components/schemas/NotificationSetting"
+        pushPublicKey:
+          type: [string, "null"]
+          description: The VAPID public key, base64url. `null` when this server does not send push.
+
+    NotificationSettingsUpdate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/NotificationSetting"
+
+    PushSubscriptionInput:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          description: The push service's HTTPS address for this browser.
+        keys:
+          $ref: "#/components/schemas/PushSubscriptionKeys"
+
+    PushSubscriptionKeys:
+      type: object
+      required: [p256dh, auth]
+      properties:
+        p256dh:
+          type: string
+          maxLength: 200
+          description: The browser's public key, base64url.
+        auth:
+          type: string
+          maxLength: 100
+          description: The browser's auth secret, base64url.
+
+    PushMessage:
+      type: object
+      description: |
+        Not an endpoint: the JSON inside every web push, for the service worker. Show `text` with `tag` as the
+        notification's tag, so an update of a grouped notification replaces the earlier one. On click, open `url`.
+      required: [notificationId, type, text, count, gameId, chatId, url, tag]
+      properties:
+        notificationId:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        text:
+          type: string
+          description: The same text as in the in-app list, in the user's language.
+        count:
+          type: integer
+          minimum: 1
+        gameId:
+          type: [string, "null"]
+          format: uuid
+        chatId:
+          type: [string, "null"]
+          format: uuid
+        url:
+          type: string
+          description: Where to go on click. The game's link when there is a game, otherwise the website.
+        tag:
+          type: string
+          description: The same for every update of one notification.
+
+    SeriesStatus:
+      type: string
+      description: "`active` creates the next games, `paused` waits, `ended` is over for good."
+      enum: [active, paused, ended]
+
+    Series:
+      type: object
+      description: A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link.
+      required: [id, repeat, status, weekday, startTime, endsOn, nextDay, latestGameId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repeat:
+          type: string
+          enum: [weekly, biweekly]
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+        weekday:
+          type: string
+          description: The day of the week its games are on, as in the reference data (`mon` to `sun`).
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):(00|30)$"
+          description: Local time in Cluj; it stays the same when the clocks change.
+        endsOn:
+          type: [string, "null"]
+          format: date
+          description: The last day a game may be on, or `null` for no end.
+        nextDay:
+          type: [string, "null"]
+          format: date
+          description: The day of the next game not created yet; `null` when the series is ended.
+        latestGameId:
+          type: [string, "null"]
+          format: uuid
+          description: The newest game of the series.
+
+    SeriesUpdate:
+      type: object
+      required: [status, endsOn]
+      properties:
+        status:
+          type: string
+          enum: [active, paused, ended]
+        endsOn:
+          type: [string, "null"]
+          format: date
+
     MemberAction:
       type: string
       enum: [accept, decline, remove]
 
     MyGameStatus:
       type: string
-      description: My place in a game.
-      enum: [organiser, accepted, requested]
+      description: |
+        My place in a game. `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this
+        week yet (D8). It counts as a filled spot.
+      enum: [organiser, accepted, requested, to_confirm]
 
     PublicPosition:
       type: object
@@ -3015,7 +3378,10 @@ components:
 
     Repeat:
       type: string
-      description: Stored now; the series of games is created by the repeating games feature (E10).
+      description: |
+        `weekly` or `biweekly` (every two weeks) makes the game the first of a series (E10, D8): the next game is
+        created 3 days before its day, on the same weekday and local time, with last time's players to confirm.
+        Only games with a set day and time (`court: have`) can repeat.
       enum: [once, weekly, biweekly]
 
     LinkJoin:
@@ -3137,6 +3503,11 @@ components:
         guest:
           type: boolean
           description: Added by name, without an account.
+        confirmed:
+          type: boolean
+          description: |
+            `false` while a player carried over from last time's game of a series has not confirmed this week (D8).
+            Always `true` otherwise.
 
     RosterPosition:
       type: object
@@ -3215,6 +3586,9 @@ components:
             $ref: "#/components/schemas/TimeWindowId"
         lengthMinutes:
           type: integer
+        series:
+          $ref: "#/components/schemas/Series"
+          description: The series this game belongs to; left out when it is not in one.
         repeat:
           $ref: "#/components/schemas/Repeat"
         openToEveryone:
@@ -3712,6 +4086,18 @@ components:
             title: No payment request
             status: 404
             detail: You have no payment request for this game.
+    SeriesNotFound:
+      description: No such series, or the user is not its organiser.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/series-not-found
+            title: Series not found
+            status: 404
+            detail: This series does not exist or is not yours.
+
     GameNotFound:
       description: No such game, or the user is not its organiser.
       content:
@@ -3974,6 +4360,32 @@ components:
             readOnly: false
         nextCursor: null
         unreadCount: 1
+    Series:
+      summary: Football every Wednesday at 19:00
+      value:
+        id: 5b8e2c4a-1f3d-4e6a-9b7c-0d2e4f6a8b1c
+        repeat: weekly
+        status: active
+        weekday: wed
+        startTime: "19:00"
+        endsOn: null
+        nextDay: "2026-12-23"
+        latestGameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+    NotificationSettings:
+      summary: The defaults, on a server that sends push
+      value:
+        pushPublicKey: BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U
+        items:
+          - { type: join_request, email: true, push: true }
+          - { type: request_accepted, email: true, push: true }
+          - { type: request_declined, email: true, push: true }
+          - { type: game_changed, email: true, push: true }
+          - { type: game_cancelled, email: true, push: true }
+          - { type: chat_message, email: false, push: true }
+          - { type: match_found, email: true, push: true }
+          - { type: payment_request, email: true, push: true }
+          - { type: payment_reminder, email: true, push: true }
+          - { type: next_occurrence, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:

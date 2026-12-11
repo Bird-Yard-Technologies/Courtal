@@ -56,6 +56,19 @@ courtal:
   games:
     # How often games whose end time passed are marked finished (COURTAL-88).
     finish-every: 1m
+    # How often repeating series create their next games, 3 days before each (COURTAL-91, D8).
+    series-every: 1h
+  notifications:
+    # How often waiting notification emails and pushes are sent (COURTAL-79).
+    deliver-every: 5s
+  push:
+    # Web push (COURTAL-79). Off until both VAPID keys are set; see infra/production.env.example for making them.
+    vapid-public-key: ${PUSH_VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${PUSH_VAPID_PRIVATE_KEY:}
+    # The contact the push services see, as mailto: or https:.
+    subject: ${PUSH_SUBJECT:mailto:support@courtal.ro}
+    # Browsers' subscriptions may only point at these push services (and their subdomains), over HTTPS.
+    allowed-hosts: fcm.googleapis.com,push.services.mozilla.com,push.apple.com,notify.windows.com
   reference-data:
     # kit/data/seed.json, copied into the jar by the build.
     seed: classpath:seed/seed.json

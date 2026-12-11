@@ -32,6 +32,9 @@ class PrivacyTest extends GameTestSupport {
     /** Places, not people: a venue's booking phone is public business information. */
     private static final Map<String, Set<String>> PUBLIC_BUSINESS_DETAILS = Map.of("VenueDetail", Set.of("phone"));
 
+    /** Switches, not addresses: "email" in the notification settings says whether that channel is on. */
+    private static final Map<String, Set<String>> CHANNEL_SWITCHES = Map.of("NotificationSetting", Set.of("email"));
+
     @Test
     @SuppressWarnings("unchecked")
     void noResponseSchemaCarriesContactDetailsOfOthers() throws Exception {
@@ -80,6 +83,13 @@ class PrivacyTest extends GameTestSupport {
             if (schema.get("properties") instanceof Map<?, ?> props) {
                 for (Object property : props.keySet()) {
                     if (PUBLIC_BUSINESS_DETAILS.getOrDefault(name, Set.of()).contains(property.toString())) {
+                        continue;
+                    }
+                    if (CHANNEL_SWITCHES.getOrDefault(name, Set.of()).contains(property.toString())) {
+                        // Only while it stays a yes or no: an email address here would fail.
+                        assertThat(((Map<String, Object>) props.get(property)).get("type"))
+                                .as("%s.%s", name, property)
+                                .isEqualTo("boolean");
                         continue;
                     }
                     assertThat(property.toString()).as("%s.%s", name, property).doesNotMatch(CONTACT);

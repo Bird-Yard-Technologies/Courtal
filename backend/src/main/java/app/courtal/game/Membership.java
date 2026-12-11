@@ -70,6 +70,10 @@ public class Membership {
     @Column(name = "paid_at")
     private Instant paidAt;
 
+    /** {@code false} while a player carried over to the next game of a series has not confirmed that week (D8). */
+    @Column(nullable = false)
+    private boolean confirmed = true;
+
     @ElementCollection
     @CollectionTable(name = "membership_availability", joinColumns = @JoinColumn(name = "membership_id"))
     private Set<Availability> availability = new LinkedHashSet<>();
@@ -93,6 +97,14 @@ public class Membership {
     }
 
     /** Holds or asks for a spot: counts against the roster or the request list. */
+    public boolean isConfirmed() {
+        return confirmed;
+    }
+
+    public void setConfirmed(boolean confirmed) {
+        this.confirmed = confirmed;
+    }
+
     public boolean isActive() {
         return status == MembershipStatus.accepted || status == MembershipStatus.requested;
     }

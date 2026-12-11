@@ -1,0 +1,35 @@
+# Staging (COURTAL-100): the production stack plus what only staging has.
+# - Mailpit catches every email the backend sends, so no real email leaves staging. Its inbox is at /mailpit/,
+#   behind a password.
+# - Caddy uses Caddyfile.staging: search engines are told not to index the site.
+#
+# On the server, both files run together; infra/scripts/deploy.sh does this on every deploy:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.staging.yml up -d
+# Every setting comes from infra/.env; staging.env.example lists the staging values.
+name: courtal-staging
+
+services:
+  backend:
+    depends_on:
+      mailpit:
+        condition: service_started
+    # With one processor, the backend takes longer to start than the image allows for.
+    healthcheck:
+      start_period: 180s
+
+  proxy:
+    volumes:
+      - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro
+
+  mailpit:
+    restart: unless-stopped
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_WEBROOT: /mailpit/
+      # "user:password" for the inbox page. Required: the inbox holds password reset links.
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?Set MAILPIT_UI_AUTH in infra/.env}
+      # The backend reaches Mailpit only inside the stack, without TLS or sign-in.
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      # Keep the newest messages only.
+      MP_MAX_MESSAGES: "500"

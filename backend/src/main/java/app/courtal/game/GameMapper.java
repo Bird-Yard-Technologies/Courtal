@@ -34,11 +34,17 @@ public class GameMapper {
     private final ReferenceData reference;
     private final NamedParameterJdbcTemplate jdbc;
     private final String webUrl;
+    private final GameSeries series;
 
-    GameMapper(ReferenceData reference, NamedParameterJdbcTemplate jdbc, @Value("${courtal.web-url}") String webUrl) {
+    GameMapper(
+            ReferenceData reference,
+            NamedParameterJdbcTemplate jdbc,
+            @Value("${courtal.web-url}") String webUrl,
+            GameSeries series) {
         this.reference = reference;
         this.jdbc = jdbc;
         this.webUrl = webUrl.replaceAll("/+$", "");
+        this.series = series;
     }
 
     public String inviteLink(Game game) {
@@ -69,30 +75,33 @@ public class GameMapper {
                 : new VenueDto(game.getCustomVenueName());
 
         return new GameDto(
-                game.getId(),
-                game.getInviteCode(),
-                URI.create(inviteLink(game)),
-                GameStatusDto.fromValue(game.getStatus().name()),
-                reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
-                game.getSportId(),
-                game.getFormatId(),
-                game.isPositionsEnabled(),
-                LevelIdDto.fromValue(game.getLevelId()),
-                game.getCityId(),
-                venue,
-                CourtStatusDto.fromValue(game.getCourt().name()),
-                utc(game.getStartsAt()),
-                utc(game.getEndsAt()),
-                List.copyOf(game.getCandidateDays()),
-                game.getTimeWindowIds().stream().map(TimeWindowIdDto::fromValue).toList(),
-                game.getLengthMinutes(),
-                RepeatDto.fromValue(game.getRepeat().name()),
-                game.isOpenToEveryone(),
-                List.copyOf(game.getPublicPositionIds()),
-                LinkJoinDto.fromValue(game.getLinkJoin().name()),
-                roster,
-                total - accepted.size(),
-                utc(game.getCreatedAt()));
+                        game.getId(),
+                        game.getInviteCode(),
+                        URI.create(inviteLink(game)),
+                        GameStatusDto.fromValue(game.getStatus().name()),
+                        reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
+                        game.getSportId(),
+                        game.getFormatId(),
+                        game.isPositionsEnabled(),
+                        LevelIdDto.fromValue(game.getLevelId()),
+                        game.getCityId(),
+                        venue,
+                        CourtStatusDto.fromValue(game.getCourt().name()),
+                        utc(game.getStartsAt()),
+                        utc(game.getEndsAt()),
+                        List.copyOf(game.getCandidateDays()),
+                        game.getTimeWindowIds().stream()
+                                .map(TimeWindowIdDto::fromValue)
+                                .toList(),
+                        game.getLengthMinutes(),
+                        RepeatDto.fromValue(game.getRepeat().name()),
+                        game.isOpenToEveryone(),
+                        List.copyOf(game.getPublicPositionIds()),
+                        LinkJoinDto.fromValue(game.getLinkJoin().name()),
+                        roster,
+                        total - accepted.size(),
+                        utc(game.getCreatedAt()))
+                .series(series.dto(game.getSeriesId()));
     }
 
     private RosterPositionDto rosterRow(
@@ -118,7 +127,8 @@ public class GameMapper {
                         name.substring(0, 1).toUpperCase(),
                         m.getRole() == MembershipRole.organiser,
                         m.getUserId() == null && m.getGuestName() != null)
-                .userId(m.getUserId());
+                .userId(m.getUserId())
+                .confirmed(m.isConfirmed());
     }
 
     /** First names of the users among these spots, in one query. */
