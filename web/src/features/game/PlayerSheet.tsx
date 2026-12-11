@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/cards";
-import { parseEntry, Sheet, useSheetStack } from "@/components/sheet";
+import { Sheet, useSheetParam } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
 
@@ -21,27 +21,17 @@ export function rememberPlayer(sportId: string, player: PlayerSummary) {
   if (player.userId) seen.set(`${player.userId}:${sportId}`, player);
 }
 
-/** "{userId}:{sportId}" from the URL, kept while the sheet slides away. */
-function usePlayerKey(): string | undefined {
-  const stack = useSheetStack();
-  let param: string | undefined;
-  for (const entry of stack) {
-    const parsed = parseEntry(entry);
-    if (parsed.name === PLAYER_SHEET) param = parsed.param;
-  }
-  const [last, setLast] = useState(param);
-  if (param && param !== last) setLast(param);
-  return param ?? last;
-}
-
-/** The profile from the API, once per player and sport. `null` when it could not be loaded. */
-function useProfile(key: string | undefined): PlayerProfile | null | undefined {
+/**
+ * The profile from the API, once per player and sport. `null` when it could not be loaded; opening the
+ * sheet again then tries again.
+ */
+function useProfile(key: string | undefined, open: boolean): PlayerProfile | null | undefined {
   const [loaded, setLoaded] = useState<{ key: string; profile: PlayerProfile | null }>();
   const [userId, sportId] = key?.split(":") ?? [];
   const valid = !!userId && !!sportId;
-  const needsLoad = valid && loaded?.key !== key;
+  const have = !!loaded && loaded.key === key && loaded.profile !== null;
   useEffect(() => {
-    if (!needsLoad || !key || !userId || !sportId) return;
+    if (!open || have || !key || !userId || !sportId) return;
     let current = true;
     browserApi()
       .GET("/api/v1/players/{userId}", { params: { path: { userId }, query: { sportId } } })
@@ -50,7 +40,7 @@ function useProfile(key: string | undefined): PlayerProfile | null | undefined {
     return () => {
       current = false;
     };
-  }, [needsLoad, key, userId, sportId]);
+  }, [open, have, key, userId, sportId]);
   if (key && !valid) return null;
   return key && loaded?.key === key ? loaded.profile : undefined;
 }
@@ -64,8 +54,9 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
   const messages = useMessages();
   const t = messages.gameSheet;
   const language = useLanguage();
-  const key = usePlayerKey();
-  const profile = useProfile(key);
+  // "{userId}:{sportId}" from the URL.
+  const { param: key, open } = useSheetParam(PLAYER_SHEET);
+  const profile = useProfile(key, open);
   const summary = key ? seen.get(key) : undefined;
 
   const name = profile?.firstName ?? summary?.firstName ?? "";

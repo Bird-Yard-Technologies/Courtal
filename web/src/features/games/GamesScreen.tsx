@@ -29,6 +29,7 @@ import {
 } from "./games";
 import { setGamesQuery, useGamesQuery, type GamesView } from "./games-query";
 import { WeekStrip } from "./WeekStrip";
+import { listLoaded } from "../game/my-status";
 import { OpenGameCard } from "../game/OpenGameCard";
 
 /** At most this many pages of open games for one week; 100 games each. */
@@ -43,6 +44,7 @@ function useOpenGames(cityId: string | undefined, today: string | null): Loaded<
   useEffect(() => {
     if (!cityId || !today) return;
     let current = true;
+    const askedAt = performance.now();
     (async () => {
       const games: OpenGame[] = [];
       let cursor: string | undefined;
@@ -59,7 +61,11 @@ function useOpenGames(cityId: string | undefined, today: string | null): Loaded<
       }
       return games;
     })()
-      .then((games) => current && setLoaded({ key, games }))
+      .then((games) => {
+        if (!current) return;
+        setLoaded({ key, games });
+        listLoaded(askedAt);
+      })
       .catch(() => current && setLoaded({ key, games: null }));
     return () => {
       current = false;

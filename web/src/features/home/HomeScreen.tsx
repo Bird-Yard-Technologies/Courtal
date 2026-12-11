@@ -14,6 +14,7 @@ import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 
+import { listLoaded } from "../game/my-status";
 import { OpenGameCard } from "../game/OpenGameCard";
 import type { OpenGame } from "../games/card";
 
@@ -40,9 +41,15 @@ function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGa
   useEffect(() => {
     if (!query) return;
     let current = true;
+    const askedAt = performance.now();
     browserApi()
       .GET("/api/v1/open-games", { params: { query: { cityId: query.cityId, sportId: query.sportId } } })
-      .then(({ data }) => current && setLoaded({ key, games: data?.items ?? null }))
+      .then(({ data }) => {
+        if (!current) return;
+        setLoaded({ key, games: data?.items ?? null });
+        // The list is newer than what the game sheet saw before it was asked for.
+        if (data) listLoaded(askedAt);
+      })
       .catch(() => current && setLoaded({ key, games: null }));
     return () => {
       current = false;

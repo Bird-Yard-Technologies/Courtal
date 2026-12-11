@@ -351,6 +351,164 @@ test.describe("Game sheet", () => {
     expect(server.spotDeleted).toBe(1);
   });
 
+  test("keeps the game on the sheet when a refresh fails, and goes on asking", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "requested");
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+
+    // The next refreshes fail: the game stays, with no error in its place.
+    let failing = true;
+    let failed = 0;
+    await page.route("**/api/v1/games/*/detail", (route: Route) => {
+      if (!failing) return route.fallback();
+      failed += 1;
+      return route.fulfill({ status: 500, contentType: "application/problem+json", json: { status: 500 } });
+    });
+    await expect.poll(() => failed, { timeout: 12_000 }).toBeGreaterThan(0);
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    await expect(s.getByText("This game could not be loaded.")).toHaveCount(0);
+
+    // The server answers again, and Vlad has accepted in the meantime.
+    server.status = "accepted";
+    failing = false;
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible({ timeout: 12_000 });
+    await expect(s.getByText("You're in", { exact: true })).toBeVisible();
+  });
+
+  test("does not leave the game when Cancel is tapped after the organiser accepted", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, "requested");
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+
+    // Vlad accepts, and Cancel is tapped before the sheet has heard of it.
+    server.status = "accepted";
+    await s.getByRole("button", { name: "Cancel your request" }).click();
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
+    await expect(s.getByText("You're in", { exact: true })).toBeVisible();
+    expect(server.spotDeleted).toBe(0);
+    // Leaving now takes the question, as always.
+    await s.getByRole("button", { name: "Leave this game" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Leave this game?" })).toBeVisible();
+  });
+
+  test("says why a game takes no requests, instead of a picker and a button", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    let changes: Record<string, unknown> = { spotsOpen: 0, openPositions: [] };
+    await page.route("**/api/v1/games/*/detail", (route: Route) =>
+      route.fulfill({ json: { ...detail(null), ...changes } }),
+    );
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByText("This game is full.")).toBeVisible();
+    await expect(s.getByRole("group", { name: "Pick your position" })).toHaveCount(0);
+    await expect(s.getByRole("button", { name: /Ask to join|Pick a position/ })).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+
+    await closeSheet(page);
+    changes = { status: "cancelled", myStatus: "accepted" };
+    await card(page).click();
+    await expect(s.getByText("This game was cancelled.")).toBeVisible();
+    await expect(s.getByRole("button", { name: "Leave this game" })).toHaveCount(0);
+
+    await closeSheet(page);
+    changes = { startsAt: null, endsAt: null };
+    await card(page).click();
+    await expect(
+      s.getByText("This game has no time yet. Ask the organiser for the invite link."),
+    ).toBeVisible();
+    await expect(s.getByRole("button", { name: /Ask to join|Pick a position/ })).toHaveCount(0);
+  });
+
+  test("says what went wrong when asking fails, and shows how things are", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    let type = "position-full";
+    await page.route("**/api/v1/games/*/join-requests", (route: Route) => {
+      // Someone else's request for the position won, or your own request from another tab is there.
+      if (type === "already-joined") server.status = "requested";
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: { type: `https://courtal.app/problems/${type}`, title: type, status: 409 },
+      });
+    });
+    await openFromHome(page);
+    const s = sheet(page);
+    await s.getByRole("radio", { name: /Goalkeeper/ }).click();
+    await s.getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await expect(toast(page, "That position just filled up. Pick another one.")).toBeVisible();
+    await expect(s.getByRole("button", { name: "Ask to join as goalkeeper" })).toBeEnabled();
+
+    type = "already-joined";
+    await s.getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    await expect(toast(page, "Your request could not be sent. Try again.")).toHaveCount(0);
+  });
+
+  test("shows a list loaded later on the card, not what the sheet saw before", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    // The lists say what the server says now.
+    await page.route("**/api/v1/open-games?*", (route: Route) =>
+      route.fulfill({ json: { items: [openGame(server.status)], nextCursor: null } }),
+    );
+    await openFromHome(page);
+    await sheet(page)
+      .getByRole("radio", { name: /Defender/ })
+      .click();
+    await sheet(page).getByRole("button", { name: "Ask to join as defender" }).click();
+    await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
+    await closeSheet(page);
+    await expect(card(page)).toContainText("Pending");
+
+    // Vlad accepts. The Games tab loads its list afresh, and that is what its card shows.
+    server.status = "accepted";
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Games" }).click();
+    await expect(page).toHaveURL(/\/games/);
+    await page.getByRole("radiogroup", { name: "View" }).getByRole("radio", { name: "List" }).click();
+    await expect(card(page)).toContainText("You're in");
+  });
+
+  test("goes to your Profile tab from your own row, with the sheet closed", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, "accepted");
+    await openFromHome(page);
+    await sheet(page).getByRole("button", { name: /^You/ }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(sheet(page)).toBeHidden();
+    // Back goes to Home as it was before the sheet, not to a sheet over Profile.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(sheet(page)).toBeHidden();
+    await expect(card(page)).toBeVisible();
+  });
+
+  test("tries a profile again that could not be loaded", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    let failing = true;
+    await page.route("**/api/v1/players/*?*", (route: Route) =>
+      failing
+        ? route.fulfill({ status: 500, contentType: "application/problem+json", json: { status: 500 } })
+        : route.fallback(),
+    );
+    await openFromHome(page);
+    await sheet(page)
+      .getByRole("button", { name: /^Cristi/ })
+      .click();
+    await expect(playerSheet(page).getByText("This profile could not be loaded.")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(playerSheet(page)).toBeHidden();
+    failing = false;
+    await sheet(page)
+      .getByRole("button", { name: /^Cristi/ })
+      .click();
+    await expect(playerSheet(page).getByText("Usually plays defender")).toBeVisible();
+    await expect(playerSheet(page).getByText("This profile could not be loaded.")).toHaveCount(0);
+  });
+
   test("opens a player's profile on top, and closing it goes back to the game", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openFromHome(page);

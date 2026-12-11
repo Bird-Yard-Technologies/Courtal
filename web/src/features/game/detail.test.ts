@@ -10,6 +10,8 @@ import {
   pickablePositions,
   playerRows,
   positionLine,
+  closedNote,
+  openCount,
   problemMessage,
   showsPicker,
   totalSpots,
@@ -160,15 +162,36 @@ describe("the position picker and the main button", () => {
 
   it("has no picker in a game without positions", () => {
     const tennis = football({ positionsEnabled: false, openPositions: [{ positionId: null, open: 1 }] });
-    expect(showsPicker(tennis)).toBe(false);
+    expect(showsPicker(tennis, en.t)).toBe(false);
     expect(pickablePositions(tennis, en.ref)).toEqual([]);
     expect(askLabel(tennis, null, en.ref, en.t)).toEqual({ label: "Ask to join", ready: true });
   });
 
   it("hides the picker once you have asked", () => {
-    expect(showsPicker(football())).toBe(true);
-    expect(showsPicker(football({ myStatus: "requested" }))).toBe(false);
-    expect(showsPicker(football({ myStatus: "accepted" }))).toBe(false);
+    expect(showsPicker(football(), en.t)).toBe(true);
+    expect(showsPicker(football({ myStatus: "requested" }), en.t)).toBe(false);
+    expect(showsPicker(football({ myStatus: "accepted" }), en.t)).toBe(false);
+  });
+
+  it("says why a game takes no requests, and hides the picker then", () => {
+    expect(closedNote(football(), en.t)).toBeNull();
+    const closed: [Parameters<typeof football>[0], string][] = [
+      [{ status: "cancelled" }, "This game was cancelled."],
+      [{ status: "finished" }, "This game has already happened."],
+      [{ spotsOpen: 0, openPositions: [] }, "This game is full."],
+      [{ startsAt: null, endsAt: null }, "This game has no time yet. Ask the organiser for the invite link."],
+    ];
+    for (const [changes, note] of closed) {
+      expect(closedNote(football(changes), en.t)).toBe(note);
+      expect(showsPicker(football(changes), en.t)).toBe(false);
+    }
+    // Cancelled comes first: a cancelled game that was full says it was cancelled.
+    expect(closedNote(football({ status: "cancelled", spotsOpen: 0 }), ro.t)).toBe("Meciul a fost anulat.");
+  });
+
+  it("counts the open spots of a position in both languages", () => {
+    expect([1, 2, 20].map((n) => openCount(n, en.t, "en"))).toEqual(["1 open", "2 open", "20 open"]);
+    expect([1, 2, 20].map((n) => openCount(n, ro.t, "ro"))).toEqual(["1 liber", "2 libere", "20 libere"]);
   });
 
   it("forgets a pick that filled up", () => {
@@ -281,5 +304,8 @@ describe("helpers", () => {
       "You cannot ask to join this game again.",
     );
     expect(problemMessage(undefined, "Fallback", en.t)).toBe("Fallback");
+    // Nothing to say: the sheet loads the game again and shows how things are.
+    expect(problemMessage("https://courtal.app/problems/already-joined", "x", en.t)).toBeNull();
+    expect(problemMessage("https://courtal.app/problems/nothing-to-cancel", "x", en.t)).toBeNull();
   });
 });

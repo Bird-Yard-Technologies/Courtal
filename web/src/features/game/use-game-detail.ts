@@ -12,55 +12,92 @@ export const POLL_MS = 5000;
 type Loaded = { id: string; detail: GameDetail | null };
 
 /**
+ * What asking for a game gave:
+ * - loaded: the game;
+ * - gone: the game does not exist for you (any more);
+ * - failed: no answer this time. What the sheet shows stays, and asking again may work.
+ */
+export type Answer = { kind: "loaded"; detail: GameDetail } | { kind: "gone" } | { kind: "failed" };
+
+async function fetchDetail(id: string): Promise<Answer> {
+  try {
+    const { data, response } = await browserApi().GET("/api/v1/games/{gameId}/detail", {
+      params: { path: { gameId: id } },
+    });
+    if (data) return { kind: "loaded", detail: data };
+    return { kind: response.status === 404 ? "gone" : "failed" };
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+/**
  * The game sheet's data. While the sheet is open and you are waiting for the organiser, it asks again every
  * few seconds and whenever you come back to the page, so an accept from the organiser's browser shows
- * without a reload. `onLoaded` gets every answer.
+ * without a reload. `onLoaded` gets every game that arrives.
  *
- * Returns `undefined` while loading and `null` when the game could not be loaded.
+ * `detail` is `undefined` while loading and `null` when the game could not be loaded. A refresh that fails
+ * keeps the game on the sheet. `reload` and `patch` are for the game they were made for: once the sheet
+ * shows another game they change nothing.
  */
 export function useGameDetail(
   gameId: string | undefined,
   open: boolean,
   onLoaded: (detail: GameDetail) => void,
-): { detail: GameDetail | null | undefined; reload: () => Promise<GameDetail | null> } {
+): {
+  detail: GameDetail | null | undefined;
+  reload: () => Promise<Answer>;
+  patch: (changes: Partial<GameDetail>) => void;
+} {
   const [loaded, setLoaded] = useState<Loaded>();
-  const latest = useRef(onLoaded);
+  const latest = useRef({ onLoaded, gameId });
   useEffect(() => {
-    latest.current = onLoaded;
+    latest.current = { onLoaded, gameId };
   });
 
-  const fetchDetail = useCallback(async (id: string): Promise<GameDetail | null> => {
-    try {
-      const { data } = await browserApi().GET("/api/v1/games/{gameId}/detail", {
-        params: { path: { gameId: id } },
-      });
-      return data ?? null;
-    } catch {
-      return null;
+  const apply = useCallback((id: string, answer: Answer) => {
+    // An answer for a game the sheet no longer shows changes nothing.
+    if (latest.current.gameId !== id) return;
+    if (answer.kind === "loaded") {
+      setLoaded({ id, detail: answer.detail });
+      latest.current.onLoaded(answer.detail);
+    } else if (answer.kind === "gone") {
+      setLoaded({ id, detail: null });
+    } else {
+      setLoaded((before) => (before?.id === id && before.detail ? before : { id, detail: null }));
     }
   }, []);
 
-  const reload = useCallback(async () => {
-    if (!gameId) return null;
-    const detail = await fetchDetail(gameId);
-    setLoaded({ id: gameId, detail });
-    if (detail) latest.current(detail);
-    return detail;
-  }, [gameId, fetchDetail]);
+  const reload = useCallback(async (): Promise<Answer> => {
+    if (!gameId) return { kind: "failed" };
+    const answer = await fetchDetail(gameId);
+    apply(gameId, answer);
+    return answer;
+  }, [gameId, apply]);
+
+  const patch = useCallback(
+    (changes: Partial<GameDetail>) => {
+      if (!gameId || latest.current.gameId !== gameId) return;
+      setLoaded((before) =>
+        before?.id === gameId && before.detail
+          ? { id: gameId, detail: { ...before.detail, ...changes } }
+          : before,
+      );
+    },
+    [gameId],
+  );
 
   // Load each time the sheet opens, so reopening it shows the latest state.
   useEffect(() => {
     if (!open || !gameId) return;
     let current = true;
-    fetchDetail(gameId).then((detail) => {
-      if (!current) return;
-      setLoaded({ id: gameId, detail });
-      if (detail) latest.current(detail);
+    void fetchDetail(gameId).then((answer) => {
+      if (current) apply(gameId, answer);
     });
     return () => {
       current = false;
     };
-  }, [open, gameId, fetchDetail]);
+  }, [open, gameId, apply]);
 
   const detail = loaded && loaded.id === gameId ? loaded.detail : undefined;
   const waiting = open && detail?.myStatus === "requested";
@@ -81,5 +118,5 @@ export function useGameDetail(
     };
   }, [waiting, reload]);
 
-  return { detail, reload };
+  return { detail, reload, patch };
 }

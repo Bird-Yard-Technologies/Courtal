@@ -91,9 +91,29 @@ export function pickablePositions(
   );
 }
 
-/** Whether you choose a position before asking: only in games with positions, before you have asked. */
-export function showsPicker(game: GameDetail): boolean {
-  return game.positionsEnabled && !game.myStatus;
+/**
+ * Why nobody can ask to join this game, in words for the bottom of the sheet: it was cancelled, it is over,
+ * it is full, or it has no time yet. `null` when it takes requests.
+ */
+export function closedNote(game: GameDetail, t: Texts): string | null {
+  if (game.status === "cancelled") return t.gameCancelled;
+  if (game.status !== "scheduled") return t.gamePast;
+  if (game.spotsOpen <= 0) return t.gameFull;
+  if (!game.startsAt) return t.timeNotSet;
+  return null;
+}
+
+/**
+ * Whether you choose a position before asking: only in games with positions that still take requests,
+ * before you have asked.
+ */
+export function showsPicker(game: GameDetail, t: Texts): boolean {
+  return game.positionsEnabled && !game.myStatus && closedNote(game, t) === null;
+}
+
+/** "1 open", "3 open": how many spots a position has left. */
+export function openCount(n: number, t: Texts, language: Language): string {
+  return plural(n, { one: t.openOne, other: t.openOther, many: t.openMany }, language);
 }
 
 /** The main button: "Ask to join as goalkeeper", "Ask to join", or "Pick a position first". */
@@ -182,10 +202,17 @@ export function positionLine(
   );
 }
 
-/** The problem types a join or leave can fail with (api/openapi.yaml, JoinConflict and askToJoin). */
-export function problemMessage(type: string | undefined, fallback: string, t: Texts): string {
+/**
+ * What to say when a join, cancel or leave fails with a problem type (api/openapi.yaml: askToJoin,
+ * JoinConflict and leaveGame). `null` when there is nothing to say: the sheet loads the game again and
+ * shows how things are, such as a request you already have or one that is already gone.
+ */
+export function problemMessage(type: string | undefined, fallback: string, t: Texts): string | null {
   const name = type?.split("/").pop();
   switch (name) {
+    case "already-joined":
+    case "nothing-to-cancel":
+      return null;
     case "position-full":
       return t.positionFull;
     case "game-full":

@@ -8,7 +8,7 @@ import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
 import { Button, RadioGroup } from "@/components/controls";
-import { closeSheet, openSheet, parseEntry, Sheet, useSheetStack } from "@/components/sheet";
+import { closeSheet, closeSheetsThen, openSheet, Sheet, topSheet, useSheetParam } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
@@ -17,9 +17,11 @@ import { useToday } from "@/lib/use-today";
 
 import {
   askLabel,
+  closedNote,
   heroDate,
   infoGrid,
   mapsUrl,
+  openCount,
   pickablePositions,
   playerRows,
   problemMessage,
@@ -38,20 +40,12 @@ import styles from "./game.module.css";
 /** The sheet's name in the URL: `?sheet=game:{gameId}`. */
 export const GAME_SHEET = "game";
 
-/** The game id of a sheet in the URL, kept while the sheet slides away. */
-function useSheetParam(name: string): { param: string | undefined; open: boolean } {
-  const stack = useSheetStack();
-  let param: string | undefined;
-  for (const entry of stack) {
-    const parsed = parseEntry(entry);
-    if (parsed.name === name) param = parsed.param;
-  }
-  const [last, setLast] = useState(param);
-  if (param && param !== last) setLast(param);
-  return { param: param ?? last, open: param !== undefined };
-}
-
 type Problem = { type?: string };
+
+/** Closes the game's sheet if it is the one on top: never another game's, or a sheet opened over it. */
+function closeGame(gameId: string) {
+  if (topSheet() === `${GAME_SHEET}:${gameId}`) closeSheet();
+}
 
 /**
  * The game sheet (screenshot 15-gamedetail): the game as a player sees it, where they pick a position and
@@ -67,7 +61,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const myId = meState.status === "ready" ? meState.me.id : undefined;
 
   const { param: gameId, open } = useSheetParam(GAME_SHEET);
-  const { detail, reload } = useGameDetail(gameId, open, (loaded) => {
+  const { detail, reload, patch } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
     }
@@ -90,10 +84,14 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         body: { positionId: game.positionsEnabled ? picked : null },
         headers: await csrfHeaders(api),
       });
-      if (!data) {
-        showToast(
-          response.status === 401 ? t.signIn : problemMessage((error as Problem)?.type, t.askFailed, t),
-        );
+      if (data) {
+        // Asked: show it at once, also if the game cannot be loaded again just now.
+        patch({ myStatus: "requested" });
+        noteStatus(game.id, "requested");
+      } else {
+        const message =
+          response.status === 401 ? t.signIn : problemMessage((error as Problem)?.type, t.askFailed, t);
+        if (message) showToast(message);
       }
       await reload();
     } catch {
@@ -109,6 +107,21 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     setBusy(true);
     const failed = kind === "cancel" ? t.cancelFailed : t.leaveFailed;
     try {
+      if (kind === "cancel") {
+        // Cancel and Leave are one call in the API. A request the organiser accepted a moment ago is a
+        // spot in the game, and leaving that takes the question first: so look again before cancelling.
+        const now = await reload();
+        if (now.kind === "failed") {
+          showToast(failed);
+          return;
+        }
+        if (now.kind === "gone") {
+          closeGame(game.id);
+          return;
+        }
+        // Accepted, or no longer a request: the sheet now shows how things are.
+        if (now.detail.myStatus !== "requested") return;
+      }
       const api = browserApi();
       const { error, response } = await api.DELETE("/api/v1/games/{gameId}/my-spot", {
         params: { path: { gameId: game.id } },
@@ -116,10 +129,14 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       });
       if (response.ok) {
         showToast(kind === "cancel" ? t.requestCancelled : t.left);
+        // You are out: show it at once, also if the game cannot be loaded again just now.
+        patch({ myStatus: null });
+        noteStatus(game.id, null);
         // A game that is not open to everyone is gone once you are out of it.
-        if (!(await reload())) closeSheet();
+        if ((await reload()).kind === "gone") closeGame(game.id);
       } else {
-        showToast(problemMessage((error as Problem | undefined)?.type, failed, t));
+        const message = problemMessage((error as Problem | undefined)?.type, failed, t);
+        if (message) showToast(message);
         await reload();
       }
     } catch {
@@ -131,7 +148,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
 
   function openPlayer(row: PlayerRow, game: GameDetail) {
     if (row.opens === "you") {
-      router.push("/profile");
+      // To your Profile tab, with the sheets closed: they must not stay open over it.
+      closeSheetsThen(() => router.push("/profile"));
       return;
     }
     if (row.opens !== "player" || !row.userId) return;
@@ -208,7 +226,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               </a>
             ) : null}
 
-            {showsPicker(game) ? (
+            {showsPicker(game, t) ? (
               <RadioGroup
                 className={styles.picker}
                 legend={<span className={styles.sectionTitle}>{t.pickPosition}</span>}
@@ -216,7 +234,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 options={pickablePositions(game, reference).map((p) => ({
                   value: p.positionId,
                   label: p.label,
-                  detail: format(t.open, { n: p.open }),
+                  detail: openCount(p.open, t, language),
                 }))}
                 value={picked}
                 onChange={(positionId) => setPicks((all) => ({ ...all, [game.id]: positionId }))}
@@ -271,6 +289,9 @@ function Footer({
 }) {
   const messages = useMessages();
   const t = messages.gameSheet;
+
+  // A game that was cancelled or is over has nothing left to cancel, leave or ask for.
+  if (game.status !== "scheduled") return <p className={styles.closed}>{closedNote(game, t)}</p>;
 
   if (game.myStatus === "requested") {
     return (
@@ -330,8 +351,12 @@ function Footer({
     );
   }
 
-  // Your own game: the organiser sheet is COURTAL-73. Past and cancelled games take no requests.
-  if (game.myStatus === "organiser" || game.status !== "scheduled") return null;
+  // Your own game: the organiser sheet is COURTAL-73.
+  if (game.myStatus === "organiser") return null;
+
+  // Cancelled, over, full or without a time: it says why, instead of a button that cannot work.
+  const closed = closedNote(game, t);
+  if (closed) return <p className={styles.closed}>{closed}</p>;
 
   const { label, ready } = askLabel(game, picked, reference, t);
   return (
