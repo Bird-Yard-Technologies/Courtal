@@ -56,6 +56,8 @@ courtal:
   games:
     # How often games whose end time passed are marked finished (COURTAL-88).
     finish-every: 1m
+    # How often repeating series create their next games, 3 days before each (COURTAL-91, D8).
+    series-every: 1h
   notifications:
     # How often waiting notification emails and pushes are sent (COURTAL-79).
     deliver-every: 5s

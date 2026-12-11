@@ -149,7 +149,9 @@ public class InviteService {
         }
         return game.getMemberships().stream()
                 .filter(m -> m.isActive() && viewer.equals(m.getUserId()))
-                .map(m -> m.getStatus().name())
+                .map(m -> m.getStatus() == MembershipStatus.accepted && !m.isConfirmed()
+                        ? "to_confirm"
+                        : m.getStatus().name())
                 .findFirst();
     }
 

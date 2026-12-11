@@ -21,6 +21,8 @@ courtal:
   games:
     # The tests run the finishing job themselves.
     finish-every: 1h
+    # The tests run the series job themselves.
+    series-every: 1h
   notifications:
     # The tests send waiting notifications themselves.
     deliver-every: 1h

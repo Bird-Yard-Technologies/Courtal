@@ -1,7 +1,10 @@
 package app.courtal.notification;
 
 import app.courtal.game.GameEvents;
+import app.courtal.game.GameService;
 import app.courtal.user.Language;
+import java.sql.Timestamp;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -137,6 +140,28 @@ class GameNotifications {
                 (lang, n) -> accepted
                         ? NotificationTexts.requestAccepted(lang, g.organiserName(), g.title(lang))
                         : NotificationTexts.requestDeclined(lang, g.organiserName(), g.title(lang)));
+    }
+
+    /** D8: the next game of a series is out; last time's players are asked to confirm their spot. */
+    @TransactionalEventListener(fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.NextGameCreated e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            ZonedDateTime start = jdbc.queryForObject(
+                            "SELECT starts_at FROM games WHERE id = :id", Map.of("id", e.gameId()), Timestamp.class)
+                    .toInstant()
+                    .atZone(GameService.CLUJ);
+            for (UUID player : e.toConfirm()) {
+                notifications.notify(
+                        player,
+                        NotificationType.next_occurrence,
+                        e.gameId(),
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.nextGame(lang, g.title(lang), start));
+            }
+        });
     }
 
     private GameInfo game(UUID gameId) {

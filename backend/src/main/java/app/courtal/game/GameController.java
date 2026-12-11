@@ -6,7 +6,10 @@ import app.courtal.api.model.GameInputDto;
 import app.courtal.api.model.InviteMessageDto;
 import app.courtal.api.model.LanguageDto;
 import app.courtal.api.model.PlayedWithDto;
+import app.courtal.api.model.SeriesDto;
+import app.courtal.api.model.SeriesUpdateDto;
 import app.courtal.auth.CurrentUser;
+import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
 import app.courtal.user.UserRepository;
@@ -33,6 +36,7 @@ class GameController implements GamesApi {
     private final ReferenceData reference;
     private final Clock clock;
     private final PlayedWith playedWith;
+    private final GameSeries series;
 
     GameController(
             GameService service,
@@ -41,7 +45,8 @@ class GameController implements GamesApi {
             InviteMessages messages,
             ReferenceData reference,
             Clock clock,
-            PlayedWith playedWith) {
+            PlayedWith playedWith,
+            GameSeries series) {
         this.service = service;
         this.mapper = mapper;
         this.users = users;
@@ -49,6 +54,7 @@ class GameController implements GamesApi {
         this.reference = reference;
         this.clock = clock;
         this.playedWith = playedWith;
+        this.series = series;
     }
 
     @Override
@@ -66,9 +72,24 @@ class GameController implements GamesApi {
     }
 
     @Override
-    public ResponseEntity<GameDto> updateGame(UUID gameId, GameInputDto body) {
+    public ResponseEntity<GameDto> updateGame(UUID gameId, GameInputDto body, String scope) {
         UUID me = CurrentUser.id();
-        return ResponseEntity.ok(mapper.toDto(service.update(me, gameId, body), language(me)));
+        GameService.Scope s = switch (scope == null ? "this" : scope) {
+            case "this" -> GameService.Scope.this_game;
+            case "following" -> GameService.Scope.following;
+            default -> throw ProblemHandler.fieldProblem("scope", "Use this or following.");
+        };
+        return ResponseEntity.ok(mapper.toDto(service.update(me, gameId, body, s), language(me)));
+    }
+
+    @Override
+    public ResponseEntity<SeriesDto> getSeries(UUID seriesId) {
+        return ResponseEntity.ok(series.get(CurrentUser.id(), seriesId));
+    }
+
+    @Override
+    public ResponseEntity<SeriesDto> updateSeries(UUID seriesId, SeriesUpdateDto body) {
+        return ResponseEntity.ok(series.update(CurrentUser.id(), seriesId, body));
     }
 
     @Override

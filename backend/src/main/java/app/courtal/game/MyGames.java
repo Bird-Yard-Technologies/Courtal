@@ -70,7 +70,8 @@ public class MyGames {
                 .addValue("limit", limit + 1);
         String mine = organised
                 ? "'organiser'"
-                : "(SELECT m.status FROM memberships m WHERE m.game_id = g.id AND m.user_id = :me"
+                : "(SELECT CASE WHEN m.status = 'accepted' AND NOT m.confirmed THEN 'to_confirm' ELSE m.status END"
+                        + " FROM memberships m WHERE m.game_id = g.id AND m.user_id = :me"
                         + " AND m.role = 'player' AND m.status IN ('requested', 'accepted'))";
         StringBuilder sql =
                 new StringBuilder("SELECT * FROM (SELECT g.id, g.sport_id, g.status, g.starts_at, g.venue_id,"
