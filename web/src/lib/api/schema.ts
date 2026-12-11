@@ -308,6 +308,13 @@ export interface paths {
          * @description The same fields and rules as creating it. Players already in keep their spots; a change that would leave a
          *     player without a spot (fewer spots of their position) is refused. Changes are recorded so players can be told
          *     about them once notifications exist.
+         *
+         *     For a game of a series, `scope` says what the edit changes (E10):
+         *     - `this` (default): only this game. `repeat` must stay as the series has it.
+         *     - `following`: this game and the ones the series creates after it. The next games copy this game's settings,
+         *       weekday and time. `repeat: once` ends the series; switching between `weekly` and `biweekly` changes it.
+         *
+         *     For a game that is not in a series, `scope` is ignored, and turning `repeat` on starts a series from it.
          */
         put: operations["updateGame"];
         post?: never;
@@ -565,6 +572,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/my-spot/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm I play in this game of a series
+         * @description D8: the next game of a series keeps last time's players in their spots, each with `myStatus: to_confirm`, and
+         *     each confirms for this week. Confirming makes it `accepted`. To say no, leave the game (`DELETE my-spot`),
+         *     which frees the spot. Confirming twice changes nothing.
+         */
+        post: operations["confirmMySpot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/series/{seriesId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A repeating game's series
+         * @description Organiser only; to anyone else it does not exist.
+         */
+        get: operations["getSeries"];
+        /**
+         * Pause, resume or end a series, or set its last day
+         * @description Organiser only. Send both fields, as `GET` gave them, with the change.
+         *     - `status: paused` stops creating games until `status: active` again. On resume, the next game is the first
+         *       one on the series' weekday that is still at least a day away.
+         *     - `status: ended` stops it for good. A game already created stays; cancel it on its own if needed.
+         *     - `endsOn` is the last day a game may be on; `null` repeats with no end.
+         *
+         *     Games already created are not changed.
+         */
+        put: operations["updateSeries"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/members/{membershipId}/{action}": {
         parameters: {
             query?: never;
@@ -678,6 +741,69 @@ export interface paths {
          */
         post: operations["markNotificationsRead"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which notifications reach me by email and push
+         * @description One row per notification type, always all of them. The in-app list always gets every notification; these
+         *     settings only decide the extra channels. Defaults until changed:
+         *     - `join_request`, `request_accepted`, `request_declined`: email and push;
+         *     - `chat_message`: push only;
+         *     - every other type: email and push.
+         *
+         *     Grouping also holds here: a burst grouped into one notification sends one email, when it starts, and updates the
+         *     same push instead of adding more.
+         *
+         *     `pushPublicKey` is the server's VAPID key for `pushManager.subscribe({ applicationServerKey })`, or `null`
+         *     when push is not set up on this server.
+         */
+        get: operations["getNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn email or push on or off for some types
+         * @description Only the types listed change. Answers with all the settings.
+         */
+        patch: operations["updateNotificationSettings"];
+        trace?: never;
+    };
+    "/api/v1/me/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive push in this browser
+         * @description Send the browser's `PushSubscription` after `pushManager.subscribe`, as `subscription.toJSON()` gives it.
+         *     - Sending the same endpoint again updates it; if it belonged to someone else (a shared browser), it moves to me.
+         *     - The endpoint must be an HTTPS address of a known push service (Google, Mozilla, Apple, Microsoft).
+         *     - The server removes a subscription by itself when the push service says it expired.
+         *
+         *     Each push carries a `PushMessage` as JSON, for the service worker to show.
+         */
+        post: operations["addPushSubscription"];
+        /**
+         * Stop push in this browser
+         * @description For turning push off in this browser, or on sign-out. An endpoint that is not mine is ignored.
+         */
+        delete: operations["removePushSubscription"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1663,13 +1789,97 @@ export interface components {
             /** @description Leave out, or send an empty list, to mark everything read. */
             ids?: string[];
         };
+        NotificationSetting: {
+            type: components["schemas"]["NotificationType"];
+            email: boolean;
+            push: boolean;
+        };
+        NotificationSettings: {
+            /** @description Every notification type, in the order of `NotificationType`. */
+            items: components["schemas"]["NotificationSetting"][];
+            /** @description The VAPID public key, base64url. `null` when this server does not send push. */
+            pushPublicKey: string | null;
+        };
+        NotificationSettingsUpdate: {
+            items: components["schemas"]["NotificationSetting"][];
+        };
+        PushSubscriptionInput: {
+            /** @description The push service's HTTPS address for this browser. */
+            endpoint: string;
+            keys: components["schemas"]["PushSubscriptionKeys"];
+        };
+        PushSubscriptionKeys: {
+            /** @description The browser's public key, base64url. */
+            p256dh: string;
+            /** @description The browser's auth secret, base64url. */
+            auth: string;
+        };
+        /**
+         * @description Not an endpoint: the JSON inside every web push, for the service worker. Show `text` with `tag` as the
+         *     notification's tag, so an update of a grouped notification replaces the earlier one. On click, open `url`.
+         */
+        PushMessage: {
+            /** Format: uuid */
+            notificationId: string;
+            type: components["schemas"]["NotificationType"];
+            /** @description The same text as in the in-app list, in the user's language. */
+            text: string;
+            count: number;
+            /** Format: uuid */
+            gameId: string | null;
+            /** Format: uuid */
+            chatId: string | null;
+            /** @description Where to go on click. The game's link when there is a game, otherwise the website. */
+            url: string;
+            /** @description The same for every update of one notification. */
+            tag: string;
+        };
+        /**
+         * @description `active` creates the next games, `paused` waits, `ended` is over for good.
+         * @enum {string}
+         */
+        SeriesStatus: "active" | "paused" | "ended";
+        /** @description A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link. */
+        Series: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            repeat: "weekly" | "biweekly";
+            status: components["schemas"]["SeriesStatus"];
+            /** @description The day of the week its games are on, as in the reference data (`mon` to `sun`). */
+            weekday: string;
+            /** @description Local time in Cluj; it stays the same when the clocks change. */
+            startTime: string;
+            /**
+             * Format: date
+             * @description The last day a game may be on, or `null` for no end.
+             */
+            endsOn: string | null;
+            /**
+             * Format: date
+             * @description The day of the next game not created yet; `null` when the series is ended.
+             */
+            nextDay: string | null;
+            /**
+             * Format: uuid
+             * @description The newest game of the series.
+             */
+            latestGameId: string | null;
+        };
+        SeriesUpdate: {
+            /** @enum {string} */
+            status: "active" | "paused" | "ended";
+            /** Format: date */
+            endsOn: string | null;
+        };
         /** @enum {string} */
         MemberAction: "accept" | "decline" | "remove";
         /**
-         * @description My place in a game.
+         * @description My place in a game. `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this
+         *     week yet (D8). It counts as a filled spot.
          * @enum {string}
          */
-        MyGameStatus: "organiser" | "accepted" | "requested";
+        MyGameStatus: "organiser" | "accepted" | "requested" | "to_confirm";
         PublicPosition: {
             /** @description `null` when positions are off: every spot is public. */
             positionId: string | null;
@@ -1808,7 +2018,9 @@ export interface components {
          */
         CourtStatus: "have" | "find_later";
         /**
-         * @description Stored now; the series of games is created by the repeating games feature (E10).
+         * @description `weekly` or `biweekly` (every two weeks) makes the game the first of a series (E10, D8): the next game is
+         *     created 3 days before its day, on the same weekday and local time, with last time's players to confirm.
+         *     Only games with a set day and time (`court: have`) can repeat.
          * @enum {string}
          */
         Repeat: "once" | "weekly" | "biweekly";
@@ -1886,6 +2098,11 @@ export interface components {
             organiser: boolean;
             /** @description Added by name, without an account. */
             guest: boolean;
+            /**
+             * @description `false` while a player carried over from last time's game of a series has not confirmed this week (D8).
+             *     Always `true` otherwise.
+             */
+            confirmed?: boolean;
         };
         /** @description One row of the roster, "filled of total". */
         RosterPosition: {
@@ -1927,6 +2144,8 @@ export interface components {
             candidateDays: string[];
             timeWindowIds: components["schemas"]["TimeWindowId"][];
             lengthMinutes: number;
+            /** @description The series this game belongs to; left out when it is not in one. */
+            series?: components["schemas"]["Series"];
             repeat: components["schemas"]["Repeat"];
             openToEveryone: boolean;
             publicPositionIds: string[];
@@ -2262,6 +2481,23 @@ export interface components {
                  *       "title": "No payment request",
                  *       "status": 404,
                  *       "detail": "You have no payment request for this game."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No such series, or the user is not its organiser. */
+        SeriesNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/series-not-found",
+                 *       "title": "Series not found",
+                 *       "status": 404,
+                 *       "detail": "This series does not exist or is not yours."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -3051,7 +3287,9 @@ export interface operations {
     };
     updateGame: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "this" | "following";
+            };
             header?: never;
             path: {
                 gameId: components["parameters"]["GameId"];
@@ -3442,6 +3680,107 @@ export interface operations {
             };
         };
     };
+    confirmMySpot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game sheet after confirming. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            /** @description `nothing-to-cancel` (I have no spot in this game), `game-cancelled` or `game-past`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["SeriesNotFound"];
+        };
+    };
+    updateSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "status": "paused",
+                 *       "endsOn": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["SeriesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The series after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["SeriesNotFound"];
+            /** @description `series-ended`: an ended series cannot be changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     actOnMember: {
         parameters: {
             query?: never;
@@ -3590,6 +3929,120 @@ export interface operations {
                 "application/json": components["schemas"]["MarkNotificationsReadRequest"];
             };
         };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "items": [
+                 *         {
+                 *           "type": "chat_message",
+                 *           "email": false,
+                 *           "push": false
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["NotificationSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description My settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    addPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "endpoint": "https://fcm.googleapis.com/fcm/send/dpH5lCsTSSM:APA91bHqjZxM0VImWWqDRN7U0a3AycjUf4O-byuxb_wJsKRaKvV_iKw56s16ekq6FUqoCF7k2nqWj1vvbqJWiMvH9N7krCPj4IQi3sQZqF0eEe8lU3b5HAjhcmkR2Rr2uS6P2AOENzGq",
+                 *       "keys": {
+                 *         "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+                 *         "auth": "tBHItJI5svbpez7KI4CCXg"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["PushSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description This browser now receives my push notifications. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    removePushSubscription: {
+        parameters: {
+            query: {
+                /** @description The subscription's endpoint, URL-encoded. */
+                endpoint: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done. */
             204: {

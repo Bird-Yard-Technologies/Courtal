@@ -74,8 +74,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
 
   const sportOptions = [{ id: "all", label: t.all, emoji: "" }, ...reference.sports];
 
-  // For what opens a screen still being built: the Chats inbox (E5), Find a match (E6-S3) and the game
-  // sheet (E4-S7).
+  // For what opens a screen still being built: the Chats inbox (E5) and the game sheet (E4-S7).
   const notYet = () => showToast(messages.comingSoon.body);
 
   async function chooseSport(sportId: string) {
@@ -111,8 +110,7 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
       </div>
       <h1 className={`text-hero ${styles.title}`}>{t.title}</h1>
       <div className={styles.actions}>
-        {/* Find a match opens its sheet once E6-S3 builds it. */}
-        <Button fullWidth onClick={notYet}>
+        <Button fullWidth onClick={() => openSheet("find")}>
           {t.find}
         </Button>
         <Button variant="dark" fullWidth onClick={() => openSheet("organise")}>

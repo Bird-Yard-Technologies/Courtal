@@ -1,6 +1,8 @@
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { AppShell } from "@/components/shell";
+import { FindSheet } from "@/features/find/FindSheet";
+import { findReference } from "@/features/find/reference";
 import { getLanguage } from "@/i18n/server";
 import { VenueSheet } from "@/features/courts/VenueSheet";
 import { homeReference as venueReference } from "@/lib/reference/seed";
@@ -19,6 +21,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {/* The game sheet (COURTAL-72) */}
       {/* The chat sheet (COURTAL-76) */}
       {/* The Find a match sheet (COURTAL-83) */}
+      <FindSheet reference={findReference(language)} />
       {/* The venue sheet (COURTAL-87) */}
       <VenueSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
