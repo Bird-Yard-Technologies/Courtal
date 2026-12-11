@@ -23,6 +23,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <SessionKeeper />
       {children}
       <OrganiseSheet reference={organiseReference(language)} />
+      {/* Edit game, from the organiser sheet (COURTAL-73): the same form, filled in from the game */}
+      <OrganiseSheet reference={organiseReference(language)} edit />
       <ShareSheet reference={shareReference(language)} />
       {/* Each sheet still to come goes under its own line, so stories built side by side merge cleanly. */}
       {/* The game sheet (COURTAL-72) */}

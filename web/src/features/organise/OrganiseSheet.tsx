@@ -13,7 +13,7 @@ import {
   TextInput,
   TimeTile,
 } from "@/components/controls";
-import { parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
@@ -22,8 +22,10 @@ import { daysFrom, weekdayOf } from "@/lib/dates";
 import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
+import { myGamesChanged } from "@/features/game/my-games";
 import { rememberGame } from "@/features/share/game-cache";
 
+import { EDIT_SHEET, editable, stateFromGame, type Game } from "./edit";
 import {
   canCreate,
   filledCount,
@@ -52,15 +54,22 @@ export const ORGANISE_SHEET = "organise";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+type Problem = { type?: string };
+
 /**
  * The Organise a game sheet (screenshot 09-organise). The form stays filled in while the sheet is closed
  * and opened again; Create game sends it to the API, then the Share sheet takes its place.
+ *
+ * With `edit` it is the Edit game sheet, `?sheet=edit:{gameId}`, opened from the organiser sheet: the same
+ * form filled in from the game each time it opens, with Save changes instead of Create game. It keeps its
+ * own form, so editing a game leaves a game you were about to create as you left it.
  */
-export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
+export function OrganiseSheet({ reference, edit = false }: { reference: OrganiseReference; edit?: boolean }) {
   const language = useLanguage();
   const messages = useMessages();
   const t = messages.organise;
   const id = useId();
+  const sheetName = edit ? EDIT_SHEET : ORGANISE_SHEET;
 
   const reduce = useMemo(() => makeReducer(reference), [reference]);
   const [state, dispatch] = useReducer(reduce, reference, (ref) => initialState(ref));
@@ -70,9 +79,34 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
     dispatch(action);
   };
 
-  const entry = useSheetStack().findLast((e) => parseEntry(e).name === ORGANISE_SHEET);
+  const entry = useSheetStack().findLast((e) => parseEntry(e).name === sheetName);
   const open = entry !== undefined;
-  const presetParam = entry === undefined ? undefined : parseEntry(entry).param;
+  const param = entry === undefined ? undefined : parseEntry(entry).param;
+  const presetParam = edit ? undefined : param;
+  const editId = edit ? param : undefined;
+  const today = useToday();
+
+  // Edit game: the game is loaded each time the sheet opens, and the form starts from it.
+  const [fetched, setFetched] = useState<{ id: string; game: Game | null }>();
+  useEffect(() => {
+    if (!edit || !open || !editId || !today) return;
+    let current = true;
+    browserApi()
+      .GET("/api/v1/games/{gameId}", { params: { path: { gameId: editId } } })
+      .then(({ data }) => {
+        if (!current) return;
+        if (data && editable(data)) {
+          dispatch({ type: "reset", state: stateFromGame(reference, data, today) });
+        }
+        setFetched({ id: editId, game: data ?? null });
+      })
+      .catch(() => current && setFetched({ id: editId, game: null }));
+    return () => {
+      current = false;
+    };
+  }, [edit, open, editId, today, reference]);
+  // undefined while loading, null when it could not be loaded.
+  const edited = edit && fetched && fetched.id === editId ? fetched.game : undefined;
   const [teammates, setTeammates] = useState<Teammate[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -84,10 +118,10 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
   const mainSport = me?.mainSport;
   const homeCity = me?.cityId;
   useEffect(() => {
-    if (!open || !mainSport || touched.current) return;
+    if (edit || !open || !mainSport || touched.current) return;
     const sport = mainSport === "all" ? undefined : mainSport;
     dispatch({ type: "reset", state: initialState(reference, sport, homeCity) });
-  }, [open, mainSport, homeCity, reference]);
+  }, [edit, open, mainSport, homeCity, reference]);
 
   // Choices made where the sheet was opened from, such as Organise a game here on the venue sheet
   // (see preset.ts). They apply once each time the sheet opens with them.
@@ -116,7 +150,6 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
       .catch(() => {});
   }, [open]);
 
-  const today = useToday();
   const week = today ? daysFrom(today, 7, language) : [];
 
   const sport = reference.sports.find((s) => s.id === state.sportId) ?? reference.sports[0];
@@ -159,6 +192,35 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
     }
   }
 
+  async function save() {
+    if (!ready || busy || !editId) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error, response } = await api.PUT("/api/v1/games/{gameId}", {
+        params: { path: { gameId: editId } },
+        body: toGameInput(reference, state),
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        // The Share sheet shows the game from here, so it must be the game as it is now.
+        rememberGame(data);
+        myGamesChanged();
+        showToast(t.saved);
+        // Back to the organiser sheet, which loads the game again.
+        closeSheet();
+      } else if ((error as Problem | undefined)?.type?.endsWith("/spot-taken")) {
+        showToast(t.spotTaken);
+      } else {
+        showToast(response.status === 401 ? t.signIn : t.saveFailed);
+      }
+    } catch {
+      showToast(t.saveFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function invite(person: Teammate) {
     if (firstFreeRow(reference, state) < 0) {
       showToast(t.noSpots);
@@ -168,15 +230,33 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
     showToast(format(t.invited, { name: person.firstName }));
   }
 
+  // Edit game before the form can show: still loading, not loaded, or a game the website cannot edit yet.
+  if (edit && !(edited && editable(edited))) {
+    return (
+      <Sheet name={sheetName} title={t.editTitle} closeLabel={messages.sheet.close} height={95}>
+        {edited === undefined ? null : (
+          <p className={styles.unavailable}>{edited ? messages.gameSheet.editNotYet : t.loadFailed}</p>
+        )}
+      </Sheet>
+    );
+  }
+  // How a game of a series repeats is changed with the series (COURTAL-92), not here.
+  const inSeries = !!edited?.series;
+
   return (
     <Sheet
-      name={ORGANISE_SHEET}
-      title={t.title}
+      name={sheetName}
+      title={edit ? t.editTitle : t.title}
       closeLabel={messages.sheet.close}
       height={95}
       footer={
-        <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={create}>
-          {t.create}
+        <Button
+          fullWidth
+          disabled={!ready || busy}
+          aria-busy={busy || undefined}
+          onClick={edit ? save : create}
+        >
+          {edit ? t.save : t.create}
         </Button>
       }
     >
@@ -370,24 +450,28 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
             onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
           />
 
-          <h3 id={`${id}-repeat`} className={styles.label}>
-            {t.repeat}
-          </h3>
-          <SegmentedControl
-            labelledBy={`${id}-repeat`}
-            options={REPEATS.map((r) => ({ value: r, label: t[r] }))}
-            value={state.repeat}
-            onChange={(repeat) => act({ type: "repeat", repeat })}
-          />
-          {state.repeat !== "once" && (
-            <p className={styles.repeatLine}>
-              {state.day && state.time
-                ? format(state.repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly, {
-                    weekday: weekdayOf(state.day, language),
-                    time: state.time,
-                  })
-                : t.pickDay}
-            </p>
+          {inSeries ? null : (
+            <>
+              <h3 id={`${id}-repeat`} className={styles.label}>
+                {t.repeat}
+              </h3>
+              <SegmentedControl
+                labelledBy={`${id}-repeat`}
+                options={REPEATS.map((r) => ({ value: r, label: t[r] }))}
+                value={state.repeat}
+                onChange={(repeat) => act({ type: "repeat", repeat })}
+              />
+              {state.repeat !== "once" && (
+                <p className={styles.repeatLine}>
+                  {state.day && state.time
+                    ? format(state.repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly, {
+                        weekday: weekdayOf(state.day, language),
+                        time: state.time,
+                      })
+                    : t.pickDay}
+                </p>
+              )}
+            </>
           )}
         </>
       ) : (
