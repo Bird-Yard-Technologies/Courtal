@@ -96,6 +96,8 @@ export type InboxRow = {
   when: string;
   last: string;
   unread: boolean;
+  /** The chat has closed: its row is greyed. It can still be opened and read. */
+  closed: boolean;
 };
 
 export function inboxRows(
@@ -118,6 +120,7 @@ export function inboxRows(
     when: dayLabel(chat.startsAt, today, t, language),
     last: lastLine(chat, myId, organiser[chat.id], t),
     unread: chat.unread,
+    closed: chat.readOnly,
   }));
 }
 

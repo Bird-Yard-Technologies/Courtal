@@ -31,7 +31,7 @@ type Message = {
   id: string;
   chatId: string;
   kind: "text" | "system";
-  systemKey: "chat_opened" | null;
+  systemKey: "chat_opened" | "payment_requested" | null;
   sender: { userId: string | null; firstName: string; initial: string } | null;
   text: string | null;
   sentAt: string;
@@ -408,6 +408,60 @@ test.describe("Chats inbox", () => {
     // Find one later: the game has no day yet.
     await expect(rows(page).nth(1)).not.toContainText(/Dec|Today|Tomorrow/);
     await expectLayoutOk(page, { within: 'dialog[data-sheet="chats"]' });
+  });
+
+  test("keeps a chat that has closed, greyed, and it can still be read", async ({ page, baseURL }) => {
+    const chats = SCREENSHOT();
+    chats[2].readOnly = true;
+    const server = await setUp(page, baseURL, chats);
+    await openHome(page, server);
+    await openInbox(page);
+
+    const padel = rows(page).nth(2).getByRole("button");
+    await expect(padel).toHaveAttribute("data-closed", "true");
+    await expect(padel.getByText("Closed")).toBeAttached();
+    await expect(rows(page).nth(0).getByRole("button")).not.toHaveAttribute("data-closed");
+    // Grey, and still readable.
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="chats"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="chats"]').analyze();
+    expect(results.violations).toEqual([]);
+
+    await padel.click();
+    await expect(chatSheet(page).getByText("This chat has closed. You can still read it.")).toBeVisible();
+    await expect(chatSheet(page).getByText("Am o rachetă în plus dacă are cineva nevoie.")).toBeVisible();
+  });
+
+  test("greys a chat when it closes while the inbox is open", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openHome(page, server);
+    await openInbox(page);
+    const football = rows(page).nth(0).getByRole("button");
+    await expect(football).not.toHaveAttribute("data-closed");
+    const body = JSON.stringify({ type: "closed", chatId: FOOTBALL, message: null });
+    server.sockets[0].ws.send(
+      `MESSAGE\ndestination:/topic/chats/${FOOTBALL}\ncontent-type:application/json\n\n${body}\0`,
+    );
+    await expect(football).toHaveAttribute("data-closed", "true");
+  });
+
+  test("counts a system message as unread, like any other", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openHome(page, server);
+    await expect(chatButton(page, "Chats, 2 unread")).toBeVisible();
+    arrives(server, {
+      id: "22222222-0000-4000-8000-000000000001",
+      chatId: PADEL,
+      kind: "system",
+      systemKey: "payment_requested",
+      sender: null,
+      text: null,
+      sentAt: at(30),
+    });
+    await expect(chatButton(page, "Chats, 3 unread")).toBeVisible();
+    await openInbox(page);
+    await expect(rows(page).nth(0)).toContainText("Padel doubles");
+    await expect(rows(page).nth(0)).toContainText("Payment requests sent.");
+    await expect(rows(page).nth(0).getByText("Unread")).toBeAttached();
   });
 
   test("says so when there are no chats", async ({ page, baseURL }) => {

@@ -51,6 +51,23 @@
   cursor: pointer;
 }
 
+/*
+ * A chat that has closed: flatter and greyer, and still readable (the text keeps 4.5:1 on white). Screen
+ * readers hear "Closed".
+ */
+.row[data-closed] {
+  box-shadow: 0 0 0 1px var(--color-divider);
+}
+
+.row[data-closed] .title {
+  color: var(--color-ink-2);
+}
+
+.row[data-closed] .image {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
 .row:focus-visible {
   outline: 2px solid var(--color-abyss);
   outline-offset: 2px;

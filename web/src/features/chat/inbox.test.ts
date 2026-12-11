@@ -79,6 +79,21 @@ describe("a message arriving in the inbox", () => {
     expect(received(first, again, ME, false).unreadCount).toBe(1);
   });
 
+  it("counts a system message like any other: it also reminds the players", () => {
+    const reminder: ChatMessage = {
+      ...opened("b"),
+      id: "s1",
+      systemKey: "payment_reminder",
+      sentAt: "2026-12-10T15:05:00Z",
+    };
+    const next = received(inbox(chat("a"), chat("b")), reminder, ME, false);
+    expect(next.chats[0]).toMatchObject({ id: "b", lastMessage: reminder, unread: true });
+    expect(next.unreadCount).toBe(1);
+    expect(lastLine(next.chats[0], ME, undefined, en.chat)).toBe(
+      "Payment reminder sent to who has not paid.",
+    );
+  });
+
   it("leaves the chat read when the message is yours", () => {
     const mine = text("b", "m1", "2026-12-10T15:05:00Z", ME, "Iarina", "Vin.");
     const next = received(inbox(chat("a"), chat("b")), mine, ME, false);
@@ -211,6 +226,7 @@ describe("a row of the inbox", () => {
         when: "Tomorrow",
         last: "Mara: Am mingi noi.",
         unread: true,
+        closed: false,
       },
       {
         id: "b",
@@ -220,8 +236,15 @@ describe("a row of the inbox", () => {
         when: "Sat 12 Dec",
         last: "Group chat for your game. It closes when the game ends.",
         unread: false,
+        closed: false,
       },
     ]);
+  });
+
+  it("marks the row of a chat that has closed", () => {
+    const context = { myId: ME, organiser: {}, today: "2026-12-10", t: en.chat, language: "en" as const };
+    const rows = inboxRows([chat("a"), chat("b", { readOnly: true })], context);
+    expect(rows.map((row) => row.closed)).toEqual([false, true]);
   });
 });
 
