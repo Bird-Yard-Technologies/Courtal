@@ -106,6 +106,15 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
 - **Not working yet:** the Chats button (E5), Find a match (E6-S3) and the game cards (the game sheet, E4-S7) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
 
+## Courts tab
+
+- **Where:** `src/features/courts/`, shown by `src/app/[lang]/(app)/courts/page.tsx`; the venue sheet sits in the tabs' layout.
+- **Venues:** `GET /api/v1/venues` for your city, once. The search (name and short name, ignoring case and accents, as the API's `q`) and the sport chips filter that list in the browser, so the count stays "{n} venues in Cluj-Napoca". The chips start on your main sport.
+- **Cards:** the court image of the chosen sport (or the venue's first), the booking badge from `bookingMethod`, and the sports, then the address when the API has one. No match shows "No venue found" (or "No {sport} venues yet") with Organise a game, which opens Organise on that sport with "Find one later".
+- **Venue sheet:** `?sheet=venue:{venueId}`, or `venue:{venueId}:{sport}` from a sport chip. Name, sports, the booking line from `bookingNote`, and the address only when known. Open booking page opens `bookingUrl` in a new tab for online venues; Call venue dials `phone` for phone venues; venues that take both open the page, or are called when only the phone is known. A link or number the API does not have yet hides its button. After a reload the sheet loads the venue with `GET /api/v1/venues/{venueId}`.
+- **Organise a game here:** replaces the venue sheet with Organise, preselected through the sheet's parameter, `?sheet=organise:have:{sport}:{venueId}` (`src/features/organise/preset.ts`).
+- **Not shown yet:** venue photos (`photos`, still empty until COURTAL-85 collects them); every card uses the sport's court image.
+
 ## Games tab
 
 - **Where:** `src/features/games/`, shown by `src/app/[lang]/(app)/games/page.tsx`.

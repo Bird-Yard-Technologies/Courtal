@@ -119,6 +119,24 @@ public class RosterService {
                         : new GameEvents.PlayerLeft(game.getId(), m.getId(), userId));
     }
 
+    /** D8: a player carried over to the next game of a series confirms for this week. Twice changes nothing. */
+    @Transactional
+    public Game confirm(UUID userId, UUID gameId) {
+        Game game = games.lockById(gameId).orElseThrow(RosterService::gameNotFound);
+        if (!canSee(game, userId)) {
+            throw gameNotFound();
+        }
+        Membership m = active(game, userId)
+                .filter(x -> x.getStatus() == MembershipStatus.accepted)
+                .orElseThrow(() -> conflict("nothing-to-cancel", "Not in this game", "You have no spot here."));
+        checkOn(game);
+        if (!m.isConfirmed()) {
+            m.setConfirmed(true);
+            games.saveAndFlush(game);
+        }
+        return game;
+    }
+
     /** Organiser only: accept or decline a request, or remove a player. Accepting fails if the spot is gone. */
     @Transactional
     public Game act(UUID organiserId, UUID gameId, UUID membershipId, MemberActionDto action) {

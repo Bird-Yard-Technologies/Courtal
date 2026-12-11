@@ -70,6 +70,12 @@ class OpenGamesController implements OpenGamesApi {
     }
 
     @Override
+    public ResponseEntity<GameDetailDto> confirmMySpot(UUID gameId) {
+        UUID me = CurrentUser.id();
+        return ResponseEntity.ok(sheet.of(roster.confirm(me, gameId), me, language(me)));
+    }
+
+    @Override
     public ResponseEntity<GameDetailDto> actOnMember(UUID gameId, UUID membershipId, MemberActionDto action) {
         UUID me = CurrentUser.id();
         return ResponseEntity.ok(sheet.of(roster.act(me, gameId, membershipId, action), me, language(me)));
