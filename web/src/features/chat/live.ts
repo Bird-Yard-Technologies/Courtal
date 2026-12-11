@@ -8,11 +8,14 @@ export type ChatEvent = components["schemas"]["ChatEvent"];
 export type LiveStatus = "connecting" | "live" | "offline";
 
 export type LiveHandlers = {
-  /** A frame pushed on the chat's topic: a new message, or the chat closing. */
+  /** A frame pushed on a chat's topic: a new message, or the chat closing. */
   onEvent: (event: ChatEvent) => void;
   /** Connected and subscribed, the first time or after a drop: time to load what was missed. */
   onLive: () => void;
-  /** The server says this chat is not ours (any more): the connection stops for good. */
+  /**
+   * The server says a chat is not ours (any more): the connection stops for good. With several chats the
+   * server does not say which one, and it closes the connection, so the others stop too.
+   */
   onGone?: () => void;
   onStatus?: (status: LiveStatus) => void;
 };
@@ -47,17 +50,27 @@ export function defaultLiveUrl(): string {
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws`;
 }
 
+/** The live connection of one chat: the chat sheet's. See `connectChatsLive`. */
+export function connectChatLive(chatId: string, handlers: LiveHandlers, options: LiveOptions = {}) {
+  return connectChatsLive([chatId], handlers, options);
+}
+
 /**
- * The live connection of one chat (api/CHAT.md): STOMP over a WebSocket, subscribed to the chat's topic.
+ * The live connection of one or more chats (api/CHAT.md): STOMP over a WebSocket, subscribed to each
+ * chat's topic. The Chats inbox uses one connection for all of the user's chats.
  * It reconnects by itself after a drop (a phone going to sleep, a tunnel), with growing waits, and at once
  * when the browser comes back online or the page becomes visible again. After every connect it calls
- * `onLive`, so the chat can load what it missed: the connection does not replay it.
+ * `onLive`, so the chats can load what they missed: the connection does not replay it.
  *
  * Returns a function that closes the connection for good.
  */
-export function connectChatLive(chatId: string, handlers: LiveHandlers, options: LiveOptions = {}) {
+export function connectChatsLive(
+  chatIds: readonly string[],
+  handlers: LiveHandlers,
+  options: LiveOptions = {},
+) {
   const Socket = options.WebSocket ?? WebSocket;
-  const destination = `/topic/chats/${chatId}`;
+  const ours = new Set(chatIds);
 
   let socket: WebSocket | null = null;
   let stopped = false;
@@ -202,7 +215,10 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
             }, beats.expect / 2);
           }
           clearTimeout(connectTimer);
-          send(ws, encodeFrame({ command: "SUBSCRIBE", headers: { id: "sub-0", destination }, body: "" }));
+          chatIds.forEach((chatId, index) => {
+            const headers = { id: `sub-${index}`, destination: `/topic/chats/${chatId}` };
+            send(ws, encodeFrame({ command: "SUBSCRIBE", headers, body: "" }));
+          });
           live = true;
           attempt = 0;
           refreshed = false;
@@ -213,7 +229,7 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
         } else if (frame.command === "MESSAGE") {
           try {
             const parsed = JSON.parse(frame.body) as ChatEvent;
-            if (parsed.chatId === chatId) handlers.onEvent(parsed);
+            if (ours.has(parsed.chatId)) handlers.onEvent(parsed);
           } catch {
             // Not a chat event: ignore it.
           }
