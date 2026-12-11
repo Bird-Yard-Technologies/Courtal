@@ -43,7 +43,6 @@ test.describe("app shell", () => {
   // between them lets the two merge cleanly.
   const sampleSheetTabs: string[] = [];
   // Courts and Profile still show the sample sheet.
-  sampleSheetTabs.push("Profile");
   for (const tab of TABS.filter((t) => sampleSheetTabs.includes(t.name))) {
     test(`${tab.name}: opens a sheet on top, keeps both through a reload, and closes it`, async ({
       page,
