@@ -310,7 +310,9 @@ function Footer({
     );
   }
 
-  if (game.myStatus === "accepted") {
+  // A spot still to confirm in a repeating game (decision D8) is yours, and leaving is how you say no. It
+  // gets its own Confirm with COURTAL-92; until then the website cannot make such a game.
+  if (game.myStatus === "accepted" || game.myStatus === "to_confirm") {
     return (
       <>
         <div className={styles.in} aria-live="polite">
