@@ -32,10 +32,21 @@ public class Notifications {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final NotificationSettings settings;
+    private final PushSubscriptions subscriptions;
+    private final PushSender push;
 
-    Notifications(NamedParameterJdbcTemplate jdbc, Clock clock) {
+    Notifications(
+            NamedParameterJdbcTemplate jdbc,
+            Clock clock,
+            NotificationSettings settings,
+            PushSubscriptions subscriptions,
+            PushSender push) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.settings = settings;
+        this.subscriptions = subscriptions;
+        this.push = push;
     }
 
     /**
@@ -74,6 +85,29 @@ public class Notifications {
                     "UPDATE notifications SET text = :text WHERE id = :id",
                     Map.of("text", text.render(language, row.count()), "id", row.id()));
         }
+        // Email and push (COURTAL-79). A burst sends one email, when it starts; push follows every update, and the
+        // browser replaces the earlier one.
+        NotificationSettings.Channels channels = settings.of(recipient, type);
+        if (channels.email() && row.count() == 1) {
+            deliver(row.id(), "email", now);
+        }
+        if (channels.push() && push.enabled() && subscriptions.any(recipient)) {
+            deliver(row.id(), "push", now);
+        }
+    }
+
+    private void deliver(UUID notificationId, String channel, Timestamp now) {
+        jdbc.update(
+                """
+                INSERT INTO notification_deliveries (id, notification_id, channel, due_at, created_at)
+                VALUES (:id, :notification, :channel, :now, :now)
+                ON CONFLICT (notification_id, channel) DO NOTHING
+                """,
+                new MapSqlParameterSource()
+                        .addValue("id", UUID.randomUUID())
+                        .addValue("notification", notificationId)
+                        .addValue("channel", channel)
+                        .addValue("now", now));
     }
 
     @Transactional(readOnly = true)

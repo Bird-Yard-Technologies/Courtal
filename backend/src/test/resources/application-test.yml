@@ -21,6 +21,13 @@ courtal:
   games:
     # The tests run the finishing job themselves.
     finish-every: 1h
+  notifications:
+    # The tests send waiting notifications themselves.
+    deliver-every: 1h
+  push:
+    # NotificationDeliveryTest runs a push service of its own on localhost.
+    allowed-hosts: fcm.googleapis.com,localhost
+    allow-http: true
   mail:
     from: Courtal <test@courtal.local>
   storage:

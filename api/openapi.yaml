@@ -37,7 +37,9 @@ tags:
   - name: open-games
     description: Open games, the game sheet, join requests, the organiser's actions, my games and player profiles.
   - name: notifications
-    description: The in-app list of things that happened to me, and marking them read.
+    description: |
+      The in-app list of things that happened to me, and marking them read. Which types also reach me by email and
+      by browser push, and the browsers that receive push.
   - name: chats
     description: |
       The group chat of each game: the Chats inbox, history, sending and read state. New messages arrive over a
@@ -1057,6 +1059,114 @@ paths:
               $ref: "#/components/schemas/MarkNotificationsReadRequest"
             example:
               ids: [4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8]
+      responses:
+        "204":
+          description: Done.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/notification-settings:
+    get:
+      tags: [notifications]
+      operationId: getNotificationSettings
+      summary: Which notifications reach me by email and push
+      description: |
+        One row per notification type, always all of them. The in-app list always gets every notification; these
+        settings only decide the extra channels. Defaults until changed:
+        - `join_request`, `request_accepted`, `request_declined`: email and push;
+        - `chat_message`: push only;
+        - every other type: email and push.
+
+        Grouping also holds here: a burst grouped into one notification sends one email, when it starts, and updates the
+        same push instead of adding more.
+
+        `pushPublicKey` is the server's VAPID key for `pushManager.subscribe({ applicationServerKey })`, or `null`
+        when push is not set up on this server.
+      responses:
+        "200":
+          description: My settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+              examples:
+                defaults:
+                  $ref: "#/components/examples/NotificationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      tags: [notifications]
+      operationId: updateNotificationSettings
+      summary: Turn email or push on or off for some types
+      description: Only the types listed change. Answers with all the settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+            example:
+              items:
+                - type: chat_message
+                  email: false
+                  push: false
+      responses:
+        "200":
+          description: My settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/push-subscriptions:
+    post:
+      tags: [notifications]
+      operationId: addPushSubscription
+      summary: Receive push in this browser
+      description: |
+        Send the browser's `PushSubscription` after `pushManager.subscribe`, as `subscription.toJSON()` gives it.
+        - Sending the same endpoint again updates it; if it belonged to someone else (a shared browser), it moves to me.
+        - The endpoint must be an HTTPS address of a known push service (Google, Mozilla, Apple, Microsoft).
+        - The server removes a subscription by itself when the push service says it expired.
+
+        Each push carries a `PushMessage` as JSON, for the service worker to show.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionInput"
+            example:
+              endpoint: https://fcm.googleapis.com/fcm/send/dpH5lCsTSSM:APA91bHqjZxM0VImWWqDRN7U0a3AycjUf4O-byuxb_wJsKRaKvV_iKw56s16ekq6FUqoCF7k2nqWj1vvbqJWiMvH9N7krCPj4IQi3sQZqF0eEe8lU3b5HAjhcmkR2Rr2uS6P2AOENzGq
+              keys:
+                p256dh: BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM
+                auth: tBHItJI5svbpez7KI4CCXg
+      responses:
+        "204":
+          description: This browser now receives my push notifications.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags: [notifications]
+      operationId: removePushSubscription
+      summary: Stop push in this browser
+      description: For turning push off in this browser, or on sign-out. An endpoint that is not mine is ignored.
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: The subscription's endpoint, URL-encoded.
+          schema:
+            type: string
+            maxLength: 1000
       responses:
         "204":
           description: Done.
@@ -2751,6 +2861,96 @@ components:
             type: string
             format: uuid
 
+    NotificationSetting:
+      type: object
+      required: [type, email, push]
+      properties:
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        email:
+          type: boolean
+        push:
+          type: boolean
+
+    NotificationSettings:
+      type: object
+      required: [items, pushPublicKey]
+      properties:
+        items:
+          type: array
+          description: Every notification type, in the order of `NotificationType`.
+          items:
+            $ref: "#/components/schemas/NotificationSetting"
+        pushPublicKey:
+          type: [string, "null"]
+          description: The VAPID public key, base64url. `null` when this server does not send push.
+
+    NotificationSettingsUpdate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/NotificationSetting"
+
+    PushSubscriptionInput:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          description: The push service's HTTPS address for this browser.
+        keys:
+          $ref: "#/components/schemas/PushSubscriptionKeys"
+
+    PushSubscriptionKeys:
+      type: object
+      required: [p256dh, auth]
+      properties:
+        p256dh:
+          type: string
+          maxLength: 200
+          description: The browser's public key, base64url.
+        auth:
+          type: string
+          maxLength: 100
+          description: The browser's auth secret, base64url.
+
+    PushMessage:
+      type: object
+      description: |
+        Not an endpoint: the JSON inside every web push, for the service worker. Show `text` with `tag` as the
+        notification's tag, so an update of a grouped notification replaces the earlier one. On click, open `url`.
+      required: [notificationId, type, text, count, gameId, chatId, url, tag]
+      properties:
+        notificationId:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        text:
+          type: string
+          description: The same text as in the in-app list, in the user's language.
+        count:
+          type: integer
+          minimum: 1
+        gameId:
+          type: [string, "null"]
+          format: uuid
+        chatId:
+          type: [string, "null"]
+          format: uuid
+        url:
+          type: string
+          description: Where to go on click. The game's link when there is a game, otherwise the website.
+        tag:
+          type: string
+          description: The same for every update of one notification.
+
     MemberAction:
       type: string
       enum: [accept, decline, remove]
@@ -3974,6 +4174,21 @@ components:
             readOnly: false
         nextCursor: null
         unreadCount: 1
+    NotificationSettings:
+      summary: The defaults, on a server that sends push
+      value:
+        pushPublicKey: BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U
+        items:
+          - { type: join_request, email: true, push: true }
+          - { type: request_accepted, email: true, push: true }
+          - { type: request_declined, email: true, push: true }
+          - { type: game_changed, email: true, push: true }
+          - { type: game_cancelled, email: true, push: true }
+          - { type: chat_message, email: false, push: true }
+          - { type: match_found, email: true, push: true }
+          - { type: payment_request, email: true, push: true }
+          - { type: payment_reminder, email: true, push: true }
+          - { type: next_occurrence, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:
