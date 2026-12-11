@@ -16,6 +16,7 @@ export const COLOR_TOKENS = [
 export const FILL_TOKENS = [
   "--color-divider",
   "--color-track",
+  "--color-chat-system",
   "--color-switch-off",
   "--color-unchecked",
   "--color-backdrop",
@@ -23,6 +24,8 @@ export const FILL_TOKENS = [
   "--color-grabber",
   "--color-tag",
   "--color-dot-empty",
+  "--color-level-bar",
+  "--color-progress-track",
 ] as const;
 
 export const ONE_OFF_COLOR_TOKENS = [
@@ -40,6 +43,8 @@ export const ONE_OFF_COLOR_TOKENS = [
 export const RADIUS_TOKENS = [
   "--radius-button",
   "--radius-chip",
+  "--radius-bubble",
+  "--radius-bubble-tail",
   "--radius-seg-track",
   "--radius-seg",
   "--radius-row-button",
@@ -53,6 +58,8 @@ export const RADIUS_TOKENS = [
   "--radius-tab-bar",
   "--radius-thumb",
   "--radius-tile",
+  "--radius-bar",
+  "--radius-history-image",
 ] as const;
 
 export const SHADOW_TOKENS = [
@@ -64,8 +71,12 @@ export const SHADOW_TOKENS = [
   "--shadow-primary",
   "--shadow-game-card",
   "--shadow-venue-card",
+  "--shadow-bubble",
+  "--shadow-chat-input",
   "--shadow-join",
   "--shadow-avatar-large",
+  "--shadow-medal",
+  "--shadow-medal-locked",
 ] as const;
 
 export const GLASS_TOKENS = [

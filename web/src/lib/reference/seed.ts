@@ -24,6 +24,10 @@ export type Seed = {
   VENUES: Array<{ id: string; name: string; short: string; sports: string[] }>;
   TIME_WINDOWS: Array<{ id: TimeWindowId; en: string; rl: string; ro: string; h: string; h_ro: string }>;
   WEEKDAYS: Array<{ id: string; en: string; short: string; short_ro: string; ro: string }>;
+  /** The rows of the Find a match hour grid: each is that hour to the next. */
+  HOURS: number[];
+  /** The hours each time window covers. */
+  WINDOW_HOURS: Record<TimeWindowId, number[]>;
   SHARE_APPS: Array<{ label: string; icon: string }>;
   SPORT_EMOJI: Record<string, string>;
 };

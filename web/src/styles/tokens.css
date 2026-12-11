@@ -20,6 +20,7 @@
   /* Lines and fills: Abyss at low opacity */
   --color-divider: rgba(15, 46, 42, 0.07);
   --color-track: rgba(15, 46, 42, 0.06);
+  --color-chat-system: rgba(15, 46, 42, 0.05); /* behind a system message in a chat */
   --color-switch-off: rgba(15, 46, 42, 0.16);
   --color-unchecked: rgba(15, 46, 42, 0.3); /* ring of an unticked checkbox or radio */
   --color-backdrop: rgba(0, 0, 0, 0.28);
@@ -32,6 +33,8 @@
   --color-grabber: rgba(15, 46, 42, 0.2); /* the bar at the top of a sheet */
   --color-tag: rgba(15, 46, 42, 0.07); /* neutral tag on cards: Pending */
   --color-dot-empty: rgba(15, 46, 42, 0.25); /* ring of a free spot on game cards */
+  --color-level-bar: rgba(15, 46, 42, 0.1); /* a level bar on Profile that is not filled */
+  --color-progress-track: rgba(15, 46, 42, 0.08); /* behind a badge's progress on Profile */
 
   /* One-off colours: each is used by one component in the prototype, and only there */
   --color-date-tile: #f2f5f1; /* date tile fill on game cards */
@@ -50,6 +53,8 @@
   /* ---------- Radii ---------- */
   --radius-button: 14px;
   --radius-chip: 12px;
+  --radius-bubble: 18px; /* a chat message */
+  --radius-bubble-tail: 6px; /* its corner on the sender's side */
   --radius-seg-track: 12px;
   --radius-seg: 9px;
   --radius-row-button: 10px; /* Accept, Remove, Paid */
@@ -63,6 +68,8 @@
   --radius-tab-bar: 32px;
   --radius-thumb: 16px; /* court image on game cards */
   --radius-tile: 12px; /* date tile and tags on game cards, the badge on venue cards */
+  --radius-bar: 3px; /* level bars and badge progress on Profile */
+  --radius-history-image: 15px; /* the court image on a History row */
 
   /* ---------- Elevation ---------- */
   --shadow-card: 0 0 0 1px rgba(15, 46, 42, 0.08), 0 8px 20px rgba(15, 46, 42, 0.1);
@@ -77,8 +84,15 @@
     0 0 0 1px rgba(15, 46, 42, 0.08), 0 2px 4px rgba(15, 46, 42, 0.06), 0 14px 34px rgba(15, 46, 42, 0.14);
   --shadow-venue-card:
     0 0 0 1px rgba(15, 46, 42, 0.04), 0 2px 6px rgba(15, 46, 42, 0.04), 0 14px 34px rgba(15, 46, 42, 0.09);
+  --shadow-bubble: 0 0 0 1px rgba(15, 46, 42, 0.08); /* the hairline around other people's chat messages */
+  --shadow-chat-input: 0 0 0 1px rgba(15, 46, 42, 0.09); /* the hairline around the chat's message field */
   --shadow-join: inset 0 1px 0 rgba(255, 255, 255, 0.8); /* the Join tag on game cards */
   --shadow-avatar-large: 0 10px 26px rgba(15, 46, 42, 0.2); /* the 68 px avatar on Profile */
+  /* A badge's medal on Profile: earned, with its green rings, and locked */
+  --shadow-medal:
+    inset 0 0 0 2px var(--color-green), inset 0 0 0 5px var(--color-abyss),
+    inset 0 0 0 6px rgba(17, 213, 19, 0.35), 0 8px 18px rgba(15, 46, 42, 0.22);
+  --shadow-medal-locked: inset 0 0 0 1px rgba(15, 46, 42, 0.08);
 
   /* ---------- Glass ---------- */
   --glass-background: rgba(255, 255, 255, 0.62);

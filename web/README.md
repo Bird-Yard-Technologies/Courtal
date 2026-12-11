@@ -79,13 +79,32 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`.
 - **Signing in:** creating a game needs a session, and the website has no sign-in yet (COURTAL-54 and 55). The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
 
+## Find a match
+
+- **Where:** `src/features/find/`. The sheet opens from Home's "Find a match" button as `?sheet=find`, and lives in the tabs' layout. `?sheet=find:{requestId}` opens an open request to edit.
+- **The form:** `form.ts` holds the state, its changes, `canSend()` (Send request stays disabled until there is a day and a time, or an hour on every day with "Per day" on) and `toInput()`, which builds the contract's `MatchRequestInput`. `form.test.ts` covers them.
+- **Reference data:** `reference.ts` adds the seed's `HOURS` and `WINDOW_HOURS` (the hour grid, and which hours each time tile covers) to the Organise sheet's sports, levels, cities and time windows.
+- **The hour grid:** `HourGrid.tsx`, with the geometry in `drag.ts`. A tap or a click picks an hour; a mouse drags in any direction; a finger drags sideways (or holds a cell for a moment) to start selecting, as in the iPhone Photos app, and a drag up or down scrolls the sheet. A finger that lands between two cells counts as on the nearest one, and a second finger ends the drag. A drag picks the rectangle from where it started, and the sheet scrolls near its edges. Every cell is a button, so the keyboard works too.
+- **Sending:** `POST /api/v1/me/match-requests`, or `PUT /api/v1/me/match-requests/{requestId}` when editing. Then a toast shows and the sheet closes; searching, results and Your requests come with COURTAL-84. `near` is `null` for a new request: the website does not ask for the device's position (decision D7). An edited request sends back the `near` it came with, because saving replaces the whole request. While a request to edit loads, the form cannot be used.
+- **Tests:** `e2e/find.spec.ts`; finger drags come from `e2e/find-touch.ts` (real touch input in Chromium, touch events in WebKit). Real phones are still needed (E11-S7).
+
 ## Share a game
 
 - **Where:** `src/features/share/`. The Share sheet opens after Create game as `?sheet=share:{gameId}`, and a reload loads the game again from the API.
 - **The game card:** `summary.ts` writes its lines (date, venue and level, who is still needed) in the page's language, from the game and the seed (`shareReference()` in `src/lib/reference/seed.ts`). `summary.test.ts` covers them.
 - **The message:** `GET /api/v1/games/{gameId}/invite-message`, Romanian first as in the prototype. The mock server always answers with its Romanian example, so the end-to-end tests answer it themselves in both languages.
 - **Share invite:** the phone's own share sheet (`navigator.share`) with the message, which holds the link. Where there is none, as on most desktops, `ShareMenu.tsx` offers WhatsApp (`wa.me`), email (`mailto:`) and Copy message, in the look of the prototype's share panel.
-- **Not working yet:** "Open the group chat" waits for the group chat (E5) and "See what players get" for the invite page (COURTAL-63); both are shown, disabled.
+- **Open the group chat** opens the chat sheet on top (see Chat). **Not working yet:** "See what players get" waits for the invite page (COURTAL-63); it is shown, disabled.
+
+## Chat
+
+- **Where:** `src/features/chat/`. The chat sheet (screenshot `17-chat`) opens as `?sheet=chat:{gameId}`, on top of whatever is open, so closing it goes back there. Open it with `openChat(gameId)` from `open-chat.ts`. The Share sheet's "Open the group chat" uses it; the game sheet (COURTAL-72) and the Chats inbox (COURTAL-77) connect theirs the same way.
+- **What it loads:** the header from `GET /api/v1/games/{gameId}/chat` each time it opens, then the newest messages. Older ones load as you scroll up. Opening the chat marks it read, and so does every new message while it stays open; one that arrives while the page is hidden is marked read when you come back. A first page that could not be loaded is asked for again by itself. Yours are the ones with your own user id, from `/api/v1/me`; until that answers no message is drawn, and the chat then opens at the newest one. System messages (`chat_opened`, `payment_requested`, `payment_reminder`) get their text from the `chat` block; one the website does not know is left out.
+- **Sending:** `POST /api/v1/chats/{chatId}/messages`, never over the live connection. Enter or the arrow sends; the message shows faded until the server has it. If it fails, it goes back into the field, in front of anything typed since, with a short line; if the chat has closed meanwhile (409 `chat-closed`), the field gives way to the closed line.
+- **A session that ran out:** a call answered 401 gets a new session (`POST /api/v1/auth/refresh`) and is made once more, so a message is not lost to it. The live connection does the same when the server says `unauthorized`; the two share one refresh (`refreshSession` in `chat-api.ts`). Other tabs are not coordinated yet: that belongs to the session handling of COURTAL-55.
+- **No longer in the game:** when the server says the chat is not yours (404, or `chat-not-found` on the live connection), the messages and the field give way to one line.
+- **Live:** `live.ts` keeps a STOMP connection (`api/CHAT.md`) on `/ws` while the chat is open. `next.config.ts` forwards `/ws` to the API like `/api`, so the session cookie goes with it, and `src/proxy.ts` leaves it alone. `stomp.ts` is the small part of STOMP 1.2 this needs; there is no library. The CSRF token is fetched before the socket opens, so CONNECT goes out at once. After every connect the sheet loads the newest pages and merges them by id, because the connection does not replay what it missed. When more was missed than five pages, the chat starts over from the newest and loads the rest as you scroll up, so nothing is skipped in between. It reconnects by itself after a drop (1, 2, 5, 10, then every 30 seconds), and at once when the browser is back online or the page is shown again. A connection that misses its heartbeats for 25 seconds counts as dead, which is noticed within 5 seconds more; a socket that is not connected 15 seconds after it was made is given up and tried again. The `closed` event turns the chat read-only.
+- **Tests:** `stomp.test.ts`, `live.test.ts` (a fake WebSocket), `messages.test.ts` and `chat-api.test.ts`; `e2e/chat.spec.ts` plays the server's side of the WebSocket with `page.routeWebSocket`. With the mock server, `/ws` has nothing behind it and the sheet keeps retrying quietly. Two real browsers chatting needs the backend: run it with `infra/` docker-compose and start the website with `COURTAL_API_URL=http://localhost:8080`.
 
 ## Home
 
@@ -94,7 +113,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The greeting:** good morning, afternoon or evening by the hour in Cluj, turning at 12:00 and 18:00 as in the prototype. It is filled in only in the browser, so a built page never fixes the time.
 - **Main sport:** `SportMenu.tsx`, the button next to the greeting and its menu (All or one sport, with the seed's emoji). A pick shows at once and is saved with `PATCH /api/v1/me`; if saving fails, the sport goes back and a toast says so. It filters the open games and preselects the sport in Organise.
 - **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
-- **Not working yet:** the Chats button (E5) and Find a match (E6-S3) show "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
+- **Not working yet:** the Chats button (E5) shows "This screen is being built." Your requests (E6-S4) and What's happening (E10) are not shown yet.
 
 ## Courts tab
 
@@ -175,6 +194,18 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Avatar:** the first letter of a name, 32, 36 or 68 px. Fresh for other players, Abyss with a green letter for you, green for the organiser. Next to a written name it is hidden from screen readers; on its own, give it a `label`.
 - **Images:** one court image per sport, copied from `kit/assets/images/`. They are placeholders until real venue photos arrive.
 - **Test page:** http://localhost:3000/gallery/cards shows each card and avatar next to the kit's screenshots.
+
+## Profile tab
+
+- **Where:** `src/features/profile/`, shown by `src/app/[lang]/(app)/profile/page.tsx`. Its two sheets are mounted in the app layout through `ProfileSheets.tsx`.
+- **Data:** `GET /api/v1/me` (name, city, sports and levels), `/me/stats`, `/me/badges`, `/me/history` and `/me/games?role=joined` or `organised`. Each part shows as soon as it arrives; a part that cannot be loaded says so and the rest still shows. If `/me` itself cannot be loaded, or you are signed out, the page says so instead of showing empty sections.
+- **Top:** your initial, name and city, and Games played, Organised and New players. The pencil opens the Your name sheet (`?sheet=profile-name`), which saves with `PATCH /api/v1/me` (decision D3).
+- **Level:** every sport on your profile or in your stats, in the seed's order, with one bar per level and the games played. A tap moves to the next level, as in the prototype, and saves the whole list with `PUT /api/v1/me/sports`. Saves wait for each other, so quick taps do not undo one another; if one fails, only that sport's level goes back. A sport without a level says "Set your level". Add a sport (`?sheet=profile-sport`) lists the sports not shown yet. How far levels are trusted is open (D11), so nothing here goes beyond this self-assessment.
+- **Badges:** the six from the backend, earned ones with their date in Cluj's time, the others with a bar and "4 of 5".
+- **Your games:** Joined shows "Waiting for {organiser}" with Cancel, or "Confirmed" with Leave, which asks first. Both use `DELETE /api/v1/games/{gameId}/my-spot`, so Cancel first reads the game (`/detail`): if the request was accepted in the meantime it asks as Leave does, instead of leaving without a question. A row goes as soon as you are out, only the joined list loads again, and the rest of the page stays. When there is nothing left to cancel or leave (404 or 409), the row goes with a message. Organised shows the requests waiting, with Manage. Opening a game and Manage show "This screen is being built." until the game sheet (E4-S7) and the organiser sheet (E4-S8) exist.
+- **History:** past games from `/me/history`; Organised keeps the ones you organised and shows whether they were full.
+- **Settings:** Notifications shows "This screen is being built." until E9-S3. Delete account asks first, then calls `DELETE /api/v1/me?confirm=true`; Sign out calls `POST /api/v1/auth/sign-out`. Both then go to Welcome.
+- **Helpers:** `profile.ts` turns the API's answers into what each row shows, with unit tests in `profile.test.ts`; `profile-data.ts` loads and saves, with unit tests in `profile-data.test.ts`. The end-to-end tests are `e2e/profile.spec.ts`, with their data in `e2e/profile-fixtures.ts`.
 
 ## End-to-end tests
 

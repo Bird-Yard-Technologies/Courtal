@@ -1,0 +1,329 @@
+import { describe, expect, it } from "vitest";
+
+import { messagesFor } from "@/i18n/messages";
+
+import {
+  badgesEarned,
+  badgeView,
+  dayMonth,
+  gamesPlayedText,
+  historyRow,
+  joinedRow,
+  levelRows,
+  nextLevel,
+  organisedRow,
+  sportsToAdd,
+  withLevel,
+  type Badge,
+  type HistoryGame,
+  type MyGame,
+  type MySport,
+  type MyStats,
+} from "./profile";
+import { profileReference } from "./reference";
+
+const en = { ref: profileReference("en"), t: messagesFor("en").profile };
+const ro = { ref: profileReference("ro"), t: messagesFor("ro").profile };
+
+/** The kit's sample profile (screenshot 19-profile). */
+const SPORTS: MySport[] = [
+  { sportId: "padel", levelId: "beg", preferredPositionId: null },
+  { sportId: "tennis", levelId: "int", preferredPositionId: null },
+  { sportId: "football", levelId: "beg", preferredPositionId: "def" },
+];
+const STATS: MyStats = {
+  gamesPlayed: 5,
+  organised: 2,
+  newPlayers: 9,
+  sports: [
+    { sportId: "tennis", levelId: "int", gamesPlayed: 3 },
+    { sportId: "football", levelId: "beg", gamesPlayed: 1 },
+    { sportId: "padel", levelId: "beg", gamesPlayed: 1 },
+  ],
+};
+
+describe("profile reference", () => {
+  it("has every sport and the three levels in the seed's order, and city names", () => {
+    expect(en.ref.sports.map((s) => s.id)).toEqual([
+      "tennis",
+      "football",
+      "volleyball",
+      "padel",
+      "basketball",
+    ]);
+    expect(en.ref.levels.map((l) => l.label)).toEqual(["Beginner", "Intermediate", "Advanced"]);
+    expect(ro.ref.levels.map((l) => l.id)).toEqual(["beg", "int", "adv"]);
+    expect(en.ref.cities.cluj).toBe("Cluj-Napoca");
+  });
+});
+
+describe("gamesPlayedText", () => {
+  it("counts games in both languages", () => {
+    expect(gamesPlayedText(0, en.t, "en")).toBe("No games yet");
+    expect(gamesPlayedText(1, en.t, "en")).toBe("1 game played");
+    expect(gamesPlayedText(3, en.t, "en")).toBe("3 games played");
+    expect(gamesPlayedText(1, ro.t, "ro")).toBe("1 meci jucat");
+    expect(gamesPlayedText(3, ro.t, "ro")).toBe("3 meciuri jucate");
+    expect(gamesPlayedText(21, ro.t, "ro")).toBe("21 de meciuri jucate");
+  });
+});
+
+describe("levelRows", () => {
+  it("lists your sports in the seed's order with the level and games played, as in the screenshot", () => {
+    const rows = levelRows(SPORTS, STATS, en.ref, en.t, "en");
+    expect(rows.map((r) => [r.sport, r.level, r.filled, r.note])).toEqual([
+      ["Tennis", "Intermediate", 2, "3 games played"],
+      ["Football", "Beginner", 1, "1 game played"],
+      ["Padel", "Beginner", 1, "1 game played"],
+    ]);
+  });
+
+  it("invites you to set a level for a sport without one", () => {
+    const rows = levelRows(
+      [{ sportId: "volleyball", levelId: null, preferredPositionId: null }],
+      STATS,
+      en.ref,
+      en.t,
+      "en",
+    );
+    const volleyball = rows.find((r) => r.sportId === "volleyball")!;
+    expect(volleyball).toMatchObject({
+      level: "Set your level",
+      filled: 0,
+      levelId: null,
+      note: "No games yet",
+    });
+  });
+
+  it("adds a sport you played but did not add, with the level from your stats", () => {
+    const rows = levelRows([], STATS, en.ref, en.t, "en");
+    expect(rows.map((r) => r.sportId)).toEqual(["tennis", "football", "padel"]);
+    expect(rows[0].level).toBe("Intermediate");
+  });
+
+  it("prefers the level on your profile, which changes at once", () => {
+    const rows = levelRows(withLevel(SPORTS, "tennis", "adv"), STATS, en.ref, en.t, "en");
+    expect(rows[0]).toMatchObject({ level: "Advanced", filled: 3 });
+  });
+
+  it("works before the stats arrive, and in Romanian", () => {
+    const rows = levelRows(SPORTS, undefined, ro.ref, ro.t, "ro");
+    expect(rows.map((r) => [r.sport, r.level, r.note])).toEqual([
+      ["Tenis", "Mediu", "Niciun meci încă"],
+      ["Fotbal", "Începător", "Niciun meci încă"],
+      ["Padel", "Începător", "Niciun meci încă"],
+    ]);
+  });
+});
+
+describe("nextLevel and withLevel", () => {
+  it("cycles from none to Beginner, Intermediate, Advanced and back to Beginner", () => {
+    expect(nextLevel(null, en.ref)).toBe("beg");
+    expect(nextLevel("beg", en.ref)).toBe("int");
+    expect(nextLevel("int", en.ref)).toBe("adv");
+    expect(nextLevel("adv", en.ref)).toBe("beg");
+  });
+
+  it("changes one sport and keeps the others and the positions", () => {
+    expect(withLevel(SPORTS, "football", "int")).toEqual([
+      SPORTS[0],
+      SPORTS[1],
+      { sportId: "football", levelId: "int", preferredPositionId: "def" },
+    ]);
+  });
+
+  it("adds a sport that is not on your profile yet", () => {
+    expect(withLevel([], "tennis", "beg")).toEqual([
+      { sportId: "tennis", levelId: "beg", preferredPositionId: null },
+    ]);
+  });
+});
+
+describe("sportsToAdd", () => {
+  it("leaves out the sports you added or played", () => {
+    expect(sportsToAdd(SPORTS, STATS, en.ref).map((s) => s.label)).toEqual(["Volleyball", "Basketball"]);
+    expect(
+      sportsToAdd(
+        [],
+        { ...STATS, sports: [{ sportId: "padel", levelId: null, gamesPlayed: 2 }] },
+        en.ref,
+      ).map((s) => s.id),
+    ).toEqual(["tennis", "football", "volleyball", "basketball"]);
+  });
+});
+
+describe("badges", () => {
+  const earned: Badge = {
+    id: "first_game",
+    title: "First game",
+    iconPath: "M1 1",
+    target: 1,
+    progress: 1,
+    earnedAt: "2026-11-14T19:30:00Z",
+  };
+  const inProgress: Badge = {
+    id: "new_people_5",
+    title: "5 games with new people",
+    iconPath: "M1 1",
+    target: 5,
+    progress: 4,
+    earnedAt: null,
+  };
+
+  it("shows the date of an earned badge in Cluj's time", () => {
+    expect(badgeView(earned, en.t, "en")).toMatchObject({
+      earned: true,
+      caption: "14 Nov",
+      label: "First game, earned 14 Nov",
+    });
+    expect(badgeView(earned, ro.t, "ro").caption).toBe("14 nov");
+    // 23:30 UTC on 30 November is already 1 December in Cluj.
+    expect(dayMonth("2026-11-30T23:30:00Z", "en")).toBe("1 Dec");
+  });
+
+  it("shows the progress of a badge in progress", () => {
+    expect(badgeView(inProgress, en.t, "en")).toMatchObject({
+      earned: false,
+      caption: "4 of 5",
+      percent: 80,
+      label: "5 games with new people, 4 of 5",
+    });
+    expect(badgeView(inProgress, ro.t, "ro").caption).toBe("4 din 5");
+  });
+
+  it("counts the earned ones", () => {
+    expect(badgesEarned([earned, earned, inProgress], en.t)).toBe("2 of 3 earned");
+    expect(badgesEarned([earned, inProgress], ro.t)).toBe("1 din 2 câștigate");
+  });
+});
+
+const game = (changes: Partial<MyGame>): MyGame => ({
+  id: "1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d",
+  title: "Tennis doubles",
+  sportId: "tennis",
+  venue: { id: "clujana", name: "Terenuri tenis Clujana" },
+  startsAt: "2026-12-11T17:00:00Z",
+  status: "scheduled",
+  myStatus: "accepted",
+  organiserFirstName: "Mara",
+  filled: 3,
+  total: 4,
+  waitingRequests: 0,
+  ...changes,
+});
+
+describe("joinedRow", () => {
+  it("shows a game you are in as Confirmed, with Leave", () => {
+    expect(joinedRow(game({}), en.t, "en")).toMatchObject({
+      month: "DEC",
+      day: "11",
+      title: "Tennis doubles at 19:00",
+      sub: "Terenuri tenis Clujana",
+      status: "Confirmed",
+      statusTone: "green",
+      action: "leave",
+      actionText: "Leave",
+      actionLabel: "Leave Tennis doubles at 19:00",
+    });
+  });
+
+  it("shows a request as waiting for the organiser, with Cancel", () => {
+    expect(joinedRow(game({ myStatus: "requested" }), en.t, "en")).toMatchObject({
+      status: "Waiting for Mara",
+      statusTone: "grey",
+      action: "cancel",
+      actionLabel: "Cancel your request for Tennis doubles at 19:00",
+    });
+    expect(joinedRow(game({ myStatus: "requested" }), ro.t, "ro")).toMatchObject({
+      month: "DEC",
+      title: "Tennis doubles la 19:00",
+      status: "Aștepți răspunsul lui Mara",
+      actionText: "Anulează",
+    });
+  });
+});
+
+describe("organisedRow", () => {
+  const football = game({
+    title: "Football 6v6",
+    venue: { id: "faget", name: "Făget Sport Arena" },
+    startsAt: "2026-12-12T17:00:00Z",
+    myStatus: "organiser",
+    filled: 3,
+    total: 12,
+    waitingRequests: 2,
+  });
+
+  it("shows the requests waiting, with Manage", () => {
+    expect(organisedRow(football, undefined, "2026-12-10", en.t, "en")).toMatchObject({
+      organised: true,
+      day: "12",
+      title: "Football 6v6 at 19:00",
+      sub: "Făget Sport Arena, 3 of 12 players",
+      status: "2 requests waiting",
+      action: "manage",
+      actionLabel: "Manage Football 6v6 at 19:00",
+    });
+    expect(
+      organisedRow({ ...football, waitingRequests: 1 }, undefined, "2026-12-10", en.t, "en").status,
+    ).toBe("1 request waiting");
+    expect(
+      organisedRow({ ...football, waitingRequests: 0 }, undefined, "2026-12-10", en.t, "en").status,
+    ).toBe("Open");
+    expect(
+      organisedRow({ ...football, waitingRequests: 20 }, undefined, "2026-12-10", ro.t, "ro").status,
+    ).toBe("20 de cereri în așteptare");
+  });
+
+  it('shows a game with "Find one later" on its first day from today, with no time or court', () => {
+    const later = { ...football, startsAt: null, venue: { id: null, name: "" } };
+    expect(
+      organisedRow(later, ["2026-12-15", "2026-12-08", "2026-12-13"], "2026-12-10", en.t, "en"),
+    ).toMatchObject({ month: "DEC", day: "13", title: "Football 6v6", sub: "No court yet, 3 of 12 players" });
+    expect(organisedRow(later, undefined, "2026-12-10", en.t, "en")).toMatchObject({ month: "", day: "" });
+  });
+});
+
+describe("historyRow", () => {
+  const played: HistoryGame = {
+    gameId: "5d7f9b1d-3f5b-4d7f-9b1d-3f5b7d9f1b3d",
+    title: "Tennis doubles",
+    sportId: "tennis",
+    startsAt: "2026-11-28T08:00:00Z",
+    venue: { id: "clujana", name: "Terenuri tenis Clujana" },
+    players: 4,
+    total: 4,
+    newToYou: 2,
+    organisedByMe: false,
+  };
+  const organised: HistoryGame = {
+    ...played,
+    title: "Football 6v6",
+    players: 12,
+    total: 12,
+    newToYou: 3,
+    organisedByMe: true,
+  };
+
+  it("describes a game you played, as in the prototype", () => {
+    expect(historyRow(played, "played", en.t, "en")).toMatchObject({
+      sport: "tennis",
+      date: "Sat 28 Nov",
+      venue: "Terenuri tenis Clujana",
+      meta: "4 players, 2 new to you",
+    });
+    expect(historyRow({ ...played, newToYou: 0 }, "played", en.t, "en").meta).toBe("4 players");
+    expect(historyRow({ ...played, newToYou: 1 }, "played", ro.t, "ro")).toMatchObject({
+      date: "Sâm 28 nov",
+      meta: "4 jucători, 1 nou pentru tine",
+    });
+  });
+
+  it("describes a game you organised under each tab", () => {
+    expect(historyRow(organised, "played", en.t, "en").meta).toBe("Organised by you, 3 new to you");
+    expect(historyRow({ ...organised, newToYou: 0 }, "played", en.t, "en").meta).toBe("Organised by you");
+    expect(historyRow(organised, "organised", en.t, "en").meta).toBe("Full, 12 of 12 players");
+    expect(historyRow({ ...organised, players: 9 }, "organised", en.t, "en").meta).toBe("9 of 12 players");
+    expect(historyRow(organised, "organised", ro.t, "ro").meta).toBe("Complet, 12 din 12 jucători");
+  });
+});

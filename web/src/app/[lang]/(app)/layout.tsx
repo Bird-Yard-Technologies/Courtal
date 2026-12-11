@@ -1,11 +1,15 @@
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
 import { GameSheets } from "@/features/game/GameSheets";
 import { ShareSheet } from "@/features/share/ShareSheet";
+import { ChatSheet } from "@/features/chat/ChatSheet";
 import { AppShell } from "@/components/shell";
+import { FindSheet } from "@/features/find/FindSheet";
+import { findReference } from "@/features/find/reference";
 import { getLanguage } from "@/i18n/server";
 import { VenueSheet } from "@/features/courts/VenueSheet";
 import { homeReference as venueReference } from "@/lib/reference/seed";
 import { organiseReference, shareReference } from "@/lib/reference/seed";
+import { ProfileSheets } from "@/features/profile/ProfileSheets";
 
 // The four tabs. They will need an account: E2-S9 sends signed-out visitors to Welcome from src/proxy.ts.
 // The sheets that open from more than one tab live here, so they open on top of whichever tab is showing.
@@ -20,10 +24,13 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {/* The game sheet (COURTAL-72) */}
       <GameSheets />
       {/* The chat sheet (COURTAL-76) */}
+      <ChatSheet />
       {/* The Find a match sheet (COURTAL-83) */}
+      <FindSheet reference={findReference(language)} />
       {/* The venue sheet (COURTAL-87) */}
       <VenueSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
+      <ProfileSheets language={language} />
       {/* The bug report (COURTAL-98) */}
     </AppShell>
   );
