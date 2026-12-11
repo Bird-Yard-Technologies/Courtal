@@ -101,7 +101,9 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - The domain is `courtal.ro`, with its DNS on Cloudflare. Staging is at `staging.courtal.ro`, with the Cloudflare proxy off (DNS only), so Caddy on the server handles HTTPS.
   - Hetzner's firewall allows only SSH (22), HTTP (80), HTTPS (443, TCP and UDP) and ping.
   - The email provider is a separate decision (D13).
-  - Production is at `courtal.ro`, on the same server, and staging stays beside it (settled 2026-12-11, for COURTAL-101).
+  - **Changed 2026-12-11: no staging.** `courtal-1` runs one copy of Courtal, production, at `https://courtal.ro`, on the same 1 GB server, at no extra cost. `staging.courtal.ro` only sends visitors on to `courtal.ro`.
+  - Every merge to main deploys to production once CI passes. The database is reset at the public launch.
+  - The database is backed up every night, kept 30 days, on the server itself. Off-server backups are still to choose.
   - Google sign-in uses one OAuth client for every environment. Its allowed origins are `http://localhost:3000`, `https://staging.courtal.ro` and `https://courtal.ro`. Only the client id is used, never the client secret.
 - **Date:** 2026-12-11
 - **Jira:** COURTAL-28
