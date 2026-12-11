@@ -70,7 +70,7 @@ jobs:
           echo "tag=sha-${SHA:0:7}" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.check.outputs.tag
         with:
           ref: ${{ steps.check.outputs.sha }}
