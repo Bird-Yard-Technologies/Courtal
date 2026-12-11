@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs the given images on staging (COURTAL-100): pulls them, restarts what changed and waits until every service is
-# healthy. Called by courtal-deploy (deploy-receive.sh), which signs in to the registry first. Run by hand on the server
+# Runs the given images in production (COURTAL-101, https://courtal.ro): pulls them, restarts what changed and waits
+# until every service is healthy. Called by courtal-deploy (deploy-receive.sh), which signs in to the registry first. Run by hand on the server
 # it restarts the stack with images already there:
 #
 #   /opt/courtal/infra/scripts/deploy.sh sha-1a2b3c4
@@ -17,7 +17,7 @@ else
 	echo "COURTAL_VERSION=${version}" >>.env
 fi
 
-compose=(docker compose -f docker-compose.prod.yml -f docker-compose.staging.yml)
+compose=(docker compose -f docker-compose.prod.yml)
 echo "Deploying ${version}"
 # Run by hand there is no registry sign-in: the images already on this server are used, and "up" stops if one is missing.
 "${compose[@]}" pull --quiet || echo "Could not pull every image; using the ones already on this server."

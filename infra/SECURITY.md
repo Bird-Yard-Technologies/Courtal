@@ -16,7 +16,7 @@ Counted per client IP address behind the proxy (Caddy replaces any `X-Forwarded-
 | Chat messages | 30 per person, per minute | `Chats`, `courtal.chat.send-limit` |
 | Bug reports | 10 per person, per hour | `BugReports` |
 
-Checked on staging on 2026-12-11: 11 failed sign-ins from one address got `429`, another address was not affected, and a made-up `X-Forwarded-For` did not get around it.
+Checked on the server (then staging.courtal.ro) on 2026-12-11: 11 failed sign-ins from one address got `429`, another address was not affected, and a made-up `X-Forwarded-For` did not get around it.
 
 ## Browsers
 
@@ -46,7 +46,7 @@ The `Server` and `X-Powered-By` headers are removed.
 
 ## Secrets
 
-- **None in the repository.** Configuration is environment variables only. `infra/production.env.example` and `infra/staging.env.example` list them without values, and `.env` is ignored by git.
+- **None in the repository.** Configuration is environment variables only. `infra/production.env.example` lists them without values, and `.env` is ignored by git.
 - **On the server:** the values live in `/opt/courtal/infra/.env`, owned by the `deploy` user, mode 600. They were made on the server and never sent anywhere.
 - **CI:** the deploy key and host keys are GitHub Actions secrets. The registry token is the workflow's own, short-lived, and never stored.
 - **Scanning for leaks:** the Security scan workflow checks every pull request for committed secrets.
