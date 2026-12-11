@@ -115,10 +115,11 @@ def main():
     api = Api(sys.argv[1])
     for sample in seed["SAMPLE_OPEN_GAMES"]:
         email = sign_in(api, sample["org"], password)
-        status, body = api.call("POST", "/api/v1/games", game_input(sample, seed, today))
+        game = game_input(sample, seed, today)
+        status, body = api.call("POST", "/api/v1/games", game)
         if status != 201:
             raise SystemExit(f"Could not create {sample['id']}: {status} {body}")
-        print(f"{body['title']} on {body.get('day') or sample['day']} by {sample['org']} ({email}): {body['inviteLink']}")
+        print(f"{body['title']} on {game['day']} at {game['startTime']} by {sample['org']} ({email}): {body['inviteLink']}")
 
 
 if __name__ == "__main__":
