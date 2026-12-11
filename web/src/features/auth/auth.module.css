@@ -40,6 +40,14 @@
   outline-offset: 2px;
 }
 
+/* ---------- Why you are here: the session ended ---------- */
+.sessionNote {
+  margin: 14px 0 -6px;
+  color: var(--color-ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
 /* ---------- Apple and Google ---------- */
 .providers {
   display: flex;

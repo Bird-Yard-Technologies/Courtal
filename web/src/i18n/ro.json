@@ -353,7 +353,8 @@
     "tooMany": "Prea multe încercări. Așteaptă un minut și încearcă din nou.",
     "failed": "Nu a mers. Încearcă din nou.",
     "forgotNeedsEmail": "Scrie adresa de email ca să primești un link de resetare.",
-    "resetFailed": "Linkul de resetare nu a putut fi trimis. Încearcă din nou."
+    "resetFailed": "Linkul de resetare nu a putut fi trimis. Încearcă din nou.",
+    "sessionEnded": "Sesiunea ta s-a încheiat. Intră din nou în cont."
   },
   "resetPassword": {
     "title": "Alege o parolă nouă",

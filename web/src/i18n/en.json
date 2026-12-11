@@ -353,7 +353,8 @@
     "tooMany": "Too many attempts. Wait a minute and try again.",
     "failed": "That did not work. Try again.",
     "forgotNeedsEmail": "Enter your email to get a reset link.",
-    "resetFailed": "The reset link could not be sent. Try again."
+    "resetFailed": "The reset link could not be sent. Try again.",
+    "sessionEnded": "Your session ended. Sign in again."
   },
   "resetPassword": {
     "title": "Set a new password",

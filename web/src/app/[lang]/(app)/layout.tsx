@@ -1,3 +1,4 @@
+import { SessionKeeper } from "@/features/auth/SessionKeeper";
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { ChatSheet } from "@/features/chat/ChatSheet";
@@ -10,12 +11,14 @@ import { homeReference as venueReference } from "@/lib/reference/seed";
 import { organiseReference, shareReference } from "@/lib/reference/seed";
 import { ProfileSheets } from "@/features/profile/ProfileSheets";
 
-// The four tabs. They will need an account: E2-S9 sends signed-out visitors to Welcome from src/proxy.ts.
+// The four tabs. They need an account: src/proxy.ts sends signed-out visitors to Welcome, and
+// SessionKeeper keeps the session going while a tab is open.
 // The sheets that open from more than one tab live here, so they open on top of whichever tab is showing.
 export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
   const language = await getLanguage();
   return (
     <AppShell>
+      <SessionKeeper />
       {children}
       <OrganiseSheet reference={organiseReference(language)} />
       <ShareSheet reference={shareReference(language)} />

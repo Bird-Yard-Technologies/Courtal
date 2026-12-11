@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { GOOGLE_STAND_IN } from "./google";
 import { expectLayoutOk } from "./layout";
 
 /*
@@ -30,26 +31,6 @@ const SESSION = {
   refreshToken: null,
   refreshTokenExpiresAt: null,
 };
-
-const GOOGLE_STAND_IN = `
-  window.google = { accounts: { id: {
-    initialize(options) { window.__google = options; },
-    renderButton(parent, options) {
-      parent.textContent = "";
-      const button = document.createElement("div");
-      button.setAttribute("role", "button");
-      button.tabIndex = 0;
-      button.textContent = options.text === "signin_with" ? "Sign in with Google" : "Continue with Google";
-      button.dataset.locale = options.locale;
-      const width = Math.max(200, Math.min(400, options.width));
-      button.style.cssText = "display:flex;align-items:center;justify-content:center;box-sizing:border-box;" +
-        "height:40px;width:" + width + "px;border:1px solid #dadce0;border-radius:4px;background:#fff;" +
-        "font:500 14px sans-serif;color:#3c4043";
-      button.addEventListener("click", () => window.__google.callback({ credential: "e2e-google-id-token" }));
-      parent.appendChild(button);
-    },
-  } } };
-`;
 
 type Answer = { status: number; body?: unknown };
 

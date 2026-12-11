@@ -2,6 +2,8 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { Language } from "@/lib/language";
+import { navigation, noteSession } from "@/lib/session";
+import { NEXT_PARAM, safeNext } from "@/lib/session-paths";
 
 type Problem = components["schemas"]["Problem"];
 
@@ -39,7 +41,7 @@ export function failureOf(status: number, problem: Problem | undefined, tokenCal
   return { why: "failed" };
 }
 
-type Answer = { error?: unknown; response: Response };
+type Answer = { data?: unknown; error?: unknown; response: Response };
 
 async function run(
   api: ApiClient,
@@ -55,6 +57,26 @@ async function run(
   }
 }
 
+/** A call that signs the person in: its answer says until when the new session's access token works. */
+function open(
+  api: ApiClient,
+  call: (headers: Record<string, string>) => Promise<Answer>,
+  tokenCall = false,
+): Promise<AuthResult> {
+  return run(
+    api,
+    async (headers) => {
+      const answer = await call(headers);
+      if (answer.response.ok) {
+        const session = answer.data as components["schemas"]["Session"] | undefined;
+        noteSession(session?.accessTokenExpiresAt, answer.response);
+      }
+      return answer;
+    },
+    tokenCall,
+  );
+}
+
 /** Creates an account with email and password and signs in. The backend sets the session cookies. */
 export function signUp(
   email: string,
@@ -62,20 +84,20 @@ export function signUp(
   language: Language,
   api: ApiClient = browserApi(),
 ): Promise<AuthResult> {
-  return run(api, (headers) =>
+  return open(api, (headers) =>
     api.POST("/api/v1/auth/sign-up", { body: { email: email.trim(), password, language }, headers }),
   );
 }
 
 export function signIn(email: string, password: string, api: ApiClient = browserApi()): Promise<AuthResult> {
-  return run(api, (headers) =>
+  return open(api, (headers) =>
     api.POST("/api/v1/auth/sign-in", { body: { email: email.trim(), password }, headers }),
   );
 }
 
 /** Signs in, or creates the account, with the ID token from Google's button. */
 export function signInWithGoogle(idToken: string, api: ApiClient = browserApi()): Promise<AuthResult> {
-  return run(api, (headers) => api.POST("/api/v1/auth/google", { body: { idToken }, headers }), true);
+  return open(api, (headers) => api.POST("/api/v1/auth/google", { body: { idToken }, headers }), true);
 }
 
 /** Asks for a reset link. The backend answers the same whether or not the email has an account. */
@@ -99,10 +121,11 @@ export function confirmPasswordReset(
 }
 
 /**
- * Where a person lands once signed in or signed up: Home (decision D3, no "About you" step). It loads the
- * page afresh, so every screen starts from the new session, and it takes the sign-in sheet's place in the
- * history, so Back does not reopen it. E2-S9 sends people back to the page they came for.
+ * Where a person lands once signed in or signed up: the page they came for, which Welcome's address
+ * remembers (/welcome?next=%2Fgames), or else Home (decision D3, no "About you" step). It loads the page
+ * afresh, so every screen starts from the new session, and it takes the sign-in sheet's place in the
+ * history, so Back does not reopen it.
  */
 export function enterApp() {
-  window.location.replace("/");
+  navigation.go(safeNext(new URLSearchParams(window.location.search).get(NEXT_PARAM)) ?? "/");
 }
