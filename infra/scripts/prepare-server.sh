@@ -8,7 +8,8 @@
 # - automatic security updates;
 # - Docker, from Docker's own package repository;
 # - SSH with keys only, no passwords;
-# - a "deploy" user that may only run courtal-deploy (see deploy-receive.sh), and /opt/courtal/infra for the stack.
+# - a "deploy" user that may only run courtal-deploy (see deploy-receive.sh), and /opt/courtal/infra for the stack;
+# - a nightly database backup (backup.sh) into /opt/courtal/backups, kept 30 days.
 set -euo pipefail
 
 deploy_key=${1:?Give the deploy public key as the first argument}
@@ -66,5 +67,31 @@ install -d -o deploy -g deploy -m 0700 /home/deploy/.ssh
 echo "command=\"/usr/local/bin/courtal-deploy\",restrict ${deploy_key}" >/home/deploy/.ssh/authorized_keys
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 600 /home/deploy/.ssh/authorized_keys
+
+echo "== Nightly database backup (backup.sh, from the stack's files once deployed)"
+install -d -o deploy -g deploy -m 0700 /opt/courtal/backups
+cat >/etc/systemd/system/courtal-backup.service <<'UNIT'
+[Unit]
+Description=Courtal database backup
+After=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/opt/courtal/infra/scripts/backup.sh
+UNIT
+cat >/etc/systemd/system/courtal-backup.timer <<'UNIT'
+[Unit]
+Description=Courtal database backup, every night
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Bucharest
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now courtal-backup.timer
 
 echo "== Done. Next: install courtal-deploy and fill in /opt/courtal/infra/.env (see infra/README.md)."

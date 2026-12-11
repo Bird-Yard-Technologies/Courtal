@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
+import { forgetSession } from "@/lib/session";
 
 import {
   loadMessages,
@@ -106,6 +107,9 @@ describe("loadMissed", () => {
 });
 
 describe("a session that ran out", () => {
+  // A refresh that works marks the browser as signed in; each test starts without that.
+  afterEach(forgetSession);
+
   /** Answers 401 until the session is refreshed. */
   function expiring() {
     let fresh = false;

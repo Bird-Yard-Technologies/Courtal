@@ -1,16 +1,49 @@
-/* The prototype's Welcome: Abyss with the dark map, the wordmark and the tagline in the middle. */
+/*
+ * The prototype's Welcome: Abyss with the dark map, the city at the top, the wordmark and the tagline in
+ * the middle and the two buttons at the bottom.
+ */
 .page {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
+  min-height: 100dvh;
+  padding: 60px 24px calc(40px + env(safe-area-inset-bottom, 0px));
+  background: var(--color-abyss);
+  color: var(--color-white);
+}
+
+/* Glass on the map. It names the city and does nothing when tapped. */
+.cityPill {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 14px;
+  border: var(--welcome-pill-border);
+  border-radius: var(--radius-chip);
+  background: var(--welcome-glass-background);
+  -webkit-backdrop-filter: var(--welcome-glass-filter);
+  backdrop-filter: var(--welcome-glass-filter);
+  box-shadow: var(--welcome-pill-shadow);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.cityPill svg {
+  flex: none;
+}
+
+.brand {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 18px;
-  min-height: 100dvh;
-  padding: 60px 24px 40px;
-  background: var(--color-abyss);
-  color: var(--color-white);
+  padding-top: 40px;
 }
 
 .wordmark {

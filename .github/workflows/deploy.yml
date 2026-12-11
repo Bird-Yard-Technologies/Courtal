@@ -1,4 +1,5 @@
-# Deploys main to staging (https://staging.courtal.ro) once CI has passed on it (COURTAL-100).
+# Deploys main to production (https://courtal.ro) once CI has passed on it (COURTAL-101, decision D14: every merge,
+# no separate staging).
 #
 # It runs each time one of the workflows below finishes on main. It deploys only when:
 # - every workflow that ran for that commit has finished and none failed, so the last one to finish deploys;
@@ -7,11 +8,11 @@
 # "Run workflow" deploys the newest commit on main the same way.
 #
 # Settings (repository Settings > Secrets and variables > Actions):
-# - variable STAGING_HOST: the server's address;
-# - secret STAGING_SSH_KEY: the private deploy key; its public half is in the server's deploy user, limited to
+# - variable DEPLOY_HOST: the server's address;
+# - secret DEPLOY_SSH_KEY: the private deploy key; its public half is in the server's deploy user, limited to
 #   courtal-deploy (infra/scripts/deploy-receive.sh);
-# - secret STAGING_KNOWN_HOSTS: the server's host keys, from ssh-keyscan.
-name: Deploy staging
+# - secret DEPLOY_KNOWN_HOSTS: the server's host keys, from ssh-keyscan.
+name: Deploy
 
 on:
   workflow_run:
@@ -21,7 +22,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-staging
+  group: deploy
   cancel-in-progress: false
 
 permissions:
@@ -31,13 +32,13 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy to staging
+    name: Deploy to production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
     environment:
-      name: staging
-      url: https://staging.courtal.ro
+      name: production
+      url: https://courtal.ro
     steps:
       - name: Check that CI passed on the newest commit
         id: check
@@ -53,7 +54,7 @@ jobs:
             exit 0
           fi
           runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=push&per_page=100" \
-            --jq '[.workflow_runs[] | select(.name != "Deploy staging") | {name, status, conclusion}]')
+            --jq '[.workflow_runs[] | select(.name != "Deploy") | {name, status, conclusion}]')
           echo "$runs" | jq -r '.[] | "\(.name): \(.status) \(.conclusion // "")"'
           if echo "$runs" | jq -e 'any(.[]; .status != "completed")' >/dev/null; then
             echo "Skipped: CI is still running; the last workflow to finish deploys."
@@ -78,9 +79,9 @@ jobs:
       - name: Deploy
         if: steps.check.outputs.tag
         env:
-          HOST: ${{ vars.STAGING_HOST }}
-          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           REGISTRY_TOKEN: ${{ github.token }}
           TAG: ${{ steps.check.outputs.tag }}
         run: |
@@ -90,12 +91,12 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key
           { printf '%s\n' "$REGISTRY_TOKEN"
-            tar -cz -C infra docker-compose.prod.yml docker-compose.staging.yml Caddyfile Caddyfile.staging scripts
+            tar -cz -C infra docker-compose.prod.yml Caddyfile scripts
           } | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "deploy@$HOST" "$TAG"
 
       - name: Check the site answers
         if: steps.check.outputs.tag
         run: |
-          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://staging.courtal.ro/api/v1/version -o /dev/null
-          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://staging.courtal.ro/ -o /dev/null
-          echo "Staging answers."
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://courtal.ro/api/v1/version -o /dev/null
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://courtal.ro/welcome -o /dev/null
+          echo "Production answers."

@@ -279,8 +279,19 @@ test.describe("Organise a game", () => {
   });
 });
 
-test.describe("Organise a game when signed out", () => {
+test.describe("Organise a game with a session the API refuses", () => {
   test("says to sign in when the API refuses", async ({ page }) => {
+    // A signed-out visitor never gets this far (they are sent to Welcome), so this is a session the API
+    // still refuses after a refresh.
+    await page.route("**/api/v1/games", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 401,
+            contentType: "application/problem+json",
+            json: { type: "https://courtal.app/problems/unauthorized", title: "Not signed in", status: 401 },
+          })
+        : route.fallback(),
+    );
     await openOrganise(page);
     await fillKitGame(page);
     await createButton(page).click();

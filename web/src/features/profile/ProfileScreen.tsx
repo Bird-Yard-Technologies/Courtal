@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Avatar } from "@/components/cards";
@@ -12,6 +11,8 @@ import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { resetMe, useMe } from "@/lib/me";
+import { forgetSession, navigation } from "@/lib/session";
+import { WELCOME_PATH } from "@/lib/session-paths";
 import { useToday } from "@/lib/use-today";
 
 import {
@@ -32,9 +33,6 @@ import type { ProfileReference } from "./reference-types";
 type GamesTab = "joined" | "organised";
 type HistoryTab = "played" | "organised";
 
-/** Where you land once signed out or after deleting your account. */
-const SIGNED_OUT_PAGE = "/welcome";
-
 /**
  * The Profile tab (screenshot 19-profile): your name and city, your numbers, your level per sport, badges,
  * the games you joined or organise, past games and the settings.
@@ -44,7 +42,6 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const t = messages.profile;
   const language = useLanguage();
   const today = useToday();
-  const router = useRouter();
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
   const data = useProfileData(!!me);
@@ -119,9 +116,11 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     if (busy) return;
     setBusy(true);
     if (await action()) {
-      // Forget the account, so no screen shows it again.
+      // Forget the account and the session, and load Welcome afresh, so nothing of the account is left
+      // in this browser: no screen shows it again, and the pages behind sign-in are closed.
+      forgetSession();
       resetMe();
-      router.replace(SIGNED_OUT_PAGE);
+      navigation.go(WELCOME_PATH);
       return;
     }
     setBusy(false);

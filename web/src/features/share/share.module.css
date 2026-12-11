@@ -184,23 +184,22 @@
 }
 
 .preview {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
   margin-top: 0.5rem;
   padding: 12px 0;
-  border: 0;
-  background: none;
   color: var(--color-abyss);
-  font: inherit;
   font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
-  cursor: pointer;
 }
 
-.preview:disabled {
-  opacity: 0.4;
-  cursor: default;
+.preview:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+  border-radius: var(--radius-chip);
 }
 
 /* ---------- The share menu, where the browser has no share sheet ---------- */

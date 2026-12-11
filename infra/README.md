@@ -24,7 +24,7 @@ docker compose -f infra/docker-compose.yml up -d
 
 ## Production
 
-`docker-compose.prod.yml` runs the whole stack on one machine. Decision D14 runs it on a Hetzner Cloud server; see [Staging](#staging) for how that server is set up.
+`docker-compose.prod.yml` runs the whole stack on one machine. Decision D14 runs it on a Hetzner Cloud server; see [courtal.ro](#courtalro) for how that server is set up.
 
 ```
 cp infra/production.env.example infra/.env    # then fill it in
@@ -54,24 +54,25 @@ docker compose -f infra/docker-compose.prod.yml up -d
 4. Run `docker compose -f infra/docker-compose.prod.yml up -d --build`.
 5. Open `COURTAL_WEB_URL`. Emails go nowhere until `MAIL_HOST` points at a real mail server (decision D13: the Google Workspace relay).
 
-## Staging
+## courtal.ro
 
-https://staging.courtal.ro runs on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). It is the production stack plus [`docker-compose.staging.yml`](docker-compose.staging.yml):
+https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). There is no separate staging: every commit on main goes straight to courtal.ro once CI has passed on it, and the database is reset at the public launch. `staging.courtal.ro`, the former staging address, sends visitors on to courtal.ro.
 
-- **Email:** Mailpit catches every email; nothing is sent out. The inbox is https://staging.courtal.ro/mailpit/, with the user and password from `MAILPIT_UI_AUTH`.
-- **Search engines:** [`Caddyfile.staging`](Caddyfile.staging) sends `X-Robots-Tag: noindex`. There is no `robots.txt` block, because WhatsApp and other link preview crawlers must still read invite pages. To let only the team in, turn on the `basic_auth` block in that file; link previews then stop working.
+- **Email:** real email, through the Google Workspace relay from `noreply@courtal.ro` (D13). The relay knows the server by its IP addresses, so `MAIL_AUTH=false`.
+- **Search engines:** the Caddyfile sends `X-Robots-Tag: noindex` until the public launch. There is no `robots.txt` block, because WhatsApp and other link preview crawlers must still read invite pages.
+- **Signed-out visitors:** Home without a session goes to `/welcome`, until the website does this itself (COURTAL-55).
 - **Memory:** Java is capped at 300 MB (`BACKEND_JAVA_OPTIONS`) and the server has a 2 GB swap file.
 - **Storage:** RustFS on the same server (`bundled-storage`).
-- **Push:** staging has its own VAPID key pair in `.env` (`PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`), made on the server with the commands in `production.env.example`.
-- **Deploys:** the [Deploy staging workflow](../.github/workflows/deploy-staging.yml) deploys each commit on main once CI has passed on it. It connects as the `deploy` user, whose key may only run `courtal-deploy` ([`scripts/deploy-receive.sh`](scripts/deploy-receive.sh)). That command takes the image tag, a short-lived registry token and the stack's files, then runs [`scripts/deploy.sh`](scripts/deploy.sh), which waits until every service is healthy. To go back to an earlier version, revert the change on main: the revert deploys like any other commit. Only images still on the server can be started by hand, since unused ones are removed after each deploy.
-- **Demo games:** `DEMO_PASSWORD=... python infra/scripts/staging-demo.py https://staging.courtal.ro` creates the seed's sample open games, from today, with demo organisers.
+- **Deploys:** the [Deploy workflow](../.github/workflows/deploy.yml) deploys each commit on main once CI has passed on it. It connects as the `deploy` user, whose key may only run `courtal-deploy` ([`scripts/deploy-receive.sh`](scripts/deploy-receive.sh)). That command takes the image tag, a short-lived registry token and the stack's files, then runs [`scripts/deploy.sh`](scripts/deploy.sh), which waits until every service is healthy and reloads Caddy. To go back to an earlier version, revert the change on main: the revert deploys like any other commit.
+- **Backups:** every night at 03:30 Cluj time, [`scripts/backup.sh`](scripts/backup.sh) saves the database to `/opt/courtal/backups`, kept 30 days (a systemd timer, `courtal-backup.timer`). [`scripts/restore-check.sh`](scripts/restore-check.sh) loads a backup into a throwaway database to prove it restores. The copies are on the same server: off-server copies are still to choose (D14). Restoring production is in [`docs/production.md`](../docs/production.md).
+- **Demo games:** `DEMO_PASSWORD=... python infra/scripts/demo-games.py https://courtal.ro` creates the seed's sample open games, from today, with demo organisers.
 
-### Setting up a new staging server
+### Setting up a new server
 
 1. Create an Ubuntu server with your SSH key and a firewall that only lets in 22, 80, 443 (TCP and UDP) and ping. Point the DNS name at it, without a proxy in front, so Caddy can get the certificate.
 2. Make a deploy key (`ssh-keygen -t ed25519 -N "" -C courtal-deploy -f deploy_key`), then prepare the server with its public half:
    `ssh root@SERVER 'bash -s -- "$(cat deploy_key.pub)"' < infra/scripts/prepare-server.sh`
 3. Install the deploy command: `scp infra/scripts/deploy-receive.sh root@SERVER:/usr/local/bin/courtal-deploy`, then `ssh root@SERVER chmod 755 /usr/local/bin/courtal-deploy`.
-4. Write `/opt/courtal/infra/.env` (owned by `deploy`, mode 600) from [`production.env.example`](production.env.example) with the changes in [`staging.env.example`](staging.env.example), and new random secrets.
-5. In the repository's Actions settings, set the variable `STAGING_HOST` and the secrets `STAGING_SSH_KEY` (the private half of the deploy key) and `STAGING_KNOWN_HOSTS` (`ssh-keyscan SERVER`). Then delete the local copy of the key.
-6. Run the Deploy staging workflow ("Run workflow").
+4. Write `/opt/courtal/infra/.env` (owned by `deploy`, mode 600) from [`production.env.example`](production.env.example), with new random secrets.
+5. In the repository's Actions settings, set the variable `DEPLOY_HOST` and the secrets `DEPLOY_SSH_KEY` (the private half of the deploy key) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan SERVER`). Then delete the local copy of the key.
+6. Run the Deploy workflow ("Run workflow").

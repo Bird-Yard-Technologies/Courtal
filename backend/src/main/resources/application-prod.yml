@@ -9,7 +9,7 @@ spring:
     port: ${MAIL_PORT}
     username: ${MAIL_USERNAME}
     password: ${MAIL_PASSWORD}
-    # Sign-in and STARTTLS are on unless turned off; staging turns both off for Mailpit, which runs inside the stack.
+    # Sign-in and STARTTLS are on unless turned off: the Google relay needs no sign-in (MAIL_AUTH=false), Mailpit neither.
     properties:
       mail.smtp.auth: ${MAIL_AUTH:true}
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}

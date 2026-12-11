@@ -1,6 +1,7 @@
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { refreshSession as refreshTheSession } from "@/lib/session";
 
 import type { Chat, ChatMessage } from "./messages";
 
@@ -18,29 +19,14 @@ export const MAX_CATCH_UP_PAGES = 5;
  */
 export type Failure = "gone" | "failed";
 
-const refreshes = new WeakMap<ApiClient, Promise<boolean>>();
-
 /**
  * Gets a new session from the refresh cookie, after the API or the live connection answered that the
- * session has run out. True when it worked. Calls made at the same time share one refresh, so the live
- * connection and a message being sent do not use the refresh cookie twice.
+ * session has run out. True when it worked. It is the website's one refresh (src/lib/session.ts): calls
+ * made at the same time share it, so the live connection and a message being sent do not use the refresh
+ * cookie twice.
  */
-export function refreshSession(api: ApiClient = browserApi()): Promise<boolean> {
-  let running = refreshes.get(api);
-  if (!running) {
-    running = (async () => {
-      try {
-        const { response } = await api.POST("/api/v1/auth/refresh", { headers: await csrfHeaders(api) });
-        return response.ok;
-      } catch {
-        return false;
-      } finally {
-        refreshes.delete(api);
-      }
-    })();
-    refreshes.set(api, running);
-  }
-  return running;
+export async function refreshSession(api?: ApiClient): Promise<boolean> {
+  return (await refreshTheSession(api)) === "fresh";
 }
 
 /**

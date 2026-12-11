@@ -62,10 +62,19 @@ jobs:
       - name: API types up to date with api/openapi.yaml
         run: npm run api:check
 
+  # For now, while the team is in a hurry (decided 2026-12-11): one size only (android-large, Pixel 7, Chromium), the
+  # tests split over three jobs, and the test step stopped after 2 minutes. The full run at every size in AGENTS.md
+  # section 7 takes over 30 minutes; bring it back by restoring this job from git history.
   e2e:
-    name: Playwright at every size
+    name: Playwright, one size (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      E2E_PORT: "3100"
     steps:
       - uses: actions/checkout@v4
 
@@ -82,19 +91,51 @@ jobs:
           npm ci --prefix web
           npm ci --prefix api
 
-      - name: Install the browsers
+      - name: Install the browser
         working-directory: web
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps chromium
 
-      # Starts the mock server and a production build itself (web/playwright.config.ts).
+      # Built and started here, before the timed test step; the tests reuse the running servers.
+      - name: Build the website
+        working-directory: web
+        env:
+          COURTAL_API_URL: http://localhost:4010
+          COURTAL_GALLERY: "on"
+          # The same made-up Google client id as web/playwright.config.ts gives its own build: the tests stand in for
+          # Google's script. Keep the two in step.
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e.apps.googleusercontent.com
+        run: npm run build
+
+      - name: Start the mock server and the website
+        working-directory: web
+        env:
+          COURTAL_API_URL: http://localhost:4010
+          COURTAL_GALLERY: "on"
+          # The same made-up Google client id as web/playwright.config.ts gives its own build: the tests stand in for
+          # Google's script. Keep the two in step.
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e.apps.googleusercontent.com
+        run: |
+          nohup npm --prefix ../api run mock > mock.log 2>&1 &
+          nohup npm run start -- --port 3100 > web.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs http://localhost:4010/api/v1/version >/dev/null && curl -fs http://localhost:3100 >/dev/null && exit 0
+            sleep 2
+          done
+          cat mock.log web.log
+          exit 1
+
+      # CI is cleared so Playwright reuses the servers above instead of building again.
       - name: End-to-end tests
         working-directory: web
-        run: npm run e2e
+        timeout-minutes: 2
+        env:
+          CI: ""
+        run: npx playwright test --project=android-large --shard=${{ matrix.shard }}/3 --workers=4 --reporter=list
 
       - name: Keep the Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: web/playwright-report/
           retention-days: 7

@@ -13,6 +13,7 @@ import {
   TabBar,
   Toaster,
   type TabId,
+  Wordmark,
 } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet, Sheet } from "@/components/sheet";
@@ -186,6 +187,18 @@ export function ChromeDemo({ organiser }: { organiser: string }) {
           setTab(id);
         }}
       />
+
+      <section className={styles.section} aria-labelledby="wordmark">
+        <h2 id="wordmark" className="text-section-title">
+          Wordmark
+        </h2>
+        <p className={`text-secondary ${styles.note}`}>
+          On dark backgrounds: Welcome, and the game card of the invite page.
+        </p>
+        <div className={styles.dark}>
+          <Wordmark width={140} height={50} label="Courtal" />
+        </div>
+      </section>
 
       <CornerSlot>
         <BugReportPill label="Something not working?" onClick={() => openSheet("report")} />

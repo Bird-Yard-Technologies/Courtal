@@ -1,6 +1,6 @@
-"""Fills staging with demo games (COURTAL-100), through the public API, so it works against any deployed version.
+"""Fills Courtal with demo games (COURTAL-100), before the public launch, through the public API, so it works against any deployed version.
 
-    DEMO_PASSWORD=... python infra/scripts/staging-demo.py https://staging.courtal.ro
+    DEMO_PASSWORD=... python infra/scripts/demo-games.py https://courtal.ro
 
 - The games are the seed's SAMPLE_OPEN_GAMES (kit/data/seed.json): their days count from today, so run it again
   whenever the demo games have passed.

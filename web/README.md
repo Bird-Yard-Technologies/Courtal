@@ -19,6 +19,7 @@ The browser never calls the backend directly. It calls `/api/...` on the website
 | Variable | Default | What it is |
 |---|---|---|
 | `COURTAL_API_URL` | `http://localhost:8080` | The backend, or the mock server at `http://localhost:4010`. Read when the website is built and when it starts. Put it in `web/.env.local` to change it locally |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | not set | The OAuth client id from Google Cloud, for "Continue with Google" (decision in `docs/decisions.md`: one client for every environment). It is public: browsers see it. Read when the website is built, and by `npm run dev`; put it in `web/.env.local` locally. The backend needs the same id in `GOOGLE_CLIENT_IDS`. Not set: the Google button says it is not available |
 | `COURTAL_GALLERY` | not set | `on` serves the component gallery in a production build, as the Playwright tests do. `npm run dev` always serves it |
 
 ## Commands
@@ -53,7 +54,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 
 - **Pages:** `src/app/[lang]/`.
   - **The four tabs** (`(app)/`): Home at `/`, `/courts`, `/games` and `/profile`, inside `AppShell` (`src/components/shell`). Until their screens are built, each shows its title and a sample sheet.
-  - **Public pages** (`(public)/`): Welcome at `/welcome`, for now only its frame with the dark map. Sign-up and the invite page `/g/{code}` join it later. E2-S9 sends signed-out visitors from the tabs to Welcome in `src/proxy.ts`.
+  - **Public pages** (`(public)/`): Welcome at `/welcome` with the Create account and Welcome back sheets, `/reset-password` (see "Welcome and sign-in") and the invite page `/g/{code}` (see "The invite page"). `src/proxy.ts` sends signed-out visitors from the tabs to Welcome (see "The signed-in session").
   - **Anything else** shows a not-found page in the visitor's language.
 - **Layout:**
   - **Phones:** the page fills the width, at most 640 px, with the floating tab bar.
@@ -70,6 +71,35 @@ When the contract changes, run `npm run api:generate` and commit the result.
   - **Where it is served:** in development only, or in a build made with `COURTAL_GALLERY=on`. It is in English and never indexed.
   - **Completeness:** `catalogue.test.ts` fails when a component in `src/components` is missing from `catalogue.ts`.
 
+## Welcome and sign-in
+
+- **Where:** `src/features/auth/`. Welcome is `src/app/[lang]/(public)/welcome/page.tsx` (screenshot 01-welcome); Get started opens Create account as `?sheet=signup` and I have an account opens Welcome back as `?sheet=signin` (`AuthSheets.tsx`, screenshot 02-signup). There is no "About you" step (decision D3).
+- **After signing in or up:** `enterApp()` in `auth-api.ts` loads the page the person came for, or else Home, afresh and in the sheet's place in the history (see "The signed-in session").
+- **Email and password:** `POST /api/v1/auth/sign-up` (with the page's language) and `/auth/sign-in`. The website checks the email's shape and, for a new password, 10 characters, before sending (`validate.ts`). Errors show right under their field, inside the card (`errors.ts`); too many attempts and other failures show under the card. The backend's own messages are in English only, so the website shows its own texts.
+- **Google:** Google's own button (Google Identity Services), which gives the ID token for `POST /api/v1/auth/google`.
+  - `google.ts` loads `https://accounts.google.com/gsi/client?hl={language}` only once a sheet opens, so looking at Welcome never contacts Google. It needs `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, and the page's address among the client's allowed origins (`http://localhost:3000` locally, so run the website on port 3000 to try it).
+  - Google draws its button 40 px high and at most 400 px wide. `GoogleButton.tsx` scales it, proportions kept, to the height of the Apple button (54 px), and never wider than the sheet.
+  - When Google cannot be used (no client id, the script blocked or offline) the prototype's white button stands in and says "Sign in with Google is not available right now." The same toast shows when the backend answers 501 (no `GOOGLE_CLIENT_IDS`).
+- **Apple:** the buttons are shown and say "Sign in with Apple is not available yet." until COURTAL-52.
+- **Forgot password?** sends the reset link to the email typed in the field (`POST /api/v1/auth/password-reset`) and shows the prototype's "Reset link sent". With no email typed, the field asks for one.
+- **Reset password page:** `/reset-password?token=...`, where the email's link leads (`ResetPasswordForm.tsx`). It sends the token and the new password to `/auth/password-reset/confirm`, then leads to Sign in. A used, expired or missing token says so. The kit has no design for this page.
+- **Tests:** `validate.test.ts`, `errors.test.ts`, `auth-api.test.ts`, `google.test.ts` and `e2e/auth.spec.ts`. The end-to-end tests answer the sign-in calls themselves and stand in for Google's script, so no test contacts Google; the build they run has a made-up client id (`playwright.config.ts`).
+- **Not working yet:** signing in with a real Google account needs the backend running with `GOOGLE_CLIENT_IDS`. A signed-in person who opens `/welcome` still sees Welcome.
+
+## The signed-in session
+
+- **Where:** `src/proxy.ts` on the server, `src/lib/session.ts` in the browser, and `src/lib/session-paths.ts` for what both need: which pages need an account and the address to return to.
+- **The backend's cookies:** signing in sets two httpOnly cookies. `courtal_session` is the access token; it goes with every request and lasts about 15 minutes. `courtal_refresh` gets a new pair; it is only sent to `/api/v1/auth`, so pages never see it. A refresh token works once, and using an old one signs the person out everywhere.
+- **The website's own cookie:** `courtal_signed_in=1` says that this browser signed in and has not signed out. It holds no secret. It is what lets a page open the next day, when the access token is long gone and only the refresh cookie is left. The server sets it again, for 400 days, with every tab a signed-in person opens; the browser sets it right after signing in and clears it on sign-out or when the session ends.
+- **Pages that need an account:** the four tabs (`/`, `/games`, `/courts`, `/profile`). Without either cookie, `src/proxy.ts` answers with a redirect to `/welcome?next=...`, where `next` is the page asked for, sheets included. Welcome, the reset page, the gallery and pages that do not exist open for everyone. The cookies are not checked there: the proxy only decides which page to show, the pages hold no personal data, and the backend checks the session on every API call.
+- **Back to the page:** after signing in or up, `enterApp()` opens `next`. `safeNext()` only accepts a path on this website, never another website, Welcome or the API.
+- **Refreshing:** `browserApi()` uses `sessionFetch()`. A call answered 401 gets a new session (`POST /api/v1/auth/refresh`) and is made once more; a call made after the access token ran out gets the new session first. `SessionKeeper` (in the app layout) refreshes about a minute before the access token runs out while a tab is open and visible; a tab in the background waits until it is looked at again. When that is comes from the answer's `accessTokenExpiresAt` and its own `Date`, so a phone with a wrong clock still refreshes on time. It is kept in `localStorage` (`courtal.session`), for reloads and other tabs.
+- **One refresh at a time:** calls in one tab share one refresh, and tabs take turns through a Web Lock (`courtal-session-refresh`); a tab that waited and finds that another one refreshed skips its own. The chat uses the same refresh.
+- **A session that cannot be refreshed:** when the refresh answers 401, the browser forgets the session and opens `/welcome?session=expired&next=...&sheet=signin`: Welcome back, with "Your session ended. Sign in again." above the buttons. Signing in returns to the page. A refresh that gets no answer (offline, a 5xx) keeps the session and is tried again.
+- **Signing out:** Sign out and Delete account call the backend, which clears its cookies, then `forgetSession()` clears the website's cookie and `localStorage`, and Welcome is loaded afresh, so nothing of the account stays in memory. Other open tabs notice and go to Welcome too.
+- **Tests:** `proxy.test.ts`, `session-paths.test.ts`, `session.test.ts` and `e2e/session.spec.ts`. Every other end-to-end test starts signed in: `e2e/fixtures.ts` sets `courtal_session`; a test for signed-out visitors says `test.use({ signedIn: false })`.
+- **With the mock server:** signing in sets no cookies there, and the mock answers 401 to calls without `courtal_session`. After signing in locally the tabs open (the website's own cookie), but to see them with data, add a `courtal_session` cookie with any value in the browser's developer tools.
+
 ## Organise a game
 
 - **Where:** `src/features/organise/`. The sheet opens from Home's "Organise a game" button and lives in the tabs' layout, so `?sheet=organise` opens it on any tab.
@@ -77,7 +107,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Reference data:** sports, formats, positions, levels, cities, venues and time windows come from `kit/data/seed.json`, read by `src/lib/reference/seed.ts` when the pages are built. The website must therefore be built from the whole repository, not from `web/` alone.
 - **Dates:** the day buttons show the next seven days in `Europe/Bucharest`, worked out in the browser (`src/lib/dates.ts`), so the build never fixes a date.
 - **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`.
-- **Signing in:** creating a game needs a session, and the website has no sign-in yet (COURTAL-54 and 55). The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
+- **Signing in:** creating a game needs a session. The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
 
 ## Find a match
 
@@ -94,14 +124,31 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The game card:** `summary.ts` writes its lines (date, venue and level, who is still needed) in the page's language, from the game and the seed (`shareReference()` in `src/lib/reference/seed.ts`). `summary.test.ts` covers them.
 - **The message:** `GET /api/v1/games/{gameId}/invite-message`, Romanian first as in the prototype. The mock server always answers with its Romanian example, so the end-to-end tests answer it themselves in both languages.
 - **Share invite:** the phone's own share sheet (`navigator.share`) with the message, which holds the link. Where there is none, as on most desktops, `ShareMenu.tsx` offers WhatsApp (`wa.me`), email (`mailto:`) and Copy message, in the look of the prototype's share panel.
-- **Open the group chat** opens the chat sheet on top (see Chat). **Not working yet:** "See what players get" waits for the invite page (COURTAL-63); it is shown, disabled.
+- **Open the group chat** opens the chat sheet on top (see Chat). **See what players get** is a link to the game's invite page.
+
+## The invite page
+
+- **Where:** `src/app/[lang]/(public)/g/[code]/page.tsx` and `src/features/invite/`. It is what the organiser's friends open from WhatsApp, with or without an account (screenshot 11-invite).
+- **Rendered on the server**, in the visitor's language:
+  - The page reads `GET /api/v1/public/invites/{code}` as a signed-out visitor, once for the link preview and the page. The page's HTML is the same for everyone.
+  - It passes the visitor's `X-Forwarded-For` on, because the API limits invite reads per address and would otherwise count every visitor as the website itself.
+  - A code the API could not have made (`validCode()`) shows "Game not found" without asking the API.
+- **Link preview:** `generateMetadata` writes the title, the description and the sport's court image as Open Graph tags. `preview.ts` writes the texts with the first lines of the seed's invite message (`INVITE_TEMPLATES`), so the card reads like the message above it: "Football 6v6, Saturday at 19:00. Who's in?". Next sends the tags in the `<head>` to apps that do not run scripts, WhatsApp included. Invite pages are private, so they carry `noindex`.
+- **A signed-in visitor:** the browser reads the invite again (`InviteView.tsx`), and the answer says whether they are already in, asked to join or organise the game.
+- **Joining (decision D2):** there is no name to type.
+  - Signed out, Join game opens `/welcome?next=/g/{code}?spot=def&sheet=signup`. After signing up or in, the visitor is back on the page with the spot still picked (`inviteAddress()` and `pickFrom()` in `invite.ts`), and taps Join game.
+  - Signed in, it calls `POST /api/v1/invites/{code}/join`. With approval on, the button is "Ask to join" and the page says who has to accept.
+  - "Find one later" games show "When can you play?" with one tile per day and time of day. The API takes days and times of day as two lists, so the tiles are sent as every day and every time of day among them.
+- **Is the game over?** The server only trusts the game's own status. The browser also checks its clock once the page runs: the API refuses to join from the game's start.
+- **Not built:** the "Get the app" prompt, which stays hidden until the apps exist.
+- **Tests:** `invite.test.ts`, `preview.test.ts` and `invite-api.test.ts`, and `e2e/invite.spec.ts`. The mock server has one example game, on 12 December 2026, so the end-to-end tests set the browser's clock before it.
 
 ## Chat
 
 - **Where:** `src/features/chat/`. The chat sheet (screenshot `17-chat`) opens as `?sheet=chat:{gameId}`, on top of whatever is open, so closing it goes back there. Open it with `openChat(gameId)` from `open-chat.ts`. The Share sheet's "Open the group chat" uses it; the game sheet (COURTAL-72) and the Chats inbox (COURTAL-77) connect theirs the same way.
 - **What it loads:** the header from `GET /api/v1/games/{gameId}/chat` each time it opens, then the newest messages. Older ones load as you scroll up. Opening the chat marks it read, and so does every new message while it stays open; one that arrives while the page is hidden is marked read when you come back. A first page that could not be loaded is asked for again by itself. Yours are the ones with your own user id, from `/api/v1/me`; until that answers no message is drawn, and the chat then opens at the newest one. System messages (`chat_opened`, `payment_requested`, `payment_reminder`) get their text from the `chat` block; one the website does not know is left out.
 - **Sending:** `POST /api/v1/chats/{chatId}/messages`, never over the live connection. Enter or the arrow sends; the message shows faded until the server has it. If it fails, it goes back into the field, in front of anything typed since, with a short line; if the chat has closed meanwhile (409 `chat-closed`), the field gives way to the closed line.
-- **A session that ran out:** a call answered 401 gets a new session (`POST /api/v1/auth/refresh`) and is made once more, so a message is not lost to it. The live connection does the same when the server says `unauthorized`; the two share one refresh (`refreshSession` in `chat-api.ts`). Other tabs are not coordinated yet: that belongs to the session handling of COURTAL-55.
+- **A session that ran out:** a call answered 401 gets a new session (`POST /api/v1/auth/refresh`) and is made once more, so a message is not lost to it. The live connection does the same when the server says `unauthorized`; the two share the website's one refresh (see "The signed-in session"), which other tabs wait for.
 - **No longer in the game:** when the server says the chat is not yours (404, or `chat-not-found` on the live connection), the messages and the field give way to one line.
 - **Live:** `live.ts` keeps a STOMP connection (`api/CHAT.md`) on `/ws` while the chat is open. `next.config.ts` forwards `/ws` to the API like `/api`, so the session cookie goes with it, and `src/proxy.ts` leaves it alone. `stomp.ts` is the small part of STOMP 1.2 this needs; there is no library. The CSRF token is fetched before the socket opens, so CONNECT goes out at once. After every connect the sheet loads the newest pages and merges them by id, because the connection does not replay what it missed. When more was missed than five pages, the chat starts over from the newest and loads the rest as you scroll up, so nothing is skipped in between. It reconnects by itself after a drop (1, 2, 5, 10, then every 30 seconds), and at once when the browser is back online or the page is shown again. A connection that misses its heartbeats for 25 seconds counts as dead, which is noticed within 5 seconds more; a socket that is not connected 15 seconds after it was made is given up and tried again. The `closed` event turns the chat read-only.
 - **Tests:** `stomp.test.ts`, `live.test.ts` (a fake WebSocket), `messages.test.ts` and `chat-api.test.ts`; `e2e/chat.spec.ts` plays the server's side of the WebSocket with `page.routeWebSocket`. With the mock server, `/ws` has nothing behind it and the sheet keeps retrying quietly. Two real browsers chatting needs the backend: run it with `infra/` docker-compose and start the website with `COURTAL_API_URL=http://localhost:8080`.
@@ -204,7 +251,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Badges:** the six from the backend, earned ones with their date in Cluj's time, the others with a bar and "4 of 5".
 - **Your games:** Joined shows "Waiting for {organiser}" with Cancel, or "Confirmed" with Leave, which asks first. Both use `DELETE /api/v1/games/{gameId}/my-spot`, so Cancel first reads the game (`/detail`): if the request was accepted in the meantime it asks as Leave does, instead of leaving without a question. A row goes as soon as you are out, only the joined list loads again, and the rest of the page stays. When there is nothing left to cancel or leave (404 or 409), the row goes with a message. Organised shows the requests waiting, with Manage. Opening a game and Manage show "This screen is being built." until the game sheet (E4-S7) and the organiser sheet (E4-S8) exist.
 - **History:** past games from `/me/history`; Organised keeps the ones you organised and shows whether they were full.
-- **Settings:** Notifications shows "This screen is being built." until E9-S3. Delete account asks first, then calls `DELETE /api/v1/me?confirm=true`; Sign out calls `POST /api/v1/auth/sign-out`. Both then go to Welcome.
+- **Settings:** Notifications shows "This screen is being built." until E9-S3. Delete account asks first, then calls `DELETE /api/v1/me?confirm=true`; Sign out calls `POST /api/v1/auth/sign-out`. Both then forget the session in the browser and load Welcome afresh.
 - **Helpers:** `profile.ts` turns the API's answers into what each row shows, with unit tests in `profile.test.ts`; `profile-data.ts` loads and saves, with unit tests in `profile-data.test.ts`. The end-to-end tests are `e2e/profile.spec.ts`, with their data in `e2e/profile-fixtures.ts`.
 
 ## End-to-end tests
@@ -222,7 +269,7 @@ Playwright runs every test at each size in `AGENTS.md` section 7, plus one run a
 | `text-zoom-200` | Pixel 7 at 200% text size | Chromium |
 | `kit` | exactly 390 x 844 at 2x, the size of `kit/screenshots/` | WebKit |
 
-- Import `test` and `expect` from `e2e/fixtures.ts`, not from `@playwright/test`, so the text zoom applies.
+- Import `test` and `expect` from `e2e/fixtures.ts`, not from `@playwright/test`, so the text zoom applies and the test starts signed in.
 - Call `expectLayoutOk(page)` from `e2e/layout.ts` on every screen. It fails if the page scrolls sideways, if a control stays hidden under a fixed bar, or if a tap target is smaller than 44 px.
 - Screen comparisons with the kit go in `*.kit.spec.ts` files. They run only in the `kit` project.
 - To test against a running backend instead of the mock: `E2E_API_URL=http://localhost:8080 npm run e2e`.

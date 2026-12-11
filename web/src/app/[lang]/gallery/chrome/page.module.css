@@ -71,3 +71,11 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Behind the wordmark, which is drawn for dark backgrounds */
+.dark {
+  display: flex;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: var(--color-abyss);
+}
