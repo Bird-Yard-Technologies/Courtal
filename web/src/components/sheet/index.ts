@@ -1,2 +1,11 @@
 export { Sheet, type SheetProps } from "./Sheet";
-export { closeSheet, openSheet, parseEntry, replaceSheet, useSheetStack } from "./sheet-stack";
+export {
+  closeSheet,
+  closeSheetsThen,
+  openSheet,
+  parseEntry,
+  replaceSheet,
+  topSheet,
+  useSheetParam,
+  useSheetStack,
+} from "./sheet-stack";
