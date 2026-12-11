@@ -3,6 +3,7 @@ import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
 import { GameSheets } from "@/features/game/GameSheets";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { ChatSheet } from "@/features/chat/ChatSheet";
+import { ChatsSheet } from "@/features/chat/ChatsSheet";
 import { AppShell } from "@/components/shell";
 import { FindSheet } from "@/features/find/FindSheet";
 import { findReference } from "@/features/find/reference";
@@ -28,6 +29,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <GameSheets />
       {/* The chat sheet (COURTAL-76) */}
       <ChatSheet />
+      {/* The Chats inbox (COURTAL-77) */}
+      <ChatsSheet />
       {/* The Find a match sheet (COURTAL-83) */}
       <FindSheet reference={findReference(language)} />
       {/* The venue sheet (COURTAL-87) */}

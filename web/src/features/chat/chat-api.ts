@@ -3,6 +3,7 @@ import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { refreshSession as refreshTheSession } from "@/lib/session";
 
+import type { Inbox } from "./inbox";
 import type { Chat, ChatMessage } from "./messages";
 
 export type ChatMessagesPage = components["schemas"]["ChatMessagesPage"];
@@ -43,6 +44,21 @@ async function withSession<R extends { response: Response }>(
 }
 
 const failure = (response: Response): Failure => (response.status === 404 ? "gone" : "failed");
+
+/** How many chats the inbox asks for: the most the API gives at once. */
+export const INBOX_SIZE = 100;
+
+/** The Chats inbox: my chats, latest activity first, and how many are unread. */
+export async function loadChats(api: ApiClient = browserApi()): Promise<Inbox | "failed"> {
+  try {
+    const { data } = await withSession(api, () =>
+      api.GET("/api/v1/chats", { params: { query: { limit: INBOX_SIZE } } }),
+    );
+    return data ? { chats: data.items, unreadCount: data.unreadCount } : "failed";
+  } catch {
+    return "failed";
+  }
+}
 
 /** A game's chat, for its header. `null` when it could not be loaded, or you are not in the game. */
 export async function loadGameChat(gameId: string, api: ApiClient = browserApi()): Promise<Chat | null> {

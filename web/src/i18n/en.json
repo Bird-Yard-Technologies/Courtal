@@ -397,7 +397,19 @@
     "closed": "This chat has closed. You can still read it.",
     "failed": "This chat could not be loaded.",
     "gone": "You are no longer in this game, so you cannot see its chat.",
-    "notSent": "Your message was not sent. Try again."
+    "notSent": "Your message was not sent. Try again.",
+    "inbox": "Chats",
+    "inboxNote": "Every game gets one. It closes when the game ends.",
+    "inboxEmpty": "No chats yet. Join or organise a game and its chat shows up here.",
+    "inboxFailed": "Your chats could not be loaded.",
+    "unread": "Unread",
+    "pastChats": "Past chats",
+    "closedChat": "Closed",
+    "unreadOne": "Chats, {n} unread",
+    "unreadFew": "Chats, {n} unread",
+    "unreadOther": "Chats, {n} unread",
+    "today": "Today",
+    "tomorrow": "Tomorrow"
   },
   "comingSoon": {
     "body": "This screen is being built.",

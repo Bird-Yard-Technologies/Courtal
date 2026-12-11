@@ -4,6 +4,8 @@ import { createApiClient } from "@/lib/api/client";
 import { forgetSession } from "@/lib/session";
 
 import {
+  INBOX_SIZE,
+  loadChats,
   loadMessages,
   loadMissed,
   markRead,
@@ -188,5 +190,39 @@ describe("sendMessage", () => {
     expect(await sendMessage(CHAT, "x", problem("internal", 500))).toEqual({ ok: false, why: "failed" });
     // You left the game, or were removed.
     expect(await sendMessage(CHAT, "x", problem("chat-not-found", 404))).toEqual({ ok: false, why: "gone" });
+  });
+});
+
+describe("the Chats inbox", () => {
+  const summary = {
+    id: CHAT,
+    gameId: "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c",
+    title: "Football 6v6",
+    sportId: "football",
+    startsAt: "2026-12-12T17:00:00Z",
+    lastMessage: message("m1"),
+    unread: true,
+    readOnly: false,
+  };
+
+  it("loads my chats and how many are unread, as many as the API gives at once", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({ items: [summary], nextCursor: null, unreadCount: 1 }),
+    );
+    const inbox = await loadChats(createApiClient("http://api.test", fetch));
+    expect(inbox).toEqual({ chats: [summary], unreadCount: 1 });
+    const asked = fetch.mock.calls[0][0];
+    const url = new URL(asked instanceof Request ? asked.url : String(asked));
+    expect(url.pathname).toBe("/api/v1/chats");
+    expect(url.searchParams.get("limit")).toBe(String(INBOX_SIZE));
+  });
+
+  it("says so when they could not be loaded", async () => {
+    const down = createApiClient("http://api.test", async () => new Response(null, { status: 503 }));
+    expect(await loadChats(down)).toBe("failed");
+    const offline = createApiClient("http://api.test", async () => {
+      throw new TypeError("offline");
+    });
+    expect(await loadChats(offline)).toBe("failed");
   });
 });

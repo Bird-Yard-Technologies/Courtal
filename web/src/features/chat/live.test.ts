@@ -4,6 +4,7 @@ import {
   CATCH_UP_DELAY_MS,
   CONNECT_TIMEOUT_MS,
   connectChatLive,
+  connectChatsLive,
   type ChatEvent,
   type LiveStatus,
 } from "./live";
@@ -323,6 +324,29 @@ describe("the live connection", () => {
     await handshake();
     await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS);
     expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("subscribes to every chat of the inbox on one connection, and passes on their events", async () => {
+    const h = handlers();
+    const stop = connectChatsLive([CHAT, "second"], h, {
+      url: "ws://courtal.test/ws",
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+    });
+    await handshake();
+
+    expect(FakeSocket.all).toHaveLength(1);
+    const subscribes = last()
+      .frames()
+      .filter((frame) => frame.command === "SUBSCRIBE");
+    expect(subscribes.map((frame) => frame.headers)).toEqual([
+      { id: "sub-0", destination: `/topic/chats/${CHAT}` },
+      { id: "sub-1", destination: "/topic/chats/second" },
+    ]);
+    last().push(event(CHAT, "m1"));
+    last().push(event("second", "m2"));
+    last().push(event("another", "m3"));
+    expect(h.onEvent.mock.calls.map(([e]) => e.message?.id)).toEqual(["m1", "m2"]);
     stop();
   });
 

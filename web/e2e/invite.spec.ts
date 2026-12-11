@@ -206,6 +206,9 @@ test.describe("The invite page, signed out", () => {
 
     await expect(page).toHaveURL(`/g/${CODE}?spot=def`);
     await expect(spots(page).getByRole("radio", { name: /^Defender/ })).toBeChecked();
+    // The website went back by itself, not through page.goto: wait for React to take the page over, as the
+    // fixture does after every load, or the tap on Join is lost.
+    await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
     await joinButton(page).click();
 
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();

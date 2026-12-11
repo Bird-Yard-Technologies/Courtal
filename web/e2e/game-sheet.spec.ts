@@ -333,9 +333,14 @@ test.describe("Game sheet", () => {
     await expect(s.getByRole("list", { name: "Players" })).toContainText("You");
     await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
 
-    // The chat sheet comes with COURTAL-76.
+    // The group chat opens on top, and closing it comes back to the game.
     await s.getByRole("button", { name: "Group chat" }).click();
-    await expect(toast(page, "This screen is being built.")).toBeVisible();
+    const chat = page.locator('dialog[data-sheet="chat"]');
+    await expect(chat).toHaveAttribute("data-state", "open");
+    await expect(page).toHaveURL(new RegExp(`game(:|%3A)${GAME_ID}.*chat(:|%3A)${GAME_ID}`));
+    await page.keyboard.press("Escape");
+    await expect(chat).toHaveCount(0);
+    await expect(s).toHaveAttribute("data-state", "open");
 
     await s.getByRole("button", { name: "Leave this game" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });

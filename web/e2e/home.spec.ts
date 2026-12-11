@@ -67,6 +67,11 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
     }
     return route.fallback();
   });
+  // The Chats inbox has its own tests (chats.spec.ts): here it is empty, so the chat button has no badge.
+  await page.route(
+    (url) => url.pathname === "/api/v1/chats",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null, unreadCount: 0 } }),
+  );
   await page.route("**/api/v1/open-games?*", async (route: Route) => {
     const sportId = new URL(route.request().url()).searchParams.get("sportId") ?? "all";
     server.sportsAsked.push(sportId);
