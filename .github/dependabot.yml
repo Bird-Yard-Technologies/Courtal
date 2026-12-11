@@ -1,6 +1,11 @@
 # Dependency updates (COURTAL-103). Dependabot opens a pull request when a dependency has a newer version, and at once
 # for a known vulnerability (with Dependabot alerts on in the repository's security settings). Each pull request goes
 # through CI like any other change; the folder's owner reviews it (backend and api: agent A, web: agent B).
+#
+# - Minor and patch updates of one folder come together in one pull request a week.
+# - Security fixes always come, whatever their size.
+# - Major versions of the runtimes and the language (Java, Node, TypeScript) are never proposed: changing them is a
+#   deliberate decision (D17), made by the team.
 version: 2
 updates:
   - package-ecosystem: gradle
@@ -11,8 +16,8 @@ updates:
     open-pull-requests-limit: 5
     labels: [dependencies, backend]
     groups:
-      spring:
-        patterns: ["org.springframework*"]
+      backend:
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /api
@@ -21,6 +26,9 @@ updates:
       day: monday
     open-pull-requests-limit: 3
     labels: [dependencies, backend]
+    groups:
+      api:
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /web
@@ -29,6 +37,14 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     labels: [dependencies, web]
+    groups:
+      web:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directory: /infra/docker
@@ -37,6 +53,12 @@ updates:
       day: monday
     open-pull-requests-limit: 3
     labels: [dependencies, backend]
+    ignore:
+      # The Java and Node versions are a team decision (D17); only their patch and minor images update here.
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+      - dependency-name: node
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -44,3 +66,6 @@ updates:
       interval: monthly
     open-pull-requests-limit: 3
     labels: [dependencies, backend]
+    groups:
+      actions:
+        update-types: [minor, patch]
