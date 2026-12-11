@@ -4,6 +4,7 @@
 #
 # COURTAL_API_URL is where the website forwards /api. It is read when the website is built and again when it starts
 # (web/next.config.ts), so the build argument and the container's environment should match.
+# NEXT_PUBLIC_GOOGLE_CLIENT_ID is built into the pages; CI passes the repository variable GOOGLE_CLIENT_ID.
 
 FROM node:24-alpine AS build
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -14,6 +15,10 @@ COPY kit/ /src/kit/
 COPY web/ ./
 ARG COURTAL_API_URL=http://backend:8080
 ENV COURTAL_API_URL=${COURTAL_API_URL}
+# The Google OAuth client id for "Continue with Google". It is public, and built into the pages (NEXT_PUBLIC_), so it
+# is a build argument. Empty: the Google button says it is not available. One client serves every environment (D14).
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
+ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
 RUN npm run build && rm -rf .next/cache
 
 FROM node:24-alpine
