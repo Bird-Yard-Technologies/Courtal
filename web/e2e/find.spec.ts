@@ -3,7 +3,7 @@ import type { Locator, Page, Request, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
-import { fingerDrag, fingerHoldAndDrag } from "./find-touch";
+import { fingerDrag, fingerDragThenSecondFinger, fingerHoldAndDrag } from "./find-touch";
 
 /*
  * The Find a match sheet (COURTAL-83). Sending goes to the Prism mock server, which checks the body against
@@ -35,7 +35,8 @@ const EDITED = {
   levelId: "beg",
   cityId: "cluj",
   distanceKm: 10,
-  near: null,
+  // Set by another client: the website never asks for the device's position, but must not lose this.
+  near: { lat: 46.7712, lng: 23.6236 },
   days: ["2026-12-09", "2026-12-11", "2026-12-13"],
   perDay: true,
   timeWindowIds: [],
@@ -73,9 +74,18 @@ async function openFind(page: Page) {
   await page.getByRole("button", { name: "Find a match" }).click();
   await expect(sheet(page)).toHaveAttribute("data-state", "open");
   await expect(page).toHaveURL(/\?sheet=find$/);
-  // The sport comes from /me once it has loaded.
+  // The sport and the level come from /me once it has loaded. Tennis is also the first sport, so only the
+  // level (Advanced, not the default) shows that /me has arrived.
   await expect(sheet(page).getByRole("button", { name: "Tennis", pressed: true })).toBeVisible();
-  await page.waitForTimeout(500);
+  await expect(sheet(page).getByRole("radio", { name: "Advanced" })).toHaveAttribute("aria-checked", "true");
+}
+
+/** Opens a sheet as a link inside the app would: a new history entry, without loading the page again. */
+async function openInPage(page: Page, entry: string) {
+  await page.evaluate((entry) => {
+    window.history.pushState(null, "", `?sheet=${entry}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, entry);
 }
 
 async function sendAndReadBody(page: Page, method = "POST") {
@@ -101,6 +111,19 @@ const sheetScroll = (page: Page) =>
     }
     return 0;
   });
+
+/** Waits for the sheet to stop moving: a finger's scroll coasts on for a moment after it lifts. */
+async function scrollSettled(page: Page) {
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const now = await sheetScroll(page);
+      const still = now === last;
+      last = now;
+      return still;
+    })
+    .toBe(true);
+}
 
 const pressed = (locator: Locator) => expect(locator).toHaveAttribute("aria-pressed", "true");
 const notPressed = (locator: Locator) => expect(locator).toHaveAttribute("aria-pressed", "false");
@@ -297,6 +320,77 @@ test.describe("Find a match", () => {
     await pressed(cell(page, "Friday 11 December", 12));
   });
 
+  test("a finger between two cells scrolls and picks as on the nearest cell", async ({
+    page,
+    browserName,
+    hasTouch,
+  }) => {
+    test.skip(!hasTouch, "Phones only: the desktop has no touch screen.");
+    await openFind(page);
+    await days(page).getByRole("button", { name: "Thursday 10 December" }).click();
+    await days(page).getByRole("button", { name: "Friday 11 December" }).click();
+    await perDay(page).click();
+
+    // The 4 px between Friday 14:00 and 15:00.
+    await cell(page, "Friday 11 December", 14).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const above = (await cell(page, "Friday 11 December", 14).boundingBox())!;
+    const below = (await cell(page, "Friday 11 December", 15).boundingBox())!;
+    const gap = { x: above.x + above.width / 2, y: (above.y + above.height + below.y) / 2 };
+    const landsOn = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.hasAttribute("data-cell"),
+      gap,
+    );
+    expect(landsOn).toBe(false);
+
+    // Up from the gap: the sheet scrolls, as from a cell, and nothing is picked.
+    const before = await sheetScroll(page);
+    await fingerDrag(page, browserName, [gap, { x: gap.x, y: gap.y - 40 }, { x: gap.x, y: gap.y - 120 }]);
+    expect(await sheetScroll(page)).toBeGreaterThan(before + 60);
+    await expect(grid(page).getByRole("button", { pressed: true })).toHaveCount(0);
+
+    // Sideways from a gap, just under Friday 17:00, into Thursday: the drag starts on the nearest cell.
+    // In the middle of the sheet, away from the edges where a selecting drag scrolls it.
+    await scrollSettled(page);
+    await cell(page, "Friday 11 December", 17).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const friday = (await cell(page, "Friday 11 December", 17).boundingBox())!;
+    const thursday = await centre(cell(page, "Thursday 10 December", 17));
+    const under = { x: friday.x + friday.width / 2, y: friday.y + friday.height + 1 };
+    await fingerDrag(page, browserName, [under, { x: (under.x + thursday.x) / 2, y: under.y }, thursday]);
+    await pressed(cell(page, "Friday 11 December", 17));
+    await pressed(cell(page, "Thursday 10 December", 17));
+    await expect(grid(page).getByRole("button", { pressed: true })).toHaveCount(2);
+  });
+
+  test("a second finger ends the drag, and the mouse does not carry it on", async ({
+    page,
+    browserName,
+    hasTouch,
+  }) => {
+    test.skip(!hasTouch, "Phones only: the desktop has no touch screen.");
+    await openFind(page);
+    await days(page).getByRole("button", { name: "Thursday 10 December" }).click();
+    await days(page).getByRole("button", { name: "Friday 11 December" }).click();
+    await perDay(page).click();
+
+    const start = await centre(cell(page, "Thursday 10 December", 18));
+    const side = await centre(cell(page, "Friday 11 December", 18));
+    const other = await centre(cell(page, "Thursday 10 December", 16));
+    await fingerDragThenSecondFinger(
+      page,
+      browserName,
+      [start, { x: (start.x + side.x) / 2, y: start.y }, side],
+      other,
+    );
+    await pressed(cell(page, "Thursday 10 December", 18));
+    await pressed(cell(page, "Friday 11 December", 18));
+
+    // The drag is over: a pointer that moves across the grid with no button down picks nothing more.
+    const later = await centre(cell(page, "Friday 11 December", 20));
+    await page.mouse.move(side.x, side.y);
+    await page.mouse.move(later.x, later.y, { steps: 4 });
+    await expect(grid(page).getByRole("button", { pressed: true })).toHaveCount(2);
+  });
+
   test("opens an open request prefilled and saves the changes", async ({ page }) => {
     await page.goto(`/?sheet=find:${REQUEST_ID}`);
     const s = sheet(page);
@@ -316,6 +410,8 @@ test.describe("Find a match", () => {
       sportId: "padel",
       levelId: "beg",
       distanceKm: 10,
+      // Saving replaces the whole request, so the place it had goes back with it.
+      near: { lat: 46.7712, lng: 23.6236 },
       days: ["2026-12-11", "2026-12-13"],
       perDay: true,
       hoursByDay: [
@@ -325,6 +421,116 @@ test.describe("Find a match", () => {
     });
     await expect(page.getByRole("status")).toHaveText("Request saved.");
     await expect(s).toHaveCount(0);
+  });
+
+  test("keeps the form off while a request loads, and shows it as saved each time", async ({ page }) => {
+    let answer = Promise.withResolvers<void>();
+    await page.route(`**/api/v1/me/match-requests/${REQUEST_ID}`, async (route: Route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await answer.promise;
+      await route.fulfill({ json: EDITED });
+    });
+    await page.goto(`/?sheet=find:${REQUEST_ID}`);
+    const s = sheet(page);
+    await expect(s).toHaveAttribute("data-state", "open");
+    // Until the request arrives the form shows a new request's values: nothing in it can be used.
+    await expect(s.locator("[inert]")).toHaveCount(1);
+    await expect(sendButton(page)).toBeDisabled();
+    answer.resolve();
+    await expect(s.locator("[inert]")).toHaveCount(0);
+    await pressed(cell(page, "Sunday 13 December", 9));
+    await expect(sendButton(page)).toBeEnabled();
+
+    // A change, closed without saving, then the same request opened again.
+    await cell(page, "Sunday 13 December", 10).click();
+    await page.keyboard.press("Escape");
+    await expect(s).toHaveCount(0);
+    answer = Promise.withResolvers<void>();
+    await openInPage(page, `find:${REQUEST_ID}`);
+    await expect(s).toHaveAttribute("data-state", "open");
+    // The unsaved change is not offered for sending while the request loads again.
+    await expect(s.locator("[inert]")).toHaveCount(1);
+    await expect(sendButton(page)).toBeDisabled();
+    answer.resolve();
+    await expect(s.locator("[inert]")).toHaveCount(0);
+    await notPressed(cell(page, "Sunday 13 December", 10));
+    await pressed(cell(page, "Sunday 13 December", 9));
+  });
+
+  test("closes on a request that was cancelled in the meantime", async ({ page }) => {
+    await page.route(`**/api/v1/me/match-requests/${REQUEST_ID}`, (route: Route) =>
+      route.request().method() === "PUT"
+        ? route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            json: {
+              type: "https://courtal.app/problems/match-request-cancelled",
+              title: "This request was cancelled",
+              status: 409,
+              detail: "A cancelled request cannot be changed.",
+            },
+          })
+        : route.fallback(),
+    );
+    await page.goto(`/?sheet=find:${REQUEST_ID}`);
+    const s = sheet(page);
+    await pressed(cell(page, "Sunday 13 December", 9));
+    await sendButton(page).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "This request was cancelled, so it can no longer be changed.",
+    );
+    await expect(s).toHaveCount(0);
+  });
+
+  test("says why a request was not sent, and keeps the sheet open to try again", async ({ page }) => {
+    let status = 401;
+    await page.route("**/api/v1/me/match-requests", (route: Route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status,
+            contentType: "application/problem+json",
+            json: { type: "about:blank", title: "Not sent", status },
+          })
+        : route.fallback(),
+    );
+    await openFind(page);
+    await days(page).getByRole("button", { name: "Saturday 12 December" }).click();
+    await sheet(page)
+      .getByRole("button", { name: /^Evening/ })
+      .click();
+
+    await sendButton(page).click();
+    await expect(page.getByRole("status")).toHaveText("Sign in to send a request.");
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+
+    status = 500;
+    await expect(sendButton(page)).toBeEnabled();
+    await sendButton(page).click();
+    await expect(page.getByRole("status")).toHaveText("The request could not be sent. Try again.");
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+    // What was picked is still there.
+    await pressed(days(page).getByRole("button", { name: "Saturday 12 December" }));
+    await expect(sendButton(page)).toBeEnabled();
+  });
+
+  test("closes with a message when the request to edit is missing or already cancelled", async ({ page }) => {
+    let answer: { status: number; json: unknown } = {
+      status: 404,
+      json: { type: "about:blank", status: 404 },
+    };
+    await page.route(`**/api/v1/me/match-requests/${REQUEST_ID}`, (route: Route) =>
+      route.request().method() === "GET" ? route.fulfill(answer) : route.fallback(),
+    );
+    await page.goto(`/?sheet=find:${REQUEST_ID}`);
+    await expect(page.getByRole("status")).toHaveText("This request could not be opened. Try again.");
+    await expect(sheet(page)).toHaveCount(0);
+
+    answer = { status: 200, json: { ...EDITED, status: "cancelled" } };
+    await openInPage(page, `find:${REQUEST_ID}`);
+    await expect(page.getByRole("status")).toHaveText(
+      "This request was cancelled, so it can no longer be changed.",
+    );
+    await expect(sheet(page)).toHaveCount(0);
   });
 
   test("starts a new request afresh after editing one, and sends it as new", async ({ page }) => {
@@ -368,9 +574,18 @@ test.describe("Find a match", () => {
     let results = await new AxeBuilder({ page }).include('dialog[data-sheet="find"]').analyze();
     expect(results.violations).toEqual([]);
 
+    // Five days: the widest grid whose columns must still be 44 px wide, which the layout check measures.
+    for (const day of ["Thursday 10", "Friday 11", "Saturday 12", "Sunday 13", "Monday 14"]) {
+      await days(page)
+        .getByRole("button", { name: `${day} December` })
+        .click();
+    }
+    await perDay(page).click();
+    await expect(grid(page).getByRole("button").first()).toBeVisible();
+    await expectLayoutOk(page, { within: "dialog[open]" });
+
     // The widest grid: every day, every hour.
     await sheet(page).getByRole("button", { name: "Every day" }).click();
-    await perDay(page).click();
     await sheet(page).getByRole("button", { name: "All of Saturday 12 December" }).click();
     await expectLayoutOk(page, { within: "dialog[open]" });
     results = await new AxeBuilder({ page }).include('dialog[data-sheet="find"]').analyze();

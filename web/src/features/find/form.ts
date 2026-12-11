@@ -4,6 +4,7 @@ import type { LevelId, TimeWindowId } from "@/lib/reference";
 export type MatchRequest = components["schemas"]["MatchRequest"];
 export type MatchRequestInput = components["schemas"]["MatchRequestInput"];
 export type DistanceKm = components["schemas"]["DistanceKm"];
+type Me = components["schemas"]["Me"];
 
 /** What the Find a match sheet shows, in the page's language. Built on the server by `findReference()`. */
 export type FindReference = {
@@ -24,6 +25,11 @@ export type FindState = {
   levelId: LevelId;
   cityId: string;
   distanceKm: DistanceKm;
+  /**
+   * Where the distance is measured from. The sheet never asks for the device's position, so a new request
+   * has none; a request being edited keeps the one it came with (another client may have set it).
+   */
+  near: MatchRequestInput["near"];
   /** "Days you can play", as "YYYY-MM-DD" in Bucharest, sorted. */
   days: string[];
   /** The time tiles, used while "Per day" is off. */
@@ -38,6 +44,19 @@ export type FindState = {
 export const DEFAULTS = { levelId: "int" as LevelId, cityId: "cluj", distanceKm: 5 as DistanceKm };
 export const DISTANCES: readonly DistanceKm[] = [3, 5, 10];
 
+/**
+ * What a new request starts from: the main sport, or the first sport when the main sport is "All"; the
+ * level they play that sport at, when they set one; and their city.
+ */
+export function startFrom(
+  reference: FindReference,
+  me: Pick<Me, "mainSport" | "cityId" | "sports"> | undefined,
+): { sportId?: string; levelId?: LevelId; cityId?: string } {
+  const sportId = reference.sports.find((s) => s.id === me?.mainSport)?.id ?? reference.sports[0]?.id;
+  const levelId = me?.sports.find((s) => s.sportId === sportId)?.levelId ?? undefined;
+  return { sportId, levelId, cityId: me?.cityId };
+}
+
 /** A new request. `sportId` is the main sport, and `levelId` the level they play it at, when known. */
 export function initialState(
   reference: FindReference,
@@ -49,6 +68,7 @@ export function initialState(
     levelId: reference.levels.some((l) => l.id === options.levelId) ? options.levelId! : DEFAULTS.levelId,
     cityId: reference.cities.some((c) => c.id === options.cityId) ? options.cityId! : DEFAULTS.cityId,
     distanceKm: DEFAULTS.distanceKm,
+    near: null,
     days: [],
     windows: [],
     perDay: false,
@@ -74,6 +94,7 @@ export function fromRequest(request: MatchRequest, week: readonly string[]): Fin
     levelId: request.levelId,
     cityId: request.cityId,
     distanceKm: request.distanceKm,
+    near: request.near,
     days,
     windows: [...request.timeWindowIds],
     perDay: request.perDay,
@@ -129,7 +150,8 @@ export function makeReducer(reference: FindReference) {
       case "level":
         return { ...state, levelId: action.levelId };
       case "city":
-        return { ...state, cityId: action.cityId };
+        // A place in the city left behind is not "near you" in the new one.
+        return action.cityId === state.cityId ? state : { ...state, cityId: action.cityId, near: null };
       case "distance":
         return { ...state, distanceKm: action.distanceKm };
       case "toggleDay": {
@@ -211,8 +233,9 @@ export function canSend(state: FindState, week: readonly string[]): boolean {
 
 /**
  * The request body, as the contract describes it: time windows for every day, or the hours of each day,
- * never both. `near` stays null: the website does not ask for the device's position (decision D7 says
- * what the distance is measured from then).
+ * never both. `near` is null for a new request: the website does not ask for the device's position
+ * (decision D7 says what the distance is measured from then). An edited request sends back the one it
+ * had, because saving replaces the whole request.
  */
 export function toInput(
   reference: FindReference,
@@ -226,7 +249,7 @@ export function toInput(
     levelId: state.levelId,
     cityId: state.cityId,
     distanceKm: state.distanceKm,
-    near: null,
+    near: state.near,
     days,
     perDay: state.perDay,
     timeWindowIds: state.perDay ? [] : order.filter((id) => state.windows.includes(id)),

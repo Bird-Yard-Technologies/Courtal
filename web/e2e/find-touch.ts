@@ -26,52 +26,80 @@ function path(points: Point[]): Point[] {
   return out;
 }
 
-async function cdpTouch(page: Page, points: Point[], holdMs: number) {
+/** `second`: a second finger that lands there before both lift. */
+async function cdpTouch(page: Page, points: Point[], holdMs: number, second?: Point) {
   const cdp = await page.context().newCDPSession(page);
   const [first, ...rest] = points;
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...first, id: 0 }] });
   if (holdMs) await page.waitForTimeout(holdMs);
   for (const p of rest) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [p] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...p, id: 0 }] });
+  }
+  if (second) {
+    const last = points[points.length - 1];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { ...last, id: 0 },
+        { ...second, id: 1 },
+      ],
+    });
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 }
 
-async function syntheticTouch(page: Page, points: Point[], holdMs: number) {
-  const send = (type: string, point: Point, ended = false) =>
+async function syntheticTouch(page: Page, points: Point[], holdMs: number, second?: Point) {
+  const send = (
+    type: string,
+    point: Point,
+    { ended = false, other }: { ended?: boolean; other?: Point } = {},
+  ) =>
     page.evaluate(
-      ({ type, point, ended }) => {
+      ({ type, point, ended, other }) => {
         const w = window as unknown as { __finger?: EventTarget };
-        if (type === "touchstart") w.__finger = document.elementFromPoint(point.x, point.y) ?? document.body;
+        if (type === "touchstart" && !other) {
+          w.__finger = document.elementFromPoint(point.x, point.y) ?? document.body;
+        }
         const target = w.__finger!;
         // WebKit in Playwright cannot construct Touch objects, so the event carries plain ones with the
         // fields the grid reads.
         const touch = { identifier: 1, target, clientX: point.x, clientY: point.y };
+        const added = other && { identifier: 2, target, clientX: other.x, clientY: other.y };
+        const down = ended ? [] : added ? [touch, added] : [touch];
         const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
         Object.defineProperties(event, {
-          touches: { value: ended ? [] : [touch] },
-          targetTouches: { value: ended ? [] : [touch] },
-          changedTouches: { value: [touch] },
+          touches: { value: down },
+          targetTouches: { value: down },
+          changedTouches: { value: [added || touch] },
         });
         target.dispatchEvent(event);
       },
-      { type, point, ended },
+      { type, point, ended, other },
     );
   const [first, ...rest] = points;
+  const last = points[points.length - 1];
   await send("touchstart", first);
   if (holdMs) await page.waitForTimeout(holdMs);
   for (const p of rest) await send("touchmove", p);
-  await send("touchend", points[points.length - 1], true);
+  if (second) await send("touchstart", last, { other: second });
+  await send("touchend", last, { ended: true });
 }
 
-function touch(page: Page, browserName: string, points: Point[], holdMs = 0) {
-  return browserName === "chromium" ? cdpTouch(page, points, holdMs) : syntheticTouch(page, points, holdMs);
+function touch(page: Page, browserName: string, points: Point[], holdMs = 0, second?: Point) {
+  return browserName === "chromium"
+    ? cdpTouch(page, points, holdMs, second)
+    : syntheticTouch(page, points, holdMs, second);
 }
 
 /** A finger that goes down on the first point, passes through the others and lifts on the last. */
 export function fingerDrag(page: Page, browserName: string, points: Point[]) {
   return touch(page, browserName, path(points));
+}
+
+/** A finger that drags through the points, then a second finger that lands on `second`; both lift. */
+export function fingerDragThenSecondFinger(page: Page, browserName: string, points: Point[], second: Point) {
+  return touch(page, browserName, path(points), 0, second);
 }
 
 /** A finger that holds still on `from` long enough to start selecting, then drags to `to`. */

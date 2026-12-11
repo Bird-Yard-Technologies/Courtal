@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { cellsBetween, decide, edgeScroll } from "./drag";
+import { cellsBetween, decide, distanceTo, edgeScroll, GAP_REACH } from "./drag";
 import {
   allDays,
   canSend,
   fromRequest,
   initialState,
   makeReducer,
+  startFrom,
   toInput,
   wholeDay,
   type FindAction,
@@ -55,10 +56,47 @@ describe("a new request", () => {
       levelId: "adv",
       cityId: "cluj",
       distanceKm: 5,
+      near: null,
       days: [],
       windows: [],
       perDay: false,
       hours: {},
+    });
+  });
+
+  it("takes the sport, the level they play it at and the city from the user", () => {
+    const me = {
+      mainSport: "football",
+      cityId: "bv",
+      sports: [
+        { sportId: "tennis", levelId: "adv" as const, preferredPositionId: null },
+        { sportId: "football", levelId: "beg" as const, preferredPositionId: null },
+      ],
+    };
+    expect(startFrom(reference, me)).toEqual({ sportId: "football", levelId: "beg", cityId: "bv" });
+    // No level set for the main sport (decision D3): the default level is used.
+    expect(startFrom(reference, { ...me, mainSport: "padel" })).toMatchObject({
+      sportId: "padel",
+      levelId: undefined,
+    });
+  });
+
+  it('starts on the first sport, at the level they play it at, when the main sport is "All"', () => {
+    const me = {
+      mainSport: "all",
+      cityId: "cluj",
+      sports: [{ sportId: "tennis", levelId: "adv" as const, preferredPositionId: null }],
+    };
+    expect(startFrom(reference, me)).toEqual({ sportId: "tennis", levelId: "adv", cityId: "cluj" });
+    expect(initialState(reference, startFrom(reference, me))).toMatchObject({
+      sportId: "tennis",
+      levelId: "adv",
+    });
+    // Before the user has loaded.
+    expect(startFrom(reference, undefined)).toEqual({
+      sportId: "tennis",
+      levelId: undefined,
+      cityId: undefined,
     });
   });
 
@@ -290,11 +328,22 @@ describe("editing a request", () => {
       levelId: "beg",
       cityId: "cluj",
       distanceKm: 3,
+      near: null,
       days: [THU, SAT],
       windows: [],
       perDay: true,
       hours: { [THU]: [18], [SAT]: [9, 21] },
     });
+  });
+
+  it("keeps the place the distance is measured from, because saving replaces the whole request", () => {
+    const near = { lat: 46.7712, lng: 23.6236 };
+    const state = fromRequest({ ...request, near }, WEEK);
+    expect(state.near).toEqual(near);
+    expect(toInput(reference, apply(state, { type: "distance", distanceKm: 10 }), WEEK).near).toEqual(near);
+    // The same city picked again changes nothing; another city has no "near you" yet.
+    expect(apply(state, { type: "city", cityId: "cluj" }).near).toEqual(near);
+    expect(toInput(reference, apply(state, { type: "city", cityId: "bv" }), WEEK).near).toBeNull();
   });
 });
 
@@ -317,6 +366,19 @@ describe("dragging across the grid", () => {
     expect(decide(12, 4)).toBe("select");
     expect(decide(-12, 4)).toBe("select");
     expect(decide(4, 12)).toBe("scroll");
+  });
+
+  it("measures how far a finger is from a cell, so the gap between two cells goes to the nearest", () => {
+    const upper = { left: 100, top: 100, right: 144, bottom: 144 };
+    const lower = { left: 100, top: 148, right: 144, bottom: 192 };
+    expect(distanceTo(upper, 120, 120)).toBe(0);
+    // In the 4 px between them, nearer the lower one.
+    expect(distanceTo(upper, 120, 147)).toBe(3);
+    expect(distanceTo(lower, 120, 147)).toBe(1);
+    expect(distanceTo(lower, 120, 147)).toBeLessThanOrEqual(GAP_REACH);
+    // Off a corner, and well outside the grid.
+    expect(distanceTo(upper, 147, 148)).toBe(5);
+    expect(distanceTo(upper, 60, 120)).toBeGreaterThan(GAP_REACH);
   });
 
   it("scrolls near the edges while selecting, faster closer to the edge", () => {
