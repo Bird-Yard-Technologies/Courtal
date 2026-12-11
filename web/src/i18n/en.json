@@ -295,6 +295,26 @@
     "and": "and",
     "or": "or"
   },
+  "chat": {
+    "title": "Group chat",
+    "playersOne": "1 player",
+    "playersFew": "{n} players",
+    "playersOther": "{n} players",
+    "untilGameEnds": "{players}, until the game ends",
+    "openedOrganiser": "Group chat for your game. It closes when the game ends.",
+    "openedPlayer": "You joined the group chat. It closes when the game ends.",
+    "paymentRequested": "Payment requests sent.",
+    "paymentReminder": "Payment reminder sent to who has not paid.",
+    "messages": "Messages",
+    "message": "Message",
+    "send": "Send",
+    "you": "You",
+    "said": "{name}: {text}",
+    "closed": "This chat has closed. You can still read it.",
+    "failed": "This chat could not be loaded.",
+    "gone": "You are no longer in this game, so you cannot see its chat.",
+    "notSent": "Your message was not sent. Try again."
+  },
   "comingSoon": {
     "body": "This screen is being built.",
     "openSheet": "Open a sample sheet",

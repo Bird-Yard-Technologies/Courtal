@@ -1,5 +1,6 @@
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
 import { ShareSheet } from "@/features/share/ShareSheet";
+import { ChatSheet } from "@/features/chat/ChatSheet";
 import { AppShell } from "@/components/shell";
 import { FindSheet } from "@/features/find/FindSheet";
 import { findReference } from "@/features/find/reference";
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {/* Each sheet still to come goes under its own line, so stories built side by side merge cleanly. */}
       {/* The game sheet (COURTAL-72) */}
       {/* The chat sheet (COURTAL-76) */}
+      <ChatSheet />
       {/* The Find a match sheet (COURTAL-83) */}
       <FindSheet reference={findReference(language)} />
       {/* The venue sheet (COURTAL-87) */}
