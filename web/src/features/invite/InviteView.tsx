@@ -1,0 +1,342 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+
+import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
+import { Wordmark } from "@/components/chrome/Wordmark";
+import { Button, buttonClassName, RadioGroup, TimeTile } from "@/components/controls";
+import { format } from "@/i18n/messages";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { browserApi } from "@/lib/api/browser";
+import { isLanguage } from "@/lib/language";
+import type { InviteReference } from "@/lib/reference";
+import { navigation, signedInHint } from "@/lib/session";
+import { welcomeAddress } from "@/lib/session-paths";
+import { SIGN_UP_SHEET } from "@/features/auth/sheet-names";
+
+import {
+  calendarUrl,
+  cleanPick,
+  inviteAddress,
+  inviteState,
+  joinBody,
+  joinedLine,
+  joinLabel,
+  mapsUrl,
+  spotRows,
+  timeTiles,
+  venueLine,
+  whenLine,
+  type Invite,
+  type InviteState,
+  type Pick,
+} from "./invite";
+import { joinInvite, loadInvite } from "./invite-api";
+import styles from "./invite.module.css";
+
+const noSubscribe = () => () => {};
+let opened: number | undefined;
+
+/**
+ * When the page was opened, read in the browser only: the server's page never decides by its own clock
+ * that a game is over.
+ */
+function useNow(): number | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => (opened ??= Date.now()),
+    () => null,
+  );
+}
+
+/** The API's reasons that end the page's choices, and the state each one leads to. */
+const ENDED: Partial<Record<string, InviteState>> = {
+  "game-full": "full",
+  "game-cancelled": "cancelled",
+  "game-past": "past",
+};
+
+export type InviteViewProps = {
+  code: string;
+  /** The invite as the server read it, without the visitor's own place in the game. */
+  invite: Invite;
+  reference: InviteReference;
+  /** What the visitor chose before signing up, from the page's address. */
+  pick: Pick;
+};
+
+/**
+ * The invite page (screenshot 11-invite): who invited you, the game, the spots to pick from and Join game.
+ * Joining needs an account (decision D2): a signed-out visitor goes to Welcome and comes back with the
+ * spot still picked.
+ */
+export function InviteView({ code, invite: initial, reference, pick: initialPick }: InviteViewProps) {
+  const texts = useMessages();
+  const t = texts.invite;
+  const language = useLanguage();
+  const now = useNow();
+  const timesHeading = useId();
+
+  const [invite, setInvite] = useState(initial);
+  const [gone, setGone] = useState(false);
+  const [pick, setPick] = useState(initialPick);
+  const [joined, setJoined] = useState<"accepted" | "requested" | null>(null);
+  const [ended, setEnded] = useState<InviteState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const doneTitle = useRef<HTMLHeadingElement>(null);
+
+  // Join game leaves the page once the visitor is in: the keyboard goes on from "You're in.".
+  useEffect(() => {
+    if (joined) doneTitle.current?.focus();
+  }, [joined]);
+
+  /** Reads the invite again after the API refused a join: the game changed while the page was open. */
+  async function refresh(): Promise<Invite | null> {
+    const loaded = await loadInvite(browserApi(), code, language);
+    if (loaded.kind === "ok") setInvite(loaded.invite);
+    if (loaded.kind === "missing") setGone(true);
+    return loaded.kind === "ok" ? loaded.invite : null;
+  }
+
+  // The server read the invite as a signed-out visitor. A signed-in one reads it again here, and the
+  // answer says whether they are already in.
+  useEffect(() => {
+    let current = true;
+    const read = () => {
+      if (!signedInHint()) return;
+      void loadInvite(browserApi(), code, language).then((loaded) => {
+        if (!current) return;
+        if (loaded.kind === "ok") setInvite(loaded.invite);
+        if (loaded.kind === "missing") setGone(true);
+      });
+    };
+    read();
+    // A page the browser kept while the visitor signed up comes back as it was: read it again.
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) read();
+    };
+    window.addEventListener("pageshow", restored);
+    return () => {
+      current = false;
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [code, language]);
+
+  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
+
+  const chosen = cleanPick(invite, pick);
+  const body = joinBody(invite, chosen);
+  const state = ended ?? inviteState(invite, now === null ? undefined : new Date(now));
+  const mine = joined ?? invite.myStatus;
+  const organiser = mine === "organiser";
+  // Anything else the API calls my place in the game counts as being in.
+  const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
+  const rows = spotRows(invite, reference, t, language);
+  const tiles = timeTiles(invite, reference);
+  const closed = state === "cancelled" || state === "past";
+  const choosing = !closed && !place && (state === "open" || organiser);
+
+  function toWelcome(expired: boolean) {
+    const { pathname } = window.location;
+    const first = pathname.split("/")[1];
+    let address = welcomeAddress(inviteAddress(pathname, chosen), {
+      expired,
+      ...(isLanguage(first) ? { language: first } : {}),
+    });
+    // New visitors are the usual case, so Create account opens at once; it leads to Sign in too.
+    if (!expired) address += `${address.includes("?") ? "&" : "?"}sheet=${SIGN_UP_SHEET}`;
+    navigation.open(address);
+  }
+
+  async function join() {
+    if (!body || busy) return;
+    if (!signedInHint()) {
+      toWelcome(false);
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    const outcome = await joinInvite(browserApi(), code, body);
+    if (outcome.ok) {
+      setJoined(outcome.result.status);
+      setBusy(false);
+      return;
+    }
+    if (outcome.why === "sign-in") {
+      toWelcome(true);
+      return;
+    }
+    if (outcome.why === "missing") {
+      setGone(true);
+    } else if (outcome.why === "failed") {
+      setProblem(t.failed);
+    } else {
+      // The game changed while the page was open: show it as it is now.
+      const latest = await refresh();
+      if (outcome.why === "position-full") {
+        setProblem(t.positionFull);
+      } else if (outcome.why === "already-joined") {
+        if (!latest?.myStatus) setJoined(invite.linkJoin === "approval" ? "requested" : "accepted");
+      } else {
+        setEnded(ENDED[outcome.why] ?? null);
+      }
+    }
+    setBusy(false);
+  }
+
+  const timed = invite.court === "have" && !!invite.startsAt;
+
+  return (
+    <div className={styles.column}>
+      <div className={styles.body}>
+        <div className={styles.card}>
+          <Image
+            src={SPORT_IMAGES[invite.sportId as SportId] ?? SPORT_IMAGES.football}
+            alt=""
+            className={styles.cardImage}
+            sizes="(min-width: 480px) 440px, 100vw"
+            priority
+          />
+          <div className={styles.cardShade} />
+          <div className={styles.cardText}>
+            <Wordmark width={104} height={37} label="Courtal" />
+            <p className={styles.invited}>{format(t.invited, { name: invite.organiserFirstName })}</p>
+            <h1 className={styles.title}>{invite.title}</h1>
+            <p className={styles.when}>{whenLine(invite, reference, texts.share, language)}</p>
+            <p className={styles.venue}>{venueLine(invite, reference, texts.share)}</p>
+          </div>
+        </div>
+
+        {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
+        {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
+        {state === "full" && !place && !organiser ? <p className={styles.notice}>{t.gameFull}</p> : null}
+
+        {choosing && rows.length > 0 ? (
+          <RadioGroup
+            className={styles.section}
+            legend={t.pickSpot}
+            name="spot"
+            value={chosen.positionId}
+            onChange={(positionId) => {
+              setProblem(null);
+              setPick({ ...chosen, positionId });
+            }}
+            options={rows.map((row) => ({
+              value: row.positionId,
+              label: row.label,
+              detail: row.detail,
+              disabled: row.full,
+            }))}
+          />
+        ) : null}
+
+        {choosing && tiles.length > 0 ? (
+          <div className={styles.section} role="group" aria-labelledby={timesHeading}>
+            <h2 id={timesHeading} className={`text-label ${styles.sectionTitle}`}>
+              {t.whenCanYouPlay}
+            </h2>
+            <div className={styles.tiles}>
+              {tiles.map((tile) => {
+                const on = chosen.times.includes(tile.id);
+                return (
+                  <TimeTile
+                    key={tile.id}
+                    title={tile.title}
+                    detail={tile.detail}
+                    pressed={on}
+                    onClick={() =>
+                      setPick({
+                        ...chosen,
+                        times: on ? chosen.times.filter((id) => id !== tile.id) : [...chosen.times, tile.id],
+                      })
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <div aria-live="polite">
+          {!closed && place ? (
+            <div className={styles.done}>
+              <div className={styles.check} aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24">
+                  <path
+                    d="m5 12.5 4.5 4.5L19 7.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+              <h2 ref={doneTitle} tabIndex={-1} className={styles.doneTitle}>
+                {place === "accepted" ? t.youreIn : t.asked}
+              </h2>
+              <p className={styles.doneLine}>{joinedLine(invite, place, reference, texts, language)}</p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className={styles.footer}>
+        {problem ? (
+          <p role="alert" className={styles.problem}>
+            {problem}
+          </p>
+        ) : null}
+        {choosing && organiser ? <p className={styles.yours}>{t.yours}</p> : null}
+        {choosing && !organiser ? (
+          <Button fullWidth disabled={!body || busy} onClick={join}>
+            {joinLabel(invite, t)}
+          </Button>
+        ) : null}
+        {!closed && place === "accepted" && timed ? (
+          <a
+            className={buttonClassName({ variant: "white", fullWidth: true })}
+            href={calendarUrl(code)}
+            download
+          >
+            {t.addToCalendar}
+          </a>
+        ) : null}
+        {!closed && place === "accepted" && timed && invite.venueName ? (
+          <a
+            className={buttonClassName({ variant: "white", size: "medium", fullWidth: true })}
+            href={mapsUrl(invite.venueName, reference.city)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            </svg>
+            {t.maps}
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** A page with one or two plain sentences: a link that leads to no game, or a game that did not load. */
+export function InviteNotice({ title, body }: { title: string; body: string }) {
+  return (
+    <div className={styles.column}>
+      <div className={styles.lone}>
+        <h1 className="text-screen-title">{title}</h1>
+        <p className="text-secondary">{body}</p>
+      </div>
+    </div>
+  );
+}

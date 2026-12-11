@@ -12,3 +12,4 @@ export { TabBar, type TabBarItem, type TabBarProps, type TabId } from "./TabBar"
 export { hideToast, showToast, TOAST_MS } from "./toast-store";
 export { Toaster } from "./Toaster";
 export { useTopLayerHost } from "./top-layer";
+export { Wordmark } from "./Wordmark";
