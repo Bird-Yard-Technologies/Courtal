@@ -14,7 +14,19 @@ export const EDGE = 48;
 /** The fastest that edge scrolling goes, in px per frame. */
 export const EDGE_SPEED = 14;
 
+/** A finger this close to a cell, in px, counts as on it: the 4 px between cells belong to the nearest. */
+export const GAP_REACH = 8;
+
 export const cellKey = (cell: Cell) => `${cell.day}|${cell.hour}`;
+
+/** How far a point is from a box, in px: 0 inside it. */
+export function distanceTo(
+  box: { left: number; top: number; right: number; bottom: number },
+  x: number,
+  y: number,
+): number {
+  return Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+}
 
 /**
  * Every cell in the rectangle from `a` to `b`, both included. Pointer events come a few px apart, so a fast

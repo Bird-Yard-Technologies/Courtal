@@ -4,6 +4,14 @@
  * and the hour grid.
  */
 
+/*
+ * Around the fields, to switch them all off while a request to edit loads. It takes no part in the layout:
+ * the fields lay out as the sheet's own children.
+ */
+.form {
+  display: contents;
+}
+
 /* "Every day" and "Clear": underlined text, 44 px tall to tap */
 .textButton {
   min-width: 44px;
@@ -117,12 +125,12 @@
   min-height: var(--cell);
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-chip);
   font: inherit;
   line-height: 1.1;
   color: var(--color-abyss);
   background: var(--color-white);
-  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.07);
+  box-shadow: 0 0 0 1px var(--color-divider);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -143,7 +151,10 @@
   font-weight: 700;
 }
 
-/* The cells: the page never scrolls or selects text here, the grid handles the finger itself. */
+/*
+ * The cells: the page never scrolls or selects text here, the grid reads the finger itself (HourGrid.tsx),
+ * also in the gaps between cells.
+ */
 .cells {
   touch-action: none;
   user-select: none;
@@ -158,10 +169,10 @@
   height: var(--cell);
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-row-button);
   color: var(--color-abyss);
   background: var(--color-white);
-  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.07);
+  box-shadow: 0 0 0 1px var(--color-divider);
   cursor: pointer;
   transition: background-color 0.12s;
   -webkit-tap-highlight-color: transparent;

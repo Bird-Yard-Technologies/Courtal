@@ -5,7 +5,16 @@ import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 
-import { cellKey, cellsBetween, decide, edgeScroll, LONG_PRESS_MS, scrollParent } from "./drag";
+import {
+  cellKey,
+  cellsBetween,
+  decide,
+  distanceTo,
+  edgeScroll,
+  GAP_REACH,
+  LONG_PRESS_MS,
+  scrollParent,
+} from "./drag";
 import type { Cell } from "./form";
 import styles from "./find.module.css";
 
@@ -62,8 +71,16 @@ type Finger = {
  * Near the top or bottom of the sheet the content scrolls while selecting. A tap on a day picks all of it.
  * Each cell is a button, so the keyboard and screen readers pick hours one by one.
  */
+/**
+ * Up to this many days, a column is at least 44 px wide on the narrowest phone tested (360 px), also at
+ * 200% text zoom. With six or seven it is not, and no layout can make it so: those cells stay 44 px tall,
+ * and the day above and dragging cover a whole column. Only then do the cells opt out of the 44 px check.
+ */
+const WIDE_COLUMNS = 5;
+
 export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
   const t = useMessages().findMatch;
+  const narrow = days.length > WIDE_COLUMNS ? "" : undefined;
   const grid = useRef<HTMLDivElement>(null);
   const columns = { "--days": days.length } as CSSProperties;
 
@@ -86,10 +103,25 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
     let inertia = 0;
 
     const isOn = (cell: Cell) => (latest.current.picked[cell.day] ?? []).includes(cell.hour);
+    const toCell = (el: HTMLElement): Cell => ({ day: el.dataset.day!, hour: Number(el.dataset.hour) });
     const cellAt = (x: number, y: number): Cell | null => {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-cell]");
-      if (!el || !root.contains(el)) return null;
-      return { day: el.dataset.day!, hour: Number(el.dataset.hour) };
+      return el && root.contains(el) ? toCell(el) : null;
+    };
+    /** The cell a finger starts on: the one under it, or the nearest when it lands between two cells. */
+    const cellNear = (x: number, y: number): Cell | null => {
+      const under = cellAt(x, y);
+      if (under) return under;
+      let nearest: HTMLElement | null = null;
+      let distance = GAP_REACH;
+      for (const el of root.querySelectorAll<HTMLElement>("[data-cell]")) {
+        const d = distanceTo(el.getBoundingClientRect(), x, y);
+        if (d <= distance) {
+          nearest = el;
+          distance = d;
+        }
+      }
+      return nearest && toCell(nearest);
     };
 
     function begin(cell: Cell) {
@@ -145,7 +177,14 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
       pressed = cellAt(event.clientX, event.clientY);
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
+      // A finger's gesture is handled below, and so is a stylus that also sends touch events.
+      if (event.pointerType === "touch" || finger) return;
+      // The button came up where this page could not see it (outside the window): the drag is over.
+      if ((event.buttons & 1) === 0) {
+        pressed = null;
+        if (selection.current) finish();
+        return;
+      }
       if (pressed && !selection.current) {
         const cell = cellAt(event.clientX, event.clientY);
         if (!cell || cellKey(cell) === cellKey(pressed)) return;
@@ -159,11 +198,12 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
     const onPointerUp = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       pressed = null;
-      if (selection.current) finish();
+      if (selection.current && !finger) finish();
     };
 
     // A finger. The grid has `touch-action: none`, so the page never scrolls by itself here: a drag up or
-    // down is turned into scrolling by hand, with a little momentum when the finger lets go.
+    // down is turned into scrolling by hand, with a little momentum when the finger lets go. A finger that
+    // lands in the few px between two cells counts as on the nearest one, so no touch is lost there.
     function stopInertia() {
       cancelAnimationFrame(inertia);
       inertia = 0;
@@ -173,10 +213,16 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
       let last = performance.now();
       const stepFrame = (now: number) => {
         const dt = now - last;
-        last = now;
-        scroller.scrollTop -= v * dt;
-        v *= Math.pow(0.95, dt / 16);
-        inertia = Math.abs(v) > 0.02 ? requestAnimationFrame(stepFrame) : 0;
+        let moved = true;
+        if (dt > 0) {
+          last = now;
+          const before = scroller.scrollTop;
+          scroller.scrollTop -= v * dt;
+          moved = scroller.scrollTop !== before;
+          v *= Math.pow(0.95, dt / 16);
+        }
+        // It ends when it is slow enough, and at the top or bottom of the sheet, where nothing moves.
+        inertia = moved && Math.abs(v) > 0.02 ? requestAnimationFrame(stepFrame) : 0;
       };
       inertia = requestAnimationFrame(stepFrame);
     }
@@ -186,12 +232,14 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
       // A new gesture: a click from now on belongs to it.
       suppressClickUntil.current = 0;
       if (event.touches.length !== 1) {
+        // A second finger ends the gesture: what was picked so far stays, and nothing keeps scrolling.
         if (finger) window.clearTimeout(finger.timer);
         finger = null;
+        finish();
         return;
       }
       const touch = event.touches[0];
-      const cell = cellAt(touch.clientX, touch.clientY);
+      const cell = cellNear(touch.clientX, touch.clientY);
       if (!cell) return;
       const now = performance.now();
       finger = {
@@ -251,6 +299,7 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
     };
 
     root.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerdown", stopInertia, { capture: true });
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
@@ -263,6 +312,7 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
       cancelAnimationFrame(frame);
       stopInertia();
       root.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerdown", stopInertia, { capture: true });
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
@@ -297,8 +347,7 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
                 key={d.date}
                 type="button"
                 className={styles.dayHead}
-                // Under 44 px wide with six or seven days on a narrow phone, as the cells below.
-                data-small-target-ok
+                data-small-target-ok={narrow}
                 aria-pressed={full}
                 onClick={() => onWholeDay(d.date)}
               >
@@ -333,9 +382,7 @@ export function HourGrid({ days, hours, picked, onCells, onWholeDay }: Props) {
                   data-cell=""
                   data-day={d.date}
                   data-hour={h}
-                  // With six or seven days on a narrow phone the columns are under 44 px wide; the cells
-                  // stay 44 px tall, and the day above and dragging cover a whole column.
-                  data-small-target-ok
+                  data-small-target-ok={narrow}
                   aria-pressed={on}
                   aria-label={format(t.cell, { day: d.label, from: `${pad(h)}:00`, to: `${pad(h + 1)}:00` })}
                   onClick={(event) => tap(event, cell, on)}
