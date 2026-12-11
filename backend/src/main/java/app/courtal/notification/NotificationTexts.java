@@ -1,6 +1,9 @@
 package app.courtal.notification;
 
 import app.courtal.user.Language;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /**
  * The short texts of notifications, in English and Romanian (D4). Plain sentences in the kit's tone: no exclamation
@@ -51,11 +54,37 @@ public final class NotificationTexts {
                 : "You still owe " + organiser + " " + amountRon + " RON for " + title;
     }
 
+    /** D8: "Football 6v6 is on again on Wednesday 17 December at 19:00. Confirm your spot." */
+    public static String nextGame(Language lang, String title, ZonedDateTime start) {
+        String time = start.format(DateTimeFormatter.ofPattern("HH:mm"));
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            return title + " se joacă din nou " + day + ", la " + time + ". Confirmă-ți locul.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        return title + " is on again on " + day + " at " + time + ". Confirm your spot.";
+    }
+
     public static String chatMessage(Language lang, int count, String title) {
         if (lang == Language.ro) {
             return count == 1 ? "Mesaj nou în " + title : ro(count, "mesaje noi") + " în " + title;
         }
         return count == 1 ? "New message in " + title : count + " new messages in " + title;
+    }
+
+    /**
+     * The body of a notification email: the notification's text, one link and why the email came. The subject is the
+     * text itself.
+     */
+    public static String email(Language lang, String text, String link) {
+        if (lang == Language.ro) {
+            return text + "\n\nDeschide în Courtal: " + link + "\n\n"
+                    + "Primești acest email pentru că ai notificările pe email pornite. Le poți opri din setările de"
+                    + " notificări din Courtal.\n";
+        }
+        return text + "\n\nOpen in Courtal: " + link + "\n\n"
+                + "You get this email because email notifications are on. You can turn them off in Courtal's"
+                + " notification settings.\n";
     }
 
     /** Romanian puts "de" between a number and its noun from 20 on, except after 1 to 19 in the last two digits. */

@@ -32,7 +32,29 @@
     "gamesFailed": "Open games could not be loaded."
   },
   "courts": {
-    "title": "Courts"
+    "title": "Courts",
+    "countOne": "1 venue in {city}",
+    "countOther": "{n} venues in {city}",
+    "countMany": "{n} venues in {city}",
+    "search": "Search a venue",
+    "sport": "Sport",
+    "all": "All",
+    "and": "and",
+    "online": "Book online",
+    "mixed": "Online and phone",
+    "phone": "Phone only",
+    "noVenue": "No venue found",
+    "noSportVenue": "No {sport} venues yet",
+    "emptyBody": "Start a game and pick the place with your players.",
+    "organise": "Organise a game",
+    "failed": "The venues could not be loaded. Try again in a moment.",
+    "booking": "Booking",
+    "address": "Address",
+    "openBooking": "Open booking page",
+    "newTab": "opens in a new tab",
+    "call": "Call venue",
+    "organiseHere": "Organise a game here",
+    "venueFailed": "This venue could not be loaded. Try again in a moment."
   },
   "games": {
     "title": "Open games",

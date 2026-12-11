@@ -113,6 +113,8 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
+| `series-not-found` | 404 | A series that does not exist or that the user does not organise |
+| `series-ended` | 409 | Changing a series that was ended |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 

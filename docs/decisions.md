@@ -14,7 +14,7 @@ When the team decides:
 | Stack | PostgreSQL database; Spring Boot (Java 21) backend shared by all frontends | 2026-12-07 |
 | Frontends | Website (Next.js) first, for phones and desktops. Android and iOS apps after the website is hosted | 2026-12-07 |
 | Work split | Agent A: backend, database, API contract, infrastructure. Agent B: website | 2026-12-07 |
-| Hosting | To be chosen later (D14, still open); everything runs in Docker | 2026-12-07 |
+| Hosting | To be chosen later; everything runs in Docker. Settled on 2026-12-11 as D14, below | 2026-12-07 |
 
 These are recorded in Jira as D17 to D21, together with two decisions made on the same day:
 - **D20, assignees (COURTAL-116):** agent A's issues go to David Biris and agent B's to Marius Constantin MOLDOVAN. Team issues stay unassigned.
@@ -92,3 +92,72 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - "Paid" is marked by hand by the organiser.
 - **Date:** 2026-12-10
 - **Jira:** COURTAL-23
+
+### D14 · Hosting, domain and environments
+- **Decision:**
+  - Courtal runs on Hetzner Cloud, in the Helsinki location (EU), with the Docker Compose setup in `infra/`.
+  - For testing by the team (up to about 10 people), one CPX02 server (1 vCPU, 1 GB RAM) named `courtal-1`. It is resized for production before the public launch.
+  - The domain is `courtal.ro`, with its DNS on Cloudflare. Staging is at `staging.courtal.ro`, with the Cloudflare proxy off (DNS only), so Caddy on the server handles HTTPS.
+  - Hetzner's firewall allows only SSH (22), HTTP (80), HTTPS (443, TCP and UDP) and ping.
+  - The email provider is a separate decision (D13).
+  - Production is at `courtal.ro`, on the same server, and staging stays beside it (settled 2026-12-11, for COURTAL-101).
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-28
+
+### D13 · Email provider
+- **Decision:**
+  - For now, Courtal sends its emails (password reset, notifications, "Blocks me" bug reports) through the Google Workspace SMTP relay (`smtp-relay.gmail.com`), from the team's existing Workspace on `courtal.ro`.
+  - Staging keeps Mailpit, so no email leaves staging.
+  - To revisit if volume grows or spam complaints appear: move app email to a transactional provider on a subdomain (for example Brevo on `mail.courtal.ro`), so it does not share reputation with the team's own mail. That is a settings change only.
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-27
+
+### D8 · How repeating games work
+- **Decision:**
+  - The roster carries over from one week to the next, and each player confirms for each week.
+  - The invite for the next game goes out 3 days before it.
+  - A priority list by rotation belongs to the separate volleyball pilot (D12), not the beta.
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-22
+
+### D10 · Where the Home feed content comes from
+- **Decision:**
+  - At launch, the feed shows your friends' achievements.
+  - Events and news come later.
+- **Still open:** who counts as a friend. Courtal has no friends list; the closest is "people you played with".
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-24
+
+### D24 · How levels are expressed
+- **Decision:**
+  - Player and game levels are numbers from 1 to 4 (with decimals) instead of Beginner, Intermediate and Advanced.
+- **Still open:**
+  - the step (for example 0.1 or 0.5);
+  - whether a game has one level or a range;
+  - how a player sets their level;
+  - what the screens show instead of the three names;
+  - how existing games and profiles with `beg`, `int` or `adv` are converted.
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-123
+
+### D7 · When an open game matches someone's request
+- **Decision:** an open game is a match when all of these hold:
+  - same sport and same city;
+  - the level difference is less than 1 (levels from D24);
+  - the game's time falls inside the days and hours the player picked;
+  - the venue is within the chosen distance (3, 5 or 10 km);
+  - the game has a free spot open to the public.
+- **Still open:** how to match a player who has not set a level (D3 removed it from sign-up).
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-21
+
+### D25 · Which venues Courtal lists, and picking one
+- **Decision:**
+  - Every venue found in the COURTAL-85 research goes in, including Florești and Apahida. The team curates and cleans their details afterwards.
+  - Venues need map locations.
+  - When creating or editing a game, the venue is picked with a search field over our venues, not a list of chips. This changes the prototype's Organise form.
+- **Still open:**
+  - where map locations come from (OpenStreetMap with credit, or confirmed with each venue);
+  - the city ids for Florești and Apahida.
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-124

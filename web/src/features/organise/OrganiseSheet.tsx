@@ -13,7 +13,7 @@ import {
   TextInput,
   TimeTile,
 } from "@/components/controls";
-import { replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
@@ -43,6 +43,7 @@ import {
   type OrganiseState,
 } from "./form";
 import styles from "./organise.module.css";
+import { parsePreset, presetActions } from "./preset";
 
 type Teammate = components["schemas"]["PlayedWith"];
 
@@ -69,7 +70,9 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
     dispatch(action);
   };
 
-  const open = useSheetStack().some((entry) => entry.split(":")[0] === ORGANISE_SHEET);
+  const entry = useSheetStack().findLast((e) => parseEntry(e).name === ORGANISE_SHEET);
+  const open = entry !== undefined;
+  const presetParam = entry === undefined ? undefined : parseEntry(entry).param;
   const [teammates, setTeammates] = useState<Teammate[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -85,6 +88,22 @@ export function OrganiseSheet({ reference }: { reference: OrganiseReference }) {
     const sport = mainSport === "all" ? undefined : mainSport;
     dispatch({ type: "reset", state: initialState(reference, sport, homeCity) });
   }, [open, mainSport, homeCity, reference]);
+
+  // Choices made where the sheet was opened from, such as Organise a game here on the venue sheet
+  // (see preset.ts). They apply once each time the sheet opens with them.
+  const appliedPreset = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!open) {
+      appliedPreset.current = undefined;
+      return;
+    }
+    const preset = parsePreset(presetParam);
+    if (!preset || appliedPreset.current === presetParam) return;
+    appliedPreset.current = presetParam;
+    const venueCity = reference.venues.find((v) => v.id === preset.venueId)?.cityId ?? homeCity ?? "cluj";
+    touched.current = true;
+    for (const action of presetActions(preset, venueCity)) dispatch(action);
+  }, [open, presetParam, reference, homeCity]);
 
   // The people they played with, once the sheet opens.
   const loaded = useRef(false);

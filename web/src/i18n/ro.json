@@ -32,7 +32,29 @@
     "gamesFailed": "Meciurile deschise nu au putut fi încărcate."
   },
   "courts": {
-    "title": "Terenuri"
+    "title": "Terenuri",
+    "countOne": "1 bază sportivă în {city}",
+    "countOther": "{n} baze sportive în {city}",
+    "countMany": "{n} de baze sportive în {city}",
+    "search": "Caută o bază sportivă",
+    "sport": "Sport",
+    "all": "Toate",
+    "and": "și",
+    "online": "Rezervare online",
+    "mixed": "Online și telefonic",
+    "phone": "Doar telefonic",
+    "noVenue": "Nicio bază sportivă găsită",
+    "noSportVenue": "Încă nu sunt baze sportive de {sport}",
+    "emptyBody": "Creează un meci și alege locul împreună cu jucătorii.",
+    "organise": "Organizează un meci",
+    "failed": "Nu am putut încărca bazele sportive. Încearcă din nou puțin mai târziu.",
+    "booking": "Rezervare",
+    "address": "Adresă",
+    "openBooking": "Deschide pagina de rezervare",
+    "newTab": "se deschide într-o filă nouă",
+    "call": "Sună la bază",
+    "organiseHere": "Organizează un meci aici",
+    "venueFailed": "Nu am putut încărca baza sportivă. Încearcă din nou puțin mai târziu."
   },
   "games": {
     "title": "Meciuri deschise",
