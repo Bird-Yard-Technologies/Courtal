@@ -14,7 +14,7 @@ When the team decides:
 | Stack | PostgreSQL database; Spring Boot (Java 21) backend shared by all frontends | 2026-12-07 |
 | Frontends | Website (Next.js) first, for phones and desktops. Android and iOS apps after the website is hosted | 2026-12-07 |
 | Work split | Agent A: backend, database, API contract, infrastructure. Agent B: website | 2026-12-07 |
-| Hosting | To be chosen later (D14, still open); everything runs in Docker | 2026-12-07 |
+| Hosting | To be chosen later; everything runs in Docker. Settled on 2026-12-11 as D14, below | 2026-12-07 |
 
 These are recorded in Jira as D17 to D21, together with two decisions made on the same day:
 - **D20, assignees (COURTAL-116):** agent A's issues go to David Biris and agent B's to Marius Constantin MOLDOVAN. Team issues stay unassigned.
@@ -92,3 +92,13 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - "Paid" is marked by hand by the organiser.
 - **Date:** 2026-12-10
 - **Jira:** COURTAL-23
+
+### D14 · Hosting, domain and environments
+- **Decision:**
+  - Courtal runs on Hetzner Cloud, in the Helsinki location (EU), with the Docker Compose setup in `infra/`.
+  - For testing by the team (up to about 10 people), one CPX02 server (1 vCPU, 1 GB RAM) named `courtal-1`. It is resized for production before the public launch.
+  - The domain is `courtal.ro`, with its DNS on Cloudflare. Staging is at `staging.courtal.ro`, with the Cloudflare proxy off (DNS only), so Caddy on the server handles HTTPS.
+  - Hetzner's firewall allows only SSH (22), HTTP (80), HTTPS (443, TCP and UDP) and ping.
+  - The email provider is a separate decision (D13).
+- **Date:** 2026-12-11
+- **Jira:** COURTAL-28
