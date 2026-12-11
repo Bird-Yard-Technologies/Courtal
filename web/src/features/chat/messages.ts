@@ -32,7 +32,11 @@ export type ChatRow =
   | { kind: "other"; id: string; name: string; text: string };
 
 /** The text of each system message (the `ChatSystemKey` list in the API contract). */
-function systemText(key: ChatMessage["systemKey"], organiser: boolean, t: Messages["chat"]): string | null {
+export function systemText(
+  key: ChatMessage["systemKey"],
+  organiser: boolean,
+  t: Messages["chat"],
+): string | null {
   switch (key) {
     case "chat_opened":
       return organiser ? t.openedOrganiser : t.openedPlayer;

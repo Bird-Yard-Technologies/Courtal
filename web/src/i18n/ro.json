@@ -340,7 +340,17 @@
     "closed": "Chatul s-a închis. Îl poți citi în continuare.",
     "failed": "Chatul nu a putut fi încărcat.",
     "gone": "Nu mai ești în acest meci, așa că nu îi mai poți vedea chatul.",
-    "notSent": "Mesajul nu a fost trimis. Încearcă din nou."
+    "notSent": "Mesajul nu a fost trimis. Încearcă din nou.",
+    "inbox": "Chaturi",
+    "inboxNote": "Fiecare meci are unul. Se închide când se termină meciul.",
+    "inboxEmpty": "Încă nu ai chaturi. Intră într-un meci sau organizează unul și chatul lui apare aici.",
+    "inboxFailed": "Chaturile tale nu au putut fi încărcate.",
+    "unread": "Necitit",
+    "unreadOne": "Chaturi, {n} necitit",
+    "unreadFew": "Chaturi, {n} necitite",
+    "unreadOther": "Chaturi, {n} de necitite",
+    "today": "Azi",
+    "tomorrow": "Mâine"
   },
   "comingSoon": {
     "body": "Ecranul acesta e în lucru.",
