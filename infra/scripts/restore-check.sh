@@ -15,13 +15,15 @@ echo "Restoring $file into a throwaway database"
 docker rm -f "$name" >/dev/null 2>&1 || true
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_DB=courtal postgres:16-alpine >/dev/null
-for _ in $(seq 1 30); do
-	docker exec "$name" pg_isready -U postgres -d courtal >/dev/null 2>&1 && break
+# The image first starts a temporary server for its setup, on the socket only, then restarts. Only the real server
+# listens on TCP, so readiness is checked there.
+for _ in $(seq 1 60); do
+	docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d courtal >/dev/null 2>&1 && break
 	sleep 1
 done
 
-gunzip -c "$file" | docker exec -i "$name" psql -q -v ON_ERROR_STOP=1 -U postgres -d courtal >/dev/null
-docker exec "$name" psql -U postgres -d courtal -tA -c "
+gunzip -c "$file" | docker exec -i "$name" psql -h 127.0.0.1 -q -v ON_ERROR_STOP=1 -U postgres -d courtal >/dev/null
+docker exec "$name" psql -h 127.0.0.1 -U postgres -d courtal -tA -c "
 	SELECT 'migrations: ' || max(version::int) FROM flyway_schema_history WHERE success;
 	SELECT 'users: ' || count(*) FROM users;
 	SELECT 'games: ' || count(*) FROM games;
