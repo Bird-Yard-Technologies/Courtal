@@ -1,4 +1,3 @@
-import type { SportId } from "@/components/cards/sport-images";
 import { plural } from "@/features/games/card";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
@@ -241,14 +240,13 @@ export function organisedRow(
 /** A row of History. */
 export type HistoryRow = {
   id: string;
-  sport: SportId;
+  /** The sport's id, for its picture. */
+  sport: string;
   title: string;
   date: string;
   venue: string;
   meta: string;
 };
-
-const SPORT_IDS: readonly string[] = ["tennis", "football", "padel", "volleyball", "basketball"];
 
 /**
  * A past game. Under Played: "4 players, 2 new to you", or "Organised by you, 3 new to you". Under
@@ -277,7 +275,7 @@ export function historyRow(
   }
   return {
     id: game.gameId,
-    sport: (SPORT_IDS.includes(game.sportId) ? game.sportId : "football") as SportId,
+    sport: game.sportId,
     title: game.title,
     date: shortDate(bucharestDate(game.startsAt), language),
     venue: game.venue.name,

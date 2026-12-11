@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Avatar } from "@/components/cards";
-import { SPORT_IMAGES } from "@/components/cards/sport-images";
+import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
 import { RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
@@ -54,6 +54,11 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const [leaving, setLeaving] = useState<GameRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The games whose Cancel or Leave is on its way, so a second tap does nothing. */
+  const inFlight = useRef(new Set<string>());
+  const [working, setWorking] = useState<readonly string[]>([]);
+  /** The games you are out of since the page loaded: they go at once, before the list loads again. */
+  const [gone, setGone] = useState<readonly string[]>([]);
 
   // For what opens a screen still being built: the game sheet (E4-S7), the organiser sheet (E4-S8) and the
   // notification settings (E9-S3).
@@ -63,7 +68,9 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const badges = data.badges ?? [];
   const gameRows =
     gamesTab === "joined"
-      ? (data.joined ?? []).map((game) => joinedRow(game, t, language))
+      ? (data.joined ?? [])
+          .filter((game) => !gone.includes(game.id))
+          .map((game) => joinedRow(game, t, language))
       : (data.organised ?? []).map((game) =>
           organisedRow(game, data.candidateDays[game.id], today ?? "", t, language),
         );
@@ -74,27 +81,37 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
 
   const failed = <p className={styles.note}>{t.failed}</p>;
 
-  async function act(row: GameRow) {
-    if (row.action === "manage") {
-      notYet();
-      return;
-    }
-    if (row.action === "leave") {
+  /** Cancels the request in a row, or leaves its game, once: a second tap while it runs does nothing. */
+  async function getOut(row: GameRow, from: "requested" | "accepted", doneText: string) {
+    if (inFlight.current.has(row.id)) return;
+    inFlight.current.add(row.id);
+    setWorking([...inFlight.current]);
+    const result = await leaveGame(row.id, from);
+    inFlight.current.delete(row.id);
+    setWorking([...inFlight.current]);
+    if (result === "accepted") {
+      // Accepted since the page loaded: the row now reads Confirmed, and leaving takes the question.
       setLeaving(row);
       return;
     }
-    showToast((await leaveGame(row.id)) ? t.requestCancelled : t.actionFailed);
+    if (result !== "failed") setGone((ids) => [...ids, row.id]);
+    showToast(result === "done" ? doneText : result === "gone" ? t.gameGone : t.actionFailed);
   }
 
-  async function leave() {
+  function act(row: GameRow) {
+    if (row.action === "manage") notYet();
+    else if (row.action === "leave") setLeaving(row);
+    else void getOut(row, "requested", t.requestCancelled);
+  }
+
+  function leave() {
     const row = leaving;
     setLeaving(null);
-    if (row) showToast((await leaveGame(row.id)) ? t.leftGame : t.actionFailed);
+    if (row) void getOut(row, "accepted", t.leftGame);
   }
 
   async function cycleLevel(sportId: string, levelId: (typeof rows)[number]["levelId"]) {
-    if (!me) return;
-    if (!(await saveLevel(me, sportId, nextLevel(levelId, reference)))) showToast(t.sportFailed);
+    if (!(await saveLevel(sportId, nextLevel(levelId, reference)))) showToast(t.sportFailed);
   }
 
   async function leaveAccount(action: () => Promise<boolean>, failedText: string) {
@@ -109,6 +126,17 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     }
     setBusy(false);
     showToast(failedText);
+  }
+
+  // Without the user there is nothing to show: say so instead of an empty page. Signed-out visitors go
+  // to Welcome once E2-S9 is built.
+  if (meState.status === "failed" || meState.status === "signed-out") {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.hidden}>{t.title}</h1>
+        <p className={styles.note}>{meState.status === "failed" ? t.loadFailed : t.signedOut}</p>
+      </div>
+    );
   }
 
   return (
@@ -278,7 +306,12 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
                     </span>
                   </span>
                 </button>
-                <RowButton aria-label={row.actionLabel} onClick={() => act(row)}>
+                <RowButton
+                  aria-label={row.actionLabel}
+                  aria-busy={working.includes(row.id) || undefined}
+                  disabled={working.includes(row.id)}
+                  onClick={() => act(row)}
+                >
                   {row.actionText}
                 </RowButton>
               </li>
@@ -308,7 +341,12 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           <ul className={styles.list}>
             {history.map((row) => (
               <li key={row.id} className={styles.historyRow}>
-                <Image src={SPORT_IMAGES[row.sport]} alt="" className={styles.historyImage} sizes="56px" />
+                <Image
+                  src={SPORT_IMAGES[row.sport as SportId] ?? SPORT_IMAGES.football}
+                  alt=""
+                  className={styles.historyImage}
+                  sizes="56px"
+                />
                 <div className={styles.historyText}>
                   <div className={styles.historyHead}>
                     <span className={styles.historyTitle}>{row.title}</span>

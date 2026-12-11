@@ -119,6 +119,8 @@ test.describe("Profile tab", () => {
     expect(server.writes).toEqual([
       { method: "DELETE", path: `/api/v1/games/${REQUESTED_ID}/my-spot`, body: null },
     ]);
+    // The rest of the page stayed as it was.
+    await expect(historySection(page).getByRole("listitem").first()).toBeVisible();
 
     await games.getByRole("button", { name: "Leave Tennis doubles at 19:00" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Leave this game?" });
@@ -148,6 +150,143 @@ test.describe("Profile tab", () => {
       .click();
     await expect(toast(page)).toHaveText("That did not work. Try again.");
     await expect(gamesSection(page).getByRole("listitem")).toHaveCount(2);
+  });
+
+  test("keeps the page while your games load again, and loads nothing else", async ({ page, baseURL }) => {
+    await setUpProfile(page, baseURL);
+    await openProfile(page);
+    const games = gamesSection(page);
+
+    // From here on, the list of joined games takes a while, and every request is counted.
+    const loaded: string[] = [];
+    const list = Promise.withResolvers<void>();
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (request.method() === "GET" && url.pathname.startsWith("/api/v1/me")) loaded.push(url.pathname);
+    });
+    await page.route("**/api/v1/me/games?*", async (route) => {
+      await list.promise;
+      await route.fallback();
+    });
+
+    await games.getByRole("button", { name: "Cancel your request for Tennis singles at 10:00" }).click();
+    await expect(toast(page)).toHaveText("Request cancelled");
+    // The row goes at once; the other game, the numbers and the history never leave the page.
+    await expect(games.getByRole("listitem")).toHaveCount(1);
+    await expect(games.getByRole("button", { name: "Leave Tennis doubles at 19:00" })).toBeVisible();
+    await expect(page.locator("main ul").first().getByRole("listitem").first()).toHaveText("5Games played");
+    await expect(historySection(page).getByRole("listitem").first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Badges" }).getByRole("listitem")).toHaveCount(6);
+
+    list.resolve();
+    await expect.poll(() => loaded).toEqual(["/api/v1/me/games"]);
+    await expect(games.getByRole("listitem")).toHaveCount(1);
+  });
+
+  test("sends one request when Cancel is tapped twice", async ({ page, baseURL }) => {
+    const server = await setUpProfile(page, baseURL);
+    await openProfile(page);
+    const answer = Promise.withResolvers<void>();
+    await page.route(/\/my-spot$/, async (route) => {
+      await answer.promise;
+      await route.fallback();
+    });
+    const cancel = gamesSection(page).getByRole("button", {
+      name: "Cancel your request for Tennis singles at 10:00",
+    });
+    await cancel.click();
+    await expect(cancel).toBeDisabled();
+    await cancel.dispatchEvent("click");
+    answer.resolve();
+    await expect(toast(page)).toHaveText("Request cancelled");
+    expect(server.writes).toHaveLength(1);
+  });
+
+  test("asks before leaving when the request was accepted in the meantime", async ({ page, baseURL }) => {
+    const server = await setUpProfile(page, baseURL);
+    await openProfile(page);
+    const games = gamesSection(page);
+    // The organiser accepts after the page loaded: the row still says Cancel.
+    server.joined = server.joined.map((game) =>
+      game.id === REQUESTED_ID ? { ...game, myStatus: "accepted" } : game,
+    );
+
+    await games.getByRole("button", { name: "Cancel your request for Tennis singles at 10:00" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(dialog).toContainText("Andrei gets a message and your spot opens up.");
+    expect(server.writes).toHaveLength(0);
+    // The row now reads as it is.
+    await expect(games.getByRole("listitem").nth(1)).toContainText("Confirmed");
+
+    await dialog.getByRole("button", { name: "Stay" }).click();
+    await expect(games.getByRole("listitem")).toHaveCount(2);
+    expect(server.writes).toHaveLength(0);
+
+    await games.getByRole("button", { name: "Leave Tennis singles at 10:00" }).click();
+    await dialog.getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(toast(page)).toHaveText("You left the game");
+    await expect(games.getByRole("listitem")).toHaveCount(1);
+    expect(server.writes).toHaveLength(1);
+  });
+
+  test("takes a game off the list when there is nothing left to cancel or leave", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUpProfile(page, baseURL);
+    await openProfile(page);
+    const games = gamesSection(page);
+    // The game was cancelled after the page loaded.
+    await page.route(/\/my-spot$/, (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: { type: "https://courtal.app/problems/game-cancelled", title: "Game cancelled", status: 409 },
+      }),
+    );
+    server.joined = server.joined.filter((game) => game.id !== ACCEPTED_ID);
+
+    await games.getByRole("button", { name: "Leave Tennis doubles at 19:00" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Leave this game?" })
+      .getByRole("button", { name: "Leave", exact: true })
+      .click();
+    await expect(toast(page)).toHaveText("That game is no longer in your games.");
+    await expect(games.getByRole("listitem")).toHaveCount(1);
+    await expect(games.getByRole("listitem").first()).toContainText("Waiting for Andrei");
+  });
+
+  test("says so when your profile cannot be loaded, or you are signed out", async ({ page, baseURL }) => {
+    await setUpProfile(page, baseURL);
+    let status = 500;
+    await page.route(/\/api\/v1\/me$/, (route) =>
+      route.fulfill({ status, contentType: "application/problem+json", json: { status } }),
+    );
+    await page.goto("/profile");
+    await expect(page.getByText("Your profile could not be loaded.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
+    await expectLayoutOk(page);
+
+    status = 401;
+    await page.reload();
+    await expect(page.getByText("Sign in to see your profile.")).toBeVisible();
+  });
+
+  test("loads every page of your history", async ({ page, baseURL }) => {
+    const server = await setUpProfile(page, baseURL);
+    const asked: (string | null)[] = [];
+    await page.route("**/api/v1/me/history?*", (route) => {
+      const cursor = new URL(route.request().url()).searchParams.get("cursor");
+      asked.push(cursor);
+      return route.fulfill({
+        json: cursor
+          ? { items: server.history.slice(1), nextCursor: null }
+          : { items: server.history.slice(0, 1), nextCursor: "page-2" },
+      });
+    });
+    await openProfile(page);
+    await expect(historySection(page).getByRole("listitem")).toHaveCount(server.history.length);
+    expect(asked).toEqual([null, "page-2"]);
   });
 
   test("shows past games you played or organised", async ({ page, baseURL }) => {

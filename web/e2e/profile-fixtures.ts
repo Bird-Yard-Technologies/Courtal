@@ -265,6 +265,14 @@ export async function setUpProfile(
       json: { id, levelId: "int", candidateDays: id === LATER_ID ? ["2026-12-15", "2026-12-13"] : [] },
     });
   });
+  // The game sheet's data, which says what you are in a game now.
+  await page.route(/\/api\/v1\/games\/[0-9a-f-]+\/detail$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[4];
+    const game = server.joined.find((joined) => joined.id === id);
+    return game
+      ? route.fulfill({ json: { id, myStatus: game.myStatus } })
+      : route.fulfill({ status: 404, contentType: "application/problem+json", json: { status: 404 } });
+  });
   await page.route(/\/api\/v1\/games\/[0-9a-f-]+\/my-spot$/, (route) => {
     record(route);
     if (server.failWrites) return route.fulfill(problem);
