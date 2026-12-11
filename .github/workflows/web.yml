@@ -101,6 +101,9 @@ jobs:
         env:
           COURTAL_API_URL: http://localhost:4010
           COURTAL_GALLERY: "on"
+          # The same made-up Google client id as web/playwright.config.ts gives its own build: the tests stand in for
+          # Google's script. Keep the two in step.
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e.apps.googleusercontent.com
         run: npm run build
 
       - name: Start the mock server and the website
@@ -108,6 +111,9 @@ jobs:
         env:
           COURTAL_API_URL: http://localhost:4010
           COURTAL_GALLERY: "on"
+          # The same made-up Google client id as web/playwright.config.ts gives its own build: the tests stand in for
+          # Google's script. Keep the two in step.
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e.apps.googleusercontent.com
         run: |
           nohup npm --prefix ../api run mock > mock.log 2>&1 &
           nohup npm run start -- --port 3100 > web.log 2>&1 &
