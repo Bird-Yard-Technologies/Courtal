@@ -126,6 +126,11 @@ async function setUp(
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME }));
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
+  // No chats in the inbox, so Home follows none and the chat sheet's connection is the only one.
+  await page.route(
+    (url) => url.pathname === "/api/v1/chats",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null, unreadCount: 0 } }),
+  );
   // Any game: the Share sheet opens the chat of the mock server's example game.
   await page.route("**/api/v1/games/*/chat", (route) => route.fulfill({ json: server.chat }));
   await page.route("**/api/v1/auth/refresh", async (route) => {
