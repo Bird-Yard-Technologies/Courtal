@@ -101,11 +101,15 @@ test.describe("Profile tab", () => {
     );
     await expectLayoutOk(page);
 
-    // The game sheet and the organiser sheet are still being built (COURTAL-72 and 73).
+    // Manage and the row itself open the game's sheet: the organiser sheet for your own game.
+    const gameSheet = page.locator('dialog[data-sheet="game"]');
     await games.getByRole("button", { name: "Manage Football 6v6 at 19:00" }).click();
-    await expect(toast(page)).toHaveText("This screen is being built.");
+    await expect(page).toHaveURL(/[?&]sheet=game(:|%3A)[0-9a-f-]{36}/);
+    await expect(gameSheet).toHaveAttribute("data-state", "open");
+    await page.keyboard.press("Escape");
+    await expect(gameSheet).toBeHidden();
     await games.getByRole("button", { name: /^Football 6v6 at 19:00 Făget/ }).click();
-    await expect(toast(page)).toHaveText("This screen is being built.");
+    await expect(gameSheet).toHaveAttribute("data-state", "open");
   });
 
   test("cancels a request, and leaves a game after asking", async ({ page, baseURL }) => {
