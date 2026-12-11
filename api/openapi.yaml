@@ -31,7 +31,7 @@ tags:
   - name: me
     description: The signed-in user's own account and profile.
   - name: games
-    description: Organising a game, editing and cancelling it, and the invite message.
+    description: Organising a game, editing and cancelling it, the invite message, and repeating games (series).
   - name: invites
     description: The invite link's page, its calendar file and joining from it.
   - name: open-games
@@ -504,6 +504,21 @@ paths:
         The same fields and rules as creating it. Players already in keep their spots; a change that would leave a
         player without a spot (fewer spots of their position) is refused. Changes are recorded so players can be told
         about them once notifications exist.
+
+        For a game of a series, `scope` says what the edit changes (E10):
+        - `this` (default): only this game. `repeat` must stay as the series has it.
+        - `following`: this game and the ones the series creates after it. The next games copy this game's settings,
+          weekday and time. `repeat: once` ends the series; switching between `weekly` and `biweekly` changes it.
+
+        For a game that is not in a series, `scope` is ignored, and turning `repeat` on starts a series from it.
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [this, following]
+            default: this
       requestBody:
         required: true
         content:
@@ -887,6 +902,103 @@ paths:
                 title: Organiser cannot leave
                 status: 409
                 detail: Cancel the game instead.
+
+  /api/v1/games/{gameId}/my-spot/confirm:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [open-games]
+      operationId: confirmMySpot
+      summary: Confirm I play in this game of a series
+      description: |
+        D8: the next game of a series keeps last time's players in their spots, each with `myStatus: to_confirm`, and
+        each confirms for this week. Confirming makes it `accepted`. To say no, leave the game (`DELETE my-spot`),
+        which frees the spot. Confirming twice changes nothing.
+      responses:
+        "200":
+          description: The game sheet after confirming.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          description: "`nothing-to-cancel` (I have no spot in this game), `game-cancelled` or `game-past`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/series/{seriesId}:
+    parameters:
+      - name: seriesId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [games]
+      operationId: getSeries
+      summary: A repeating game's series
+      description: Organiser only; to anyone else it does not exist.
+      responses:
+        "200":
+          description: The series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+              examples:
+                weekly:
+                  $ref: "#/components/examples/Series"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SeriesNotFound"
+    put:
+      tags: [games]
+      operationId: updateSeries
+      summary: Pause, resume or end a series, or set its last day
+      description: |
+        Organiser only. Send both fields, as `GET` gave them, with the change.
+        - `status: paused` stops creating games until `status: active` again. On resume, the next game is the first
+          one on the series' weekday that is still at least a day away.
+        - `status: ended` stops it for good. A game already created stays; cancel it on its own if needed.
+        - `endsOn` is the last day a game may be on; `null` repeats with no end.
+
+        Games already created are not changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeriesUpdate"
+            example:
+              status: paused
+              endsOn: null
+      responses:
+        "200":
+          description: The series after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SeriesNotFound"
+        "409":
+          description: "`series-ended`: an ended series cannot be changed."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/v1/games/{gameId}/members/{membershipId}/{action}:
     parameters:
@@ -2951,14 +3063,65 @@ components:
           type: string
           description: The same for every update of one notification.
 
+    SeriesStatus:
+      type: string
+      description: "`active` creates the next games, `paused` waits, `ended` is over for good."
+      enum: [active, paused, ended]
+
+    Series:
+      type: object
+      description: A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link.
+      required: [id, repeat, status, weekday, startTime, endsOn, nextDay, latestGameId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repeat:
+          type: string
+          enum: [weekly, biweekly]
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+        weekday:
+          type: string
+          description: The day of the week its games are on, as in the reference data (`mon` to `sun`).
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):(00|30)$"
+          description: Local time in Cluj; it stays the same when the clocks change.
+        endsOn:
+          type: [string, "null"]
+          format: date
+          description: The last day a game may be on, or `null` for no end.
+        nextDay:
+          type: [string, "null"]
+          format: date
+          description: The day of the next game not created yet; `null` when the series is ended.
+        latestGameId:
+          type: [string, "null"]
+          format: uuid
+          description: The newest game of the series.
+
+    SeriesUpdate:
+      type: object
+      required: [status, endsOn]
+      properties:
+        status:
+          type: string
+          enum: [active, paused, ended]
+        endsOn:
+          type: [string, "null"]
+          format: date
+
     MemberAction:
       type: string
       enum: [accept, decline, remove]
 
     MyGameStatus:
       type: string
-      description: My place in a game.
-      enum: [organiser, accepted, requested]
+      description: |
+        My place in a game. `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this
+        week yet (D8). It counts as a filled spot.
+      enum: [organiser, accepted, requested, to_confirm]
 
     PublicPosition:
       type: object
@@ -3215,7 +3378,10 @@ components:
 
     Repeat:
       type: string
-      description: Stored now; the series of games is created by the repeating games feature (E10).
+      description: |
+        `weekly` or `biweekly` (every two weeks) makes the game the first of a series (E10, D8): the next game is
+        created 3 days before its day, on the same weekday and local time, with last time's players to confirm.
+        Only games with a set day and time (`court: have`) can repeat.
       enum: [once, weekly, biweekly]
 
     LinkJoin:
@@ -3337,6 +3503,11 @@ components:
         guest:
           type: boolean
           description: Added by name, without an account.
+        confirmed:
+          type: boolean
+          description: |
+            `false` while a player carried over from last time's game of a series has not confirmed this week (D8).
+            Always `true` otherwise.
 
     RosterPosition:
       type: object
@@ -3415,6 +3586,9 @@ components:
             $ref: "#/components/schemas/TimeWindowId"
         lengthMinutes:
           type: integer
+        series:
+          $ref: "#/components/schemas/Series"
+          description: The series this game belongs to; left out when it is not in one.
         repeat:
           $ref: "#/components/schemas/Repeat"
         openToEveryone:
@@ -3912,6 +4086,18 @@ components:
             title: No payment request
             status: 404
             detail: You have no payment request for this game.
+    SeriesNotFound:
+      description: No such series, or the user is not its organiser.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/series-not-found
+            title: Series not found
+            status: 404
+            detail: This series does not exist or is not yours.
+
     GameNotFound:
       description: No such game, or the user is not its organiser.
       content:
@@ -4174,6 +4360,17 @@ components:
             readOnly: false
         nextCursor: null
         unreadCount: 1
+    Series:
+      summary: Football every Wednesday at 19:00
+      value:
+        id: 5b8e2c4a-1f3d-4e6a-9b7c-0d2e4f6a8b1c
+        repeat: weekly
+        status: active
+        weekday: wed
+        startTime: "19:00"
+        endsOn: null
+        nextDay: "2026-12-23"
+        latestGameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
     NotificationSettings:
       summary: The defaults, on a server that sends push
       value:

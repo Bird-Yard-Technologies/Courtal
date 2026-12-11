@@ -1,6 +1,9 @@
 package app.courtal.notification;
 
 import app.courtal.user.Language;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /**
  * The short texts of notifications, in English and Romanian (D4). Plain sentences in the kit's tone: no exclamation
@@ -49,6 +52,17 @@ public final class NotificationTexts {
         return lang == Language.ro
                 ? "Mai ai de plătit " + amountRon + " RON lui " + organiser + " pentru " + title
                 : "You still owe " + organiser + " " + amountRon + " RON for " + title;
+    }
+
+    /** D8: "Football 6v6 is on again on Wednesday 17 December at 19:00. Confirm your spot." */
+    public static String nextGame(Language lang, String title, ZonedDateTime start) {
+        String time = start.format(DateTimeFormatter.ofPattern("HH:mm"));
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            return title + " se joacă din nou " + day + ", la " + time + ". Confirmă-ți locul.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        return title + " is on again on " + day + " at " + time + ". Confirm your spot.";
     }
 
     public static String chatMessage(Language lang, int count, String title) {

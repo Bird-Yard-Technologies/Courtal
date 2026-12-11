@@ -50,6 +50,7 @@ public class GameService {
     private final JsonMapper json;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final GameSeries series;
 
     GameService(
             GameRepository games,
@@ -58,7 +59,8 @@ public class GameService {
             JdbcTemplate jdbc,
             JsonMapper json,
             ApplicationEventPublisher events,
-            Clock clock) {
+            Clock clock,
+            GameSeries series) {
         this.games = games;
         this.users = users;
         this.reference = reference;
@@ -66,6 +68,7 @@ public class GameService {
         this.json = json;
         this.events = events;
         this.clock = clock;
+        this.series = series;
     }
 
     @Transactional
@@ -84,6 +87,10 @@ public class GameService {
         organiser.setPositionId(plan.organiserPositionId);
         addNamed(game, plan.named);
         Game saved = games.saveAndFlush(game);
+        if (saved.getRepeat() != Repeat.once) {
+            series.start(saved);
+            saved = games.saveAndFlush(saved);
+        }
         events.publishEvent(new GameEvents.GameCreated(saved.getId(), organiserId));
         return saved;
     }
@@ -93,9 +100,20 @@ public class GameService {
         return owned(organiserId, gameId);
     }
 
+    /** Only this game, or this game and the next games of its series (E10). */
+    public enum Scope {
+        this_game,
+        following
+    }
+
     /** Same fields and rules as creating. Players who joined themselves keep their spots, or the edit is refused. */
     @Transactional
     public Game update(UUID organiserId, UUID gameId, GameInputDto input) {
+        return update(organiserId, gameId, input, Scope.this_game);
+    }
+
+    @Transactional
+    public Game update(UUID organiserId, UUID gameId, GameInputDto input, Scope scope) {
         Game game = owned(organiserId, gameId);
         if (game.getStatus() == GameStatus.finished) {
             throw new ApiException(
@@ -106,6 +124,10 @@ public class GameService {
                     HttpStatus.CONFLICT, "game-cancelled", "Game cancelled", "A cancelled game cannot be edited.");
         }
         Plan plan = validate(input, organiserId);
+        Repeat wanted = Repeat.valueOf(input.getRepeat().getValue());
+        if (game.getSeriesId() != null && scope == Scope.this_game && wanted != series.repeatOf(game.getSeriesId())) {
+            throw field("repeat", "To change how it repeats, edit this game and the next ones.");
+        }
         Map<String, Object> before = snapshot(game);
 
         // Spots the organiser filled are replaced by the new list; everyone else keeps theirs.
@@ -147,6 +169,13 @@ public class GameService {
         games.saveAndFlush(game);
         addNamed(game, plan.named);
         games.saveAndFlush(game);
+
+        if (game.getSeriesId() == null && game.getRepeat() != Repeat.once) {
+            series.start(game);
+            games.saveAndFlush(game);
+        } else if (game.getSeriesId() != null && scope == Scope.following) {
+            series.follow(game);
+        }
 
         Map<String, Map<String, Object>> changes = diff(before, snapshot(game));
         if (!changes.isEmpty()) {
@@ -298,6 +327,12 @@ public class GameService {
                 throw field(at + ".positionId", "This position is already full.");
             }
             named.add(new Named(position, name, spot.getUserId()));
+        }
+
+        // A series needs a day and time to repeat on.
+        if (!"once".equals(in.getRepeat().getValue())
+                && !"have".equals(in.getCourt().getValue())) {
+            throw field("repeat", "Only a game with a set day and time can repeat.");
         }
 
         // Who can join from the public list.

@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -13,6 +14,9 @@ public final class GameEvents {
 
     /** A new game, with its organiser and any friends added by name already in it. */
     public record GameCreated(UUID gameId, UUID organiserId) {}
+
+    /** The series created its next game; these players kept their spots and are asked to confirm (D8). */
+    public record NextGameCreated(UUID gameId, UUID seriesId, List<UUID> toConfirm) {}
 
     public record GameEdited(UUID gameId, UUID changedBy, Map<String, Map<String, Object>> changes) {}
 
