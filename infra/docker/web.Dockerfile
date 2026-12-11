@@ -5,7 +5,7 @@
 # COURTAL_API_URL is where the website forwards /api. It is read when the website is built and again when it starts
 # (web/next.config.ts), so the build argument and the container's environment should match.
 
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
@@ -16,7 +16,7 @@ ARG COURTAL_API_URL=http://backend:8080
 ENV COURTAL_API_URL=${COURTAL_API_URL}
 RUN npm run build && rm -rf .next/cache
 
-FROM node:24-alpine
+FROM node:25-alpine
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
