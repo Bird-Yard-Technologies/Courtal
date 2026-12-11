@@ -322,7 +322,46 @@
     "sheetBody": "Sheets like this one open on top of the screen you are on. Reload the page and it stays open."
   },
   "welcome": {
-    "tagline": "Find your game."
+    "tagline": "Find your game.",
+    "getStarted": "Get started",
+    "haveAccount": "I have an account"
+  },
+  "auth": {
+    "createAccount": "Create account",
+    "welcomeBack": "Welcome back",
+    "continueWithApple": "Continue with Apple",
+    "continueWithGoogle": "Continue with Google",
+    "signInWithApple": "Sign in with Apple",
+    "signInWithGoogle": "Sign in with Google",
+    "or": "or",
+    "email": "Email",
+    "password": "Password",
+    "continue": "Continue",
+    "signIn": "Sign in",
+    "forgot": "Forgot password?",
+    "resetSent": "Reset link sent",
+    "appleUnavailable": "Sign in with Apple is not available yet.",
+    "googleUnavailable": "Sign in with Google is not available right now.",
+    "googleFailed": "Signing in with Google did not work. Try again.",
+    "emailMissing": "Enter your email.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordMissing": "Enter your password.",
+    "passwordShort": "Use at least {n} characters.",
+    "passwordWeak": "This password is too easy to guess. Choose another one.",
+    "emailTaken": "An account with this email already exists. Sign in instead.",
+    "wrong": "Wrong email or password.",
+    "tooMany": "Too many attempts. Wait a minute and try again.",
+    "failed": "That did not work. Try again.",
+    "forgotNeedsEmail": "Enter your email to get a reset link.",
+    "resetFailed": "The reset link could not be sent. Try again."
+  },
+  "resetPassword": {
+    "title": "Set a new password",
+    "field": "New password",
+    "note": "At least {n} characters.",
+    "save": "Save password",
+    "done": "Your password is changed.",
+    "expired": "This link has expired or was already used. Ask for a new one with Forgot password."
   },
   "notFound": {
     "title": "Page not found",
