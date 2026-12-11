@@ -26,6 +26,8 @@ echo "Deploying ${version}"
 # done, which "--wait" would count as a failure.
 mapfile -t services < <("${compose[@]}" config --services | grep -vx 's3-init')
 "${compose[@]}" up -d --no-build --wait --wait-timeout 300 "${services[@]}"
+# Caddy reads its Caddyfile only at start-up, and "up" leaves the proxy running when only that file changed.
+"${compose[@]}" exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 docker image prune -af >/dev/null
 "${compose[@]}" ps --format 'table {{.Service}}\t{{.Status}}'
 echo "Deployed ${version}"
