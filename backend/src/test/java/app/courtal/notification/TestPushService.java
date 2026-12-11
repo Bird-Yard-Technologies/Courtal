@@ -77,7 +77,8 @@ final class TestPushService implements AutoCloseable {
         byte[] auth = new byte[16];
         new SecureRandom().nextBytes(auth);
         String path = "/push/" + name;
-        Browser b = new Browser("http://localhost:" + server.getAddress().getPort() + path, gen.generateKeyPair(), auth);
+        Browser b =
+                new Browser("http://localhost:" + server.getAddress().getPort() + path, gen.generateKeyPair(), auth);
         browsers.put(path, b);
         return b;
     }

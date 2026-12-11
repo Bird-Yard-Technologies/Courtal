@@ -64,7 +64,8 @@ class PushSubscriptions {
         return jdbc.query(
                 "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = :user ORDER BY created_at",
                 Map.of("user", userId),
-                (rs, i) -> new WebPush.Subscription(rs.getString("endpoint"), rs.getString("p256dh"), rs.getString("auth")));
+                (rs, i) -> new WebPush.Subscription(
+                        rs.getString("endpoint"), rs.getString("p256dh"), rs.getString("auth")));
     }
 
     boolean any(UUID userId) {

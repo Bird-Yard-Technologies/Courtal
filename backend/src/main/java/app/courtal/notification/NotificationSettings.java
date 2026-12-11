@@ -58,7 +58,9 @@ class NotificationSettings {
                 });
         List<NotificationSettingDto> items = all.entrySet().stream()
                 .map(e -> new NotificationSettingDto(
-                        NotificationTypeDto.fromValue(e.getKey().name()), e.getValue().email(), e.getValue().push()))
+                        NotificationTypeDto.fromValue(e.getKey().name()),
+                        e.getValue().email(),
+                        e.getValue().push()))
                 .toList();
         return new NotificationSettingsDto(items, push.publicKey());
     }

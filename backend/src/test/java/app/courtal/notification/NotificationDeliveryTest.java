@@ -99,12 +99,15 @@ class NotificationDeliveryTest extends GameTestSupport {
     }
 
     JsonNode inbox() throws Exception {
-        return json.readTree(send(HttpRequest.newBuilder(mailpit("/api/v1/messages")).GET().build())
-                .body());
+        return json.readTree(
+                send(HttpRequest.newBuilder(mailpit("/api/v1/messages")).GET().build())
+                        .body());
     }
 
     String emailText(String id) throws Exception {
-        return json.readTree(send(HttpRequest.newBuilder(mailpit("/api/v1/message/" + id)).GET().build())
+        return json.readTree(send(HttpRequest.newBuilder(mailpit("/api/v1/message/" + id))
+                                .GET()
+                                .build())
                         .body())
                 .get("Text")
                 .asString();
@@ -134,7 +137,8 @@ class NotificationDeliveryTest extends GameTestSupport {
         }
         assertThat(chat.get("push").asBoolean()).isFalse();
         // Someone else's settings do not change.
-        assertThat(settings(ioana).toString()).doesNotContain("\"type\":\"chat_message\",\"email\":false,\"push\":false");
+        assertThat(settings(ioana).toString())
+                .doesNotContain("\"type\":\"chat_message\",\"email\":false,\"push\":false");
     }
 
     @Test
@@ -158,13 +162,16 @@ class NotificationDeliveryTest extends GameTestSupport {
         List<TestPushService.Received> received = PUSH_SERVICE.received(andreisPhone);
         assertThat(received).hasSize(1);
         assertThat(received.getFirst().headers().get("content-encoding")).isEqualTo("aes128gcm");
-        assertThat(received.getFirst().headers().get("authorization")).startsWith("vapid t=").contains("k=" + VAPID[0]);
+        assertThat(received.getFirst().headers().get("authorization"))
+                .startsWith("vapid t=")
+                .contains("k=" + VAPID[0]);
         JsonNode push = json.readTree(received.getFirst().payload());
         assertThat(push.get("type").asString()).isEqualTo("join_request");
         assertThat(push.get("text").asString()).isEqualTo("Mara asked to join Football 6v6");
         assertThat(push.get("url").asString()).isEqualTo(link);
         assertThat(push.get("gameId").asString()).isEqualTo(game.get("id").asString());
-        assertThat(push.get("tag").asString()).isEqualTo(push.get("notificationId").asString());
+        assertThat(push.get("tag").asString())
+                .isEqualTo(push.get("notificationId").asString());
 
         // Nothing left, and nobody else heard about it.
         assertThat(delivery.sendDue()).isZero();
@@ -184,7 +191,8 @@ class NotificationDeliveryTest extends GameTestSupport {
         assertThat(pushes).hasSize(2);
         assertThat(pushes.get(1).get("text").asString()).isEqualTo("2 people asked to join Football 6v6");
         assertThat(pushes.get(1).get("count").asInt()).isEqualTo(2);
-        assertThat(pushes.get(1).get("tag").asString()).isEqualTo(pushes.get(0).get("tag").asString());
+        assertThat(pushes.get(1).get("tag").asString())
+                .isEqualTo(pushes.get(0).get("tag").asString());
     }
 
     @Test
@@ -198,7 +206,8 @@ class NotificationDeliveryTest extends GameTestSupport {
         JsonNode message = inbox().get("messages").get(0);
         assertThat(message.get("Subject").asString()).isEqualTo("Andrei a cerut un loc în Fotbal 6v6");
         assertThat(emailText(message.get("ID").asString())).contains("Deschide în Courtal: ");
-        assertThat(pushes(marasPhone).getFirst().get("text").asString()).isEqualTo("Andrei a cerut un loc în Fotbal 6v6");
+        assertThat(pushes(marasPhone).getFirst().get("text").asString())
+                .isEqualTo("Andrei a cerut un loc în Fotbal 6v6");
     }
 
     @Test
@@ -247,7 +256,8 @@ class NotificationDeliveryTest extends GameTestSupport {
 
         // No browser left: the next request queues no push at all.
         ok(ask(ioana, game, "fwd"));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_deliveries WHERE channel = 'push'", Integer.class))
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM notification_deliveries WHERE channel = 'push'", Integer.class))
                 .isZero();
     }
 
@@ -292,11 +302,15 @@ class NotificationDeliveryTest extends GameTestSupport {
 
         String q = "?endpoint=" + URLEncoder.encode(andreisPhone.endpoint(), StandardCharsets.UTF_8);
         // Not Andrei's any more: removing it is ignored.
-        assertThat(call(andrei.token(), "DELETE", "/api/v1/me/push-subscriptions" + q, null).statusCode())
+        assertThat(call(andrei.token(), "DELETE", "/api/v1/me/push-subscriptions" + q, null)
+                        .statusCode())
                 .isEqualTo(204);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM push_subscriptions", Integer.class)).isEqualTo(1);
-        assertThat(call(mara.token(), "DELETE", "/api/v1/me/push-subscriptions" + q, null).statusCode())
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM push_subscriptions", Integer.class))
+                .isEqualTo(1);
+        assertThat(call(mara.token(), "DELETE", "/api/v1/me/push-subscriptions" + q, null)
+                        .statusCode())
                 .isEqualTo(204);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM push_subscriptions", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM push_subscriptions", Integer.class))
+                .isZero();
     }
 }

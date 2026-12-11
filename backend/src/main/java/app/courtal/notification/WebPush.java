@@ -99,7 +99,8 @@ final class WebPush {
                     .header("Authorization", "vapid t=" + token(endpoint) + ", k=" + publicKey())
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                     .build();
-            int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            int status =
+                    http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
             if (status >= 200 && status < 300) {
                 return Result.SENT;
             }
@@ -117,9 +118,9 @@ final class WebPush {
         String audience = endpoint.getScheme() + "://" + endpoint.getRawAuthority();
         long exp = clock.instant().plus(TOKEN_LIFE).getEpochSecond();
         String header = B64.encodeToString("{\"typ\":\"JWT\",\"alg\":\"ES256\"}".getBytes(StandardCharsets.UTF_8));
-        String claims = B64.encodeToString(("{\"aud\":\"" + audience + "\",\"exp\":" + exp + ",\"sub\":\"" + subject
-                        + "\"}")
-                .getBytes(StandardCharsets.UTF_8));
+        String claims =
+                B64.encodeToString(("{\"aud\":\"" + audience + "\",\"exp\":" + exp + ",\"sub\":\"" + subject + "\"}")
+                        .getBytes(StandardCharsets.UTF_8));
         Signature es256 = Signature.getInstance("SHA256withECDSAinP1363Format");
         es256.initSign(privateKey);
         es256.update((header + "." + claims).getBytes(StandardCharsets.US_ASCII));
@@ -179,7 +180,8 @@ final class WebPush {
         }
         BigInteger x = new BigInteger(1, Arrays.copyOfRange(uncompressed, 1, 33));
         BigInteger y = new BigInteger(1, Arrays.copyOfRange(uncompressed, 33, 65));
-        return (ECPublicKey) KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(new ECPoint(x, y), p256()));
+        return (ECPublicKey)
+                KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(new ECPoint(x, y), p256()));
     }
 
     static byte[] uncompressed(ECPublicKey key) {
