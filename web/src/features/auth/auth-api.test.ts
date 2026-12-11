@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
+import { forgetSession, navigation, signedInHint } from "@/lib/session";
 
 import {
   confirmPasswordReset,
+  enterApp,
   failureOf,
   requestPasswordReset,
   signIn,
@@ -142,5 +144,51 @@ describe("failureOf", () => {
     expect(failureOf(401, undefined)).toEqual({ why: "wrong" });
     expect(failureOf(500, undefined)).toEqual({ why: "failed" });
     expect(failureOf(403, undefined)).toEqual({ why: "failed" });
+  });
+});
+
+describe("a new session", () => {
+  afterEach(() => {
+    forgetSession();
+    vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/");
+  });
+
+  const SESSION = { user: {}, newUser: false, accessTokenExpiresAt: "2099-01-01T00:00:00Z" };
+
+  it("marks the browser as signed in, however the person signed in", async () => {
+    for (const call of [
+      (api: ReturnType<typeof backend>["api"]) => signIn("ana@example.com", "correct-horse", api),
+      (api: ReturnType<typeof backend>["api"]) => signUp("ana@example.com", "correct-horse", "en", api),
+      (api: ReturnType<typeof backend>["api"]) => signInWithGoogle("id-token", api),
+    ]) {
+      forgetSession();
+      expect((await call(backend(200, SESSION).api)).ok).toBe(true);
+      expect(signedInHint()).toBe(true);
+    }
+  });
+
+  it("is not noted when signing in did not work, or for a reset link", async () => {
+    await signIn("ana@example.com", "wrong-password", backend(401, problem("invalid-credentials", 401)).api);
+    await requestPasswordReset("ana@example.com", backend(202).api);
+    expect(signedInHint()).toBe(false);
+  });
+
+  it("opens the page the person came for, or Home", () => {
+    const go = vi.spyOn(navigation, "go").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/welcome?next=%2Fgames%3Fsheet%3Dgame%3A42&sheet=signin");
+    enterApp();
+    window.history.replaceState(null, "", "/welcome?sheet=signup");
+    enterApp();
+    expect(go.mock.calls).toEqual([["/games?sheet=game:42"], ["/"]]);
+  });
+
+  it("never opens another website", () => {
+    const go = vi.spyOn(navigation, "go").mockImplementation(() => {});
+    for (const next of ["https://example.com", "//example.com", "/welcome"]) {
+      window.history.replaceState(null, "", `/welcome?next=${encodeURIComponent(next)}`);
+      enterApp();
+    }
+    expect(go.mock.calls).toEqual([["/"], ["/"], ["/"]]);
   });
 });

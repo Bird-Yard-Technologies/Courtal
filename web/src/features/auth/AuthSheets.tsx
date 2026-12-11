@@ -6,6 +6,7 @@ import { showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { Sheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
+import { SESSION_EXPIRED, SESSION_PARAM } from "@/lib/session-paths";
 
 import { enterApp, requestPasswordReset, signIn, signInWithGoogle, signUp } from "./auth-api";
 import styles from "./auth.module.css";
@@ -66,6 +67,11 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
   const [errors, setErrors] = useState<FormErrors>({});
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
+  // The session ran out and could not be refreshed (/welcome?session=expired): say why the person is
+  // here. The sheet only opens in the browser, so the address can be read as it is drawn.
+  const [ended] = useState(
+    () => !signup && new URLSearchParams(window.location.search).get(SESSION_PARAM) === SESSION_EXPIRED,
+  );
 
   // Google's button hands its ID token to whichever sheet is open.
   useEffect(
@@ -135,6 +141,7 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
 
   return (
     <>
+      {ended ? <p className={styles.sessionNote}>{t.sessionEnded}</p> : null}
       <div className={styles.providers}>
         <button type="button" className={styles.apple} onClick={() => showToast(t.appleUnavailable)}>
           {signup ? t.continueWithApple : t.signInWithApple}
