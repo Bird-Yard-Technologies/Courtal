@@ -2,9 +2,12 @@ package app.courtal.auth;
 
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +23,11 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -43,15 +50,30 @@ class SecurityConfig {
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, JsonMapper json, TokenService tokens) throws Exception {
+    SecurityFilterChain api(
+            HttpSecurity http,
+            JsonMapper json,
+            TokenService tokens,
+            AuthProperties props,
+            @Value("${courtal.web-url}") String webUrl)
+            throws Exception {
+        CookieCsrfTokenRepository csrfCookie = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfCookie.setCookieCustomizer(
+                c -> c.sameSite("Lax").secure(props.cookieSecure()).path("/"));
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // COURTAL-103: the website and the API share one address, so only that origin may call cross-origin.
+                .cors(c -> c.configurationSource(cors(webUrl)))
+                // API answers are data, never pages: nothing may run, load or frame them.
+                .headers(h -> h.contentSecurityPolicy(
+                                p -> p.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/**", "/api/v1/version", "/api/v1/public/**")
                         .permitAll()
                         .requestMatchers("/api/**")
                         .authenticated()
                         .anyRequest()
                         .permitAll())
-                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrf(c -> c.csrfTokenRepository(csrfCookie)
                         // The plain handler accepts the cookie's value as is, which is what a single-page app sends.
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .requireCsrfProtectionMatcher(csrfRequired())
@@ -77,6 +99,20 @@ class SecurityConfig {
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable());
         return http.build();
+    }
+
+    /** Only the website's own origin, with its cookies; the apps send no Origin and are not affected. */
+    static CorsConfigurationSource cors(String webUrl) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of(webUrl.replaceAll("/+$", "")));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        config.setAllowedHeaders(
+                List.of("Content-Type", "Authorization", "X-XSRF-TOKEN", "Courtal-Session", "Accept-Language"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
     @Bean

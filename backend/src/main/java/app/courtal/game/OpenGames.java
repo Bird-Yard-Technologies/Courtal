@@ -168,7 +168,8 @@ public class OpenGames {
                 });
         Map<UUID, String> mine = new HashMap<>();
         jdbc.query(
-                "SELECT game_id, status FROM memberships"
+                "SELECT game_id, CASE WHEN status = 'accepted' AND NOT confirmed THEN 'to_confirm' ELSE status END"
+                        + " AS status FROM memberships"
                         + " WHERE game_id IN (:ids) AND user_id = :viewer AND status IN ('requested', 'accepted')",
                 Map.of("ids", ids, "viewer", viewer),
                 rs -> {
