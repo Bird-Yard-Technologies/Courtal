@@ -311,7 +311,8 @@ test.describe("Find a match", () => {
       { x: from.x, y: from.y - 40 },
       { x: from.x, y: from.y - 120 },
     ]);
-    expect(await sheetScroll(page)).toBeGreaterThan(before + 60);
+    // The browser scrolls a touch on its own thread: the new position shows a moment after the finger lifts.
+    await expect.poll(() => sheetScroll(page)).toBeGreaterThan(before + 60);
     await notPressed(cell(page, "Friday 11 December", 14));
     await notPressed(cell(page, "Friday 11 December", 13));
 
@@ -345,7 +346,8 @@ test.describe("Find a match", () => {
     // Up from the gap: the sheet scrolls, as from a cell, and nothing is picked.
     const before = await sheetScroll(page);
     await fingerDrag(page, browserName, [gap, { x: gap.x, y: gap.y - 40 }, { x: gap.x, y: gap.y - 120 }]);
-    expect(await sheetScroll(page)).toBeGreaterThan(before + 60);
+    // The browser scrolls a touch on its own thread: the new position shows a moment after the finger lifts.
+    await expect.poll(() => sheetScroll(page)).toBeGreaterThan(before + 60);
     await expect(grid(page).getByRole("button", { pressed: true })).toHaveCount(0);
 
     // Sideways from a gap, just under Friday 17:00, into Thursday: the drag starts on the nearest cell.
