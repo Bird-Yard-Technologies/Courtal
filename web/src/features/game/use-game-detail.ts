@@ -32,13 +32,15 @@ async function fetchDetail(id: string): Promise<Answer> {
 }
 
 /**
- * The game sheet's data. While the sheet is open and you are waiting for the organiser, it asks again every
- * few seconds and whenever you come back to the page, so an accept from the organiser's browser shows
- * without a reload. `onLoaded` gets every game that arrives.
+ * The game sheet's data. While the sheet is open and you are waiting for the organiser, or the game is
+ * yours and still to be played, it asks again every few seconds and whenever you come back to the page: an
+ * accept from the organiser's browser, or a new request in the organiser's own, shows without a reload.
+ * `onLoaded` gets every game that arrives.
  *
  * `detail` is `undefined` while loading and `null` when the game could not be loaded. A refresh that fails
- * keeps the game on the sheet. `reload` and `patch` are for the game they were made for: once the sheet
- * shows another game they change nothing.
+ * keeps the game on the sheet. `reload`, `patch` and `replace` are for the game they were made for: once
+ * the sheet shows another game they change nothing. `replace` puts in the game as an action's answer gave
+ * it; an answer to a question asked before that is older, and is dropped.
  */
 export function useGameDetail(
   gameId: string | undefined,
@@ -48,16 +50,19 @@ export function useGameDetail(
   detail: GameDetail | null | undefined;
   reload: () => Promise<Answer>;
   patch: (changes: Partial<GameDetail>) => void;
+  replace: (detail: GameDetail) => void;
 } {
   const [loaded, setLoaded] = useState<Loaded>();
+  // Goes up with every `replace`, so a load that started before it can tell it is out of date.
+  const replaced = useRef(0);
   const latest = useRef({ onLoaded, gameId });
   useEffect(() => {
     latest.current = { onLoaded, gameId };
   });
 
-  const apply = useCallback((id: string, answer: Answer) => {
-    // An answer for a game the sheet no longer shows changes nothing.
-    if (latest.current.gameId !== id) return;
+  const apply = useCallback((id: string, answer: Answer, asOf = replaced.current) => {
+    // An answer for a game the sheet no longer shows changes nothing, nor does one older than a change.
+    if (latest.current.gameId !== id || asOf !== replaced.current) return;
     if (answer.kind === "loaded") {
       setLoaded({ id, detail: answer.detail });
       latest.current.onLoaded(answer.detail);
@@ -70,8 +75,9 @@ export function useGameDetail(
 
   const reload = useCallback(async (): Promise<Answer> => {
     if (!gameId) return { kind: "failed" };
+    const asOf = replaced.current;
     const answer = await fetchDetail(gameId);
-    apply(gameId, answer);
+    apply(gameId, answer, asOf);
     return answer;
   }, [gameId, apply]);
 
@@ -87,12 +93,22 @@ export function useGameDetail(
     [gameId],
   );
 
+  const replace = useCallback(
+    (detail: GameDetail) => {
+      if (!gameId || latest.current.gameId !== gameId) return;
+      replaced.current += 1;
+      setLoaded({ id: gameId, detail });
+    },
+    [gameId],
+  );
+
   // Load each time the sheet opens, so reopening it shows the latest state.
   useEffect(() => {
     if (!open || !gameId) return;
     let current = true;
+    const asOf = replaced.current;
     void fetchDetail(gameId).then((answer) => {
-      if (current) apply(gameId, answer);
+      if (current) apply(gameId, answer, asOf);
     });
     return () => {
       current = false;
@@ -100,9 +116,12 @@ export function useGameDetail(
   }, [open, gameId, apply]);
 
   const detail = loaded && loaded.id === gameId ? loaded.detail : undefined;
-  const waiting = open && detail?.myStatus === "requested";
+  const waiting =
+    open &&
+    (detail?.myStatus === "requested" || (detail?.myStatus === "organiser" && detail.status === "scheduled"));
 
-  // Waiting: ask again every few seconds while the page is in view, and when it comes back into view.
+  // Waiting, for the organiser's answer or for requests to your own game: ask again every few seconds
+  // while the page is in view, and when it comes back into view.
   useEffect(() => {
     if (!waiting) return;
     const refresh = () => {
@@ -118,5 +137,5 @@ export function useGameDetail(
     };
   }, [waiting, reload]);
 
-  return { detail, reload, patch };
+  return { detail, reload, patch, replace };
 }

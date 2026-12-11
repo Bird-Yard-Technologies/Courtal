@@ -1,0 +1,333 @@
+"use client";
+
+import { useState } from "react";
+
+import { Avatar } from "@/components/cards";
+import { ConfirmDialog, showToast } from "@/components/chrome";
+import { Button } from "@/components/controls";
+import { openSheet } from "@/components/sheet";
+import { format } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { browserApi, csrfHeaders } from "@/lib/api/browser";
+
+import { openChat } from "../chat/open-chat";
+import { EDIT_SHEET } from "../organise/edit";
+import { SHARE_SHEET } from "../share/ShareSheet";
+
+import { closedNote, type GameDetail } from "./detail";
+import { myGamesChanged } from "./my-games";
+import {
+  canEditYet,
+  doneText,
+  memberProblem,
+  organiserPlayerRows,
+  requestRows,
+  visibilityLabel,
+  type MemberAction,
+  type OrganiserPlayerRow,
+} from "./organiser";
+import type { GameSheetReference } from "./reference";
+import type { Answer } from "./use-game-detail";
+import styles from "./game.module.css";
+
+type Problem = { type?: string };
+
+/** Someone the organiser acts on: a request or a player. */
+type Member = { membershipId: string; name: string };
+
+export type OrganiserActions = {
+  /** True while an accept, decline, remove or cancel is on its way. */
+  busy: boolean;
+  act: (action: MemberAction, member: Member) => Promise<void>;
+  cancelGame: () => Promise<void>;
+};
+
+/**
+ * What the organiser can do to their game: accept or decline a request, remove a player, cancel the game.
+ * Each one says what happened and puts the game's new state on the sheet.
+ */
+export function useOrganiserActions(
+  game: GameDetail | undefined,
+  {
+    reload,
+    replace,
+    onCancelled,
+  }: {
+    reload: () => Promise<Answer>;
+    replace: (detail: GameDetail) => void;
+    onCancelled: (gameId: string) => void;
+  },
+): OrganiserActions {
+  const t = useMessages().gameSheet;
+  const [busy, setBusy] = useState(false);
+
+  async function act(action: MemberAction, member: Member) {
+    if (!game || busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error } = await api.POST("/api/v1/games/{gameId}/members/{membershipId}/{action}", {
+        params: { path: { gameId: game.id, membershipId: member.membershipId, action } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        replace(data);
+        showToast(doneText(action, member.name, t));
+        myGamesChanged();
+      } else {
+        const message = memberProblem((error as Problem | undefined)?.type, member.name, t);
+        if (message) showToast(message);
+        // Show how things are now: the request may be gone, or the position full.
+        await reload();
+      }
+    } catch {
+      showToast(t.memberFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelGame() {
+    if (!game || busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.POST("/api/v1/games/{gameId}/cancel", {
+        params: { path: { gameId: game.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        showToast(t.cancelled);
+        myGamesChanged();
+        onCancelled(game.id);
+      } else {
+        showToast(t.cancelGameFailed);
+        await reload();
+      }
+    } catch {
+      showToast(t.cancelGameFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { busy, act, cancelGame };
+}
+
+/**
+ * The organiser's part of the game sheet, under the info boxes (screenshot 16-organiser): Group chat with
+ * the "Private" or "Open to everyone" label, the requests with Decline and Accept, the players with Remove,
+ * and Cancel game.
+ */
+export function OrganiserBody({
+  game,
+  reference,
+  actions,
+  onOpenPerson,
+}: {
+  game: GameDetail;
+  reference: GameSheetReference;
+  actions: OrganiserActions;
+  /** Opens a requester's or a player's profile; the organiser's own row opens the Profile tab. */
+  onOpenPerson: (userId: string | null, opens: OrganiserPlayerRow["opens"]) => void;
+}) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const [removing, setRemoving] = useState<OrganiserPlayerRow | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  // A game that was cancelled or is over can only be read.
+  const active = game.status === "scheduled";
+  const requests = active ? requestRows(game, reference, t, language) : [];
+  const players = organiserPlayerRows(game, reference, t);
+
+  return (
+    <>
+      <div className={styles.chatRow}>
+        <Button
+          variant="fresh"
+          size="medium"
+          className={styles.organiserChat}
+          onClick={() => openChat(game.id)}
+        >
+          <ChatIcon />
+          {t.groupChat}
+        </Button>
+        <span className={styles.visibility}>{visibilityLabel(game, t)}</span>
+      </div>
+
+      {requests.length ? (
+        <>
+          <h3 className={styles.orgLine}>{t.wantToJoin}</h3>
+          <ul className={styles.players} aria-label={t.wantToJoin}>
+            {requests.map((row) => (
+              <li key={row.membershipId} className={styles.memberRow}>
+                <Person
+                  name={row.name}
+                  initial={row.initial}
+                  sub={row.sub}
+                  tone="player"
+                  onOpen={row.userId ? () => onOpenPerson(row.userId, "player") : undefined}
+                />
+                <button
+                  type="button"
+                  className={styles.memberButton}
+                  aria-label={format(t.declineLabel, { name: row.name })}
+                  disabled={actions.busy}
+                  onClick={() => actions.act("decline", row)}
+                >
+                  {t.decline}
+                </button>
+                {row.canAccept ? (
+                  <button
+                    type="button"
+                    className={`${styles.memberButton} ${styles.memberAccept}`}
+                    aria-label={format(t.acceptLabel, { name: row.name })}
+                    disabled={actions.busy}
+                    onClick={() => actions.act("accept", row)}
+                  >
+                    {t.accept}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      <h3 className={styles.orgLine}>{t.players}</h3>
+      <ul className={styles.players} aria-label={t.players}>
+        {players.map((row) => (
+          <li key={row.key} className={styles.memberRow}>
+            <Person
+              name={row.name}
+              initial={row.initial}
+              sub={row.sub}
+              tone={row.tone}
+              onOpen={row.opens === "none" ? undefined : () => onOpenPerson(row.userId, row.opens)}
+            />
+            {active && row.canRemove ? (
+              <button
+                type="button"
+                className={styles.memberButton}
+                aria-label={format(t.removeLabel, { name: row.firstName })}
+                disabled={actions.busy}
+                onClick={() => setRemoving(row)}
+              >
+                {t.remove}
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
+      {/* Split the cost goes here (COURTAL-94). */}
+
+      {active ? (
+        <button
+          type="button"
+          className={styles.cancelGame}
+          disabled={actions.busy}
+          onClick={() => setCancelling(true)}
+        >
+          {t.cancelGame}
+        </button>
+      ) : null}
+
+      <ConfirmDialog
+        open={removing !== null}
+        title={format(t.removeTitle, { name: removing?.firstName ?? "" })}
+        body={format(t.removeBody, { name: removing?.firstName ?? "" })}
+        cancelLabel={t.cancel}
+        confirmLabel={t.remove}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          const row = removing;
+          setRemoving(null);
+          if (row?.membershipId) {
+            void actions.act("remove", { membershipId: row.membershipId, name: row.firstName });
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={cancelling}
+        title={t.cancelTitle}
+        body={t.cancelBody}
+        cancelLabel={t.keepIt}
+        confirmLabel={t.cancelGame}
+        onCancel={() => setCancelling(false)}
+        onConfirm={() => {
+          setCancelling(false);
+          void actions.cancelGame();
+        }}
+      />
+    </>
+  );
+}
+
+/** The bottom of the organiser's sheet: Share invite and Edit game, or why the game takes no more changes. */
+export function OrganiserFooter({ game }: { game: GameDetail }) {
+  const t = useMessages().gameSheet;
+  if (game.status !== "scheduled") return <p className={styles.closed}>{closedNote(game, t)}</p>;
+
+  function edit() {
+    if (canEditYet(game.players)) openSheet(`${EDIT_SHEET}:${game.id}`);
+    else showToast(t.editNotYet);
+  }
+
+  return (
+    <div className={styles.organiserFooter}>
+      <Button className={styles.footerButton} onClick={() => openSheet(`${SHARE_SHEET}:${game.id}`)}>
+        {t.shareInvite}
+      </Button>
+      <Button variant="dark" className={styles.footerButton} onClick={edit}>
+        {t.editGame}
+      </Button>
+    </div>
+  );
+}
+
+/** A requester or a player: the avatar, the name and what they play. A button when it opens a profile. */
+function Person({
+  name,
+  initial,
+  sub,
+  tone,
+  onOpen,
+}: {
+  name: string;
+  initial: string;
+  sub: string;
+  tone: "player" | "organiser";
+  onOpen?: () => void;
+}) {
+  const content = (
+    <>
+      <Avatar name={initial} tone={tone} />
+      <span className={styles.playerText}>
+        <span className={styles.playerName}>{name}</span>
+        {sub ? <span className={styles.playerSub}>{sub}</span> : null}
+      </span>
+    </>
+  );
+  if (!onOpen) return <div className={`${styles.player} ${styles.memberOpen}`}>{content}</div>;
+  return (
+    <button type="button" className={`${styles.player} ${styles.memberOpen}`} onClick={onOpen}>
+      {content}
+    </button>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.1-2.9-.4L4.5 19.5l1.2-3.6C4.3 14.6 3.5 12.9 3.5 11c0-3.9 3.8-7 8.5-7z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
