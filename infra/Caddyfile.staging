@@ -1,0 +1,31 @@
+# Staging's entry point (docker-compose.staging.yml). The same routes as Caddyfile, plus:
+# - an X-Robots-Tag header, so search engines do not index staging. There is no robots.txt block on purpose: link
+#   preview crawlers (WhatsApp and others) must still read the pages, to show the preview of an invite link;
+# - the Mailpit inbox at /mailpit/, which has its own password (MAILPIT_UI_AUTH).
+#
+# To let only the team in, uncomment the basic_auth block and put a hash from
+#   docker compose exec proxy caddy hash-password
+# in it. Link previews in WhatsApp then stop working, because the crawler cannot sign in.
+
+{$SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	header X-Robots-Tag "noindex, nofollow"
+
+	# basic_auth {
+	# 	team <hash>
+	# }
+
+	handle /mailpit* {
+		reverse_proxy mailpit:8025
+	}
+
+	@backend path /api/* /ws /ws/*
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

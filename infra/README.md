@@ -24,7 +24,7 @@ docker compose -f infra/docker-compose.yml up -d
 
 ## Production
 
-`docker-compose.prod.yml` runs the whole stack on one machine. Use it on a single server (a VPS), or as the reference for another provider; where Courtal runs is decision D14, still open.
+`docker-compose.prod.yml` runs the whole stack on one machine. Decision D14 runs it on a Hetzner Cloud server; see [Staging](#staging) for how that server is set up.
 
 ```
 cp infra/production.env.example infra/.env    # then fill it in
@@ -44,7 +44,7 @@ docker compose -f infra/docker-compose.prod.yml up -d
 - **Database migrations:** Flyway runs them when the backend starts, before it reports ready. PostgreSQL's lock lets only one backend migrate at a time, and a failed migration stops the backend rather than starting it on a half-migrated database. Migrations are only ever added, never edited, so a new version starts on the old schema's data.
 - **Health:** the backend is ready at `/actuator/health/readiness`, which is not public: the proxy only forwards `/api` and `/ws`. The website waits for a ready backend, and the proxy for a ready website.
 - **One backend:** the chat's live connection keeps its subscribers in the backend's memory. Running several backends needs an external message broker first.
-- **Registry access:** the images are private while the repository is. On the server, sign in once with `docker login ghcr.io` and a GitHub token that can read packages.
+- **Registry access:** the images are private while the repository is. Staging's deploys bring a short-lived token with each run; on another machine, sign in with `docker login ghcr.io` and a GitHub token that can read packages.
 
 ### Trying it on a developer machine
 
@@ -53,3 +53,24 @@ docker compose -f infra/docker-compose.prod.yml up -d
 3. If port 80 is taken, set `HTTP_PORT=8088` and `COURTAL_WEB_URL=http://localhost:8088`.
 4. Run `docker compose -f infra/docker-compose.prod.yml up -d --build`.
 5. Open `COURTAL_WEB_URL`. Emails go nowhere until `MAIL_HOST` points at a real provider (decision D13).
+
+## Staging
+
+https://staging.courtal.ro runs on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). It is the production stack plus [`docker-compose.staging.yml`](docker-compose.staging.yml):
+
+- **Email:** Mailpit catches every email; nothing is sent out. The inbox is https://staging.courtal.ro/mailpit/, with the user and password from `MAILPIT_UI_AUTH`.
+- **Search engines:** [`Caddyfile.staging`](Caddyfile.staging) sends `X-Robots-Tag: noindex`. There is no `robots.txt` block, because WhatsApp and other link preview crawlers must still read invite pages. To let only the team in, turn on the `basic_auth` block in that file; link previews then stop working.
+- **Memory:** Java is capped at 300 MB (`BACKEND_JAVA_OPTIONS`) and the server has a 2 GB swap file.
+- **Storage:** RustFS on the same server (`bundled-storage`).
+- **Deploys:** the [Deploy staging workflow](../.github/workflows/deploy-staging.yml) deploys each commit on main once CI has passed on it. It connects as the `deploy` user, whose key may only run `courtal-deploy` ([`scripts/deploy-receive.sh`](scripts/deploy-receive.sh)). That command takes the image tag, a short-lived registry token and the stack's files, then runs [`scripts/deploy.sh`](scripts/deploy.sh), which waits until every service is healthy. To go back to an earlier version, run `/opt/courtal/infra/scripts/deploy.sh sha-<commit>` on the server as `deploy`.
+- **Demo games:** `DEMO_PASSWORD=... python infra/scripts/staging-demo.py https://staging.courtal.ro` creates the seed's sample open games, from today, with demo organisers.
+
+### Setting up a new staging server
+
+1. Create an Ubuntu server with your SSH key and a firewall that only lets in 22, 80, 443 (TCP and UDP) and ping. Point the DNS name at it, without a proxy in front, so Caddy can get the certificate.
+2. Make a deploy key (`ssh-keygen -t ed25519 -N "" -C courtal-deploy -f deploy_key`), then prepare the server with its public half:
+   `ssh root@SERVER 'bash -s -- "$(cat deploy_key.pub)"' < infra/scripts/prepare-server.sh`
+3. Install the deploy command: `scp infra/scripts/deploy-receive.sh root@SERVER:/usr/local/bin/courtal-deploy`, then `ssh root@SERVER chmod 755 /usr/local/bin/courtal-deploy`.
+4. Write `/opt/courtal/infra/.env` (owned by `deploy`, mode 600) from [`production.env.example`](production.env.example) with the changes in [`staging.env.example`](staging.env.example), and new random secrets.
+5. In the repository's Actions settings, set the variable `STAGING_HOST` and the secrets `STAGING_SSH_KEY` (the private half of the deploy key) and `STAGING_KNOWN_HOSTS` (`ssh-keyscan SERVER`). Then delete the local copy of the key.
+6. Run the Deploy staging workflow ("Run workflow").
