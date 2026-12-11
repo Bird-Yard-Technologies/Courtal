@@ -46,6 +46,21 @@ describe("STOMP frames", () => {
     expect(frames[1].headers.message).toBe("a:b");
   });
 
+  it("reads a body by its content-length, in bytes, whatever it holds", () => {
+    const body = "ș\0ă";
+    const length = new TextEncoder().encode(body).length;
+    const frames = decodeFrames(
+      `MESSAGE\ncontent-length:${length}\n\n${body}\0\nMESSAGE\ncontent-length:2\n\n{}\0ERROR\nmessage:x\n\n\0`,
+    );
+    expect(frames.map((f) => [f.command, f.body])).toEqual([
+      ["MESSAGE", body],
+      ["MESSAGE", "{}"],
+      ["ERROR", ""],
+    ]);
+    // A length that cannot be right is ignored: the body ends at the NULL.
+    expect(decodeFrames("MESSAGE\ncontent-length:99\n\n{}\0")[0].body).toBe("{}");
+  });
+
   it("gives nothing for a message that is only a heartbeat", () => {
     expect(decodeFrames("\n")).toEqual([]);
   });

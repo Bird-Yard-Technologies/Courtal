@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CATCH_UP_DELAY_MS, connectChatLive, type ChatEvent, type LiveStatus } from "./live";
+import {
+  CATCH_UP_DELAY_MS,
+  CONNECT_TIMEOUT_MS,
+  connectChatLive,
+  type ChatEvent,
+  type LiveStatus,
+} from "./live";
 import { decodeFrames } from "./stomp";
 
 const CHAT = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
@@ -86,6 +92,8 @@ async function start(h = handlers(), extra: { refreshSession?: () => Promise<boo
     WebSocket: FakeSocket as unknown as typeof WebSocket,
     ...extra,
   });
+  // The socket is made once the CONNECT headers are there.
+  await vi.advanceTimersByTimeAsync(0);
   return { h, stop };
 }
 
@@ -175,6 +183,8 @@ describe("the live connection", () => {
     await handshake();
     last().drop();
     window.dispatchEvent(new Event("online"));
+    // Well before the first wait of a second is over.
+    await vi.advanceTimersByTimeAsync(0);
     expect(FakeSocket.all).toHaveLength(2);
     stop();
   });
@@ -234,6 +244,85 @@ describe("the live connection", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(refreshSession).toHaveBeenCalledTimes(2);
     expect(FakeSocket.all).toHaveLength(4);
+    stop();
+  });
+
+  it("tries the refresh again after one that failed", async () => {
+    let works = false;
+    const refreshSession = vi.fn(async () => {
+      if (!works) throw new TypeError("offline");
+      return true;
+    });
+    const { stop } = await start(handlers(), { refreshSession });
+    const refuse = async () => {
+      last().accept();
+      await vi.advanceTimersByTimeAsync(0);
+      last().push("ERROR\nmessage:unauthorized\n\n\0");
+      last().drop();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    // The refresh fails: no socket until the first wait is over.
+    await refuse();
+    expect(refreshSession).toHaveBeenCalledOnce();
+    expect(FakeSocket.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    // Refused again: this time the refresh works, and the chat connects at once.
+    works = true;
+    await refuse();
+    expect(refreshSession).toHaveBeenCalledTimes(2);
+    expect(FakeSocket.all).toHaveLength(3);
+    stop();
+  });
+
+  it("opens no second socket while the session is being refreshed", async () => {
+    let done: (ok: boolean) => void = () => {};
+    const refreshSession = vi.fn(() => new Promise<boolean>((resolve) => (done = resolve)));
+    const { stop } = await start(handlers(), { refreshSession });
+    last().accept();
+    await vi.advanceTimersByTimeAsync(0);
+    last().push("ERROR\nmessage:unauthorized\n\n\0");
+    last().drop();
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeSocket.all).toHaveLength(1);
+    done(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("has the CSRF token before it opens the socket, and sends CONNECT as soon as it is open", async () => {
+    let give: (headers: Record<string, string>) => void = () => {};
+    const stop = connectChatLive(CHAT, handlers(), {
+      url: "ws://courtal.test/ws",
+      connectHeaders: () => new Promise((resolve) => (give = resolve)),
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(FakeSocket.all).toHaveLength(0);
+    give({ "X-XSRF-TOKEN": "token" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeSocket.all).toHaveLength(1);
+    last().accept();
+    // No waiting in between: the server closes a connection that says nothing.
+    expect(last().frames()[0]).toMatchObject({ command: "CONNECT", headers: { "X-XSRF-TOKEN": "token" } });
+    stop();
+  });
+
+  it("gives up a socket that neither connects nor closes, and tries again", async () => {
+    const { h, stop } = await start();
+    const first = last();
+    first.accept();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS);
+    expect(first.readyState).toBe(FakeSocket.CLOSED);
+    expect(h.onStatus).toHaveBeenLastCalledWith("offline");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    // Once connected, the timeout is off.
+    await handshake();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS);
+    expect(FakeSocket.all).toHaveLength(2);
     stop();
   });
 

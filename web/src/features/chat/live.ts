@@ -32,6 +32,8 @@ export type LiveOptions = {
 const OFFER = { send: 10_000, receive: 10_000 };
 /** A connection that has been silent for this many expected heartbeats is dead. */
 const SILENCE_FACTOR = 2.5;
+/** A socket that is not connected and subscribed this long after it was made is given up. */
+export const CONNECT_TIMEOUT_MS = 15_000;
 /** Waits between attempts to reconnect; the last one repeats. */
 export const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 /**
@@ -63,15 +65,19 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
   let attempt = 0;
   let mustRefresh = false;
   /**
-   * Whether the session was already refreshed since the last time the chat was live. A server that still
-   * says `unauthorized` after a fresh session (a CSRF token that does not match, say) is then tried again
-   * with the growing waits, not refreshed and reconnected at once over and over.
+   * Whether the session was refreshed, and that worked, since the last time the chat was live. A server
+   * that still says `unauthorized` after a fresh session (a CSRF token that does not match, say) is then
+   * tried again with the growing waits, not refreshed and reconnected at once over and over. A refresh that
+   * failed does not count: the next `unauthorized` tries it again.
    */
   let refreshed = false;
+  /** The CONNECT headers are being fetched, or the session refreshed: nothing else opens a socket then. */
+  let preparing = false;
   let lastHeard = 0;
   /** How long the server may stay silent before the connection counts as dead; 0 without heartbeats. */
   let silenceLimit = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let connectTimer: ReturnType<typeof setTimeout> | undefined;
   let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
   let beatTimer: ReturnType<typeof setInterval> | undefined;
   let watchTimer: ReturnType<typeof setInterval> | undefined;
@@ -79,6 +85,7 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
   const status = (next: LiveStatus) => handlers.onStatus?.(next);
 
   const clearTimers = () => {
+    clearTimeout(connectTimer);
     clearTimeout(catchUpTimer);
     clearInterval(beatTimer);
     clearInterval(watchTimer);
@@ -94,12 +101,17 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
     status("offline");
     if (mustRefresh && options.refreshSession && !refreshed) {
       mustRefresh = false;
-      refreshed = true;
-      void options.refreshSession().then((ok) => {
-        if (stopped || socket) return;
-        if (ok) open();
-        else retryLater();
-      });
+      preparing = true;
+      void options
+        .refreshSession()
+        .catch(() => false)
+        .then((ok) => {
+          preparing = false;
+          refreshed = ok;
+          if (stopped || socket) return;
+          if (ok) open();
+          else retryLater();
+        });
       return;
     }
     mustRefresh = false;
@@ -117,26 +129,46 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
     if (which === socket && which.readyState === Socket.OPEN) which.send(data);
   };
 
+  /**
+   * Opens a socket, with the CONNECT headers fetched first: fetching them once the socket is open would
+   * leave the server waiting for CONNECT, and it closes a connection that says nothing.
+   */
   const open = () => {
-    if (stopped || socket) return;
+    if (stopped || socket || preparing) return;
     clearTimeout(retryTimer);
     status("connecting");
+    if (!options.connectHeaders) {
+      connect({});
+      return;
+    }
+    preparing = true;
+    void options
+      .connectHeaders()
+      // Connect without: the server will say if it needed them.
+      .catch(() => ({}))
+      .then((extra) => {
+        preparing = false;
+        if (!stopped && !socket) connect(extra);
+      });
+  };
+
+  const connect = (extra: Record<string, string>) => {
     let ws: WebSocket;
     try {
       ws = new Socket(options.url ?? defaultLiveUrl(), ["v12.stomp"]);
     } catch {
+      status("offline");
       retryLater();
       return;
     }
     socket = ws;
+    connectTimer = setTimeout(() => {
+      // Neither refused nor connected, as behind a proxy that swallows the handshake: start over.
+      ws.close();
+      dropped(ws);
+    }, CONNECT_TIMEOUT_MS);
 
-    ws.onopen = async () => {
-      let extra: Record<string, string> = {};
-      try {
-        extra = (await options.connectHeaders?.()) ?? {};
-      } catch {
-        // Connect without: the server will say if it needed them.
-      }
+    ws.onopen = () => {
       send(
         ws,
         encodeFrame({
@@ -167,8 +199,9 @@ export function connectChatLive(chatId: string, handlers: LiveHandlers, options:
                 ws.close();
                 dropped(ws);
               }
-            }, beats.expect);
+            }, beats.expect / 2);
           }
+          clearTimeout(connectTimer);
           send(ws, encodeFrame({ command: "SUBSCRIBE", headers: { id: "sub-0", destination }, body: "" }));
           live = true;
           attempt = 0;
