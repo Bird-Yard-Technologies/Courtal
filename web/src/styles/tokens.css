@@ -20,6 +20,7 @@
   /* Lines and fills: Abyss at low opacity */
   --color-divider: rgba(15, 46, 42, 0.07);
   --color-track: rgba(15, 46, 42, 0.06);
+  --color-chat-system: rgba(15, 46, 42, 0.05); /* behind a system message in a chat */
   --color-switch-off: rgba(15, 46, 42, 0.16);
   --color-unchecked: rgba(15, 46, 42, 0.3); /* ring of an unticked checkbox or radio */
   --color-backdrop: rgba(0, 0, 0, 0.28);
@@ -50,6 +51,8 @@
   /* ---------- Radii ---------- */
   --radius-button: 14px;
   --radius-chip: 12px;
+  --radius-bubble: 18px; /* a chat message */
+  --radius-bubble-tail: 6px; /* its corner on the sender's side */
   --radius-seg-track: 12px;
   --radius-seg: 9px;
   --radius-row-button: 10px; /* Accept, Remove, Paid */
@@ -72,6 +75,8 @@
     0 0 0 1px rgba(15, 46, 42, 0.08), 0 2px 4px rgba(15, 46, 42, 0.06), 0 14px 34px rgba(15, 46, 42, 0.14);
   --shadow-venue-card:
     0 0 0 1px rgba(15, 46, 42, 0.04), 0 2px 6px rgba(15, 46, 42, 0.04), 0 14px 34px rgba(15, 46, 42, 0.09);
+  --shadow-bubble: 0 0 0 1px rgba(15, 46, 42, 0.08); /* the hairline around other people's chat messages */
+  --shadow-chat-input: 0 0 0 1px rgba(15, 46, 42, 0.09); /* the hairline around the chat's message field */
   --shadow-join: inset 0 1px 0 rgba(255, 255, 255, 0.8); /* the Join tag on game cards */
   --shadow-avatar-large: 0 10px 26px rgba(15, 46, 42, 0.2); /* the 68 px avatar on Profile */
 

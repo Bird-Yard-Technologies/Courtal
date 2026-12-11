@@ -31,6 +31,14 @@
   color: var(--color-ink-2);
 }
 
+/* You left the game or were removed: one line in place of the messages and the field. */
+.gone {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--color-ink-2);
+  text-align: center;
+}
+
 /* ---------- Header ---------- */
 
 .header {
@@ -91,9 +99,8 @@
   align-self: center;
   max-width: 85%;
   padding: 6px 12px;
-  border-radius: 10px;
-  /* The prototype's 5% Abyss, a shade lighter than --color-track. */
-  background: rgba(15, 46, 42, 0.05);
+  border-radius: var(--radius-row-button);
+  background: var(--color-chat-system);
   color: var(--color-ink-2);
   font-size: 0.75rem;
   line-height: 1.35;
@@ -132,13 +139,13 @@
 }
 
 .other .bubble {
-  border-radius: 18px 18px 18px 6px;
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail);
   background: var(--color-white);
-  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.08);
+  box-shadow: var(--shadow-bubble);
 }
 
 .mine .bubble {
-  border-radius: 18px 18px 6px 18px;
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail) var(--radius-bubble);
   background: var(--color-abyss);
   color: var(--color-white);
 }
@@ -173,7 +180,7 @@
   font: inherit;
   font-size: 1rem;
   line-height: 1.375;
-  box-shadow: 0 0 0 1px rgba(15, 46, 42, 0.09);
+  box-shadow: var(--shadow-chat-input);
 }
 
 .input::placeholder {
