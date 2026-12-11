@@ -3,7 +3,7 @@
 # seed data (kit/data/):
 #   docker build -f infra/docker/backend.Dockerfile -t courtal-backend .
 
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /src
 COPY api/openapi.yaml api/openapi.yaml
 COPY kit/data/seed.json kit/data/seed.json
@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.gradle sh ./gradlew --no-daemon bootJar \
     && cp "$(find build/libs -name '*.jar' ! -name '*-plain.jar')" /tmp/app.jar \
     && java -Djarmode=tools -jar /tmp/app.jar extract --layers --launcher --destination /extracted
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S courtal && adduser -S -G courtal -H -h /app courtal
 WORKDIR /app
 # Dependencies change less often than our code, so they get their own layers.
