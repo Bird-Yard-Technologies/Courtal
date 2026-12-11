@@ -1,0 +1,255 @@
+/* Welcome's buttons, the Create account and Welcome back sheets, and the reset password page. */
+
+/* ---------- Welcome ---------- */
+.welcomeActions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: center;
+  width: 100%;
+  max-width: 26rem;
+}
+
+/* "I have an account": glass on the dark map, as in the prototype. */
+.haveAccount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.25rem;
+  border: var(--welcome-button-border);
+  border-radius: var(--radius-button);
+  background: var(--welcome-glass-background);
+  -webkit-backdrop-filter: var(--welcome-glass-filter);
+  backdrop-filter: var(--welcome-glass-filter);
+  box-shadow: var(--welcome-button-shadow);
+  color: var(--color-white);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.haveAccount:focus-visible,
+.apple:focus-visible,
+.google:focus-visible,
+.forgot:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+/* ---------- Apple and Google ---------- */
+.providers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.apple,
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.apple {
+  background: var(--color-apple);
+  box-shadow: var(--shadow-apple);
+  color: var(--color-white);
+}
+
+/* The prototype's white button: shown when Google's own button cannot be. */
+.google {
+  background: var(--color-white);
+  box-shadow: var(--shadow-google);
+  color: var(--color-abyss);
+}
+
+/* Google's own button, scaled to the height of the Apple button. A white box keeps its place meanwhile. */
+.googleBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 3.375rem;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+  background: var(--color-white);
+  box-shadow: var(--shadow-google);
+}
+
+.googleBox[data-ready] {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.googleFit {
+  flex: none;
+}
+
+.googleHost {
+  display: inline-block;
+  transform-origin: 0 0;
+  vertical-align: top;
+}
+
+/* ---------- "or" ---------- */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0;
+  color: var(--color-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.orLine {
+  flex: 1;
+  height: 1px;
+  background: var(--color-or-line);
+}
+
+/* ---------- Email and password ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.fields {
+  overflow: hidden;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-field-card);
+}
+
+.field + .field {
+  border-top: 1px solid var(--color-divider);
+}
+
+/* The line is part of the row's 54 px, as in the prototype. */
+.field + .field .input {
+  min-height: calc(3.375rem - 1px);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 3.375rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-white);
+  color: var(--color-abyss);
+  font-size: 1.0625rem;
+}
+
+.input::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+
+/* The card clips an outline around the field, so the ring is drawn inside it. */
+.input:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.field:first-child .input:focus-visible {
+  border-radius: var(--radius-group) var(--radius-group) 0 0;
+}
+
+.field:last-child .input:focus-visible {
+  border-radius: 0 0 var(--radius-group) var(--radius-group);
+}
+
+.field:first-child:last-child .input:focus-visible {
+  border-radius: var(--radius-group);
+}
+
+/* An error sits right under its field, inside the card. */
+.fieldError {
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.formError {
+  margin: 12px 0 0;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.forgot {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--color-abyss);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.forgot:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- Reset password page ---------- */
+.resetPage {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: 26rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 60px 20px calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+.resetPage h1 {
+  margin: 0;
+}
+
+.resetPage .form {
+  gap: 16px;
+}
+
+.note,
+.resetMessage {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.resetMessage {
+  color: var(--color-abyss);
+  font-size: 1.0625rem;
+}

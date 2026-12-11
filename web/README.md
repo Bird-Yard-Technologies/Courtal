@@ -19,6 +19,7 @@ The browser never calls the backend directly. It calls `/api/...` on the website
 | Variable | Default | What it is |
 |---|---|---|
 | `COURTAL_API_URL` | `http://localhost:8080` | The backend, or the mock server at `http://localhost:4010`. Read when the website is built and when it starts. Put it in `web/.env.local` to change it locally |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | not set | The OAuth client id from Google Cloud, for "Continue with Google" (decision in `docs/decisions.md`: one client for every environment). It is public: browsers see it. Read when the website is built, and by `npm run dev`; put it in `web/.env.local` locally. The backend needs the same id in `GOOGLE_CLIENT_IDS`. Not set: the Google button says it is not available |
 | `COURTAL_GALLERY` | not set | `on` serves the component gallery in a production build, as the Playwright tests do. `npm run dev` always serves it |
 
 ## Commands
@@ -53,7 +54,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 
 - **Pages:** `src/app/[lang]/`.
   - **The four tabs** (`(app)/`): Home at `/`, `/courts`, `/games` and `/profile`, inside `AppShell` (`src/components/shell`). Until their screens are built, each shows its title and a sample sheet.
-  - **Public pages** (`(public)/`): Welcome at `/welcome`, for now only its frame with the dark map. Sign-up and the invite page `/g/{code}` join it later. E2-S9 sends signed-out visitors from the tabs to Welcome in `src/proxy.ts`.
+  - **Public pages** (`(public)/`): Welcome at `/welcome` with the Create account and Welcome back sheets, and `/reset-password` (see "Welcome and sign-in"). The invite page `/g/{code}` joins them later. E2-S9 sends signed-out visitors from the tabs to Welcome in `src/proxy.ts`.
   - **Anything else** shows a not-found page in the visitor's language.
 - **Layout:**
   - **Phones:** the page fills the width, at most 640 px, with the floating tab bar.
@@ -70,6 +71,21 @@ When the contract changes, run `npm run api:generate` and commit the result.
   - **Where it is served:** in development only, or in a build made with `COURTAL_GALLERY=on`. It is in English and never indexed.
   - **Completeness:** `catalogue.test.ts` fails when a component in `src/components` is missing from `catalogue.ts`.
 
+## Welcome and sign-in
+
+- **Where:** `src/features/auth/`. Welcome is `src/app/[lang]/(public)/welcome/page.tsx` (screenshot 01-welcome); Get started opens Create account as `?sheet=signup` and I have an account opens Welcome back as `?sheet=signin` (`AuthSheets.tsx`, screenshot 02-signup). There is no "About you" step (decision D3).
+- **After signing in or up:** `enterApp()` in `auth-api.ts` loads Home afresh, in the sheet's place in the history. E2-S9 (COURTAL-55) will send people back to the page they came for.
+- **Email and password:** `POST /api/v1/auth/sign-up` (with the page's language) and `/auth/sign-in`. The website checks the email's shape and, for a new password, 10 characters, before sending (`validate.ts`). Errors show right under their field, inside the card (`errors.ts`); too many attempts and other failures show under the card. The backend's own messages are in English only, so the website shows its own texts.
+- **Google:** Google's own button (Google Identity Services), which gives the ID token for `POST /api/v1/auth/google`.
+  - `google.ts` loads `https://accounts.google.com/gsi/client?hl={language}` only once a sheet opens, so looking at Welcome never contacts Google. It needs `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, and the page's address among the client's allowed origins (`http://localhost:3000` locally, so run the website on port 3000 to try it).
+  - Google draws its button 40 px high and at most 400 px wide. `GoogleButton.tsx` scales it, proportions kept, to the height of the Apple button (54 px), and never wider than the sheet.
+  - When Google cannot be used (no client id, the script blocked or offline) the prototype's white button stands in and says "Sign in with Google is not available right now." The same toast shows when the backend answers 501 (no `GOOGLE_CLIENT_IDS`).
+- **Apple:** the buttons are shown and say "Sign in with Apple is not available yet." until COURTAL-52.
+- **Forgot password?** sends the reset link to the email typed in the field (`POST /api/v1/auth/password-reset`) and shows the prototype's "Reset link sent". With no email typed, the field asks for one.
+- **Reset password page:** `/reset-password?token=...`, where the email's link leads (`ResetPasswordForm.tsx`). It sends the token and the new password to `/auth/password-reset/confirm`, then leads to Sign in. A used, expired or missing token says so. The kit has no design for this page.
+- **Tests:** `validate.test.ts`, `errors.test.ts`, `auth-api.test.ts`, `google.test.ts` and `e2e/auth.spec.ts`. The end-to-end tests answer the sign-in calls themselves and stand in for Google's script, so no test contacts Google; the build they run has a made-up client id (`playwright.config.ts`).
+- **Not working yet:** staying signed in across pages, sending signed-out visitors to Welcome and signed-in ones away from it (E2-S9, COURTAL-55). Signing in with a real Google account needs the backend running with `GOOGLE_CLIENT_IDS`.
+
 ## Organise a game
 
 - **Where:** `src/features/organise/`. The sheet opens from Home's "Organise a game" button and lives in the tabs' layout, so `?sheet=organise` opens it on any tab.
@@ -77,7 +93,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Reference data:** sports, formats, positions, levels, cities, venues and time windows come from `kit/data/seed.json`, read by `src/lib/reference/seed.ts` when the pages are built. The website must therefore be built from the whole repository, not from `web/` alone.
 - **Dates:** the day buttons show the next seven days in `Europe/Bucharest`, worked out in the browser (`src/lib/dates.ts`), so the build never fixes a date.
 - **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`.
-- **Signing in:** creating a game needs a session, and the website has no sign-in yet (COURTAL-54 and 55). The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
+- **Signing in:** creating a game needs a session. The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in. Sending signed-out visitors to Welcome is E2-S9 (COURTAL-55).
 
 ## Find a match
 

@@ -100,7 +100,12 @@ export default defineConfig<Options>({
       command: `npm run build && npm run start -- --port ${PORT}`,
       url: BASE_URL,
       // The gallery is part of the tests, so the build serves it (see src/app/[lang]/gallery/layout.tsx).
-      env: { COURTAL_API_URL: API_URL, COURTAL_GALLERY: "on" },
+      // A made-up Google client id: the tests stand in for Google's script (e2e/auth.spec.ts).
+      env: {
+        COURTAL_API_URL: API_URL,
+        COURTAL_GALLERY: "on",
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: "e2e.apps.googleusercontent.com",
+      },
       reuseExistingServer: !CI,
       timeout: 240_000,
     },
