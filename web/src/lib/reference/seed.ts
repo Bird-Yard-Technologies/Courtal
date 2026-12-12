@@ -1,8 +1,10 @@
-// Server only: it reads from disk, so a Client Component that imports it fails to build.
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
+// Server only: the whole seed is built into whatever imports this, so no Client Component may import it.
 import type { Language } from "@/lib/language";
+
+// The kit's seed, built into the website. It is imported, not read from disk when a page is served: the
+// production image holds the built website only, without kit/, and the invite page is made per visitor.
+// next.config.ts sets the build's root to the repository so this import can leave web/.
+import seedJson from "../../../../kit/data/seed.json";
 
 import type {
   HomeReference,
@@ -52,17 +54,12 @@ export type Seed = {
 /** The city every venue in the seed is in: the venues come from interviews in Cluj-Napoca. */
 const VENUE_CITY = "cluj";
 
-let cached: Seed | undefined;
-
 /**
- * Reads the seed from the kit when pages are built. The build cannot import files outside web/, so it is
- * read from disk; the website must be built from the whole repository.
+ * The kit's seed. The website must be built from the whole repository, as the seed comes from kit/; once
+ * built it needs no file from there.
  */
 export function readSeed(): Seed {
-  cached ??= JSON.parse(
-    readFileSync(path.join(process.cwd(), "..", "kit", "data", "seed.json"), "utf8"),
-  ) as Seed;
-  return cached;
+  return seedJson as unknown as Seed;
 }
 
 /** The Organise sheet's reference data, with labels in the page's language. */
