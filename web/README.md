@@ -104,7 +104,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 
 - **Where:** `src/features/organise/`. The sheet opens from Home's "Organise a game" button and lives in the tabs' layout, so `?sheet=organise` opens it on any tab.
 - **The form:** `form.ts` holds the form's state, its changes and `toGameInput()`, which turns it into the API's `GameInput`. `form.test.ts` covers them.
-- **Reference data:** sports, formats, positions, levels, cities, venues and time windows come from `kit/data/seed.json`, read by `src/lib/reference/seed.ts` when the pages are built. The website must therefore be built from the whole repository, not from `web/` alone.
+- **Reference data:** sports, formats, positions, levels, cities, venues and time windows come from `kit/data/seed.json`, which `src/lib/reference/seed.ts` imports, so the build puts the seed into the website. The website must therefore be built from the whole repository, not from `web/` alone (`next.config.ts` sets the build's root to the repository for this). Never read the kit from disk while serving a page: the production image has no `kit/` folder, and a page made per visitor, as the invite page is, would fail there.
 - **Dates:** the day buttons show the next seven days in `Europe/Bucharest`, worked out in the browser (`src/lib/dates.ts`), so the build never fixes a date.
 - **Creating the game:** `POST /api/v1/games` with the CSRF header (`src/lib/api/browser.ts`). Then the toast shows and the Share sheet (`src/features/share/`) takes the Organise sheet's place, as `?sheet=share:{gameId}`.
 - **Signing in:** creating a game needs a session. The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
