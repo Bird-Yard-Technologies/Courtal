@@ -27,6 +27,7 @@ import type { OpenGame } from "../games/card";
 import { greeting } from "./home";
 import styles from "./home.module.css";
 import { SportMenu } from "./SportMenu";
+import { WhatsHappening } from "./WhatsHappening";
 
 const noSubscribe = () => () => {};
 
@@ -96,8 +97,8 @@ export type HomeScreenProps = {
 
 /**
  * Home (screenshots 03-home and 04-sportmenu): the city, chats and profile at the top, the greeting with
- * the main sport menu, Find a match and Organise a game, your open Find a match requests, and the open
- * games near you for the main sport.
+ * the main sport menu, Find a match and Organise a game, your open Find a match requests, the open games near
+ * you for the main sport, and What's happening.
  *
  * With a request in the URL, `/?request={id}`, Home shows that request's results instead (screenshots
  * 07-searching and 08-results).
@@ -177,8 +178,6 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
         <YourRequests requests={listed} reference={requestsReference} />
       ) : null}
 
-      {/* What's happening (E10) comes here. */}
-
       <section className={styles.section} aria-labelledby="open-games">
         <div className={styles.sectionHead}>
           <h2 id="open-games" className="text-section-title">
@@ -200,6 +199,8 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
           </ul>
         ) : null}
       </section>
+
+      <WhatsHappening userId={me?.id} mainSport={mainSport} reference={reference} />
     </div>
   );
 }
