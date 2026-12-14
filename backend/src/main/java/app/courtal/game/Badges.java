@@ -56,7 +56,7 @@ public class Badges {
                 UUID.class);
         for (UUID player : players) {
             try {
-                check(player);
+                check(player, e.gameId());
             } catch (RuntimeException ex) {
                 log.error("Could not check the badges of {} after game {}", player, e.gameId(), ex);
             }
@@ -66,6 +66,12 @@ public class Badges {
     /** Recomputes one person's badges from their finished games and stores what changed. */
     @Transactional
     public void check(UUID me) {
+        check(me, null);
+    }
+
+    /** As {@link #check(UUID)}, after {@code gameId} finished: the badges it earns are credited to that game. */
+    @Transactional
+    public void check(UUID me, UUID gameId) {
         Map<String, Integer> raw = BadgeRules.progress(facts(me));
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         record Row(String id, int target, int progress, boolean earned) {}
@@ -101,7 +107,7 @@ public class Badges {
                             .addValue("earned", earnedNow ? Timestamp.from(now) : null)
                             .addValue("now", Timestamp.from(now)));
             if (earnedNow) {
-                events.publishEvent(new GameEvents.BadgeEarned(me, row.id(), now));
+                events.publishEvent(new GameEvents.BadgeEarned(me, row.id(), gameId, now));
             }
         }
     }

@@ -264,6 +264,10 @@ class ReferenceDataTest extends IntegrationTest {
         assertThat(tables)
                 .contains("sports", "formats", "format_positions", "positions", "levels", "cities", "venues")
                 .contains("venue_sports", "badges")
-                .noneMatch(t -> t.startsWith("sample") || t.contains("feed"));
+                .noneMatch(t -> t.startsWith("sample"));
+        // The feed's own tables hold only achievements people earn (COURTAL-95); SAMPLE_FEED's news and events are
+        // unchecked placeholders and are never loaded.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM feed_items WHERE kind <> 'achievement'", Integer.class))
+                .isZero();
     }
 }
