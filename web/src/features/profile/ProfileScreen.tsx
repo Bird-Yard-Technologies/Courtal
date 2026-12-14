@@ -11,6 +11,8 @@ import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { GAME_SHEET } from "@/features/game/GameSheet";
+import { useMyLevels } from "@/features/level/level-data";
+import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { resetMe, useMe } from "@/lib/me";
 import { forgetSession, navigation } from "@/lib/session";
 import { WELCOME_PATH } from "@/lib/session-paths";
@@ -22,11 +24,10 @@ import {
   historyRow,
   joinedRow,
   levelRows,
-  nextLevel,
   organisedRow,
   type GameRow,
 } from "./profile";
-import { deleteAccount, leaveGame, saveLevel, signOut, useProfileData } from "./profile-data";
+import { deleteAccount, leaveGame, signOut, useProfileData } from "./profile-data";
 import styles from "./profile.module.css";
 import { ADD_SPORT_SHEET, NAME_SHEET } from "./sheet-names";
 import type { ProfileReference } from "./reference-types";
@@ -36,7 +37,8 @@ type HistoryTab = "played" | "organised";
 
 /**
  * The Profile tab (screenshot 19-profile): your name and city, your numbers, your level per sport, badges,
- * the games you joined or organise, past games and the settings.
+ * the games you joined or organise, past games and the settings. A tap on a sport's level opens its level
+ * sheet: the survey, or the level it gave (decision D24).
  */
 export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const messages = useMessages();
@@ -46,6 +48,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
   const data = useProfileData(!!me);
+  const levels = useMyLevels(me?.id);
 
   const [gamesTab, setGamesTab] = useState<GamesTab>("joined");
   const [historyTab, setHistoryTab] = useState<HistoryTab>("played");
@@ -63,7 +66,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   // A game opens its sheet: the game sheet for one you joined, the organiser sheet for your own.
   const openGame = (row: GameRow) => openSheet(`${GAME_SHEET}:${row.id}`);
 
-  const rows = me ? levelRows(me.sports, data.stats, reference, t, language) : [];
+  const rows = me ? levelRows(me.sports, data.stats, levels, reference, t, language) : [];
   const badges = data.badges ?? [];
   const gameRows =
     gamesTab === "joined"
@@ -107,10 +110,6 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     const row = leaving;
     setLeaving(null);
     if (row) void getOut(row, "accepted", t.leftGame);
-  }
-
-  async function cycleLevel(sportId: string, levelId: (typeof rows)[number]["levelId"]) {
-    if (!(await saveLevel(sportId, nextLevel(levelId, reference)))) showToast(t.sportFailed);
   }
 
   async function leaveAccount(action: () => Promise<boolean>, failedText: string) {
@@ -197,15 +196,15 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
                 key={row.sportId}
                 type="button"
                 className={styles.levelRow}
-                onClick={() => cycleLevel(row.sportId, row.levelId)}
+                onClick={() => openSheet(`${LEVEL_SHEET}:${row.sportId}`)}
               >
                 <span className={styles.levelHead}>
                   <span className={styles.levelSport}>{row.sport}</span>
                   <span className={styles.levelName}>{row.level}</span>
                 </span>
                 <span className={styles.bars} aria-hidden="true">
-                  {reference.levels.map((level, i) => (
-                    <span key={level.id} className={i < row.filled ? styles.barOn : styles.bar} />
+                  {Array.from({ length: row.bars }, (_, i) => (
+                    <span key={i} className={i < row.filled ? styles.barOn : styles.bar} />
                   ))}
                 </span>
                 <span className={styles.levelNote}>{row.note}</span>

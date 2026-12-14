@@ -325,40 +325,7 @@ test.describe("Profile tab", () => {
     await expectLayoutOk(page);
   });
 
-  test("changes your level with a tap, as in the prototype", async ({ page, baseURL }) => {
-    const server = await setUpProfile(page, baseURL);
-    await openProfile(page);
-    const tennis = levelCard(page).getByRole("button", { name: /^Tennis/ });
-
-    await tennis.click();
-    await expect(tennis).toHaveText(/^TennisAdvanced/);
-    await expect.poll(() => server.writes.length).toBe(1);
-    expect(server.writes[0]).toEqual({
-      method: "PUT",
-      path: "/api/v1/me/sports",
-      body: {
-        sports: [
-          { sportId: "tennis", levelId: "adv", preferredPositionId: null },
-          { sportId: "football", levelId: "beg", preferredPositionId: null },
-          { sportId: "padel", levelId: "beg", preferredPositionId: null },
-        ],
-      },
-    });
-    await tennis.click();
-    await expect(tennis).toHaveText(/^TennisBeginner/);
-  });
-
-  test("puts your level back when it cannot be saved", async ({ page, baseURL }) => {
-    const server = await setUpProfile(page, baseURL);
-    await openProfile(page);
-    server.failWrites = true;
-    const tennis = levelCard(page).getByRole("button", { name: /^Tennis/ });
-    await tennis.click();
-    await expect(toast(page)).toHaveText("Your sports could not be saved. Try again.");
-    await expect(tennis).toHaveText(/^TennisIntermediate/);
-  });
-
-  test("adds a sport, which then invites you to set your level", async ({ page, baseURL }) => {
+  test("adds a sport, and offers its level survey in place of the sheet", async ({ page, baseURL }) => {
     const server = await setUpProfile(page, baseURL);
     await openProfile(page);
 
@@ -372,15 +339,24 @@ test.describe("Profile tab", () => {
     await expectLayoutOk(page, { within: 'dialog[data-sheet="profile-sport"]' });
 
     await sheet.getByRole("button", { name: "Volleyball" }).click();
-    await expect(sheet).toHaveCount(0);
-    const volleyball = levelCard(page).getByRole("button", { name: /^Volleyball/ });
-    await expect(volleyball).toHaveText(/^VolleyballSet your levelNo games yetChange your level$/);
+    // The survey takes the sheet's place: closing it goes back to Profile, not to the list of sports.
+    const survey = page.locator('dialog[data-sheet="level"]');
+    await expect(survey).toHaveAttribute("data-state", "open");
     expect(server.writes[0].body).toEqual({
       sports: [...ME.sports, { sportId: "volleyball", levelId: null, preferredPositionId: null }],
     });
+    await expect(page).toHaveURL(/\?sheet=level%3Avolleyball$|\?sheet=level:volleyball$/);
+    await expect(survey.getByRole("heading", { name: "Your volleyball level" })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
 
+    // Not now: the sport is there without a level, and a tap on it offers the survey again.
+    await page.keyboard.press("Escape");
+    await expect(survey).toHaveCount(0);
+    await expect(page).toHaveURL(/\/profile$/);
+    const volleyball = levelCard(page).getByRole("button", { name: /^Volleyball/ });
+    await expect(volleyball).toHaveText(/^VolleyballSet your levelNo games yetChange your level$/);
     await volleyball.click();
-    await expect(volleyball).toHaveText(/^VolleyballBeginnerNo games yetChange your level$/);
+    await expect(survey.getByRole("button", { name: "Start" })).toBeVisible();
   });
 
   test("changes your name", async ({ page, baseURL }) => {

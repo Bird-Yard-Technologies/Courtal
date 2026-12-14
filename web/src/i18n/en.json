@@ -497,6 +497,25 @@
     "done": "Your password is changed.",
     "expired": "This link has expired or was already used. Ask for a new one with Forgot password."
   },
+  "level": {
+    "title": "Your {sport} level",
+    "titlePlain": "Your level",
+    "intro": "Answer a few short questions to get your starting level. You can move it a little at the end.",
+    "start": "Start",
+    "questionOf": "Question {n} of {total}",
+    "back": "Back",
+    "next": "Next",
+    "seeLevel": "See your level",
+    "surveyFailed": "The questions could not be loaded.",
+    "levelFailed": "Your level could not be loaded.",
+    "tryAgain": "Try again",
+    "sendFailed": "Your answers could not be sent. Try again.",
+    "yourLevel": "Your level:",
+    "move": "Not quite right? Move it by up to {n}.",
+    "moveFailed": "Your level could not be saved. Try again.",
+    "done": "Done",
+    "again": "Take the survey again"
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The link may be old or mistyped.",

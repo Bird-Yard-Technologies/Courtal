@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { PlayerLevel } from "@/features/level/level";
 import { messagesFor } from "@/i18n/messages";
 
 import {
@@ -10,10 +11,8 @@ import {
   historyRow,
   joinedRow,
   levelRows,
-  nextLevel,
   organisedRow,
   sportsToAdd,
-  withLevel,
   type Badge,
   type HistoryGame,
   type MyGame,
@@ -68,13 +67,23 @@ describe("gamesPlayedText", () => {
   });
 });
 
+const BAND = { from: 3, name: "Intermediate", description: "You control most situations." };
+const TENNIS_LEVEL: PlayerLevel = {
+  sportId: "tennis",
+  level: 3.4,
+  surveyLevel: 3.4,
+  adjustment: 0,
+  band: BAND,
+  surveyedAt: "2026-12-14T10:00:00Z",
+};
+
 describe("levelRows", () => {
   it("lists your sports in the seed's order with the level and games played, as in the screenshot", () => {
-    const rows = levelRows(SPORTS, STATS, en.ref, en.t, "en");
-    expect(rows.map((r) => [r.sport, r.level, r.filled, r.note])).toEqual([
-      ["Tennis", "Intermediate", 2, "3 games played"],
-      ["Football", "Beginner", 1, "1 game played"],
-      ["Padel", "Beginner", 1, "1 game played"],
+    const rows = levelRows(SPORTS, STATS, [], en.ref, en.t, "en");
+    expect(rows.map((r) => [r.sport, r.level, r.filled, r.bars, r.note])).toEqual([
+      ["Tennis", "Intermediate", 2, 3, "3 games played"],
+      ["Football", "Beginner", 1, 3, "1 game played"],
+      ["Padel", "Beginner", 1, 3, "1 game played"],
     ]);
   });
 
@@ -82,60 +91,58 @@ describe("levelRows", () => {
     const rows = levelRows(
       [{ sportId: "volleyball", levelId: null, preferredPositionId: null }],
       STATS,
+      [],
       en.ref,
       en.t,
       "en",
     );
     const volleyball = rows.find((r) => r.sportId === "volleyball")!;
-    expect(volleyball).toMatchObject({
-      level: "Set your level",
-      filled: 0,
-      levelId: null,
-      note: "No games yet",
-    });
+    expect(volleyball).toMatchObject({ level: "Set your level", filled: 0, bars: 3, note: "No games yet" });
   });
 
   it("adds a sport you played but did not add, with the level from your stats", () => {
-    const rows = levelRows([], STATS, en.ref, en.t, "en");
+    const rows = levelRows([], STATS, [], en.ref, en.t, "en");
     expect(rows.map((r) => r.sportId)).toEqual(["tennis", "football", "padel"]);
     expect(rows[0].level).toBe("Intermediate");
   });
 
-  it("prefers the level on your profile, which changes at once", () => {
-    const rows = levelRows(withLevel(SPORTS, "tennis", "adv"), STATS, en.ref, en.t, "en");
-    expect(rows[0]).toMatchObject({ level: "Advanced", filled: 3 });
-  });
-
   it("works before the stats arrive, and in Romanian", () => {
-    const rows = levelRows(SPORTS, undefined, ro.ref, ro.t, "ro");
+    const rows = levelRows(SPORTS, undefined, undefined, ro.ref, ro.t, "ro");
     expect(rows.map((r) => [r.sport, r.level, r.note])).toEqual([
       ["Tenis", "Mediu", "Niciun meci încă"],
       ["Fotbal", "Începător", "Niciun meci încă"],
       ["Padel", "Începător", "Niciun meci încă"],
     ]);
   });
-});
 
-describe("nextLevel and withLevel", () => {
-  it("cycles from none to Beginner, Intermediate, Advanced and back to Beginner", () => {
-    expect(nextLevel(null, en.ref)).toBe("beg");
-    expect(nextLevel("beg", en.ref)).toBe("int");
-    expect(nextLevel("int", en.ref)).toBe("adv");
-    expect(nextLevel("adv", en.ref)).toBe("beg");
-  });
+  describe("with a level from the survey (decision D24)", () => {
+    const surveyed: MySport[] = SPORTS.map((sport) =>
+      sport.sportId === "tennis" ? { ...sport, level: 3.4 } : sport,
+    );
 
-  it("changes one sport and keeps the others and the positions", () => {
-    expect(withLevel(SPORTS, "football", "int")).toEqual([
-      SPORTS[0],
-      SPORTS[1],
-      { sportId: "football", levelId: "int", preferredPositionId: "def" },
-    ]);
-  });
+    it("shows the number and its band's name, on seven bars, in place of the old level", () => {
+      const rows = levelRows(surveyed, STATS, [TENNIS_LEVEL], en.ref, en.t, "en");
+      expect(rows[0]).toMatchObject({ level: "3.4 Intermediate", bars: 7, filled: 4 });
+      // The sports without a survey keep the level set before.
+      expect(rows[1]).toMatchObject({ level: "Beginner", bars: 3, filled: 1 });
+    });
 
-  it("adds a sport that is not on your profile yet", () => {
-    expect(withLevel([], "tennis", "beg")).toEqual([
-      { sportId: "tennis", levelId: "beg", preferredPositionId: null },
-    ]);
+    it("shows the number alone until the bands have loaded, or when they could not be", () => {
+      expect(levelRows(surveyed, STATS, undefined, en.ref, en.t, "en")[0].level).toBe("3.4");
+      expect(levelRows(surveyed, STATS, null, en.ref, en.t, "en")[0].level).toBe("3.4");
+    });
+
+    it("writes the number with a comma in Romanian", () => {
+      const band = { ...BAND, name: "Intermediar" };
+      const rows = levelRows(surveyed, STATS, [{ ...TENNIS_LEVEL, band }], ro.ref, ro.t, "ro");
+      expect(rows[0].level).toBe("3,4 Intermediar");
+    });
+
+    it("lights one bar for a level under 1 and all seven at the top", () => {
+      const at = (level: number) =>
+        levelRows([{ ...SPORTS[1], level }], undefined, undefined, en.ref, en.t, "en")[0].filled;
+      expect([0, 0.9, 1, 5.8, 6.3, 7].map(at)).toEqual([1, 1, 2, 6, 7, 7]);
+    });
   });
 });
 

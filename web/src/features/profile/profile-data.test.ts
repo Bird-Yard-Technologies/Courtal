@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
-import { currentMe, loadMe, resetMe, type Me } from "@/lib/me";
+import { loadMe, resetMe, type Me } from "@/lib/me";
 
-import { leaveGame, saveLevel } from "./profile-data";
+import { leaveGame } from "./profile-data";
 
 // The browser client, with an address Node can fetch and whatever `fetch` the test stubs.
 vi.mock("@/lib/api/browser", () => {
@@ -32,8 +32,6 @@ const GAME = "7a1e0c52-3b9d-4f6a-8e21-5c4d3b2a1f90";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const level = (sportId: string) => currentMe()?.sports.find((sport) => sport.sportId === sportId)?.levelId;
-
 describe("profile data", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -51,63 +49,6 @@ describe("profile data", () => {
 
   const calls = () => fetchMock.mock.calls.map(([input]) => input as Request);
   const requests = () => calls().map((request) => `${request.method} ${new URL(request.url).pathname}`);
-
-  describe("saveLevel", () => {
-    it("shows the level at once and saves the whole list", async () => {
-      fetchMock.mockImplementation(async (input: Request) => json({ ...ME, sports: await input.json() }));
-      const saving = saveLevel("tennis", "adv");
-      expect(level("tennis")).toBe("adv");
-      expect(await saving).toBe(true);
-      expect(requests()).toEqual(["PUT /api/v1/me/sports"]);
-      expect(level("tennis")).toBe("adv");
-    });
-
-    it("saves one after the other, each with every level set so far", async () => {
-      const bodies: unknown[] = [];
-      let inFlight = 0;
-      let most = 0;
-      fetchMock.mockImplementation(async (input: Request) => {
-        inFlight += 1;
-        most = Math.max(most, inFlight);
-        bodies.push(await input.json());
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        inFlight -= 1;
-        return json(ME);
-      });
-      const [first, second] = await Promise.all([saveLevel("tennis", "adv"), saveLevel("football", "int")]);
-      expect([first, second]).toEqual([true, true]);
-      expect(most).toBe(1);
-      // The second save does not undo the first: it has both levels.
-      expect(bodies[1]).toEqual({
-        sports: [
-          { sportId: "tennis", levelId: "adv", preferredPositionId: null },
-          { sportId: "football", levelId: "int", preferredPositionId: null },
-        ],
-      });
-    });
-
-    it("puts back only the level that was not saved", async () => {
-      fetchMock.mockResolvedValueOnce(json({ status: 500 }, 500)).mockImplementation(async () => json(ME));
-      const [first, second] = await Promise.all([saveLevel("tennis", "adv"), saveLevel("football", "int")]);
-      expect([first, second]).toEqual([false, true]);
-      expect(level("tennis")).toBe("int");
-      // Set while the first save was on its way: it stays.
-      expect(level("football")).toBe("int");
-    });
-
-    it("leaves a level alone that was changed again since", async () => {
-      fetchMock.mockResolvedValueOnce(json({ status: 500 }, 500)).mockImplementation(async () => json(ME));
-      const [first, second] = await Promise.all([saveLevel("tennis", "adv"), saveLevel("tennis", "beg")]);
-      expect([first, second]).toEqual([false, true]);
-      expect(level("tennis")).toBe("beg");
-    });
-
-    it("takes a sport off again when adding it with a level could not be saved", async () => {
-      fetchMock.mockRejectedValue(new TypeError("offline"));
-      expect(await saveLevel("padel", "beg")).toBe(false);
-      expect(currentMe()?.sports.map((sport) => sport.sportId)).toEqual(["tennis", "football"]);
-    });
-  });
 
   describe("leaveGame", () => {
     const answers = (detail: Response | null, spot: Response) =>
