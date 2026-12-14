@@ -140,12 +140,19 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - The starting level comes from a short survey per sport, with its own questions for each sport, like Playtomic's onboarding. On the result screen the player can move it by up to 0.5.
   - Every level carries a trust. A level from the survey has low trust; after games, the other players are asked whether it looked accurate, and the level adjusts towards the player's real level while its trust grows (this answers D11).
   - **Trust is left out for now** (2026-12-14): the survey and the levels are built first (COURTAL-125), without trust or adjusting after games. Those come later, in COURTAL-126.
+  - **A game has a level range, not one level** (2026-12-14). The organiser picks one of four levels, each a range on the 0 to 7 scale:
+    - Beginner, 0 to 3;
+    - Intermediate, 2 to 5;
+    - Advanced, 4 to 6;
+    - Elite, 6 to 7. Elite is new.
+
+    Existing games keep the level they have and get its range. A player matches a game when their level is inside the range (D7).
+  - **A player with no level for a sport shows as "Unleveled"** (2026-12-14, see D7).
 - **Still open:**
   - the survey questions and the scoring for each sport, and the band names (written by us, not copied from Playtomic);
-  - what trust is (levels or a number), and how answers after games move the level and the trust (for COURTAL-126, later);
-  - whether a game has one level or a range, and how matching treats low trust;
-  - what other players see;
-  - how existing games and profiles with `beg`, `int` or `adv` are converted.
+  - what trust is (levels or a number), how answers after games move the level and the trust, and how matching treats low trust (for COURTAL-126, later);
+  - what else other players see of a level;
+  - how existing profiles with `beg`, `int` or `adv` and no survey are converted. Until that is decided they have no 0 to 7 level, so they are unleveled.
 - **Date:** 2026-12-11, changed 2026-12-14
 - **Jira:** COURTAL-123
 
@@ -157,12 +164,21 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 ### D7 · When an open game matches someone's request
 - **Decision:** an open game is a match when all of these hold:
   - same sport and same city;
-  - the level difference is less than 1 (levels from 0 to 7, D24);
+  - the player's level for the sport is inside the game's level range (D24). Changed on 2026-12-14 from "a level difference of less than 1";
   - the game's time falls inside the days and hours the player picked;
-  - the venue is within the chosen distance (3, 5 or 10 km);
+  - the venue is within the chosen distance (3, 5 or 10 km) of the player, when the player shared their location;
   - the game has a free spot open to the public.
-- **Still open:** how to match a player who has not set a level (D3 removed it from sign-up).
-- **Date:** 2026-12-11
+- **A player with no level for the sport** (2026-12-14):
+  - shows as "Unleveled" to other players;
+  - is asked to take that sport's survey first, because other players may trust an unleveled player less, but does not have to take it;
+  - is matched as a beginner: the games that match them are the Beginner ones;
+  - is told that they are matched only with Beginner games until they take the survey. For a better player, that is the reason to take it.
+- **Location** (2026-12-14):
+  - Find a match asks for the device's location every time.
+  - When the player shares it, distance is measured from it.
+  - When the player refuses, the distance rule is left out and the match is on the city.
+  - A game at a place with no map location (a place the organiser typed, or a venue without coordinates) is matched on the city too, even when the player shared their location.
+- **Date:** 2026-12-11, changed 2026-12-14
 - **Jira:** COURTAL-21
 
 ### D25 · Which venues Courtal lists, and picking one
