@@ -19,6 +19,7 @@ const STATUS_LABEL: Record<Exclude<GameCardStatus, "organiser">, string> = {
   join: "Join",
   pending: "Pending",
   in: "You're in",
+  confirm: "Confirm",
 };
 
 function Card({ game, status, requests }: { game: SampleGame; status: GameCardStatus; requests?: number }) {

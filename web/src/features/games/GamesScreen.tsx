@@ -32,6 +32,7 @@ import { WeekStrip } from "./WeekStrip";
 import { GAME_SHEET } from "../game/GameSheet";
 import { useMyGamesVersion } from "../game/my-games";
 import { listLoaded } from "../game/my-status";
+import { repeatOf } from "../game/series";
 import { OpenGameCard } from "../game/OpenGameCard";
 
 /** At most this many pages of open games for one week; 100 games each. */
@@ -78,8 +79,11 @@ function useOpenGames(cityId: string | undefined, today: string | null): Loaded<
   return loaded?.key === key ? loaded.games : undefined;
 }
 
-/** What only the game itself has: its level, and the days a game without a time could be on. */
-type Details = { levelId: LevelId; candidateDays: string[] };
+/**
+ * What only the game itself has: its level, the days a game without a time could be on, and whether it
+ * repeats.
+ */
+type Details = { levelId: LevelId; candidateDays: string[]; repeats: boolean };
 
 /**
  * The upcoming games you organise, with the details of each. Empty when they could not be loaded: the open
@@ -107,7 +111,11 @@ function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<str
                 detail
                   ? ([
                       game.id,
-                      { levelId: detail.levelId, candidateDays: detail.candidateDays ?? [] },
+                      {
+                        levelId: detail.levelId,
+                        candidateDays: detail.candidateDays ?? [],
+                        repeats: repeatOf(detail) !== null,
+                      },
                     ] as const)
                   : null,
               )
@@ -168,9 +176,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
         reference,
         messages.gameCard,
         language,
-        {
-          yourGame,
-        },
+        { yourGame, repeats: organised.details[game.id]?.repeats },
       )}
       onClick={() => openMine(game)}
     />

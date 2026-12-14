@@ -11,9 +11,10 @@ import { SPORT_IMAGES, type SportId } from "./sport-images";
  * - join: you can ask to join;
  * - pending: you asked and wait for the organiser;
  * - in: the organiser accepted you;
+ * - confirm: a repeating game kept your spot from last time, and you have not confirmed this one yet;
  * - organiser: you organised it (the "Organised by you" card), with the number of join requests.
  */
-export type GameCardStatus = "join" | "pending" | "in" | "organiser";
+export type GameCardStatus = "join" | "pending" | "in" | "confirm" | "organiser";
 
 export type GameCardProps = PressableProps & {
   /**
@@ -39,8 +40,8 @@ export type GameCardProps = PressableProps & {
   level: string;
   status: GameCardStatus;
   /**
-   * The tag on the right: "Join", "Pending", "You're in", or for your own game "2 requests". Leave it out on
-   * your own game when nobody has asked yet, and no tag shows.
+   * The tag on the right: "Join", "Pending", "You're in", "Confirm", or for your own game "2 requests" or
+   * "Every Wed". Leave it out on your own game when nobody has asked yet, and no tag shows.
    */
   statusLabel?: string;
 };
@@ -49,6 +50,8 @@ const STATUS_CLASS: Record<GameCardStatus, string> = {
   join: styles.join,
   pending: styles.pending,
   in: styles.in,
+  // Something for you to do, as Join is.
+  confirm: styles.join,
   organiser: styles.organiser,
 };
 

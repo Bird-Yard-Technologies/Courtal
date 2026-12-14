@@ -236,6 +236,16 @@ describe("joinedRow", () => {
     });
   });
 
+  it("says a spot kept by a repeating game is not confirmed yet, with Leave", () => {
+    expect(joinedRow(game({ myStatus: "to_confirm" }), en.t, "en")).toMatchObject({
+      status: "Not confirmed yet",
+      statusTone: "grey",
+      action: "leave",
+      actionText: "Leave",
+    });
+    expect(joinedRow(game({ myStatus: "to_confirm" }), ro.t, "ro").status).toBe("Încă neconfirmat");
+  });
+
   it("shows a request as waiting for the organiser, with Cancel", () => {
     expect(joinedRow(game({ myStatus: "requested" }), en.t, "en")).toMatchObject({
       status: "Waiting for Mara",
