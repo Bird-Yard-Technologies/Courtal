@@ -2,13 +2,21 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
 import { Button, RadioGroup } from "@/components/controls";
-import { closeSheet, closeSheetsThen, openSheet, Sheet, topSheet, useSheetParam } from "@/components/sheet";
+import {
+  closeSheet,
+  closeSheetsThen,
+  openSheet,
+  Sheet,
+  topSheet,
+  useSheetParam,
+  useSheetStack,
+} from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
@@ -34,6 +42,8 @@ import {
   type PlayerRow,
 } from "./detail";
 import { noteStatus } from "./my-status";
+import { isMine, organiserInfo, personOf, type OrganiserPlayerRow } from "./organiser";
+import { OrganiserBody, OrganiserFooter, useOrganiserActions } from "./OrganiserView";
 import { PLAYER_SHEET, rememberPlayer } from "./PlayerSheet";
 import type { GameSheetReference } from "./reference";
 import { useGameDetail } from "./use-game-detail";
@@ -52,6 +62,9 @@ function closeGame(gameId: string) {
 /**
  * The game sheet (screenshot 15-gamedetail): the game as a player sees it, where they pick a position and
  * ask to join, follow their request, and leave. Tapping a player opens their profile on top.
+ *
+ * Your own game opens as the organiser sheet instead (screenshot 16-organiser): the same hero and info,
+ * then the requests, the players, Cancel game, Share invite and Edit game (see OrganiserView.tsx).
  */
 export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const messages = useMessages();
@@ -63,11 +76,22 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const myId = meState.status === "ready" ? meState.me.id : undefined;
 
   const { param: gameId, open } = useSheetParam(GAME_SHEET);
-  const { detail, reload, patch } = useGameDetail(gameId, open, (loaded) => {
+  const { detail, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
     }
   });
+  const organiser = useOrganiserActions(detail ?? undefined, { reload, replace, onCancelled: closeGame });
+
+  // Back on your own game from a sheet opened over it, such as Edit game: show it as it is now.
+  const mine = !!detail && isMine(detail);
+  const stack = useSheetStack();
+  const onTop = open && !!gameId && stack.at(-1) === `${GAME_SHEET}:${gameId}`;
+  const wasOnTop = useRef(onTop);
+  useEffect(() => {
+    if (onTop && !wasOnTop.current && mine) void reload();
+    wasOnTop.current = onTop;
+  }, [onTop, mine, reload]);
 
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -160,8 +184,21 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     openSheet(`${PLAYER_SHEET}:${row.userId}:${game.sportId}`);
   }
 
+  function openPerson(userId: string | null, opens: OrganiserPlayerRow["opens"], game: GameDetail) {
+    if (opens === "you") {
+      closeSheetsThen(() => router.push("/profile"));
+      return;
+    }
+    if (opens !== "player" || !userId) return;
+    const person = personOf(game, userId);
+    if (person) rememberPlayer(game.sportId, person);
+    openSheet(`${PLAYER_SHEET}:${userId}:${game.sportId}`);
+  }
+
   const game = detail ?? undefined;
-  const footer = game ? (
+  const footer = !game ? undefined : mine ? (
+    <OrganiserFooter game={game} />
+  ) : (
     <Footer
       game={game}
       picked={picked}
@@ -171,7 +208,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       onCancel={() => giveUpSpot(game, "cancel")}
       onLeave={() => setConfirmLeave(true)}
     />
-  ) : undefined;
+  );
 
   return (
     <Sheet
@@ -194,7 +231,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               priority
             />
             <div className={styles.heroShade} />
-            {today && game.startsAt ? (
+            {mine ? (
+              <span className={styles.heroMine}>{t.organisedByYou}</span>
+            ) : today && game.startsAt ? (
               <span className={styles.heroDate}>{heroDate(game, t, language, today)}</span>
             ) : null}
             <div className={styles.heroText}>
@@ -208,7 +247,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
           <div>
             <dl className={styles.info}>
               {today
-                ? infoGrid(game, reference, t, language, today).map((item) => (
+                ? (mine ? organiserInfo : infoGrid)(game, reference, t, language, today).map((item) => (
                     <div key={item.key} className={styles.infoBox}>
                       <dt className={styles.infoLabel}>{item.label}</dt>
                       <dd className={styles.infoValue}>{item.value}</dd>
@@ -228,7 +267,16 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               </a>
             ) : null}
 
-            {showsPicker(game, t) ? (
+            {mine ? (
+              <OrganiserBody
+                game={game}
+                reference={reference}
+                actions={organiser}
+                onOpenPerson={(userId, opens) => openPerson(userId, opens, game)}
+              />
+            ) : null}
+
+            {!mine && showsPicker(game, t) ? (
               <RadioGroup
                 className={styles.picker}
                 legend={<span className={styles.sectionTitle}>{t.pickPosition}</span>}
@@ -243,14 +291,20 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               />
             ) : null}
 
-            <h3 className={styles.orgLine}>{format(t.organisedBy, { name: game.organiser.firstName })}</h3>
-            <ul className={styles.players} aria-label={t.players}>
-              {playerRows(game, myId, reference, t, language).map((row) => (
-                <li key={row.key}>
-                  <PlayerRowView row={row} onOpen={() => openPlayer(row, game)} />
-                </li>
-              ))}
-            </ul>
+            {mine ? null : (
+              <>
+                <h3 className={styles.orgLine}>
+                  {format(t.organisedBy, { name: game.organiser.firstName })}
+                </h3>
+                <ul className={styles.players} aria-label={t.players}>
+                  {playerRows(game, myId, reference, t, language).map((row) => (
+                    <li key={row.key}>
+                      <PlayerRowView row={row} onOpen={() => openPlayer(row, game)} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
 
           <ConfirmDialog
@@ -348,9 +402,6 @@ function Footer({
       </>
     );
   }
-
-  // Your own game: the organiser sheet is COURTAL-73.
-  if (game.myStatus === "organiser") return null;
 
   // Cancelled, over, full or without a time: it says why, instead of a button that cannot work.
   const closed = closedNote(game, t);

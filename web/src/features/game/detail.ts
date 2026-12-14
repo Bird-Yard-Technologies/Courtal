@@ -23,7 +23,7 @@ export function sportImage(sportId: string): SportId {
 }
 
 /** "Today", "Tomorrow" or the date as the prototype's dayTag writes it, with `other` for the rest. */
-function dayName(date: string, today: string, t: Texts, other: string): string {
+export function dayName(date: string, today: string, t: Texts, other: string): string {
   if (date === today) return t.today;
   if (date === nextDay(today)) return t.tomorrow;
   return other;

@@ -1,0 +1,265 @@
+import { describe, expect, it } from "vitest";
+
+import { messagesFor } from "@/i18n/messages";
+
+import type { GameDetail, PlayerSummary } from "./detail";
+import {
+  canEditYet,
+  doneText,
+  isMine,
+  memberProblem,
+  organiserInfo,
+  organiserPlayerRows,
+  personOf,
+  requestRows,
+  visibilityLabel,
+  type JoinRequest,
+} from "./organiser";
+import { gameSheetReference } from "./reference";
+
+const en = { ref: gameSheetReference("en"), t: messagesFor("en").gameSheet };
+const ro = { ref: gameSheetReference("ro"), t: messagesFor("ro").gameSheet };
+
+const TODAY = "2026-12-10";
+
+const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
+  membershipId: "11111111-1111-4111-8111-111111111111",
+  userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+  firstName: "Vlad",
+  initial: "V",
+  levelId: "int",
+  gamesPlayed: 27,
+  positionId: "def",
+  organiser: false,
+  guest: false,
+  ...changes,
+});
+
+const ME = player({
+  membershipId: "00000000-0000-4000-8000-000000000000",
+  userId: "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63",
+  firstName: "Iarina",
+  initial: "I",
+  positionId: "gk",
+  organiser: true,
+});
+
+const request = (changes: Partial<JoinRequest> = {}): JoinRequest => ({
+  membershipId: "22222222-2222-4222-8222-222222222222",
+  player: player({
+    membershipId: null,
+    userId: "aaaa1111-1111-4111-8111-111111111111",
+    firstName: "Andrei",
+    initial: "A",
+  }),
+  positionId: "gk",
+  requestedAt: "2026-12-10T09:00:00Z",
+  source: "public_list",
+  ...changes,
+});
+
+/** Screenshot 16-organiser: your Football 6v6 on Saturday 12 December at 19:00, 3 of 12 players. */
+function mine(changes: Partial<GameDetail> = {}): GameDetail {
+  return {
+    id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
+    code: "7KQ2WD",
+    status: "scheduled",
+    title: "Football 6v6",
+    sportId: "football",
+    formatId: "6v6",
+    positionsEnabled: true,
+    levelId: "int",
+    venue: { id: "faget", name: "Făget Sport Arena" },
+    court: "have",
+    startsAt: "2026-12-12T17:00:00Z",
+    endsAt: "2026-12-12T18:30:00Z",
+    lengthMinutes: 90,
+    spotsOpen: 9,
+    openPositions: [],
+    organiser: ME,
+    players: [
+      ME,
+      player({}),
+      player({
+        membershipId: "33333333-3333-4333-8333-333333333333",
+        userId: null,
+        firstName: "Mara",
+        initial: "M",
+        positionId: "fwd",
+        levelId: null,
+        guest: true,
+      }),
+    ],
+    myStatus: "organiser",
+    openToEveryone: false,
+    requests: [
+      request(),
+      request({
+        membershipId: "44444444-4444-4444-8444-444444444444",
+        player: player({
+          membershipId: null,
+          userId: "bbbb1111-1111-4111-8111-111111111111",
+          firstName: "Sorin",
+          initial: "S",
+          levelId: "beg",
+        }),
+        positionId: "def",
+        source: "invite_link",
+      }),
+    ],
+    ...changes,
+  };
+}
+
+describe("the organiser sheet", () => {
+  it("is the sheet of a game you organise, and of no other", () => {
+    expect(isMine(mine())).toBe(true);
+    expect(isMine(mine({ myStatus: "accepted" }))).toBe(false);
+    expect(isMine(mine({ myStatus: null }))).toBe(false);
+  });
+
+  it("shows When, Format, Level and Players as in the screenshot", () => {
+    expect(organiserInfo(mine(), en.ref, en.t, "en", TODAY)).toEqual([
+      { key: "when", label: "When", value: "Sat 12 Dec, 19:00-20:30" },
+      { key: "format", label: "Format", value: "Football 6v6" },
+      { key: "level", label: "Level", value: "Intermediate" },
+      { key: "players", label: "Players", value: "3 of 12" },
+    ]);
+  });
+
+  it("says Today and Tomorrow, and that players pick a time when there is none", () => {
+    const when = (game: GameDetail) => organiserInfo(game, en.ref, en.t, "en", TODAY)[0].value;
+    expect(when(mine({ startsAt: "2026-12-10T17:00:00Z", endsAt: "2026-12-10T18:00:00Z" }))).toBe(
+      "Today, 19:00-20:00",
+    );
+    expect(when(mine({ startsAt: "2026-12-11T17:00:00Z", endsAt: "2026-12-11T19:00:00Z" }))).toBe(
+      "Tomorrow, 19:00-21:00",
+    );
+    expect(when(mine({ startsAt: null, endsAt: null }))).toBe("Players pick a time");
+  });
+
+  it("writes the info in Romanian", () => {
+    const info = organiserInfo(mine(), ro.ref, ro.t, "ro", TODAY);
+    expect(info.map((box) => box.label)).toEqual(["Când", "Format", "Nivel", "Jucători"]);
+    expect(info[3].value).toBe("3 din 12");
+  });
+
+  it("labels the game Private, or Open to everyone", () => {
+    expect(visibilityLabel(mine(), en.t)).toBe("Private");
+    expect(visibilityLabel(mine({ openToEveryone: true }), en.t)).toBe("Open to everyone");
+    expect(visibilityLabel(mine({ openToEveryone: null }), en.t)).toBe("Private");
+    expect(visibilityLabel(mine({ openToEveryone: true }), ro.t)).toBe("Deschis tuturor");
+  });
+});
+
+describe("Want to join", () => {
+  it("lists each request with the position and the level, as the prototype writes them", () => {
+    expect(requestRows(mine(), en.ref, en.t, "en")).toEqual([
+      {
+        membershipId: "22222222-2222-4222-8222-222222222222",
+        userId: "aaaa1111-1111-4111-8111-111111111111",
+        name: "Andrei",
+        initial: "A",
+        sub: "Goalkeeper, intermediate",
+        canAccept: true,
+      },
+      {
+        membershipId: "44444444-4444-4444-8444-444444444444",
+        userId: "bbbb1111-1111-4111-8111-111111111111",
+        name: "Sorin",
+        initial: "S",
+        sub: "Defender, beginner",
+        canAccept: true,
+      },
+    ]);
+  });
+
+  it("offers no Accept when the position is full", () => {
+    const [row] = requestRows(mine({ requests: [request({ positionFull: true })] }), en.ref, en.t, "en");
+    expect(row).toMatchObject({ sub: "No spot left", canAccept: false });
+  });
+
+  it("says Player in a game without positions, and leaves out a level that is not set", () => {
+    const game = mine({
+      positionsEnabled: false,
+      requests: [
+        request({ positionId: null }),
+        request({ positionId: null, player: player({ firstName: "Ana", levelId: null }) }),
+      ],
+    });
+    expect(requestRows(game, en.ref, en.t, "en").map((row) => row.sub)).toEqual([
+      "Player, intermediate",
+      "Player",
+    ]);
+  });
+
+  it("is empty for a game with no requests, or one that sends none", () => {
+    expect(requestRows(mine({ requests: [] }), en.ref, en.t, "en")).toEqual([]);
+    expect(requestRows(mine({ requests: null }), en.ref, en.t, "en")).toEqual([]);
+  });
+
+  it("writes the rows in Romanian", () => {
+    expect(requestRows(mine(), ro.ref, ro.t, "ro")[0].sub).toBe("Portar, mediu");
+  });
+});
+
+describe("Players", () => {
+  it("lists you as the organiser, who cannot be removed, then the others with Remove", () => {
+    const rows = organiserPlayerRows(mine(), en.ref, en.t);
+    expect(rows.map((row) => [row.name, row.sub, row.tone, row.canRemove, row.opens])).toEqual([
+      ["You, organiser", "Goalkeeper", "organiser", false, "you"],
+      ["Vlad", "Defender", "player", true, "player"],
+      ["Mara", "Forward", "player", true, "none"],
+    ]);
+    expect(rows[1].firstName).toBe("Vlad");
+  });
+
+  it("offers no Remove without the id the API removes by", () => {
+    const game = mine({ players: [ME, player({ membershipId: null })] });
+    expect(organiserPlayerRows(game, en.ref, en.t)[1].canRemove).toBe(false);
+  });
+
+  it("says Player in a game without positions", () => {
+    const game = mine({ positionsEnabled: false, players: [ME, player({ positionId: null })] });
+    expect(organiserPlayerRows(game, en.ref, en.t).map((row) => row.sub)).toEqual(["Player", "Player"]);
+    expect(organiserPlayerRows(game, ro.ref, ro.t)[0]).toMatchObject({
+      name: "Tu, organizator",
+      sub: "Jucător",
+    });
+  });
+
+  it("finds a player or a requester by their id, for the profile sheet", () => {
+    const game = mine();
+    expect(personOf(game, "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4")?.firstName).toBe("Vlad");
+    expect(personOf(game, "bbbb1111-1111-4111-8111-111111111111")?.firstName).toBe("Sorin");
+    expect(personOf(game, "nobody")).toBeUndefined();
+  });
+});
+
+describe("what the organiser is told", () => {
+  it("uses the prototype's toasts for accept, decline and remove", () => {
+    expect(doneText("accept", "Andrei", en.t)).toBe("Andrei is in");
+    expect(doneText("decline", "Andrei", en.t)).toBe("Andrei gets a message");
+    expect(doneText("remove", "Vlad", en.t)).toBe("Vlad removed");
+    expect(doneText("accept", "Andrei", ro.t)).toBe("Andrei e în joc");
+  });
+
+  it("says why an accept failed, and nothing when the person is already where they should be", () => {
+    const type = (name: string) => `https://courtal.app/problems/${name}`;
+    expect(memberProblem(type("position-full"), "Andrei", en.t)).toBe("There is no spot left for Andrei.");
+    expect(memberProblem(type("game-full"), "Andrei", en.t)).toBe("There is no spot left for Andrei.");
+    expect(memberProblem(type("game-cancelled"), "Andrei", en.t)).toBe("This game was cancelled.");
+    expect(memberProblem(type("game-past"), "Andrei", en.t)).toBe("This game has already happened.");
+    for (const quiet of ["member-not-found", "not-a-request", "not-a-player", "already-joined"]) {
+      expect(memberProblem(type(quiet), "Andrei", en.t)).toBeNull();
+    }
+    expect(memberProblem(undefined, "Andrei", en.t)).toBe("That did not work. Try again.");
+    expect(memberProblem(type("something-new"), "Andrei", en.t)).toBe("That did not work. Try again.");
+  });
+
+  it("can edit a game whose other players were all added by name, and not yet one someone joined", () => {
+    expect(canEditYet([ME])).toBe(true);
+    expect(canEditYet([ME, player({ userId: null, guest: true })])).toBe(true);
+    expect(canEditYet(mine().players)).toBe(false);
+  });
+});

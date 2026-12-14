@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { GameCard } from "@/components/cards";
-import { showToast } from "@/components/chrome";
 import { Chip, SegmentedControl } from "@/components/controls";
+import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi } from "@/lib/api/browser";
@@ -29,6 +29,8 @@ import {
 } from "./games";
 import { setGamesQuery, useGamesQuery, type GamesView } from "./games-query";
 import { WeekStrip } from "./WeekStrip";
+import { GAME_SHEET } from "../game/GameSheet";
+import { useMyGamesVersion } from "../game/my-games";
 import { listLoaded } from "../game/my-status";
 import { OpenGameCard } from "../game/OpenGameCard";
 
@@ -84,6 +86,8 @@ type Details = { levelId: LevelId; candidateDays: string[] };
  * games still show.
  */
 function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<string, Details> } {
+  // Goes up when a game of yours changes on the organiser sheet: accepted, edited, cancelled.
+  const version = useMyGamesVersion();
   const [games, setGames] = useState<MyGame[]>([]);
   const [details, setDetails] = useState<Record<string, Details>>({});
   useEffect(() => {
@@ -116,7 +120,7 @@ function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<str
     return () => {
       current = false;
     };
-  }, [signedIn]);
+  }, [signedIn, version]);
   return { games, details };
 }
 
@@ -152,8 +156,8 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
     : [];
   const forFilter = open ? openForSport(open, sport) : [];
 
-  // For what opens a sheet still being built: the game sheet (E4-S7) and the organiser sheet (E4-S8).
-  const notYet = () => showToast(messages.comingSoon.body);
+  // Your own game opens as the organiser sheet.
+  const openMine = (game: MyGame) => openSheet(`${GAME_SHEET}:${game.id}`);
 
   const openCard = (game: OpenGame) => <OpenGameCard game={game} reference={reference} />;
   const mineCard = (game: TimedGame, yourGame: boolean) => (
@@ -168,7 +172,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
           yourGame,
         },
       )}
-      onClick={notYet}
+      onClick={() => openMine(game)}
     />
   );
 
@@ -182,7 +186,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
         messages.gameCard,
         language,
       )}
-      onClick={notYet}
+      onClick={() => openMine(game)}
     />
   );
 

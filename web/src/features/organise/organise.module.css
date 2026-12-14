@@ -394,3 +394,9 @@ button.spot {
     transition: none;
   }
 }
+
+/* Edit game, when there is no form to show: the game could not be loaded, or cannot be edited yet. */
+.unavailable {
+  margin: 1rem 0 0;
+  color: var(--color-ink-2);
+}

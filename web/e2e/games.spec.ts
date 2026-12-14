@@ -225,8 +225,10 @@ test.describe("Games tab", () => {
     await expect(cards(page).nth(1)).toContainText("Pending");
     await expectLayoutOk(page);
 
+    // Your own game opens the organiser sheet (organiser.spec.ts).
     await cards(page).nth(0).getByRole("button").click();
-    await expect(page.getByRole("status")).toHaveText("This screen is being built.");
+    await expect(page).toHaveURL(/[?&]sheet=game(:|%3A)[0-9a-f-]{36}/);
+    await expect(page.locator('dialog[data-sheet="game"]')).toHaveAttribute("data-state", "open");
   });
 
   test("filters by sport and keeps the sport, day and view through a reload", async ({ page, baseURL }) => {

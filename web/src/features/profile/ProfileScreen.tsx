@@ -10,6 +10,7 @@ import { RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
+import { GAME_SHEET } from "@/features/game/GameSheet";
 import { resetMe, useMe } from "@/lib/me";
 import { forgetSession, navigation } from "@/lib/session";
 import { WELCOME_PATH } from "@/lib/session-paths";
@@ -57,9 +58,10 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   /** The games you are out of since the page loaded: they go at once, before the list loads again. */
   const [gone, setGone] = useState<readonly string[]>([]);
 
-  // For what opens a screen still being built: the game sheet (E4-S7), the organiser sheet (E4-S8) and the
-  // notification settings (E9-S3).
+  // For what opens a screen still being built: the notification settings (E9-S3).
   const notYet = () => showToast(messages.comingSoon.body);
+  // A game opens its sheet: the game sheet for one you joined, the organiser sheet for your own.
+  const openGame = (row: GameRow) => openSheet(`${GAME_SHEET}:${row.id}`);
 
   const rows = me ? levelRows(me.sports, data.stats, reference, t, language) : [];
   const badges = data.badges ?? [];
@@ -96,7 +98,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   }
 
   function act(row: GameRow) {
-    if (row.action === "manage") notYet();
+    if (row.action === "manage") openGame(row);
     else if (row.action === "leave") setLeaving(row);
     else void getOut(row, "requested", t.requestCancelled);
   }
@@ -292,7 +294,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           <ul className={styles.list}>
             {gameRows.map((row) => (
               <li key={row.id} className={styles.gameRow}>
-                <button type="button" className={styles.gameOpen} onClick={notYet}>
+                <button type="button" className={styles.gameOpen} onClick={() => openGame(row)}>
                   <span className={row.organised ? styles.tileOrganised : styles.tile} aria-hidden="true">
                     <span className={styles.tileMonth}>{row.month}</span>
                     <span className={styles.tileDay}>{row.day}</span>

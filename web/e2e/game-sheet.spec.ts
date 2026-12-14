@@ -551,15 +551,14 @@ test.describe("Game sheet", () => {
     for (const level of ["Beginner", "Intermediate", "Advanced"]) await expect(p).not.toContainText(level);
   });
 
-  test("opens from the Games tab; your own game still waits for the organiser sheet", async ({
-    page,
-    baseURL,
-  }) => {
+  test("opens from the Games tab, your own game too", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     await page.goto("/games?view=list");
+    // Your own game opens the same sheet, as the organiser sheet (organiser.spec.ts).
     await page.getByRole("button", { name: /^Tennis singles/ }).click();
-    await expect(toast(page, "This screen is being built.")).toBeVisible();
-    await expect(sheet(page)).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`[?&]sheet=game(:|%3A)${MINE_ID}`));
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+    await closeSheet(page);
 
     await card(page).click();
     await expect(sheet(page)).toHaveAttribute("data-state", "open");
