@@ -1731,9 +1731,18 @@ paths:
       operationId: listMatches
       summary: The matches for one request
       description: |
-        The results screen: open games that fit the request now, soonest first. Which games fit is decision D7
-        (COURTAL-21). Games the person organises, and games they already asked for or joined, are left out. A
-        cancelled request has no matches.
+        The results screen: open games that fit the request now, soonest first. A game fits when all of these hold
+        (decision D7):
+        - the same sport and city;
+        - my level for the sport is inside the game's level range (`LevelId`). With no level I match Beginner
+          games only;
+        - it starts on one of the request's days, inside its time windows or hours;
+        - its venue is within `distanceKm` of `near`. Without `near`, or for a game at a place with no map
+          location, the distance is not used;
+        - it has a free spot open to everyone.
+
+        Games the person organises, and games they already asked for or joined, are left out. A cancelled request
+        has no matches.
 
         On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
       parameters:
@@ -2520,20 +2529,27 @@ components:
         - `perDay` true: `hoursByDay` has one entry for each day in `days`, and `timeWindowIds` is empty.
 
         Anything else is a 400 on the field that is wrong.
-      required: [sportId, levelId, cityId, distanceKm, near, days, perDay, timeWindowIds, hoursByDay]
+
+        The request has no level of its own: matching uses the player's level for the sport (D7).
+      required: [sportId, cityId, distanceKm, near, days, perDay, timeWindowIds, hoursByDay]
       properties:
         sportId:
           type: string
         levelId:
-          $ref: "#/components/schemas/LevelId"
+          deprecated: true
+          description: |
+            Ignored. The sheet sent a level before D7 changed on 2026-12-14; it is still accepted so that sheet
+            keeps working, and goes away with COURTAL-129.
+          allOf:
+            - $ref: "#/components/schemas/LevelId"
         cityId:
           type: string
         distanceKm:
           $ref: "#/components/schemas/DistanceKm"
         near:
           description: |
-            Where the distance is measured from, when the device shared it ("Near you"). `null` when it did not;
-            what the distance is measured from then is part of decision D7.
+            The device's location, which the sheet asks for every time (D7). The distance is measured from it.
+            `null` when the player refused: the distance is then not used and games match on the city.
           oneOf:
             - $ref: "#/components/schemas/Point"
             - type: "null"
@@ -2562,7 +2578,7 @@ components:
 
     MatchRequest:
       type: object
-      required: [id, status, sportId, levelId, cityId, distanceKm, near, days, perDay, timeWindowIds, hoursByDay, matchCount, createdAt, updatedAt]
+      required: [id, status, sportId, level, cityId, distanceKm, near, days, perDay, timeWindowIds, hoursByDay, matchCount, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2571,8 +2587,13 @@ components:
           $ref: "#/components/schemas/MatchRequestStatus"
         sportId:
           type: string
-        levelId:
-          $ref: "#/components/schemas/LevelId"
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+          description: |
+            My level for the request's sport now (D24), which decides the games that match. `null` when I have
+            none: I show as unleveled and only Beginner games match me until I take the sport's survey (D7).
         cityId:
           type: string
         distanceKm:
@@ -2639,7 +2660,9 @@ components:
         distanceKm:
           type: [number, "null"]
           format: double
-          description: From where the distance is measured to the venue, rounded to 0.1 km; `null` when unknown.
+          description: |
+            From the request's `near` to the venue, rounded to 0.1 km. `null` when the player did not share a
+            location or the game's place has no map location; the game then matched on the city.
 
     Match:
       type: object
@@ -3421,7 +3444,7 @@ components:
     PlayerSummary:
       type: object
       description: A player on the game sheet. First name only, never contact details.
-      required: [userId, firstName, initial, levelId, gamesPlayed, positionId, organiser, guest]
+      required: [userId, firstName, initial, level, levelId, gamesPlayed, positionId, organiser, guest]
       properties:
         membershipId:
           type: [string, "null"]
@@ -3435,8 +3458,15 @@ components:
           type: string
         initial:
           type: string
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+          description: |
+            The player's level in the game's sport (D24). `null` when they have none, which the sheet shows as
+            "Unleveled" (D7), and for a guest.
         levelId:
-          description: Level in the game's sport. `null` when not set (D3) or for a guest.
+          description: Their own assessment from before the survey. `null` when not set (D3) or for a guest.
           oneOf:
             - $ref: "#/components/schemas/LevelId"
             - type: "null"
@@ -3986,8 +4016,16 @@ components:
 
     LevelId:
       type: string
-      description: A level from the reference data. `beg` beginner, `int` intermediate, `adv` advanced.
-      enum: [beg, int, adv]
+      description: |
+        A level from the reference data. On a game it is a range on the 0 to 7 scale (D24), which the seed's
+        `LEVELS` carries as `from` and `to`:
+        - `beg` Beginner, 0 to 3;
+        - `int` Intermediate, 2 to 5;
+        - `adv` Advanced, 4 to 6;
+        - `elite` Elite, 6 to 7.
+
+        On a player's sport it is the own assessment from before the survey; the player's level is `level`.
+      enum: [beg, int, adv, elite]
 
     Language:
       type: string
@@ -4662,10 +4700,9 @@ components:
         nextCursor: null
         unreadCount: 1
     MatchRequestInput:
-      summary: Tennis, intermediate, two evenings, within 5 km
+      summary: Tennis, two evenings, within 5 km
       value:
         sportId: tennis
-        levelId: int
         cityId: cluj
         distanceKm: 5
         near:
@@ -4679,7 +4716,6 @@ components:
       summary: Football with Per day on, without a location
       value:
         sportId: football
-        levelId: beg
         cityId: cluj
         distanceKm: 10
         near: null
@@ -4697,7 +4733,7 @@ components:
         id: 8e0a2c4e-6a8c-4e0a-9c2e-4a6c8e0a2c4e
         status: open
         sportId: tennis
-        levelId: int
+        level: 3.4
         cityId: cluj
         distanceKm: 5
         near:
@@ -4716,7 +4752,7 @@ components:
         id: 8e0a2c4e-6a8c-4e0a-9c2e-4a6c8e0a2c4e
         status: cancelled
         sportId: tennis
-        levelId: int
+        level: 3.4
         cityId: cluj
         distanceKm: 5
         near:
@@ -4736,7 +4772,7 @@ components:
           - id: 8e0a2c4e-6a8c-4e0a-9c2e-4a6c8e0a2c4e
             status: open
             sportId: tennis
-            levelId: int
+            level: 3.4
             cityId: cluj
             distanceKm: 5
             near:
@@ -4752,7 +4788,7 @@ components:
           - id: 2c4e6a8c-0e2a-4c4e-8a0c-6e8a0c2e4a6c
             status: open
             sportId: football
-            levelId: beg
+            level: null
             cityId: cluj
             distanceKm: 10
             near: null
@@ -5052,6 +5088,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          level: 3.6
           levelId: int
           gamesPlayed: 27
           positionId: mid
@@ -5062,6 +5099,7 @@ components:
             userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
             firstName: Vlad
             initial: V
+            level: 3.6
             levelId: int
             gamesPlayed: 27
             positionId: mid
@@ -5071,6 +5109,7 @@ components:
             userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
             firstName: Cristi
             initial: C
+            level: 4.8
             levelId: adv
             gamesPlayed: 40
             positionId: def
@@ -5080,6 +5119,7 @@ components:
             userId: null
             firstName: Bogdan
             initial: B
+            level: null
             levelId: null
             gamesPlayed: 0
             positionId: gk
@@ -5094,6 +5134,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Ioana
               initial: I
+              level: null
               levelId: int
               gamesPlayed: 11
               positionId: fwd

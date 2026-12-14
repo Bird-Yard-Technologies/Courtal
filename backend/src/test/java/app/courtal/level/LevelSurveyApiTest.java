@@ -131,6 +131,27 @@ class LevelSurveyApiTest extends GameTestSupport {
     }
 
     @Test
+    void theGameSheetShowsALevelOnlyForPlayersWhoHaveOne() throws Exception {
+        // D7: a player with no level for the sport is unleveled, which the sheet shows from the missing level.
+        JsonNode result = ok(submit(
+                mara, "tennis", answers(survey(mara, "tennis"), EXAMPLES.get(2).positions())));
+        JsonNode game = create(mara, singles(tomorrow, "18:00"));
+        assertThat(ask(andrei, game, null).statusCode()).isLessThan(300);
+
+        JsonNode sheet = ok(detail(mara, game));
+        assertThat(sheet.get("organiser").get("level").decimalValue())
+                .isEqualByComparingTo(result.get("level").decimalValue());
+        assertThat(sheet.get("players").get(0).get("level").decimalValue())
+                .isEqualByComparingTo(result.get("level").decimalValue());
+        JsonNode asking = sheet.get("requests").get(0).get("player");
+        assertThat(asking.get("firstName").asString()).isEqualTo("Andrei");
+        assertThat(asking.has("level")).isTrue();
+        assertThat(asking.get("level").isNull())
+                .as("Andrei has not taken the tennis survey")
+                .isTrue();
+    }
+
+    @Test
     void theSliderMovesTheLevelByUpToHalfAPoint() throws Exception {
         assertProblem(adjust(andrei, "tennis", "0.3"), 409, "survey-not-taken");
         JsonNode s = survey(andrei, "tennis");
