@@ -22,6 +22,11 @@ public class ReferenceData {
         return exists("SELECT EXISTS (SELECT 1 FROM sports WHERE id = ?)", id);
     }
 
+    /** Every sport id, in the reference data's order. */
+    public List<String> sportIds() {
+        return jdbc.queryForList("SELECT id FROM sports ORDER BY sort_order", String.class);
+    }
+
     public boolean levelExists(String id) {
         return exists("SELECT EXISTS (SELECT 1 FROM levels WHERE id = ?)", id);
     }
