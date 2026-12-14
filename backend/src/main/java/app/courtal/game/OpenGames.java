@@ -11,6 +11,8 @@ import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -33,8 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OpenGames {
 
-    /** A public position with a free spot; with positions off, every spot is public. */
-    private static final String FREE_PUBLIC_SPOT = """
+    /** A public position with a free spot; with positions off, every spot is public. The game is {@code g}. */
+    public static final String FREE_PUBLIC_SPOT = """
             CASE WHEN g.positions_enabled THEN EXISTS (
                 SELECT 1 FROM format_positions fp
                 WHERE fp.sport_id = g.sport_id AND fp.format_id = g.format_id
@@ -102,15 +105,7 @@ public class OpenGames {
                         Timestamp.from(
                                 last.plusDays(1).atStartOfDay(GameService.CLUJ).toInstant()))
                 .addValue("limit", limit + 1);
-        StringBuilder sql = new StringBuilder("SELECT g.id, g.sport_id, g.format_id, f."
-                + (ro ? "title_ro" : "title_en")
-                + " AS title, g.level_id, g.venue_id, coalesce(v.name, g.custom_venue_name) AS venue_name,"
-                + " g.starts_at, g.length_minutes, g.positions_enabled, g.public_position_ids,"
-                + " u.first_name AS organiser_first_name"
-                + " FROM games g"
-                + " JOIN users u ON u.id = g.organiser_id"
-                + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
-                + " LEFT JOIN venues v ON v.id = g.venue_id"
+        StringBuilder sql = new StringBuilder(select(ro)
                 + " WHERE g.status = 'scheduled' AND g.visibility = 'open'"
                 + " AND g.city_id = :city"
                 // Leaves out "Find one later" games: they have no start time yet, and a card needs one.
@@ -125,28 +120,60 @@ public class OpenGames {
         }
         sql.append(" AND ").append(FREE_PUBLIC_SPOT).append(" ORDER BY g.starts_at, g.id LIMIT :limit");
 
-        List<Row> rows = jdbc.query(
-                sql.toString(),
-                p,
-                (rs, i) -> new Row(
-                        rs.getObject("id", UUID.class),
-                        rs.getString("sport_id"),
-                        rs.getString("format_id"),
-                        rs.getString("title"),
-                        rs.getString("level_id"),
-                        rs.getString("venue_id"),
-                        rs.getString("venue_name"),
-                        rs.getTimestamp("starts_at").toInstant(),
-                        rs.getInt("length_minutes"),
-                        rs.getBoolean("positions_enabled"),
-                        List.of((String[]) rs.getArray("public_position_ids").getArray()),
-                        rs.getString("organiser_first_name")));
+        List<Row> rows = jdbc.query(sql.toString(), p, OpenGames::row);
 
         boolean more = rows.size() > limit;
         List<Row> page = more ? rows.subList(0, limit) : rows;
         String next =
                 more ? new PageCursor(page.getLast().startsAt(), page.getLast().id()).encode() : null;
         return new OpenGamesPageDto(cards(page, viewer), next);
+    }
+
+    /**
+     * The cards of these games for this viewer, in the order given: the match results of Find a match (COURTAL-82).
+     * The caller chose the games; one that no longer exists or has no start time is left out.
+     */
+    @Transactional(readOnly = true)
+    public List<OpenGameDto> cardsOf(List<UUID> gameIds, UUID viewer) {
+        if (gameIds.isEmpty()) {
+            return List.of();
+        }
+        boolean ro = language(viewer) == Language.ro;
+        Map<UUID, Row> found = new HashMap<>();
+        jdbc.query(
+                        select(ro) + " WHERE g.id IN (:ids) AND g.starts_at IS NOT NULL",
+                        Map.of("ids", gameIds),
+                        OpenGames::row)
+                .forEach(r -> found.put(r.id(), r));
+        return cards(gameIds.stream().map(found::get).filter(Objects::nonNull).toList(), viewer);
+    }
+
+    private static String select(boolean ro) {
+        return "SELECT g.id, g.sport_id, g.format_id, f."
+                + (ro ? "title_ro" : "title_en")
+                + " AS title, g.level_id, g.venue_id, coalesce(v.name, g.custom_venue_name) AS venue_name,"
+                + " g.starts_at, g.length_minutes, g.positions_enabled, g.public_position_ids,"
+                + " u.first_name AS organiser_first_name"
+                + " FROM games g"
+                + " JOIN users u ON u.id = g.organiser_id"
+                + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
+                + " LEFT JOIN venues v ON v.id = g.venue_id";
+    }
+
+    private static Row row(ResultSet rs, int i) throws SQLException {
+        return new Row(
+                rs.getObject("id", UUID.class),
+                rs.getString("sport_id"),
+                rs.getString("format_id"),
+                rs.getString("title"),
+                rs.getString("level_id"),
+                rs.getString("venue_id"),
+                rs.getString("venue_name"),
+                rs.getTimestamp("starts_at").toInstant(),
+                rs.getInt("length_minutes"),
+                rs.getBoolean("positions_enabled"),
+                List.of((String[]) rs.getArray("public_position_ids").getArray()),
+                rs.getString("organiser_first_name"));
     }
 
     private List<OpenGameDto> cards(List<Row> page, UUID viewer) {

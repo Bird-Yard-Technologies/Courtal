@@ -65,6 +65,16 @@ public final class NotificationTexts {
         return title + " is on again on " + day + " at " + time + ". Confirm your spot.";
     }
 
+    /** A game fits one of the person's Find a match requests (decision D7). */
+    public static String matchFound(Language lang, int count, String title) {
+        if (lang == Language.ro) {
+            return count == 1
+                    ? "Un meci nou se potrivește cu cererea ta: " + title
+                    : ro(count, "meciuri noi") + " se potrivesc cu cererea ta";
+        }
+        return count == 1 ? "A new game fits your request: " + title : count + " new games fit your request";
+    }
+
     public static String chatMessage(Language lang, int count, String title) {
         if (lang == Language.ro) {
             return count == 1 ? "Mesaj nou în " + title : ro(count, "mesaje noi") + " în " + title;

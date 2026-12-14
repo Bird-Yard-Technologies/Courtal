@@ -1104,9 +1104,18 @@ export interface paths {
         };
         /**
          * The matches for one request
-         * @description The results screen: open games that fit the request now, soonest first. Which games fit is decision D7
-         *     (COURTAL-21). Games the person organises, and games they already asked for or joined, are left out. A
-         *     cancelled request has no matches.
+         * @description The results screen: open games that fit the request now, soonest first. A game fits when all of these hold
+         *     (decision D7):
+         *     - the same sport and city;
+         *     - my level for the sport is inside the game's level range (`LevelId`). With no level I match Beginner
+         *       games only;
+         *     - it starts on one of the request's days, inside its time windows or hours;
+         *     - its venue is within `distanceKm` of `near`. Without `near`, or for a game at a place with no map
+         *       location, the distance is not used;
+         *     - it has a free spot open to everyone.
+         *
+         *     Games the person organises, and games they already asked for or joined, are left out. A cancelled request
+         *     has no matches.
          *
          *     On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
          */
@@ -1554,15 +1563,22 @@ export interface components {
          *     - `perDay` true: `hoursByDay` has one entry for each day in `days`, and `timeWindowIds` is empty.
          *
          *     Anything else is a 400 on the field that is wrong.
+         *
+         *     The request has no level of its own: matching uses the player's level for the sport (D7).
          */
         MatchRequestInput: {
             sportId: string;
-            levelId: components["schemas"]["LevelId"];
+            /**
+             * @deprecated
+             * @description Ignored. The sheet sent a level before D7 changed on 2026-12-14; it is still accepted so that sheet
+             *     keeps working, and goes away with COURTAL-129.
+             */
+            levelId?: components["schemas"]["LevelId"];
             cityId: string;
             distanceKm: components["schemas"]["DistanceKm"];
             /**
-             * @description Where the distance is measured from, when the device shared it ("Near you"). `null` when it did not;
-             *     what the distance is measured from then is part of decision D7.
+             * @description The device's location, which the sheet asks for every time (D7). The distance is measured from it.
+             *     `null` when the player refused: the distance is then not used and games match on the city.
              */
             near: components["schemas"]["Point"] | null;
             /** @description Real dates in Europe/Bucharest, from today to 6 days ahead ("Every day" sends all seven). No repeats. */
@@ -1579,7 +1595,11 @@ export interface components {
             id: string;
             status: components["schemas"]["MatchRequestStatus"];
             sportId: string;
-            levelId: components["schemas"]["LevelId"];
+            /**
+             * @description My level for the request's sport now (D24), which decides the games that match. `null` when I have
+             *     none: I show as unleveled and only Beginner games match me until I take the sport's survey (D7).
+             */
+            level: number | null;
             cityId: string;
             distanceKm: components["schemas"]["DistanceKm"];
             near: components["schemas"]["Point"] | null;
@@ -1614,7 +1634,8 @@ export interface components {
             timeWindowId: components["schemas"]["TimeWindowId"] | null;
             /**
              * Format: double
-             * @description From where the distance is measured to the venue, rounded to 0.1 km; `null` when unknown.
+             * @description From the request's `near` to the venue, rounded to 0.1 km. `null` when the player did not share a
+             *     location or the game's place has no map location; the game then matched on the city.
              */
             distanceKm: number | null;
         };
@@ -2061,7 +2082,12 @@ export interface components {
             userId: string | null;
             firstName: string;
             initial: string;
-            /** @description Level in the game's sport. `null` when not set (D3) or for a guest. */
+            /**
+             * @description The player's level in the game's sport (D24). `null` when they have none, which the sheet shows as
+             *     "Unleveled" (D7), and for a guest.
+             */
+            level: number | null;
+            /** @description Their own assessment from before the survey. `null` when not set (D3) or for a guest. */
             levelId: components["schemas"]["LevelId"] | null;
             gamesPlayed: number;
             positionId: string | null;
@@ -2362,10 +2388,17 @@ export interface components {
             positionId: string | null;
         };
         /**
-         * @description A level from the reference data. `beg` beginner, `int` intermediate, `adv` advanced.
+         * @description A level from the reference data. On a game it is a range on the 0 to 7 scale (D24), which the seed's
+         *     `LEVELS` carries as `from` and `to`:
+         *     - `beg` Beginner, 0 to 3;
+         *     - `int` Intermediate, 2 to 5;
+         *     - `adv` Advanced, 4 to 6;
+         *     - `elite` Elite, 6 to 7.
+         *
+         *     On a player's sport it is the own assessment from before the survey; the player's level is `level`.
          * @enum {string}
          */
-        LevelId: "beg" | "int" | "adv";
+        LevelId: "beg" | "int" | "adv" | "elite";
         /**
          * @description The person's language for the app, emails and notifications (decision D4).
          * @enum {string}

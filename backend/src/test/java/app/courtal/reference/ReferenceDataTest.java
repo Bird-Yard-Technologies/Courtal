@@ -151,6 +151,25 @@ class ReferenceDataTest extends IntegrationTest {
     }
 
     @Test
+    void everyLevelHasItsRangeFromTheSeed() {
+        // D24: a game's level is a range of player levels on the 0 to 7 scale.
+        for (JsonNode level : seed().get("LEVELS")) {
+            Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT level_from, level_to FROM levels WHERE id = ?",
+                    level.get("id").asString());
+            assertThat((java.math.BigDecimal) row.get("level_from"))
+                    .as("from of %s", level.get("id").asString())
+                    .isEqualByComparingTo(level.get("from").decimalValue());
+            assertThat((java.math.BigDecimal) row.get("level_to"))
+                    .as("to of %s", level.get("id").asString())
+                    .isEqualByComparingTo(level.get("to").decimalValue());
+        }
+        assertThat(jdbc.queryForMap("SELECT level_from, level_to FROM levels WHERE id = 'int'"))
+                .containsEntry("level_from", new java.math.BigDecimal("2.0"))
+                .containsEntry("level_to", new java.math.BigDecimal("5.0"));
+    }
+
+    @Test
     void venueDetailsComeFromTheSeed() {
         // COURTAL-85: the city, address, map location, booking page and phone of every venue.
         int located = 0;
