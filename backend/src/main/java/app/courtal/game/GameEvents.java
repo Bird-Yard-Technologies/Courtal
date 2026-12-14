@@ -26,7 +26,8 @@ public final class GameEvents {
     public record GameFinished(UUID gameId) {}
 
     /** A person earned a badge (COURTAL-89), for the Home feed and a notification. */
-    public record BadgeEarned(UUID userId, String badgeId, java.time.Instant earnedAt) {}
+    /** {@code gameId} is the finished game that earned it; {@code null} when the badges were checked outside a game. */
+    public record BadgeEarned(UUID userId, String badgeId, UUID gameId, java.time.Instant earnedAt) {}
 
     /**
      * The organiser sent payment requests, or a reminder (decision D9): one event per player asked to pay, with the

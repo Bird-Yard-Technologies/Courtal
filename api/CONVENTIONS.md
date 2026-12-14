@@ -117,6 +117,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `series-ended` | 409 | Changing a series that was ended |
 | `sport-not-found` | 404 | A sport id that is not in the reference data |
 | `survey-not-taken` | 409 | Adjusting a level for a sport whose survey the user has not taken |
+| `feed-item-not-found` | 404 | Cheering an item that does not exist or is not in my feed |
 | `map-limit-reached` | 429 | Today's map loads for this person are used up (70 a day by default); `Retry-After` says when the next day starts |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
