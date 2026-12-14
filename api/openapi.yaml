@@ -64,6 +64,10 @@ tags:
     description: |
       Split the cost on the organiser sheet, and payment requests. Courtal never moves money (decision D9): it works
       out each share, sends the requests and keeps the Paid marks the organiser sets by hand.
+  - name: feed
+    description: |
+      The Home feed (decision D10): achievements of mine and of the people I played with, each with Cheer, and open
+      games that match my profile. Events and news come later.
 paths:
   /api/v1/version:
     get:
@@ -2236,6 +2240,132 @@ paths:
         "404":
           $ref: "#/components/responses/PaymentNotFound"
 
+  /api/v1/feed:
+    get:
+      tags: [feed]
+      operationId: listFeed
+      summary: The Home feed
+      description: |
+        Achievements (decision D10): mine, and those of the people I played with, that is, people with an account who
+        were accepted in the same game as me, a game that has started and was not cancelled. Newest first.
+        - An achievement is a badge someone earned. Its sport is the sport of the game that earned it; badges earned
+          before the feed existed have none.
+        - With `sportId` set, only that sport's items and the items with no sport, as the main sport filters Home.
+        - Other players appear by first name only.
+      parameters:
+        - name: sportId
+          in: query
+          required: false
+          description: A sport id, or `all`.
+          schema:
+            type: string
+            default: all
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of the feed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedPage"
+              example:
+                items:
+                  - id: 3f1c9a2e-5b7d-4e8f-a1c3-5e7f9b1d3a5c
+                    kind: achievement
+                    at: "2026-12-13T20:40:00Z"
+                    sportId: tennis
+                    person:
+                      userId: 7a9c1e3f-5b7d-4f9a-b1c3-d5e7f9a1b3c5
+                      firstName: Mara
+                      initial: M
+                      isMe: false
+                    badge:
+                      id: full_squad
+                      title: Full squad
+                      iconPath: "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"
+                    title: Mara earned Full squad
+                    subtitle: Tennis doubles at Clujana
+                    cheers: 12
+                    cheeredByMe: false
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/feed/games:
+    get:
+      tags: [feed]
+      operationId: listFeedGames
+      summary: Open games that match my profile
+      description: |
+        For the feed (decision D10), by the same rules as Find a match (D7):
+        - one of my sports, in my city;
+        - my level for that sport is inside the game's level range; with no level for it, Beginner games only;
+        - open to everyone, scheduled, still ahead, with a free spot open to the public;
+        - not a game I organise, asked to join or joined.
+
+        Sorted by start time, soonest first. "Find one later" games have no start time yet and are left out.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of matching open games.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenGamesPage"
+              examples:
+                week:
+                  $ref: "#/components/examples/OpenGamesPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/feed/{itemId}/cheer:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [feed]
+      operationId: cheerFeedItem
+      summary: Cheer an item
+      description: Cheering twice counts once. Only items in my feed can be cheered.
+      responses:
+        "200":
+          description: The item, with the new count.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/FeedItemNotFound"
+    delete:
+      tags: [feed]
+      operationId: uncheerFeedItem
+      summary: Take a cheer back
+      description: Taking back a cheer I never gave changes nothing.
+      responses:
+        "200":
+          description: The item, with the new count.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/FeedItemNotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -2835,6 +2965,81 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Badge"
+
+    FeedPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedItem"
+        nextCursor:
+          type: [string, "null"]
+
+    FeedItem:
+      type: object
+      description: |
+        One card of the feed. Only `achievement` for now; events and news come later (decision D10).
+        For example "Mara earned Full squad", "Tennis doubles at Clujana", with "Cheer 12".
+      required: [id, kind, at, sportId, person, badge, title, subtitle, cheers, cheeredByMe]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [achievement]
+        at:
+          type: string
+          format: date-time
+          description: When the badge was earned.
+        sportId:
+          type: [string, "null"]
+          description: The sport of the game that earned it; `null` when it is not known.
+        person:
+          $ref: "#/components/schemas/FeedPerson"
+        badge:
+          $ref: "#/components/schemas/FeedBadge"
+        title:
+          type: string
+          description: In my language, for example "Mara earned Full squad", or "You earned Full squad" for mine.
+        subtitle:
+          type: [string, "null"]
+          description: The game that earned it, in my language, for example "Tennis doubles at Clujana".
+        cheers:
+          type: integer
+          minimum: 0
+        cheeredByMe:
+          type: boolean
+
+    FeedPerson:
+      type: object
+      description: Who earned it. First name only.
+      required: [userId, firstName, initial, isMe]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+        isMe:
+          type: boolean
+
+    FeedBadge:
+      type: object
+      required: [id, title, iconPath]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: In my language.
+        iconPath:
+          type: string
+          description: An SVG path in a 24 x 24 box, from the seed.
 
     HistoryGame:
       type: object
@@ -4431,6 +4636,18 @@ components:
             title: Sport not found
             status: 404
             detail: There is no such sport.
+
+    FeedItemNotFound:
+      description: No such item in my feed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/feed-item-not-found
+            title: Feed item not found
+            status: 404
+            detail: This item is not in your feed.
 
     GameNotFound:
       description: No such game, or the user is not its organiser.
