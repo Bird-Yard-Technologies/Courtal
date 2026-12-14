@@ -88,7 +88,7 @@ describe("the Organise preset in the sheet's address", () => {
     expect(state.formatId).toBe(reference.sports.find((s) => s.id === "tennis")!.defaultFormatId);
     expect(state.cityId).toBe("cluj");
     expect(state.court).toBe("have");
-    expect(venueName(reference, state)).toBe("Baza Sportivă Unirea");
+    expect(venueName(state)).toBe("Baza Sportivă Unirea");
   });
 
   it("switches to Find one later and keeps the venue empty", () => {
