@@ -1,6 +1,7 @@
 package app.courtal.venue;
 
 import app.courtal.api.VenuesApi;
+import app.courtal.api.model.MapLoadAllowanceDto;
 import app.courtal.api.model.VenueDetailDto;
 import app.courtal.api.model.VenuesListDto;
 import app.courtal.auth.CurrentUser;
@@ -12,9 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 class VenueController implements VenuesApi {
 
     private final Venues venues;
+    private final MapLoads mapLoads;
 
-    VenueController(Venues venues) {
+    VenueController(Venues venues, MapLoads mapLoads) {
         this.venues = venues;
+        this.mapLoads = mapLoads;
     }
 
     @Override
@@ -25,5 +28,10 @@ class VenueController implements VenuesApi {
     @Override
     public ResponseEntity<VenueDetailDto> getVenue(String venueId) {
         return ResponseEntity.ok(venues.get(CurrentUser.id(), venueId));
+    }
+
+    @Override
+    public ResponseEntity<MapLoadAllowanceDto> countMapLoad() {
+        return ResponseEntity.ok(mapLoads.count(CurrentUser.id()));
     }
 }

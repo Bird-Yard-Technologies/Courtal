@@ -1767,6 +1767,35 @@ paths:
         "404":
           $ref: "#/components/responses/MatchRequestNotFound"
 
+  /api/v1/me/map-loads:
+    post:
+      tags: [venues]
+      operationId: countMapLoad
+      summary: Count one map load, before showing the venue map
+      description: |
+        The website calls this right before it loads Google's map in Organise (COURTAL-130, decision D25), and loads
+        the map only on 200. Each call counts one load for the signed-in person.
+        - Up to `limit` loads per person per day (70 by default); a day is a calendar day in Europe/Bucharest.
+        - Over the limit it answers 429 `map-limit-reached`, with `Retry-After` in seconds until the next day starts.
+          Show the venue search without the map until then.
+
+        Only the person, the day and the count are kept: not where they are or which venue they looked at.
+      responses:
+        "200":
+          description: Go ahead and load the map.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapLoadAllowance"
+              example:
+                limit: 70
+                remaining: 69
+                resetsAt: "2026-12-14T22:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/MapLimitReached"
+
   /api/v1/venues:
     get:
       tags: [venues]
@@ -3368,6 +3397,22 @@ components:
           type: string
           format: date-time
 
+    MapLoadAllowance:
+      type: object
+      required: [limit, remaining, resetsAt]
+      properties:
+        limit:
+          type: integer
+          description: Map loads allowed per person per day.
+        remaining:
+          type: integer
+          minimum: 0
+          description: Loads left today after this one.
+        resetsAt:
+          type: string
+          format: date-time
+          description: When the count starts again, at the next midnight in Europe/Bucharest.
+
     MemberAction:
       type: string
       enum: [accept, decline, remove]
@@ -4485,6 +4530,24 @@ components:
             title: Invalid or expired token
             status: 401
             detail: Sign in again.
+    MapLimitReached:
+      description: "`map-limit-reached`: today's map loads are used up. Try again after `Retry-After` seconds."
+      headers:
+        Retry-After:
+          description: Seconds until the next day starts in Europe/Bucharest.
+          schema:
+            type: integer
+            minimum: 1
+          example: 3600
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/map-limit-reached
+            title: Map limit reached
+            status: 429
+            detail: You have used today's map views. Search for a venue instead; the map is back tomorrow.
     TooManyRequests:
       description: Too many attempts. Try again later.
       headers:

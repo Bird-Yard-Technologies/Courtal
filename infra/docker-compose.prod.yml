@@ -64,6 +64,7 @@ services:
       PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
       PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
       PUSH_SUBJECT: ${PUSH_SUBJECT:-mailto:support@courtal.ro}
+      MAPS_DAILY_LOADS_PER_ACCOUNT: ${MAPS_DAILY_LOADS_PER_ACCOUNT:-70}
 
   web:
     <<: *restart

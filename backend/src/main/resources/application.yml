@@ -58,6 +58,9 @@ courtal:
     finish-every: 1m
     # How often repeating series create their next games, 3 days before each (COURTAL-91, D8).
     series-every: 1h
+  maps:
+    # Google Maps loads allowed per account per day, Europe/Bucharest days (COURTAL-131, D25).
+    daily-loads-per-account: ${MAPS_DAILY_LOADS_PER_ACCOUNT:70}
   notifications:
     # How often waiting notification emails and pushes are sent (COURTAL-79).
     deliver-every: 5s
