@@ -5,6 +5,7 @@ import {
   allDays,
   canSend,
   fromRequest,
+  ownLevelId,
   initialState,
   makeReducer,
   startFrom,
@@ -305,7 +306,7 @@ describe("editing a request", () => {
     id: "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
     status: "open",
     sportId: "padel",
-    levelId: "beg",
+    level: null,
     cityId: "cluj",
     distanceKm: 3,
     near: null,
@@ -323,7 +324,7 @@ describe("editing a request", () => {
   };
 
   it("fills the form, leaving out days that have passed", () => {
-    expect(fromRequest(request, WEEK)).toEqual({
+    expect(fromRequest(request, WEEK, "beg")).toEqual({
       sportId: "padel",
       levelId: "beg",
       cityId: "cluj",
@@ -334,6 +335,26 @@ describe("editing a request", () => {
       perDay: true,
       hours: { [THU]: [18], [SAT]: [9, 21] },
     });
+  });
+
+  it("shows the default level when none is given: a request has no level of its own (decision D7)", () => {
+    expect(fromRequest(request, WEEK).levelId).toBe("int");
+    expect(fromRequest({ ...request, level: 3.4 }, WEEK).levelId).toBe("int");
+  });
+
+  it("takes the picker's level from what the player set for the sport, when the picker has it", () => {
+    const sport = (sportId: string, levelId: "beg" | "int" | "adv" | "elite" | null) => ({
+      sportId,
+      levelId,
+      preferredPositionId: null,
+    });
+    const me = { sports: [sport("padel", "adv"), sport("tennis", null), sport("football", "elite")] };
+    expect(ownLevelId(reference, me, "padel")).toBe("adv");
+    expect(ownLevelId(reference, me, "tennis")).toBe("int");
+    expect(ownLevelId(reference, me, "volleyball")).toBe("int");
+    expect(ownLevelId(reference, undefined, "padel")).toBe("int");
+    // Elite is in the contract but not yet in the reference data the picker shows.
+    expect(ownLevelId(reference, me, "football")).toBe("int");
   });
 
   it("keeps the place the distance is measured from, because saving replaces the whole request", () => {

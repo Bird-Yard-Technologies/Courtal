@@ -20,6 +20,7 @@ import {
   daysIn,
   DISTANCES,
   fromRequest,
+  ownLevelId,
   initialState,
   makeReducer,
   startFrom,
@@ -84,6 +85,12 @@ export function FindSheet({ reference }: { reference: FindReference }) {
   const me = meState.status === "ready" ? meState.me : undefined;
   const start = startFrom(reference, me);
   const { sportId: startSport, levelId: startLevel, cityId: startCity } = start;
+  // For loading a request: the level its picker shows is the player's own for the request's sport,
+  // read when the answer arrives.
+  const pickerLevel = useRef((sportId: string) => ownLevelId(reference, me, sportId));
+  useEffect(() => {
+    pickerLevel.current = (sportId: string) => ownLevelId(reference, me, sportId);
+  });
   useEffect(() => {
     if (!open || requestId || (touched.current && !holdsRequest.current)) return;
     holdsRequest.current = false;
@@ -105,7 +112,10 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         if (data && data.status === "open") {
           touched.current = false;
           holdsRequest.current = true;
-          dispatch({ type: "reset", state: fromRequest(data, latestWeek.current) });
+          dispatch({
+            type: "reset",
+            state: fromRequest(data, latestWeek.current, pickerLevel.current(data.sportId)),
+          });
           setEditing(data.id);
         } else {
           showToast(data ? t.cancelled : t.loadFailed);

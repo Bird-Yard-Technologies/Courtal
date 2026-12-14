@@ -32,7 +32,8 @@ const EDITED = {
   id: REQUEST_ID,
   status: "open",
   sportId: "padel",
-  levelId: "beg",
+  // The player's level for the sport: a request has none of its own (decision D7).
+  level: null,
   cityId: "cluj",
   distanceKm: 10,
   // Set by another client: the website never asks for the device's position, but must not lose this.
@@ -398,7 +399,8 @@ test.describe("Find a match", () => {
     const s = sheet(page);
     await expect(s).toHaveAttribute("data-state", "open");
     await expect(s.getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
-    await expect(s.getByRole("radio", { name: "Beginner" })).toHaveAttribute("aria-checked", "true");
+    // The picker shows the player's own level for the sport, or the default: the request carries none.
+    await expect(s.getByRole("radio", { name: "Intermediate" })).toHaveAttribute("aria-checked", "true");
     await expect(s.getByRole("radio", { name: "10 km" })).toHaveAttribute("aria-checked", "true");
     await expect(perDay(page)).toHaveAttribute("aria-checked", "true");
     // Wednesday 9 has passed, so only Friday and Sunday are left.
@@ -410,7 +412,6 @@ test.describe("Find a match", () => {
     const body = await sendAndReadBody(page, "PUT");
     expect(body).toMatchObject({
       sportId: "padel",
-      levelId: "beg",
       distanceKm: 10,
       // Saving replaces the whole request, so the place it had goes back with it.
       near: { lat: 46.7712, lng: 23.6236 },
