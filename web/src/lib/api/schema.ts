@@ -1128,6 +1128,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/map-loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count one map load, before showing the venue map
+         * @description The website calls this right before it loads Google's map in Organise (COURTAL-130, decision D25), and loads
+         *     the map only on 200. Each call counts one load for the signed-in person.
+         *     - Up to `limit` loads per person per day (70 by default); a day is a calendar day in Europe/Bucharest.
+         *     - Over the limit it answers 429 `map-limit-reached`, with `Retry-After` in seconds until the next day starts.
+         *       Show the venue search without the map until then.
+         *
+         *     Only the person, the day and the count are kept: not where they are or which venue they looked at.
+         */
+        post: operations["countMapLoad"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/venues": {
         parameters: {
             query?: never;
@@ -1408,6 +1434,83 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Home feed
+         * @description Achievements (decision D10): mine, and those of the people I played with, that is, people with an account who
+         *     were accepted in the same game as me, a game that has started and was not cancelled. Newest first.
+         *     - An achievement is a badge someone earned. Its sport is the sport of the game that earned it; badges earned
+         *       before the feed existed have none.
+         *     - With `sportId` set, only that sport's items and the items with no sport, as the main sport filters Home.
+         *     - Other players appear by first name only.
+         */
+        get: operations["listFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feed/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open games that match my profile
+         * @description For the feed (decision D10), by the same rules as Find a match (D7):
+         *     - one of my sports, in my city;
+         *     - my level for that sport is inside the game's level range; with no level for it, Beginner games only;
+         *     - open to everyone, scheduled, still ahead, with a free spot open to the public;
+         *     - not a game I organise, asked to join or joined.
+         *
+         *     Sorted by start time, soonest first. "Find one later" games have no start time yet and are left out.
+         */
+        get: operations["listFeedGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feed/{itemId}/cheer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cheer an item
+         * @description Cheering twice counts once. Only items in my feed can be cheered.
+         */
+        put: operations["cheerFeedItem"];
+        post?: never;
+        /**
+         * Take a cheer back
+         * @description Taking back a cheer I never gave changes nothing.
+         */
+        delete: operations["uncheerFeedItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1710,6 +1813,50 @@ export interface components {
         };
         BadgesList: {
             items: components["schemas"]["Badge"][];
+        };
+        FeedPage: {
+            items: components["schemas"]["FeedItem"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description One card of the feed. Only `achievement` for now; events and news come later (decision D10).
+         *     For example "Mara earned Full squad", "Tennis doubles at Clujana", with "Cheer 12".
+         */
+        FeedItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "achievement";
+            /**
+             * Format: date-time
+             * @description When the badge was earned.
+             */
+            at: string;
+            /** @description The sport of the game that earned it; `null` when it is not known. */
+            sportId: string | null;
+            person: components["schemas"]["FeedPerson"];
+            badge: components["schemas"]["FeedBadge"];
+            /** @description In my language, for example "Mara earned Full squad", or "You earned Full squad" for mine. */
+            title: string;
+            /** @description The game that earned it, in my language, for example "Tennis doubles at Clujana". */
+            subtitle: string | null;
+            cheers: number;
+            cheeredByMe: boolean;
+        };
+        /** @description Who earned it. First name only. */
+        FeedPerson: {
+            /** Format: uuid */
+            userId: string;
+            firstName: string;
+            initial: string;
+            isMe: boolean;
+        };
+        FeedBadge: {
+            id: string;
+            /** @description In my language. */
+            title: string;
+            /** @description An SVG path in a 24 x 24 box, from the seed. */
+            iconPath: string;
         };
         /**
          * @description A row of History, for example "4 players, 2 new to you", or for a game I organised "Organised by you, 3 new
@@ -2029,6 +2176,17 @@ export interface components {
             band: components["schemas"]["LevelBand"];
             /** Format: date-time */
             surveyedAt: string;
+        };
+        MapLoadAllowance: {
+            /** @description Map loads allowed per person per day. */
+            limit: number;
+            /** @description Loads left today after this one. */
+            remaining: number;
+            /**
+             * Format: date-time
+             * @description When the count starts again, at the next midnight in Europe/Bucharest.
+             */
+            resetsAt: string;
         };
         /** @enum {string} */
         MemberAction: "accept" | "decline" | "remove";
@@ -2694,6 +2852,23 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No such item in my feed. */
+        FeedItemNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/feed-item-not-found",
+                 *       "title": "Feed item not found",
+                 *       "status": 404,
+                 *       "detail": "This item is not in your feed."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No such game, or the user is not its organiser. */
         GameNotFound: {
             headers: {
@@ -2819,6 +2994,28 @@ export interface components {
                  *       "title": "Invalid or expired token",
                  *       "status": 401,
                  *       "detail": "Sign in again."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `map-limit-reached`: today's map loads are used up. Try again after `Retry-After` seconds. */
+        MapLimitReached: {
+            headers: {
+                /**
+                 * @description Seconds until the next day starts in Europe/Bucharest.
+                 * @example 3600
+                 */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/map-limit-reached",
+                 *       "title": "Map limit reached",
+                 *       "status": 429,
+                 *       "detail": "You have used today's map views. Search for a venue instead; the map is back tomorrow."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -4752,6 +4949,35 @@ export interface operations {
             404: components["responses"]["MatchRequestNotFound"];
         };
     };
+    countMapLoad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Go ahead and load the map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "limit": 70,
+                     *       "remaining": 69,
+                     *       "resetsAt": "2026-12-14T22:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MapLoadAllowance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["MapLimitReached"];
+        };
+    };
     listVenues: {
         parameters: {
             query?: {
@@ -5144,6 +5370,138 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["PaymentNotFound"];
+        };
+    };
+    listFeed: {
+        parameters: {
+            query?: {
+                /** @description A sport id, or `all`. */
+                sportId?: string;
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the feed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "3f1c9a2e-5b7d-4e8f-a1c3-5e7f9b1d3a5c",
+                     *           "kind": "achievement",
+                     *           "at": "2026-12-13T20:40:00Z",
+                     *           "sportId": "tennis",
+                     *           "person": {
+                     *             "userId": "7a9c1e3f-5b7d-4f9a-b1c3-d5e7f9a1b3c5",
+                     *             "firstName": "Mara",
+                     *             "initial": "M",
+                     *             "isMe": false
+                     *           },
+                     *           "badge": {
+                     *             "id": "full_squad",
+                     *             "title": "Full squad",
+                     *             "iconPath": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"
+                     *           },
+                     *           "title": "Mara earned Full squad",
+                     *           "subtitle": "Tennis doubles at Clujana",
+                     *           "cheers": 12,
+                     *           "cheeredByMe": false
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FeedPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listFeedGames: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of matching open games. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenGamesPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    cheerFeedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item, with the new count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["FeedItemNotFound"];
+        };
+    };
+    uncheerFeedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item, with the new count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["FeedItemNotFound"];
         };
     };
 }
