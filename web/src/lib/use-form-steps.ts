@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { firstOf, lockedAfter, type Missing } from "./form-steps";
 
 type Refused<P extends string> = Partial<Record<P, { message: string; value: string }>>;
+/** What the parts show: which are greyed out, and the red lines. */
+type Shown<P extends string> = { locked: readonly P[]; errors: Missing<P> };
 
 export type FormSteps<P extends string> = {
   /** Whether the part is greyed out: a part before it is not complete. */
@@ -55,7 +57,8 @@ const INPUTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
  * - `values`: each part's value as text. A message from the API stays on its part until that value changes.
  * - `active`: whether the form is on screen. The marks are forgotten when it is not.
  *
- * A mark goes when its part is complete, and does not come back until the button is pressed again.
+ * A mark goes when its part is complete, and does not come back until the button is pressed again. Nothing
+ * changes while a finger or the mouse is down, so that nothing moves under it.
  */
 export function useFormSteps<P extends string>({
   order,
@@ -89,6 +92,30 @@ export function useFormSteps<P extends string>({
   const first = firstOf(order, errors);
   const following = useRef<(() => void) | null>(null);
 
+  // While a finger or the mouse is down, the lines stay as they were: a line that came or went would move
+  // what is under the finger, in the middle of a drag across the hours for one.
+  const [held, setHeld] = useState<Shown<P> | null>(null);
+  const latest = useRef<Shown<P>>({ locked, errors });
+  useEffect(() => {
+    latest.current = { locked, errors };
+  });
+  useEffect(() => {
+    if (!active) return;
+    const hold = () => setHeld(latest.current);
+    const release = () => setHeld(null);
+    window.addEventListener("pointerdown", hold, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("pointerdown", hold, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", release);
+    };
+  }, [active]);
+  const shown = (active && held) || { locked, errors };
+
   // After the button was pressed: once the lines are on screen, the first marked part takes the focus.
   useEffect(() => {
     if (!focusFirst.current) return;
@@ -117,8 +144,8 @@ export function useFormSteps<P extends string>({
   );
 
   return {
-    locked: (part) => locked.includes(part),
-    error: (part) => errors[part] ?? null,
+    locked: (part) => shown.locked.includes(part),
+    error: (part) => shown.errors[part] ?? null,
     ref,
     check() {
       const parts = order.filter((part) => missing[part] !== undefined);

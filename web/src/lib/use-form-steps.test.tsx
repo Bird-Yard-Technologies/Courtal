@@ -146,6 +146,23 @@ describe("a form filled in one part at a time", () => {
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the lines as they are while a finger or the mouse is down", () => {
+    render(<Form onSend={() => {}} />);
+    press("Send request");
+    press("Saturday");
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Evening" }));
+    press("Evening");
+    expect(part("Times").getAttribute("aria-invalid")).toBe("true");
+    expect(part("Times").textContent).toContain("Pick at least one time.");
+    expect(locked("Distance")).toBe(true);
+
+    fireEvent.pointerUp(screen.getByRole("button", { name: "Evening" }));
+    expect(part("Times").getAttribute("aria-invalid")).toBeNull();
+    expect(part("Times").textContent).not.toContain("Pick at least one time.");
+    expect(locked("Distance")).toBe(false);
+  });
+
   it("jumps to the first missing part when motion is reduced", () => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: true });
     render(<Form onSend={() => {}} />);
