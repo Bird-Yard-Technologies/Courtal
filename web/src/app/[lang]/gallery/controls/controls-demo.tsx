@@ -49,6 +49,14 @@ const BUG_AREAS = [
   "Something else",
 ];
 
+/** The four levels a game can have (decision D24), in English: the longest names the picker has to fit. */
+const FOUR_LEVELS = [
+  { value: "beg", label: "Beginner" },
+  { value: "int", label: "Intermediate" },
+  { value: "adv", label: "Advanced" },
+  { value: "elite", label: "Elite" },
+];
+
 const noSubscribe = () => () => {};
 const ZONE = "Europe/Bucharest";
 
@@ -156,6 +164,7 @@ export function ControlsDemo({ seed }: { seed: GallerySeed }) {
   const [area, setArea] = useState("Home");
   const [darkPick, setDarkPick] = useState("gk");
   const [level, setLevel] = useState("int");
+  const [fourLevels, setFourLevels] = useState("int");
   const [perDay, setPerDay] = useState(false);
   const [positions, setPositions] = useState(true);
   const [openSpots, setOpenSpots] = useState<string[]>(["gk", "def"]);
@@ -318,6 +327,16 @@ export function ControlsDemo({ seed }: { seed: GallerySeed }) {
           Level
         </p>
         <SegmentedControl labelledBy="level-label" options={seed.levels} value={level} onChange={setLevel} />
+        {/* The four levels of decision D24, whether or not the seed has Elite yet: do they fit on a phone? */}
+        <p id="four-levels-label" className={`text-label ${styles.label}`}>
+          Four levels
+        </p>
+        <SegmentedControl
+          labelledBy="four-levels-label"
+          options={FOUR_LEVELS}
+          value={fourLevels}
+          onChange={setFourLevels}
+        />
       </Section>
 
       <Section

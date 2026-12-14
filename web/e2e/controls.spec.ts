@@ -56,7 +56,7 @@ test.describe("form controls page", () => {
   });
 
   test("the segmented control works with the keyboard", async ({ page }) => {
-    const level = page.getByRole("radiogroup", { name: "Level" });
+    const level = page.getByRole("radiogroup", { name: "Level", exact: true });
     await level.getByRole("radio", { name: "Intermediate" }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(level.getByRole("radio", { name: "Advanced" })).toHaveAttribute("aria-checked", "true");
@@ -67,6 +67,39 @@ test.describe("form controls page", () => {
     // One Tab stop for the whole group: Tab leaves it.
     await page.keyboard.press("Tab");
     expect(await level.evaluate((group) => group.contains(document.activeElement))).toBe(false);
+  });
+
+  test("four levels fit in the segmented control, each name on one line", async ({ page }, testInfo) => {
+    const levels = page.getByRole("radiogroup", { name: "Four levels" });
+    await levels.scrollIntoViewIfNeeded();
+    const names = ["Beginner", "Intermediate", "Advanced", "Elite"];
+    await expect(levels.getByRole("radio")).toHaveText(names);
+
+    const track = (await levels.boundingBox())!;
+    const page_ = page.viewportSize()!;
+    expect(track.x).toBeGreaterThanOrEqual(0);
+    expect(track.x + track.width).toBeLessThanOrEqual(page_.width);
+    for (const name of names) {
+      const radio = levels.getByRole("radio", { name, exact: true });
+      const box = (await radio.boundingBox())!;
+      // Each is big enough to tap and stays inside the track.
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      expect(box.x, name).toBeGreaterThanOrEqual(track.x);
+      expect(box.x + box.width, name).toBeLessThanOrEqual(track.x + track.width + 0.5);
+      // At 200% text zoom a long name may take two lines; otherwise none is broken.
+      if (testInfo.project.name === "text-zoom-200") continue;
+      const lines = await radio.locator("span").evaluate((segment) => {
+        const range = document.createRange();
+        range.selectNodeContents(segment);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines, name).toBe(1);
+    }
+
+    await levels.getByRole("radio", { name: "Elite" }).click();
+    await expect(levels.getByRole("radio", { name: "Elite" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(levels.getByRole("radio", { name: "Beginner" })).toHaveAttribute("aria-checked", "true");
   });
 
   test("switches, chips and tiles toggle with the keyboard and announce their state", async ({ page }) => {
