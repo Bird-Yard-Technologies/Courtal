@@ -48,7 +48,7 @@ The `Server` and `X-Powered-By` headers are removed.
 
 - **None in the repository.** Configuration is environment variables only. `infra/production.env.example` lists them without values, and `.env` is ignored by git.
 - **On the server:** the values live in `/opt/courtal/infra/.env`, owned by the `deploy` user, mode 600. They were made on the server and never sent anywhere.
-- **CI:** the deploy key and host keys are GitHub Actions secrets. The registry token is the workflow's own, short-lived, and never stored.
+- **CI:** the deploy key and host keys are GitHub Actions secrets. No registry token is needed: the images go to the server with the deploy.
 - **Scanning for leaks:** the Security scan workflow checks every pull request for committed secrets.
 
 ## Scanning
@@ -56,7 +56,7 @@ The `Server` and `X-Powered-By` headers are removed.
 - **Dependabot** (`.github/dependabot.yml`) opens update pull requests weekly for Gradle, npm (api, web), the Dockerfiles' base images, and GitHub Actions (monthly).
 - **Trivy** (`.github/workflows/security.yml`):
   - on every pull request: npm dependencies, committed secrets and Dockerfile mistakes;
-  - every Monday: the same, plus the published backend and website images, which include the Java libraries and the operating system packages;
+  - every Monday: the same, plus the backend and website images built from main, which include the Java libraries and the operating system packages;
   - a HIGH or CRITICAL finding with a fix available fails the run.
 - **Repository settings:** these are the owner's to turn on, under Settings, Code security:
   - Dependabot alerts and security updates, for immediate pull requests on a known vulnerability;
