@@ -127,11 +127,11 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Jira:** COURTAL-22
 
 ### D10 · Where the Home feed content comes from
-- **Decision:**
-  - At launch, the feed shows your friends' achievements.
+- **Decision** (settled 2026-12-14):
+  - The feed shows achievements: my own, and those of the people I played with. "People I played with" (the existing played-with list) stands in for friends.
+  - It also shows open games that match my profile, by the same rules as Find a match (D7): my sports, my city, a level difference of less than 1 (any level when I have none), a free spot open to the public, and not my own games.
   - Events and news come later.
-- **Still open:** who counts as a friend. Courtal has no friends list; the closest is "people you played with".
-- **Date:** 2026-12-11
+- **Date:** 2026-12-11, completed 2026-12-14
 - **Jira:** COURTAL-24
 
 ### D24 · How levels are expressed
