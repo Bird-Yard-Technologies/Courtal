@@ -8,3 +8,4 @@ export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } fr
 export { Switch, SwitchRow, type SwitchProps, type SwitchRowProps } from "./Switch";
 export { TextArea, TextInput, type TextAreaProps, type TextInputProps } from "./TextField";
 export { TimeTile, type TimeTileProps } from "./TimeTile";
+export { FormPart, type FormPartProps } from "./FormPart";

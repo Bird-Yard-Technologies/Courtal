@@ -7,6 +7,7 @@ import {
   CheckboxRow,
   Chip,
   DayButton,
+  FormPart,
   RadioGroup,
   RowButton,
   RowGroup,
@@ -171,6 +172,7 @@ export function ControlsDemo({ seed }: { seed: GallerySeed }) {
   const [spot, setSpot] = useState<string | null>("gk");
   const [pickedDays, setPickedDays] = useState<string[] | null>(null);
   const [windows, setWindows] = useState<string[]>([]);
+  const [partLevel, setPartLevel] = useState("int");
   const [paid, setPaid] = useState(false);
   const [name, setName] = useState("");
   const [report, setReport] = useState("");
@@ -468,6 +470,67 @@ export function ControlsDemo({ seed }: { seed: GallerySeed }) {
             />
           ))}
         </div>
+      </Section>
+
+      <Section
+        id="form-parts"
+        title="Form parts"
+        kit={
+          <figure className={styles.kit}>
+            <figcaption>Kit</figcaption>
+            <p className={styles.note}>
+              Not in the kit, which lets every part be filled in any order. A part is greyed out until the
+              part before it is complete, and marked in red when the form&apos;s button is pressed with it
+              missing (COURTAL-130).
+            </p>
+          </figure>
+        }
+      >
+        <FormPart
+          labelledBy="part-open"
+          head={
+            <h3 id="part-open" className={`text-label ${styles.label}`}>
+              An open part
+            </h3>
+          }
+        >
+          <SegmentedControl
+            labelledBy="part-open"
+            options={FOUR_LEVELS}
+            value={partLevel}
+            onChange={setPartLevel}
+          />
+        </FormPart>
+        <FormPart
+          labelledBy="part-locked"
+          locked
+          lockedHint="Pick your days first."
+          head={
+            <h3 id="part-locked" className={`text-label ${styles.label}`}>
+              A part that waits
+            </h3>
+          }
+        >
+          <div className={styles.tiles}>
+            <TimeTile title="First choice" detail="08-12" pressed={false} />
+            <TimeTile title="Second choice" detail="12-16" pressed={false} />
+          </div>
+        </FormPart>
+        <FormPart
+          labelledBy="part-missing"
+          error="Pick at least one day."
+          head={
+            <h3 id="part-missing" className={`text-label ${styles.label}`}>
+              A part that is missing
+            </h3>
+          }
+        >
+          <div className={styles.days}>
+            {week.map((d) => (
+              <DayButton key={d.key} weekday={d.weekday} day={d.day} label={d.label} pressed={false} />
+            ))}
+          </div>
+        </FormPart>
       </Section>
 
       <Section

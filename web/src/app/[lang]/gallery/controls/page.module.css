@@ -195,3 +195,11 @@
   font-size: 0.8125rem;
   color: var(--color-ink-2);
 }
+
+/* In place of a kit image, for a control the kit does not have */
+.note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-ink-2);
+}
