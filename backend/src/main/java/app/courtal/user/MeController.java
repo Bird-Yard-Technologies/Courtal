@@ -7,6 +7,8 @@ import app.courtal.api.model.UpdateMeRequestDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.auth.SessionCookies;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.level.Levels;
+import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,25 +19,30 @@ class MeController implements MeApi {
 
     private final ProfileService profiles;
     private final SessionCookies cookies;
+    private final Levels levels;
 
-    MeController(ProfileService profiles, SessionCookies cookies) {
+    MeController(ProfileService profiles, SessionCookies cookies, Levels levels) {
         this.profiles = profiles;
         this.cookies = cookies;
+        this.levels = levels;
     }
 
     @Override
     public ResponseEntity<MeDto> getMe() {
-        return ResponseEntity.ok(MeMapper.toDto(profiles.get(CurrentUser.id())));
+        UUID me = CurrentUser.id();
+        return ResponseEntity.ok(MeMapper.toDto(profiles.get(me), levels.of(me)));
     }
 
     @Override
     public ResponseEntity<MeDto> updateMe(UpdateMeRequestDto body) {
-        return ResponseEntity.ok(MeMapper.toDto(profiles.update(CurrentUser.id(), body)));
+        UUID me = CurrentUser.id();
+        return ResponseEntity.ok(MeMapper.toDto(profiles.update(me, body), levels.of(me)));
     }
 
     @Override
     public ResponseEntity<MeDto> setMySports(SetMySportsRequestDto body) {
-        return ResponseEntity.ok(MeMapper.toDto(profiles.setSports(CurrentUser.id(), body.getSports())));
+        UUID me = CurrentUser.id();
+        return ResponseEntity.ok(MeMapper.toDto(profiles.setSports(me, body.getSports()), levels.of(me)));
     }
 
     @Override

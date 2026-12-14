@@ -115,6 +115,8 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
 | `series-not-found` | 404 | A series that does not exist or that the user does not organise |
 | `series-ended` | 409 | Changing a series that was ended |
+| `sport-not-found` | 404 | A sport id that is not in the reference data |
+| `survey-not-taken` | 409 | Adjusting a level for a sport whose survey the user has not taken |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
 

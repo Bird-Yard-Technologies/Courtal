@@ -4,6 +4,7 @@ import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.PlayerProfileDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.level.Levels;
 import app.courtal.reference.ReferenceData;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +24,10 @@ public class PlayerProfiles {
     private final NamedParameterJdbcTemplate jdbc;
     private final ReferenceData reference;
     private final PlayerStats stats;
+    private final Levels levels;
 
-    PlayerProfiles(NamedParameterJdbcTemplate jdbc, ReferenceData reference, PlayerStats stats) {
+    PlayerProfiles(NamedParameterJdbcTemplate jdbc, ReferenceData reference, PlayerStats stats, Levels levels) {
+        this.levels = levels;
         this.jdbc = jdbc;
         this.reference = reference;
         this.stats = stats;
@@ -48,12 +51,13 @@ public class PlayerProfiles {
                 String.class);
         String level = stats.levels(List.of(userId), sportId).get(userId);
         return new PlayerProfileDto(
-                userId,
-                firstName,
-                firstName.substring(0, 1).toUpperCase(),
-                sportId,
-                level == null ? null : LevelIdDto.fromValue(level),
-                stats.gamesPlayed(List.of(userId), sportId).getOrDefault(userId, 0),
-                preferred.isEmpty() ? null : preferred.getFirst());
+                        userId,
+                        firstName,
+                        firstName.substring(0, 1).toUpperCase(),
+                        sportId,
+                        level == null ? null : LevelIdDto.fromValue(level),
+                        stats.gamesPlayed(List.of(userId), sportId).getOrDefault(userId, 0),
+                        preferred.isEmpty() ? null : preferred.getFirst())
+                .level(levels.of(userId).get(sportId));
     }
 }

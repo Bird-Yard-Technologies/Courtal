@@ -89,6 +89,10 @@ tasks.named<ProcessResources>("processResources") {
     from(rootProject.file("../kit/data/seed.json")) {
         into("seed")
     }
+    // The level survey per sport (COURTAL-127, D24), written for the team in docs/level-survey.md.
+    from(rootProject.file("../docs/level-survey.json")) {
+        into("survey")
+    }
 }
 
 tasks.named("compileJava") {

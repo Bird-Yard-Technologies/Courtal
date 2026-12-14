@@ -36,6 +36,10 @@ tags:
     description: The invite link's page, its calendar file and joining from it.
   - name: open-games
     description: Open games, the game sheet, join requests, the organiser's actions, my games and player profiles.
+  - name: levels
+    description: |
+      A player's level per sport from 0 to 7 (decision D24), from a short survey per sport (docs/level-survey.md).
+      No trust yet: levels from games come later (COURTAL-126).
   - name: notifications
     description: |
       The in-app list of things that happened to me, and marking them read. Which types also reach me by email and
@@ -436,6 +440,126 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/level-surveys/{sportId}:
+    parameters:
+      - $ref: "#/components/parameters/SportId"
+    get:
+      tags: [levels]
+      operationId: getLevelSurvey
+      summary: A sport's level survey
+      description: |
+        The questions and answers to show, one question per screen, in this order and in the signed-in user's
+        language. How answers are scored is not part of it.
+      responses:
+        "200":
+          description: The survey.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LevelSurvey"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SportNotFound"
+
+  /api/v1/me/levels:
+    get:
+      tags: [levels]
+      operationId: listMyLevels
+      summary: My levels
+      description: One entry per sport whose survey I took, in the order of the reference data's sports.
+      responses:
+        "200":
+          description: My levels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerLevel"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/levels/{sportId}/survey:
+    parameters:
+      - $ref: "#/components/parameters/SportId"
+    post:
+      tags: [levels]
+      operationId: submitLevelSurvey
+      summary: Send my survey answers and get my level
+      description: |
+        Every question answered once. The level is the answers' weighted average with the caps from
+        docs/level-survey.md, rounded to 0.1. It replaces any earlier result for this sport and resets the adjustment
+        to 0. The sport is added to my sports if it was not there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LevelSurveyAnswers"
+            example:
+              answers:
+                - { questionId: placement, answerId: intermediate }
+                - { questionId: volley, answerId: "3" }
+      responses:
+        "200":
+          description: My level for this sport.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerLevel"
+              example:
+                sportId: padel
+                level: 3.4
+                surveyLevel: 3.4
+                adjustment: 0
+                band: { from: 3.0, name: Intermediate, description: You control most situations at a steady pace and start to play with a plan. }
+                surveyedAt: "2026-12-14T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SportNotFound"
+
+  /api/v1/me/levels/{sportId}:
+    parameters:
+      - $ref: "#/components/parameters/SportId"
+    patch:
+      tags: [levels]
+      operationId: adjustMyLevel
+      summary: Move my level by up to 0.5
+      description: |
+        The result screen's slider: `adjustment` from -0.5 to 0.5 in steps of 0.1, added to the survey's level
+        (kept within 0 to 7). Sending 0 goes back to the survey's level.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LevelAdjustment"
+            example:
+              adjustment: 0.3
+      responses:
+        "200":
+          description: My level for this sport.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerLevel"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SportNotFound"
+        "409":
+          description: "`survey-not-taken`: there is no survey result for this sport to adjust."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/v1/games:
     post:
@@ -2089,6 +2213,14 @@ components:
       description: The mobile apps. The same tokens as the cookie, returned in the sign-in response body.
 
   parameters:
+    SportId:
+      name: sportId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 40
+      description: A sport id from the reference data, for example `padel`.
     ChatId:
       name: chatId
       in: path
@@ -3112,6 +3244,107 @@ components:
           type: [string, "null"]
           format: date
 
+    LevelSurvey:
+      type: object
+      required: [sportId, questions]
+      properties:
+        sportId:
+          type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LevelSurveyQuestion"
+
+    LevelSurveyQuestion:
+      type: object
+      required: [id, text, answers]
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/LevelSurveyAnswer"
+
+    LevelSurveyAnswer:
+      type: object
+      required: [id, text]
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+
+    LevelSurveyAnswers:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/LevelSurveyChoice"
+
+    LevelSurveyChoice:
+      type: object
+      required: [questionId, answerId]
+      properties:
+        questionId:
+          type: string
+          maxLength: 40
+        answerId:
+          type: string
+          maxLength: 40
+
+    LevelAdjustment:
+      type: object
+      required: [adjustment]
+      properties:
+        adjustment:
+          type: number
+          minimum: -0.5
+          maximum: 0.5
+          description: Steps of 0.1.
+
+    LevelBand:
+      type: object
+      required: [from, name, description]
+      properties:
+        from:
+          type: number
+          description: Where the band starts on the 0 to 7 scale.
+        name:
+          type: string
+          description: In the signed-in user's language, for example "Intermediate".
+        description:
+          type: string
+
+    PlayerLevel:
+      type: object
+      description: A player's level for one sport (D24).
+      required: [sportId, level, surveyLevel, adjustment, band, surveyedAt]
+      properties:
+        sportId:
+          type: string
+        level:
+          type: number
+          minimum: 0
+          maximum: 7
+          description: The level to use, 0 to 7 in steps of 0.1. The survey's level plus the adjustment.
+        surveyLevel:
+          type: number
+          description: What the survey gave.
+        adjustment:
+          type: number
+          description: What the player moved it by, -0.5 to 0.5.
+        band:
+          $ref: "#/components/schemas/LevelBand"
+        surveyedAt:
+          type: string
+          format: date-time
+
     MemberAction:
       type: string
       enum: [accept, decline, remove]
@@ -3361,6 +3594,9 @@ components:
           type: string
         sportId:
           type: string
+        level:
+          type: [number, "null"]
+          description: The player's level for this sport from the survey (D24), 0 to 7, or `null`.
         levelId:
           oneOf:
             - $ref: "#/components/schemas/LevelId"
@@ -3819,6 +4055,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LevelId"
             - type: "null"
+        level:
+          type: [number, "null"]
+          description: My level from the survey (D24), 0 to 7. `null` until I take this sport's survey.
         preferredPositionId:
           type: [string, "null"]
           description: A position id from the reference data that the sport uses, or `null`.
@@ -4097,6 +4336,18 @@ components:
             title: Series not found
             status: 404
             detail: This series does not exist or is not yours.
+
+    SportNotFound:
+      description: No such sport in the reference data.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/sport-not-found
+            title: Sport not found
+            status: 404
+            detail: There is no such sport.
 
     GameNotFound:
       description: No such game, or the user is not its organiser.

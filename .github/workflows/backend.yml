@@ -8,6 +8,7 @@ on:
       - "backend/**"
       - "api/openapi.yaml"
       - "kit/data/seed.json"
+      - "docs/level-survey.json"
       - ".github/workflows/backend.yml"
   push:
     branches: [main]
@@ -15,6 +16,7 @@ on:
       - "backend/**"
       - "api/openapi.yaml"
       - "kit/data/seed.json"
+      - "docs/level-survey.json"
       - ".github/workflows/backend.yml"
 
 concurrency:
