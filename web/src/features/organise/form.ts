@@ -176,6 +176,8 @@ export type Action =
   | { type: "repeat"; repeat: Repeat }
   | { type: "toggleDay"; date: string }
   | { type: "toggleWindow"; windowId: TimeWindowId }
+  /** "Find one later" with these days and time windows, in place of the ones picked (see preset.ts). */
+  | { type: "later"; days: string[]; windows: TimeWindowId[] }
   | { type: "openToEveryone"; on: boolean }
   | { type: "toggleOpenRow"; row: number }
   | { type: "linkJoin"; linkJoin: LinkJoin }
@@ -298,6 +300,13 @@ export function makeReducer(reference: OrganiseReference) {
           ),
         };
       }
+      case "later":
+        return {
+          ...state,
+          days: [...new Set(action.days)].sort(),
+          // Anytime stands alone, as when it is picked by hand.
+          windows: action.windows.includes("anytime") ? ["anytime"] : [...new Set(action.windows)],
+        };
       case "openToEveryone":
         return { ...state, openToEveryone: action.on };
       case "toggleOpenRow":

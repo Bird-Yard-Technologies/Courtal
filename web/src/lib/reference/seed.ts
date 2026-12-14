@@ -33,7 +33,16 @@ export type Seed = {
   LEVELS: Array<{ id: LevelId; en: string; rl: string; ro: string; from: number; to: number }>;
   CITIES: Array<{ id: string; en: string; ro: string }>;
   VENUES: Array<{ id: string; name: string; short: string; sports: string[] }>;
-  TIME_WINDOWS: Array<{ id: TimeWindowId; en: string; rl: string; ro: string; h: string; h_ro: string }>;
+  /** `ph` is the window inside an English sentence, "in the evening"; `ro` does the same in Romanian. */
+  TIME_WINDOWS: Array<{
+    id: TimeWindowId;
+    en: string;
+    rl: string;
+    ro: string;
+    h: string;
+    h_ro: string;
+    ph: string;
+  }>;
   WEEKDAYS: Array<{ id: string; en: string; short: string; short_ro: string; ro: string }>;
   /** The rows of the Find a match hour grid: each is that hour to the next. */
   HOURS: number[];
