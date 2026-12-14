@@ -39,7 +39,10 @@
 
 	@backend path /api/* /ws /ws/*
 	handle @backend {
-		reverse_proxy backend:8080
+		# One id per call, in the backend's logs and sent back as X-Request-Id (COURTAL-102).
+		reverse_proxy backend:8080 {
+			header_up X-Request-Id {http.request.uuid}
+		}
 	}
 
 	handle {

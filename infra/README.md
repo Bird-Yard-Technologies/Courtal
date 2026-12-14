@@ -76,3 +76,9 @@ https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in He
 4. Write `/opt/courtal/infra/.env` (owned by `deploy`, mode 600) from [`production.env.example`](production.env.example), with new random secrets.
 5. In the repository's Actions settings, set the variable `DEPLOY_HOST` and the secrets `DEPLOY_SSH_KEY` (the private half of the deploy key) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan SERVER`). Then delete the local copy of the key.
 6. Run the Deploy workflow ("Run workflow").
+
+## Monitoring (COURTAL-102)
+
+- **Logs:** in production the backend writes one JSON object per line (Elastic Common Schema). Every line of a call carries its `requestId`, which Caddy sets and the backend sends back as `X-Request-Id`. After each call, one line gives the method, route, status and `durationMs`. Routes are patterns such as `/api/v1/games/{gameId}`, so ids and invite codes stay out; query strings, headers and bodies are never logged. Read them on the server with `docker compose -p courtal-prod logs backend`.
+- **Errors:** set `SENTRY_DSN` in `infra/.env` to send unexpected errors (500) to Sentry, with response times from 20% of calls. Without it, nothing is sent. No request bodies, cookies, IP addresses or user details leave the server.
+- **Uptime:** checked from outside by UptimeRobot (set up in its dashboard): the website, `/actuator/health` and an invite page, with email alerts to the team.
