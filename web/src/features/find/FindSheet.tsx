@@ -4,13 +4,15 @@ import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 
 import { showToast } from "@/components/chrome";
 import { Button, Chip, DayButton, SegmentedControl, Switch, TimeTile } from "@/components/controls";
-import { closeSheet, parseEntry, Sheet, useSheetStack } from "@/components/sheet";
+import { closeSheet, openSheet, parseEntry, Sheet, useSheetStack } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { daysFrom, weekdayIndex } from "@/lib/dates";
 import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
+import { sportInText } from "@/features/level/level";
+import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { CityPicker } from "@/features/organise/OrganiseSheet";
 import organise from "@/features/organise/organise.module.css";
 
@@ -20,8 +22,8 @@ import {
   daysIn,
   DISTANCES,
   fromRequest,
-  ownLevelId,
   initialState,
+  isUnleveled,
   makeReducer,
   startFrom,
   toInput,
@@ -30,13 +32,18 @@ import {
 } from "./form";
 import styles from "./find.module.css";
 import { HourGrid, type GridDay } from "./HourGrid";
+import { askLocation } from "./location";
 
 /** The sheet's name in the URL: `?sheet=find`, or `?sheet=find:<requestId>` to edit an open request. */
 export const FIND_SHEET = "find";
 
 /**
- * The Find a match sheet (screenshots 05-find and 06-findperday): sport, where, level, the days and times
- * someone can play, and how far they will go. Send request sends it to the API.
+ * The Find a match sheet (screenshots 05-find and 06-findperday): sport, where, the days and times someone
+ * can play, and how far they will go. Send request asks for the device's location and sends it to the API.
+ *
+ * There is no level to pick: a game matches when the player's own level for the sport is inside the game's
+ * range (decisions D7 and D24). A player with no level for the sport is offered its survey first, and told
+ * that only Beginner games match them until they take it; they can skip it and still search.
  *
  * Opened with a request's id, it shows that request to edit, and Send request saves it. What happens after
  * sending (searching, results and Your requests on Home) comes with E6-S4; for now the sheet closes with a
@@ -60,6 +67,8 @@ export function FindSheet({ reference }: { reference: FindReference }) {
   const [editing, setEditing] = useState<string | null>(null);
   /** Whether the form holds a request loaded to edit, so a new request starts afresh instead. */
   const holdsRequest = useRef(false);
+  /** The sport whose survey offer was skipped, while the sheet is open: it is offered again next time. */
+  const [skippedSurvey, setSkippedSurvey] = useState<string | null>(null);
 
   const today = useToday();
   const week = useMemo(() => (today ? daysFrom(today, 7, language) : []), [today, language]);
@@ -79,27 +88,20 @@ export function FindSheet({ reference }: { reference: FindReference }) {
   /** A request to edit is on its way: until it arrives the form shows something else, so it is not used. */
   const loading = !!requestId && !editingNow;
 
-  // A new request starts from the main sport, the level they play it at and their city, as long as the
-  // form is untouched. After editing a request, saved or not, it starts afresh.
+  // A new request starts from the main sport and their city, as long as the form is untouched. After editing a request, saved or not, it starts afresh.
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
   const start = startFrom(reference, me);
-  const { sportId: startSport, levelId: startLevel, cityId: startCity } = start;
-  // For loading a request: the level its picker shows is the player's own for the request's sport,
-  // read when the answer arrives.
-  const pickerLevel = useRef((sportId: string) => ownLevelId(reference, me, sportId));
-  useEffect(() => {
-    pickerLevel.current = (sportId: string) => ownLevelId(reference, me, sportId);
-  });
+  const { sportId: startSport, cityId: startCity } = start;
   useEffect(() => {
     if (!open || requestId || (touched.current && !holdsRequest.current)) return;
     holdsRequest.current = false;
     touched.current = false;
     dispatch({
       type: "reset",
-      state: initialState(reference, { sportId: startSport, levelId: startLevel, cityId: startCity }),
+      state: initialState(reference, { sportId: startSport, cityId: startCity }),
     });
-  }, [open, requestId, startSport, startLevel, startCity, reference]);
+  }, [open, requestId, startSport, startCity, reference]);
 
   // An open request to edit: load it and fill the form with it, each time the sheet opens on it.
   useEffect(() => {
@@ -112,10 +114,7 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         if (data && data.status === "open") {
           touched.current = false;
           holdsRequest.current = true;
-          dispatch({
-            type: "reset",
-            state: fromRequest(data, latestWeek.current, pickerLevel.current(data.sportId)),
-          });
+          dispatch({ type: "reset", state: fromRequest(data, latestWeek.current) });
           setEditing(data.id);
         } else {
           showToast(data ? t.cancelled : t.loadFailed);
@@ -141,12 +140,20 @@ export function FindSheet({ reference }: { reference: FindReference }) {
     .filter((d) => days.includes(d.date))
     .map((d) => ({ ...d, weekday: reference.weekdays[weekdayIndex(d.date)] ?? d.initial }));
 
+  // No level for the sport being searched (D7): the survey is offered, and can be skipped.
+  const sport = reference.sports.find((s) => s.id === state.sportId);
+  const sportName = sportInText(sport?.label ?? "", language);
+  const unleveled = isUnleveled(me, state.sportId);
+  const skipped = skippedSurvey === state.sportId;
+
   async function send() {
     if (!ready || busy) return;
     setBusy(true);
     try {
+      // Asked every time (D7). A refusal sends the request without a place, and games match on the city.
+      const near = await askLocation();
       const api = browserApi();
-      const body = toInput(reference, state, weekDates);
+      const body = toInput(reference, state, weekDates, near);
       const headers = await csrfHeaders(api);
       const { data, response } = editingNow
         ? await api.PUT("/api/v1/me/match-requests/{requestId}", {
@@ -157,7 +164,9 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         : await api.POST("/api/v1/me/match-requests", { body, headers });
       if (data) {
         // The next new request starts afresh when the sheet opens again.
-        showToast(editingNow ? t.saved : t.sent);
+        showToast(
+          editingNow ? t.saved : unleveled ? format(t.sentUnleveled, { level: reference.beginner }) : t.sent,
+        );
         touched.current = false;
         closeSheet();
       } else if (response.status === 401) {
@@ -188,7 +197,8 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         </Button>
       }
     >
-      <div className={styles.form} inert={loading}>
+      {/* Busy until the player is known: the sport, the city and whether they have a level come from them. */}
+      <div className={styles.form} inert={loading} aria-busy={meState.status === "loading" || undefined}>
         <h3 id={`${id}-sport`} className={organise.label}>
           {t.sport}
         </h3>
@@ -204,6 +214,36 @@ export function FindSheet({ reference }: { reference: FindReference }) {
           ))}
         </div>
 
+        {unleveled && sport ? (
+          skipped ? (
+            <p className={styles.beginnerNote}>
+              {format(t.beginnerOnly, { level: reference.beginner, sport: sportName })}{" "}
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => openSheet(`${LEVEL_SHEET}:${sport.id}`)}
+              >
+                {t.takeSurvey}
+              </button>
+            </p>
+          ) : (
+            <div className={styles.offer} role="group" aria-labelledby={`${id}-survey`}>
+              <p id={`${id}-survey`} className={styles.offerTitle}>
+                {format(t.surveyTitle, { sport: sportName })}
+              </p>
+              <p className={styles.offerText}>{format(t.surveyBody, { level: reference.beginner })}</p>
+              <div className={styles.offerButtons}>
+                <Button size="medium" onClick={() => openSheet(`${LEVEL_SHEET}:${sport.id}`)}>
+                  {t.takeSurvey}
+                </Button>
+                <button type="button" className={styles.skip} onClick={() => setSkippedSurvey(sport.id)}>
+                  {t.skipSurvey}
+                </button>
+              </div>
+            </div>
+          )
+        ) : null}
+
         <h3 id={`${id}-where`} className={`${organise.label} ${organise.afterChips}`}>
           {t.where}
         </h3>
@@ -213,16 +253,6 @@ export function FindSheet({ reference }: { reference: FindReference }) {
           cityId={city.id}
           sub={city.id === "cluj" ? t.nearYou : t.otherCity}
           onPick={(cityId) => act({ type: "city", cityId })}
-        />
-
-        <h3 id={`${id}-level`} className={organise.label}>
-          {t.level}
-        </h3>
-        <SegmentedControl
-          labelledBy={`${id}-level`}
-          options={reference.levels.map((l) => ({ value: l.id, label: l.label }))}
-          value={state.levelId}
-          onChange={(levelId) => act({ type: "level", levelId })}
         />
 
         <div className={organise.labelRow}>

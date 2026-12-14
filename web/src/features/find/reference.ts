@@ -7,10 +7,12 @@ import type { FindReference } from "./form";
 /** The Find a match sheet's reference data, with labels in the page's language. */
 export function findReference(language: Language, seed: Seed = readSeed()): FindReference {
   const { HOURS, WINDOW_HOURS } = seed;
-  const { sports, levels, cities, timeWindows } = organiseReference(language, seed);
+  const { sports, cities, timeWindows } = organiseReference(language, seed);
+  // Inside a sentence: "Beginner games", "meciuri de nivel începător".
+  const beginner = seed.LEVELS.find((level) => level.id === "beg");
   return {
     sports: sports.map(({ id, label }) => ({ id, label })),
-    levels,
+    beginner: beginner ? (language === "ro" ? beginner.ro : beginner.en) : "",
     cities,
     timeWindows,
     hours: HOURS,

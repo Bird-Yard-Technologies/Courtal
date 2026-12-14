@@ -5,8 +5,8 @@ import {
   allDays,
   canSend,
   fromRequest,
-  ownLevelId,
   initialState,
+  isUnleveled,
   makeReducer,
   startFrom,
   toInput,
@@ -46,18 +46,18 @@ describe("the reference data", () => {
     ]);
     expect(reference.windowHours.evening).toEqual([19, 20, 21, 22]);
     expect(reference.weekdays[0]).toBe("Mon");
-    expect(findReference("ro").levels.map((l) => l.label)).toEqual(["Începător", "Mediu", "Avansat"]);
+    // The Beginner level's name inside a sentence, for telling an unleveled player what matches them.
+    expect(reference.beginner).toBe("Beginner");
+    expect(findReference("ro").beginner).toBe("începător");
   });
 });
 
 describe("a new request", () => {
-  it("starts from the main sport and its level, Cluj-Napoca and 5 km, with no days or times", () => {
-    expect(initialState(reference, { sportId: "padel", levelId: "adv" })).toEqual({
+  it("starts from the main sport, Cluj-Napoca and 5 km, with no days or times and no level to pick", () => {
+    expect(initialState(reference, { sportId: "padel" })).toEqual({
       sportId: "padel",
-      levelId: "adv",
       cityId: "cluj",
       distanceKm: 5,
-      near: null,
       days: [],
       windows: [],
       perDay: false,
@@ -65,46 +65,27 @@ describe("a new request", () => {
     });
   });
 
-  it("takes the sport, the level they play it at and the city from the user", () => {
-    const me = {
-      mainSport: "football",
+  it("takes the sport and the city from the user", () => {
+    const me = { mainSport: "football", cityId: "bv" };
+    expect(startFrom(reference, me)).toEqual({ sportId: "football", cityId: "bv" });
+    expect(initialState(reference, startFrom(reference, me))).toMatchObject({
+      sportId: "football",
       cityId: "bv",
-      sports: [
-        { sportId: "tennis", levelId: "adv" as const, preferredPositionId: null },
-        { sportId: "football", levelId: "beg" as const, preferredPositionId: null },
-      ],
-    };
-    expect(startFrom(reference, me)).toEqual({ sportId: "football", levelId: "beg", cityId: "bv" });
-    // No level set for the main sport (decision D3): the default level is used.
-    expect(startFrom(reference, { ...me, mainSport: "padel" })).toMatchObject({
-      sportId: "padel",
-      levelId: undefined,
     });
   });
 
-  it('starts on the first sport, at the level they play it at, when the main sport is "All"', () => {
-    const me = {
-      mainSport: "all",
-      cityId: "cluj",
-      sports: [{ sportId: "tennis", levelId: "adv" as const, preferredPositionId: null }],
-    };
-    expect(startFrom(reference, me)).toEqual({ sportId: "tennis", levelId: "adv", cityId: "cluj" });
-    expect(initialState(reference, startFrom(reference, me))).toMatchObject({
+  it('starts on the first sport when the main sport is "All"', () => {
+    expect(startFrom(reference, { mainSport: "all", cityId: "cluj" })).toEqual({
       sportId: "tennis",
-      levelId: "adv",
+      cityId: "cluj",
     });
     // Before the user has loaded.
-    expect(startFrom(reference, undefined)).toEqual({
-      sportId: "tennis",
-      levelId: undefined,
-      cityId: undefined,
-    });
+    expect(startFrom(reference, undefined)).toEqual({ sportId: "tennis", cityId: undefined });
   });
 
-  it("falls back to the first sport, Intermediate and Cluj-Napoca for unknown values", () => {
+  it("falls back to the first sport and Cluj-Napoca for unknown values", () => {
     expect(initialState(reference, { sportId: "chess", cityId: "paris" })).toMatchObject({
       sportId: "tennis",
-      levelId: "int",
       cityId: "cluj",
     });
   });
@@ -266,9 +247,8 @@ describe("the request body", () => {
       { type: "toggleWindow", windowId: "morning" },
       { type: "distance", distanceKm: 10 },
     );
-    expect(toInput(reference, state, WEEK)).toEqual({
+    expect(toInput(reference, state, WEEK, null)).toEqual({
       sportId: "tennis",
-      levelId: "int",
       cityId: "cluj",
       distanceKm: 10,
       near: null,
@@ -289,7 +269,7 @@ describe("the request body", () => {
       { type: "cells", cells: [{ day: SAT, hour: 19 }], on: false },
       { type: "cells", cells: [{ day: SAT, hour: 9 }], on: true },
     );
-    expect(toInput(reference, state, WEEK)).toMatchObject({
+    expect(toInput(reference, state, WEEK, null)).toMatchObject({
       days: [THU, SAT],
       perDay: true,
       timeWindowIds: [],
@@ -324,12 +304,10 @@ describe("editing a request", () => {
   };
 
   it("fills the form, leaving out days that have passed", () => {
-    expect(fromRequest(request, WEEK, "beg")).toEqual({
+    expect(fromRequest(request, WEEK)).toEqual({
       sportId: "padel",
-      levelId: "beg",
       cityId: "cluj",
       distanceKm: 3,
-      near: null,
       days: [THU, SAT],
       windows: [],
       perDay: true,
@@ -337,34 +315,60 @@ describe("editing a request", () => {
     });
   });
 
-  it("shows the default level when none is given: a request has no level of its own (decision D7)", () => {
-    expect(fromRequest(request, WEEK).levelId).toBe("int");
-    expect(fromRequest({ ...request, level: 3.4 }, WEEK).levelId).toBe("int");
+  it("keeps no level and no place from the request: the level is the player's, the place is asked again", () => {
+    const saved = { ...request, level: 3.4, near: { lat: 46.7712, lng: 23.6236 } };
+    const state = fromRequest(saved, WEEK);
+    expect(state).toEqual(fromRequest(request, WEEK));
+    expect(state).not.toHaveProperty("levelId");
+    expect(state).not.toHaveProperty("near");
   });
+});
 
-  it("takes the picker's level from what the player set for the sport, when the picker has it", () => {
-    const sport = (sportId: string, levelId: "beg" | "int" | "adv" | "elite" | null) => ({
-      sportId,
-      levelId,
-      preferredPositionId: null,
-    });
-    const me = { sports: [sport("padel", "adv"), sport("tennis", null), sport("football", "elite")] };
-    expect(ownLevelId(reference, me, "padel")).toBe("adv");
-    expect(ownLevelId(reference, me, "tennis")).toBe("int");
-    expect(ownLevelId(reference, me, "volleyball")).toBe("int");
-    expect(ownLevelId(reference, undefined, "padel")).toBe("int");
-    // Elite is in the contract but not yet in the reference data the picker shows.
-    expect(ownLevelId(reference, me, "football")).toBe("int");
-  });
+describe("the place the distance is measured from", () => {
+  const state = apply(
+    initialState(reference),
+    { type: "toggleDay", day: THU },
+    { type: "toggleWindow", windowId: "evening" },
+  );
 
-  it("keeps the place the distance is measured from, because saving replaces the whole request", () => {
+  it("is the device's location, as given when the request is sent", () => {
     const near = { lat: 46.7712, lng: 23.6236 };
-    const state = fromRequest({ ...request, near }, WEEK);
-    expect(state.near).toEqual(near);
-    expect(toInput(reference, apply(state, { type: "distance", distanceKm: 10 }), WEEK).near).toEqual(near);
-    // The same city picked again changes nothing; another city has no "near you" yet.
-    expect(apply(state, { type: "city", cityId: "cluj" }).near).toEqual(near);
-    expect(toInput(reference, apply(state, { type: "city", cityId: "bv" }), WEEK).near).toBeNull();
+    expect(toInput(reference, state, WEEK, near).near).toEqual(near);
+  });
+
+  it("is null when the player did not share it, so games match on the city (decision D7)", () => {
+    expect(toInput(reference, state, WEEK, null).near).toBeNull();
+  });
+
+  it("never sends a level: matching uses the player's own", () => {
+    expect(toInput(reference, state, WEEK, null)).not.toHaveProperty("levelId");
+  });
+});
+
+describe("a player with no level for a sport", () => {
+  const sport = (sportId: string, level: number | null) => ({
+    sportId,
+    levelId: "adv" as const,
+    level,
+    preferredPositionId: null,
+  });
+  const me = { sports: [sport("tennis", 3.9), sport("padel", null), sport("football", 0)] };
+
+  it("is unleveled without a level from the survey, whatever they set before it (decision D24)", () => {
+    expect(isUnleveled(me, "padel")).toBe(true);
+    expect(isUnleveled(me, "tennis")).toBe(false);
+  });
+
+  it("is unleveled in a sport that is not on their profile", () => {
+    expect(isUnleveled(me, "volleyball")).toBe(true);
+  });
+
+  it("has a level at 0, the bottom of the scale", () => {
+    expect(isUnleveled(me, "football")).toBe(false);
+  });
+
+  it("is not known until the player has loaded, so nothing is offered yet", () => {
+    expect(isUnleveled(undefined, "padel")).toBe(false);
   });
 });
 

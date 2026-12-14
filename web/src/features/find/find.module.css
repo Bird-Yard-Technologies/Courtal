@@ -210,3 +210,70 @@
     transition: none;
   }
 }
+
+/*
+ * For a player with no level in the sport (decision D7): the offer to take its survey, in the same card as
+ * the question about notifications, and after "Skip for now" one line saying which games match them.
+ */
+.offer {
+  margin-top: 0.875rem;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--color-fresh);
+}
+
+.offerTitle {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--color-abyss);
+}
+
+.offerText {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-abyss);
+}
+
+.offerButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 12px;
+}
+
+.skip {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.skip:focus-visible {
+  outline: 2px solid var(--color-abyss);
+  outline-offset: 2px;
+}
+
+.beginnerNote {
+  margin: 0.875rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-ink-2);
+}
+
+/* Inside the sentence: the line's own size, and no negative margin pulling the lines together. */
+.beginnerNote .textButton {
+  margin: 0;
+  font-size: inherit;
+}
