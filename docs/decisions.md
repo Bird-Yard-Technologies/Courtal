@@ -136,20 +136,28 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 
 ### D24 · How levels are expressed
 - **Decision:**
-  - Player and game levels are numbers from 1 to 4 (with decimals) instead of Beginner, Intermediate and Advanced.
+  - Each player has a level per sport from 0 to 7, in steps of 0.1 (for example 3.9), instead of Beginner, Intermediate and Advanced. Each band of the scale has a name (for example "Intermediate-advanced"). Changed on 2026-12-14 from "1 to 4".
+  - The starting level comes from a short survey per sport, with its own questions for each sport, like Playtomic's onboarding. On the result screen the player can move it by up to 0.5.
+  - Every level carries a trust. A level from the survey has low trust; after games, the other players are asked whether it looked accurate, and the level adjusts towards the player's real level while its trust grows (this answers D11).
+  - Building it is COURTAL-125.
 - **Still open:**
-  - the step (for example 0.1 or 0.5);
-  - whether a game has one level or a range;
-  - how a player sets their level;
-  - what the screens show instead of the three names;
+  - the survey questions and the scoring for each sport, and the band names (written by us, not copied from Playtomic);
+  - what trust is (levels or a number), and how answers after games move the level and the trust;
+  - whether a game has one level or a range, and how matching treats low trust;
+  - what other players see;
   - how existing games and profiles with `beg`, `int` or `adv` are converted.
-- **Date:** 2026-12-11
+- **Date:** 2026-12-11, changed 2026-12-14
 - **Jira:** COURTAL-123
+
+### D11 · How player levels are trusted
+- **Decision:** a level starts from a survey with low trust and becomes more trusted, and closer to the player's real level, as other players confirm or correct it after games (see D24, built in COURTAL-125).
+- **Date:** 2026-12-14
+- **Jira:** COURTAL-25
 
 ### D7 · When an open game matches someone's request
 - **Decision:** an open game is a match when all of these hold:
   - same sport and same city;
-  - the level difference is less than 1 (levels from D24);
+  - the level difference is less than 1 (levels from 0 to 7, D24);
   - the game's time falls inside the days and hours the player picked;
   - the venue is within the chosen distance (3, 5 or 10 km);
   - the game has a free spot open to the public.
