@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import { fieldRoot, type Missing } from "@/lib/form-steps";
 import type { TimeWindowId } from "@/lib/reference";
 
 export type MatchRequest = components["schemas"]["MatchRequest"];
@@ -220,13 +221,60 @@ export function daysIn(state: FindState, week: readonly string[]): string[] {
 }
 
 /**
- * Whether Send request can be used: at least one day, and either a time tile, or with "Per day" on, at
- * least one hour on every picked day (the prototype's canSend).
+ * The parts of the form that can be incomplete or greyed out, in the sheet's order (COURTAL-130). Sport
+ * and Where always have a value, so they are not among them.
  */
-export function canSend(state: FindState, week: readonly string[]): boolean {
+export const FIND_PARTS = ["days", "times", "distance"] as const;
+export type FindPart = (typeof FIND_PARTS)[number];
+
+/** What a part still needs: a day, a time tile, or with "Per day" on, an hour on every picked day. */
+export type FindNeed = "days" | "times" | "hours";
+
+/**
+ * What is missing before the request can be sent: at least one day, and either a time tile, or with "Per
+ * day" on, at least one hour on every picked day (the prototype's canSend). Distance always has a value.
+ */
+export function missingIn(state: FindState, week: readonly string[]): Missing<FindPart, FindNeed> {
   const days = daysIn(state, week);
-  if (!days.length) return false;
-  return state.perDay ? days.every((day) => (state.hours[day] ?? []).length > 0) : state.windows.length > 0;
+  const missing: Missing<FindPart, FindNeed> = {};
+  if (!days.length) missing.days = "days";
+  if (state.perDay) {
+    if (!days.length || !days.every((day) => (state.hours[day] ?? []).length > 0)) missing.times = "hours";
+  } else if (!state.windows.length) {
+    missing.times = "times";
+  }
+  return missing;
+}
+
+/** Whether the request is complete and can be sent. */
+export function canSend(state: FindState, week: readonly string[]): boolean {
+  return Object.keys(missingIn(state, week)).length === 0;
+}
+
+/** Each part's value as text, to tell when a part the API refused has been changed. */
+export function partValues(state: FindState, week: readonly string[]): Record<FindPart, string> {
+  const days = daysIn(state, week);
+  return {
+    days: days.join(),
+    times: JSON.stringify(state.perDay ? days.map((day) => state.hours[day] ?? []) : state.windows),
+    distance: String(state.distanceKm),
+  };
+}
+
+/** The part a field of the request belongs to, for a 400 from the API that names it. */
+export function partOfField(field: string): FindPart | null {
+  switch (fieldRoot(field)) {
+    case "days":
+      return "days";
+    case "timeWindowIds":
+    case "hoursByDay":
+    case "perDay":
+      return "times";
+    case "distanceKm":
+      return "distance";
+    default:
+      return null;
+  }
 }
 
 /**

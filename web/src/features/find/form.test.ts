@@ -4,10 +4,14 @@ import { cellsBetween, decide, distanceTo, edgeScroll, GAP_REACH } from "./drag"
 import {
   allDays,
   canSend,
+  FIND_PARTS,
   fromRequest,
   initialState,
   isUnleveled,
   makeReducer,
+  missingIn,
+  partOfField,
+  partValues,
   startFrom,
   toInput,
   wholeDay,
@@ -99,6 +103,41 @@ describe("a new request", () => {
     expect(canSend(state, WEEK)).toBe(true);
     state = apply(state, { type: "toggleDay", day: SAT });
     expect(canSend(state, WEEK)).toBe(false);
+  });
+
+  it("says what is missing: days, then a time, or an hour on every day with Per day on", () => {
+    let state = initialState(reference);
+    expect(missingIn(state, WEEK)).toEqual({ days: "days", times: "times" });
+    state = apply(state, { type: "toggleDay", day: SAT });
+    expect(missingIn(state, WEEK)).toEqual({ times: "times" });
+    state = apply(state, { type: "perDay", on: true });
+    expect(missingIn(state, WEEK)).toEqual({ times: "hours" });
+    state = apply(state, { type: "cells", cells: [{ day: SAT, hour: 9 }], on: true });
+    expect(missingIn(state, WEEK)).toEqual({});
+    // A time picked before the days does not make up for the days.
+    const timeFirst = apply(initialState(reference), { type: "toggleWindow", windowId: "evening" });
+    expect(missingIn(timeFirst, WEEK)).toEqual({ days: "days" });
+  });
+
+  it("gives each part a value that changes when the part does", () => {
+    const state = apply(
+      initialState(reference),
+      { type: "toggleDay", day: SAT },
+      { type: "toggleWindow", windowId: "evening" },
+    );
+    const before = partValues(state, WEEK);
+    const after = partValues(apply(state, { type: "toggleWindow", windowId: "morning" }), WEEK);
+    expect(after.times).not.toBe(before.times);
+    expect({ ...after, times: before.times }).toEqual(before);
+  });
+
+  it("finds the part of a field the API refused", () => {
+    expect(FIND_PARTS).toEqual(["days", "times", "distance"]);
+    expect(partOfField("days[0]")).toBe("days");
+    expect(partOfField("timeWindowIds")).toBe("times");
+    expect(partOfField("hoursByDay[1].hours")).toBe("times");
+    expect(partOfField("distanceKm")).toBe("distance");
+    expect(partOfField("sportId")).toBeNull();
   });
 
   it("leaves out days that are no longer in the coming week", () => {
