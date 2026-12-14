@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
-import { ACCEPTED_ID, ME, REQUESTED_ID, setUpProfile } from "./profile-fixtures";
+import { ACCEPTED_ID, ME, profileLoaded, REQUESTED_ID, setUpProfile } from "./profile-fixtures";
 
 /*
  * The Profile tab (COURTAL-90), with the kit's sample profile from profile-fixtures.ts. Until sign-in exists on
@@ -32,13 +32,8 @@ async function settled(page: Page, name: string) {
 
 async function openProfile(page: Page) {
   await page.goto("/profile");
-  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeAttached();
   // Everything has arrived once the games and the history show.
-  await expect(gamesSection(page).getByRole("listitem").first()).toBeVisible();
-  await expect(historySection(page).getByRole("listitem").first()).toBeVisible();
-  await expect(page.getByRole("region", { name: "Badges" }).getByRole("listitem")).toHaveCount(6);
-  await expect(levelCard(page).getByRole("button", { name: /^Tennis/ })).toBeVisible();
-  await expect(page.locator("main ul").first()).not.toHaveAttribute("aria-busy");
+  await profileLoaded(page);
 }
 
 test.describe("Profile tab", () => {
@@ -394,10 +389,7 @@ test.describe("Profile tab", () => {
     await expect(sheet).toHaveAttribute("data-state", "open");
   });
 
-  test("opens notification settings later, and asks before deleting your account", async ({
-    page,
-    baseURL,
-  }) => {
+  test("lists the settings, and asks before deleting your account", async ({ page, baseURL }) => {
     const server = await setUpProfile(page, baseURL);
     await openProfile(page);
 
@@ -406,9 +398,7 @@ test.describe("Profile tab", () => {
       "Delete account",
       "Sign out",
     ]);
-    await settings(page).getByRole("button", { name: "Notifications" }).click();
-    await expect(toast(page)).toHaveText("This screen is being built.");
-
+    // Notifications opens its settings (notifications.spec.ts).
     await settings(page).getByRole("button", { name: "Delete account" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Delete your account?" });
     await expect(dialog).toContainText(

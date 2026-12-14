@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 import { setUpLevels, type Level } from "./level-fixtures";
 
@@ -198,6 +198,21 @@ export const ORGANISED = [
     waitingRequests: 0,
   },
 ];
+
+/**
+ * Waits until the Profile tab has everything: the games, the history, the badges and the levels. Before
+ * that, parts of the page may not answer a tap yet.
+ */
+export async function profileLoaded(page: Page) {
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeAttached();
+  await expect(page.getByRole("region", { name: "Your games" }).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Badges" }).getByRole("listitem")).toHaveCount(6);
+  await expect(
+    page.getByRole("region", { name: "Level" }).getByRole("button", { name: /^Tennis/ }),
+  ).toBeVisible();
+  await expect(page.locator("main ul").first()).not.toHaveAttribute("aria-busy");
+}
 
 export type ProfileServer = {
   me: typeof ME;

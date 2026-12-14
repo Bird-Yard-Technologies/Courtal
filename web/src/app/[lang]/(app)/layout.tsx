@@ -12,6 +12,8 @@ import { VenueSheet } from "@/features/courts/VenueSheet";
 import { homeReference as venueReference } from "@/lib/reference/seed";
 import { organiseReference, shareReference } from "@/lib/reference/seed";
 import { ProfileSheets } from "@/features/profile/ProfileSheets";
+import { NotificationsSheet } from "@/features/notifications/NotificationsSheet";
+import { PushLinks } from "@/features/notifications/PushLinks";
 
 // The four tabs. They need an account: src/proxy.ts sends signed-out visitors to Welcome, and
 // SessionKeeper keeps the session going while a tab is open.
@@ -21,6 +23,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <AppShell>
       <SessionKeeper />
+      {/* A tap on a push notification opens its game or chat here (COURTAL-80) */}
+      <PushLinks />
       {children}
       <OrganiseSheet reference={organiseReference(language)} />
       {/* Edit game, from the organiser sheet (COURTAL-73): the same form, filled in from the game */}
@@ -39,6 +43,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <VenueSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
       <ProfileSheets language={language} />
+      {/* The notification settings (COURTAL-80) */}
+      <NotificationsSheet />
       {/* The bug report (COURTAL-98) */}
     </AppShell>
   );

@@ -13,6 +13,7 @@ import type { components } from "@/lib/api/schema";
 import type { ShareReference } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
 import { openChat } from "@/features/chat/open-chat";
+import { PushAsk } from "@/features/notifications/PushAsk";
 
 import { recalledGame, type Game } from "./game-cache";
 import { ShareMenu } from "./ShareMenu";
@@ -183,6 +184,8 @@ export function ShareSheet({ reference }: { reference: ShareReference }) {
       </p>
 
       {game === null ? <p className={styles.failed}>{t.failed}</p> : null}
+
+      <PushAsk moment="created" gameId={game?.id} space="above" />
 
       {game ? (
         <>

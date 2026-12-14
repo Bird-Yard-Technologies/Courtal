@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useMyGamesVersion } from "@/features/game/my-games";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { endPushSignUp, turnPushOff } from "@/features/notifications/push";
 import { setMe } from "@/lib/me";
 
 import type { Badge, HistoryGame, MyGame, MySport, MyStats } from "./profile";
@@ -214,6 +215,8 @@ export async function leaveGame(gameId: string, from: "requested" | "accepted"):
 /** Signs you out of this browser. The backend clears the session cookies. */
 export async function signOut(): Promise<boolean> {
   try {
+    // While the session still stands: the backend stops sending this account's push to this browser.
+    await turnPushOff();
     const api = browserApi();
     const { response } = await api.POST("/api/v1/auth/sign-out", { headers: await csrfHeaders(api) });
     return response.ok;
@@ -230,6 +233,8 @@ export async function deleteAccount(): Promise<boolean> {
       params: { query: { confirm: true } },
       headers: await csrfHeaders(api),
     });
+    // The backend forgot this browser with the account: end the browser's own push sign-up too.
+    if (response.ok) await endPushSignUp();
     return response.ok;
   } catch {
     return false;

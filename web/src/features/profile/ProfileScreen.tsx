@@ -13,6 +13,7 @@ import { format } from "@/i18n/messages";
 import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
+import { NOTIFICATIONS_SHEET } from "@/features/notifications/NotificationsSheet";
 import { resetMe, useMe } from "@/lib/me";
 import { forgetSession, navigation } from "@/lib/session";
 import { WELCOME_PATH } from "@/lib/session-paths";
@@ -61,8 +62,6 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   /** The games you are out of since the page loaded: they go at once, before the list loads again. */
   const [gone, setGone] = useState<readonly string[]>([]);
 
-  // For what opens a screen still being built: the notification settings (E9-S3).
-  const notYet = () => showToast(messages.comingSoon.body);
   // A game opens its sheet: the game sheet for one you joined, the organiser sheet for your own.
   const openGame = (row: GameRow) => openSheet(`${GAME_SHEET}:${row.id}`);
 
@@ -362,7 +361,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
       </section>
 
       <section aria-label={t.settings} className={styles.settings}>
-        <button type="button" className={styles.settingsRow} onClick={notYet}>
+        <button type="button" className={styles.settingsRow} onClick={() => openSheet(NOTIFICATIONS_SHEET)}>
           <span>{t.notifications}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
             <path

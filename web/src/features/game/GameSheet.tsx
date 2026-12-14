@@ -24,6 +24,8 @@ import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 
 import { openChat } from "../chat/open-chat";
+import { PushAsk } from "../notifications/PushAsk";
+import { offerPush } from "../notifications/push-offer";
 
 import {
   askLabel,
@@ -114,6 +116,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         // Asked: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: "requested" });
         noteStatus(game.id, "requested");
+        // The sheet now asks "Get told when you are accepted?" (COURTAL-80).
+        offerPush("asked", game.id);
       } else {
         const message =
           response.status === 401 ? t.signIn : problemMessage((error as Problem)?.type, t.askFailed, t);
@@ -199,15 +203,19 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const footer = !game ? undefined : mine ? (
     <OrganiserFooter game={game} />
   ) : (
-    <Footer
-      game={game}
-      picked={picked}
-      busy={busy}
-      reference={reference}
-      onAsk={() => ask(game)}
-      onCancel={() => giveUpSpot(game, "cancel")}
-      onLeave={() => setConfirmLeave(true)}
-    />
+    <>
+      {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
+      {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
+      <Footer
+        game={game}
+        picked={picked}
+        busy={busy}
+        reference={reference}
+        onAsk={() => ask(game)}
+        onCancel={() => giveUpSpot(game, "cancel")}
+        onLeave={() => setConfirmLeave(true)}
+      />
+    </>
   );
 
   return (
