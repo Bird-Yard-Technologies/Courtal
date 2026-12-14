@@ -459,6 +459,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
             }
           >
             <VenueMap
+              open={open}
               cityId={state.cityId}
               sportId={state.sportId}
               chosenId={state.venueId}

@@ -18,18 +18,23 @@ const ZOOM_ON_VENUE = 15;
  * hosts the sport in the city. Choosing a venue centres the map on it, and a tap on a pin chooses that
  * venue. Everything the map does can also be done from the search field.
  *
- * - Nothing is loaded until this step is on screen: then the venues, and if any has a location, the map.
+ * - The venues are read when the sheet opens, so that the map's place is kept before the step is reached
+ *   and the search field does not move under a finger. Nothing of Google's is loaded, and no map load is
+ *   counted, until the step is on screen and a venue has a location.
  * - The pins use our own coordinates, from the venues API (OpenStreetMap), credited under the map.
  *   Venues without a location have no pin.
  * - When today's map loads are used up, one line says the map is back tomorrow.
  * - Without a key (see google-maps.ts) it shows nothing.
  */
 export function VenueMap({
+  open,
   cityId,
   sportId,
   chosenId,
   onPick,
 }: {
+  /** Whether the sheet is open. */
+  open: boolean;
   cityId: string;
   sportId: string;
   /** The venue chosen in the search, or null. */
@@ -40,7 +45,7 @@ export function VenueMap({
   const t = useMessages().organise;
   const scope = `${cityId}|${sportId}`;
 
-  // 1. Whether the venue step is on screen now, and whether it ever was.
+  // 1. Whether the map's place is on screen now, any part of it, and whether it ever was.
   const sentinel = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   const [reached, setReached] = useState(false);
@@ -58,7 +63,7 @@ export function VenueMap({
   // 2. The venues of the sport and city that have a location.
   const [loaded, setLoaded] = useState<{ scope: string; pins: Pin[] }>();
   useEffect(() => {
-    if (!reached) return;
+    if (!open || !MAPS_KEY) return;
     let current = true;
     browserApi()
       .GET("/api/v1/venues", { params: { query: { cityId, sportId } } })
@@ -73,7 +78,7 @@ export function VenueMap({
     return () => {
       current = false;
     };
-  }, [reached, scope, cityId, sportId]);
+  }, [open, scope, cityId, sportId]);
   const pins = loaded?.scope === scope ? loaded.pins : undefined;
   const hasPins = !!pins?.length;
 
@@ -127,17 +132,16 @@ export function VenueMap({
   }, [map, chosen, attached]);
 
   if (!MAPS_KEY) return null;
-  // The space is kept from the moment the map is asked for, and while another sport's or city's venues
+  // The space is kept from the moment the venues are known, and while another sport's or city's venues
   // are on their way, so the search field does not jump twice.
   const changing = loaded !== undefined && loaded.scope !== scope;
   const showing = map ? hasPins || changing : hasPins && answer === undefined;
   return (
-    <>
-      <div
-        ref={sentinel}
-        className={styles.mapSentinel}
-        data-venue-map={answer === undefined ? "waiting" : map ? "on" : answer}
-      />
+    <div
+      ref={sentinel}
+      className={styles.mapSentinel}
+      data-venue-map={answer === undefined ? "waiting" : map ? "on" : answer}
+    >
       {hasPins && answer === "limit" ? <p className={styles.mapLine}>{t.mapTomorrow}</p> : null}
       <div className={styles.mapBox} hidden={!showing}>
         {/* Google draws what is inside: its own links are smaller than a tap target. */}
@@ -157,6 +161,6 @@ export function VenueMap({
           {t.mapCredit}
         </a>
       </div>
-    </>
+    </div>
   );
 }

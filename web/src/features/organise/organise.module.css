@@ -331,7 +331,7 @@ button.spot {
  * pins' coordinates. Not in the kit.
  */
 .mapSentinel {
-  height: 1px;
+  min-height: 1px;
   margin-bottom: -1px;
 }
 
