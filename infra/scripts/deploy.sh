@@ -14,11 +14,15 @@ version=${1:?Give the image tag, for example sha-1a2b3c4}
 keep=3
 cd "$(dirname "$0")/.."
 
-if grep -q '^COURTAL_VERSION=' .env; then
-	sed -i "s/^COURTAL_VERSION=.*/COURTAL_VERSION=${version}/" .env
-else
-	echo "COURTAL_VERSION=${version}" >>.env
-fi
+previous=$(grep '^COURTAL_VERSION=' .env | cut -d= -f2 || true)
+set_version() {
+	if grep -q '^COURTAL_VERSION=' .env; then
+		sed -i "s/^COURTAL_VERSION=.*/COURTAL_VERSION=$1/" .env
+	else
+		echo "COURTAL_VERSION=$1" >>.env
+	fi
+}
+set_version "$version"
 
 compose=(docker compose -f docker-compose.prod.yml)
 echo "Deploying ${version}"
@@ -28,7 +32,16 @@ echo "Deploying ${version}"
 # Then wait for every long-running service to be healthy. One-time jobs such as s3-init are left out: they exit when
 # done, which "--wait" would count as a failure.
 mapfile -t services < <("${compose[@]}" config --services | grep -vx 's3-init')
-"${compose[@]}" up -d --no-build --wait --wait-timeout 300 "${services[@]}"
+if ! "${compose[@]}" up -d --no-build --wait --wait-timeout 300 "${services[@]}"; then
+	# The new version did not become healthy: show why, put the previous one back, and fail the deploy.
+	"${compose[@]}" logs backend web --tail 30 || true
+	if [[ -n "$previous" && "$previous" != "$version" ]]; then
+		echo "::error::${version} did not start; going back to ${previous}"
+		set_version "$previous"
+		"${compose[@]}" up -d --no-build --wait --wait-timeout 300 "${services[@]}"
+	fi
+	exit 1
+fi
 # Caddy reads its Caddyfile only at start-up, and "up" leaves the proxy running when only that file changed.
 "${compose[@]}" exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 
