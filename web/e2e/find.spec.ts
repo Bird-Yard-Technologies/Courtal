@@ -8,7 +8,7 @@ import { setUpLevels, type LevelServer } from "./level-fixtures";
 
 /*
  * The Find a match sheet (COURTAL-83). Sending goes to the Prism mock server, which checks the body against
- * the contract. The tests answer /me (a tennis player with a level of 4.6, and none in the other sports)
+ * the contract; what Home shows afterwards is tested in requests.spec.ts. The tests answer /me (a tennis player with a level of 4.6, and none in the other sports)
  * and the request being edited themselves. The test browsers refuse the device's location unless a test
  * shares it. The time is fixed at Thursday 10 December 2026, 15:00 in Cluj, so the week runs from
  * Thursday 10 to Wednesday 16. Until sign-in exists on the website (COURTAL-54 and 55), the tests set the
@@ -113,9 +113,16 @@ async function countLocationAsks(page: Page) {
   return () => page.evaluate(() => (window as unknown as { locationAsks: number }).locationAsks);
 }
 
-/** Opens the sheet again from Home after a request was sent, without loading the page again. */
+/** "Finding your match", which Home shows once a request is sent or saved (COURTAL-84). */
+const searching = (page: Page) => page.getByRole("heading", { name: "Finding your match" });
+
+/**
+ * Opens the sheet again after a request was sent, without loading the page again: back to Home with the
+ * Home tab, since sending leaves the request's results on screen.
+ */
 async function openFindAgain(page: Page) {
   await expect(sheet(page)).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
   await page.getByRole("button", { name: "Find a match" }).click();
   await expect(sheet(page)).toHaveAttribute("data-state", "open");
 }
@@ -207,11 +214,10 @@ test.describe("Find a match", () => {
       timeWindowIds: ["morning", "evening"],
       hoursByDay: [],
     });
-    await expect(page.getByRole("status")).toHaveText(
-      "Request sent. We'll tell you as soon as someone fits.",
-    );
+    await expect(searching(page)).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
-    await expect(page).toHaveURL("/");
+    // Home shows the search, then the request's results (COURTAL-84, requests.spec.ts).
+    await expect(page).toHaveURL(/\/\?request=[0-9a-f-]{36}$/);
 
     // The next request starts empty again.
     await openFind(page);
@@ -294,9 +300,7 @@ test.describe("Find a match", () => {
         { day: "2026-12-12", hours: [18, 19] },
       ],
     });
-    await expect(page.getByRole("status")).toHaveText(
-      "Request sent. We'll tell you as soon as someone fits.",
-    );
+    await expect(searching(page)).toBeVisible();
   });
 
   test("the grid starts from the chosen tiles and works with the keyboard", async ({ page }) => {
@@ -459,7 +463,7 @@ test.describe("Find a match", () => {
         { day: "2026-12-13", hours: [9, 10] },
       ],
     });
-    await expect(page.getByRole("status")).toHaveText("Request saved.");
+    await expect(searching(page)).toBeVisible();
     await expect(s).toHaveCount(0);
   });
 
@@ -593,9 +597,7 @@ test.describe("Find a match", () => {
     await s.getByRole("button", { name: /^Evening/ }).click();
     const body = await sendAndReadBody(page, "POST");
     expect(body).toMatchObject({ sportId: "tennis", days: ["2026-12-12"], timeWindowIds: ["evening"] });
-    await expect(page.getByRole("status")).toHaveText(
-      "Request sent. We'll tell you as soon as someone fits.",
-    );
+    await expect(searching(page)).toBeVisible();
   });
 
   test.describe("a player with no level for the sport (decision D7)", () => {
@@ -631,10 +633,8 @@ test.describe("Find a match", () => {
       const body = await sendAndReadBody(page);
       expect(body).toMatchObject({ sportId: "tennis", days: ["2026-12-12"], timeWindowIds: ["evening"] });
       expect(body).not.toHaveProperty("levelId");
-      // And told again once the request is sent.
-      await expect(page.getByRole("status")).toHaveText(
-        "Request sent. You only match Beginner games until you take the survey.",
-      );
+      // The results say it again (requests.spec.ts).
+      await expect(searching(page)).toBeVisible();
       await expect(s).toHaveCount(0);
 
       // Skipping is not remembered: the survey is offered again the next time.
@@ -648,9 +648,7 @@ test.describe("Find a match", () => {
       await pickSaturdayEvening(page);
       await expect(sendButton(page)).toBeEnabled();
       await sendAndReadBody(page);
-      await expect(page.getByRole("status")).toHaveText(
-        "Request sent. You only match Beginner games until you take the survey.",
-      );
+      await expect(searching(page)).toBeVisible();
     });
 
     test("follows the sport: offered for each sport without a level, with its name", async ({ page }) => {
@@ -701,9 +699,7 @@ test.describe("Find a match", () => {
       await expect(sheet(page).getByText(/You only match Beginner games/)).toHaveCount(0);
       await expect(days(page).getByRole("button", { pressed: true })).toHaveCount(1);
       await sendAndReadBody(page);
-      await expect(page.getByRole("status")).toHaveText(
-        "Request sent. We'll tell you as soon as someone fits.",
-      );
+      await expect(searching(page)).toBeVisible();
     });
 
     test("is offered in Romanian", async ({ page }) => {
@@ -754,9 +750,7 @@ test.describe("Find a match", () => {
       await pickSaturdayEvening(page);
       const first = await sendAndReadBody(page);
       expect(first.near).toBeNull();
-      await expect(page.getByRole("status")).toHaveText(
-        "Request sent. We'll tell you as soon as someone fits.",
-      );
+      await expect(searching(page)).toBeVisible();
 
       await openFindAgain(page);
       await pickSaturdayEvening(page);

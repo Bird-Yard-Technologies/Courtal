@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 
 import { showToast } from "@/components/chrome";
 import { Button, Chip, DayButton, SegmentedControl, Switch, TimeTile } from "@/components/controls";
-import { closeSheet, openSheet, parseEntry, Sheet, useSheetStack } from "@/components/sheet";
+import { closeSheet, closeSheetsThen, openSheet, parseEntry, Sheet, useSheetStack } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
@@ -15,6 +16,8 @@ import { sportInText } from "@/features/level/level";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { CityPicker } from "@/features/organise/OrganiseSheet";
 import organise from "@/features/organise/organise.module.css";
+import { dropRequest, keepRequest, startSearching } from "@/features/requests/requests-data";
+import { resultsHref, showsResults } from "@/features/requests/results-url";
 
 import {
   allDays,
@@ -45,14 +48,14 @@ export const FIND_SHEET = "find";
  * range (decisions D7 and D24). A player with no level for the sport is offered its survey first, and told
  * that only Beginner games match them until they take it; they can skip it and still search.
  *
- * Opened with a request's id, it shows that request to edit, and Send request saves it. What happens after
- * sending (searching, results and Your requests on Home) comes with E6-S4; for now the sheet closes with a
- * short message.
+ * Opened with a request's id, it shows that request to edit, and Send request saves it. After sending or
+ * saving, the sheet closes and Home shows "Finding your match", then the request's results.
  */
 export function FindSheet({ reference }: { reference: FindReference }) {
   const language = useLanguage();
   const messages = useMessages();
   const t = messages.findMatch;
+  const router = useRouter();
   const id = useId();
 
   const reduce = useMemo(() => makeReducer(reference), [reference]);
@@ -164,15 +167,18 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         : await api.POST("/api/v1/me/match-requests", { body, headers });
       if (data) {
         // The next new request starts afresh when the sheet opens again.
-        showToast(
-          editingNow ? t.saved : unleveled ? format(t.sentUnleveled, { level: reference.beginner }) : t.sent,
-        );
         touched.current = false;
-        closeSheet();
+        // Home shows "Finding your match", then the request's results (COURTAL-84).
+        keepRequest(data);
+        startSearching(data.id);
+        closeSheetsThen(() => {
+          if (!showsResults(data.id)) router.push(resultsHref(data.id));
+        });
       } else if (response.status === 401) {
         showToast(t.signIn);
       } else if (editingNow && (response.status === 409 || response.status === 404)) {
         // Cancelled or gone since it was opened: it can never be saved, so the sheet does not stay on it.
+        dropRequest(editingNow);
         showToast(t.cancelled);
         closeSheet();
       } else {

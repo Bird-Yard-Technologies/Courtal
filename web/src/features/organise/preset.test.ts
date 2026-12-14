@@ -28,6 +28,53 @@ describe("the Organise preset in the sheet's address", () => {
     expect(parsePreset(undefined)).toBeNull();
   });
 
+  it("carries days and time windows for Find one later", () => {
+    const preset = {
+      court: "find_later" as const,
+      sportId: "tennis",
+      days: ["2026-12-12", "2026-12-14"],
+      windows: ["evening" as const, "morning" as const],
+    };
+    const entry = organiseEntry(preset);
+    expect(entry).toBe("organise:find_later:tennis::2026-12-12.2026-12-14:evening.morning");
+    expect(parsePreset(entry.slice("organise:".length))).toEqual(preset);
+    // Days alone, and nothing the form cannot hold.
+    expect(organiseEntry({ court: "find_later", sportId: "tennis", days: ["2026-12-12"] })).toBe(
+      "organise:find_later:tennis::2026-12-12",
+    );
+    expect(parsePreset("find_later:tennis::tomorrow.2026-12-12:night.evening")).toEqual({
+      court: "find_later",
+      sportId: "tennis",
+      days: ["2026-12-12"],
+      windows: ["evening"],
+    });
+  });
+
+  it("picks those days and windows in the form, in place of the ones it had", () => {
+    const reference = organiseReference("en", readSeed());
+    const reduce = makeReducer(reference);
+    const start = { ...initialState(reference, "football", "cluj"), days: ["2026-12-10"] };
+    const state = presetActions(
+      {
+        court: "find_later",
+        sportId: "tennis",
+        days: ["2026-12-14", "2026-12-12", "2026-12-12"],
+        windows: ["evening", "morning"],
+      },
+      "cluj",
+    ).reduce(reduce, start);
+    expect(state.sportId).toBe("tennis");
+    expect(state.court).toBe("find_later");
+    expect(state.days).toEqual(["2026-12-12", "2026-12-14"]);
+    expect(state.windows).toEqual(["evening", "morning"]);
+    // Anytime stands alone, as when it is picked by hand.
+    const anytime = presetActions(
+      { court: "find_later", days: ["2026-12-12"], windows: ["evening", "anytime"] },
+      "cluj",
+    ).reduce(reduce, start);
+    expect(anytime.windows).toEqual(["anytime"]);
+  });
+
   it("picks the sport, the court and the venue, as Organise a game here does", () => {
     const reference = organiseReference("en", readSeed());
     const reduce = makeReducer(reference);

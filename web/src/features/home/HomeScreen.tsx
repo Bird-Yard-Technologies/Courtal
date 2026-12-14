@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 
 import { initialOf } from "@/components/cards";
 import { CityPill, ProfileButton, showToast } from "@/components/chrome";
@@ -13,6 +13,11 @@ import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
+import type { RequestsReference } from "@/features/requests/request";
+import { useMyRequests } from "@/features/requests/requests-data";
+import { ResultsScreen } from "@/features/requests/ResultsScreen";
+import { RequestParam } from "@/features/requests/results-url";
+import { YourRequests } from "@/features/requests/YourRequests";
 
 import { InboxButton } from "../chat/InboxButton";
 import { listLoaded } from "../game/my-status";
@@ -62,19 +67,51 @@ function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGa
   return loaded?.key === key ? loaded.games : undefined;
 }
 
+/** The city, chats and profile at the top of Home. */
+function HomeHeader({ cities }: { cities: Record<string, string> }) {
+  const messages = useMessages();
+  const router = useRouter();
+  const meState = useMe();
+  const me = meState.status === "ready" ? meState.me : undefined;
+  return (
+    <header className={styles.header}>
+      <CityPill city={cities[me?.cityId ?? "cluj"] ?? cities.cluj} />
+      <div className={styles.headerButtons}>
+        <InboxButton />
+        <ProfileButton
+          initial={me ? initialOf(me.firstName) : ""}
+          label={messages.tabs.profile}
+          onClick={() => router.push("/profile")}
+        />
+      </div>
+    </header>
+  );
+}
+
+export type HomeScreenProps = {
+  reference: HomeReference;
+  /** What Your requests and a request's results show. */
+  requests: RequestsReference;
+};
+
 /**
  * Home (screenshots 03-home and 04-sportmenu): the city, chats and profile at the top, the greeting with
- * the main sport menu, Find a match and Organise a game, and the open games near you for the main sport.
+ * the main sport menu, Find a match and Organise a game, your open Find a match requests, and the open
+ * games near you for the main sport.
+ *
+ * With a request in the URL, `/?request={id}`, Home shows that request's results instead (screenshots
+ * 07-searching and 08-results).
  */
-export function HomeScreen({ reference }: { reference: HomeReference }) {
+export function HomeScreen({ reference, requests: requestsReference }: HomeScreenProps) {
   const messages = useMessages();
   const t = messages.home;
-  const router = useRouter();
   const hour = useHour();
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
   const mainSport = me?.mainSport ?? "all";
   const cityId = me?.cityId ?? "cluj";
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const listed = useMyRequests(me?.id);
 
   // Signed-out visitors go to Welcome once E2-S9 is built; until then Home shows them no games.
   const loaded = useOpenGames(me ? { cityId, sportId: mainSport } : null);
@@ -86,19 +123,33 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
     if (!(await setMainSport(sportId))) showToast(t.saveFailed);
   }
 
+  // The request in the URL is only known in the browser, so the page itself stays the same for everyone.
+  const param = (
+    <Suspense fallback={null}>
+      <RequestParam onChange={setRequestId} />
+    </Suspense>
+  );
+  const header = <HomeHeader cities={reference.cities} />;
+
+  if (requestId) {
+    return (
+      <>
+        {param}
+        <ResultsScreen
+          key={requestId}
+          requestId={requestId}
+          reference={requestsReference}
+          cards={reference}
+          header={header}
+        />
+      </>
+    );
+  }
+
   return (
     <div className={styles.home}>
-      <header className={styles.header}>
-        <CityPill city={reference.cities[cityId] ?? reference.cities.cluj} />
-        <div className={styles.headerButtons}>
-          <InboxButton />
-          <ProfileButton
-            initial={me ? initialOf(me.firstName) : ""}
-            label={messages.tabs.profile}
-            onClick={() => router.push("/profile")}
-          />
-        </div>
-      </header>
+      {param}
+      {header}
 
       <div className={styles.greetingRow}>
         <p className={styles.greeting}>{hour === null ? "" : greeting(hour, me?.firstName, t)}</p>
@@ -122,7 +173,11 @@ export function HomeScreen({ reference }: { reference: HomeReference }) {
         </Button>
       </div>
 
-      {/* Your requests (E6-S4) and What's happening (E10) come here. */}
+      {listed === null || (listed && listed.length > 0) ? (
+        <YourRequests requests={listed} reference={requestsReference} />
+      ) : null}
+
+      {/* What's happening (E10) comes here. */}
 
       <section className={styles.section} aria-labelledby="open-games">
         <div className={styles.sectionHead}>
