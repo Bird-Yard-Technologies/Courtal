@@ -1,5 +1,6 @@
 import { MapBackground } from "@/components/shell";
 import { HomeScreen } from "@/features/home/HomeScreen";
+import { requestsReference } from "@/features/requests/reference";
 import { getLanguage } from "@/i18n/server";
 import { homeReference } from "@/lib/reference/seed";
 
@@ -8,7 +9,7 @@ export default async function HomePage() {
   return (
     <>
       <MapBackground tone="light" />
-      <HomeScreen reference={homeReference(language)} />
+      <HomeScreen reference={homeReference(language)} requests={requestsReference(language)} />
     </>
   );
 }
