@@ -1539,19 +1539,25 @@
       "id": "beg",
       "en": "Beginner",
       "rl": "Începător",
-      "ro": "începător"
+      "ro": "începător",
+      "from": 0,
+      "to": 3
     },
     {
       "id": "int",
       "en": "Intermediate",
       "rl": "Mediu",
-      "ro": "mediu"
+      "ro": "mediu",
+      "from": 2,
+      "to": 5
     },
     {
       "id": "adv",
       "en": "Advanced",
       "rl": "Avansat",
-      "ro": "avansat"
+      "ro": "avansat",
+      "from": 4,
+      "to": 6
     }
   ],
   "CITIES": [

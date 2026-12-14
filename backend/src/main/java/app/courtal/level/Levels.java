@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -33,19 +34,25 @@ public class Levels {
     private final ReferenceData reference;
     private final JsonMapper json;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     Levels(
             NamedParameterJdbcTemplate jdbc,
             LevelSurveys surveys,
             ReferenceData reference,
             JsonMapper json,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.surveys = surveys;
         this.reference = reference;
         this.json = json;
         this.clock = clock;
+        this.events = events;
     }
+
+    /** A player's level for a sport changed, so the games that match their requests may have too (decision D7). */
+    public record LevelChanged(UUID userId, String sportId) {}
 
     private record Row(String sportId, BigDecimal level, BigDecimal surveyLevel, BigDecimal adjustment, Timestamp at) {}
 
@@ -114,6 +121,7 @@ public class Levels {
                         .addValue("id", UUID.randomUUID())
                         .addValue("user", userId)
                         .addValue("sport", sportId));
+        events.publishEvent(new LevelChanged(userId, sportId));
         return dto(rows(userId, sportId).getFirst(), language);
     }
 
@@ -144,6 +152,7 @@ public class Levels {
                         .addValue("now", Timestamp.from(clock.instant()))
                         .addValue("user", userId)
                         .addValue("sport", sportId));
+        events.publishEvent(new LevelChanged(userId, sportId));
         return dto(rows(userId, sportId).getFirst(), language);
     }
 

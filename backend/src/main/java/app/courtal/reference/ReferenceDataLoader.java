@@ -2,6 +2,7 @@ package app.courtal.reference;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -187,8 +188,19 @@ public class ReferenceDataLoader {
                             "name_en", text(level, "en"),
                             "name_ro", text(level, "ro"),
                             "label_ro", text(level, "rl"),
+                            "level_from", range(level, "from"),
+                            "level_to", range(level, "to"),
                             "sort_order", order++)));
         }
+    }
+
+    /** One end of the player levels a game of this level is for, on the 0 to 7 scale (decision D24). */
+    private static BigDecimal range(JsonNode level, String field) {
+        JsonNode value = level.get(field);
+        if (value == null || !value.isNumber()) {
+            throw new IllegalStateException("The seed's '" + field + "' is missing or not a number in " + level);
+        }
+        return value.decimalValue();
     }
 
     private void loadCities(JsonNode cities, Counter counter) {

@@ -28,7 +28,9 @@ class NotificationTextsTest {
                 NotificationTexts.gameChanged(lang, "Vlad", "Football 6v6"),
                 NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6"),
                 NotificationTexts.chatMessage(lang, 1, "Football 6v6"),
-                NotificationTexts.chatMessage(lang, 3, "Football 6v6")
+                NotificationTexts.chatMessage(lang, 3, "Football 6v6"),
+                NotificationTexts.matchFound(lang, 1, "Football 6v6"),
+                NotificationTexts.matchFound(lang, 21, "Football 6v6")
             }) {
                 assertThat(text).doesNotContain("·", "—", "–", "!");
             }
