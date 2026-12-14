@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
+import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION, type FakePush } from "./push-fixtures";
 
 /*
  * The game sheet and the join flow (COURTAL-72). The tests play the backend with page.route: they answer the
@@ -294,6 +295,92 @@ test.describe("Game sheet", () => {
     await expect(s.getByRole("radio", { name: /Goalkeeper/ })).toBeChecked();
     expect(server.spotDeleted).toBe(1);
   });
+
+  // The question about push, asked at a useful moment and never before (COURTAL-80).
+  const pushAsk = (page: Page) => sheet(page).getByRole("group", { name: "Notifications" });
+
+  test("asks whether to get told once you asked to join, and turns push on", async ({ page, baseURL }) => {
+    await fakePush(page);
+    await setUp(page, baseURL);
+    const notifications = await setUpNotifications(page);
+    await openFromHome(page);
+    const s = sheet(page);
+    await s.getByRole("radio", { name: /Goalkeeper/ }).click();
+    // Not before you asked to join.
+    await expect(pushAsk(page)).toHaveCount(0);
+
+    await s.getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await expect(pushAsk(page).getByText("Get told when you are accepted?")).toBeVisible();
+    // The browser's own question waits for the tap.
+    expect((await pushSeen(page)).asked).toBe(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+
+    await pushAsk(page).getByRole("button", { name: "Turn on notifications" }).click();
+    await expect(toast(page, "Notifications are on")).toBeVisible();
+    await expect(pushAsk(page)).toHaveCount(0);
+    expect((await pushSeen(page)).asked).toBe(1);
+    expect(notifications.writes).toEqual([
+      { method: "POST", path: "/api/v1/me/push-subscriptions", body: SUBSCRIPTION },
+    ]);
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+  });
+
+  test("does not ask again after Not now", async ({ page, baseURL }) => {
+    await fakePush(page);
+    await setUp(page, baseURL);
+    const notifications = await setUpNotifications(page);
+    await openFromHome(page);
+    const s = sheet(page);
+    await s.getByRole("radio", { name: /Goalkeeper/ }).click();
+    await s.getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await pushAsk(page).getByRole("button", { name: "Not now" }).click();
+    await expect(pushAsk(page)).toHaveCount(0);
+
+    await s.getByRole("button", { name: "Cancel your request" }).click();
+    await s.getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    await expect(pushAsk(page)).toHaveCount(0);
+    expect((await pushSeen(page)).asked).toBe(0);
+    expect(notifications.writes).toEqual([]);
+  });
+
+  test("keeps the question when the browser's own question is closed without an answer", async ({
+    page,
+    baseURL,
+  }) => {
+    await fakePush(page, { answer: "default" });
+    await setUp(page, baseURL);
+    await setUpNotifications(page);
+    await openFromHome(page);
+    await sheet(page)
+      .getByRole("radio", { name: /Goalkeeper/ })
+      .click();
+    await sheet(page).getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+    await pushAsk(page).getByRole("button", { name: "Turn on notifications" }).click();
+    await expect.poll(async () => (await pushSeen(page)).asked).toBe(1);
+    await expect(pushAsk(page).getByRole("button", { name: "Turn on notifications" })).toBeEnabled();
+  });
+
+  const NO_QUESTION: [string, FakePush][] = [
+    ["push is already on", { permission: "granted", subscribed: true }],
+    ["the browser blocks notifications", { permission: "denied" }],
+    ["an iPhone has Courtal in a browser tab", { browser: "iphone" }],
+  ];
+  for (const [when, push] of NO_QUESTION) {
+    test(`does not ask about push when ${when}`, async ({ page, baseURL }) => {
+      await fakePush(page, push);
+      await setUp(page, baseURL);
+      await setUpNotifications(page);
+      await openFromHome(page);
+      await sheet(page)
+        .getByRole("radio", { name: /Goalkeeper/ })
+        .click();
+      await sheet(page).getByRole("button", { name: "Ask to join as goalkeeper" }).click();
+      await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
+      await page.waitForTimeout(300);
+      await expect(pushAsk(page)).toHaveCount(0);
+    });
+  }
 
   test("shows the accept without a reload while the sheet is open", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL, "requested");

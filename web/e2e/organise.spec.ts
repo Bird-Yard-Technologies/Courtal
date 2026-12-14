@@ -3,6 +3,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
+import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION } from "./push-fixtures";
 
 /*
  * The Organise a game sheet (COURTAL-60), against the Prism mock server. Creating a game needs a session:
@@ -110,6 +111,47 @@ test.describe("Organise a game", () => {
     await page.keyboard.press("Escape");
     await expect(share).toHaveCount(0);
     await expect(page).toHaveURL("/");
+  });
+
+  test("asks whether to get told about join requests once the game is created", async ({ page }) => {
+    await fakePush(page);
+    const notifications = await setUpNotifications(page);
+    await openOrganise(page);
+    // Never on a visit, or while filling in the game.
+    const share = page.locator('dialog[data-sheet="share"]');
+    const ask = share.getByRole("group", { name: "Notifications" });
+    await fillKitGame(page);
+    expect((await pushSeen(page)).asked).toBe(0);
+
+    await createButton(page).click();
+    await expect(share).toHaveAttribute("data-state", "open");
+    await expect(ask.getByText("Get told when people ask to join?")).toBeVisible();
+    expect((await pushSeen(page)).asked).toBe(0);
+    await page.waitForTimeout(500);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="share"]' });
+
+    await ask.getByRole("button", { name: "Turn on notifications" }).click();
+    await expect(page.getByRole("status")).toHaveText("Notifications are on");
+    await expect(ask).toHaveCount(0);
+    expect(notifications.writes).toEqual([
+      { method: "POST", path: "/api/v1/me/push-subscriptions", body: SUBSCRIPTION },
+    ]);
+    // The game and its link are still there to share.
+    await expect(share.getByText("courtal.app/g/7KQ2", { exact: true })).toBeVisible();
+  });
+
+  test("does not ask about push when the Share sheet opens again later", async ({ page }) => {
+    await fakePush(page);
+    await setUpNotifications(page);
+    await openOrganise(page);
+    await fillKitGame(page);
+    await createButton(page).click();
+    const share = page.locator('dialog[data-sheet="share"]');
+    await expect(share.getByRole("group", { name: "Notifications" })).toBeVisible();
+    await page.reload();
+    await expect(share.getByText("courtal.app/g/7KQ2", { exact: true })).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(share.getByRole("group", { name: "Notifications" })).toHaveCount(0);
   });
 
   test("plays with or without positions and keeps the players", async ({ page }) => {

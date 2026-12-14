@@ -23,6 +23,7 @@ import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
+import { offerPush } from "@/features/notifications/push-offer";
 import { rememberGame } from "@/features/share/game-cache";
 
 import { EDIT_SHEET, editable, stateFromGame, type Game } from "./edit";
@@ -181,6 +182,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         touched.current = false;
         dispatch({ type: "reset", state: initialState(reference, state.sportId, state.cityId) });
         showToast(t.created);
+        // The Share sheet asks "Get told when people ask to join?" (COURTAL-80).
+        offerPush("created", data.id);
         replaceSheet(`share:${data.id}`);
       } else {
         showToast(response.status === 401 ? t.signIn : t.failed);
