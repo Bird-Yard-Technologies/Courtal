@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-115 issues: 51 for agent A, 34 for agent B, 30 for the team.
+116 issues: 51 for agent A, 35 for agent B, 30 for the team.
 
 
 ### M0 Foundations
@@ -123,7 +123,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-77 | E5-S4 | Build the Chats inbox and the unread badge | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-76 |
 | COURTAL-78 | E9-S1 | Create notification events and the in-app list | Agent A | David Biris | Done | COURTAL-68 |
 | COURTAL-79 | E9-S2 | Deliver notifications by email and web push | Agent A | David Biris | Done | COURTAL-78, COURTAL-27 |
-| COURTAL-80 | E9-S3 | Add web push and notification settings to the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-79 |
+| COURTAL-80 | E9-S3 | Add web push and notification settings to the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-79 |
 | COURTAL-99 | E11-S1 | Prepare production containers and configuration | Agent A | David Biris | Done | COURTAL-38 |
 | COURTAL-100 | E11-S2 | Set up the staging environment | Agent A | David Biris | Done | COURTAL-28, COURTAL-99, COURTAL-63 |
 | COURTAL-121 | D22 | Decide how games without a time appear to other players | Team | unassigned | To Do | none |
@@ -134,24 +134,25 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | Jira | Plan id | Title | Owner | Assignee | Status | Blocked by |
 |---|---|---|---|---|---|---|
 | COURTAL-19 | D5 | Decide the cities at launch | Team | unassigned | To Do | none |
-| COURTAL-21 | D7 | Decide the matching rules for Find a match | Team | David Biris | To Do | none |
+| COURTAL-21 | D7 | Decide the matching rules for Find a match | Team | David Biris | Done | none |
 | COURTAL-25 | D11 | Decide how player levels are trusted | Team | David Biris | Done | none |
 | COURTAL-81 | E6-S1 | Write the API contract for match requests | Agent A | David Biris | Done | COURTAL-66 |
 | COURTAL-83 | E6-S3 | Build the Find a match sheet | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-81 |
 | COURTAL-84 | E6-S4 | Build searching, results and Your requests | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-83 |
 | COURTAL-85 | E7-S1 | Collect and confirm the venue details | Team | David Biris | Done | none |
-| COURTAL-82 | E6-S2 | Implement match requests and the matching service | Agent A | David Biris | To Do | COURTAL-21, COURTAL-85, COURTAL-81, COURTAL-67, COURTAL-123, COURTAL-125 |
+| COURTAL-82 | E6-S2 | Implement match requests and the matching service | Agent A | David Biris | Done | COURTAL-21, COURTAL-85, COURTAL-81, COURTAL-67, COURTAL-123, COURTAL-127 |
 | COURTAL-86 | E7-S2 | Implement the venues API | Agent A | David Biris | Done | COURTAL-40 |
 | COURTAL-87 | E7-S3 | Build the Courts tab and the venue sheet | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-86 |
 | COURTAL-88 | E8-S1 | Compute player stats and history | Agent A | David Biris | Done | COURTAL-68 |
 | COURTAL-89 | E8-S2 | Implement badges | Agent A | David Biris | Done | COURTAL-88 |
 | COURTAL-90 | E8-S3 | Build the Profile tab | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-88, COURTAL-89 |
-| COURTAL-123 | D24 | Decide how player and game levels are expressed | Team | David Biris | To Do | none |
+| COURTAL-123 | D24 | Decide how player and game levels are expressed | Team | David Biris | Done | none |
 | COURTAL-124 | D25 | Decide which venues Courtal lists and how people pick one | Team | David Biris | To Do | none |
-| COURTAL-125 | E8-S5 | Build the level survey per sport | Team | unassigned | To Do | none |
+| COURTAL-125 | E8-S5 | Build the level survey per sport | Team | unassigned | Done | none |
 | COURTAL-127 | E8-S7 | Implement the level survey in the backend | Agent A | David Biris | Done | none |
-| COURTAL-128 | E8-S8 | Build the level survey screens | Agent B | Marius Constantin MOLDOVAN | In Progress | COURTAL-127 |
+| COURTAL-128 | E8-S8 | Build the level survey screens | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-127 |
 | COURTAL-129 | E6-S5 | Show unleveled players, offer the survey and ask for location in Find a match | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-82 |
+| COURTAL-130 | E3-S11 | Guide people through Find a match and Organise, and pick the venue with a search and a map | Agent B | Marius Constantin MOLDOVAN | To Do | none |
 
 ### M5 Public beta of the website
 
