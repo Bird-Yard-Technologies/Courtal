@@ -9,7 +9,7 @@ Fixed data taken from the prototype. Load it as seed data; never retype it. Keys
 | `SPORTS` | Each sport with `en` and `ro` names and its formats (`fm`). A format has `id`, `en` and `ro` (short label), `t` (English title), `r` (Romanian title) and `p`, a list of `[positionId, count]`. The counts add up to the format's total players (Football 6v6 is 12) |
 | `DEFAULT_FORMAT` | The format preselected for each sport |
 | `POSITIONS` | Names per position: `en` and `rl` (the English and Romanian label in pickers), `s` and `pl` (English singular and plural), `ro` and `rp` (Romanian singular and plural, used in invites). `g: 1` marks a generic spot (Players, Right side, Left side): invite messages then count free spots instead of naming positions |
-| `VENUES` | The venues from the interviews: `id`, `name`, `short`, `sports`, `book` (`online`, `phone` or `mixed`), `how` and `how_ro` (the booking line shown in the venue sheet, in English and Romanian), and `addr` when known. Addresses, coordinates, URLs and phones are still to be collected (COURTAL-85) |
+| `VENUES` | The venues in and around Cluj-Napoca: the 7 from the interviews and the ones found by the COURTAL-85 research. `id`, `name`, `short`, `sports`, `book` (`online`, `phone` or `mixed`), `how` and `how_ro` (the booking line shown in the venue sheet, in English and Romanian) and `city` (a `CITIES` id) are always there. The details are there when known. See below |
 | `LEVELS` | `beg`, `int`, `adv`: `en` and `rl` (the English and Romanian label), and `ro` (the lower-case Romanian word used in invites, "nivel mediu") |
 | `CITIES` | City picker entries, with `en` and `ro` names ("Bucharest", "București"). Which are live at launch is decision D5 |
 | `TIME_WINDOWS` | Anytime, morning, midday, afternoon, evening: `en` and `rl` (label), `h` and `h_ro` (hours label), `t` (a default start time used by the prototype), `ro` (Romanian word used in invites) and `ph` (English phrase used in invites) |
@@ -22,6 +22,24 @@ Fixed data taken from the prototype. Load it as seed data; never retype it. Keys
 | `SEARCH_PRESETS` | Quick picks for Find a match. **Not shown in the prototype; do not build them unless a story asks.** `days` is a rule, never fixed dates: `today`, `tomorrow`, `next_weekend` (the coming Saturday and Sunday; if today is Saturday or Sunday, today and the rest of that weekend) or `next_7_days`. `wins` lists time window ids. `en`/`ro` and `sub`/`sub_ro` are the labels |
 
 **Languages (decision D4).** Every text the app shows has an English and a Romanian value. Where `ro` already holds the lower-case Romanian word used inside invite sentences, the Romanian label is `rl`. Romanian values were added in COURTAL-120.
+
+## Venue details
+
+Collected for COURTAL-85 from public web pages; `docs/venues-research.md` has the notes, the open questions and the venues left out. Nothing is confirmed with a venue yet, so the team cleans these as venues answer (decision D25).
+
+| Key | Meaning |
+|---|---|
+| `city` | The city the venue is listed under. Venues in Florești and Apahida are under `cluj`, with the locality in `addr` (D25) |
+| `addr` | Street and number as people write it, with the locality when it is not Cluj-Napoca |
+| `lat`, `lng` | The map location, always both or neither. They come from OpenStreetMap only, so wherever a location is shown the credit "OpenStreetMap contributors" is shown too. Never store coordinates read from Google Maps |
+| `osm` | The OpenStreetMap element `lat` and `lng` were taken from, for example `way/107942908`. Some are only the street or the village; the research file says which |
+| `url` | The page where a court is booked. A full `https` address |
+| `phone` | The number the venue gives for bookings, as people dial it. This is the one the app shows |
+| `other_phones` | Other numbers found, each with `n` (the number) and `for` (what it is for). Not shown in the app; kept so the team can settle which number is right |
+| `checked` | The date the details were last checked |
+| `sources` | The pages the details came from |
+
+The backend loads `city`, `addr`, `lat`, `lng`, `url` and `phone`, and refuses a seed with half a location or a `url` that is not a web address. Photos are not in the seed: the court images stay placeholders until venues allow real ones.
 
 ## Sample data
 

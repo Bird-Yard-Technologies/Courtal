@@ -170,8 +170,8 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Every venue found in the COURTAL-85 research goes in, including Florești and Apahida. The team curates and cleans their details afterwards.
   - Venues need map locations.
   - When creating or editing a game, the venue is picked with a search field over our venues, not a list of chips. This changes the prototype's Organise form.
-- **Still open:**
-  - where map locations come from (OpenStreetMap with credit, or confirmed with each venue);
-  - the city ids for Florești and Apahida.
-- **Date:** 2026-12-11
+  - Map locations come from OpenStreetMap, used with its credit ("OpenStreetMap contributors") wherever a location is shown. Venues can correct them later. Coordinates read from Google Maps are never stored (2026-12-14).
+  - Venues in Florești and Apahida belong to Cluj-Napoca (city id `cluj`), with the locality in the address, so people looking in Cluj-Napoca find them (2026-12-14).
+  - Every phone number the research found goes in; the team cleans them afterwards, like the other details (2026-12-14).
+- **Date:** 2026-12-11, completed 2026-12-14
 - **Jira:** COURTAL-124
