@@ -36,6 +36,9 @@ const ANA_ID = "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5";
 
 type Status = null | "requested" | "accepted";
 
+/** The players' levels in football from its survey. The others have none, whatever they set before (D24). */
+const LEVELS: Record<string, number> = { Vlad: 3.9, Cristi: 5.4 };
+
 const summary = (
   userId: string | null,
   firstName: string,
@@ -48,6 +51,7 @@ const summary = (
   userId,
   firstName,
   initial: firstName.charAt(0),
+  level: LEVELS[firstName] ?? null,
   levelId,
   gamesPlayed,
   positionId,
@@ -128,12 +132,27 @@ const PROFILES: Record<string, object> = {
   [CRISTI_ID]: {
     firstName: "Cristi",
     initial: "C",
+    level: 5.4,
     levelId: "adv",
     gamesPlayed: 40,
     preferredPositionId: "def",
   },
-  [ANA_ID]: { firstName: "Ana", initial: "A", levelId: null, gamesPlayed: 1, preferredPositionId: null },
-  [VLAD_ID]: { firstName: "Vlad", initial: "V", levelId: "int", gamesPlayed: 27, preferredPositionId: "mid" },
+  [ANA_ID]: {
+    firstName: "Ana",
+    initial: "A",
+    level: null,
+    levelId: null,
+    gamesPlayed: 1,
+    preferredPositionId: null,
+  },
+  [VLAD_ID]: {
+    firstName: "Vlad",
+    initial: "V",
+    level: 3.9,
+    levelId: "int",
+    gamesPlayed: 27,
+    preferredPositionId: "mid",
+  },
 };
 
 type Server = { status: Status; asked: unknown[]; spotDeleted: number; profilesAsked: string[] };
@@ -254,12 +273,15 @@ test.describe("Game sheet", () => {
     const players = s.getByRole("list", { name: "Players" }).getByRole("listitem");
     await expect(players).toHaveCount(8);
     await expect(players.nth(0)).toContainText("Vlad, organiser");
-    await expect(players.nth(0)).toContainText("Intermediate, 27 games");
+    await expect(players.nth(0)).toContainText("Level 3.9, 27 games");
     await expect(players.nth(0)).toContainText("Midfielder");
-    await expect(players.nth(1)).toContainText("Advanced, 40 games");
-    // No level (decision D3): only the games.
-    await expect(players.nth(2)).toContainText("1 game");
-    await expect(players.nth(2)).not.toContainText("Intermediate");
+    await expect(players.nth(1)).toContainText("Level 5.4, 40 games");
+    // No level for the sport (decision D7).
+    await expect(players.nth(2)).toContainText("Unleveled, 1 game");
+    // What a player set before the surveys is not their level (decision D24).
+    await expect(players.nth(4)).toContainText(/^.*Unleveled, 10 games/);
+    // A friend added by name has no level or games.
+    await expect(players.nth(3)).not.toContainText("Unleveled");
     // A friend added by name has no profile to open.
     await expect(players.nth(3).getByRole("button")).toHaveCount(0);
 
@@ -615,7 +637,9 @@ test.describe("Game sheet", () => {
     await expect(p.getByRole("heading", { name: "Cristi" })).toBeAttached();
     await expect(p.locator("dt", { hasText: "Games" }).locator("+ dd")).toHaveText("40");
     await expect(p.getByText("Football")).toBeVisible();
-    await expect(p.getByText("Advanced")).toBeVisible();
+    // Their level in the game's sport, from its survey: not what they set before it.
+    await expect(p.getByText("5.4", { exact: true })).toBeVisible();
+    await expect(p).not.toContainText("Advanced");
     await expect(p.getByText("Usually plays defender")).toBeVisible();
     await expect(p).not.toContainText("@");
     await expectLayoutOk(page, { within: 'dialog[data-sheet="player"]' });
@@ -628,14 +652,18 @@ test.describe("Game sheet", () => {
     await expect(sheet(page).getByText("Organised by Vlad")).toBeVisible();
   });
 
-  test("leaves the level out of a profile without one (decision D3)", async ({ page, baseURL }) => {
+  test("shows a profile without a level as Unleveled (decision D7)", async ({ page, baseURL }) => {
     await setUp(page, baseURL, "accepted");
     await openFromHome(page);
     // Works after joining too.
     await sheet(page).getByRole("button", { name: /^Ana/ }).click();
     const p = playerSheet(page);
     await expect(p.getByText("1 game on Courtal")).toBeVisible();
+    await expect(p.getByText("Unleveled", { exact: true })).toBeVisible();
     for (const level of ["Beginner", "Intermediate", "Advanced"]) await expect(p).not.toContainText(level);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="player"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="player"]').analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test("opens from the Games tab, your own game too", async ({ page, baseURL }) => {

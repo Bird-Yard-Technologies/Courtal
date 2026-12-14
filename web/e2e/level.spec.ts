@@ -74,7 +74,7 @@ test.describe("Level survey", () => {
   }) => {
     const server = await setUpProfile(page, baseURL);
     await openProfile(page);
-    await expect(row(page, "Football")).toHaveText(/^FootballBeginner1 game played/);
+    await expect(row(page, "Football")).toHaveText(/^FootballUnleveled1 game playedSet your level$/);
 
     await openSurvey(page);
     const sheet = sheetOf(page);
@@ -126,9 +126,10 @@ test.describe("Level survey", () => {
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(sheet).toHaveCount(0);
     await expect(row(page, "Football")).toHaveText(/^Football3\.4 Intermediate1 game played/);
-    // Seven bars for the new scale, four of them green; the other sports keep their three.
+    // Seven bars for the scale on every row; a sport without a survey stays unleveled.
     await expect(row(page, "Football").locator("span[aria-hidden] > span")).toHaveCount(7);
-    await expect(row(page, "Tennis").locator("span[aria-hidden] > span")).toHaveCount(3);
+    await expect(row(page, "Tennis").locator("span[aria-hidden] > span")).toHaveCount(7);
+    await expect(row(page, "Tennis")).toHaveText(/^TennisUnleveled3 games played/);
     await expectLayoutOk(page);
   });
 
