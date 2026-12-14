@@ -34,6 +34,7 @@ export const GALLERY: readonly GalleryEntry[] = [
       "TextArea",
       "DayButton",
       "TimeTile",
+      "FormPart",
     ],
   },
   {

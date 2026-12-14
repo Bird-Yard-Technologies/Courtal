@@ -8,9 +8,9 @@ import {
   CheckboxRow,
   Chip,
   DayButton,
+  FormPart,
   SegmentedControl,
   SwitchRow,
-  TextInput,
   TimeTile,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
@@ -19,7 +19,9 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { daysFrom, weekdayOf } from "@/lib/dates";
+import { fieldErrors, type Missing } from "@/lib/form-steps";
 import { useMe } from "@/lib/me";
+import { useFormSteps } from "@/lib/use-form-steps";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
@@ -28,7 +30,6 @@ import { rememberGame } from "@/features/share/game-cache";
 
 import { EDIT_SHEET, editable, stateFromGame, type Game } from "./edit";
 import {
-  canCreate,
   filledCount,
   firstFreeRow,
   formatOf,
@@ -38,15 +39,21 @@ import {
   initialState,
   LENGTHS,
   makeReducer,
+  missingIn,
+  partOfField,
+  partsOf,
+  partValues,
   positionsEnabled,
   REPEATS,
   rowsOf,
   toGameInput,
-  venuesFor,
+  type OrganisePart,
   type OrganiseState,
 } from "./form";
 import styles from "./organise.module.css";
 import { parsePreset, presetActions } from "./preset";
+import { VenueMap } from "./VenueMap";
+import { VenueSearch } from "./VenueSearch";
 
 type Teammate = components["schemas"]["PlayedWith"];
 
@@ -60,6 +67,11 @@ type Problem = { type?: string };
 /**
  * The Organise a game sheet (screenshot 09-organise). The form stays filled in while the sheet is closed
  * and opened again; Create game sends it to the API, then the Share sheet takes its place.
+ *
+ * From the venue down, the form is filled in one part at a time (COURTAL-130): a part is greyed out until
+ * the part above it is complete. Create game can always be pressed: with something missing it sends
+ * nothing and marks the incomplete parts in red, each with a line saying what is missing. The venue is
+ * found with a search (VenueSearch.tsx).
  *
  * With `edit` it is the Edit game sheet, `?sheet=edit:{gameId}`, opened from the organiser sheet: the same
  * form filled in from the game each time it opens, with Save changes instead of Create game. It keeps its
@@ -159,9 +171,27 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const free = freeSpots(reference, state);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const withPositions = positionsEnabled(reference, state);
-  const venues = venuesFor(reference, state);
   const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
-  const ready = canCreate(reference, state);
+  // How a game of a series repeats is changed with the series (COURTAL-92), not here.
+  const inSeries = !!edited?.series;
+  const later = state.court === "find_later";
+
+  const needs = missingIn(state);
+  const missing: Missing<OrganisePart> = {};
+  if (needs.venue) missing.venue = t.missingVenue;
+  if (needs.day) missing.day = t.missingDay;
+  if (needs.start) missing.start = t.missingStart;
+  if (needs.days) missing.days = t.missingDays;
+  if (needs.times) missing.times = t.missingTimes;
+  const steps = useFormSteps({
+    order: partsOf(state, inSeries),
+    missing,
+    values: partValues(state),
+    active: open && (!edit || !!(edited && editable(edited))),
+  });
+  /** A 400 that names fields marks their parts, each with the API's message. */
+  const refused = (problem: unknown) =>
+    steps.refuse(fieldErrors(problem, (field) => partOfField(field, state)));
   const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
@@ -169,11 +199,11 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const firstPosition = reference.positions[fmt.positions[0].id]?.label ?? "";
 
   async function create() {
-    if (!ready || busy) return;
+    if (busy || !steps.check()) return;
     setBusy(true);
     try {
       const api = browserApi();
-      const { data, response } = await api.POST("/api/v1/games", {
+      const { data, error, response } = await api.POST("/api/v1/games", {
         body: toGameInput(reference, state),
         headers: await csrfHeaders(api),
       });
@@ -185,7 +215,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         // The Share sheet asks "Get told when people ask to join?" (COURTAL-80).
         offerPush("created", data.id);
         replaceSheet(`share:${data.id}`);
-      } else {
+      } else if (response.status !== 400 || !refused(error)) {
         showToast(response.status === 401 ? t.signIn : t.failed);
       }
     } catch {
@@ -196,7 +226,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   }
 
   async function save() {
-    if (!ready || busy || !editId) return;
+    if (busy || !editId || !steps.check()) return;
     setBusy(true);
     try {
       const api = browserApi();
@@ -214,7 +244,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         closeSheet();
       } else if ((error as Problem | undefined)?.type?.endsWith("/spot-taken")) {
         showToast(t.spotTaken);
-      } else {
+      } else if (response.status !== 400 || !refused(error)) {
         showToast(response.status === 401 ? t.signIn : t.saveFailed);
       }
     } catch {
@@ -243,8 +273,6 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       </Sheet>
     );
   }
-  // How a game of a series repeats is changed with the series (COURTAL-92), not here.
-  const inSeries = !!edited?.series;
 
   return (
     <Sheet
@@ -253,12 +281,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       closeLabel={messages.sheet.close}
       height={95}
       footer={
-        <Button
-          fullWidth
-          disabled={!ready || busy}
-          aria-busy={busy || undefined}
-          onClick={edit ? save : create}
-        >
+        <Button fullWidth disabled={busy} aria-busy={busy || undefined} onClick={edit ? save : create}>
           {edit ? t.save : t.create}
         </Button>
       }
@@ -369,95 +392,183 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         onChange={(court) => act({ type: "court", court })}
       />
 
-      {state.court === "have" ? (
+      {later ? (
+        <>
+          <p className={styles.hint}>{t.laterHint}</p>
+          <FormPart
+            ref={steps.ref("days")}
+            labelledBy={`${id}-days`}
+            error={steps.error("days")}
+            head={
+              <h3 id={`${id}-days`} className={styles.label}>
+                {t.days}
+              </h3>
+            }
+          >
+            <div className={styles.days}>
+              {week.map((d) => (
+                <DayButton
+                  key={d.date}
+                  weekday={d.initial}
+                  day={d.day}
+                  label={d.label}
+                  pressed={state.days.includes(d.date)}
+                  onClick={() => act({ type: "toggleDay", date: d.date })}
+                />
+              ))}
+            </div>
+          </FormPart>
+          <FormPart
+            ref={steps.ref("times")}
+            labelledBy={`${id}-times`}
+            locked={steps.locked("times")}
+            lockedHint={t.daysFirst}
+            error={steps.error("times")}
+            head={
+              <h3 id={`${id}-times`} className={styles.label}>
+                {t.times}
+              </h3>
+            }
+          >
+            <div className={styles.tiles}>
+              {reference.timeWindows.map((w) => (
+                <TimeTile
+                  key={w.id}
+                  className={w.id === "anytime" ? styles.wideTile : undefined}
+                  title={w.label}
+                  detail={w.hours}
+                  pressed={state.windows.includes(w.id)}
+                  onClick={() => act({ type: "toggleWindow", windowId: w.id })}
+                />
+              ))}
+            </div>
+          </FormPart>
+        </>
+      ) : (
         <>
           <p className={styles.hint}>{t.haveHint}</p>
-          {venues.length > 0 ? (
-            <>
+          <FormPart
+            ref={steps.ref("venue")}
+            labelledBy={`${id}-venue`}
+            error={steps.error("venue")}
+            lineId={`${id}-venue-line`}
+            head={
               <h3 id={`${id}-venue`} className={styles.label}>
                 {t.venue}
               </h3>
-              <div className={styles.chipWrap} role="group" aria-labelledby={`${id}-venue`}>
-                {venues.map((v) => (
-                  <Chip
-                    key={v.id}
-                    pressed={state.venueId === v.id}
-                    onClick={() => act({ type: "venue", venueId: v.id })}
-                  >
-                    {v.short}
-                  </Chip>
-                ))}
-              </div>
-            </>
-          ) : (
-            <TextInput
-              className={styles.venueField}
-              label={t.venue}
-              placeholder={t.venueName}
-              enterKeyHint="done"
-              maxLength={100}
-              value={state.venueText}
-              onChange={(event) => act({ type: "venueText", value: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.currentTarget.blur();
-              }}
+            }
+          >
+            <VenueMap
+              open={open}
+              cityId={state.cityId}
+              sportId={state.sportId}
+              chosenId={state.venueId}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
             />
-          )}
+            <VenueSearch
+              cityId={state.cityId}
+              sportId={state.sportId}
+              text={state.venueText}
+              venueId={state.venueId}
+              invalid={steps.error("venue") !== null}
+              describedBy={steps.error("venue") ? `${id}-venue-line` : undefined}
+              onType={(value) => act({ type: "venueText", value })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+            />
+          </FormPart>
 
-          <h3 id={`${id}-day`} className={styles.label}>
-            {t.day}
-          </h3>
-          <div className={styles.days} role="group" aria-labelledby={`${id}-day`}>
-            {week.map((d) => (
-              <DayButton
-                key={d.date}
-                weekday={d.initial}
-                day={d.day}
-                label={d.label}
-                pressed={state.day === d.date}
-                onClick={() => act({ type: "day", date: d.date })}
+          <FormPart
+            ref={steps.ref("day")}
+            labelledBy={`${id}-day`}
+            locked={steps.locked("day")}
+            lockedHint={t.venueFirst}
+            error={steps.error("day")}
+            head={
+              <h3 id={`${id}-day`} className={styles.label}>
+                {t.day}
+              </h3>
+            }
+          >
+            <div className={styles.days}>
+              {week.map((d) => (
+                <DayButton
+                  key={d.date}
+                  weekday={d.initial}
+                  day={d.day}
+                  label={d.label}
+                  pressed={state.day === d.date}
+                  onClick={() => act({ type: "day", date: d.date })}
+                />
+              ))}
+            </div>
+          </FormPart>
+
+          <FormPart
+            ref={steps.ref("start")}
+            labelledBy={`${id}-start`}
+            locked={steps.locked("start")}
+            lockedHint={t.dayFirst}
+            error={steps.error("start")}
+            head={
+              <h3 id={`${id}-start`} className={styles.label}>
+                {t.start}
+              </h3>
+            }
+          >
+            <StartTimes time={state.time} act={act} />
+            <div className={styles.minutes}>
+              <span id={`${id}-minutes`} className={styles.hintLabel}>
+                {t.minutes}
+              </span>
+              <SegmentedControl
+                className={styles.minutesControl}
+                labelledBy={`${id}-minutes`}
+                options={[
+                  { value: "00", label: ":00" },
+                  { value: "30", label: ":30" },
+                ]}
+                value={(state.time?.split(":")[1] ?? "00") as "00" | "30"}
+                onChange={(minutes) => act({ type: "minutes", minutes })}
               />
-            ))}
-          </div>
+            </div>
+          </FormPart>
 
-          <h3 id={`${id}-start`} className={styles.label}>
-            {t.start}
-          </h3>
-          <StartTimes labelledBy={`${id}-start`} time={state.time} act={act} />
-          <div className={styles.minutes}>
-            <span id={`${id}-minutes`} className={styles.hintLabel}>
-              {t.minutes}
-            </span>
-            <SegmentedControl
-              className={styles.minutesControl}
-              labelledBy={`${id}-minutes`}
-              options={[
-                { value: "00", label: ":00" },
-                { value: "30", label: ":30" },
-              ]}
-              value={(state.time?.split(":")[1] ?? "00") as "00" | "30"}
-              onChange={(minutes) => act({ type: "minutes", minutes })}
-            />
-          </div>
-
-          <h3 id={`${id}-length`} className={styles.label}>
-            {t.length}
-          </h3>
-          <SegmentedControl
+          <FormPart
+            ref={steps.ref("length")}
             labelledBy={`${id}-length`}
-            options={LENGTHS.map((m) => ({
-              value: String(m),
-              label: format(t.lengthOption, { minutes: m }),
-            }))}
-            value={String(state.lengthMinutes)}
-            onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
-          />
+            locked={steps.locked("length")}
+            lockedHint={t.startFirst}
+            error={steps.error("length")}
+            head={
+              <h3 id={`${id}-length`} className={styles.label}>
+                {t.length}
+              </h3>
+            }
+          >
+            <SegmentedControl
+              labelledBy={`${id}-length`}
+              options={LENGTHS.map((m) => ({
+                value: String(m),
+                label: format(t.lengthOption, { minutes: m }),
+              }))}
+              value={String(state.lengthMinutes)}
+              onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
+            />
+          </FormPart>
 
           {inSeries ? null : (
-            <>
-              <h3 id={`${id}-repeat`} className={styles.label}>
-                {t.repeat}
-              </h3>
+            <FormPart
+              ref={steps.ref("repeat")}
+              labelledBy={`${id}-repeat`}
+              locked={steps.locked("repeat")}
+              lockedHint={t.startFirst}
+              error={steps.error("repeat")}
+              head={
+                <h3 id={`${id}-repeat`} className={styles.label}>
+                  {t.repeat}
+                </h3>
+              }
+            >
               <SegmentedControl
                 labelledBy={`${id}-repeat`}
                 options={REPEATS.map((r) => ({ value: r, label: t[r] }))}
@@ -474,81 +585,59 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
                     : t.pickDay}
                 </p>
               )}
-            </>
+            </FormPart>
           )}
-        </>
-      ) : (
-        <>
-          <p className={styles.hint}>{t.laterHint}</p>
-          <h3 id={`${id}-days`} className={styles.label}>
-            {t.days}
-          </h3>
-          <div className={styles.days} role="group" aria-labelledby={`${id}-days`}>
-            {week.map((d) => (
-              <DayButton
-                key={d.date}
-                weekday={d.initial}
-                day={d.day}
-                label={d.label}
-                pressed={state.days.includes(d.date)}
-                onClick={() => act({ type: "toggleDay", date: d.date })}
-              />
-            ))}
-          </div>
-          <h3 id={`${id}-times`} className={styles.label}>
-            {t.times}
-          </h3>
-          <div className={styles.tiles} role="group" aria-labelledby={`${id}-times`}>
-            {reference.timeWindows.map((w) => (
-              <TimeTile
-                key={w.id}
-                className={w.id === "anytime" ? styles.wideTile : undefined}
-                title={w.label}
-                detail={w.hours}
-                pressed={state.windows.includes(w.id)}
-                onClick={() => act({ type: "toggleWindow", windowId: w.id })}
-              />
-            ))}
-          </div>
         </>
       )}
 
-      <h3 className={styles.label}>{t.whoCanJoin}</h3>
-      <div className={styles.card}>
-        <SwitchRow
-          className={styles.cardSwitch}
-          title={t.openToEveryone}
-          description={state.openToEveryone ? t.openOn : t.openOff}
-          checked={state.openToEveryone}
-          onChange={(on) => act({ type: "openToEveryone", on })}
-        />
-        {state.openToEveryone && (
-          <div role="group" aria-labelledby={`${id}-open`}>
-            <p id={`${id}-open`} className={styles.openLabel}>
-              {t.openTheseSpots}
-            </p>
-            {rows.map((row, r) =>
-              free[r] > 0 ? (
-                <CheckboxRow
-                  key={`${fmt.id}-${row.labelId}`}
-                  className={styles.cardRow}
-                  label={withPositions ? positionLabel(row.labelId) : t.openSpots}
-                  detail={format(t.left, { count: free[r] })}
-                  checked={!state.closedRows.includes(r)}
-                  onChange={() => act({ type: "toggleOpenRow", row: r })}
-                />
-              ) : null,
-            )}
-          </div>
-        )}
-        <SwitchRow
-          className={`${styles.cardSwitch} ${styles.divided}`}
-          title={t.approve}
-          description={state.linkJoin === "instant" ? t.approveOn : t.approveOff}
-          checked={state.linkJoin === "instant"}
-          onChange={(on) => act({ type: "linkJoin", linkJoin: on ? "instant" : "approval" })}
-        />
-      </div>
+      <FormPart
+        ref={steps.ref("join")}
+        labelledBy={`${id}-join`}
+        locked={steps.locked("join")}
+        lockedHint={later ? t.timesFirst : t.startFirst}
+        error={steps.error("join")}
+        head={
+          <h3 id={`${id}-join`} className={styles.label}>
+            {t.whoCanJoin}
+          </h3>
+        }
+      >
+        <div className={styles.card}>
+          <SwitchRow
+            className={styles.cardSwitch}
+            title={t.openToEveryone}
+            description={state.openToEveryone ? t.openOn : t.openOff}
+            checked={state.openToEveryone}
+            onChange={(on) => act({ type: "openToEveryone", on })}
+          />
+          {state.openToEveryone && (
+            <div role="group" aria-labelledby={`${id}-open`}>
+              <p id={`${id}-open`} className={styles.openLabel}>
+                {t.openTheseSpots}
+              </p>
+              {rows.map((row, r) =>
+                free[r] > 0 ? (
+                  <CheckboxRow
+                    key={`${fmt.id}-${row.labelId}`}
+                    className={styles.cardRow}
+                    label={withPositions ? positionLabel(row.labelId) : t.openSpots}
+                    detail={format(t.left, { count: free[r] })}
+                    checked={!state.closedRows.includes(r)}
+                    onChange={() => act({ type: "toggleOpenRow", row: r })}
+                  />
+                ) : null,
+              )}
+            </div>
+          )}
+          <SwitchRow
+            className={`${styles.cardSwitch} ${styles.divided}`}
+            title={t.approve}
+            description={state.linkJoin === "instant" ? t.approveOn : t.approveOff}
+            checked={state.linkJoin === "instant"}
+            onChange={(on) => act({ type: "linkJoin", linkJoin: on ? "instant" : "approval" })}
+          />
+        </div>
+      </FormPart>
     </Sheet>
   );
 }
@@ -747,10 +836,10 @@ export function CityPicker({
 }
 
 /** "Start": a tile per hour from 06:00 to 23:00. The chosen hour shows the chosen minutes. */
-function StartTimes({ labelledBy, time, act }: { labelledBy: string; time: string | null; act: Act }) {
+function StartTimes({ time, act }: { time: string | null; act: Act }) {
   const [hour, minutes = "00"] = time ? time.split(":") : [];
   return (
-    <div className={styles.times} role="group" aria-labelledby={labelledBy}>
+    <div className={styles.times}>
       {HOURS.map((h) => {
         const on = hour !== undefined && Number(hour) === h;
         return (

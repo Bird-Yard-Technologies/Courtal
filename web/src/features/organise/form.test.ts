@@ -8,8 +8,13 @@ import {
   freeSpots,
   initialState,
   makeReducer,
+  missingIn,
+  partOfField,
+  partsOf,
+  partValues,
   rowsOf,
   toGameInput,
+  venueName,
   type Action,
   type OrganiseState,
 } from "./form";
@@ -135,21 +140,109 @@ describe("players", () => {
 describe("where and when", () => {
   it("offers the city's venues that host the sport, and a typed name elsewhere", () => {
     const cluj = kitGame();
-    expect(canCreate(reference, cluj)).toBe(true);
+    expect(canCreate(cluj)).toBe(true);
 
     const bucharest = apply(cluj, { type: "city", cityId: "buc" });
     expect(bucharest.venueId).toBeNull();
-    expect(canCreate(reference, bucharest)).toBe(false);
+    expect(canCreate(bucharest)).toBe(false);
     const typed = apply(bucharest, { type: "venueText", value: "  Arena Nord " });
-    expect(canCreate(reference, typed)).toBe(true);
+    expect(canCreate(typed)).toBe(true);
     expect(toGameInput(reference, typed)).toMatchObject({ venueId: null, customVenueName: "Arena Nord" });
   });
 
   it("needs a venue, a day and a start time before Create game", () => {
     const state = kitGame();
-    expect(canCreate(reference, { ...state, day: null })).toBe(false);
-    expect(canCreate(reference, { ...state, time: null })).toBe(false);
-    expect(canCreate(reference, { ...state, venueId: null })).toBe(false);
+    expect(canCreate({ ...state, day: null })).toBe(false);
+    expect(canCreate({ ...state, time: null })).toBe(false);
+    expect(canCreate({ ...state, venueId: null, venueText: " " })).toBe(false);
+  });
+
+  it("takes the venue from the search, or keeps the place that was typed", () => {
+    const picked = kitGame();
+    expect(picked).toMatchObject({ venueId: "faget", venueText: venueName(picked) });
+    expect(toGameInput(reference, picked)).toMatchObject({ venueId: "faget", customVenueName: null });
+
+    // A name from the search goes into the field as it came, also for a venue the reference data lacks.
+    const named = apply(picked, { type: "venue", venueId: "new-venue", name: "Arena Nouă" });
+    expect(named).toMatchObject({ venueId: "new-venue", venueText: "Arena Nouă" });
+    expect(apply(picked, { type: "venue", venueId: "nowhere" })).toBe(picked);
+
+    // Typing again drops the venue that was chosen: what is in the field is the place.
+    const typed = apply(picked, { type: "venueText", value: "Behind the school " });
+    expect(typed.venueId).toBeNull();
+    expect(toGameInput(reference, typed)).toMatchObject({
+      venueId: null,
+      customVenueName: "Behind the school",
+    });
+  });
+
+  it("keeps a chosen venue through a change of sport or city only if it hosts the sport there", () => {
+    const venue = reference.venues.find((v) => v.sports.length > 1)!;
+    const [first, second] = venue.sports;
+    let state = apply(
+      initialState(reference, first, venue.cityId),
+      { type: "venue", venueId: venue.id },
+      { type: "sport", sportId: second },
+    );
+    expect(state).toMatchObject({ venueId: venue.id, venueText: venue.name });
+
+    const other = reference.sports.find((s) => !venue.sports.includes(s.id))!;
+    state = apply(state, { type: "sport", sportId: other.id });
+    expect(state).toMatchObject({ venueId: null, venueText: "" });
+
+    // A typed place is not tied to a sport or a city.
+    state = apply(state, { type: "venueText", value: "Parcul Central" }, { type: "sport", sportId: first });
+    expect(apply(state, { type: "city", cityId: "buc" }).venueText).toBe("Parcul Central");
+  });
+});
+
+describe("one part at a time", () => {
+  it("lists the parts in the sheet's order, without Repeat for a game of a series", () => {
+    const have = initialState(reference, "football");
+    expect(partsOf(have)).toEqual(["venue", "day", "start", "length", "repeat", "join"]);
+    expect(partsOf(have, true)).toEqual(["venue", "day", "start", "length", "join"]);
+    expect(partsOf({ court: "find_later" })).toEqual(["days", "times", "join"]);
+  });
+
+  it("says what is missing: a venue, a day and a start, or days and times for Find one later", () => {
+    const fresh = initialState(reference, "football");
+    expect(missingIn(fresh)).toEqual({ venue: true, day: true, start: true });
+    expect(missingIn(apply(fresh, { type: "venueText", value: "Arena" }))).toEqual({
+      day: true,
+      start: true,
+    });
+    expect(missingIn(kitGame())).toEqual({});
+
+    const later = apply(fresh, { type: "court", court: "find_later" });
+    expect(missingIn(later)).toEqual({ days: true, times: true });
+    expect(missingIn(apply(later, { type: "toggleDay", date: "2026-12-12" }))).toEqual({ times: true });
+  });
+
+  it("gives each part a value that changes when the part does", () => {
+    const state = kitGame();
+    const before = partValues(state);
+    const after = partValues(apply(state, { type: "hour", hour: 20 }));
+    expect(after.start).not.toBe(before.start);
+    expect({ ...after, start: before.start }).toEqual(before);
+    expect(partValues(apply(state, { type: "venueText", value: "Arena" })).venue).not.toBe(before.venue);
+  });
+
+  it("finds the part of a field the API refused", () => {
+    const have = { court: "have" } as const;
+    const later = { court: "find_later" } as const;
+    expect(partOfField("venueId", have)).toBe("venue");
+    expect(partOfField("customVenueName", have)).toBe("venue");
+    expect(partOfField("day", have)).toBe("day");
+    expect(partOfField("startTime", have)).toBe("start");
+    expect(partOfField("lengthMinutes", have)).toBe("length");
+    expect(partOfField("repeat", have)).toBe("repeat");
+    expect(partOfField("publicPositionIds[0]", have)).toBe("join");
+    expect(partOfField("candidateDays[1]", later)).toBe("days");
+    expect(partOfField("timeWindowIds", later)).toBe("times");
+    // A part that is not on screen cannot be marked, nor a field the form has no part for.
+    expect(partOfField("candidateDays", have)).toBeNull();
+    expect(partOfField("startTime", later)).toBeNull();
+    expect(partOfField("sportId", have)).toBeNull();
   });
 
   it("keeps the hour when the minutes change, and starts from 19 when the minutes come first", () => {
@@ -161,7 +254,7 @@ describe("where and when", () => {
 
   it("for Find one later, needs at least one day and one time, and Anytime stands alone", () => {
     let state = apply(initialState(reference, "football"), { type: "court", court: "find_later" });
-    expect(canCreate(reference, state)).toBe(false);
+    expect(canCreate(state)).toBe(false);
     state = apply(
       state,
       { type: "toggleDay", date: "2026-12-12" },
@@ -174,7 +267,7 @@ describe("where and when", () => {
       { type: "toggleWindow", windowId: "morning" },
     );
     expect(state.windows).toEqual(["evening", "morning"]);
-    expect(canCreate(reference, state)).toBe(true);
+    expect(canCreate(state)).toBe(true);
     state = apply(state, { type: "toggleWindow", windowId: "anytime" });
     expect(state.windows).toEqual(["anytime"]);
     state = apply(state, { type: "toggleWindow", windowId: "midday" });

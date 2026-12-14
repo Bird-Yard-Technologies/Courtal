@@ -1,0 +1,75 @@
+/*
+ * A part of a step-by-step form (COURTAL-130). Not in the kit: the prototype lets every part be filled in
+ * any order. The space above is the form labels' own (22 px), so a part sits where its label did.
+ */
+.part {
+  min-width: 0;
+  margin: 1.375rem 0 0;
+  /* Room above a part that is scrolled to the top of the sheet */
+  scroll-margin-top: 16px;
+}
+
+.body {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The focus lands here on the first missing part: its red frame shows where. */
+.part:focus {
+  outline: none;
+}
+
+/* The label brings its own space above and below; here the part and the head give it. */
+.head {
+  margin-bottom: 0.625rem;
+}
+
+/* Two classes, to win over the label's own margins wherever its stylesheet is loaded */
+.part .head > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* What to do first, or what is missing: one line between the label and the controls. */
+.line {
+  margin: -0.25rem 0 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-ink-2);
+}
+
+.error {
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+/* Greyed out: the controls. The label, what is beside it and the line stay as they are. */
+.locked .body {
+  opacity: 0.4;
+}
+
+.locked .body :is(button, label, input) {
+  cursor: default;
+}
+
+/*
+ * Some controls dim themselves when disabled (chips, switches, rows, text fields) and some do not. The
+ * part dims all of them once and alike, so the controls' own dimming is taken off here.
+ */
+.locked .body * {
+  opacity: 1 !important;
+}
+
+/*
+ * Missing: a frame in the danger colour, 10 px around the part. The margins take the 10 px back, so
+ * nothing in the form moves when the frame comes and goes.
+ */
+.invalid {
+  margin: calc(1.375rem - 10px) -10px -10px;
+  padding: 10px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--color-danger);
+}

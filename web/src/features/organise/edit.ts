@@ -10,7 +10,6 @@ import {
   LENGTHS,
   rowsOf,
   sportOf,
-  venuesFor,
   type LengthMinutes,
   type OrganiseState,
   type Spot,
@@ -57,8 +56,6 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
   // The organiser is always in the game: in the first row if the roster did not say where.
   if (!slots.some((row) => row.some((spot) => spot.kind === "you"))) slots[0]?.unshift({ kind: "you" });
 
-  const venues = venuesFor(reference, { sportId: sport.id, cityId: game.cityId });
-  const listed = venues.find((venue) => venue.id === game.venue.id);
   const later = game.court === "find_later";
   const length = LENGTHS.includes(game.lengthMinutes as LengthMinutes)
     ? (game.lengthMinutes as LengthMinutes)
@@ -77,9 +74,9 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     ...base,
     levelId: game.levelId as LevelId,
     slots,
-    venueId: listed ? listed.id : null,
-    // A place the organiser typed, in a city with no venues to pick from.
-    venueText: listed || venues.length || later ? "" : game.venue.name,
+    // A venue from the search, or with no id a place the organiser typed.
+    venueId: later ? null : (game.venue.id ?? null),
+    venueText: later ? "" : game.venue.name,
     court: game.court,
     day: !later && game.startsAt ? bucharestDate(game.startsAt) : null,
     time: !later && game.startsAt ? bucharestTime(game.startsAt) : null,

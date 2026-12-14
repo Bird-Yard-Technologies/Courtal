@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import { fieldRoot, type Missing } from "@/lib/form-steps";
 import type { Format, LevelId, OrganiseReference, Sport, TimeWindowId } from "@/lib/reference";
 
 export type GameInput = components["schemas"]["GameInput"];
@@ -26,7 +27,9 @@ export type OrganiseState = {
   adding: number | null;
   draft: string;
   cityId: string;
+  /** The venue chosen from the search, or null for a place that was typed. */
   venueId: string | null;
+  /** What the venue search field holds: the chosen venue's full name, or what was typed. */
   venueText: string;
   court: CourtStatus;
   /** "I have a court": the day, "YYYY-MM-DD", and the start, "19:00". */
@@ -122,16 +125,25 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
   };
 }
 
-/** The venues to pick from: those in the chosen city that host the sport. Empty means "type a name". */
-export function venuesFor(reference: OrganiseReference, state: Pick<OrganiseState, "sportId" | "cityId">) {
-  return reference.venues.filter((v) => v.cityId === state.cityId && v.sports.includes(state.sportId));
+/** The venue's name, chosen from the search or typed, or null when there is none yet. */
+export function venueName(state: Pick<OrganiseState, "venueText">): string | null {
+  return state.venueText.trim() || null;
 }
 
-/** The venue's name, picked or typed, or null when there is none yet. */
-export function venueName(reference: OrganiseReference, state: OrganiseState): string | null {
-  const venues = venuesFor(reference, state);
-  if (venues.length) return venues.find((v) => v.id === state.venueId)?.name ?? null;
-  return state.venueText.trim() || null;
+/**
+ * The venue after the sport or the city changed. A chosen venue stays only if it hosts the sport in the
+ * city; a typed place stays as typed.
+ */
+function venueAfter(
+  reference: OrganiseReference,
+  state: OrganiseState,
+  next: Pick<OrganiseState, "sportId" | "cityId">,
+): Pick<OrganiseState, "venueId" | "venueText"> {
+  if (state.venueId === null) return { venueId: null, venueText: state.venueText };
+  const venue = reference.venues.find((v) => v.id === state.venueId);
+  return venue && venue.cityId === next.cityId && venue.sports.includes(next.sportId)
+    ? { venueId: state.venueId, venueText: state.venueText }
+    : { venueId: null, venueText: "" };
 }
 
 export function filledCount(state: OrganiseState): number {
@@ -149,10 +161,86 @@ export function freeSpots(reference: OrganiseReference, state: OrganiseState): n
   return rowsOf(reference, state).map((row, i) => row.total - (state.slots[i]?.length ?? 0));
 }
 
-/** Whether Create game can be used: a venue, day and time, or for "Find one later" days and times. */
-export function canCreate(reference: OrganiseReference, state: OrganiseState): boolean {
-  if (state.court === "find_later") return state.days.length > 0 && state.windows.length > 0;
-  return venueName(reference, state) !== null && state.day !== null && state.time !== null;
+/**
+ * The parts of the form that can be incomplete or greyed out (COURTAL-130). Everything above them, from
+ * Sport to Court, always has a value.
+ */
+export type OrganisePart = "venue" | "day" | "start" | "length" | "repeat" | "days" | "times" | "join";
+
+/**
+ * The parts on screen, in the sheet's order: with a court, the venue, the day, the start, the length and
+ * how it repeats; with "Find one later", days and times. Who can join comes last. A game of a series
+ * cannot change how it repeats.
+ */
+export function partsOf(state: Pick<OrganiseState, "court">, inSeries = false): OrganisePart[] {
+  if (state.court === "find_later") return ["days", "times", "join"];
+  return inSeries
+    ? ["venue", "day", "start", "length", "join"]
+    : ["venue", "day", "start", "length", "repeat", "join"];
+}
+
+/**
+ * What is missing before the game can be created: a venue, a day and a start time, or for "Find one
+ * later" at least one day and one time. Length, Repeat and Who can join always have a value.
+ */
+export function missingIn(state: OrganiseState): Missing<OrganisePart, true> {
+  const missing: Missing<OrganisePart, true> = {};
+  if (state.court === "find_later") {
+    if (!state.days.length) missing.days = true;
+    if (!state.windows.length) missing.times = true;
+  } else {
+    if (venueName(state) === null) missing.venue = true;
+    if (state.day === null) missing.day = true;
+    if (state.time === null) missing.start = true;
+  }
+  return missing;
+}
+
+/** Whether Create game has everything it needs. */
+export function canCreate(state: OrganiseState): boolean {
+  return Object.keys(missingIn(state)).length === 0;
+}
+
+/** Each part's value as text, to tell when a part the API refused has been changed. */
+export function partValues(state: OrganiseState): Record<OrganisePart, string> {
+  return {
+    venue: `${state.venueId ?? ""}:${state.venueText.trim()}`,
+    day: state.day ?? "",
+    start: state.time ?? "",
+    length: String(state.lengthMinutes),
+    repeat: state.repeat,
+    days: state.days.join(),
+    times: state.windows.join(),
+    join: JSON.stringify([state.openToEveryone, state.closedRows, state.linkJoin]),
+  };
+}
+
+/** The part a field of `GameInput` belongs to, for a 400 from the API that names it. */
+export function partOfField(field: string, state: Pick<OrganiseState, "court">): OrganisePart | null {
+  const later = state.court === "find_later";
+  switch (fieldRoot(field)) {
+    case "venueId":
+    case "customVenueName":
+      return later ? null : "venue";
+    case "day":
+      return later ? null : "day";
+    case "startTime":
+      return later ? null : "start";
+    case "lengthMinutes":
+      return later ? null : "length";
+    case "repeat":
+      return later ? null : "repeat";
+    case "candidateDays":
+      return later ? "days" : null;
+    case "timeWindowIds":
+      return later ? "times" : null;
+    case "openToEveryone":
+    case "publicPositionIds":
+    case "linkJoin":
+      return "join";
+    default:
+      return null;
+  }
 }
 
 export type Action =
@@ -166,7 +254,9 @@ export type Action =
   | { type: "remove"; row: number; index: number }
   | { type: "invite"; userId: string; firstName: string }
   | { type: "city"; cityId: string }
-  | { type: "venue"; venueId: string }
+  /** A venue chosen from the search. Without `name`, the name is the reference data's. */
+  | { type: "venue"; venueId: string; name?: string }
+  /** Typing in the venue search: what was chosen before no longer holds. */
   | { type: "venueText"; value: string }
   | { type: "court"; court: CourtStatus }
   | { type: "day"; date: string }
@@ -206,7 +296,7 @@ export function makeReducer(reference: OrganiseReference) {
           ...state,
           sportId: sport.id,
           formatId: sport.defaultFormatId,
-          venueId: null,
+          ...venueAfter(reference, state, { sportId: sport.id, cityId: state.cityId }),
           adding: null,
         };
         return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
@@ -263,11 +353,17 @@ export function makeReducer(reference: OrganiseReference) {
         return slots ? { ...state, slots } : state;
       }
       case "city":
-        return { ...state, cityId: action.cityId, venueId: null };
-      case "venue":
-        return { ...state, venueId: action.venueId };
+        return {
+          ...state,
+          cityId: action.cityId,
+          ...venueAfter(reference, state, { sportId: state.sportId, cityId: action.cityId }),
+        };
+      case "venue": {
+        const name = action.name ?? reference.venues.find((v) => v.id === action.venueId)?.name;
+        return name ? { ...state, venueId: action.venueId, venueText: name } : state;
+      }
       case "venueText":
-        return { ...state, venueText: action.value };
+        return { ...state, venueId: null, venueText: action.value };
       case "court":
         return { ...state, court: action.court };
       case "day":
@@ -326,7 +422,6 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
   const free = freeSpots(reference, state);
   const positionOf = (row: number) => (withPositions ? rows[row].positionId : null);
   const later = state.court === "find_later";
-  const venues = venuesFor(reference, state);
 
   let organiserPositionId: string | null = null;
   const namedPlayers: GameInput["namedPlayers"] = [];
@@ -348,8 +443,8 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     positionsEnabled: withPositions,
     levelId: state.levelId,
     cityId: state.cityId,
-    venueId: later || !venues.length ? null : state.venueId,
-    customVenueName: later || venues.length ? null : state.venueText.trim() || null,
+    venueId: later ? null : state.venueId,
+    customVenueName: later || state.venueId ? null : venueName(state),
     court: state.court,
     day: later ? null : state.day,
     startTime: later ? null : state.time,

@@ -4,14 +4,22 @@ import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION } from "./push-fixtures";
+import { chooseVenue, setUpVenues } from "./venues-fixtures";
 
 /*
  * The Organise a game sheet (COURTAL-60), against the Prism mock server. Creating a game needs a session:
  * until sign-in exists on the website (COURTAL-54 and 55), the tests set the session cookie the mock checks.
+ * The venues come from a stand-in for the venues API (venues-fixtures.ts), which searches as the API does.
+ * How the form unlocks part by part and marks what is missing is in guided-forms.spec.ts, and the venue
+ * map in venue-map.spec.ts.
  */
 
 const sheet = (page: Page) => page.locator('dialog[data-sheet="organise"]');
 const createButton = (page: Page) => sheet(page).getByRole("button", { name: "Create game" });
+const venueField = (page: Page) => sheet(page).getByRole("combobox", { name: "Venue" });
+/** The controls of a part of the form: disabled while the part is greyed out (guided-forms.spec.ts). */
+const part = (page: Page, name: string) =>
+  sheet(page).getByRole("group", { name, exact: true }).locator(":scope > fieldset");
 
 async function signIn(page: Page, baseURL: string | undefined) {
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
@@ -43,7 +51,7 @@ async function fillKitGame(page: Page) {
   await radio(s, "Format", "6v6").click();
   await addName(page, "Defender", "Vlad");
   await addName(page, "Forward", "Mara");
-  await s.getByRole("button", { name: "Făget Sport Arena" }).click();
+  await chooseVenue(page, 'dialog[data-sheet="organise"]', "Făg", "Făget Sport Arena");
   await s.getByRole("group", { name: "Day" }).getByRole("button").nth(4).click();
   await s.getByRole("button", { name: "19:00" }).click();
 }
@@ -59,14 +67,15 @@ async function createAndReadBody(page: Page) {
 test.describe("Organise a game", () => {
   test.beforeEach(async ({ page, baseURL }) => {
     await signIn(page, baseURL);
+    await setUpVenues(page);
   });
 
   test("creates the game in the screenshots and shows it in the Share sheet", async ({ page }) => {
     await openOrganise(page);
-    await expect(createButton(page)).toBeDisabled();
+    await expect(part(page, "Day")).toHaveAttribute("disabled", "");
     await fillKitGame(page);
     await expect(sheet(page).getByText("3 of 12 in")).toBeVisible();
-    await expect(createButton(page)).toBeEnabled();
+    await expect(part(page, "Who can join")).not.toHaveAttribute("disabled");
 
     const day = await sheet(page)
       .getByRole("group", { name: "Day" })
@@ -176,17 +185,110 @@ test.describe("Organise a game", () => {
     ]);
   });
 
-  test("tennis has no positions and offers the tennis venues", async ({ page }) => {
+  test("tennis has no positions and suggests the tennis venues", async ({ page }) => {
     await openOrganise(page);
     const s = sheet(page);
     await s.getByRole("group", { name: "Sport" }).getByRole("button", { name: "Tennis" }).click();
     await expect(s.getByRole("switch", { name: "Play with positions" })).toHaveCount(0);
     await expect(s.getByText("4 players")).toBeVisible();
-    for (const venue of ["Clujana", "Unirea", "Ciprian Porumb", "Enjoy"]) {
-      await expect(
-        s.getByRole("group", { name: "Venue" }).getByRole("button", { name: venue }),
-      ).toBeVisible();
-    }
+    // One letter is enough, and each venue shows its full name. Only venues that host tennis.
+    await venueField(page).fill("t");
+    await expect(s.getByRole("listbox", { name: "Venues that match" }).getByRole("option")).toHaveText([
+      "Baza Sportivă Unirea",
+      "Best Tenis Club",
+      "Clubul de Tenis „Enjoy”",
+      "Tenis Club „Ciprian Porumb”",
+      "Terenuri tenis Clujana",
+    ]);
+  });
+
+  test("finds a venue whatever the case and accents, by its name or its short name", async ({ page }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    const options = s.getByRole("listbox", { name: "Venues that match" }).getByRole("option");
+    await expect(venueField(page)).toHaveAttribute("aria-expanded", "false");
+
+    await venueField(page).fill("FAG");
+    await expect(options).toHaveText(["Făget Sport Arena"]);
+    await expect(venueField(page)).toHaveAttribute("aria-expanded", "true");
+    await venueField(page).fill("cmc");
+    await expect(options).toHaveText(["CMC, teren sintetic"]);
+    // Football is chosen: a tennis club is not suggested.
+    await venueField(page).fill("enjoy");
+    await expect(options).toHaveCount(0);
+    await expect(venueField(page)).toHaveAttribute("aria-expanded", "false");
+
+    await venueField(page).fill("uni");
+    await options.filter({ hasText: "Baza Sportivă Unirea" }).click();
+    await expect(venueField(page)).toHaveValue("Baza Sportivă Unirea");
+    await expect(options).toHaveCount(0);
+    // The field still has the focus, and Day is open now.
+    await expect(venueField(page)).toBeFocused();
+    await expect(part(page, "Day")).not.toHaveAttribute("disabled");
+
+    await s.getByRole("group", { name: "Day" }).getByRole("button").first().click();
+    await s.getByRole("button", { name: "19:00" }).click();
+    expect(await createAndReadBody(page)).toMatchObject({ venueId: "unirea", customVenueName: null });
+  });
+
+  test("chooses a suggestion with the keyboard, and Escape puts the suggestions away", async ({ page }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    const options = s.getByRole("listbox", { name: "Venues that match" }).getByRole("option");
+    await venueField(page).focus();
+    await page.keyboard.type("e");
+    await expect(options).toHaveText(["Baza Sportivă Unirea", "CMC, teren sintetic", "Făget Sport Arena"]);
+    await expect(options.and(s.locator('[aria-selected="true"]'))).toHaveCount(0);
+
+    await page.keyboard.press("ArrowDown");
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(options.nth(2)).toHaveAttribute("aria-selected", "true");
+    const marked = await options.nth(2).getAttribute("id");
+    await expect(venueField(page)).toHaveAttribute("aria-activedescendant", marked!);
+
+    // Escape closes the suggestions only: the sheet stays, with what was typed.
+    await page.keyboard.press("Escape");
+    await expect(options).toHaveCount(0);
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+    await expect(venueField(page)).toHaveValue("e");
+
+    // The next letter brings them back.
+    await page.keyboard.type("n");
+    await expect(options).toHaveText(["CMC, teren sintetic", "Făget Sport Arena"]);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(venueField(page)).toHaveValue("Făget Sport Arena");
+    await expect(options).toHaveCount(0);
+    await expect(venueField(page)).toBeFocused();
+  });
+
+  test("keeps a place that is not in the list, and drops a chosen venue when the sport changes", async ({
+    page,
+  }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    await chooseVenue(page, 'dialog[data-sheet="organise"]', "unirea", "Baza Sportivă Unirea");
+    // Unirea hosts tennis too, so it stays; it does not host padel.
+    await s.getByRole("group", { name: "Sport" }).getByRole("button", { name: "Tennis" }).click();
+    await expect(venueField(page)).toHaveValue("Baza Sportivă Unirea");
+    await s.getByRole("group", { name: "Sport" }).getByRole("button", { name: "Padel" }).click();
+    await expect(venueField(page)).toHaveValue("");
+    await expect(part(page, "Day")).toHaveAttribute("disabled", "");
+
+    await venueField(page).fill("Behind the school");
+    await expect(s.getByRole("option")).toHaveCount(0);
+    await expect(part(page, "Day")).not.toHaveAttribute("disabled");
+    // A typed place is not tied to a sport.
+    await s.getByRole("group", { name: "Sport" }).getByRole("button", { name: "Football" }).click();
+    await expect(venueField(page)).toHaveValue("Behind the school");
+    await s.getByRole("group", { name: "Day" }).getByRole("button").first().click();
+    await s.getByRole("button", { name: "19:00" }).click();
+    expect(await createAndReadBody(page)).toMatchObject({
+      venueId: null,
+      customVenueName: "Behind the school",
+    });
   });
 
   test("Find one later replaces the day and time with days and time windows", async ({ page }) => {
@@ -196,13 +298,13 @@ test.describe("Organise a game", () => {
     await expect(s.getByText("Players pick from your times. Book once it fills.")).toBeVisible();
     await expect(s.getByRole("group", { name: "Day", exact: true })).toHaveCount(0);
     await expect(s.getByRole("group", { name: "Venue" })).toHaveCount(0);
-    await expect(createButton(page)).toBeDisabled();
+    await expect(part(page, "Times")).toHaveAttribute("disabled", "");
 
     const days = s.getByRole("group", { name: "Days you can play" }).getByRole("button");
     await expect(days).toHaveCount(7);
     await days.nth(1).click();
     await days.nth(3).click();
-    await expect(createButton(page)).toBeDisabled();
+    await expect(part(page, "Who can join")).toHaveAttribute("disabled", "");
 
     const times = s.getByRole("group", { name: "Times" });
     await times.getByRole("button", { name: /Evening/ }).click();
@@ -211,7 +313,7 @@ test.describe("Organise a game", () => {
     await times.getByRole("button", { name: /Afternoon/ }).click();
     await times.getByRole("button", { name: /Evening/ }).click();
     await expect(times.getByRole("button", { name: /Anytime/ })).toHaveAttribute("aria-pressed", "false");
-    await expect(createButton(page)).toBeEnabled();
+    await expect(part(page, "Who can join")).not.toHaveAttribute("disabled");
 
     const body = await createAndReadBody(page);
     expect(body).toMatchObject({
@@ -231,7 +333,8 @@ test.describe("Organise a game", () => {
     await s.getByRole("radio", { name: "Bucharest" }).click();
     await expect(s.getByRole("button", { name: /Bucharest/ })).toHaveAttribute("aria-expanded", "false");
     await expect(s.getByText("Players and courts in this city")).toBeVisible();
-    await s.getByRole("textbox", { name: "Venue" }).fill("Arena Nord");
+    await venueField(page).fill("Arena Nord");
+    await expect(s.getByRole("option")).toHaveCount(0);
     await s.getByRole("group", { name: "Day" }).getByRole("button").first().click();
     await s.getByRole("button", { name: "08:00" }).click();
     await radio(s, "Minutes", ":30").click();
@@ -288,6 +391,15 @@ test.describe("Organise a game", () => {
   test("fits the screen, keeps every control reachable and passes axe", async ({ page }) => {
     await openOrganise(page);
     await expectLayoutOk(page, { within: "dialog[open]" });
+    // With the suggestions open under the venue field.
+    await venueField(page).fill("e");
+    await expect(sheet(page).getByRole("option")).toHaveCount(3);
+    await expectLayoutOk(page, { within: "dialog[open]" });
+    let results = await new AxeBuilder({ page }).include('dialog[data-sheet="organise"]').analyze();
+    expect(results.violations).toEqual([]);
+    await sheet(page).getByRole("option", { name: "Făget Sport Arena" }).click();
+    await sheet(page).getByRole("group", { name: "Day" }).getByRole("button").first().click();
+    await sheet(page).getByRole("button", { name: "19:00" }).click();
     await addName(page, "Defender", "Vlad");
     await sheet(page)
       .getByRole("group", { name: "Defender", exact: true })
@@ -297,7 +409,7 @@ test.describe("Organise a game", () => {
     await sheet(page).getByRole("switch", { name: "Open to everyone" }).click();
     await radio(sheet(page), "Repeat", "Biweekly").click();
     await expectLayoutOk(page, { within: "dialog[open]" });
-    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="organise"]').analyze();
+    results = await new AxeBuilder({ page }).include('dialog[data-sheet="organise"]').analyze();
     expect(results.violations).toEqual([]);
 
     await radio(sheet(page), "Court", "Find one later").click();
@@ -334,6 +446,7 @@ test.describe("Organise a game with a session the API refuses", () => {
           })
         : route.fallback(),
     );
+    await setUpVenues(page);
     await openOrganise(page);
     await fillKitGame(page);
     await createButton(page).click();
@@ -356,6 +469,11 @@ test.describe("Organise a game in Romanian", () => {
     ).toBeVisible();
     await expect(s.getByRole("group", { name: "Portar" })).toBeVisible();
     await expect(s.getByRole("switch", { name: "Acceptă automat" })).toHaveAttribute("aria-checked", "true");
-    await expect(s.getByRole("button", { name: "Creează meciul" })).toBeDisabled();
+    // The parts wait for one another in Romanian too.
+    await expect(
+      s.getByRole("group", { name: "Zi", exact: true }).locator(":scope > fieldset"),
+    ).toHaveAttribute("disabled", "");
+    await expect(s.getByText("Alege mai întâi locația.")).toBeVisible();
+    await expect(s.getByRole("combobox", { name: "Locație" })).toBeVisible();
   });
 });

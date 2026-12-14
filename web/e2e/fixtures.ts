@@ -1,6 +1,6 @@
 import { test as base, type Page } from "@playwright/test";
 
-import { standInForGoogle } from "./google";
+import { standInForGoogle, standInForGoogleMaps } from "./google";
 
 export type Options = {
   /**
@@ -25,6 +25,8 @@ export const test = base.extend<Options>({
   page: async ({ page, textZoom, signedIn, baseURL }, provide) => {
     // The sign-in sheets load Google's script; a test may answer it differently with its own route.
     await standInForGoogle(page);
+    // The venue map in Organise loads Google's map script: no test reaches Google for it either.
+    await standInForGoogleMaps(page);
     if (signedIn && baseURL) {
       await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL }]);
     }

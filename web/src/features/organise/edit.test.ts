@@ -95,7 +95,7 @@ describe("Edit game", () => {
     ]);
     // Goalkeeper and midfielder are not open to strangers.
     expect(state.closedRows).toEqual([0, 2]);
-    expect(canCreate(reference, state)).toBe(true);
+    expect(canCreate(state)).toBe(true);
   });
 
   it("sends back the game it was filled in from when nothing is changed", () => {
@@ -168,7 +168,24 @@ describe("Edit game", () => {
       windows: ["evening"],
       closedRows: [],
     });
-    expect(canCreate(reference, state)).toBe(true);
+    expect(canCreate(state)).toBe(true);
+  });
+
+  it("puts the venue's name in the search field, chosen or typed", () => {
+    expect(stateFromGame(reference, football(), TODAY)).toMatchObject({
+      venueId: "faget",
+      venueText: "Făget Sport Arena",
+    });
+    const typed = stateFromGame(
+      reference,
+      football({ venue: { id: null, name: "Behind the school" } }),
+      TODAY,
+    );
+    expect(typed).toMatchObject({ venueId: null, venueText: "Behind the school" });
+    expect(toGameInput(reference, typed)).toMatchObject({
+      venueId: null,
+      customVenueName: "Behind the school",
+    });
   });
 
   it("keeps a friend with an account as someone the organiser added", () => {

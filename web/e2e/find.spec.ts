@@ -62,6 +62,9 @@ const cell = (page: Page, day: string, from: number) =>
     name: `${day}, ${String(from).padStart(2, "0")}:00-${String(from + 1).padStart(2, "0")}:00`,
   });
 const perDay = (page: Page) => sheet(page).getByRole("switch", { name: "Different times per day" });
+/** The controls of a part of the form: disabled while the part is greyed out (guided-forms.spec.ts). */
+const part = (page: Page, name: string) =>
+  sheet(page).getByRole("group", { name, exact: true }).locator(":scope > fieldset");
 
 async function setUp(page: Page, baseURL: string | undefined) {
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
@@ -192,11 +195,12 @@ test.describe("Find a match", () => {
     await expect(s.getByRole("button", { name: /^Anytime/ })).toHaveAccessibleName(
       "Anytime No restrictions, any hour",
     );
-    await expect(sendButton(page)).toBeDisabled();
+    await expect(part(page, "Times")).toHaveAttribute("disabled", "");
 
     await days(page).getByRole("button", { name: "Saturday 12 December" }).click();
     await days(page).getByRole("button", { name: "Monday 14 December" }).click();
-    await expect(sendButton(page)).toBeDisabled();
+    await expect(part(page, "Times")).not.toHaveAttribute("disabled");
+    await expect(part(page, "Distance")).toHaveAttribute("disabled", "");
     await s.getByRole("button", { name: /^Evening/ }).click();
     await s.getByRole("button", { name: /^Morning/ }).click();
     await s.getByRole("radio", { name: "10 km" }).click();
@@ -222,7 +226,7 @@ test.describe("Find a match", () => {
     // The next request starts empty again.
     await openFind(page);
     await expect(days(page).getByRole("button", { pressed: true })).toHaveCount(0);
-    await expect(sendButton(page)).toBeDisabled();
+    await expect(part(page, "Times")).toHaveAttribute("disabled", "");
   });
 
   test('"Every day" picks the week and becomes "Clear"; Anytime goes on its own', async ({ page }) => {
@@ -234,6 +238,8 @@ test.describe("Find a match", () => {
     await expect(days(page).getByRole("button", { pressed: true })).toHaveCount(0);
     await expect(s.getByRole("button", { name: "Every day" })).toBeVisible();
 
+    // Times waits for a day (guided-forms.spec.ts).
+    await s.getByRole("button", { name: "Every day" }).click();
     await s.getByRole("button", { name: /^Midday/ }).click();
     await s.getByRole("button", { name: /^Anytime/ }).click();
     await pressed(s.getByRole("button", { name: /^Anytime/ }));
@@ -253,7 +259,7 @@ test.describe("Find a match", () => {
     await expect(
       s.getByText("Tap or drag across the hours you can play. Tap a day to select all of it."),
     ).toBeVisible();
-    await expect(sendButton(page)).toBeDisabled();
+    await expect(part(page, "Distance")).toHaveAttribute("disabled", "");
 
     // A tap picks an hour, a second tap unpicks it.
     await cell(page, "Thursday 10 December", 8).click();
@@ -266,7 +272,11 @@ test.describe("Find a match", () => {
     await pressed(s.getByRole("button", { name: "All of Thursday 10 December" }));
     await pressed(cell(page, "Thursday 10 December", 22));
 
-    // A mouse drag down Saturday from 18:00 to 21:00.
+    // A mouse drag down Saturday from 18:00 to 21:00. The hours are put mid-sheet first, so that reading
+    // where the second one is does not scroll the first away.
+    await cell(page, "Saturday 12 December", 20).evaluate((el) =>
+      el.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     const from = await centre(cell(page, "Saturday 12 December", 18));
     const to = await centre(cell(page, "Saturday 12 December", 21));
     await page.mouse.move(from.x, from.y);
@@ -591,7 +601,7 @@ test.describe("Find a match", () => {
     await expect(page).toHaveURL(/\?sheet=find$/);
     await expect(s.getByRole("button", { name: "Tennis", pressed: true })).toBeVisible();
     await expect(perDay(page)).toHaveAttribute("aria-checked", "false");
-    await expect(sendButton(page)).toBeDisabled();
+    await expect(part(page, "Times")).toHaveAttribute("disabled", "");
 
     await days(page).getByRole("button", { name: "Saturday 12 December" }).click();
     await s.getByRole("button", { name: /^Evening/ }).click();
@@ -774,7 +784,12 @@ test.describe("Find a match", () => {
     const s = sheet(page);
     await expect(s.getByRole("heading", { name: "Găsește un meci" })).toBeVisible();
     await expect(s.getByText("Zile în care poți juca")).toBeVisible();
-    await expect(s.getByRole("button", { name: "Trimite cererea" })).toBeDisabled();
+    // Times waits for the days, and says so.
+    await expect(
+      s.getByRole("group", { name: "Ore", exact: true }).locator(":scope > fieldset"),
+    ).toHaveAttribute("disabled", "");
+    await expect(s.getByText("Alege mai întâi zilele.", { exact: true })).toBeVisible();
+    // With different times per day on, the prototype's line says it.
     await s.getByRole("switch", { name: "Ore diferite pe zile" }).click();
     await expect(s.getByText("Alege mai întâi zilele, apoi marchează orele pentru fiecare.")).toBeVisible();
   });
