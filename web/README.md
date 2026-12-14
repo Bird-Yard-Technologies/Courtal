@@ -222,7 +222,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **List:** "Organised by you", then "Players needed", this week's open games in time order.
 - **Your games:** `GET /api/v1/me/games?role=organised`. The ones with a time this week show on their day and in the list, tagged with their requests. The ones without a time ("Find one later") show only in the list, under "Organised by you", as in the prototype: "Week" on the date tile over the first day they could be on, and "No court yet". How other players should see those is open (D22, COURTAL-121). Your games follow the sport filter like the open games. Their level and possible days come from `GET /api/v1/games/{gameId}`, because the list of your games has neither.
 - **In the URL:** the view, sport and day (`?view=list&sport=tennis&day=2026-12-12`), so a reload keeps them; `games-query.ts` reads and writes them. Without a sport in the URL the filter starts on your main sport.
-- **Cards:** `card.ts` turns open games and your games into game cards; Home uses it too. Tapping a game opens the game sheet; your own game opens it as the organiser sheet. Your games load again when one changes there (`src/features/game/my-games.ts`).
+- **Cards:** `card.ts` turns open games and your games into game cards; Home uses it too. A repeating game of yours is tagged "Every Wed", and a spot kept from last time "Confirm" (see Repeating games). Tapping a game opens the game sheet; your own game opens it as the organiser sheet. Your games load again when one changes there (`src/features/game/my-games.ts`).
 
 ## Game sheet
 
@@ -242,7 +242,24 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Cancel game** asks first ("Cancel this game?"), calls `POST /api/v1/games/{gameId}/cancel`, closes the sheet and takes the game off your lists. A game that was cancelled or is over can only be read.
 - **Share invite** opens the Share sheet on top. **Group chat** opens the chat. The label beside it says "Private" or "Open to everyone".
 - **Edit game** opens the Organise form filled in from the game, as `?sheet=edit:{gameId}` (see Organise a game).
-- **Not yet:** Split the cost (E10-S4) has its place under Players. "When" does not say "Every Saturday" for a repeating game: the game sheet's data has no repeat, and repeating games are E10-S2.
+- **Not yet:** Split the cost (E10-S4) has its place under Players.
+
+## Repeating games
+
+COURTAL-92, decision D8. Each game of a series is a game of its own, with its own date, chat and link. The prototype has no screens for the series, so where things go was decided on the story.
+
+- **Where:** `src/features/game/series.ts` (covered by `series.test.ts`) and `use-own-game.ts`.
+- **Only the organiser's API says a game repeats.** `GET /api/v1/games/{gameId}` has `series` and `repeat`; the game sheet's answer, the open games and "my games" do not. So the organiser sheet also loads that, each time it is on top, and the labels below show to the organiser only.
+- **Starting one:** Weekly or Biweekly in Organise's Repeat field, on a new game or on a one-off game in Edit game. The backend adds the next game 3 days before it.
+- **Labels:** `repeatOf()` says how a game repeats while its series goes on, also when paused, and only if the game is on the series' own weekday and time: a game moved with "Only this game" is not "every Wednesday".
+  - **Organiser sheet:** When reads "Every Wednesday, 19:00-20:30" or "Every other Wednesday, ...", as the prototype writes it.
+  - **Your own game's card** on the Games tab: the tag says "Every Wed" where "Your game" goes, also in the list. "2 requests" wins when requests wait. The prototype writes "Every Wed" for both weekly and biweekly.
+- **The series block:** under Players on the organiser sheet (`SeriesBlock` in `OrganiserView.tsx`): "Every Wednesday at 19:00", then the day of the game that is added next or "Paused", with Pause or Resume and End series. End series asks first. Each is `PUT /api/v1/series/{seriesId}` with the new status and the last day as it was. An ended series has no block, and the game shows its own date again.
+- **Editing a game of a series:** Edit game starts with "Apply changes to": "Only this game" (chosen each time it opens) or "This and the next ones", sent as `?scope=this` or `?scope=following`. Repeat shows only with "This and the next ones", where Once ends the series; with "Only this game" the edit sends how the game repeats unchanged (`edit.ts`).
+- **Confirming each time (D8):** the next game keeps last time's players, each with `myStatus: to_confirm`.
+  - **The player:** the card's tag says "Confirm", Profile's list says "Not confirmed yet", and the game sheet's bottom says the spot is kept, with Leave and "Confirm your spot" (`POST /api/v1/games/{gameId}/my-spot/confirm`). Leaving is how you say no.
+  - **The organiser:** a player who has not confirmed has ", not confirmed yet" after the position, from the roster's `confirmed`. While someone has not, the sheet asks for the roster again each time it refreshes.
+- **Tests:** `e2e/series.spec.ts` plays the backend and keeps the series.
 
 ## Design tokens and type
 

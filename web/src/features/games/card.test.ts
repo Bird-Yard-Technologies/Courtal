@@ -79,6 +79,14 @@ describe("cardContent", () => {
       statusLabel: "You're in",
     });
   });
+
+  it("asks me to confirm a spot a repeating game kept from last time", () => {
+    expect(cardContent(tennis({ myStatus: "to_confirm" }), en.ref, en.t, "en")).toMatchObject({
+      status: "confirm",
+      statusLabel: "Confirm",
+    });
+    expect(cardContent(tennis({ myStatus: "to_confirm" }), ro.ref, ro.t, "ro").statusLabel).toBe("Confirmă");
+  });
 });
 
 /** A game you organise: Football 6v6 at Făget on Saturday 12 December at 19:00, 3 of 12. */
@@ -126,6 +134,19 @@ describe("organisedCardContent", () => {
     expect(
       organisedCardContent(organised(), "int", en.ref, en.t, "en", { yourGame: false }).statusLabel,
     ).toBeUndefined();
+  });
+
+  it("says Every Sat on a repeating game, in the calendar and in the list, unless requests wait", () => {
+    const every = (yourGame: boolean, changes: Partial<MyGame> = {}) =>
+      organisedCardContent(organised(changes), "int", en.ref, en.t, "en", { yourGame, repeats: true })
+        .statusLabel;
+    expect(every(true)).toBe("Every Sat");
+    expect(every(false)).toBe("Every Sat");
+    expect(every(true, { waitingRequests: 2 })).toBe("2 requests");
+    expect(
+      organisedCardContent(organised(), "int", ro.ref, ro.t, "ro", { yourGame: true, repeats: true })
+        .statusLabel,
+    ).toBe("În fiecare sâm");
   });
 });
 

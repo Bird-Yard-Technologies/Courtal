@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { organiseReference } from "@/lib/reference/seed";
 
-import { editable, stateFromGame, type Game } from "./edit";
+import { asksScope, editable, editInput, hidesRepeat, stateFromGame, type Game } from "./edit";
 import { canCreate, toGameInput } from "./form";
 
 const reference = organiseReference("en");
@@ -196,6 +196,46 @@ describe("Edit game", () => {
       { kind: "you" },
       { kind: "friend", userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4", firstName: "Dan" },
     ]);
+  });
+
+  describe("of a series", () => {
+    const series = (status: "active" | "paused" | "ended"): Game["series"] => ({
+      id: "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+      repeat: "weekly",
+      status,
+      weekday: "sat",
+      startTime: "19:00",
+      endsOn: null,
+      nextDay: status === "ended" ? null : "2026-12-19",
+      latestGameId: null,
+    });
+    const weekly = (status: "active" | "paused" | "ended" = "active") =>
+      football({ repeat: "weekly", series: series(status) });
+
+    it("asks what the edit changes while the series goes on, also when paused", () => {
+      expect(asksScope(weekly())).toBe(true);
+      expect(asksScope(weekly("paused"))).toBe(true);
+      expect(asksScope(weekly("ended"))).toBe(false);
+      expect(asksScope(football())).toBe(false);
+      expect(asksScope(undefined)).toBe(false);
+      expect(asksScope(null)).toBe(false);
+    });
+
+    it("shows Repeat only with This and the next ones", () => {
+      expect(hidesRepeat(weekly(), "this")).toBe(true);
+      expect(hidesRepeat(weekly(), "following")).toBe(false);
+      expect(hidesRepeat(weekly("ended"), "following")).toBe(true);
+      // A game that is not in a series can start one.
+      expect(hidesRepeat(football(), "this")).toBe(false);
+    });
+
+    it("sends how the game repeats unchanged with Only this game", () => {
+      const state = { ...stateFromGame(reference, weekly(), TODAY), repeat: "biweekly" as const };
+      const input = toGameInput(reference, state);
+      expect(editInput(input, weekly(), "this").repeat).toBe("weekly");
+      expect(editInput(input, weekly(), "following").repeat).toBe("biweekly");
+      expect(editInput({ ...input, repeat: "once" }, weekly(), "following").repeat).toBe("once");
+    });
   });
 
   it("can be used for a game whose other players were added by name, and not yet when someone joined", () => {

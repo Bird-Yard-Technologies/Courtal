@@ -438,6 +438,54 @@ button.player:focus-visible {
   cursor: default;
 }
 
+/* The series of a repeating game: what it is, then Pause or Resume and End series, under a long line. */
+.series {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 6px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-info);
+}
+
+.seriesText {
+  flex: 1 1 9rem;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.seriesLine {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.seriesNote {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.seriesButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 6px;
+}
+
+/* Confirm your spot, under the line that says the spot is kept. */
+.confirm {
+  height: auto;
+  min-height: 52px;
+  margin-top: 10px;
+}
+
 .cancelGame {
   display: block;
   min-height: 44px;

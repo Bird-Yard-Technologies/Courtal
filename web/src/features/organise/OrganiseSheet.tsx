@@ -28,7 +28,16 @@ import { myGamesChanged } from "@/features/game/my-games";
 import { offerPush } from "@/features/notifications/push-offer";
 import { rememberGame } from "@/features/share/game-cache";
 
-import { EDIT_SHEET, editable, stateFromGame, type Game } from "./edit";
+import {
+  asksScope,
+  EDIT_SHEET,
+  editable,
+  editInput,
+  hidesRepeat,
+  stateFromGame,
+  type EditScope,
+  type Game,
+} from "./edit";
 import {
   filledCount,
   firstFreeRow,
@@ -101,6 +110,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
 
   // Edit game: the game is loaded each time the sheet opens, and the form starts from it.
   const [fetched, setFetched] = useState<{ id: string; game: Game | null }>();
+  // A game of a series: what the edit changes. It starts on "Only this game" each time the sheet opens.
+  const [scope, setScope] = useState<EditScope>("this");
   useEffect(() => {
     if (!edit || !open || !editId || !today) return;
     let current = true;
@@ -112,6 +123,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           dispatch({ type: "reset", state: stateFromGame(reference, data, today) });
         }
         setFetched({ id: editId, game: data ?? null });
+        setScope("this");
       })
       .catch(() => current && setFetched({ id: editId, game: null }));
     return () => {
@@ -172,8 +184,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const withPositions = positionsEnabled(reference, state);
   const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
-  // How a game of a series repeats is changed with the series (COURTAL-92), not here.
-  const inSeries = !!edited?.series;
+  // How a series repeats changes with "This and the next ones", never for one game of it (COURTAL-92).
+  const scoped = asksScope(edited);
+  const noRepeat = hidesRepeat(edited, scope);
   const later = state.court === "find_later";
 
   const needs = missingIn(state);
@@ -184,7 +197,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   if (needs.days) missing.days = t.missingDays;
   if (needs.times) missing.times = t.missingTimes;
   const steps = useFormSteps({
-    order: partsOf(state, inSeries),
+    order: partsOf(state, noRepeat),
     missing,
     values: partValues(state),
     active: open && (!edit || !!(edited && editable(edited))),
@@ -226,13 +239,13 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   }
 
   async function save() {
-    if (busy || !editId || !steps.check()) return;
+    if (busy || !editId || !edited || !steps.check()) return;
     setBusy(true);
     try {
       const api = browserApi();
       const { data, error, response } = await api.PUT("/api/v1/games/{gameId}", {
-        params: { path: { gameId: editId } },
-        body: toGameInput(reference, state),
+        params: { path: { gameId: editId }, query: scoped ? { scope } : undefined },
+        body: editInput(toGameInput(reference, state), edited, scope),
         headers: await csrfHeaders(api),
       });
       if (data) {
@@ -286,6 +299,23 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         </Button>
       }
     >
+      {scoped ? (
+        <>
+          <h3 id={`${id}-scope`} className={styles.label}>
+            {t.scope}
+          </h3>
+          <SegmentedControl<EditScope>
+            labelledBy={`${id}-scope`}
+            options={[
+              { value: "this", label: t.scopeThis },
+              { value: "following", label: t.scopeFollowing },
+            ]}
+            value={scope}
+            onChange={setScope}
+          />
+        </>
+      ) : null}
+
       <h3 id={`${id}-sport`} className={styles.label}>
         {t.sport}
       </h3>
@@ -556,7 +586,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
             />
           </FormPart>
 
-          {inSeries ? null : (
+          {noRepeat ? null : (
             <FormPart
               ref={steps.ref("repeat")}
               labelledBy={`${id}-repeat`}

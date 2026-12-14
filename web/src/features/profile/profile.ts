@@ -173,7 +173,10 @@ function tile(date: string | undefined, language: Language): { month: string; da
   };
 }
 
-/** A game you asked to join or are in: "Waiting for Mara" with Cancel, or "Confirmed" with Leave. */
+/**
+ * A game you asked to join or are in: "Waiting for Mara" with Cancel, or "Confirmed" with Leave. A spot a
+ * repeating game kept for you says "Not confirmed yet" until you confirm it on the game sheet (D8).
+ */
 export function joinedRow(game: MyGame, t: Texts, language: Language): GameRow {
   const date = game.startsAt ? bucharestDate(game.startsAt) : undefined;
   const title = game.startsAt
@@ -186,8 +189,12 @@ export function joinedRow(game: MyGame, t: Texts, language: Language): GameRow {
     organised: false,
     title,
     sub: game.venue.name || t.noCourt,
-    status: waiting ? format(t.waitingFor, { name: game.organiserFirstName }) : t.confirmed,
-    statusTone: waiting ? "grey" : "green",
+    status: waiting
+      ? format(t.waitingFor, { name: game.organiserFirstName })
+      : game.myStatus === "to_confirm"
+        ? t.toConfirm
+        : t.confirmed,
+    statusTone: game.myStatus === "accepted" ? "green" : "grey",
     action: waiting ? "cancel" : "leave",
     actionText: waiting ? t.cancel : t.leave,
     actionLabel: format(waiting ? t.cancelLabel : t.leaveLabel, { title }),

@@ -90,22 +90,30 @@ function common(
 
 /** An open game from the API as a card: date tile in Cluj's time, spots, level and the Join tag. */
 export function cardContent(game: OpenGame, ref: CardReference, t: Texts, language: Language): CardContent {
-  // `to_confirm`: a repeating game kept your spot from last time and you have not confirmed this week yet
-  // (decision D8). It shows as "You're in" until repeating games are built on the website (COURTAL-92);
-  // until then the website cannot make such a game.
+  // `to_confirm`: a repeating game kept your spot from last time and you have not confirmed this one yet
+  // (decision D8). The card says "Confirm", and the game sheet has the button.
   const status: GameCardStatus =
-    game.myStatus === "accepted" || game.myStatus === "to_confirm"
+    game.myStatus === "accepted"
       ? "in"
-      : game.myStatus === "requested"
-        ? "pending"
-        : (game.myStatus ?? "join");
-  const statusLabel = { join: t.join, pending: t.pending, in: t.in, organiser: undefined }[status];
+      : game.myStatus === "to_confirm"
+        ? "confirm"
+        : game.myStatus === "requested"
+          ? "pending"
+          : (game.myStatus ?? "join");
+  const statusLabel = {
+    join: t.join,
+    pending: t.pending,
+    in: t.in,
+    confirm: t.confirm,
+    organiser: undefined,
+  }[status];
   return { ...common(game, game.levelId, ref, t, language), status, statusLabel };
 }
 
 /**
  * A game you organise as a card, tagged with the requests waiting ("2 requests"). Without requests the tag
- * says "Your game" when `yourGame` is set (the calendar), and is left out otherwise (the list).
+ * says "Every Wed" for a repeating game (`repeats`, COURTAL-92), else "Your game" when `yourGame` is set
+ * (the calendar), and is left out otherwise (the list).
  */
 export function organisedCardContent(
   game: MyGame & { startsAt: string },
@@ -113,10 +121,18 @@ export function organisedCardContent(
   ref: CardReference,
   t: Texts,
   language: Language,
-  { yourGame }: { yourGame: boolean },
+  { yourGame, repeats = false }: { yourGame: boolean; repeats?: boolean },
 ): CardContent {
-  const statusLabel = requestsLabel(game.waitingRequests, t, language) ?? (yourGame ? t.yourGame : undefined);
-  return { ...common(game, levelId, ref, t, language), status: "organiser", statusLabel };
+  const content = common(game, levelId, ref, t, language);
+  const statusLabel =
+    requestsLabel(game.waitingRequests, t, language) ??
+    (repeats ? everyLabel(content.weekday, t, language) : yourGame ? t.yourGame : undefined);
+  return { ...content, status: "organiser", statusLabel };
+}
+
+/** "Every Wed", "În fiecare mie": Romanian writes weekdays in lower case inside a phrase. */
+function everyLabel(weekday: string, t: Texts, language: Language): string {
+  return format(t.every, { day: language === "ro" ? weekday.toLocaleLowerCase("ro") : weekday });
 }
 
 function requestsLabel(requests: number, t: Texts, language: Language): string | undefined {
