@@ -67,6 +67,9 @@ jobs:
   # section 7 takes over 30 minutes; bring it back by restoring this job from git history.
   e2e:
     name: Playwright, one size (${{ matrix.shard }}/3)
+    # Only on pull requests: after the merge, main has the same code the pull request already tested, and GitHub's
+    # free Actions minutes are limited (2026-12-14). The checks job still runs on main and gates the deploy.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:

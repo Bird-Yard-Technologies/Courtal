@@ -26,6 +26,15 @@ ls -lh /opt/courtal/backups                    # the backups
 1. Revert the change on main (a pull request with `git revert`) and merge it.
 2. The Deploy workflow deploys the revert like any other commit, in a few minutes.
 
+Faster, while it's being fixed: the server keeps the last 3 versions of the images, so one of them can be started at once:
+
+```
+docker images | grep courtal-                                  # the versions here
+sudo -u deploy /opt/courtal/infra/scripts/deploy.sh sha-<commit>
+```
+
+The next merge to main deploys the newest version again.
+
 Database migrations only ever add, so the previous version runs on the newer schema. If a migration itself was the problem, restore a backup (below).
 
 ## Taking a backup now

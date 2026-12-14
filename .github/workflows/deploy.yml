@@ -1,14 +1,19 @@
 # Deploys main to production (https://courtal.ro) once CI has passed on it (COURTAL-101, decision D14: every merge,
 # no separate staging).
 #
-# It runs each time one of the workflows below finishes on main. It deploys only when:
-# - every workflow that ran for that commit has finished and none failed, so the last one to finish deploys;
-# - the images for that commit were published (the Images workflow);
-# - the commit is still the newest on main, so a slow, older run never replaces a newer deploy.
+# It builds the backend and website images itself and sends them to the server over SSH with the stack's files, so
+# GitHub's package storage is not used (it costs money past the free allowance; 2026-12-14).
+#
+# It runs when one of the CI workflows below finishes on main, and on every push to main. It deploys only when:
+# - the commit is still the newest on main, so a slow, older run never replaces a newer deploy;
+# - every CI workflow that ran for that commit has finished and none failed, so the last one to finish deploys;
+# - on a push: only if the commit changed nothing CI tests (for example only infra/), since otherwise CI's own
+#   finish starts the deploy.
 # "Run workflow" deploys the newest commit on main the same way.
 #
 # Settings (repository Settings > Secrets and variables > Actions):
 # - variable DEPLOY_HOST: the server's address;
+# - variable GOOGLE_CLIENT_ID: the public Google OAuth client id, built into the website;
 # - secret DEPLOY_SSH_KEY: the private deploy key; its public half is in the server's deploy user, limited to
 #   courtal-deploy (infra/scripts/deploy-receive.sh);
 # - secret DEPLOY_KNOWN_HOSTS: the server's host keys, from ssh-keyscan.
@@ -16,9 +21,14 @@ name: Deploy
 
 on:
   workflow_run:
-    workflows: [Images, Backend, Website, Contract]
+    workflows: [Backend, Website, Contract]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
 
 concurrency:
@@ -28,23 +38,28 @@ concurrency:
 permissions:
   contents: read
   actions: read
-  packages: read
 
 jobs:
   deploy:
     name: Deploy to production
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    timeout-minutes: 25
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
     environment:
       name: production
       url: https://courtal.ro
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 2
+
       - name: Check that CI passed on the newest commit
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
@@ -53,8 +68,12 @@ jobs:
             echo "Skipped: $SHA is no longer the newest commit on main ($head)."
             exit 0
           fi
+          if [ "$EVENT" = "push" ] && git diff --name-only HEAD^1 HEAD | grep -qE '^(backend|api|web|kit)/|^\.github/workflows/(backend|web|contract)\.yml$'; then
+            echo "Skipped: CI tests this commit; its last workflow to finish deploys."
+            exit 0
+          fi
           runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=push&per_page=100" \
-            --jq '[.workflow_runs[] | select(.name != "Deploy") | {name, status, conclusion}]')
+            --jq '[.workflow_runs[] | select(.name != "Deploy" and .name != "Images") | {name, status, conclusion}]')
           echo "$runs" | jq -r '.[] | "\(.name): \(.status) \(.conclusion // "")"'
           if echo "$runs" | jq -e 'any(.[]; .status != "completed")' >/dev/null; then
             echo "Skipped: CI is still running; the last workflow to finish deploys."
@@ -64,17 +83,40 @@ jobs:
             echo "::error::CI did not pass on $SHA, so it is not deployed."
             exit 1
           fi
-          if ! echo "$runs" | jq -e 'any(.[]; .name == "Images" and .conclusion == "success")' >/dev/null; then
-            echo "::error::The images for $SHA were not published."
-            exit 1
-          fi
           echo "tag=sha-${SHA:0:7}" >> "$GITHUB_OUTPUT"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v4
         if: steps.check.outputs.tag
+
+      # Registry names must be lowercase; the organisation's name is not. The images keep their old names, but are
+      # never pushed: they go to the server with the deploy.
+      - name: Image names
+        if: steps.check.outputs.tag
+        run: echo "IMAGES=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      - name: Build the backend image
+        if: steps.check.outputs.tag
+        uses: docker/build-push-action@v6
         with:
-          ref: ${{ steps.check.outputs.sha }}
+          context: .
+          file: infra/docker/backend.Dockerfile
+          load: true
+          tags: ${{ env.IMAGES }}/courtal-backend:${{ steps.check.outputs.tag }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build the website image
+        if: steps.check.outputs.tag
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          load: true
+          tags: ${{ env.IMAGES }}/courtal-web:${{ steps.check.outputs.tag }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+          build-args: |
+            NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
 
       - name: Deploy
         if: steps.check.outputs.tag
@@ -82,7 +124,6 @@ jobs:
           HOST: ${{ vars.DEPLOY_HOST }}
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          REGISTRY_TOKEN: ${{ github.token }}
           TAG: ${{ steps.check.outputs.tag }}
         run: |
           set -euo pipefail
@@ -90,9 +131,11 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key
-          { printf '%s\n' "$REGISTRY_TOKEN"
-            tar -cz -C infra docker-compose.prod.yml Caddyfile scripts
-          } | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "deploy@$HOST" "$TAG"
+          bundle=$(mktemp -d)
+          cp -R infra/docker-compose.prod.yml infra/Caddyfile infra/scripts "$bundle/"
+          docker save "$IMAGES/courtal-backend:$TAG" "$IMAGES/courtal-web:$TAG" | gzip -1 > "$bundle/images.tar.gz"
+          du -h "$bundle/images.tar.gz"
+          tar -c -C "$bundle" . | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "deploy@$HOST" "$TAG"
 
       - name: Check the site answers
         if: steps.check.outputs.tag
