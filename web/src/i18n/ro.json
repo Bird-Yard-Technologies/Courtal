@@ -516,6 +516,37 @@
     "done": "Gata",
     "again": "Reia chestionarul"
   },
+  "notifications": {
+    "title": "Notificări",
+    "device": "Pe acest dispozitiv",
+    "push": "Notificări push",
+    "pushNote": "Afli pe acest dispozitiv, chiar și când Courtal e închis.",
+    "blocked": "Notificările sunt blocate pentru Courtal în acest browser. Permite-le din setările browserului pentru acest site, apoi revino aici.",
+    "homeScreen": "Pe iPhone, notificările push merg după ce adaugi Courtal pe ecranul principal. Apasă Partajează, apoi Adaugă la ecranul principal și deschide Courtal de acolo.",
+    "unsupported": "Acest browser nu poate afișa notificări push.",
+    "unavailable": "Notificările push nu sunt disponibile acum.",
+    "byPush": "Prin push",
+    "byEmail": "Prin email",
+    "types": {
+      "join_request": "Cineva cere să intre în meciul tău",
+      "request_accepted": "Cererea ta e acceptată",
+      "request_declined": "Cererea ta e refuzată",
+      "game_changed": "Un meci în care ești se schimbă",
+      "game_cancelled": "Un meci în care ești e anulat",
+      "chat_message": "Mesaje noi în chat"
+    },
+    "turnedOn": "Notificările sunt pornite",
+    "turnedOff": "Notificările sunt oprite pe acest dispozitiv",
+    "blockedToast": "Notificările sunt blocate în acest browser. Le poți permite din setările lui.",
+    "failed": "Nu a mers. Încearcă din nou.",
+    "saveFailed": "Setările nu au putut fi salvate. Încearcă din nou.",
+    "loadFailed": "Setările nu au putut fi încărcate.",
+    "tryAgain": "Încearcă din nou",
+    "askCreated": "Vrei să afli când cineva cere să intre?",
+    "askAsked": "Vrei să afli când ești acceptat?",
+    "turnOn": "Pornește notificările",
+    "notNow": "Nu acum"
+  },
   "notFound": {
     "title": "Pagina nu există",
     "body": "Linkul poate fi vechi sau greșit.",
