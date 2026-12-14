@@ -5,6 +5,7 @@ import type { Language } from "@/lib/language";
 
 import { dayName, levelLabel, playerLevel, totalSpots, type GameDetail, type PlayerSummary } from "./detail";
 import type { GameSheetReference } from "./reference";
+import { whenRepeating, type Series } from "./series";
 
 export type JoinRequest = components["schemas"]["JoinRequest"];
 export type MemberAction = components["schemas"]["MemberAction"];
@@ -24,16 +25,24 @@ function whenText(game: GameDetail, t: Texts, language: Language, today: string)
   return `${dayName(date, today, t, shortDate(date, language))}, ${bucharestTime(game.startsAt)}${end}`;
 }
 
-/** The four boxes under the hero: When, Format, Level, Players ("3 of 12"). */
+/**
+ * The four boxes under the hero: When, Format, Level, Players ("3 of 12"). With `repeat`, When is the
+ * prototype's "Every Wednesday, 19:00-20:30" or "Every other Wednesday, ...".
+ */
 export function organiserInfo(
   game: GameDetail,
   ref: GameSheetReference,
   t: Texts,
   language: Language,
   today: string,
+  repeat: Series["repeat"] | null = null,
 ): { key: string; label: string; value: string }[] {
+  const when =
+    repeat && game.startsAt
+      ? whenRepeating({ startsAt: game.startsAt, endsAt: game.endsAt }, repeat, t, language)
+      : whenText(game, t, language, today);
   return [
-    { key: "when", label: t.when, value: whenText(game, t, language, today) },
+    { key: "when", label: t.when, value: when },
     { key: "format", label: t.format, value: game.title },
     { key: "level", label: t.level, value: levelLabel(game.levelId, ref) },
     {
@@ -104,7 +113,7 @@ export type OrganiserPlayerRow = {
   firstName: string;
   initial: string;
   tone: "player" | "organiser";
-  /** The position, or "Player" in a game without positions. */
+  /** The position, or "Player" in a game without positions; then ", not confirmed yet" where it applies. */
   sub: string;
   /** Everyone but the organiser can be removed. */
   canRemove: boolean;
@@ -112,12 +121,20 @@ export type OrganiserPlayerRow = {
   opens: "player" | "you" | "none";
 };
 
-/** "Players": everyone in the game, organiser first as the API sends them. */
+/**
+ * "Players": everyone in the game, organiser first as the API sends them. `toConfirm` has the players a
+ * repeating game carried over who have not confirmed this one yet (decision D8).
+ */
 export function organiserPlayerRows(
   game: GameDetail,
   ref: GameSheetReference,
   t: Texts,
+  toConfirm: ReadonlySet<string> = new Set(),
 ): OrganiserPlayerRow[] {
+  const sub = (player: PlayerSummary) => {
+    const position = positionName(game, player.positionId, ref, t);
+    return player.userId && toConfirm.has(player.userId) ? format(t.notConfirmed, { position }) : position;
+  };
   return game.players.map((player, index) => ({
     key: player.membershipId ?? player.userId ?? `guest-${index}`,
     membershipId: player.membershipId ?? null,
@@ -126,7 +143,7 @@ export function organiserPlayerRows(
     firstName: player.firstName,
     initial: player.initial,
     tone: player.organiser ? "organiser" : "player",
-    sub: positionName(game, player.positionId, ref, t),
+    sub: sub(player),
     canRemove: !player.organiser && !!player.membershipId,
     opens: player.organiser ? "you" : player.userId ? "player" : "none",
   }));

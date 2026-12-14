@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { ConfirmDialog, showToast } from "@/components/chrome";
@@ -27,6 +27,17 @@ import {
   type OrganiserPlayerRow,
 } from "./organiser";
 import type { GameSheetReference } from "./reference";
+import {
+  SERIES_STATUS,
+  liveSeries,
+  seriesActions,
+  seriesDone,
+  seriesLine,
+  seriesNote,
+  unconfirmed,
+  type Game,
+  type Series,
+} from "./series";
 import type { Answer } from "./use-game-detail";
 import styles from "./game.module.css";
 
@@ -117,17 +128,26 @@ export function useOrganiserActions(
 /**
  * The organiser's part of the game sheet, under the info boxes (screenshot 16-organiser): Group chat with
  * the "Private" or "Open to everyone" label, the requests with Decline and Accept, the players with Remove,
- * and Cancel game.
+ * and Cancel game. A repeating game also has its series, with Pause, Resume and End series (COURTAL-92).
  */
 export function OrganiserBody({
   game,
+  own,
   reference,
   actions,
   onOpenPerson,
+  onSeries,
+  onSeriesFailed,
 }: {
   game: GameDetail;
+  /** The same game as the organiser's API gives it, once loaded: it has the series and who confirmed. */
+  own: Game | undefined;
   reference: GameSheetReference;
   actions: OrganiserActions;
+  /** The series after a change. */
+  onSeries: (series: Series) => void;
+  /** A change the backend refused: the series may no longer be as the sheet shows it. */
+  onSeriesFailed: () => void;
   /** Opens a requester's or a player's profile; the organiser's own row opens the Profile tab. */
   onOpenPerson: (userId: string | null, opens: OrganiserPlayerRow["opens"]) => void;
 }) {
@@ -139,7 +159,8 @@ export function OrganiserBody({
   // A game that was cancelled or is over can only be read.
   const active = game.status === "scheduled";
   const requests = active ? requestRows(game, reference, t, language) : [];
-  const players = organiserPlayerRows(game, reference, t);
+  const players = organiserPlayerRows(game, reference, t, unconfirmed(own));
+  const series = liveSeries(own);
 
   return (
     <>
@@ -221,6 +242,8 @@ export function OrganiserBody({
         ))}
       </ul>
 
+      {series ? <SeriesBlock series={series} onChanged={onSeries} onFailed={onSeriesFailed} /> : null}
+
       {/* Split the cost goes here (COURTAL-94). */}
 
       {active ? (
@@ -259,6 +282,95 @@ export function OrganiserBody({
         onConfirm={() => {
           setCancelling(false);
           void actions.cancelGame();
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * The series of a repeating game: how it repeats and what comes next, with Pause or Resume, and End
+ * series, which asks first. Each change goes to `PUT /api/v1/series/{id}` and says what happened. The
+ * series outlives this game, so the block is there for a cancelled or past game too.
+ */
+function SeriesBlock({
+  series,
+  onChanged,
+  onFailed,
+}: {
+  series: Series;
+  onChanged: (series: Series) => void;
+  onFailed: () => void;
+}) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const note = seriesNote(series, t, language);
+
+  async function change(action: "pause" | "resume" | "end") {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/series/{seriesId}", {
+        params: { path: { seriesId: series.id } },
+        // Both fields go, as the API asks: the last day stays as it was.
+        body: { status: SERIES_STATUS[action], endsOn: series.endsOn },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        onChanged(data);
+        showToast(seriesDone(action, t));
+        // The cards say "Every Wed" only while the series goes on.
+        myGamesChanged();
+      } else {
+        showToast(t.seriesFailed);
+        onFailed();
+      }
+    } catch {
+      showToast(t.seriesFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = { pause: t.pauseSeries, resume: t.resumeSeries, end: t.endSeries };
+  return (
+    <>
+      <h3 id={id} className={styles.orgLine}>
+        {t.series}
+      </h3>
+      <div className={styles.series} role="group" aria-labelledby={id}>
+        <div className={styles.seriesText} aria-live="polite">
+          <p className={styles.seriesLine}>{seriesLine(series, t, language)}</p>
+          {note ? <p className={styles.seriesNote}>{note}</p> : null}
+        </div>
+        <div className={styles.seriesButtons}>
+          {seriesActions(series).map((action) => (
+            <button
+              key={action}
+              type="button"
+              className={styles.memberButton}
+              disabled={busy}
+              onClick={() => (action === "end" ? setEnding(true) : void change(action))}
+            >
+              {label[action]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ConfirmDialog
+        open={ending}
+        title={t.endSeriesTitle}
+        body={t.endSeriesBody}
+        cancelLabel={t.keepIt}
+        confirmLabel={t.endSeries}
+        onCancel={() => setEnding(false)}
+        onConfirm={() => {
+          setEnding(false);
+          void change("end");
         }}
       />
     </>

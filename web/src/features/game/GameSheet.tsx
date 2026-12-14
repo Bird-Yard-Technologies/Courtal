@@ -45,6 +45,8 @@ import {
 } from "./detail";
 import { noteStatus } from "./my-status";
 import { isMine, organiserInfo, personOf, type OrganiserPlayerRow } from "./organiser";
+import { repeatOf, unconfirmed } from "./series";
+import { useOwnGame } from "./use-own-game";
 import { OrganiserBody, OrganiserFooter, useOrganiserActions } from "./OrganiserView";
 import { PLAYER_SHEET, rememberPlayer } from "./PlayerSheet";
 import type { GameSheetReference } from "./reference";
@@ -78,10 +80,14 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const myId = meState.status === "ready" ? meState.me.id : undefined;
 
   const { param: gameId, open } = useSheetParam(GAME_SHEET);
+  // Set further down, once the organiser's own game is there: asks for it again while players have yet
+  // to confirm, so a confirmation shows on the open sheet.
+  const refreshOwn = useRef(() => {});
   const { detail, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
     }
+    refreshOwn.current();
   });
   const organiser = useOrganiserActions(detail ?? undefined, { reload, replace, onCancelled: closeGame });
 
@@ -94,6 +100,15 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     if (onTop && !wasOnTop.current && mine) void reload();
     wasOnTop.current = onTop;
   }, [onTop, mine, reload]);
+
+  // What only the organiser's API says: the series of a repeating game, and who has not confirmed yet.
+  const own = useOwnGame(mine ? gameId : undefined, onTop);
+  const repeat = mine ? repeatOf(own.game) : null;
+  useEffect(() => {
+    refreshOwn.current = () => {
+      if (unconfirmed(own.game).size) own.reload();
+    };
+  });
 
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -176,6 +191,33 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     }
   }
 
+  /** Confirms the spot a repeating game kept for you from last time (decision D8). */
+  async function confirmSpot(game: GameDetail) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error } = await api.POST("/api/v1/games/{gameId}/my-spot/confirm", {
+        params: { path: { gameId: game.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        replace(data);
+        noteStatus(game.id, data.myStatus);
+        showToast(t.confirmed);
+      } else {
+        // Cancelled, over, or the spot is gone: say which, and show how things are.
+        const message = problemMessage((error as Problem | undefined)?.type, t.confirmFailed, t);
+        showToast(message ?? t.confirmFailed);
+        if ((await reload()).kind === "gone") closeGame(game.id);
+      }
+    } catch {
+      showToast(t.confirmFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function openPlayer(row: PlayerRow, game: GameDetail) {
     if (row.opens === "you") {
       // To your Profile tab, with the sheets closed: they must not stay open over it.
@@ -214,6 +256,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         onAsk={() => ask(game)}
         onCancel={() => giveUpSpot(game, "cancel")}
         onLeave={() => setConfirmLeave(true)}
+        onConfirm={() => confirmSpot(game)}
       />
     </>
   );
@@ -255,7 +298,10 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
           <div>
             <dl className={styles.info}>
               {today
-                ? (mine ? organiserInfo : infoGrid)(game, reference, t, language, today).map((item) => (
+                ? (mine
+                    ? organiserInfo(game, reference, t, language, today, repeat)
+                    : infoGrid(game, reference, t, language, today)
+                  ).map((item) => (
                     <div key={item.key} className={styles.infoBox}>
                       <dt className={styles.infoLabel}>{item.label}</dt>
                       <dd className={styles.infoValue}>{item.value}</dd>
@@ -278,6 +324,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
             {mine ? (
               <OrganiserBody
                 game={game}
+                own={own.game}
+                onSeries={own.setSeries}
+                onSeriesFailed={own.reload}
                 reference={reference}
                 actions={organiser}
                 onOpenPerson={(userId, opens) => openPerson(userId, opens, game)}
@@ -333,7 +382,10 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   );
 }
 
-/** The bottom of the sheet: Ask to join, the request waiting with Cancel, or You're in with Leave and Group chat. */
+/**
+ * The bottom of the sheet: Ask to join, the request waiting with Cancel, You're in with Leave and Group
+ * chat, or a spot kept from last time with Leave and Confirm your spot.
+ */
 function Footer({
   game,
   picked,
@@ -342,6 +394,7 @@ function Footer({
   onAsk,
   onCancel,
   onLeave,
+  onConfirm,
 }: {
   game: GameDetail;
   picked: string | null;
@@ -350,6 +403,7 @@ function Footer({
   onAsk: () => void;
   onCancel: () => void;
   onLeave: () => void;
+  onConfirm: () => void;
 }) {
   const messages = useMessages();
   const t = messages.gameSheet;
@@ -374,9 +428,37 @@ function Footer({
     );
   }
 
-  // A spot still to confirm in a repeating game (decision D8) is yours, and leaving is how you say no. It
-  // gets its own Confirm with COURTAL-92; until then the website cannot make such a game.
-  if (game.myStatus === "accepted" || game.myStatus === "to_confirm") {
+  // A repeating game kept your spot from last time (decision D8): confirm it for this game, or leave,
+  // which is how you say no and frees the spot.
+  if (game.myStatus === "to_confirm") {
+    return (
+      <>
+        <div className={styles.pending} aria-live="polite">
+          <span className={styles.pendingText}>{t.toConfirm}</span>
+          <button
+            type="button"
+            className={styles.rowButton}
+            aria-label={t.leaveLabel}
+            disabled={busy}
+            onClick={onLeave}
+          >
+            {t.leave}
+          </button>
+        </div>
+        <Button
+          fullWidth
+          className={styles.confirm}
+          disabled={busy}
+          aria-busy={busy || undefined}
+          onClick={onConfirm}
+        >
+          {t.confirmSpot}
+        </Button>
+      </>
+    );
+  }
+
+  if (game.myStatus === "accepted") {
     return (
       <>
         <div className={styles.in} aria-live="polite">

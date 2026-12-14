@@ -140,6 +140,18 @@ describe("the organiser sheet", () => {
     expect(when(mine({ startsAt: null, endsAt: null }))).toBe("Players pick a time");
   });
 
+  it("writes When of a repeating game as every Saturday", () => {
+    const when = (repeat: "weekly" | "biweekly" | null, game = mine()) =>
+      organiserInfo(game, en.ref, en.t, "en", TODAY, repeat)[0].value;
+    expect(when("weekly")).toBe("Every Saturday, 19:00-20:30");
+    expect(when("biweekly")).toBe("Every other Saturday, 19:00-20:30");
+    expect(when(null)).toBe("Sat 12 Dec, 19:00-20:30");
+    expect(when("weekly", mine({ startsAt: null, endsAt: null }))).toBe("Players pick a time");
+    expect(organiserInfo(mine(), ro.ref, ro.t, "ro", TODAY, "weekly")[0].value).toBe(
+      "În fiecare sâmbătă, 19:00-20:30",
+    );
+  });
+
   it("writes the info in Romanian", () => {
     const info = organiserInfo(mine(), ro.ref, ro.t, "ro", TODAY);
     expect(info.map((box) => box.label)).toEqual(["Când", "Format", "Nivel", "Jucători"]);
@@ -218,6 +230,16 @@ describe("Players", () => {
       ["Mara", "Forward", "player", true, "none"],
     ]);
     expect(rows[1].firstName).toBe("Vlad");
+  });
+
+  it("marks the players a repeating game carried over who have not confirmed yet", () => {
+    const toConfirm = new Set(["5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4"]);
+    expect(organiserPlayerRows(mine(), en.ref, en.t, toConfirm).map((row) => row.sub)).toEqual([
+      "Goalkeeper",
+      "Defender, not confirmed yet",
+      "Forward",
+    ]);
+    expect(organiserPlayerRows(mine(), ro.ref, ro.t, toConfirm)[1].sub).toBe("Fundaș, încă neconfirmat");
   });
 
   it("offers no Remove without the id the API removes by", () => {
