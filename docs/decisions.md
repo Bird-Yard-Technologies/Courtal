@@ -177,7 +177,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Find a match asks for the device's location every time.
   - When the player shares it, distance is measured from it.
   - When the player refuses, the distance rule is left out and the match is on the city.
-- **Still open:** how a game at a place with no map location (a place the organiser typed, or a venue without coordinates) is matched when the player shared their location.
+  - A game at a place with no map location (a place the organiser typed, or a venue without coordinates) is matched on the city too, even when the player shared their location.
 - **Date:** 2026-12-11, changed 2026-12-14
 - **Jira:** COURTAL-21
 
