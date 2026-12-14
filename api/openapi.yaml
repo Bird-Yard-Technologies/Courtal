@@ -1735,7 +1735,7 @@ paths:
         (decision D7):
         - the same sport and city;
         - my level for the sport is inside the game's level range (`LevelId`). With no level I match Beginner
-          games only. A game with no level fits everyone;
+          games only;
         - it starts on one of the request's days, inside its time windows or hours;
         - its venue is within `distanceKm` of `near`. Without `near`, or for a game at a place with no map
           location, the distance is not used;
