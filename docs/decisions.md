@@ -171,7 +171,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **A player with no level for the sport** (2026-12-14):
   - shows as "Unleveled" to other players;
   - is asked to take that sport's survey first, because other players may trust an unleveled player less, but does not have to take it;
-  - is matched without the level rule.
+  - is matched as a beginner: the games that match them are the Beginner ones.
 - **Location** (2026-12-14):
   - Find a match asks for the device's location every time.
   - When the player shares it, distance is measured from it.
