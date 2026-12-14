@@ -381,9 +381,7 @@ test.describe("Venue sheet", () => {
     await expect(
       s.getByRole("radiogroup", { name: "Court" }).getByRole("radio", { name: "I have a court" }),
     ).toBeChecked();
-    await expect(
-      s.getByRole("group", { name: "Venue" }).getByRole("button", { name: "Unirea" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(s.getByRole("combobox", { name: "Venue" })).toHaveValue("Baza Sportivă Unirea");
 
     // Closing Organise goes back to the tab, not to the venue sheet.
     await page.keyboard.press("Escape");
@@ -397,9 +395,9 @@ test.describe("Venue sheet", () => {
     await openVenue(page, "Baza Sportivă Unirea");
     await venueSheet(page).getByRole("button", { name: "Organise a game here" }).click();
     await expect(page).toHaveURL(/\?sheet=organise:have:tennis:unirea$/);
-    await expect(
-      organiseSheet(page).getByRole("group", { name: "Venue" }).getByRole("button", { name: "Unirea" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(organiseSheet(page).getByRole("combobox", { name: "Venue" })).toHaveValue(
+      "Baza Sportivă Unirea",
+    );
   });
 
   test("opens from a link, and says when the venue does not exist", async ({ page, baseURL }) => {

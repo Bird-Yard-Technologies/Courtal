@@ -101,10 +101,14 @@ export default defineConfig<Options>({
       url: BASE_URL,
       // The gallery is part of the tests, so the build serves it (see src/app/[lang]/gallery/layout.tsx).
       // A made-up Google client id: the tests stand in for Google's script (e2e/auth.spec.ts).
+      // A made-up Google Maps key, which turns the venue map on: the tests stand in for Google's map script
+      // too (e2e/google.ts). CI builds the website itself (.github/workflows/web.yml); until that build has
+      // the key as well, the map tests skip there (e2e/venue-map.spec.ts).
       env: {
         COURTAL_API_URL: API_URL,
         COURTAL_GALLERY: "on",
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: "e2e.apps.googleusercontent.com",
+        NEXT_PUBLIC_GOOGLE_MAPS_KEY: "e2e-maps-key",
       },
       reuseExistingServer: !CI,
       timeout: 240_000,

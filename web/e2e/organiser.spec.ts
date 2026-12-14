@@ -496,6 +496,9 @@ test.describe("Organiser sheet", () => {
     await expect(e.getByRole("radio", { name: "Intermediate" })).toBeChecked();
     await expect(e.getByRole("button", { name: "Remove Vlad" })).toBeVisible();
     await expect(e.getByRole("button", { name: "Remove Mara" })).toBeVisible();
+    await expect(e.getByRole("combobox", { name: "Venue" })).toHaveValue("Făget Sport Arena");
+    // A game that exists is complete: no part of the form waits for another.
+    await expect(e.locator('[data-part="locked"]')).toHaveCount(0);
     await expect(e.getByRole("button", { name: "Save changes" })).toBeEnabled();
     await expect(e.getByRole("button", { name: "Create game" })).toHaveCount(0);
     await expectLayoutOk(page, { within: 'dialog[data-sheet="edit"]' });
@@ -542,7 +545,7 @@ test.describe("Organiser sheet", () => {
     const organise = page.locator('dialog[data-sheet="organise"]');
     await expect(organise.getByRole("heading", { name: "Organise a game" })).toBeVisible();
     await expect(organise.getByRole("button", { name: "Remove Vlad" })).toHaveCount(0);
-    await expect(organise.getByRole("button", { name: "Create game" })).toBeDisabled();
+    await expect(organise.getByRole("combobox", { name: "Venue" })).toHaveValue("");
   });
 
   test("cannot edit a game someone joined yet, and says so", async ({ page, baseURL }) => {

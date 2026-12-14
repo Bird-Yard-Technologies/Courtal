@@ -31,3 +31,83 @@ export async function standInForGoogle(page: Page) {
     route.fulfill({ status: 200, contentType: "text/javascript", body: GOOGLE_STAND_IN }),
   );
 }
+
+/*
+ * Stands in for Google's map script (the venue map in Organise, COURTAL-130), so no test ever contacts
+ * Google. It draws nothing of a map: a pin is a button named by its venue, and everything the website asks
+ * of the map is kept in `window.__maps` for the tests to read. Like Google's script it asks for a font
+ * from fonts.googleapis.com, which the website must stop.
+ */
+export const GOOGLE_MAPS_STAND_IN = `
+  (() => {
+    const log = (window.__maps = window.__maps || { maps: 0, calls: [], pins: [] });
+    class Map {
+      constructor(element, options) {
+        this.element = element;
+        this.zoom = options.zoom;
+        element.dataset.fakeMap = "";
+        log.maps += 1;
+        log.calls.push(["new", options]);
+      }
+      setCenter(point) { log.calls.push(["setCenter", point]); }
+      panTo(point) { log.calls.push(["panTo", point]); }
+      setZoom(zoom) { this.zoom = zoom; log.calls.push(["setZoom", zoom]); }
+      getZoom() { return this.zoom; }
+      fitBounds(bounds) { log.calls.push(["fitBounds", bounds.points]); }
+    }
+    class Marker {
+      constructor(options) {
+        this.title = options.title;
+        this.button = document.createElement("button");
+        this.button.type = "button";
+        this.button.textContent = options.title;
+        this.button.dataset.lat = options.position.lat;
+        this.button.dataset.lng = options.position.lng;
+        options.map.element.appendChild(this.button);
+        log.pins.push(options.title);
+      }
+      setMap(map) {
+        if (map) return;
+        this.button.remove();
+        log.pins.splice(log.pins.indexOf(this.title), 1);
+      }
+      addListener(event, handler) { this.button.addEventListener(event, handler); }
+    }
+    class LatLngBounds {
+      constructor() { this.points = []; }
+      extend(point) { this.points.push(point); }
+    }
+    window.google = Object.assign(window.google || {}, { maps: { Map, Marker, LatLngBounds } });
+    const font = document.createElement("link");
+    font.rel = "stylesheet";
+    font.href = "https://fonts.googleapis.com/css?family=Roboto:300,400,500,700";
+    document.head.appendChild(font);
+    window[new URL(document.currentScript.src).searchParams.get("callback")]();
+  })();
+`;
+
+/** What the website asked of Google: every request to a Google address other than the sign-in script. */
+export type GoogleRequests = { maps: string[]; fonts: string[] };
+
+const seen = new WeakMap<Page, GoogleRequests>();
+
+export async function standInForGoogleMaps(page: Page): Promise<GoogleRequests> {
+  const requests: GoogleRequests = { maps: [], fonts: [] };
+  seen.set(page, requests);
+  await page.route("https://maps.googleapis.com/**", (route) => {
+    requests.maps.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: "text/javascript", body: GOOGLE_MAPS_STAND_IN });
+  });
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => {
+    requests.fonts.push(route.request().url());
+    return route.abort();
+  });
+  return requests;
+}
+
+/** The Google requests of a page that got the stand-in through e2e/fixtures.ts. */
+export function googleRequests(page: Page): GoogleRequests {
+  const requests = seen.get(page);
+  if (!requests) throw new Error("This page has no stand-in for Google's map script.");
+  return requests;
+}
