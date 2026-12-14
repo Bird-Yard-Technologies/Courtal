@@ -3,6 +3,8 @@ import path from "node:path";
 
 import type { Page, Route } from "@playwright/test";
 
+import { setUpLevels, type Level } from "./level-fixtures";
+
 /*
  * The Profile tab's test data (COURTAL-90): the kit's sample profile from the prototype and screenshot
  * 19-profile. Prism always answers with its examples, so the tests answer every profile request themselves.
@@ -12,6 +14,14 @@ import type { Page, Route } from "@playwright/test";
 const seed = JSON.parse(
   readFileSync(path.join(__dirname, "..", "..", "kit", "data", "seed.json"), "utf8"),
 ) as { BADGES: Array<{ id: string; title: string; title_ro: string; target: number; icon: string }> };
+
+/** A sport on the profile; `level` is there once its survey is taken (D24). */
+type Sport = {
+  sportId: string;
+  levelId: string | null;
+  level?: number | null;
+  preferredPositionId: string | null;
+};
 
 export const ME = {
   id: "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63",
@@ -26,7 +36,7 @@ export const ME = {
     { sportId: "tennis", levelId: "int", preferredPositionId: null },
     { sportId: "football", levelId: "beg", preferredPositionId: null },
     { sportId: "padel", levelId: "beg", preferredPositionId: null },
-  ],
+  ] as Sport[],
   signInMethods: ["email"],
   createdAt: "2026-11-01T10:00:00Z",
 };
@@ -194,17 +204,21 @@ export type ProfileServer = {
   joined: typeof JOINED;
   organised: typeof ORGANISED;
   history: typeof HISTORY;
+  /** Your levels from the surveys (level-fixtures.ts). */
+  levels: Level[];
   /** The requests that changed something, as "METHOD path" with their body. */
   writes: { method: string; path: string; body: unknown }[];
   /** Answer requests that change something with this status, to test failures. */
   failWrites: boolean;
+  /** Answer the request for a survey's questions with an error. */
+  failSurvey: boolean;
 };
 
 /** Answers every request the Profile tab makes, from the data above, and records the changes. */
 export async function setUpProfile(
   page: Page,
   baseURL: string | undefined,
-  changes: Partial<Pick<ProfileServer, "me" | "joined" | "organised" | "history">> & {
+  changes: Partial<Pick<ProfileServer, "me" | "joined" | "organised" | "history" | "levels">> & {
     language?: "en" | "ro";
   } = {},
 ): Promise<ProfileServer> {
@@ -213,8 +227,10 @@ export async function setUpProfile(
     joined: changes.joined ?? JOINED,
     organised: changes.organised ?? ORGANISED,
     history: changes.history ?? HISTORY,
+    levels: changes.levels ?? [],
     writes: [],
     failWrites: false,
+    failSurvey: false,
   };
   const record = (route: Route) => {
     const request = route.request();
@@ -246,6 +262,7 @@ export async function setUpProfile(
     server.me = { ...server.me, sports: route.request().postDataJSON().sports };
     return route.fulfill({ json: server.me });
   });
+  await setUpLevels(page, server, record, changes.language);
   await page.route("**/api/v1/me/stats", (route) => route.fulfill({ json: STATS }));
   await page.route("**/api/v1/me/badges", (route) =>
     route.fulfill({ json: { items: badges(changes.language) } }),
