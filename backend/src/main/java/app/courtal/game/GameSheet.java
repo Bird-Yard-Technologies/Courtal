@@ -12,6 +12,7 @@ import app.courtal.api.model.VenueDto;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,7 @@ public class GameSheet {
                 .toList();
         Map<UUID, String> names = mapper.firstNames(shown);
         Map<UUID, String> levels = stats.levels(people, game.getSportId());
+        Map<UUID, BigDecimal> surveyLevels = stats.surveyLevels(people, game.getSportId());
         Map<UUID, Integer> played = stats.gamesPlayed(people, game.getSportId());
 
         // Spots: everyone in the game sees every position; strangers only the ones the organiser opened.
@@ -76,14 +78,14 @@ public class GameSheet {
         }
 
         List<PlayerSummaryDto> players = accepted.stream()
-                .map(m -> summary(m, names, levels, played, ro, organiserView))
+                .map(m -> summary(m, names, surveyLevels, levels, played, ro, organiserView))
                 .toList();
         PlayerSummaryDto organiser = accepted.stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
                 .findFirst()
-                .map(m -> summary(m, names, levels, played, ro, false))
+                .map(m -> summary(m, names, surveyLevels, levels, played, ro, false))
                 .orElseGet(() -> new PlayerSummaryDto(
-                        null, ro ? "Fost jucător" : "Former player", "F", null, 0, null, true, false));
+                        null, ro ? "Fost jucător" : "Former player", "F", null, null, 0, null, true, false));
 
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
@@ -116,7 +118,7 @@ public class GameSheet {
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),
-                                    summary(m, names, levels, played, ro, false),
+                                    summary(m, names, surveyLevels, levels, played, ro, false),
                                     m.getPositionId(),
                                     GameMapper.utc(m.getCreatedAt()),
                                     JoinRequestDto.SourceEnum.fromValue(
@@ -154,6 +156,7 @@ public class GameSheet {
     private static PlayerSummaryDto summary(
             Membership m,
             Map<UUID, String> names,
+            Map<UUID, BigDecimal> surveyLevels,
             Map<UUID, String> levels,
             Map<UUID, Integer> played,
             boolean ro,
@@ -164,6 +167,7 @@ public class GameSheet {
                 m.getUserId(),
                 p.getFirstName(),
                 p.getInitial(),
+                m.getUserId() == null ? null : surveyLevels.get(m.getUserId()),
                 level == null ? null : LevelIdDto.fromValue(level),
                 m.getUserId() == null ? 0 : played.getOrDefault(m.getUserId(), 0),
                 m.getPositionId(),
