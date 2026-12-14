@@ -29,7 +29,14 @@
     "openGames": "Meciuri deschise lângă tine",
     "seeAll": "Vezi toate",
     "noGames": "Niciun meci deschis săptămâna asta.",
-    "gamesFailed": "Meciurile deschise nu au putut fi încărcate."
+    "gamesFailed": "Meciurile deschise nu au putut fi încărcate.",
+    "whatsHappening": "Ce se întâmplă",
+    "matchingGames": "Meciuri deschise care ți se potrivesc",
+    "achievements": "Realizări",
+    "cheer": "Bravo {n}",
+    "cheerFailed": "Bravo-ul tău nu a putut fi salvat.",
+    "feedMore": "Arată mai multe",
+    "feedFailed": "Noutățile nu au putut fi încărcate."
   },
   "courts": {
     "title": "Terenuri",
