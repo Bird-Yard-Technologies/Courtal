@@ -14,10 +14,20 @@ import tools.jackson.databind.JsonNode;
 /** The venues API: filtering by city and sport, accent-insensitive search, and venues with missing details. */
 class VenuesApiTest extends GameTestSupport {
 
+    /** A venue only these tests know, so the seed's venues stay as the loader left them. */
+    private static final String BARE = "test-bare-venue";
+
+    private void aVenueWithNoDetails() {
+        jdbc.update(
+                "INSERT INTO venues (id, city_id, name, short_name, booking_method, booking_how, booking_how_ro)"
+                        + " VALUES (?, 'cluj', 'Teren de probă', 'Probă', 'phone', 'By phone', 'La telefon')",
+                BARE);
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_id) VALUES (?, 'tennis')", BARE);
+    }
+
     @AfterEach
-    void forgetDetails() {
-        jdbc.update("UPDATE venues SET latitude = NULL, longitude = NULL, booking_url = NULL, phone = NULL,"
-                + " photos = '{}' WHERE id = 'clujana'");
+    void removeTheBareVenue() {
+        jdbc.update("DELETE FROM venues WHERE id = ?", BARE);
     }
 
     @Test
@@ -56,8 +66,8 @@ class VenuesApiTest extends GameTestSupport {
                     .as(q)
                     .contains("faget");
         }
-        assertThat(ids(ok(call(andrei.token(), "GET", "/api/v1/venues?q=clujana", null))))
-                .containsExactly("clujana");
+        assertThat(ids(ok(call(andrei.token(), "GET", "/api/v1/venues?q=ciprian%20porumb", null))))
+                .containsExactly("porumb");
         assertThat(ok(call(andrei.token(), "GET", "/api/v1/venues?q=nowhere", null))
                         .get("items"))
                 .isEmpty();
@@ -69,12 +79,13 @@ class VenuesApiTest extends GameTestSupport {
     @Test
     void aVenueWithMissingDetailsHasNullsAndNoPhotos() throws Exception {
         Person andrei = person("andrei", "en");
-        JsonNode v = ok(call(andrei.token(), "GET", "/api/v1/venues/clujana", null));
-        assertThat(v.get("name").asString()).isEqualTo("Terenuri tenis Clujana");
-        assertThat(v.get("shortName").asString()).isEqualTo("Clujana");
+        aVenueWithNoDetails();
+        JsonNode v = ok(call(andrei.token(), "GET", "/api/v1/venues/" + BARE, null));
+        assertThat(v.get("name").asString()).isEqualTo("Teren de probă");
+        assertThat(v.get("shortName").asString()).isEqualTo("Probă");
         assertThat(v.get("cityId").asString()).isEqualTo("cluj");
-        assertThat(v.get("bookingMethod").asString()).isEqualTo("online");
-        assertThat(v.get("bookingNote").asString()).isEqualTo("Online, card payment");
+        assertThat(v.get("bookingMethod").asString()).isEqualTo("phone");
+        assertThat(v.get("bookingNote").asString()).isEqualTo("By phone");
         for (String field : List.of("address", "location", "bookingUrl", "phone")) {
             assertThat(v.has(field)).as(field).isTrue();
             assertThat(v.get(field).isNull()).as(field).isTrue();
@@ -87,12 +98,14 @@ class VenuesApiTest extends GameTestSupport {
     @Test
     void knownDetailsAndTheRomanianBookingNoteAreReturned() throws Exception {
         Person mara = person("mara", "ro");
+        aVenueWithNoDetails();
         jdbc.update(
                 "UPDATE venues SET latitude = 46.7712, longitude = 23.6236, booking_url = 'https://example.com/book',"
-                        + " phone = '0264 000 000', photos = ARRAY['https://example.com/1.jpg'] WHERE id = 'clujana'");
+                        + " phone = '0264 000 000', photos = ARRAY['https://example.com/1.jpg'] WHERE id = ?",
+                BARE);
 
-        JsonNode v = ok(call(mara.token(), "GET", "/api/v1/venues/clujana", null));
-        assertThat(v.get("bookingNote").asString()).isEqualTo("Online, plata cu cardul");
+        JsonNode v = ok(call(mara.token(), "GET", "/api/v1/venues/" + BARE, null));
+        assertThat(v.get("bookingNote").asString()).isEqualTo("La telefon");
         assertThat(v.get("location").get("lat").asDouble()).isEqualTo(46.7712);
         assertThat(v.get("location").get("lng").asDouble()).isEqualTo(23.6236);
         assertThat(v.get("bookingUrl").asString()).isEqualTo("https://example.com/book");

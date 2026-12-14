@@ -2,6 +2,8 @@ package app.courtal.reference;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -33,9 +35,6 @@ import tools.jackson.databind.json.JsonMapper;
 public class ReferenceDataLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ReferenceDataLoader.class);
-
-    /** The kit's venues are the ones from the Cluj-Napoca interviews; the seed has no city per venue yet. */
-    static final String VENUE_CITY = "cluj";
 
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -216,13 +215,17 @@ public class ReferenceDataLoader {
                     List.of("id"),
                     row(
                             "id", venueId,
-                            "city_id", VENUE_CITY,
+                            "city_id", text(venue, "city"),
                             "name", text(venue, "name"),
                             "short_name", text(venue, "short"),
                             "booking_method", text(venue, "book"),
                             "booking_how", text(venue, "how"),
                             "booking_how_ro", text(venue, "how_ro"),
-                            "address", venue.hasNonNull("addr") ? text(venue, "addr") : null)));
+                            "address", optionalText(venue, "addr"),
+                            "latitude", coordinate(venue, "lat", "lng"),
+                            "longitude", coordinate(venue, "lng", "lat"),
+                            "booking_url", bookingUrl(venue),
+                            "phone", optionalText(venue, "phone"))));
 
             List<String> sportIds = new ArrayList<>();
             for (JsonNode sport : venue.get("sports")) {
@@ -319,6 +322,42 @@ public class ReferenceDataLoader {
             throw new IllegalStateException("The seed is missing '" + field + "' in " + node);
         }
         return value.asString();
+    }
+
+    /** A detail the venue may not have yet (COURTAL-85): {@code null} when the seed leaves it out. */
+    private static String optionalText(JsonNode node, String field) {
+        return node.hasNonNull(field) ? node.get(field).asString() : null;
+    }
+
+    /** A venue's {@code lat} or {@code lng}. The seed gives both or neither, because half a location is no location. */
+    private static Double coordinate(JsonNode venue, String field, String other) {
+        if (venue.hasNonNull(field) != venue.hasNonNull(other)) {
+            throw new IllegalStateException("The seed has '" + field + "' or '" + other + "' but not both in " + venue);
+        }
+        if (!venue.hasNonNull(field)) {
+            return null;
+        }
+        if (!venue.get(field).isNumber()) {
+            throw new IllegalStateException("The seed's '" + field + "' is not a number in " + venue);
+        }
+        return venue.get(field).asDouble();
+    }
+
+    /** The page where the venue's courts are booked. The API returns it as a link, so it must be one. */
+    private static String bookingUrl(JsonNode venue) {
+        String url = optionalText(venue, "url");
+        if (url == null) {
+            return null;
+        }
+        try {
+            URI parsed = new URI(url);
+            if (parsed.getHost() != null && ("https".equals(parsed.getScheme()) || "http".equals(parsed.getScheme()))) {
+                return url;
+            }
+        } catch (URISyntaxException e) {
+            // Reported below, with the venue.
+        }
+        throw new IllegalStateException("The seed's 'url' is not a web address in " + venue);
     }
 
     private enum Change {

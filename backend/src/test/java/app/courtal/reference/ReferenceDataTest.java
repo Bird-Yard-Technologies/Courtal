@@ -1,18 +1,22 @@
 package app.courtal.reference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.courtal.IntegrationTest;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** The reference data in the database matches kit/data/seed.json, and loading is idempotent. */
 class ReferenceDataTest extends IntegrationTest {
@@ -144,6 +148,73 @@ class ReferenceDataTest extends IntegrationTest {
                 .isEqualTo("La telefon");
         assertThat(jdbc.queryForObject("SELECT title_ro FROM badges WHERE id = 'first_game'", String.class))
                 .isEqualTo("Primul meci");
+    }
+
+    @Test
+    void venueDetailsComeFromTheSeed() {
+        // COURTAL-85: the city, address, map location, booking page and phone of every venue.
+        int located = 0;
+        for (JsonNode venue : seed().get("VENUES")) {
+            String id = venue.get("id").asString();
+            Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT city_id, address, latitude, longitude, booking_url, phone FROM venues WHERE id = ?", id);
+            assertThat(row.get("city_id"))
+                    .as("city of %s", id)
+                    .isEqualTo(venue.get("city").asString());
+            assertThat(row.get("address")).as("address of %s", id).isEqualTo(textOrNull(venue, "addr"));
+            assertThat(row.get("booking_url")).as("booking page of %s", id).isEqualTo(textOrNull(venue, "url"));
+            assertThat(row.get("phone")).as("phone of %s", id).isEqualTo(textOrNull(venue, "phone"));
+            if (venue.hasNonNull("lat")) {
+                located++;
+                assertThat((Double) row.get("latitude"))
+                        .as("latitude of %s", id)
+                        .isEqualTo(venue.get("lat").asDouble())
+                        .as("latitude of %s is around Cluj-Napoca", id)
+                        .isBetween(46.6, 46.95);
+                assertThat((Double) row.get("longitude"))
+                        .as("longitude of %s", id)
+                        .isEqualTo(venue.get("lng").asDouble())
+                        .as("longitude of %s is around Cluj-Napoca", id)
+                        .isBetween(23.35, 23.9);
+            } else {
+                assertThat(row.get("latitude")).as("latitude of %s", id).isNull();
+                assertThat(row.get("longitude")).as("longitude of %s", id).isNull();
+            }
+        }
+        assertThat(located).as("venues with a map location").isPositive();
+    }
+
+    @Test
+    void aVenueWithHalfALocationOrABrokenBookingPageStopsTheLoad() {
+        assertThatThrownBy(() -> loaderWith(venue -> {
+                            venue.put("lat", 46.77);
+                            venue.remove("lng");
+                        })
+                        .load())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'lat' or 'lng' but not both");
+        assertThatThrownBy(() -> loaderWith(venue -> venue.put("url", "club.example.com/book"))
+                        .load())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'url' is not a web address");
+        assertThatThrownBy(() -> loaderWith(venue -> venue.remove("city")).load())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing 'city'");
+
+        assertThat(loader.load())
+                .as("nothing of the broken seeds was kept")
+                .isEqualTo(new ReferenceDataLoader.Result(0, 0));
+    }
+
+    /** A loader on the kit's seed with its first venue changed. */
+    private ReferenceDataLoader loaderWith(Consumer<ObjectNode> change) {
+        JsonNode seed = seed();
+        change.accept((ObjectNode) seed.get("VENUES").get(0));
+        return new ReferenceDataLoader(jdbc, json, new ByteArrayResource(json.writeValueAsBytes(seed)));
+    }
+
+    private static String textOrNull(JsonNode node, String field) {
+        return node.hasNonNull(field) ? node.get(field).asString() : null;
     }
 
     @Test
