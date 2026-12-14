@@ -263,6 +263,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/level-surveys/{sportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A sport id from the reference data, for example `padel`. */
+                sportId: components["parameters"]["SportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A sport's level survey
+         * @description The questions and answers to show, one question per screen, in this order and in the signed-in user's
+         *     language. How answers are scored is not part of it.
+         */
+        get: operations["getLevelSurvey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My levels
+         * @description One entry per sport whose survey I took, in the order of the reference data's sports.
+         */
+        get: operations["listMyLevels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/levels/{sportId}/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A sport id from the reference data, for example `padel`. */
+                sportId: components["parameters"]["SportId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send my survey answers and get my level
+         * @description Every question answered once. The level is the answers' weighted average with the caps from
+         *     docs/level-survey.md, rounded to 0.1. It replaces any earlier result for this sport and resets the adjustment
+         *     to 0. The sport is added to my sports if it was not there.
+         */
+        post: operations["submitLevelSurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/levels/{sportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A sport id from the reference data, for example `padel`. */
+                sportId: components["parameters"]["SportId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move my level by up to 0.5
+         * @description The result screen's slider: `adjustment` from -0.5 to 0.5 in steps of 0.1, added to the survey's level
+         *     (kept within 0 to 7). Sending 0 goes back to the survey's level.
+         */
+        patch: operations["adjustMyLevel"];
+        trace?: never;
+    };
     "/api/v1/games": {
         parameters: {
             query?: never;
@@ -1872,6 +1965,50 @@ export interface components {
             /** Format: date */
             endsOn: string | null;
         };
+        LevelSurvey: {
+            sportId: string;
+            questions: components["schemas"]["LevelSurveyQuestion"][];
+        };
+        LevelSurveyQuestion: {
+            id: string;
+            text: string;
+            answers: components["schemas"]["LevelSurveyAnswer"][];
+        };
+        LevelSurveyAnswer: {
+            id: string;
+            text: string;
+        };
+        LevelSurveyAnswers: {
+            answers: components["schemas"]["LevelSurveyChoice"][];
+        };
+        LevelSurveyChoice: {
+            questionId: string;
+            answerId: string;
+        };
+        LevelAdjustment: {
+            /** @description Steps of 0.1. */
+            adjustment: number;
+        };
+        LevelBand: {
+            /** @description Where the band starts on the 0 to 7 scale. */
+            from: number;
+            /** @description In the signed-in user's language, for example "Intermediate". */
+            name: string;
+            description: string;
+        };
+        /** @description A player's level for one sport (D24). */
+        PlayerLevel: {
+            sportId: string;
+            /** @description The level to use, 0 to 7 in steps of 0.1. The survey's level plus the adjustment. */
+            level: number;
+            /** @description What the survey gave. */
+            surveyLevel: number;
+            /** @description What the player moved it by, -0.5 to 0.5. */
+            adjustment: number;
+            band: components["schemas"]["LevelBand"];
+            /** Format: date-time */
+            surveyedAt: string;
+        };
         /** @enum {string} */
         MemberAction: "accept" | "decline" | "remove";
         /**
@@ -2007,6 +2144,8 @@ export interface components {
             firstName: string;
             initial: string;
             sportId: string;
+            /** @description The player's level for this sport from the survey (D24), 0 to 7, or `null`. */
+            level?: number | null;
             levelId: components["schemas"]["LevelId"] | null;
             /** @description Finished games in this sport. */
             gamesPlayed: number;
@@ -2269,6 +2408,8 @@ export interface components {
             sportId: string;
             /** @description The player's own assessment. `null` until they set it (decision D3). */
             levelId: components["schemas"]["LevelId"] | null;
+            /** @description My level from the survey (D24), 0 to 7. `null` until I take this sport's survey. */
+            level?: number | null;
             /** @description A position id from the reference data that the sport uses, or `null`. */
             preferredPositionId: string | null;
         };
@@ -2498,6 +2639,23 @@ export interface components {
                  *       "title": "Series not found",
                  *       "status": 404,
                  *       "detail": "This series does not exist or is not yours."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No such sport in the reference data. */
+        SportNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/sport-not-found",
+                 *       "title": "Sport not found",
+                 *       "status": 404,
+                 *       "detail": "There is no such sport."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -2762,6 +2920,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description A sport id from the reference data, for example `padel`. */
+        SportId: string;
         ChatId: string;
         GameId: string;
         MatchRequestId: string;
@@ -3233,6 +3393,154 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLevelSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A sport id from the reference data, for example `padel`. */
+                sportId: components["parameters"]["SportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The survey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelSurvey"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["SportNotFound"];
+        };
+    };
+    listMyLevels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My levels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerLevel"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    submitLevelSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A sport id from the reference data, for example `padel`. */
+                sportId: components["parameters"]["SportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "answers": [
+                 *         {
+                 *           "questionId": "placement",
+                 *           "answerId": "intermediate"
+                 *         },
+                 *         {
+                 *           "questionId": "volley",
+                 *           "answerId": "3"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["LevelSurveyAnswers"];
+            };
+        };
+        responses: {
+            /** @description My level for this sport. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "sportId": "padel",
+                     *       "level": 3.4,
+                     *       "surveyLevel": 3.4,
+                     *       "adjustment": 0,
+                     *       "band": {
+                     *         "from": 3,
+                     *         "name": "Intermediate",
+                     *         "description": "You control most situations at a steady pace and start to play with a plan."
+                     *       },
+                     *       "surveyedAt": "2026-12-14T10:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PlayerLevel"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["SportNotFound"];
+        };
+    };
+    adjustMyLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A sport id from the reference data, for example `padel`. */
+                sportId: components["parameters"]["SportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "adjustment": 0.3
+                 *     }
+                 */
+                "application/json": components["schemas"]["LevelAdjustment"];
+            };
+        };
+        responses: {
+            /** @description My level for this sport. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerLevel"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["SportNotFound"];
+            /** @description `survey-not-taken`: there is no survey result for this sport to adjust. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     createGame: {
