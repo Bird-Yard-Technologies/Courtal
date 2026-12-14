@@ -102,7 +102,8 @@ export function useMyRequests(userId: string | undefined): MatchRequest[] | null
     () => undefined,
   );
   useEffect(() => {
-    if (userId) void load(userId);
+    // Home and the results both use the list: one load serves the two.
+    if (userId && loading?.userId !== userId) void load(userId);
   }, [userId]);
   return requests;
 }

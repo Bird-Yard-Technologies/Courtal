@@ -16,7 +16,7 @@ import { sportInText } from "@/features/level/level";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { CityPicker } from "@/features/organise/OrganiseSheet";
 import organise from "@/features/organise/organise.module.css";
-import { keepRequest, startSearching } from "@/features/requests/requests-data";
+import { dropRequest, keepRequest, startSearching } from "@/features/requests/requests-data";
 import { resultsHref, showsResults } from "@/features/requests/results-url";
 
 import {
@@ -178,6 +178,7 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         showToast(t.signIn);
       } else if (editingNow && (response.status === 409 || response.status === 404)) {
         // Cancelled or gone since it was opened: it can never be saved, so the sheet does not stay on it.
+        dropRequest(editingNow);
         showToast(t.cancelled);
         closeSheet();
       } else {
