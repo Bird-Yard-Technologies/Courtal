@@ -27,6 +27,12 @@ export const test = base.extend<Options>({
     await standInForGoogle(page);
     // The venue map in Organise loads Google's map script: no test reaches Google for it either.
     await standInForGoogleMaps(page);
+    // What's happening on Home is empty unless a test fills it (e2e/feed.spec.ts): the mock server's
+    // examples would otherwise add an achievement and a second row of games to every test that opens Home.
+    await page.route(
+      (url) => url.pathname === "/api/v1/feed" || url.pathname === "/api/v1/feed/games",
+      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
     if (signedIn && baseURL) {
       await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL }]);
     }
