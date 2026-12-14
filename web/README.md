@@ -198,7 +198,12 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
 - **The chat button:** opens the Chats inbox, and its badge counts the chats with something new (see "Chat").
 - **Your requests:** your open Find a match requests, between the two buttons and the open games (see "Searching, results and Your requests").
-- **Not shown yet:** What's happening (E10).
+- **What's happening** (COURTAL-96, decision D10), the last section: `WhatsHappening.tsx`, with the logic in `feed.ts` and the loading in `use-feed.ts`.
+  - **Matching games:** `GET /api/v1/feed/games`, the open games that match your profile, as a row of the same game cards at the top. Only the first page, filtered by the main sport in the browser. A game can also be under "Open games near you".
+  - **Achievements:** `GET /api/v1/feed` for the main sport, yours and those of the people you played with, each with the badge, the backend's title and subtitle, and Cheer with its count. Show more loads the next page.
+  - **Cheer:** shows at once, then `PUT` or `DELETE /api/v1/feed/{itemId}/cheer` saves it and the backend's count replaces the guess. If saving fails the count goes back and a toast says so. A second tap while the first is on its way waits its turn.
+  - **When it shows:** once both lists are known, so the row does not push the achievements down, and not at all when both are empty. If the achievements cannot be loaded, one line says so.
+  - **Not built:** event and news cards and Remind me, which D10 leaves for later.
 
 ## Courts tab
 
@@ -350,6 +355,7 @@ Playwright runs every test at each size in `AGENTS.md` section 7, plus one run a
 - Call `expectLayoutOk(page)` from `e2e/layout.ts` on every screen. It fails if the page scrolls sideways, if a control stays hidden under a fixed bar, or if a tap target is smaller than 44 px.
 - **No test reaches Google.** `e2e/fixtures.ts` gives every page a stand-in for Google's sign-in script and for its map script (`e2e/google.ts`). The map stand-in draws each pin as a button and keeps what the website asked of the map in `window.__maps`.
 - **The venue map needs a key in the build.** `playwright.config.ts` gives its own build a made-up `NEXT_PUBLIC_GOOGLE_MAPS_KEY`. A build without it has no map, and `e2e/venue-map.spec.ts` skips: that is the case in CI until `.github/workflows/web.yml` gives its build the same made-up key.
+- **What's happening is empty by default.** `e2e/fixtures.ts` answers the two feed lists with nothing, so the mock server's examples do not add an achievement and a second row of games to every test that opens Home. `e2e/feed.spec.ts` answers them itself.
 - **Venues in Organise:** `e2e/venues-fixtures.ts` stands in for `GET /api/v1/venues`, searching as the API does, because the mock server always answers with its one example venue.
 - Screen comparisons with the kit go in `*.kit.spec.ts` files. They run only in the `kit` project.
 - To test against a running backend instead of the mock: `E2E_API_URL=http://localhost:8080 npm run e2e`.
