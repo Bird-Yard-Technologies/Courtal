@@ -47,13 +47,14 @@ test.describe("Profile tab", () => {
     await expect(stats).toHaveText(["5Games played", "2Organised", "9New players"]);
 
     await expect(levelCard(page).getByRole("button")).toHaveText([
-      /^TennisIntermediate3 games played/,
-      /^FootballBeginner1 game played/,
-      /^PadelBeginner1 game played/,
+      // No survey taken: unleveled, whatever was set before the surveys (decisions D7 and D24).
+      /^TennisUnleveled3 games played/,
+      /^FootballUnleveled1 game played/,
+      /^PadelUnleveled1 game played/,
       /Add a sport/,
     ]);
     await expect(levelCard(page).getByRole("button").first()).toHaveAccessibleName(
-      /^Tennis ?Intermediate ?3 games played ?Change your level$/,
+      /^Tennis ?Unleveled ?3 games played ?Set your level$/,
     );
 
     const badges = page.getByRole("region", { name: "Badges" });
@@ -349,7 +350,7 @@ test.describe("Profile tab", () => {
     await expect(survey).toHaveCount(0);
     await expect(page).toHaveURL(/\/profile$/);
     const volleyball = levelCard(page).getByRole("button", { name: /^Volleyball/ });
-    await expect(volleyball).toHaveText(/^VolleyballSet your levelNo games yetChange your level$/);
+    await expect(volleyball).toHaveText(/^VolleyballUnleveledNo games yetSet your level$/);
     await volleyball.click();
     await expect(survey.getByRole("button", { name: "Start" })).toBeVisible();
   });
@@ -458,7 +459,7 @@ test.describe("Profile tab", () => {
       await page.goto("/profile");
       await expect(page.getByRole("heading", { level: 1, name: "Profil" })).toBeAttached();
       await expect(page.getByText("Meciuri jucate", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: /^Tenis ?Mediu ?3 meciuri jucate/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Tenis ?Fără nivel ?3 meciuri jucate/ })).toBeVisible();
       await expect(page.getByText("4 din 6 câștigate")).toBeVisible();
       await expect(page.getByText("Primul meci, câștigată pe 14 nov")).toBeAttached();
       await expect(page.getByText("Tennis doubles la 19:00")).toBeVisible();

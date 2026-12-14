@@ -44,6 +44,19 @@
   color: var(--color-abyss);
 }
 
+/*
+ * Four or more options, such as the four levels: equal widths would break "Intermediate" in two on a
+ * narrow phone, so each segment takes the room its label needs and they share what is left.
+ */
+.track[data-many] .target {
+  flex: 1 1 auto;
+}
+
+.track[data-many] .segment {
+  padding-inline: 0.375rem;
+  overflow-wrap: break-word;
+}
+
 .target[aria-checked="true"] .segment {
   font-weight: 600;
   background: var(--color-white);

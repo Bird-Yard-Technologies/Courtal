@@ -17,7 +17,8 @@ export type SegmentedControlProps<T extends string> = {
 };
 
 /**
- * One choice out of a few, such as the level. Screen readers hear a radio group. Tab moves into the group
+ * One choice out of a few, such as the level. Up to three options share the width equally, as in the
+ * prototype; with more, the width goes by the length of each label. Screen readers hear a radio group. Tab moves into the group
  * and out again; the arrow keys, Home and End change the choice, as with native radio buttons.
  */
 export function SegmentedControl<T extends string>({
@@ -57,6 +58,8 @@ export function SegmentedControl<T extends string>({
       aria-label={label}
       aria-labelledby={labelledBy}
       className={className ? `${styles.track} ${className}` : styles.track}
+      // Four or more: each segment is as wide as its text needs, so the long ones are not cut short.
+      data-many={options.length > 3 || undefined}
     >
       {options.map((option, index) => {
         const checked = index === selected;

@@ -34,6 +34,8 @@ type Member = {
   membershipId: string;
   userId: string | null;
   firstName: string;
+  /** Their level in the game's sport from its survey; none shows as "Unleveled" (decision D7). */
+  level?: number;
   levelId: string | null;
   positionId: string | null;
   organiser?: boolean;
@@ -67,7 +69,7 @@ function fresh(): Server {
       member(3, { userId: null, firstName: "Mara", levelId: null, positionId: "fwd", guest: true }),
     ],
     requests: [
-      member(4, { userId: ANDREI_ID, firstName: "Andrei", levelId: "int", positionId: "gk" }),
+      member(4, { userId: ANDREI_ID, firstName: "Andrei", level: 3.9, levelId: "int", positionId: "gk" }),
       member(5, { userId: SORIN_ID, firstName: "Sorin", levelId: "beg", positionId: "def" }),
     ],
     status: "scheduled",
@@ -85,6 +87,7 @@ const summary = (m: Member) => ({
   userId: m.userId,
   firstName: m.firstName,
   initial: m.firstName.charAt(0),
+  level: m.level ?? null,
   levelId: m.levelId,
   gamesPlayed: 12,
   positionId: m.positionId,
@@ -297,8 +300,8 @@ test.describe("Organiser sheet", () => {
     await expect(s.getByText("Private", { exact: true })).toBeVisible();
 
     await expect(requests(page).getByRole("listitem")).toHaveCount(2);
-    await expect(requests(page).getByRole("listitem").nth(0)).toContainText("AndreiGoalkeeper, intermediate");
-    await expect(requests(page).getByRole("listitem").nth(1)).toContainText("SorinDefender, beginner");
+    await expect(requests(page).getByRole("listitem").nth(0)).toContainText("AndreiGoalkeeper, level 3.9");
+    await expect(requests(page).getByRole("listitem").nth(1)).toContainText("SorinDefender, unleveled");
     await expect(s.getByRole("button", { name: "Decline Andrei" })).toHaveText("Decline");
     await expect(s.getByRole("button", { name: "Accept Andrei" })).toHaveText("Accept");
 
@@ -602,7 +605,7 @@ test.describe("Organiser sheet in Romanian", () => {
     await expect(info(page, "Jucători")).toHaveText("3 din 12");
     await expect(s.getByText("Privat", { exact: true })).toBeVisible();
     await expect(s.getByRole("list", { name: "Vor să intre" }).getByRole("listitem").nth(0)).toContainText(
-      "AndreiPortar, mediu",
+      "AndreiPortar, nivel 3,9",
     );
     await expect(s.getByRole("list", { name: "Jucători" }).getByRole("listitem").nth(0)).toContainText(
       "Tu, organizator",

@@ -4,11 +4,13 @@ import type { Locator, Page, Request, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 import { fingerDrag, fingerDragThenSecondFinger, fingerHoldAndDrag } from "./find-touch";
+import { setUpLevels, type LevelServer } from "./level-fixtures";
 
 /*
  * The Find a match sheet (COURTAL-83). Sending goes to the Prism mock server, which checks the body against
- * the contract. The tests answer /me (a tennis player at Intermediate) and the request being edited
- * themselves. The time is fixed at Thursday 10 December 2026, 15:00 in Cluj, so the week runs from
+ * the contract. The tests answer /me (a tennis player with a level of 4.6, and none in the other sports)
+ * and the request being edited themselves. The test browsers refuse the device's location unless a test
+ * shares it. The time is fixed at Thursday 10 December 2026, 15:00 in Cluj, so the week runs from
  * Thursday 10 to Wednesday 16. Until sign-in exists on the website (COURTAL-54 and 55), the tests set the
  * session cookie.
  */
@@ -22,7 +24,7 @@ const ME = {
   mainSport: "tennis",
   language: "en",
   avatarUrl: null,
-  sports: [{ sportId: "tennis", levelId: "adv" }],
+  sports: [{ sportId: "tennis", levelId: "adv", level: 4.6, preferredPositionId: null }],
   signInMethods: ["email"],
   createdAt: "2026-11-01T10:00:00Z",
 };
@@ -36,7 +38,7 @@ const EDITED = {
   level: null,
   cityId: "cluj",
   distanceKm: 10,
-  // Set by another client: the website never asks for the device's position, but must not lose this.
+  // Where the device was when it was sent. Saving asks for the device's location again (decision D7).
   near: { lat: 46.7712, lng: 23.6236 },
   days: ["2026-12-09", "2026-12-11", "2026-12-13"],
   perDay: true,
@@ -75,10 +77,47 @@ async function openFind(page: Page) {
   await page.getByRole("button", { name: "Find a match" }).click();
   await expect(sheet(page)).toHaveAttribute("data-state", "open");
   await expect(page).toHaveURL(/\?sheet=find$/);
-  // The sport and the level come from /me once it has loaded. Tennis is also the first sport, so only the
-  // level (Advanced, not the default) shows that /me has arrived.
+  // The sport, the city and whether there is a level come from /me: the form is busy until it has loaded.
+  await expect(sheet(page).locator("[aria-busy]")).toHaveCount(0);
   await expect(sheet(page).getByRole("button", { name: "Tennis", pressed: true })).toBeVisible();
-  await expect(sheet(page).getByRole("radio", { name: "Advanced" })).toHaveAttribute("aria-checked", "true");
+}
+
+/** /me for a player with no level in any sport: what they set before the surveys does not count (D24). */
+const UNLEVELED = {
+  ...ME,
+  sports: [{ sportId: "tennis", levelId: "adv", level: null, preferredPositionId: null }],
+};
+const offer = (page: Page, sport = "tennis") =>
+  sheet(page).getByRole("group", { name: `You have no ${sport} level yet` });
+
+/** Picks a day and a time, the least a request needs. */
+async function pickSaturdayEvening(page: Page) {
+  await days(page).getByRole("button", { name: "Saturday 12 December" }).click();
+  await sheet(page)
+    .getByRole("button", { name: /^Evening/ })
+    .click();
+}
+
+/** Counts how often the page asks for the device's location. */
+async function countLocationAsks(page: Page) {
+  await page.addInitScript(() => {
+    const geolocation = navigator.geolocation;
+    const ask = geolocation.getCurrentPosition.bind(geolocation);
+    const counter = window as unknown as { locationAsks: number };
+    counter.locationAsks = 0;
+    geolocation.getCurrentPosition = (...args: Parameters<typeof ask>) => {
+      counter.locationAsks += 1;
+      ask(...args);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { locationAsks: number }).locationAsks);
+}
+
+/** Opens the sheet again from Home after a request was sent, without loading the page again. */
+async function openFindAgain(page: Page) {
+  await expect(sheet(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Find a match" }).click();
+  await expect(sheet(page)).toHaveAttribute("data-state", "open");
 }
 
 /** Opens a sheet as a link inside the app would: a new history entry, without loading the page again. */
@@ -139,15 +178,15 @@ test.describe("Find a match", () => {
     const s = sheet(page);
     await expect(s.getByRole("heading", { name: "Find a match" })).toBeVisible();
     await expect(s.getByText("Near you")).toBeVisible();
-    // The level they play their main sport at.
-    await expect(s.getByRole("radio", { name: "Advanced" })).toHaveAttribute("aria-checked", "true");
+    // No level to pick: matching uses the player's own (decision D7). They have one, so no survey offer.
+    await expect(s.getByRole("radiogroup", { name: "Level" })).toHaveCount(0);
+    await expect(s.getByRole("button", { name: "Take the survey" })).toHaveCount(0);
     await expect(s.getByRole("radio", { name: "5 km" })).toHaveAttribute("aria-checked", "true");
     await expect(s.getByRole("button", { name: /^Anytime/ })).toHaveAccessibleName(
       "Anytime No restrictions, any hour",
     );
     await expect(sendButton(page)).toBeDisabled();
 
-    await s.getByRole("radio", { name: "Intermediate" }).click();
     await days(page).getByRole("button", { name: "Saturday 12 December" }).click();
     await days(page).getByRole("button", { name: "Monday 14 December" }).click();
     await expect(sendButton(page)).toBeDisabled();
@@ -159,9 +198,9 @@ test.describe("Find a match", () => {
     const body = await sendAndReadBody(page);
     expect(body).toEqual({
       sportId: "tennis",
-      levelId: "int",
       cityId: "cluj",
       distanceKm: 10,
+      // The test browser refuses the location, so the request goes without it.
       near: null,
       days: ["2026-12-12", "2026-12-14"],
       perDay: false,
@@ -399,8 +438,6 @@ test.describe("Find a match", () => {
     const s = sheet(page);
     await expect(s).toHaveAttribute("data-state", "open");
     await expect(s.getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
-    // The picker shows the player's own level for the sport, or the default: the request carries none.
-    await expect(s.getByRole("radio", { name: "Intermediate" })).toHaveAttribute("aria-checked", "true");
     await expect(s.getByRole("radio", { name: "10 km" })).toHaveAttribute("aria-checked", "true");
     await expect(perDay(page)).toHaveAttribute("aria-checked", "true");
     // Wednesday 9 has passed, so only Friday and Sunday are left.
@@ -413,8 +450,8 @@ test.describe("Find a match", () => {
     expect(body).toMatchObject({
       sportId: "padel",
       distanceKm: 10,
-      // Saving replaces the whole request, so the place it had goes back with it.
-      near: { lat: 46.7712, lng: 23.6236 },
+      // The location is asked for again on saving, and refused here: the old place is not sent back.
+      near: null,
       days: ["2026-12-11", "2026-12-13"],
       perDay: true,
       hoursByDay: [
@@ -559,6 +596,183 @@ test.describe("Find a match", () => {
     await expect(page.getByRole("status")).toHaveText(
       "Request sent. We'll tell you as soon as someone fits.",
     );
+  });
+
+  test.describe("a player with no level for the sport (decision D7)", () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: UNLEVELED }));
+    });
+
+    test("is offered the survey first, can skip it and still search", async ({ page }) => {
+      await openFind(page);
+      const s = sheet(page);
+      // Both reasons to take it: trust, and which games match until then.
+      await expect(offer(page)).toBeVisible();
+      await expect(offer(page)).toContainText("Other players may trust an unleveled player less.");
+      await expect(offer(page)).toContainText("Until you take the survey, you only match Beginner games.");
+      await expect(offer(page).getByRole("button", { name: "Take the survey" })).toBeVisible();
+      await expectLayoutOk(page, { within: "dialog[open]" });
+      expect(
+        (await new AxeBuilder({ page }).include('dialog[data-sheet="find"]').analyze()).violations,
+      ).toEqual([]);
+
+      await offer(page).getByRole("button", { name: "Skip for now" }).click();
+      await expect(offer(page)).toHaveCount(0);
+      // Still told which games match, with a way to start the survey from there.
+      const note = s.getByText("You only match Beginner games until you take the tennis survey.");
+      await expect(note).toBeVisible();
+      await expect(note.getByRole("button", { name: "Take the survey" })).toBeVisible();
+      await expectLayoutOk(page, { within: "dialog[open]" });
+      expect(
+        (await new AxeBuilder({ page }).include('dialog[data-sheet="find"]').analyze()).violations,
+      ).toEqual([]);
+
+      await pickSaturdayEvening(page);
+      const body = await sendAndReadBody(page);
+      expect(body).toMatchObject({ sportId: "tennis", days: ["2026-12-12"], timeWindowIds: ["evening"] });
+      expect(body).not.toHaveProperty("levelId");
+      // And told again once the request is sent.
+      await expect(page.getByRole("status")).toHaveText(
+        "Request sent. You only match Beginner games until you take the survey.",
+      );
+      await expect(s).toHaveCount(0);
+
+      // Skipping is not remembered: the survey is offered again the next time.
+      await openFind(page);
+      await expect(offer(page)).toBeVisible();
+    });
+
+    test("can search without answering the offer at all", async ({ page }) => {
+      await openFind(page);
+      await expect(offer(page)).toBeVisible();
+      await pickSaturdayEvening(page);
+      await expect(sendButton(page)).toBeEnabled();
+      await sendAndReadBody(page);
+      await expect(page.getByRole("status")).toHaveText(
+        "Request sent. You only match Beginner games until you take the survey.",
+      );
+    });
+
+    test("follows the sport: offered for each sport without a level, with its name", async ({ page }) => {
+      await openFind(page);
+      await offer(page).getByRole("button", { name: "Skip for now" }).click();
+      // Skipping tennis says nothing about padel.
+      await sheet(page).getByRole("button", { name: "Padel" }).click();
+      await expect(offer(page, "padel")).toBeVisible();
+      await sheet(page).getByRole("button", { name: "Tennis" }).click();
+      await expect(offer(page)).toHaveCount(0);
+      await expect(
+        sheet(page).getByText("You only match Beginner games until you take the tennis survey."),
+      ).toBeVisible();
+    });
+
+    test("takes the survey from the offer, and comes back with a level and no offer", async ({ page }) => {
+      const server: LevelServer = {
+        me: { sports: structuredClone(UNLEVELED.sports) },
+        levels: [],
+        failWrites: false,
+        failSurvey: false,
+      };
+      await setUpLevels(page, server, () => {});
+      await openFind(page);
+      // What is already picked stays while the survey is open on top.
+      await pickSaturdayEvening(page);
+      await offer(page).getByRole("button", { name: "Take the survey" }).click();
+
+      const survey = page.locator('dialog[data-sheet="level"]');
+      await expect(survey).toHaveAttribute("data-state", "open");
+      await expect(survey.getByRole("heading", { name: "Your tennis level" })).toBeVisible();
+      await survey.getByRole("button", { name: "Start" }).click();
+      const seeLevel = survey.getByRole("button", { name: "See your level" });
+      for (let question = 1; question <= 20; question += 1) {
+        await expect(survey.getByRole("progressbar")).toHaveAttribute("aria-valuenow", String(question));
+        await survey.getByRole("radio").nth(1).check();
+        if (await seeLevel.isVisible()) break;
+        await survey.getByRole("button", { name: "Next" }).click();
+      }
+      await seeLevel.click();
+      await expect(survey.getByText(/^Your level: \d\.\d$/)).toBeVisible();
+      await survey.getByRole("button", { name: "Done" }).click();
+      await expect(survey).toHaveCount(0);
+
+      // Back on Find a match: a level now, so nothing about the survey or Beginner games.
+      await expect(sheet(page)).toHaveAttribute("data-state", "open");
+      await expect(offer(page)).toHaveCount(0);
+      await expect(sheet(page).getByText(/You only match Beginner games/)).toHaveCount(0);
+      await expect(days(page).getByRole("button", { pressed: true })).toHaveCount(1);
+      await sendAndReadBody(page);
+      await expect(page.getByRole("status")).toHaveText(
+        "Request sent. We'll tell you as soon as someone fits.",
+      );
+    });
+
+    test("is offered in Romanian", async ({ page }) => {
+      await page.goto("/ro?sheet=find");
+      const s = sheet(page);
+      await expect(s.locator("[aria-busy]")).toHaveCount(0);
+      const card = s.getByRole("group", { name: "Nu ai încă un nivel la tenis" });
+      await expect(card).toContainText("primești doar meciuri de nivel începător");
+      await expectLayoutOk(page, { within: "dialog[open]" });
+      await card.getByRole("button", { name: "Sari peste" }).click();
+      await expect(
+        s.getByText("Primești doar meciuri de nivel începător până faci chestionarul de tenis."),
+      ).toBeVisible();
+      await expect(s.getByRole("button", { name: "Fă chestionarul" })).toBeVisible();
+      await expectLayoutOk(page, { within: "dialog[open]" });
+    });
+  });
+
+  test.describe("the device's location (decision D7)", () => {
+    const CLUJ = { latitude: 46.7712, longitude: 23.6236 };
+
+    test("is asked for on every search and sent when shared", async ({ page, context }) => {
+      await context.grantPermissions(["geolocation"]);
+      await context.setGeolocation(CLUJ);
+      const asks = await countLocationAsks(page);
+      await openFind(page);
+      // Not before the player searches.
+      expect(await asks()).toBe(0);
+      await pickSaturdayEvening(page);
+      const first = await sendAndReadBody(page);
+      expect(first.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
+      expect(await asks()).toBe(1);
+      await expect(sheet(page)).toHaveCount(0);
+
+      // The next search asks again. The browser may answer with a place under a minute old.
+      await openFindAgain(page);
+      await pickSaturdayEvening(page);
+      const second = await sendAndReadBody(page);
+      expect(second.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
+      expect(await asks()).toBe(2);
+    });
+
+    test("when refused, the request is still sent, without a place, and is asked again next time", async ({
+      page,
+    }) => {
+      const asks = await countLocationAsks(page);
+      await openFind(page);
+      await pickSaturdayEvening(page);
+      const first = await sendAndReadBody(page);
+      expect(first.near).toBeNull();
+      await expect(page.getByRole("status")).toHaveText(
+        "Request sent. We'll tell you as soon as someone fits.",
+      );
+
+      await openFindAgain(page);
+      await pickSaturdayEvening(page);
+      expect((await sendAndReadBody(page)).near).toBeNull();
+      expect(await asks()).toBe(2);
+    });
+
+    test("saving a request asks again and replaces the place it had", async ({ page, context }) => {
+      await context.grantPermissions(["geolocation"]);
+      await context.setGeolocation(CLUJ);
+      await page.goto(`/?sheet=find:${REQUEST_ID}`);
+      await expect(sheet(page).getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
+      await cell(page, "Sunday 13 December", 10).click();
+      const body = await sendAndReadBody(page, "PUT");
+      expect(body.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
+    });
   });
 
   test("is in Romanian for Romanian pages", async ({ page }) => {

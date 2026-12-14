@@ -207,7 +207,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
                   ))}
                 </span>
                 <span className={styles.levelNote}>{row.note}</span>
-                <span className={styles.hidden}>{t.changeLevel}</span>
+                <span className={styles.hidden}>{row.surveyed ? t.changeLevel : t.setLevel}</span>
               </button>
             ))}
             <button type="button" className={styles.addRow} onClick={() => openSheet(ADD_SPORT_SHEET)}>

@@ -29,7 +29,8 @@ export type Seed = {
     string,
     { en: string; rl: string; g?: number; s: string; pl: string; ro: string; rp: string }
   >;
-  LEVELS: Array<{ id: LevelId; en: string; rl: string; ro: string }>;
+  /** `from` and `to` are the level's range on the 0 to 7 scale (decision D24). */
+  LEVELS: Array<{ id: LevelId; en: string; rl: string; ro: string; from: number; to: number }>;
   CITIES: Array<{ id: string; en: string; ro: string }>;
   VENUES: Array<{ id: string; name: string; short: string; sports: string[] }>;
   TIME_WINDOWS: Array<{ id: TimeWindowId; en: string; rl: string; ro: string; h: string; h_ro: string }>;

@@ -31,7 +31,7 @@ const ME = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
 
 const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
   membershipId: null,
-  level: null,
+  level: 5.4,
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Cristi",
   initial: "C",
@@ -47,6 +47,7 @@ const VLAD = player({
   userId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   firstName: "Vlad",
   initial: "V",
+  level: 3.9,
   levelId: "int",
   gamesPlayed: 27,
   positionId: "mid",
@@ -213,14 +214,14 @@ describe("playerRows", () => {
     expect(vlad).toMatchObject({
       name: "Vlad, organiser",
       tone: "organiser",
-      sub: "Intermediate, 27 games",
+      sub: "Level 3.9, 27 games",
       position: "Midfielder",
       opens: "player",
     });
     expect(cristi).toMatchObject({
       name: "Cristi",
       tone: "player",
-      sub: "Advanced, 40 games",
+      sub: "Level 5.4, 40 games",
       position: "Defender",
     });
   });
@@ -234,16 +235,34 @@ describe("playerRows", () => {
     });
   });
 
-  it("leaves the level out when a player has not set one (decision D3)", () => {
-    const game = football({ players: [VLAD, player({ levelId: null, gamesPlayed: 1 })] });
-    expect(playerRows(game, ME, en.ref, en.t, "en")[1].sub).toBe("1 game");
+  it("shows a player with no level for the sport as Unleveled (decision D7)", () => {
+    const game = football({ players: [VLAD, player({ level: null, levelId: null, gamesPlayed: 1 })] });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[1].sub).toBe("Unleveled, 1 game");
+  });
+
+  it("does not count what a player set before the surveys as a level (decision D24)", () => {
+    const game = football({ players: [VLAD, player({ level: null, levelId: "adv" })] });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[1].sub).toBe("Unleveled, 40 games");
+    expect(playerRows(game, ME, ro.ref, ro.t, "ro")[1].sub).toBe("Fără nivel, 40 de meciuri");
+  });
+
+  it("shows a level of 0, the bottom of the scale, as a level", () => {
+    const game = football({ players: [VLAD, player({ level: 0 })] });
+    expect(playerRows(game, ME, en.ref, en.t, "en")[1].sub).toBe("Level 0.0, 40 games");
   });
 
   it("shows a friend added by name without level or games, and does not open a profile", () => {
     const game = football({
       players: [
         VLAD,
-        player({ userId: null, firstName: "Bogdan", levelId: null, gamesPlayed: 0, guest: true }),
+        player({
+          userId: null,
+          firstName: "Bogdan",
+          level: null,
+          levelId: null,
+          gamesPlayed: 0,
+          guest: true,
+        }),
       ],
     });
     expect(playerRows(game, ME, en.ref, en.t, "en")[1]).toMatchObject({ sub: "", opens: "none" });
@@ -257,8 +276,8 @@ describe("playerRows", () => {
   it("counts games in Romanian", () => {
     const game = football({ players: [player({ gamesPlayed: 20 }), player({ gamesPlayed: 3 })] });
     expect(playerRows(game, ME, ro.ref, ro.t, "ro").map((r) => r.sub)).toEqual([
-      "Avansat, 20 de meciuri",
-      "Avansat, 3 meciuri",
+      "Nivel 5,4, 20 de meciuri",
+      "Nivel 5,4, 3 meciuri",
     ]);
   });
 });

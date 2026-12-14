@@ -29,20 +29,22 @@ export type LevelRow = {
   sport: string;
   /**
    * The level from the sport's survey with its band's name, "3.4 Intermediate" (decision D24). Without a
-   * survey: the level set before the surveys, "Intermediate", or "Set your level".
+   * survey: "Unleveled", whatever was set before the surveys (decision D7).
    */
   level: string;
-  /** How many bars the row has: one per whole level from the survey, or one per old level. */
+  /** How many bars the row has: one per whole level of the 0 to 7 scale. */
   bars: number;
   /** How many of the bars are green; 0 without a level. */
   filled: number;
+  /** Whether the level comes from the sport's survey; without one the row offers to set it. */
+  surveyed: boolean;
   note: string;
 };
 
 /**
  * The Level card's rows: every sport you play (from your profile) or have played (from your stats), in the
  * seed's order. A sport whose survey you took shows that level, with the band's name once your levels have
- * loaded. The others show the level set before the surveys, until those are converted (D24).
+ * loaded. The others show as unleveled: a level set before the surveys is not a 0 to 7 level (D24).
  */
 export function levelRows(
   sports: readonly MySport[],
@@ -68,19 +70,17 @@ export function levelRows(
           level: band ? `${levelText(surveyed, language)} ${band}` : levelText(surveyed, language),
           bars: LEVEL_BARS,
           filled: levelBars(surveyed),
+          surveyed: true,
           note,
         };
       }
-      const levelId = mine.has(sport.id)
-        ? (mine.get(sport.id)?.levelId ?? null)
-        : (played.get(sport.id)?.levelId ?? null);
-      const index = levelId ? ref.levels.findIndex((level) => level.id === levelId) : -1;
       return {
         sportId: sport.id,
         sport: sport.label,
-        level: index === -1 ? t.setLevel : ref.levels[index].label,
-        bars: ref.levels.length,
-        filled: index + 1,
+        level: t.unleveled,
+        bars: LEVEL_BARS,
+        filled: 0,
+        surveyed: false,
         note,
       };
     });

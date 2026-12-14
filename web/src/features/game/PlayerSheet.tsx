@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { Sheet, useSheetParam } from "@/components/sheet";
+import { LEVEL_BARS, levelBars, levelText } from "@/features/level/level";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
 
-import { levelLabel, positionLine, type PlayerProfile, type PlayerSummary } from "./detail";
+import { positionLine, type PlayerProfile, type PlayerSummary } from "./detail";
 import type { GameSheetReference } from "./reference";
 import styles from "./game.module.css";
 
@@ -62,8 +63,8 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
   const name = profile?.firstName ?? summary?.firstName ?? "";
   const initial = profile?.initial ?? summary?.initial ?? "";
   const sportId = profile?.sportId ?? key?.split(":")[1] ?? "";
-  const levelIndex = profile ? reference.levels.findIndex((level) => level.id === profile.levelId) : -1;
-  const level = profile ? levelLabel(profile.levelId, reference) : "";
+  // Their level from the sport's survey, or none: what they set before the surveys is not a level (D24).
+  const level = profile?.level ?? null;
 
   return (
     <Sheet
@@ -98,16 +99,20 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
           <div className={styles.levelCard}>
             <div className={styles.levelHead}>
               <span className={styles.levelSport}>{reference.sports[sportId] ?? sportId}</span>
-              {/* No level yet (decision D3): left out until the team decides how to show it. */}
-              {level ? <span className={styles.levelName}>{level}</span> : null}
+              <span className={styles.levelName}>
+                {level === null ? t.unleveled : levelText(level, language)}
+              </span>
             </div>
-            {levelIndex >= 0 ? (
-              <div className={styles.bars} aria-hidden="true">
-                {reference.levels.map((l, i) => (
-                  <span key={l.id} className={styles.bar} data-on={i <= levelIndex || undefined} />
-                ))}
-              </div>
-            ) : null}
+            {/* One bar per whole level of the 0 to 7 scale, as on Profile; none is green without a level. */}
+            <div className={styles.bars} aria-hidden="true">
+              {Array.from({ length: LEVEL_BARS }, (_, i) => (
+                <span
+                  key={i}
+                  className={styles.bar}
+                  data-on={(level !== null && i < levelBars(level)) || undefined}
+                />
+              ))}
+            </div>
             <p className={styles.levelLine}>{positionLine(profile, reference, t, language)}</p>
           </div>
         </>

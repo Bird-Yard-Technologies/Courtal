@@ -23,7 +23,7 @@ const ro = { ref: gameSheetReference("ro"), t: messagesFor("ro").gameSheet };
 const TODAY = "2026-12-10";
 
 const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
-  level: null,
+  level: 3.9,
   membershipId: "11111111-1111-4111-8111-111111111111",
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Vlad",
@@ -102,6 +102,7 @@ function mine(changes: Partial<GameDetail> = {}): GameDetail {
           userId: "bbbb1111-1111-4111-8111-111111111111",
           firstName: "Sorin",
           initial: "S",
+          level: null,
           levelId: "beg",
         }),
         positionId: "def",
@@ -161,7 +162,7 @@ describe("Want to join", () => {
         userId: "aaaa1111-1111-4111-8111-111111111111",
         name: "Andrei",
         initial: "A",
-        sub: "Goalkeeper, intermediate",
+        sub: "Goalkeeper, level 3.9",
         canAccept: true,
       },
       {
@@ -169,7 +170,8 @@ describe("Want to join", () => {
         userId: "bbbb1111-1111-4111-8111-111111111111",
         name: "Sorin",
         initial: "S",
-        sub: "Defender, beginner",
+        // No level from the survey: unleveled, whatever they set before it (decisions D7 and D24).
+        sub: "Defender, unleveled",
         canAccept: true,
       },
     ]);
@@ -180,17 +182,17 @@ describe("Want to join", () => {
     expect(row).toMatchObject({ sub: "No spot left", canAccept: false });
   });
 
-  it("says Player in a game without positions, and leaves out a level that is not set", () => {
+  it("says Player in a game without positions", () => {
     const game = mine({
       positionsEnabled: false,
       requests: [
         request({ positionId: null }),
-        request({ positionId: null, player: player({ firstName: "Ana", levelId: null }) }),
+        request({ positionId: null, player: player({ firstName: "Ana", level: null, levelId: null }) }),
       ],
     });
     expect(requestRows(game, en.ref, en.t, "en").map((row) => row.sub)).toEqual([
-      "Player, intermediate",
-      "Player",
+      "Player, level 3.9",
+      "Player, unleveled",
     ]);
   });
 
@@ -200,7 +202,10 @@ describe("Want to join", () => {
   });
 
   it("writes the rows in Romanian", () => {
-    expect(requestRows(mine(), ro.ref, ro.t, "ro")[0].sub).toBe("Portar, mediu");
+    expect(requestRows(mine(), ro.ref, ro.t, "ro").map((row) => row.sub)).toEqual([
+      "Portar, nivel 3,9",
+      "Fundaș, fără nivel",
+    ]);
   });
 });
 

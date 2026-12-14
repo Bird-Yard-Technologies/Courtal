@@ -1,5 +1,5 @@
 import type { components } from "@/lib/api/schema";
-import type { LevelId, TimeWindowId } from "@/lib/reference";
+import type { TimeWindowId } from "@/lib/reference";
 
 export type MatchRequest = components["schemas"]["MatchRequest"];
 export type MatchRequestInput = components["schemas"]["MatchRequestInput"];
@@ -9,7 +9,8 @@ type Me = components["schemas"]["Me"];
 /** What the Find a match sheet shows, in the page's language. Built on the server by `findReference()`. */
 export type FindReference = {
   sports: Array<{ id: string; label: string }>;
-  levels: Array<{ id: LevelId; label: string }>;
+  /** The name of the Beginner level, for telling an unleveled player which games match them (D7). */
+  beginner: string;
   cities: Array<{ id: string; label: string }>;
   timeWindows: Array<{ id: TimeWindowId; label: string; hours: string }>;
   /** The rows of the hour grid, 8 to 22: each is that hour to the next (the seed's `HOURS`). */
@@ -22,14 +23,8 @@ export type FindReference = {
 
 export type FindState = {
   sportId: string;
-  levelId: LevelId;
   cityId: string;
   distanceKm: DistanceKm;
-  /**
-   * Where the distance is measured from. The sheet never asks for the device's position, so a new request
-   * has none; a request being edited keeps the one it came with (another client may have set it).
-   */
-  near: MatchRequestInput["near"];
   /** "Days you can play", as "YYYY-MM-DD" in Bucharest, sorted. */
   days: string[];
   /** The time tiles, used while "Per day" is off. */
@@ -40,35 +35,41 @@ export type FindState = {
   hours: Record<string, number[]>;
 };
 
-/** The prototype's first choices: Intermediate, Cluj-Napoca, 5 km, no days or times yet. */
-export const DEFAULTS = { levelId: "int" as LevelId, cityId: "cluj", distanceKm: 5 as DistanceKm };
+/** The prototype's first choices: Cluj-Napoca, 5 km, no days or times yet. */
+export const DEFAULTS = { cityId: "cluj", distanceKm: 5 as DistanceKm };
 export const DISTANCES: readonly DistanceKm[] = [3, 5, 10];
 
 /**
- * What a new request starts from: the main sport, or the first sport when the main sport is "All"; the
- * level they play that sport at, when they set one; and their city.
+ * What a new request starts from: the main sport, or the first sport when the main sport is "All", and
+ * their city.
  */
 export function startFrom(
   reference: FindReference,
-  me: Pick<Me, "mainSport" | "cityId" | "sports"> | undefined,
-): { sportId?: string; levelId?: LevelId; cityId?: string } {
+  me: Pick<Me, "mainSport" | "cityId"> | undefined,
+): { sportId?: string; cityId?: string } {
   const sportId = reference.sports.find((s) => s.id === me?.mainSport)?.id ?? reference.sports[0]?.id;
-  const levelId = me?.sports.find((s) => s.sportId === sportId)?.levelId ?? undefined;
-  return { sportId, levelId, cityId: me?.cityId };
+  return { sportId, cityId: me?.cityId };
 }
 
-/** A new request. `sportId` is the main sport, and `levelId` the level they play it at, when known. */
+/**
+ * Whether the player has no level for a sport (decisions D7 and D24): they show as unleveled, and only
+ * Beginner games match them until they take the sport's survey. Unknown, so false, until `me` has loaded.
+ */
+export function isUnleveled(me: Pick<Me, "sports"> | undefined, sportId: string): boolean {
+  if (!me) return false;
+  return me.sports.find((s) => s.sportId === sportId)?.level == null;
+}
+
+/** A new request. `sportId` is the main sport. */
 export function initialState(
   reference: FindReference,
-  options: { sportId?: string; levelId?: LevelId; cityId?: string } = {},
+  options: { sportId?: string; cityId?: string } = {},
 ): FindState {
   const sport = reference.sports.find((s) => s.id === options.sportId) ?? reference.sports[0];
   return {
     sportId: sport.id,
-    levelId: reference.levels.some((l) => l.id === options.levelId) ? options.levelId! : DEFAULTS.levelId,
     cityId: reference.cities.some((c) => c.id === options.cityId) ? options.cityId! : DEFAULTS.cityId,
     distanceKm: DEFAULTS.distanceKm,
-    near: null,
     days: [],
     windows: [],
     perDay: false,
@@ -80,30 +81,13 @@ const sorted = <T extends string | number>(values: Iterable<T>) =>
   [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /**
- * The level the picker shows for a sport: the one the player set for it, when the picker has it, otherwise
- * the default.
- */
-export function ownLevelId(
-  reference: Pick<FindReference, "levels">,
-  me: Pick<Me, "sports"> | undefined,
-  sportId: string,
-): LevelId {
-  const levelId = me?.sports.find((s) => s.sportId === sportId)?.levelId;
-  return reference.levels.some((l) => l.id === levelId) ? levelId! : DEFAULTS.levelId;
-}
-
-/**
  * An open request, as the sheet shows it for editing. Days that have passed are left out, since a request
  * only covers today and the six days after it (`week`).
  *
- * A request no longer has a level of its own: matching uses the player's level (decision D7), and the
- * backend ignores the one the sheet sends. Until the picker goes (COURTAL-129) it shows `levelId`.
+ * The request's own `level` and `near` are not kept: matching uses the player's level (decision D7), and
+ * the device's location is asked for again each time the request is sent.
  */
-export function fromRequest(
-  request: MatchRequest,
-  week: readonly string[],
-  levelId: LevelId = DEFAULTS.levelId,
-): FindState {
+export function fromRequest(request: MatchRequest, week: readonly string[]): FindState {
   const days = sorted(request.days.filter((day) => week.includes(day)));
   const hours: Record<string, number[]> = {};
   for (const entry of request.hoursByDay) {
@@ -111,10 +95,8 @@ export function fromRequest(
   }
   return {
     sportId: request.sportId,
-    levelId,
     cityId: request.cityId,
     distanceKm: request.distanceKm,
-    near: request.near,
     days,
     windows: [...request.timeWindowIds],
     perDay: request.perDay,
@@ -128,7 +110,6 @@ export type Cell = { day: string; hour: number };
 export type FindAction =
   | { type: "reset"; state: FindState }
   | { type: "sport"; sportId: string }
-  | { type: "level"; levelId: LevelId }
   | { type: "city"; cityId: string }
   | { type: "distance"; distanceKm: DistanceKm }
   | { type: "toggleDay"; day: string }
@@ -167,11 +148,8 @@ export function makeReducer(reference: FindReference) {
         return action.state;
       case "sport":
         return { ...state, sportId: action.sportId };
-      case "level":
-        return { ...state, levelId: action.levelId };
       case "city":
-        // A place in the city left behind is not "near you" in the new one.
-        return action.cityId === state.cityId ? state : { ...state, cityId: action.cityId, near: null };
+        return action.cityId === state.cityId ? state : { ...state, cityId: action.cityId };
       case "distance":
         return { ...state, distanceKm: action.distanceKm };
       case "toggleDay": {
@@ -253,23 +231,23 @@ export function canSend(state: FindState, week: readonly string[]): boolean {
 
 /**
  * The request body, as the contract describes it: time windows for every day, or the hours of each day,
- * never both. `near` is null for a new request: the website does not ask for the device's position
- * (decision D7 says what the distance is measured from then). An edited request sends back the one it
- * had, because saving replaces the whole request.
+ * never both. `near` is the device's location, asked for every time a request is sent (decision D7), or
+ * null when the player did not share it: the distance is then not used and games match on the city.
+ * No level is sent: matching uses the player's own.
  */
 export function toInput(
   reference: FindReference,
   state: FindState,
   week: readonly string[],
+  near: MatchRequestInput["near"],
 ): MatchRequestInput {
   const days = daysIn(state, week);
   const order = reference.timeWindows.map((w) => w.id);
   return {
     sportId: state.sportId,
-    levelId: state.levelId,
     cityId: state.cityId,
     distanceKm: state.distanceKm,
-    near: state.near,
+    near,
     days,
     perDay: state.perDay,
     timeWindowIds: state.perDay ? [] : order.filter((id) => state.windows.includes(id)),

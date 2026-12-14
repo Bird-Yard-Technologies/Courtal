@@ -3,7 +3,7 @@ import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
-import { dayName, levelLabel, totalSpots, type GameDetail, type PlayerSummary } from "./detail";
+import { dayName, levelLabel, playerLevel, totalSpots, type GameDetail, type PlayerSummary } from "./detail";
 import type { GameSheetReference } from "./reference";
 
 export type JoinRequest = components["schemas"]["JoinRequest"];
@@ -82,13 +82,13 @@ export function requestRows(
     const full = request.positionFull === true;
     const position = positionName(game, request.positionId, ref, t);
     // The prototype writes the level in lower case after the position.
-    const level = levelLabel(request.player.levelId, ref).toLocaleLowerCase(language);
+    const level = playerLevel(request.player.level, t, language).toLocaleLowerCase(language);
     return {
       membershipId: request.membershipId,
       userId: request.player.userId,
       name: request.player.firstName,
       initial: request.player.initial,
-      sub: full ? t.noSpotLeft : level ? format(t.requestSub, { position, level }) : position,
+      sub: full ? t.noSpotLeft : format(t.requestSub, { position, level }),
       canAccept: !full,
     };
   });

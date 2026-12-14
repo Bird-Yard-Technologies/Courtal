@@ -11,6 +11,35 @@ import {
   shareReference,
 } from "./seed";
 
+describe("a fourth level in the seed (decision D24)", () => {
+  const seed = readSeed();
+  const withElite = {
+    ...seed,
+    LEVELS: [
+      ...seed.LEVELS.filter((level) => level.id !== "elite"),
+      { id: "elite" as const, en: "Elite", rl: "Elită", ro: "elită", from: 6, to: 7 },
+    ],
+  };
+
+  it("is offered by the Organise sheet, last", () => {
+    expect(organiseReference("en", withElite).levels).toEqual([
+      { id: "beg", label: "Beginner" },
+      { id: "int", label: "Intermediate" },
+      { id: "adv", label: "Advanced" },
+      { id: "elite", label: "Elite" },
+    ]);
+    expect(organiseReference("ro", withElite).levels.at(-1)).toEqual({ id: "elite", label: "Elită" });
+  });
+
+  it("has a name on cards, in invites and in previews", () => {
+    expect(homeReference("en", withElite).levels.elite).toBe("Elite");
+    expect(shareReference("ro", withElite).levels.elite).toBe("Elită");
+    expect(inviteReference("en", withElite).levels.elite).toBe("Elite");
+    expect(invitePreviewReference("ro", withElite).levels.elite).toBe("elită");
+    expect(invitePreviewReference("en", withElite).levels.elite).toBe("elite");
+  });
+});
+
 describe("the Organise sheet's reference data", () => {
   it("comes from kit/data/seed.json, with the API's ids", () => {
     const reference = organiseReference("en");
@@ -21,7 +50,10 @@ describe("the Organise sheet's reference data", () => {
     const sixASide = football.formats.find((f) => f.id === "6v6")!;
     expect(sixASide).toMatchObject({ label: "6v6", title: "Football 6v6" });
     expect(sixASide.positions.reduce((sum, p) => sum + p.count, 0)).toBe(12);
-    expect(reference.levels.map((l) => l.id)).toEqual(["beg", "int", "adv"]);
+    // Beginner, Intermediate and Advanced, and Elite once the seed has it (decision D24).
+    const levels = reference.levels.map((l) => l.id);
+    expect(levels.slice(0, 3)).toEqual(["beg", "int", "adv"]);
+    expect(["beg,int,adv", "beg,int,adv,elite"]).toContain(levels.join(","));
     expect(reference.timeWindows[0]).toEqual({ id: "anytime", label: "Anytime", hours: "Any hour" });
   });
 

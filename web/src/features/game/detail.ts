@@ -1,4 +1,5 @@
 import type { SportId } from "@/components/cards/sport-images";
+import { levelText } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, longDate, nextDay, shortDate } from "@/lib/dates";
@@ -71,6 +72,14 @@ export function infoGrid(
 
 export function levelLabel(levelId: string | null | undefined, ref: GameSheetReference): string {
   return ref.levels.find((level) => level.id === levelId)?.label ?? "";
+}
+
+/**
+ * A player's level in the game's sport, as other players read it: "Level 3.9" from the sport's survey, or
+ * "Unleveled" without one (decisions D7 and D24). What they set before the surveys is not a level.
+ */
+export function playerLevel(level: number | null | undefined, t: Texts, language: Language): string {
+  return level == null ? t.unleveled : format(t.levelNumber, { level: levelText(level, language) });
 }
 
 /** The prototype's Google Maps search: the venue's name and the city. */
@@ -166,7 +175,6 @@ export function playerRows(
   const withPositions = game.positionsEnabled;
   return game.players.map((player, index) => {
     const isMe = !!myId && player.userId === myId;
-    const level = levelLabel(player.levelId, ref);
     const games = gamesCount(player.gamesPlayed, t, language);
     return {
       key: player.userId ?? `guest-${index}`,
@@ -179,7 +187,7 @@ export function playerRows(
       initial: player.initial,
       tone: isMe ? "you" : player.organiser ? "organiser" : "player",
       // A friend added by name has no account, so no level or games to show.
-      sub: player.guest ? "" : level ? format(t.levelGames, { level, games }) : games,
+      sub: player.guest ? "" : format(t.levelGames, { level: playerLevel(player.level, t, language), games }),
       position: withPositions && player.positionId ? (ref.positions[player.positionId]?.label ?? "") : "",
       opens: isMe ? "you" : player.userId ? "player" : "none",
     };
