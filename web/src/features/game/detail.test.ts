@@ -31,6 +31,7 @@ const ME = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
 
 const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
   membershipId: null,
+  level: null,
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Cristi",
   initial: "C",

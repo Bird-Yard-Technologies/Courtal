@@ -23,6 +23,7 @@ const ro = { ref: gameSheetReference("ro"), t: messagesFor("ro").gameSheet };
 const TODAY = "2026-12-10";
 
 const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
+  level: null,
   membershipId: "11111111-1111-4111-8111-111111111111",
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Vlad",

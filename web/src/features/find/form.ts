@@ -80,10 +80,30 @@ const sorted = <T extends string | number>(values: Iterable<T>) =>
   [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /**
+ * The level the picker shows for a sport: the one the player set for it, when the picker has it, otherwise
+ * the default.
+ */
+export function ownLevelId(
+  reference: Pick<FindReference, "levels">,
+  me: Pick<Me, "sports"> | undefined,
+  sportId: string,
+): LevelId {
+  const levelId = me?.sports.find((s) => s.sportId === sportId)?.levelId;
+  return reference.levels.some((l) => l.id === levelId) ? levelId! : DEFAULTS.levelId;
+}
+
+/**
  * An open request, as the sheet shows it for editing. Days that have passed are left out, since a request
  * only covers today and the six days after it (`week`).
+ *
+ * A request no longer has a level of its own: matching uses the player's level (decision D7), and the
+ * backend ignores the one the sheet sends. Until the picker goes (COURTAL-129) it shows `levelId`.
  */
-export function fromRequest(request: MatchRequest, week: readonly string[]): FindState {
+export function fromRequest(
+  request: MatchRequest,
+  week: readonly string[],
+  levelId: LevelId = DEFAULTS.levelId,
+): FindState {
   const days = sorted(request.days.filter((day) => week.includes(day)));
   const hours: Record<string, number[]> = {};
   for (const entry of request.hoursByDay) {
@@ -91,7 +111,7 @@ export function fromRequest(request: MatchRequest, week: readonly string[]): Fin
   }
   return {
     sportId: request.sportId,
-    levelId: request.levelId,
+    levelId,
     cityId: request.cityId,
     distanceKm: request.distanceKm,
     near: request.near,
