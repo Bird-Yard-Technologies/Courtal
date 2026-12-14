@@ -217,7 +217,7 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         {unleveled && sport ? (
           skipped ? (
             <p className={styles.beginnerNote}>
-              {format(t.beginnerOnly, { level: reference.beginner, sport: sportName })}{" "}
+              {format(t.beginnerOnly, { level: reference.beginner, sport: sportName })}
               <button
                 type="button"
                 className={styles.textButton}

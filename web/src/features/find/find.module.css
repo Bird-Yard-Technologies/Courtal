@@ -272,8 +272,13 @@
   color: var(--color-ink-2);
 }
 
-/* Inside the sentence: the line's own size, and no negative margin pulling the lines together. */
+/*
+ * On a line of its own under the sentence: inside it, the 44 px it needs to be tapped would push the
+ * sentence's lines apart.
+ */
 .beginnerNote .textButton {
-  margin: 0;
+  display: block;
+  margin: 0 0 -0.5rem;
   font-size: inherit;
+  text-align: start;
 }
