@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-116 issues: 51 for agent A, 35 for agent B, 30 for the team.
+117 issues: 52 for agent A, 35 for agent B, 30 for the team.
 
 
 ### M0 Foundations
@@ -151,8 +151,9 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-125 | E8-S5 | Build the level survey per sport | Team | unassigned | Done | none |
 | COURTAL-127 | E8-S7 | Implement the level survey in the backend | Agent A | David Biris | Done | none |
 | COURTAL-128 | E8-S8 | Build the level survey screens | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-127 |
-| COURTAL-129 | E6-S5 | Show unleveled players, offer the survey and ask for location in Find a match | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-82 |
-| COURTAL-130 | E3-S11 | Guide people through Find a match and Organise, and pick the venue with a search and a map | Agent B | Marius Constantin MOLDOVAN | To Do | none |
+| COURTAL-129 | E6-S5 | Show unleveled players, offer the survey and ask for location in Find a match | Agent B | Marius Constantin MOLDOVAN | In Progress | COURTAL-82 |
+| COURTAL-130 | E3-S11 | Guide people through Find a match and Organise, and pick the venue with a search and a map | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-131 |
+| COURTAL-131 | E3-S12 | Limit map loads per account per day | Agent A | David Biris | To Do | none |
 
 ### M5 Public beta of the website
 
