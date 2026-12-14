@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.Collection;
@@ -37,6 +38,23 @@ public class PlayerStats {
                     Map.of("ids", userIds, "sport", sportId),
                     rs -> {
                         levels.put(rs.getObject("user_id", UUID.class), rs.getString("level_id"));
+                    });
+        }
+        return levels;
+    }
+
+    /**
+     * Each person's 0 to 7 level for the sport, from the level survey (D24). People who have not taken it are missing:
+     * they show as unleveled (D7).
+     */
+    public Map<UUID, BigDecimal> surveyLevels(Collection<UUID> userIds, String sportId) {
+        Map<UUID, BigDecimal> levels = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            jdbc.query(
+                    "SELECT user_id, level FROM player_levels WHERE user_id IN (:ids) AND sport_id = :sport",
+                    Map.of("ids", userIds, "sport", sportId),
+                    rs -> {
+                        levels.put(rs.getObject("user_id", UUID.class), rs.getBigDecimal("level"));
                     });
         }
         return levels;
