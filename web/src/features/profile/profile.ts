@@ -1,9 +1,9 @@
 import { plural } from "@/features/games/card";
+import { LEVEL_BARS, levelBars, levelText, type PlayerLevel } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
-import type { LevelId } from "@/lib/reference";
 
 import type { ProfileReference } from "./reference-types";
 
@@ -27,62 +27,63 @@ export function gamesPlayedText(n: number, t: Texts, language: Language): string
 export type LevelRow = {
   sportId: string;
   sport: string;
-  levelId: LevelId | null;
-  /** The level's name, or "Set your level" when the player has not set one. */
+  /**
+   * The level from the sport's survey with its band's name, "3.4 Intermediate" (decision D24). Without a
+   * survey: the level set before the surveys, "Intermediate", or "Set your level".
+   */
   level: string;
-  /** How many of the bars are green: 1 for Beginner to 3 for Advanced, 0 without a level. */
+  /** How many bars the row has: one per whole level from the survey, or one per old level. */
+  bars: number;
+  /** How many of the bars are green; 0 without a level. */
   filled: number;
   note: string;
 };
 
 /**
  * The Level card's rows: every sport you play (from your profile) or have played (from your stats), in the
- * seed's order. The level is the one on your profile, which changes at once when you set it.
+ * seed's order. A sport whose survey you took shows that level, with the band's name once your levels have
+ * loaded. The others show the level set before the surveys, until those are converted (D24).
  */
 export function levelRows(
   sports: readonly MySport[],
   stats: MyStats | null | undefined,
+  levels: readonly PlayerLevel[] | null | undefined,
   ref: ProfileReference,
   t: Texts,
   language: Language,
 ): LevelRow[] {
-  const mine = new Map(sports.map((sport) => [sport.sportId, sport.levelId]));
+  const mine = new Map(sports.map((sport) => [sport.sportId, sport]));
   const played = new Map((stats?.sports ?? []).map((sport) => [sport.sportId, sport]));
+  const bands = new Map((levels ?? []).map((level) => [level.sportId, level.band.name]));
   return ref.sports
     .filter((sport) => mine.has(sport.id) || played.has(sport.id))
     .map((sport) => {
+      const note = gamesPlayedText(played.get(sport.id)?.gamesPlayed ?? 0, t, language);
+      const surveyed = mine.get(sport.id)?.level;
+      if (surveyed != null) {
+        const band = bands.get(sport.id);
+        return {
+          sportId: sport.id,
+          sport: sport.label,
+          level: band ? `${levelText(surveyed, language)} ${band}` : levelText(surveyed, language),
+          bars: LEVEL_BARS,
+          filled: levelBars(surveyed),
+          note,
+        };
+      }
       const levelId = mine.has(sport.id)
-        ? (mine.get(sport.id) ?? null)
+        ? (mine.get(sport.id)?.levelId ?? null)
         : (played.get(sport.id)?.levelId ?? null);
       const index = levelId ? ref.levels.findIndex((level) => level.id === levelId) : -1;
-      const level = index === -1 ? t.setLevel : ref.levels[index].label;
-      const note = gamesPlayedText(played.get(sport.id)?.gamesPlayed ?? 0, t, language);
       return {
         sportId: sport.id,
         sport: sport.label,
-        levelId: index === -1 ? null : ref.levels[index].id,
-        level,
+        level: index === -1 ? t.setLevel : ref.levels[index].label,
+        bars: ref.levels.length,
         filled: index + 1,
         note,
       };
     });
-}
-
-/** The level after the current one, as a tap on a Level row cycles them in the prototype. None comes first. */
-export function nextLevel(current: LevelId | null, ref: ProfileReference): LevelId {
-  const index = current ? ref.levels.findIndex((level) => level.id === current) : -1;
-  return ref.levels[(index + 1) % ref.levels.length].id;
-}
-
-/**
- * Your sports with one changed or added, ready for PUT /me/sports. A sport you have played but not added
- * to your profile is added with the level, as setting a level is how you say you play it.
- */
-export function withLevel(sports: readonly MySport[], sportId: string, levelId: LevelId | null): MySport[] {
-  if (sports.some((sport) => sport.sportId === sportId)) {
-    return sports.map((sport) => (sport.sportId === sportId ? { ...sport, levelId } : sport));
-  }
-  return [...sports, { sportId, levelId, preferredPositionId: null }];
 }
 
 /** The sports you can still add: those in the seed not yet on your profile or in your stats, in order. */

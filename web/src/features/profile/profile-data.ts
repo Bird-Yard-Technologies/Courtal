@@ -4,10 +4,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useMyGamesVersion } from "@/features/game/my-games";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
-import { currentMe, setMe } from "@/lib/me";
-import type { LevelId } from "@/lib/reference";
+import { setMe } from "@/lib/me";
 
-import { withLevel, type Badge, type HistoryGame, type MyGame, type MySport, type MyStats } from "./profile";
+import type { Badge, HistoryGame, MyGame, MySport, MyStats } from "./profile";
 
 /** At most this many pages of a list; 100 items each. */
 const MAX_PAGES = 5;
@@ -170,45 +169,6 @@ export async function saveSports(sports: MySport[]): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/** Level saves wait for each other: each sends the whole list, so two at once could undo one another. */
-let levelSaves: Promise<unknown> = Promise.resolve();
-
-/**
- * Sets your level for a sport, showing it at once. If saving fails, that sport's level goes back to what it
- * was, unless you have changed it again since, and this returns false. Levels set for other sports in the
- * meantime stay.
- */
-export async function saveLevel(sportId: string, levelId: LevelId): Promise<boolean> {
-  const me = currentMe();
-  if (!me) return false;
-  const before = me.sports.find((sport) => sport.sportId === sportId);
-  setMe({ ...me, sports: withLevel(me.sports, sportId, levelId) });
-
-  const save = levelSaves.then(async () => {
-    // The list as it is when this save's turn comes, with every level set while it waited.
-    const now = currentMe();
-    if (!now) return false;
-    const api = browserApi();
-    const { data } = await api.PUT("/api/v1/me/sports", {
-      body: { sports: now.sports },
-      headers: await csrfHeaders(api),
-    });
-    return !!data;
-  });
-  levelSaves = save.catch(() => false);
-  const saved = await save.catch(() => false);
-  if (saved) return true;
-
-  const now = currentMe();
-  if (now?.sports.find((sport) => sport.sportId === sportId)?.levelId === levelId) {
-    const sports = before
-      ? now.sports.map((sport) => (sport.sportId === sportId ? { ...sport, levelId: before.levelId } : sport))
-      : now.sports.filter((sport) => sport.sportId !== sportId);
-    setMe({ ...now, sports });
-  }
-  return false;
 }
 
 /**

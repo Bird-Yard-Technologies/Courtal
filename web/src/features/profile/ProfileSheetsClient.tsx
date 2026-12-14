@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 
 import { showToast } from "@/components/chrome";
 import { Button, TextInput } from "@/components/controls";
-import { closeSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { closeSheet, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { useMessages } from "@/i18n/client";
 import { useMe } from "@/lib/me";
 
@@ -79,7 +80,10 @@ function NameForm() {
   );
 }
 
-/** Adding a sport you play. It shows on the Level card, where you set your level for it. */
+/**
+ * Adding a sport you play. It shows on the Level card, and its level survey opens in place of this sheet;
+ * closing that leaves the sport without a level, to take the survey later from the card.
+ */
 export function AddSportSheet({ reference }: { reference: ProfileReference }) {
   const messages = useMessages();
   const t = messages.profile;
@@ -96,7 +100,7 @@ export function AddSportSheet({ reference }: { reference: ProfileReference }) {
     setBusy(true);
     const saved = await saveSports([...me.sports, { sportId, levelId: null, preferredPositionId: null }]);
     setBusy(false);
-    if (saved) closeSheet();
+    if (saved) replaceSheet(`${LEVEL_SHEET}:${sportId}`);
     else showToast(t.sportFailed);
   }
 
