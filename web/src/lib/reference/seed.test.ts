@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { tmpdir } from "node:os";
+
+import { describe, expect, it, vi } from "vitest";
 
 import {
   homeReference,
@@ -127,5 +129,23 @@ describe("the invite page's reference data", () => {
     });
     expect(invitePreviewReference("ro").weekdays[5]).toBe("sâmbătă");
     expect(invitePreviewReference("ro").levels.int).toBe("mediu");
+  });
+});
+
+describe("the seed at run time", () => {
+  // The production image holds the built website without kit/. The invite page is made per visitor, so
+  // reading the seed must not depend on a file beside the website (courtal.ro/g/{code} failed on this).
+  it("needs no file from the kit once the website is built", async () => {
+    const repository = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      // A fresh copy of the module, so nothing read earlier in this file is reused.
+      vi.resetModules();
+      const fresh = await import("./seed");
+      expect(fresh.readSeed().SPORTS.map((sport) => sport.id)).toContain("tennis");
+      expect(fresh.inviteReference("ro").positions.gk.label).toBe("Portar");
+    } finally {
+      process.chdir(repository);
+    }
   });
 });

@@ -1,8 +1,16 @@
+import path from "node:path";
+
 import type { NextConfig } from "next";
 
 import { apiUrl } from "./src/lib/config";
 
+// The repository's root. The website builds in the kit's seed (src/lib/reference/seed.ts), which is
+// outside web/, so the build may read from the whole repository.
+const repository = path.resolve(process.cwd(), "..");
+
 const nextConfig: NextConfig = {
+  turbopack: { root: repository },
+  outputFileTracingRoot: repository,
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
