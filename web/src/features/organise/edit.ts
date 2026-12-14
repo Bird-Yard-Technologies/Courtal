@@ -16,6 +16,31 @@ import {
 } from "./form";
 
 export type Game = components["schemas"]["Game"];
+type GameInput = components["schemas"]["GameInput"];
+
+/**
+ * What an edit to a game of a series changes (COURTAL-92): only this game, or this game and the ones the
+ * series adds after it.
+ */
+export type EditScope = "this" | "following";
+
+/** Whether Edit game asks what the edit changes: for a game of a series that still goes on. */
+export function asksScope(game: Game | null | undefined): boolean {
+  return !!game?.series && game.series.status !== "ended";
+}
+
+/**
+ * Whether the form leaves Repeat out. How a series repeats changes with "This and the next ones"; an edit
+ * to one game of it cannot change that.
+ */
+export function hidesRepeat(game: Game | null | undefined, scope: EditScope): boolean {
+  return !!game?.series && !(asksScope(game) && scope === "following");
+}
+
+/** What Save changes sends: an edit that cannot change how the game repeats sends that as the game has it. */
+export function editInput(input: GameInput, game: Game, scope: EditScope): GameInput {
+  return hidesRepeat(game, scope) ? { ...input, repeat: game.repeat } : input;
+}
 
 /** The Edit game sheet's name in the URL: `?sheet=edit:{gameId}`. */
 export const EDIT_SHEET = "edit";
