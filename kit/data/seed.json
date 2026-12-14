@@ -356,7 +356,25 @@
       ],
       "book": "online",
       "how": "Online, card payment",
-      "how_ro": "Online, plata cu cardul"
+      "how_ro": "Online, plata cu cardul",
+      "city": "cluj",
+      "addr": "Str. Tăbăcarilor 15B",
+      "lat": 46.789972,
+      "lng": 23.611365,
+      "url": "https://complexclujana.ro/terenuri-tenis/",
+      "phone": "0752 253 650",
+      "other_phones": [
+        {
+          "n": "0744 187 111",
+          "for": "the complex, also WhatsApp"
+        }
+      ],
+      "osm": "way/283751548",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://complexclujana.ro/terenuri-tenis/",
+        "https://complexclujana.ro/contact/"
+      ]
     },
     {
       "id": "unirea",
@@ -368,7 +386,37 @@
       ],
       "book": "mixed",
       "how": "Tennis online, football by phone",
-      "how_ro": "Tenis online, fotbal la telefon"
+      "how_ro": "Tenis online, fotbal la telefon",
+      "city": "cluj",
+      "addr": "Drumul Sfântul Ioan 2",
+      "lat": 46.749411,
+      "lng": 23.54112,
+      "url": "https://www.sportya.net/clubs/61217456ef15eb0048127b22",
+      "phone": "0754 052 000",
+      "other_phones": [
+        {
+          "n": "0741 631 085",
+          "for": "football, on the owner's site"
+        },
+        {
+          "n": "0787 232 322",
+          "for": "tennis (Aceline)"
+        },
+        {
+          "n": "0752 138 464",
+          "for": "tennis (Aceline, on Sportya)"
+        }
+      ],
+      "osm": "way/107942908",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://aceline.ro/contact/",
+        "https://www.sportya.net/en/clubs/61217456ef15eb0048127b22",
+        "https://www.clubulcopiilor.ro/locatie/baza-sportiva-unirea/",
+        "https://www.facebook.com/BazaSportivaUnirea/about",
+        "https://terenplay.ro/terenuri/teren-fotbal-cluj-unirea/",
+        "https://unirea-cluj.ro/baza-sportiva-unirea/"
+      ]
     },
     {
       "id": "porumb",
@@ -380,7 +428,17 @@
       "book": "phone",
       "how": "By phone",
       "how_ro": "La telefon",
-      "addr": "Str. Augustin Bunea 1"
+      "city": "cluj",
+      "addr": "Str. Augustin Bunea 1",
+      "lat": 46.775633,
+      "lng": 23.577303,
+      "phone": "0722 671 889",
+      "osm": "way/276212105",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://tenisclubcluj.ro/",
+        "https://teniscluj.ro/cluburi/porumb"
+      ]
     },
     {
       "id": "enjoy",
@@ -391,7 +449,18 @@
       ],
       "book": "phone",
       "how": "By phone",
-      "how_ro": "La telefon"
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Aleea Valeriu Bologa 55A",
+      "lat": 46.770424,
+      "lng": 23.631182,
+      "phone": "0740 135 865",
+      "osm": "way/242460424",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://enjoytenisclub.ro/",
+        "https://teniscluj.ro/cluburi/enjoy"
+      ]
     },
     {
       "id": "casapadel",
@@ -402,7 +471,20 @@
       ],
       "book": "online",
       "how": "Online, via Playtomic",
-      "how_ro": "Online, prin Playtomic"
+      "how_ro": "Online, prin Playtomic",
+      "city": "cluj",
+      "addr": "Calea Turzii 160",
+      "lat": 46.750989,
+      "lng": 23.593789,
+      "url": "https://playtomic.com/clubs/casa-de-padel-cluj-napoca",
+      "phone": "0743 626 463",
+      "osm": "way/202407374",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://casadepadel.ro/cdp9",
+        "https://playtomic.com/clubs/casa-de-padel-cluj-napoca",
+        "https://casadepadel.ro"
+      ]
     },
     {
       "id": "cmc",
@@ -414,7 +496,24 @@
       "book": "phone",
       "how": "By phone",
       "how_ro": "La telefon",
-      "addr": "Str. Augustin Bunea 1"
+      "city": "cluj",
+      "addr": "Str. Augustin Bunea 1",
+      "lat": 46.775754,
+      "lng": 23.576902,
+      "phone": "0749 867 285",
+      "other_phones": [
+        {
+          "n": "0740 318 838",
+          "for": "on an unofficial Facebook place page"
+        }
+      ],
+      "osm": "way/276212107",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.fasport.ro/fotbal/Cluj-Napoca/BAZA-SPORTIVA-CMC.html",
+        "https://www.clubulcopiilor.ro/locatie/baza-sportiva-cmc/",
+        "https://www.frf-ajf.ro/cluj/terenuri"
+      ]
     },
     {
       "id": "faget",
@@ -425,7 +524,1014 @@
       ],
       "book": "phone",
       "how": "By phone",
-      "how_ro": "La telefon"
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Drumul Sfântul Ioan, Făget",
+      "lat": 46.722162,
+      "lng": 23.572594,
+      "phone": "0747 593 746",
+      "osm": "way/356903911",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.facebook.com/FagetSportArena/",
+        "https://www.clubulcopiilor.ro/locatie/faget-sport-arena/"
+      ]
+    },
+    {
+      "id": "matchball",
+      "name": "Match Ball Tennis Club",
+      "short": "Match Ball",
+      "sports": [
+        "tennis"
+      ],
+      "book": "mixed",
+      "how": "Online or by phone",
+      "how_ro": "Online sau la telefon",
+      "city": "cluj",
+      "addr": "Str. Alexandru Vaida Voevod 51",
+      "lat": 46.773814,
+      "lng": 23.622888,
+      "url": "https://club.matchball.ro/ro/booking",
+      "phone": "0746 023 140",
+      "osm": "way/1066739505",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://matchball.ro/",
+        "https://club.matchball.ro/ro/booking",
+        "https://teniscluj.ro/cluburi/matchball"
+      ]
+    },
+    {
+      "id": "hoia",
+      "name": "Hoia Tenis Club",
+      "short": "Hoia",
+      "sports": [
+        "tennis"
+      ],
+      "book": "mixed",
+      "how": "Online or by phone",
+      "how_ro": "Online sau la telefon",
+      "city": "cluj",
+      "addr": "Str. Oradiei 21",
+      "lat": 46.781294,
+      "lng": 23.560115,
+      "url": "https://hoiatenisclub.ro/rezervari/",
+      "phone": "0744 886 699",
+      "other_phones": [
+        {
+          "n": "0742 008 301",
+          "for": "bookings"
+        }
+      ],
+      "osm": "way/118053163",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://hoiatenisclub.ro/contact/",
+        "https://hoiatenisclub.ro/rezervari/"
+      ]
+    },
+    {
+      "id": "winners",
+      "name": "Winners Sports Club",
+      "short": "Winners",
+      "sports": [
+        "tennis",
+        "football",
+        "padel"
+      ],
+      "book": "mixed",
+      "how": "Online or by phone",
+      "how_ro": "Online sau la telefon",
+      "city": "cluj",
+      "addr": "Parcul Rozelor",
+      "lat": 46.764456,
+      "lng": 23.553849,
+      "url": "https://winners-sports.com/contact/#rezervari",
+      "phone": "0755 740 407",
+      "other_phones": [
+        {
+          "n": "0755 046 390",
+          "for": "reception"
+        }
+      ],
+      "osm": "way/680286868",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://winners-sports.com/contact/",
+        "https://winners-sports.com/tenis/",
+        "https://winners-sports.com/abonamente-tarife/"
+      ]
+    },
+    {
+      "id": "marctenis",
+      "name": "Club Sportiv Marc Tenis",
+      "short": "Marc Tenis",
+      "sports": [
+        "tennis"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Vasile Conta 2",
+      "lat": 46.751701,
+      "lng": 23.605601,
+      "phone": "0744 478 769",
+      "other_phones": [
+        {
+          "n": "0264 447 267",
+          "for": "landline on the hotel's page only"
+        }
+      ],
+      "osm": "way/692326242",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.marctenis.ro/contact-2/",
+        "https://www.marctenis.ro/tarife-2/",
+        "https://grandhotelitaliacluj.ro/teren-tenis/"
+      ]
+    },
+    {
+      "id": "tci",
+      "name": "TCI Social Club",
+      "short": "TCI",
+      "sports": [
+        "tennis"
+      ],
+      "book": "online",
+      "how": "Online, on the club's site",
+      "how_ro": "Online, pe site-ul clubului",
+      "city": "cluj",
+      "addr": "Str. Borhanciului 76F",
+      "lat": 46.752171,
+      "lng": 23.631995,
+      "url": "https://tcisocialclub.ro/rezervari/tenis/",
+      "phone": "0736 640 303",
+      "osm": "way/897978229",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://tcisocialclub.ro/contact/",
+        "https://tcisocialclub.ro/rezervari/tenis/",
+        "https://tcisocialclub.ro/tarife/"
+      ]
+    },
+    {
+      "id": "besttenis",
+      "name": "Best Tenis Club",
+      "short": "Best Tenis",
+      "sports": [
+        "tennis"
+      ],
+      "book": "mixed",
+      "how": "Online via Sportya, or by phone",
+      "how_ro": "Online prin Sportya sau la telefon",
+      "city": "cluj",
+      "addr": "Str. Platanilor",
+      "url": "https://www.sportya.net/en/clubs/62597c10894c2b0048989f30",
+      "phone": "0727 976 789",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.sportya.net/en/clubs/62597c10894c2b0048989f30",
+        "https://teniscluj.ro/cluburi/best"
+      ]
+    },
+    {
+      "id": "innovia",
+      "name": "Tenis Club Innovia Pro",
+      "short": "Innovia",
+      "sports": [
+        "tennis"
+      ],
+      "book": "mixed",
+      "how": "Online via Booksport, or by phone",
+      "how_ro": "Online prin Booksport sau la telefon",
+      "city": "cluj",
+      "addr": "Bd. 1 Decembrie 1918 nr. 142",
+      "lat": 46.757372,
+      "lng": 23.539863,
+      "url": "https://booksport.ro/cluburi/Innovia",
+      "phone": "0728 957 719",
+      "osm": "way/693785642",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://booksport.ro/cluburi/Innovia",
+        "https://teniscluj.ro/cluburi/innovia",
+        "https://www.clubulcopiilor.ro/locatie/innovia-tenis/"
+      ]
+    },
+    {
+      "id": "napocatenis",
+      "name": "Napoca Tenis Club",
+      "short": "Napoca Tenis",
+      "sports": [
+        "tennis"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Pandurilor 7",
+      "lat": 46.764967,
+      "lng": 23.562188,
+      "phone": "0749 248 516",
+      "other_phones": [
+        {
+          "n": "0740 162 151",
+          "for": "coach named on the club's site"
+        }
+      ],
+      "osm": "way/606848255",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://napocatenis.ro/"
+      ]
+    },
+    {
+      "id": "ubb",
+      "name": "Parcul Sportiv Universitar „Iuliu Hațieganu”",
+      "short": "Parcul Iuliu Hațieganu",
+      "sports": [
+        "tennis",
+        "football",
+        "volleyball",
+        "basketball"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Pandurilor 7",
+      "lat": 46.765549,
+      "lng": 23.561846,
+      "phone": "0744 302 566",
+      "other_phones": [
+        {
+          "n": "0264 429 788",
+          "for": "park office"
+        },
+        {
+          "n": "0264 429 787",
+          "for": "park office"
+        },
+        {
+          "n": "0264 584 315",
+          "for": "park office"
+        }
+      ],
+      "osm": "way/245027877",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.ubbcluj.ro/ro/structura/unitati/complexul_sportiv",
+        "https://www.ubbcluj.ro/ro/taxe/tarife_acces_intrare"
+      ]
+    },
+    {
+      "id": "bazanapoca",
+      "name": "Baza Sportivă Napoca",
+      "short": "Baza Napoca",
+      "sports": [
+        "tennis"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Aleea Detunata",
+      "lat": 46.764191,
+      "lng": 23.630305,
+      "phone": "0722 571 200",
+      "osm": "way/240508828",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://teniscluj.ro/cluburi/baza-napoca"
+      ]
+    },
+    {
+      "id": "casapadelorastiei",
+      "name": "Casa de Padel Orăștiei",
+      "short": "Casa de Padel Orăștiei",
+      "sports": [
+        "padel"
+      ],
+      "book": "online",
+      "how": "Online, via Playtomic",
+      "how_ro": "Online, prin Playtomic",
+      "city": "cluj",
+      "addr": "Str. Orăștiei 10",
+      "lat": 46.779051,
+      "lng": 23.656584,
+      "url": "https://playtomic.com/clubs/cdp3-orastiei",
+      "phone": "0743 626 463",
+      "osm": "node/11673271534",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://casadepadel.ro/cdp3",
+        "https://playtomic.com/clubs/cdp3-orastiei"
+      ]
+    },
+    {
+      "id": "smash",
+      "name": "Smash Sports Center",
+      "short": "Smash",
+      "sports": [
+        "padel"
+      ],
+      "book": "online",
+      "how": "Online, via Playtomic",
+      "how_ro": "Online, prin Playtomic",
+      "city": "cluj",
+      "addr": "Str. Orăștiei 10, TRC Park, hala D39",
+      "lat": 46.781055,
+      "lng": 23.659825,
+      "url": "https://playtomic.com/clubs/smash-sports-center",
+      "phone": "0749 631 188",
+      "osm": "node/13353899033",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://smashsportscenter.ro/contact/",
+        "https://smashsportscenter.ro/online-booking/",
+        "https://playtomic.com/clubs/smash-sports-center"
+      ]
+    },
+    {
+      "id": "transilvania",
+      "name": "Club Transilvania",
+      "short": "Club Transilvania",
+      "sports": [
+        "tennis",
+        "football",
+        "volleyball",
+        "padel",
+        "basketball"
+      ],
+      "book": "online",
+      "how": "Online, on the club's booking site",
+      "how_ro": "Online, pe platforma clubului",
+      "city": "cluj",
+      "addr": "Bd. 1 Decembrie 1918 nr. 41",
+      "lat": 46.762396,
+      "lng": 23.546682,
+      "url": "https://clubtransilvania.ro/rezervari/",
+      "phone": "0730 690 896",
+      "osm": "way/1005303105",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://clubtransilvania.ro/contact/",
+        "https://clubtransilvania.ro/rezervari/",
+        "https://clubtransilvania.ro/teren-de-tenis/",
+        "https://clubtransilvania.ro/teren-de-padel/"
+      ]
+    },
+    {
+      "id": "gheorgheni",
+      "name": "Baza Sportivă Gheorgheni",
+      "short": "Gheorgheni",
+      "sports": [
+        "tennis",
+        "football",
+        "basketball"
+      ],
+      "book": "mixed",
+      "how": "Online with a free account, or by phone",
+      "how_ro": "Online cu un cont gratuit sau la telefon",
+      "city": "cluj",
+      "addr": "Str. Mareșal Constantin Prezan",
+      "lat": 46.769526,
+      "lng": 23.633967,
+      "url": "https://sportinclujnapoca.ro/reservations",
+      "phone": "0729 039 322",
+      "osm": "way/388413385",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://sportinclujnapoca.ro/contact",
+        "https://sportinclujnapoca.ro/gheorgheni-base",
+        "https://sportinclujnapoca.ro/regulations"
+      ]
+    },
+    {
+      "id": "laterenuri",
+      "name": "Baza Sportivă „La Terenuri”",
+      "short": "La Terenuri",
+      "sports": [
+        "tennis",
+        "football",
+        "volleyball",
+        "basketball"
+      ],
+      "book": "mixed",
+      "how": "Online with a free account, or by phone",
+      "how_ro": "Online cu un cont gratuit sau la telefon",
+      "city": "cluj",
+      "addr": "Str. Parâng",
+      "lat": 46.749705,
+      "lng": 23.554518,
+      "url": "https://sportinclujnapoca.ro/reservations",
+      "phone": "0747 720 019",
+      "osm": "way/281755903",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://sportinclujnapoca.ro/contact",
+        "https://sportinclujnapoca.ro/la-terenuri-base",
+        "https://sportinclujnapoca.ro/regulations"
+      ]
+    },
+    {
+      "id": "panoramic",
+      "name": "Teren sintetic Calea Turzii, Panoramic Club",
+      "short": "Panoramic",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Făgetului 5",
+      "lat": 46.733246,
+      "lng": 23.587717,
+      "phone": "0755 055 057",
+      "other_phones": [
+        {
+          "n": "0758 596 055",
+          "for": "on Cylex"
+        }
+      ],
+      "osm": "node/13352667782",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://cluj-napoca.cylex.ro/firma/teren+sintetic+calea+turzii+-+panoramic+club-1305261.html",
+        "https://www.facebook.com/teren.panoramic/"
+      ]
+    },
+    {
+      "id": "paragon",
+      "name": "Paragon Padel",
+      "short": "Paragon Padel",
+      "sports": [
+        "padel"
+      ],
+      "book": "online",
+      "how": "Online, via Playtomic",
+      "how_ro": "Online, prin Playtomic",
+      "city": "cluj",
+      "addr": "Str. Luncii 5A",
+      "lat": 46.791756,
+      "lng": 23.620287,
+      "url": "https://playtomic.com/clubs/paragon-padel-cluj-napoca",
+      "osm": "way/276181782",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://playtomic.com/clubs/paragon-padel-cluj-napoca"
+      ]
+    },
+    {
+      "id": "colina",
+      "name": "Colina Padel",
+      "short": "Colina Padel",
+      "sports": [
+        "padel"
+      ],
+      "book": "online",
+      "how": "Online, via Playtomic",
+      "how_ro": "Online, prin Playtomic",
+      "city": "cluj",
+      "addr": "Drumul Sfântul Ioan",
+      "url": "https://playtomic.com/clubs/colina-padel",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://playtomic.com/clubs/colina-padel"
+      ]
+    },
+    {
+      "id": "iulianpatrascu",
+      "name": "Tenis Club Iulian Pătrașcu",
+      "short": "Iulian Pătrașcu",
+      "sports": [
+        "tennis"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Serpentina Roșiori, Parcul Aluniș",
+      "phone": "0745 034 217",
+      "other_phones": [
+        {
+          "n": "0740 961 077",
+          "for": "coach"
+        },
+        {
+          "n": "0765 500 536",
+          "for": "coach"
+        }
+      ],
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.club-de-sport.ro/tenis-de-camp/cluj-napoca"
+      ]
+    },
+    {
+      "id": "titulescu",
+      "name": "Tenis Cluj Titulescu",
+      "short": "Tenis Titulescu",
+      "sports": [
+        "tennis"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Aleea Herculane 7",
+      "lat": 46.770853,
+      "lng": 23.621799,
+      "phone": "0749 268 619",
+      "other_phones": [
+        {
+          "n": "0726 912 317",
+          "for": "second number in the same guides"
+        }
+      ],
+      "osm": "way/240964948",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.clujlife.com/2021/05/07/ghidul-sportivului-in-aer-liber-in-cluj/",
+        "https://www.campuscluj.ro/stiri/1744-unde-jucam-tenis-in-cluj.html"
+      ]
+    },
+    {
+      "id": "clujanafotbal",
+      "name": "Clujana, terenuri de fotbal",
+      "short": "Clujana fotbal",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone or WhatsApp",
+      "how_ro": "La telefon sau pe WhatsApp",
+      "city": "cluj",
+      "addr": "Str. Tăbăcarilor 15B",
+      "lat": 46.790852,
+      "lng": 23.612449,
+      "phone": "0744 187 111",
+      "other_phones": [
+        {
+          "n": "0751 505 223",
+          "for": "on a Facebook page, not verified"
+        }
+      ],
+      "osm": "way/283751552",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://complexclujana.ro/terenuri-fotbal/",
+        "https://complexclujana.ro/contact/"
+      ]
+    },
+    {
+      "id": "brancusi",
+      "name": "Teren sintetic „Brâncuși”",
+      "short": "Brâncuși",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Horticultorilor 1",
+      "lat": 46.760949,
+      "lng": 23.616142,
+      "phone": "0749 268 696",
+      "other_phones": [
+        {
+          "n": "0742 912 245",
+          "for": "on a second Facebook page"
+        }
+      ],
+      "osm": "way/241118371",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.fasport.ro/fotbal/Cluj-Napoca/Teren-sintetic-de-fotbal-Brancusi.html",
+        "https://www.facebook.com/p/Teren-sintetic-Brancusi-100076408172705/"
+      ]
+    },
+    {
+      "id": "borhancifotbal",
+      "name": "Teren fotbal Borhanci",
+      "short": "Teren Borhanci",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Romul Ladea 17",
+      "lat": 46.756102,
+      "lng": 23.621393,
+      "phone": "0744 649 067",
+      "other_phones": [
+        {
+          "n": "0736 199 996",
+          "for": "on Cylex, not verified"
+        }
+      ],
+      "osm": "way/283371699",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.soimiisportului.ro/profile-15105-teren-fotbal-borhanci",
+        "https://www.facebook.com/p/Inchiriere-teren-fotbal-sintetic-100069995447651/"
+      ]
+    },
+    {
+      "id": "arenazorilor",
+      "name": "Arena, teren sintetic",
+      "short": "Arena Zorilor",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Zorilor 27",
+      "lat": 46.756146,
+      "lng": 23.579413,
+      "phone": "0741 262 222",
+      "osm": "way/1121200436",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.fasport.ro/fotbal/Cluj-Napoca/ARENA.html"
+      ]
+    },
+    {
+      "id": "rebreanu",
+      "name": "Teren sintetic Școala „Liviu Rebreanu”",
+      "short": "Teren Rebreanu",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Mehedinți 13",
+      "lat": 46.750301,
+      "lng": 23.557105,
+      "phone": "0740 287 061",
+      "other_phones": [
+        {
+          "n": "0742 864 572",
+          "for": "second number in the same guide"
+        }
+      ],
+      "osm": "way/23908991",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.clujlife.com/2021/05/07/ghidul-sportivului-in-aer-liber-in-cluj/"
+      ]
+    },
+    {
+      "id": "mogosoaia",
+      "name": "Teren de fotbal Mogoșoaia",
+      "short": "Teren Mogoșoaia",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Mogoșoaia 6",
+      "lat": 46.758078,
+      "lng": 23.561243,
+      "phone": "0748 976 830",
+      "osm": "way/169720763",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.clujlife.com/2021/05/07/ghidul-sportivului-in-aer-liber-in-cluj/"
+      ]
+    },
+    {
+      "id": "ohsport",
+      "name": "OH Sports Complex",
+      "short": "OH Sport",
+      "sports": [
+        "football",
+        "volleyball",
+        "basketball"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Mărișel 17",
+      "lat": 46.747517,
+      "lng": 23.556416,
+      "phone": "0755 344 585",
+      "other_phones": [
+        {
+          "n": "0742 044 169",
+          "for": "second number on the price page"
+        }
+      ],
+      "osm": "way/277782462",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.ohsport.ro/contact",
+        "https://www.ohsport.ro/tarife",
+        "https://www.clubulcopiilor.ro/locatie/oh-sports-complex/"
+      ]
+    },
+    {
+      "id": "utcnnatatie",
+      "name": "Complexul de Natație UTCN",
+      "short": "UTCN Natație",
+      "sports": [
+        "volleyball",
+        "basketball"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Splaiul Independenței 8",
+      "lat": 46.765514,
+      "lng": 23.563623,
+      "phone": "0264 202 496",
+      "other_phones": [
+        {
+          "n": "0264 202 494",
+          "for": "head of service"
+        }
+      ],
+      "osm": "way/310052936",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://utcluj.ro/despre/structura-universitatii/structuri-executive/structura-administrare-si-suport/serviciul-complexul-de-natatie"
+      ]
+    },
+    {
+      "id": "matpadel",
+      "name": "MAT Padel",
+      "short": "MAT Padel",
+      "sports": [
+        "padel"
+      ],
+      "book": "online",
+      "how": "Online, via Playtomic",
+      "how_ro": "Online, prin Playtomic",
+      "city": "cluj",
+      "addr": "DN1 km 489, Florești",
+      "url": "https://playtomic.com/clubs/mat",
+      "phone": "0745 502 090",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://matpadel.ro/",
+        "https://playtomic.com/clubs/mat",
+        "https://www.aceplay.app/padel-floresti"
+      ]
+    },
+    {
+      "id": "parculfloresti",
+      "name": "Parcul Sportiv Florești",
+      "short": "Parcul Sportiv Florești",
+      "sports": [
+        "tennis",
+        "football",
+        "volleyball",
+        "padel",
+        "basketball"
+      ],
+      "book": "online",
+      "how": "Online, with an Acces la Sport account",
+      "how_ro": "Online, cu cont pe Acces la Sport",
+      "city": "cluj",
+      "addr": "Str. Sub Cetate, Florești",
+      "lat": 46.738791,
+      "lng": 23.500972,
+      "url": "https://acceslasport.ro/primaria-floresti/reservations",
+      "phone": "0745 268 758",
+      "osm": "way/1280962324",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://parculsportivfloresti.ro/",
+        "https://floresticluj.ro/comunitate/sport/baze-sportive/",
+        "https://padelplay.ro/club/parcul-sportiv-floresti/"
+      ]
+    },
+    {
+      "id": "unireafloresti",
+      "name": "Stadionul Unirea Florești",
+      "short": "Stadion Florești",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By request to Florești town hall",
+      "how_ro": "Cu cerere la Primăria Florești",
+      "city": "cluj",
+      "addr": "Str. Someșului, Florești",
+      "lat": 46.747766,
+      "lng": 23.499164,
+      "phone": "0264 265 101",
+      "osm": "way/56818201",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://floresticluj.ro/comunitate/sport/baze-sportive/"
+      ]
+    },
+    {
+      "id": "anlfloresti",
+      "name": "Teren sintetic ANL Florești",
+      "short": "Teren ANL",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By request to Florești town hall",
+      "how_ro": "Cu cerere la Primăria Florești",
+      "city": "cluj",
+      "addr": "Bd. Cetatea Fetei 5, Florești",
+      "lat": 46.729177,
+      "lng": 23.483532,
+      "phone": "0264 265 101",
+      "osm": "way/700058593",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://floresticluj.ro/comunitate/sport/baze-sportive/"
+      ]
+    },
+    {
+      "id": "lunadesus",
+      "name": "Teren sintetic Luna de Sus",
+      "short": "Teren Luna de Sus",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By request to Florești town hall",
+      "how_ro": "Cu cerere la Primăria Florești",
+      "city": "cluj",
+      "addr": "Str. Principală 369, Luna de Sus",
+      "lat": 46.738905,
+      "lng": 23.42663,
+      "phone": "0264 265 101",
+      "osm": "way/169371061",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://floresticluj.ro/comunitate/sport/baze-sportive/"
+      ]
+    },
+    {
+      "id": "sporttime",
+      "name": "Sport Time Arena",
+      "short": "Sport Time Arena",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone",
+      "how_ro": "La telefon",
+      "city": "cluj",
+      "addr": "Str. Avram Iancu 338, Florești",
+      "lat": 46.747011,
+      "lng": 23.50339,
+      "phone": "0741 207 849",
+      "osm": "node/13016083757",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://www.fasport.ro/fotbal/Cluj-Napoca/Sport-Time-Arena.html",
+        "https://www.ghidul.ro/sport-time-arena/"
+      ]
+    },
+    {
+      "id": "denisarena",
+      "name": "Denis Arena",
+      "short": "Denis Arena",
+      "sports": [
+        "football"
+      ],
+      "book": "online",
+      "how": "Online, on the venue's site",
+      "how_ro": "Online, pe site-ul bazei",
+      "city": "cluj",
+      "addr": "Sub Coastă, Apahida",
+      "lat": 46.800082,
+      "lng": 23.7195,
+      "url": "https://denisarena.ro/rezervari-online/",
+      "phone": "0772 237 437",
+      "osm": "node/460369991",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://denisarena.ro/contact/",
+        "https://denisarena.ro/rezervari-online/",
+        "https://denisarena.ro/termeni-si-conditii/"
+      ]
+    },
+    {
+      "id": "apahida",
+      "name": "Teren mini-fotbal Apahida",
+      "short": "Teren Apahida",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone, at Apahida town hall",
+      "how_ro": "La telefon, la Primăria Apahida",
+      "city": "cluj",
+      "addr": "Str. Stadionului 31, Apahida",
+      "lat": 46.797464,
+      "lng": 23.754685,
+      "phone": "0722 398 042",
+      "osm": "way/302138407",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://primaria-apahida.ro/terenuri-de-sport/"
+      ]
+    },
+    {
+      "id": "sannicoara",
+      "name": "Teren mini-fotbal Sânnicoară",
+      "short": "Teren Sânnicoară",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone, at Apahida town hall",
+      "how_ro": "La telefon, la Primăria Apahida",
+      "city": "cluj",
+      "addr": "Str. Școlii 61, Sânnicoară",
+      "lat": 46.789814,
+      "lng": 23.718541,
+      "phone": "0722 398 042",
+      "osm": "way/168832250",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://primaria-apahida.ro/terenuri-de-sport/"
+      ]
+    },
+    {
+      "id": "dezmir",
+      "name": "Teren mini-fotbal Dezmir",
+      "short": "Teren Dezmir",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone, at Apahida town hall",
+      "how_ro": "La telefon, la Primăria Apahida",
+      "city": "cluj",
+      "addr": "Str. Școlii, Dezmir",
+      "lat": 46.764269,
+      "lng": 23.717188,
+      "phone": "0722 398 042",
+      "osm": "way/925046149",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://primaria-apahida.ro/terenuri-de-sport/"
+      ]
+    },
+    {
+      "id": "pata",
+      "name": "Teren mini-fotbal Pata",
+      "short": "Teren Pata",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone, at Apahida town hall",
+      "how_ro": "La telefon, la Primăria Apahida",
+      "city": "cluj",
+      "addr": "DJ 105S nr. 102, Pata",
+      "lat": 46.725977,
+      "lng": 23.752474,
+      "phone": "0722 398 042",
+      "osm": "way/169047368",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://primaria-apahida.ro/terenuri-de-sport/"
+      ]
+    },
+    {
+      "id": "corpadea",
+      "name": "Teren de fotbal Corpadea",
+      "short": "Teren Corpadea",
+      "sports": [
+        "football"
+      ],
+      "book": "phone",
+      "how": "By phone, at Apahida town hall",
+      "how_ro": "La telefon, la Primăria Apahida",
+      "city": "cluj",
+      "addr": "DC42 nr. 61, Corpadea",
+      "lat": 46.791952,
+      "lng": 23.8281,
+      "phone": "0722 398 042",
+      "osm": "node/460369966",
+      "checked": "2026-12-14",
+      "sources": [
+        "https://primaria-apahida.ro/terenuri-de-sport/"
+      ]
     }
   ],
   "LEVELS": [
