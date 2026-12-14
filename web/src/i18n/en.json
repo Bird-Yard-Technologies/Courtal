@@ -29,7 +29,14 @@
     "openGames": "Open games near you",
     "seeAll": "See all",
     "noGames": "No open games this week.",
-    "gamesFailed": "Open games could not be loaded."
+    "gamesFailed": "Open games could not be loaded.",
+    "whatsHappening": "What's happening",
+    "matchingGames": "Open games that match you",
+    "achievements": "Achievements",
+    "cheer": "Cheer {n}",
+    "cheerFailed": "Your cheer could not be saved.",
+    "feedMore": "Show more",
+    "feedFailed": "What's happening could not be loaded."
   },
   "courts": {
     "title": "Courts",
