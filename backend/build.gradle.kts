@@ -28,6 +28,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    // Error tracking (COURTAL-102). Off until SENTRY_DSN is set.
+    implementation("io.sentry:sentry-spring-boot-4-starter:8.68.0")
+    implementation("io.sentry:sentry-logback:8.68.0")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     // Argon2id password hashing.

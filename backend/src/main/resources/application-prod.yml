@@ -30,3 +30,9 @@ courtal:
 
 server:
   forward-headers-strategy: framework
+
+# One JSON object per log line (Elastic Common Schema), with the request id of the call (COURTAL-102).
+logging:
+  structured:
+    format:
+      console: ecs

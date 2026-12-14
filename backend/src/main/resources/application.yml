@@ -90,3 +90,24 @@ management:
     health:
       probes:
         enabled: true
+
+# Request ids in readable logs too (COURTAL-102); production writes JSON instead (application-prod.yml).
+logging:
+  pattern:
+    correlation: "[%X{requestId:-}] "
+
+# Error tracking (COURTAL-102). Off while SENTRY_DSN is empty, as in development and tests.
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:local}
+  release: ${SENTRY_RELEASE:}
+  in-app-includes: app.courtal
+  # Personal data stays out: no cookies, headers with sign-in, IP addresses, user details or request bodies.
+  send-default-pii: false
+  max-request-body-size: none
+  # Only errors logged as ERROR become events: unexpected failures (500), never a 4xx answer.
+  logging:
+    minimum-event-level: error
+    minimum-breadcrumb-level: info
+  # Response times and error rates per route, from a sample of the calls.
+  traces-sample-rate: 0.2
