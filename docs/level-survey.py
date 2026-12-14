@@ -230,7 +230,7 @@ def main(repo):
     data = {
         "description": "Level survey per sport (COURTAL-125, D24). A draft for the team to review; Romanian to be "
                        "checked by a Romanian speaker.",
-        "scale": {"min": 0.0, "max": 7.0, "step": 0.1, "selfAdjust": 0.5, "startingTrust": "low"},
+        "scale": {"min": 0.0, "max": 7.0, "step": 0.1, "selfAdjust": 0.5},
         "scoring": "level = min(sum(weight * value) / sum(weight), lowest cap of the chosen answers), "
                    "kept between 0 and 7, rounded to 0.1",
         "bands": [{"from": f, "en": en, "ro": ro, "descriptionEn": de, "descriptionRo": dr}
@@ -266,7 +266,7 @@ def main(repo):
         "privacy (D15).",
         "- The result screen shows the level, its band's name and description, and a slider to move it by up to 0.5, "
         "within 0 to 7.",
-        "- A level from the survey has **low trust** (D24); games and the other players' answers adjust it later.",
+        "- Trust, and adjusting levels from games, are left out for now (D24); they come later in COURTAL-126.",
         "",
         "## Scoring",
         "",
@@ -319,7 +319,7 @@ def main(repo):
                 md.append(f"| {a['en']} | {a['ro']} | {a['value']:.1f} | {cap} |")
             md.append("")
     md += ["## Still open", "",
-           "- **Trust:** what it is (steps or a number) and how answers after games move the level and the trust (D24).",
+           "- **Trust and adjusting from games:** left out for now, for COURTAL-126 (D24).",
            "- **Checking the levels:** after the first players take it, compare their survey level with how they play, "
            "and tune the values and caps.",
            "- **Romanian:** a Romanian speaker's review of every text here.", ""]

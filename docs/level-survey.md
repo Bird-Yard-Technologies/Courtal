@@ -8,7 +8,7 @@ The questions and scoring that give a player's starting level in each sport (COU
 - Each sport has 8 questions: where you would place yourself, three about the sport's own skills, then how long, how often and how seriously you play.
 - No age or other personal questions: they are not needed for the level, and asking less is better for privacy (D15).
 - The result screen shows the level, its band's name and description, and a slider to move it by up to 0.5, within 0 to 7.
-- A level from the survey has **low trust** (D24); games and the other players' answers adjust it later.
+- Trust, and adjusting levels from games, are left out for now (D24); they come later in COURTAL-126.
 
 ## Scoring
 
@@ -460,6 +460,6 @@ With every weakest answer the survey gives 0.8; with every strongest, 5.8. So th
 
 ## Still open
 
-- **Trust:** what it is (steps or a number) and how answers after games move the level and the trust (D24).
+- **Trust and adjusting from games:** left out for now, for COURTAL-126 (D24).
 - **Checking the levels:** after the first players take it, compare their survey level with how they play, and tune the values and caps.
 - **Romanian:** a Romanian speaker's review of every text here.
