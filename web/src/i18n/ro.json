@@ -497,6 +497,25 @@
     "done": "Parola ta a fost schimbată.",
     "expired": "Linkul a expirat sau a fost deja folosit. Cere altul din Ai uitat parola."
   },
+  "level": {
+    "title": "Nivelul tău la {sport}",
+    "titlePlain": "Nivelul tău",
+    "intro": "Răspunde la câteva întrebări scurte ca să afli nivelul de la care pornești. La final îl poți muta puțin.",
+    "start": "Începe",
+    "questionOf": "Întrebarea {n} din {total}",
+    "back": "Înapoi",
+    "next": "Continuă",
+    "seeLevel": "Vezi nivelul tău",
+    "surveyFailed": "Întrebările nu au putut fi încărcate.",
+    "levelFailed": "Nivelul tău nu a putut fi încărcat.",
+    "tryAgain": "Încearcă din nou",
+    "sendFailed": "Răspunsurile nu au putut fi trimise. Încearcă din nou.",
+    "yourLevel": "Nivelul tău:",
+    "move": "Nu e chiar așa? Mută-l cu cel mult {n}.",
+    "moveFailed": "Nivelul tău nu a putut fi salvat. Încearcă din nou.",
+    "done": "Gata",
+    "again": "Reia chestionarul"
+  },
   "notFound": {
     "title": "Pagina nu există",
     "body": "Linkul poate fi vechi sau greșit.",
