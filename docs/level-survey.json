@@ -4,8 +4,7 @@
     "min": 0.0,
     "max": 7.0,
     "step": 0.1,
-    "selfAdjust": 0.5,
-    "startingTrust": "low"
+    "selfAdjust": 0.5
   },
   "scoring": "level = min(sum(weight * value) / sum(weight), lowest cap of the chosen answers), kept between 0 and 7, rounded to 0.1",
   "bands": [

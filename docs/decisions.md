@@ -139,10 +139,10 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Each player has a level per sport from 0 to 7, in steps of 0.1 (for example 3.9), instead of Beginner, Intermediate and Advanced. Each band of the scale has a name (for example "Intermediate-advanced"). Changed on 2026-12-14 from "1 to 4".
   - The starting level comes from a short survey per sport, with its own questions for each sport, like Playtomic's onboarding. On the result screen the player can move it by up to 0.5.
   - Every level carries a trust. A level from the survey has low trust; after games, the other players are asked whether it looked accurate, and the level adjusts towards the player's real level while its trust grows (this answers D11).
-  - Building it is COURTAL-125.
+  - **Trust is left out for now** (2026-12-14): the survey and the levels are built first (COURTAL-125), without trust or adjusting after games. Those come later, in COURTAL-126.
 - **Still open:**
   - the survey questions and the scoring for each sport, and the band names (written by us, not copied from Playtomic);
-  - what trust is (levels or a number), and how answers after games move the level and the trust;
+  - what trust is (levels or a number), and how answers after games move the level and the trust (for COURTAL-126, later);
   - whether a game has one level or a range, and how matching treats low trust;
   - what other players see;
   - how existing games and profiles with `beg`, `int` or `adv` are converted.
@@ -150,7 +150,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Jira:** COURTAL-123
 
 ### D11 · How player levels are trusted
-- **Decision:** a level starts from a survey with low trust and becomes more trusted, and closer to the player's real level, as other players confirm or correct it after games (see D24, built in COURTAL-125).
+- **Decision:** a level starts from a survey with low trust and becomes more trusted, and closer to the player's real level, as other players confirm or correct it after games (see D24). Left out for now; built later in COURTAL-126.
 - **Date:** 2026-12-14
 - **Jira:** COURTAL-25
 
