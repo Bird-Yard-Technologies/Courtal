@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1
-# The backend image. Build it from the repository root, because the build reads the API contract (api/) and the
-# seed data (kit/data/):
+# The backend image. Build it from the repository root, because the build reads the API contract (api/), the
+# seed data (kit/data/) and the level survey (docs/level-survey.json):
 #   docker build -f infra/docker/backend.Dockerfile -t courtal-backend .
 
 FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /src
 COPY api/openapi.yaml api/openapi.yaml
 COPY kit/data/seed.json kit/data/seed.json
+COPY docs/level-survey.json docs/level-survey.json
 COPY backend/ backend/
 WORKDIR /src/backend
 RUN --mount=type=cache,target=/root/.gradle sh ./gradlew --no-daemon bootJar \

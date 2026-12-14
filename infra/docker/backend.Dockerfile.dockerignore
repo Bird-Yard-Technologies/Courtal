@@ -2,6 +2,7 @@
 *
 !api/openapi.yaml
 !kit/data/seed.json
+!docs/level-survey.json
 !backend/
 backend/build/
 backend/.gradle/

@@ -85,7 +85,15 @@ sourceSets {
 }
 
 // The reference data comes from the build kit, the single source of truth, and is packaged into the jar.
+// Both files must be there: a jar without them builds, but the app cannot start (seen in production on 2026-12-14,
+// when the Docker build did not copy the survey).
+val packagedData = listOf("../kit/data/seed.json", "../docs/level-survey.json")
 tasks.named<ProcessResources>("processResources") {
+    doFirst {
+        packagedData.map { rootProject.file(it) }.filterNot { it.isFile }.forEach {
+            throw GradleException("Missing ${it.path}: the backend packages it, so the build copies it in")
+        }
+    }
     from(rootProject.file("../kit/data/seed.json")) {
         into("seed")
     }
