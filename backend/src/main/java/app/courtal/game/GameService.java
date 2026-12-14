@@ -362,6 +362,9 @@ public class GameService {
         game.setSportId(in.getSportId());
         game.setFormatId(in.getFormatId());
         game.setPositionsEnabled(Boolean.TRUE.equals(in.getPositionsEnabled()));
+        if (!reference.levelExists(in.getLevelId().getValue())) {
+            throw ProblemHandler.fieldProblem("levelId", "Choose a level from the list.");
+        }
         game.setLevelId(in.getLevelId().getValue());
         game.setCityId(in.getCityId());
         game.setVenue(
