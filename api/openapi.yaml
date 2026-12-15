@@ -43,7 +43,8 @@ tags:
   - name: notifications
     description: |
       The in-app list of things that happened to me, and marking them read. Which types also reach me by email and
-      by browser push, and the browsers that receive push.
+      by browser push, and the browsers that receive push. No notification email goes to an address that is not
+      confirmed yet (`Me.emailConfirmedAt` is `null`); push and the in-app list are not affected.
   - name: chats
     description: |
       The group chat of each game: the Chats inbox, history, sending and read state. New messages arrive over a
@@ -129,6 +130,10 @@ paths:
         - sports and level are set later, in Profile.
 
         The language comes from `language`, or else from `Accept-Language` (Romanian if it is Romanian, otherwise English).
+
+        A link to confirm the email is sent at once, in that language (see `POST /api/v1/auth/email-confirmation/confirm`).
+        The account works before the email is confirmed, except that no notification email goes to it and Google sign-in
+        is not linked to it.
       security: []
       parameters:
         - $ref: "#/components/parameters/SessionDelivery"
@@ -194,9 +199,15 @@ paths:
       operationId: signInWithGoogle
       summary: Sign in or sign up with Google
       description: |
-        Send the ID token from Google's sign-in button.
-        - If its verified email matches an account, that account is linked and signed in.
-        - Otherwise a new account is created with the name from Google, and `newUser` is true.
+        Send the ID token from Google's sign-in button. Only an email that Google marks as verified is used.
+        - If it matches an account whose email is confirmed (`Me.emailConfirmedAt` is set), Google is linked to that
+          account and the person is signed in.
+        - If it matches an account whose email was never confirmed, nothing is linked and the answer is `409`
+          `email-not-confirmed` (decision D29, Q1). The person confirms the email first, with the link from the email or
+          by resetting the password (`POST /api/v1/auth/password-reset`, which also confirms it), then signs in with
+          Google again. This keeps whoever signed up with someone else's address from keeping a way in.
+        - Otherwise a new account is created with the name from Google, and `newUser` is true. Its email counts as
+          confirmed from the start, since Google has verified it.
       security: []
       parameters:
         - $ref: "#/components/parameters/SessionDelivery"
@@ -215,6 +226,21 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/InvalidToken"
+        "409":
+          description: |
+            `email-not-confirmed`: an account with this email exists, but its email was never confirmed, so Google is
+            not linked to it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/email-not-confirmed
+                title: Confirm your email first
+                status: 409
+                detail: >-
+                  An account with this email exists, but the email is not confirmed yet. Open the link we sent you, or
+                  reset your password, then sign in with Google again.
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -328,7 +354,9 @@ paths:
       tags: [auth]
       operationId: confirmPasswordReset
       summary: Set a new password with the link from the email
-      description: The token is the one in the emailed link. It works once. Every other session of the account is signed out.
+      description: |
+        The token is the one in the emailed link. It works once. Every other session of the account is signed out.
+        Since the link proves the person reads that inbox, the email also counts as confirmed (`Me.emailConfirmedAt`).
       security: []
       requestBody:
         required: true
@@ -346,6 +374,77 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/InvalidToken"
+
+  /api/v1/auth/email-confirmation:
+    post:
+      tags: [auth]
+      operationId: sendEmailConfirmation
+      summary: Send the link to confirm my email again
+      description: |
+        For "Send the link again". Emails a new single-use link to the signed-in user's address, in the account's
+        language. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`; that page sends the
+        token to `POST /api/v1/auth/email-confirmation/confirm`. Links sent earlier keep working until they expire.
+
+        Always `202`: when the email is already confirmed, nothing is sent. Too many links in a short time get `429`.
+      responses:
+        "202":
+          description: A link is on its way, unless the email is already confirmed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/email-confirmation/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmEmail
+      summary: Confirm my email with the link from the email
+      description: |
+        The token is the one in the emailed link. It works once and for 1 hour. It needs no session, because the link
+        may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
+        notification emails start (`GET /api/v1/me/notification-settings`).
+
+        A link sent to an address the account no longer has is treated as expired.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailConfirmationRequest"
+            example:
+              token: ec_4d7a1f9c2e6b8d0a3c5e7f9b1d3f5a7c
+      responses:
+        "204":
+          description: The email is confirmed.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: "`confirmation-link-used`: this link was already used. The email it confirmed stays confirmed."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/confirmation-link-used
+                title: Link already used
+                status: 409
+                detail: This link was already used. Sign in to see whether your email is confirmed.
+        "410":
+          description: |
+            `confirmation-link-expired`: the link is older than 1 hour, or is not one we sent. Send a new one with
+            `POST /api/v1/auth/email-confirmation`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/confirmation-link-expired
+                title: Link expired
+                status: 410
+                detail: This link has expired. Sign in and send yourself a new one.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/me:
     get:
@@ -1326,7 +1425,13 @@ paths:
       summary: Which notifications reach me by email and push
       description: |
         One row per notification type, always all of them. The in-app list always gets every notification; these
-        settings only decide the extra channels. Defaults until changed:
+        settings only decide the extra channels.
+
+        Email goes only to a confirmed address. While `Me.emailConfirmedAt` is `null`, no notification email is sent,
+        whatever `email` says here; the settings are kept and apply once the email is confirmed. Push and the in-app
+        list are not affected. Emails about the account itself (password reset, confirming the email) always go.
+
+        Defaults until changed:
         - `join_request`, `request_accepted`, `request_declined`: email and push;
         - `chat_message`: push only;
         - every other type: email and push.
@@ -3748,6 +3853,7 @@ components:
           $ref: "#/components/schemas/NotificationType"
         email:
           type: boolean
+          description: Sent only once my email is confirmed (`Me.emailConfirmedAt`).
         push:
           type: boolean
 
@@ -4669,7 +4775,7 @@ components:
       description: |
         The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
         appear in any schema.
-      required: [id, email, firstName, lastName, cityId, place, location, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
+      required: [id, email, emailConfirmedAt, firstName, lastName, cityId, place, location, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
       properties:
         id:
           type: string
@@ -4678,6 +4784,13 @@ components:
           type: string
           format: email
           description: The user's own email. Never shown to other players.
+        emailConfirmedAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the email was confirmed, or `null` if it never was. It is set by the link from
+            `POST /api/v1/auth/email-confirmation`, by a password reset, and from the start for accounts created with
+            Google. While it is `null`, no notification email is sent and Google sign-in is not linked to the account.
         firstName:
           type: string
           description: Starts as the name from Google or Apple, or the part of the email before "@" (decision D3).
@@ -4843,6 +4956,16 @@ components:
           type: string
           minLength: 10
           maxLength: 128
+
+    EmailConfirmationRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The token from the emailed link.
 
     UpdateMeRequest:
       type: object
@@ -6050,6 +6173,7 @@ components:
       value:
         id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
         email: andrei.pop@example.com
+        emailConfirmedAt: "2026-12-08T09:41:00Z"
         firstName: Andrei
         lastName: Pop
         cityId: cluj
@@ -6069,6 +6193,7 @@ components:
       value:
         id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
         email: andrei.pop@example.com
+        emailConfirmedAt: "2026-12-08T09:41:00Z"
         firstName: Andrei
         lastName: Pop
         cityId: cluj
@@ -6097,6 +6222,7 @@ components:
         user:
           id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
           email: andrei.pop@example.com
+          emailConfirmedAt: "2026-12-08T09:41:00Z"
           firstName: Andrei
           lastName: Pop
           cityId: cluj
@@ -6119,6 +6245,7 @@ components:
         user:
           id: 8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d
           email: andrei.pop@example.com
+          emailConfirmedAt: null
           firstName: andrei.pop
           lastName: null
           cityId: cluj
