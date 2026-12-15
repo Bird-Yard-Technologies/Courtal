@@ -18,5 +18,11 @@ public enum NotificationType {
     /** Sent by COURTAL-175; listed now so the settings follow the contract. */
     game_reminder,
     /** Sent by COURTAL-175; listed now so the settings follow the contract. */
-    confirm_reminder
+    confirm_reminder,
+    /** To a group's organiser, when someone asks to join through the group's link. */
+    group_join_request,
+    /** To someone the organiser invited from "people you played with". */
+    group_invitation,
+    /** To the person whose request to join a group the organiser accepted. */
+    group_request_accepted
 }

@@ -55,6 +55,13 @@ public class Notifications {
      */
     @Transactional
     public void notify(UUID recipient, NotificationType type, UUID gameId, UUID chatId, String groupKey, Text text) {
+        notify(recipient, type, gameId, chatId, null, groupKey, text);
+    }
+
+    /** The same, for a notification that opens a group sheet ({@code groupId}), such as a group invitation. */
+    @Transactional
+    public void notify(
+            UUID recipient, NotificationType type, UUID gameId, UUID chatId, UUID groupId, String groupKey, Text text) {
         List<String> found =
                 jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", recipient), String.class);
         if (found.isEmpty()) {
@@ -69,13 +76,15 @@ public class Notifications {
                 .addValue("text", text.render(language, 1))
                 .addValue("game", gameId)
                 .addValue("chat", chatId)
+                .addValue("group", groupId)
                 .addValue("key", groupKey)
                 .addValue("now", now);
         record Upserted(UUID id, int count) {}
         Upserted row = jdbc.queryForObject(
                 """
-                INSERT INTO notifications (id, user_id, type, text, game_id, chat_id, group_key, created_at, updated_at)
-                VALUES (:id, :user, :type, :text, :game, :chat, :key, :now, :now)
+                INSERT INTO notifications (id, user_id, type, text, game_id, chat_id, group_id, group_key, created_at,
+                                           updated_at)
+                VALUES (:id, :user, :type, :text, :game, :chat, :group, :key, :now, :now)
                 ON CONFLICT (user_id, type, group_key) WHERE read_at IS NULL
                 DO UPDATE SET count = notifications.count + 1, updated_at = :now
                 RETURNING id, count
@@ -115,7 +124,7 @@ public class Notifications {
         PageCursor after = PageCursor.decode(cursor);
         MapSqlParameterSource p =
                 new MapSqlParameterSource().addValue("user", userId).addValue("limit", limit + 1);
-        String sql = "SELECT id, type, text, game_id, chat_id, count, read_at, created_at, updated_at"
+        String sql = "SELECT id, type, text, game_id, chat_id, group_id, count, read_at, created_at, updated_at"
                 + " FROM notifications WHERE user_id = :user";
         if (after != null) {
             sql += " AND (updated_at, id) < (:afterAt, :afterId)";
@@ -131,7 +140,7 @@ public class Notifications {
                         rs.getString("text"),
                         rs.getObject("game_id", UUID.class),
                         rs.getObject("chat_id", UUID.class),
-                        null,
+                        rs.getObject("group_id", UUID.class),
                         rs.getInt("count"),
                         rs.getTimestamp("read_at") != null,
                         rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),

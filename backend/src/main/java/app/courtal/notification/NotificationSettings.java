@@ -54,8 +54,8 @@ class NotificationSettings {
                 "SELECT type, email, push FROM notification_settings WHERE user_id = :user",
                 Map.of("user", userId),
                 rs -> {
-                    // The contract lists types this backend does not send yet (the group ones); a choice saved for
-                    // one is kept for later, but not listed.
+                    // The contract lists types this backend does not send yet (the sign-up ones); a choice saved
+                    // for one is kept for later, but not listed.
                     Optional<NotificationType> type = known(rs.getString("type"));
                     if (type.isPresent()) {
                         all.put(type.get(), new Channels(rs.getBoolean("email"), rs.getBoolean("push")));
