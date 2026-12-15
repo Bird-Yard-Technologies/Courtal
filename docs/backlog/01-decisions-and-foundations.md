@@ -274,6 +274,19 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 **Date.** 2026-12-07. Applied in COURTAL-112, and the table is in `AGENTS.md`, section 7.
 
+## TASK D26 | Decide whether and when Google venue data is replaced | team,decision | S | m5 | needs: D5
+
+**Question.** D5 keeps, for now, the venue names, locations, phones and websites that the national scrape took from Google Places (about 1,300 venues). Should they be replaced with data from OpenStreetMap and the venues' own pages, and by when?
+
+**Context.**
+- D25 said coordinates from Google are never stored; D5 made an exception for the national venues.
+- Google Maps Platform's terms limit how long content from the Places API may be stored. As far as the team knows, place ids may be kept and most other content only for a short time. Someone should read the current terms before this is decided.
+- Each kept venue records its source and its Google place id (E7-S8), so the Google ones can be found and replaced one by one.
+
+**Proposed answer.** Replace them before the public beta: locations from OpenStreetMap or confirmed by the venue, phones and websites from the venue's own pages. Keep only the place id.
+
+**What this blocks.** The public beta (E11-S8).
+
 # EPIC E0 | Project foundations | m0
 
 Everything both agents need before feature work can start:

@@ -1,6 +1,6 @@
 # Agent assignments
 
-Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from 2026-12-14.
+Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from 2026-12-15.
 
 ## Who is who
 
@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-117 issues: 52 for agent A, 35 for agent B, 30 for the team.
+127 issues: 58 for agent A, 37 for agent B, 32 for the team.
 
 
 ### M0 Foundations
@@ -133,12 +133,12 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 | Jira | Plan id | Title | Owner | Assignee | Status | Blocked by |
 |---|---|---|---|---|---|---|
-| COURTAL-19 | D5 | Decide the cities at launch | Team | unassigned | To Do | none |
+| COURTAL-19 | D5 | Decide the cities at launch | Team | unassigned | In Progress | none |
 | COURTAL-21 | D7 | Decide the matching rules for Find a match | Team | David Biris | Done | none |
 | COURTAL-25 | D11 | Decide how player levels are trusted | Team | David Biris | Done | none |
 | COURTAL-81 | E6-S1 | Write the API contract for match requests | Agent A | David Biris | Done | COURTAL-66 |
 | COURTAL-83 | E6-S3 | Build the Find a match sheet | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-81 |
-| COURTAL-84 | E6-S4 | Build searching, results and Your requests | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-83 |
+| COURTAL-84 | E6-S4 | Build searching, results and Your requests | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-83 |
 | COURTAL-85 | E7-S1 | Collect and confirm the venue details | Team | David Biris | Done | none |
 | COURTAL-82 | E6-S2 | Implement match requests and the matching service | Agent A | David Biris | Done | COURTAL-21, COURTAL-85, COURTAL-81, COURTAL-67, COURTAL-123, COURTAL-127 |
 | COURTAL-86 | E7-S2 | Implement the venues API | Agent A | David Biris | Done | COURTAL-40 |
@@ -147,13 +147,22 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-89 | E8-S2 | Implement badges | Agent A | David Biris | Done | COURTAL-88 |
 | COURTAL-90 | E8-S3 | Build the Profile tab | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-88, COURTAL-89 |
 | COURTAL-123 | D24 | Decide how player and game levels are expressed | Team | David Biris | Done | none |
-| COURTAL-124 | D25 | Decide which venues Courtal lists and how people pick one | Team | David Biris | To Do | none |
+| COURTAL-124 | D25 | Decide which venues Courtal lists and how people pick one | Team | David Biris | Done | none |
 | COURTAL-125 | E8-S5 | Build the level survey per sport | Team | unassigned | Done | none |
 | COURTAL-127 | E8-S7 | Implement the level survey in the backend | Agent A | David Biris | Done | none |
 | COURTAL-128 | E8-S8 | Build the level survey screens | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-127 |
-| COURTAL-129 | E6-S5 | Show unleveled players, offer the survey and ask for location in Find a match | Agent B | Marius Constantin MOLDOVAN | In Progress | COURTAL-82 |
-| COURTAL-130 | E3-S11 | Guide people through Find a match and Organise, and pick the venue with a search and a map | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-131 |
-| COURTAL-131 | E3-S12 | Limit map loads per account per day | Agent A | David Biris | To Do | none |
+| COURTAL-129 | E6-S5 | Show unleveled players, offer the survey and ask for location in Find a match | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-82 |
+| COURTAL-130 | E3-S11 | Guide people through Find a match and Organise, and pick the venue with a search and a map | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-131 |
+| COURTAL-131 | E3-S12 | Limit map loads per account per day | Agent A | David Biris | Done | none |
+| COURTAL-133 | E7-S4 | Extend the national venue scrape to every town | Agent A | David Biris | To Do | COURTAL-19 |
+| COURTAL-134 | E7-S5 | Load Romania's towns, communes and metropolitan areas | Agent A | David Biris | To Do | COURTAL-19 |
+| COURTAL-135 | E7-S6 | Write the API contract for places and venues across the country | Agent A | David Biris | To Do | COURTAL-19 |
+| COURTAL-136 | E7-S7 | Implement place search, location lookup and the player's place | Agent A | David Biris | To Do | COURTAL-134, COURTAL-135 |
+| COURTAL-137 | E7-S8 | Turn the national scrape into Courtal venues | Agent A | David Biris | To Do | COURTAL-133, COURTAL-134 |
+| COURTAL-138 | E7-S9 | Serve venues across the country | Agent A | David Biris | To Do | COURTAL-135, COURTAL-136, COURTAL-137 |
+| COURTAL-139 | E7-S10 | Review the national venues | Team | unassigned | To Do | COURTAL-137 |
+| COURTAL-140 | E7-S11 | Take the player's place from their location or a search | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-135 |
+| COURTAL-141 | E7-S12 | Show venues across the country on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-135, COURTAL-140 |
 
 ### M5 Public beta of the website
 
@@ -161,23 +170,24 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 |---|---|---|---|---|---|---|
 | COURTAL-22 | D8 | Decide how repeating games work | Team | David Biris | Done | none |
 | COURTAL-23 | D9 | Decide what Courtal does with payments | Team | unassigned | Done | none |
-| COURTAL-24 | D10 | Decide where Home feed content comes from | Team | David Biris | To Do | none |
+| COURTAL-24 | D10 | Decide where Home feed content comes from | Team | David Biris | Done | none |
 | COURTAL-26 | D12 | Decide where the volleyball pilot features go | Team | unassigned | To Do | none |
 | COURTAL-29 | D15 | Settle data protection and the privacy policy | Team | unassigned | To Do | none |
 | COURTAL-91 | E10-S1 | Implement repeating games in the backend | Agent A | David Biris | Done | COURTAL-22, COURTAL-58 |
-| COURTAL-92 | E10-S2 | Build repeating games on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-91 |
+| COURTAL-92 | E10-S2 | Build repeating games on the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-91 |
 | COURTAL-93 | E10-S3 | Implement the cost split and payment requests in the backend | Agent A | David Biris | Done | COURTAL-23, COURTAL-68 |
 | COURTAL-94 | E10-S4 | Build the cost split on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-93 |
-| COURTAL-95 | E10-S5 | Implement the Home feed in the backend | Agent A | David Biris | To Do | COURTAL-24, COURTAL-89 |
-| COURTAL-96 | E10-S6 | Build the Home feed on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-95 |
+| COURTAL-95 | E10-S5 | Implement the Home feed in the backend | Agent A | David Biris | Done | COURTAL-24, COURTAL-89 |
+| COURTAL-96 | E10-S6 | Build the Home feed on the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-95 |
 | COURTAL-97 | E10-S7 | Implement bug reports in the backend | Agent A | David Biris | Done | COURTAL-35 |
-| COURTAL-98 | E10-S8 | Build the bug report on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-97 |
+| COURTAL-98 | E10-S8 | Build the bug report on the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-97 |
 | COURTAL-101 | E11-S3 | Set up production and backups | Agent A | David Biris | Done | COURTAL-100 |
 | COURTAL-102 | E11-S4 | Add monitoring and error tracking | Agent A | David Biris | To Do | COURTAL-100 |
 | COURTAL-103 | E11-S5 | Harden security | Agent A | David Biris | Done | COURTAL-100 |
 | COURTAL-104 | E11-S6 | Prepare privacy, terms and data retention | Team | unassigned | To Do | COURTAL-29 |
 | COURTAL-105 | E11-S7 | Do a quality pass on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-100 |
 | COURTAL-106 | E11-S8 | Complete the beta launch checklist | Team | unassigned | To Do | COURTAL-101, COURTAL-104, COURTAL-105 |
+| COURTAL-132 | D26 | Decide whether and when Google venue data is replaced | Team | unassigned | To Do | COURTAL-19 |
 
 ### M6 Mobile apps
 

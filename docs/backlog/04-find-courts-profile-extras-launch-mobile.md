@@ -160,6 +160,154 @@ Record the source and the date checked for each.
 - Search and chips filter them.
 - The booking button and Organise a game here work.
 
+## STORY E7-S4 | Extend the national venue scrape to every town | backend | M | m4 | needs: D5
+
+**Why.** D5 opens Courtal to all of Romania. The national scrape of 2026-12-14 (`ro_sports_booking.py`, 2,394 venues) is the starting list, but it was written as a survey of how venues take bookings: Google was searched in only 74 places, 794 venues have no city, and its filter dropped some real venues.
+
+**What to build.**
+- **Into the repository:** move the script into `backend/tools/venues/` with a README. The Google key comes from `GOOGLE_MAPS_API_KEY` in the environment and is listed, without a value, in `.env.example`. The download cache stays out of git.
+- **Every town:** run the Google search in every town (municipiu and oraș, about 320) and in Bucharest's sectors, not only the 74 places of the first run. Run `--dry-run` first and put the number of paid requests and their cost in the story for the team to approve before the paid run.
+- **Keep the source:** for every venue, record where each detail came from (OpenStreetMap, Google Places, Booksport, the venue's site) and the date. Keep the Google place id of every venue found on Google.
+- **Fix the filter:** venues such as Complexul Tineretului, Complexul Studențesc Tei and Baza ASPOL in Bucharest were dropped as non-court places. Keep places whose Google type is `sports_complex` when their name says court, base or complex, and list what is still dropped.
+- **Output** stays the raw list (`venues.csv`); turning it into Courtal venues is E7-S8.
+
+**Done when.**
+- The scrape runs again from the repository with one command and the cached downloads.
+- The team has approved the cost and the full run is done.
+- The report shows the number of venues per county, and the dropped venues named above are in.
+- No key or token is committed.
+
+## STORY E7-S5 | Load Romania's towns, communes and metropolitan areas | backend | M | m4 | needs: D5
+
+**Why.** D5 makes every town and commune a place, with communes of a metropolitan area belonging to their city and Bucharest one city with Ilfov. The backend knows six cities today.
+
+**What to build.**
+- **Places from OpenStreetMap:** the boundary of every town and commune (UAT) in Romania, with its name (with diacritics), county, kind (municipiu, oraș or comună), SIRUTA code (`ref:siruta`), a centre point and population where OpenStreetMap has it. Boundaries may be simplified. The data is ODbL, credited as "OpenStreetMap contributors".
+- **Metropolitan areas:** collect the official member communes of each metropolitan area from each metropolitan association's own pages into a data file, with the source and date for each. The team reviews the file in the pull request. Bucharest takes all of Ilfov.
+- **The city a place belongs to:** a commune in a metropolitan area, or in Ilfov, belongs to its city; every other place is its own city. Florești and Apahida stay under Cluj-Napoca (D25).
+- **Location to place:** find the place whose boundary contains a point, and its city. A point outside Romania has no place. PostGIS or an in-app geometry library, chosen in the pull request.
+- **Existing data:** the current city ids (`cluj` and the others) keep working; venues, games, match requests and profiles that use them point to the matching places.
+- **Refresh:** a documented, repeatable way to load a newer OpenStreetMap extract.
+
+**Done when.**
+- Integration tests: a point in Florești finds Florești and the city Cluj-Napoca; a point in Voluntari finds Bucharest; a point in a commune outside any metropolitan area finds that commune; a point in Hungary finds nothing.
+- The number of places loaded matches the number of towns and communes in Romania, give or take the ones OpenStreetMap lacks, which are listed.
+- Existing tests that use `cluj` still pass.
+
+## STORY E7-S6 | Write the API contract for places and venues across the country | backend | S | m4 | needs: D5
+
+**Why.** The website needs the place search, the location lookup and the national venue list before the backend has them (contract first, AGENTS.md section 5).
+
+**What to build.** In `api/openapi.yaml`, following `api/CONVENTIONS.md`:
+- **Places:**
+  - search by name, accents ignored ("brasov" finds "Brașov"), towns before communes, then by population; each result shows the county so places with the same name can be told apart;
+  - read one place, with its city;
+  - find the place for a latitude and longitude.
+- **The player's place:** the signed-in player sets their place from their location (place and coordinates kept, D5) or from the search (place only). Other players' coordinates never appear in any response.
+- **Venues across the country:**
+  - list venues of a city (including the communes that belong to it) or near a location, sorted by distance, with cursor paging;
+  - search by name across the country, accents ignored;
+  - venues in a map area, for the pins on the venue map (COURTAL-130);
+  - each venue says where its location came from (OpenStreetMap, Google or the venue), so the website can show the right credit, and its sports may be empty while the team fills them in.
+- **City fields** in existing endpoints (profile, games, match requests) say how they map to places.
+
+**Done when.**
+- The contract lints and the Prism mock serves it.
+- Agent B has reviewed the pull request.
+
+## STORY E7-S7 | Implement place search, location lookup and the player's place | backend | M | m4 | needs: E7-S5, E7-S6
+
+**Why.** Players get their place from their phone's location, or search for it, everywhere a city was picked before (D5).
+
+**What to build.**
+- The place endpoints of E7-S6.
+- **The player's place:** stored with the profile, with the coordinates it was found from when it came from a location. The coordinates are personal data: they are never returned for other players, never logged, and deleted with the account.
+- **Matching (D7):** "same city" means the same city after metropolitan areas and Ilfov are applied, so a player in Florești matches games in Cluj-Napoca.
+
+**Done when.**
+- Integration tests cover the accent-insensitive search, the location lookup, setting the place both ways, and Florești matching a Cluj-Napoca game.
+- A test checks that no response about another player contains coordinates.
+
+## STORY E7-S8 | Turn the national scrape into Courtal venues | backend | L | m4 | needs: E7-S4, E7-S5
+
+**Why.** The scrape's rows are not yet venues Courtal can show: they have sports Courtal does not support, stadiums, duplicates, raw phone lists and no booking line.
+
+**What to build.** A repeatable import from the scrape's output to venue data the backend loads, kept in `backend/` (not in `kit/data/seed.json`, which holds the 47 Cluj-Napoca venues):
+- **Which venues (D5):** a sport Courtal supports, not a stadium, and a phone, a website or a name of its own. Venues with only badminton, squash, handball or table tennis are left out.
+- **Sports:** soccer, football and futsal become football; volleyball and beach volleyball become volleyball; tennis, padel and basketball stay. A multi-sport or generic base goes in with no sports and a flag for the team (D5).
+- **Duplicates:** venues less than 150 m apart with similar names, and pitches of one complex, become one venue. A scraped venue that is one of the 47 Cluj-Napoca venues is merged into it and does not change it.
+- **Place:** every venue gets its place and city from its location (E7-S5), and the locality in the address when it is not the city itself.
+- **Booking:** online when a booking platform or plugin was found, phone when only a phone is known, mixed when both. The booking page is kept apart from the home page when the scrape found one. The booking lines in English and Romanian come from a few fixed sentences ("Online", "By phone", "Online and by phone"); the Romanian ones go to the team's review (D4).
+- **Phones:** written as +40 numbers, the booking number first and the others kept apart, as in the seed.
+- **Names:** a short name for cards; generic names get the locality ("Teren de sport, Feleacu").
+- **Ids and source:** stable ids that survive a new import; the source of each detail and the Google place id are kept (D5, D26).
+- **Review file:** a CSV for the team with every venue and its flags: no sport, no phone, generic name, merged duplicates, a mobile number that may be personal, low confidence.
+
+**Done when.**
+- The import loads in an integration test and the counts are in the pull request: venues in, left out by reason, merged.
+- The 47 Cluj-Napoca venues are unchanged.
+- Every venue has a place and a city.
+
+## STORY E7-S9 | Serve venues across the country | backend | M | m4 | needs: E7-S6, E7-S7, E7-S8
+
+**Why.** With about 1,500 venues, the Courts tab, the venue search in Organise and the venue map cannot load every venue at once.
+
+**What to build.**
+- The venue endpoints of E7-S6: by city with paging, near a location by distance, search across the country, and by map area.
+- Indexes so these stay fast with all the venues loaded.
+- The location source of each venue, for the credit.
+- Venues with no sports yet are listed but left out of sport filters.
+
+**Done when.**
+- Integration tests cover paging, distance order, a search that finds a venue in another county, the map area and a venue with no sports.
+- Each endpoint answers in under 200 ms with the full national data in the test database.
+
+## STORY E7-S10 | Review the national venues | team | M | m4 | needs: E7-S8
+
+**Why.** D5 puts about 1,500 venues in with little checking. Like the Cluj-Napoca list (E7-S1), the team cleans them afterwards.
+
+**What to do,** working from the review file of E7-S8, starting with the largest cities:
+- fill in the sports of multi-sport and generic bases;
+- remove venues that are closed, private or do not take bookings;
+- check that mobile numbers are meant for the public, not a person's own;
+- review the Romanian booking lines (D4);
+- give names people can tell apart.
+
+Send the changes to agent A, who updates the venue data.
+
+**Done when.**
+- Every venue in the ten largest cities has been checked.
+- No venue with a possibly personal number is left unchecked.
+
+## STORY E7-S11 | Take the player's place from their location or a search | web | M | m4 | needs: E7-S6
+
+**Why.** D5 replaces the prototype's city picker: Courtal takes the place from the phone's location, and a player who does not share it searches for the place.
+
+**What to build.**
+- **Wherever a city was picked** (sign-up, Profile, Find a match, Courts), ask for the device's location and set the player's place from it.
+- **Without a location:** a search field with a list of matches below it, like the venue search (D25). Each match shows its county.
+- **Show the place** where the city was shown, with a way to change it.
+- Texts in Romanian and English (D4), following AGENTS.md section 4.
+
+**Done when.**
+- Playwright tests: allowing location sets the place; refusing it shows the search; searching "brasov" finds Brașov.
+- The tests pass at every size in AGENTS.md section 7.
+
+## STORY E7-S12 | Show venues across the country on the website | web | M | m4 | needs: E7-S6, E7-S11
+
+**Why.** The Courts tab, the venue search in Organise and the venue map were built for 47 venues in one city.
+
+**What to build.**
+- **Courts tab:** "{n} venues in {city}" for the player's city, loaded page by page, and sorted by distance when the location is known.
+- **Venue search in Organise:** searches the whole country, with the city under each result.
+- **Venue map (COURTAL-130):** loads the pins for the area on screen.
+- **Credit:** "OpenStreetMap contributors" or Google's credit, matching where each shown location came from.
+- **Venues with no sports yet** show without sport tags and are left out of sport filters.
+
+**Done when.**
+- Playwright tests cover paging, a search that finds a venue in another county, and the map loading pins as it moves.
+- The tests pass at every size in AGENTS.md section 7.
+
 # EPIC E8 | Profile and badges | m4
 
 The player's own space:
