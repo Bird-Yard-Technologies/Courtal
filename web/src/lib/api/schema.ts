@@ -432,7 +432,8 @@ export interface paths {
          *     - `positionsEnabled` only for formats with named positions; when off, every spot is generic;
          *     - with `court: find_later`, `day` and `startTime` are replaced by `candidateDays` and `timeWindowIds`;
          *     - `openToEveryone` publishes only the `publicPositionIds` that still have free spots;
-         *     - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2).
+         *     - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2);
+         *     - `groupId` makes it a game of one of my groups ("For a group"), whose members sign up for it.
          */
         post: operations["createGame"];
         delete?: never;
@@ -666,9 +667,11 @@ export interface paths {
          * The game sheet
          * @description The game as a player sees it: hero data, info, open positions, the organiser and the players with their level,
          *     games played and position, and my status. The organiser also gets the requests waiting, and each player's
-         *     `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, and to
-         *     anyone signed in when the game is open to everyone, except a player the organiser blocked who is not in it yet
-         *     (`blockPlayer`). To others it does not exist.
+         *     `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, to the
+         *     members of its group, to anyone with an open spot offer for it (`listMySpotOffers`), and to anyone signed in
+         *     when the game is open to everyone, except a player the organiser blocked who is not in it yet (`blockPlayer`).
+         *     To others it does not exist.
+         *     In a game of a group, `signUp`, `myReservePlace`, `mySpotOffers` and `myAttendance` carry only my own place.
          */
         get: operations["getGameDetail"];
         put?: never;
@@ -723,6 +726,12 @@ export interface paths {
          * Cancel my request, or leave the game
          * @description A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
          *     leave their own game; they cancel it instead. Cancelled and past games keep their roster.
+         *
+         *     In a game of a group, this works as "Not this week" (`declineThisWeek`), from `signed_up`, `reserve` or
+         *     `accepted`: my status becomes `declined_week`, I am in the organiser's `left` list, and I am not asked to sign
+         *     up again. A player with a spot who leaves after the group's `lateAfter` time gets `attendance: late_cancel`
+         *     (`lateCancel` on the list), which only the organiser and the player see. A spot that opens after the list is
+         *     decided goes to a replacement in waves (`startReplacement`).
          */
         delete: operations["leaveGame"];
         options?: never;
@@ -746,6 +755,10 @@ export interface paths {
          * @description D8: the next game of a series keeps last time's players in their spots, each with `myStatus: to_confirm`, and
          *     each confirms for this week. Confirming makes it `accepted`. To say no, leave the game (`DELETE my-spot`),
          *     which frees the spot. Confirming twice changes nothing.
+         *
+         *     Not for a series linked to a group (D29 Q25): there the roster does not carry over and nobody is `to_confirm`.
+         *     Each new game of the group has sign-up instead (`signUpForGame`), and sign-up never opens before the game
+         *     exists. On a group game, confirming changes nothing.
          */
         post: operations["confirmMySpot"];
         delete?: never;
@@ -828,6 +841,11 @@ export interface paths {
          *     the most recent first.
          *     A game is upcoming until it ends. Cancelled games are left out. "Find one later" games sort by their first
          *     candidate day and stay upcoming until the last one has passed.
+         *
+         *     With `role=joined`, the games of my groups are listed too once their sign-up opens, with `myStatus: null`
+         *     and `signUpClosesAt` while I have not answered ("Sign up by Saturday 20:00"). After "Not this week" or after
+         *     leaving, the game stays listed with `myStatus: declined_week` and `signUpClosesAt: null`, so I am not asked
+         *     again.
          */
         get: operations["listMyGames"];
         put?: never;
@@ -1569,6 +1587,8 @@ export interface paths {
          *     what each of us sees (decision D29, Q2):
          *     - they cannot ask to join, or join from the invite link, any game I organise. Those games do not exist for
          *       them: the game sheet, the invite page (when they are signed in) and joining answer `404`;
+         *     - they cannot join or be invited to a group I organise: the group's link page (when they are signed in) and
+         *       joining answer `404` `group-invite-not-found`;
          *     - we never see each other's open games and are never matched: in the open games list (Home and the Games
          *       tab) and in Find a match, games organised by either of us are left out for the other.
          *
@@ -1652,6 +1672,10 @@ export interface paths {
          * The organiser's cost split
          * @description "Split the cost" on the organiser sheet. The organiser only; to anyone else the game does not exist. Before a
          *     price is set, `priceRon`, `method` and `shareRon` are `null`.
+         *
+         *     From the game's start it is also the attendance list (F5): each player's `attendance` sits next to Paid / Not
+         *     paid, in one list. Attendance and late cancellations are visible to the organiser only; a player sees their
+         *     own in the game sheet (`GameDetail.myAttendance`). It is set with `setAttendance`.
          */
         get: operations["getCostSplit"];
         /**
@@ -1836,6 +1860,618 @@ export interface paths {
          * @description Taking back a cheer I never gave changes nothing.
          */
         delete: operations["uncheerFeedItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a group
+         * @description "New group" (F1): name, sport and city. The organiser is its first member. The link join choice and the
+         *     sign-up settings are optional; left out, they take these defaults:
+         *     - `linkJoin: approval` (D2);
+         *     - `rule: first_come`, `lastAfterLateCancel: false`;
+         *     - sign-up opens 2 days before at 18:00, closes the day before at 20:00, and cancelling is late after the
+         *       day before at 22:00;
+         *     - `waveMinutes: 60`, `lastWave: nobody`.
+         */
+        post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My groups
+         * @description "Your groups" in the Games tab: the groups I organise (`myRole: organiser`) and the groups I am a member of
+         *     (`myRole: member`), organised ones first, then by name. Requests and invitations not answered yet are left
+         *     out. A short list, never paged.
+         */
+        get: operations["listMyGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A group
+         * @description The group sheet. Visible to its members and to someone with an invitation not answered yet (`myRole:
+         *     invited`, who sees it to accept or decline). To anyone else it does not exist (404 `group-not-found`).
+         *     `code`, `inviteLink` and `waitingRequests` are filled only for the organiser. The members are listed by
+         *     `listGroupMembers`.
+         */
+        get: operations["getGroup"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a group
+         * @description Organiser only. The group's series end (`status: ended`) and create no more games; games already created stay,
+         *     as ordinary games of their organiser. Members are not told.
+         */
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a group
+         * @description Organiser only. Only the fields sent change. `signUp` is replaced as a whole: send every field of it.
+         *     The sport cannot change, because the group's games are of that sport.
+         *
+         *     New sign-up settings apply from the next game of the group whose sign-up has not opened yet. The times must
+         *     be in order (see `SignUpSettings`); a change that puts `lateAfter` at or after the start of one of the group's
+         *     repeating games is refused as a validation error on `signUp.lateAfter`. Fewer subgroups take members out of
+         *     the subgroups that no longer exist.
+         */
+        patch: operations["updateGroup"];
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A group's members
+         * @description Members only. Each member by first name, initial and level in the group's sport, plus their priority
+         *     subgroup when the rule is `rotation`. Never contact details, last names or coordinates. The organiser first,
+         *     then by first name. The organiser also gets the requests waiting ("Want to join"); for members `requests`
+         *     is `null`. Not paged: a group has at most 100 members.
+         */
+        get: operations["listGroupMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+                /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+                memberId: components["parameters"]["GroupMemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member
+         * @description Organiser only. The person keeps their spot in games whose list is already decided, and gets no new sign-ups.
+         *     Asking to join again through the link answers 409 `request-declined`. A 404 with type `member-not-found`
+         *     means the member is not in this group.
+         */
+        delete: operations["removeGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/members/{memberId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+                /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+                memberId: components["parameters"]["GroupMemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a request to join the group
+         * @description Organiser only. The person becomes a member and gets `group_request_accepted`. 409 `not-a-request` when the
+         *     member is not a waiting request.
+         */
+        post: operations["acceptGroupJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/members/{memberId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+                /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+                memberId: components["parameters"]["GroupMemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a request to join the group
+         * @description Organiser only. The person is not told by a notification; the group's link page shows them a plain message.
+         *     Asking again answers 409 `request-declined`. 409 `not-a-request` when the member is not a waiting request.
+         */
+        post: operations["declineGroupJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/subgroups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put members into priority subgroups
+         * @description Organiser only, for the `rotation` rule. Replaces the whole list: members left out have no subgroup and come
+         *     last at each close. Every subgroup must be one of the group's (`signUp.subgroupCount`); a group whose rule is
+         *     not `rotation`, or a member who is not in the group, answers a validation error.
+         */
+        put: operations["setGroupSubgroups"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/my-membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave a group, or take back my request
+         * @description A member leaves; a pending request is cancelled. A member who leaves keeps their spot in games whose list is
+         *     already decided, and gets no new sign-ups. They can ask to join again through the link. The organiser cannot
+         *     leave; they delete the group instead.
+         */
+        delete: operations["leaveGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone I played with
+         * @description Organiser only. "Add from people you played with": the person must be in my `listPlayedWith`, otherwise it is
+         *     a validation error on `userId`. Someone I blocked, or who blocked me (`blockPlayer`), gets the same
+         *     validation error and no invitation, so the organiser cannot tell. They get `group_invitation` and accept or
+         *     decline it; until then they are not a member. 409 `already-member` when they are a member, have asked to join
+         *     or are already invited, and `request-declined` when I declined or removed them before.
+         */
+        post: operations["inviteToGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/invitation/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation to a group
+         * @description The invited person becomes a member, whatever the group's `linkJoin`. 404 `invitation-not-found` when I have
+         *     no invitation to this group waiting.
+         */
+        post: operations["acceptGroupInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/invitation/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an invitation to a group
+         * @description The invitation is gone and the group no longer exists for me. The organiser is not told. 404
+         *     `invitation-not-found` when I have no invitation to this group waiting.
+         */
+        post: operations["declineGroupInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/group-invites/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the group's link, for example `V6MR` in `courtal.app/j/V6MR`. Case does not matter,
+                 *     because people type links by hand.
+                 */
+                code: components["parameters"]["GroupInviteCode"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The group link's page
+         * @description What the person who opens the group's link may see: the group's name, sport, city and the organiser's first
+         *     name. Never the members, not even how many there are. Works without an account. When the request is signed
+         *     in, `myStatus` says where the viewer stands. Someone the organiser blocked, or who blocked the organiser
+         *     (`blockPlayer`), gets 404 `group-invite-not-found`, as if the group did not exist.
+         */
+        get: operations["getGroupInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-invites/{code}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the group's link, for example `V6MR` in `courtal.app/j/V6MR`. Case does not matter,
+                 *     because people type links by hand.
+                 */
+                code: components["parameters"]["GroupInviteCode"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a group from its link
+         * @description Needs an account (D2): a signed-out visitor signs up or signs in first, then comes back to the link's page.
+         *     - With `linkJoin: approval` (the default), it is a request the organiser accepts or declines (`status:
+         *       requested`), and the organiser gets `group_join_request`.
+         *     - With `linkJoin: instant`, the person is a member straight away (`status: member`).
+         *     - Someone with an invitation waiting becomes a member straight away.
+         *
+         *     409 `already-member` when the person is a member or has asked already; `request-declined` when the organiser
+         *     declined or removed them. Someone the organiser blocked, or who blocked the organiser (`blockPlayer`), gets 404
+         *     `group-invite-not-found`.
+         */
+        post: operations["joinGroupFromInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{groupId}/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What each member has not paid
+         * @description "Not paid yet" on the group sheet (F5). Organiser only. For each member, the group's games with a payment
+         *     request they have not paid, the amount of each and their total. Members who owe nothing are left out. To mark
+         *     one Paid, use `setPlayerPaid` with the game's `gameId` and `membershipId`. Courtal never moves money (D9).
+         */
+        get: operations["getGroupUnpaid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/sign-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign up for a game of my group
+         * @description "I'm in" (F3). For members of the game's group, from `opensAt` until the game starts. With positions on,
+         *     send one of the positions the game uses (its `openPositions`, also one with no free spot left, where you wait
+         *     among its reserves); any other position is a validation error. With positions off, `positionId` is `null`.
+         *     - Before `closesAt`, my status is `signed_up` until the list is decided, then `accepted` or `reserve`. With
+         *       `first_come`, or for the subgroup with priority under `rotation`, a free spot is mine at once (`accepted`).
+         *     - After `closesAt`, I go to the end of the reserves, or take a free spot straight away if there is one.
+         *     - Signing up again changes my position; after "Not this week" it is a new sign-up.
+         *
+         *     Answers 403 `not-a-member` for someone not in the group, and 409 `sign-up-not-open` before `opensAt`.
+         */
+        post: operations["signUpForGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/not-this-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not this week
+         * @description "Not this week" for a game of my group: my status becomes `declined_week`, and I am not offered this game's
+         *     free spots. I can change my answer with `signUpForGame`. If I had signed up, or had a place among the reserves
+         *     or a spot, it is leaving the game (`leaveGame` does the same): I move to the organiser's `left` list; with a
+         *     spot after `lateAfter` it counts as a late cancellation, and the spot goes to a replacement.
+         */
+        post: operations["declineThisWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/sign-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The organiser's list for a game of a group
+         * @description Organiser only; to anyone else the game does not exist. "Playing" and "Reserves" in order, each with the
+         *     reason for the place, then who left, who said "Not this week" and who has not answered. Every member of the
+         *     group is in exactly one of these lists. Before `closesAt` the list is provisional. Also the free spots and the
+         *     replacements. The empty state's "Share invite" shares the group's link (`Group.inviteLink`).
+         *
+         *     The reasons, late cancellations and attendance are visible to the organiser only. A player sees only their
+         *     own status, place and reason, in the game sheet (`GameDetail.signUp`). 409 `not-a-group-game` for a game
+         *     that is not linked to a group.
+         */
+        get: operations["getSignUpList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/sign-ups/{membershipId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a player to playing or to the reserves
+         * @description Organiser only, any time before the game starts. The move wins over the rule and shows as
+         *     `moved_by_organiser` ("Moved by you"). Moving to playing needs a free spot (of the position, with positions
+         *     on): move someone to the reserves first, or get 409 `position-full` or `game-full`. A player moved to the
+         *     reserves goes first among them, and their spot goes to a replacement when the list is already decided.
+         */
+        post: operations["moveSignUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find a replacement for a free spot
+         * @description Organiser only (F4). Starts the waves for one free spot, as happens by itself when a spot opens after
+         *     `closesAt`:
+         *     1. the game's reserves;
+         *     2. after `waveMinutes` with no taker, the group's members who did not say "Not this week";
+         *     3. after another `waveMinutes`, the group's `lastWave`: nobody (the organiser is told), the members of
+         *        another of the organiser's groups, or the public list for that position, always with approval (D2).
+         *
+         *     Everyone in a wave gets `spot_offer`; the first to take it gets the spot. When fewer than two waves of time
+         *     are left before the game, the remaining waves go out together. 409 `no-free-spot` when the position has no
+         *     free spot left in `SignUpList.openPositions` (spots with a replacement running are not counted there).
+         */
+        post: operations["startReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/spot-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spots offered to me
+         * @description The spots I can take now, soonest game first. An offer leaves the list when someone takes the spot, when it
+         *     expires or when the game starts. A short list, never paged. The game sheet carries the same offers for one
+         *     game (`GameDetail.mySpotOffers`).
+         */
+        get: operations["listMySpotOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/spot-offers/{offerId}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                offerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an offered spot
+         * @description "Take the spot". The first person to take it gets it (`accepted`) and joins the game's chat; everyone else in
+         *     the waves gets `spot_filled`. When two people take it at the same moment, exactly one wins and the other gets
+         *     409 `offer-taken`. An offer lasts until the game starts, also after the next wave gets it: 409 `offer-expired`
+         *     only once the game has started. 404 `offer-not-found` when the offer was never made to me.
+         */
+        post: operations["takeSpotOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/attendance/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark whether a player came
+         * @description Organiser only; to anyone else the game does not exist. Works for every game, in a group or not, from the
+         *     game's start until 30 days after it (409 `attendance-not-open` otherwise). From the start, every player with
+         *     a spot is `came` until the organiser changes it. `late_cancel` is set by the backend when a player leaves
+         *     after the group's `lateAfter`; the organiser can change it, for example when the player found their own
+         *     replacement. A membership that is not a player of this game answers 404 `member-not-found`.
+         */
+        put: operations["setAttendance"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2441,6 +3077,11 @@ export interface components {
             paid: boolean;
             /** @description A request was sent to this player. */
             requested: boolean;
+            /**
+             * @description Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
+             *     this list.
+             */
+            attendance: components["schemas"]["Attendance"] | null;
         };
         CostSplit: {
             priceRon: number | null;
@@ -2455,7 +3096,13 @@ export interface components {
              * @description When requests were sent; while `null` the button is "Send payment requests", then "Send a reminder".
              */
             requestsSentAt: string | null;
-            /** @description Everyone in the game except the organiser, in roster order. */
+            /**
+             * @description Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
+             *     late are listed too, after the others, with `attendance: late_cancel`. By default they are out of the
+             *     split (D29 Q6): they are not counted in `filledSpots`, and get no new request or reminder. They keep
+             *     their Paid toggle and `requested`, so a request sent before they left can still be marked Paid. Keeping
+             *     them in the split is the organiser's choice per game, which COURTAL-209 adds.
+             */
             players: components["schemas"]["CostSplitPlayer"][];
         };
         MyPayment: {
@@ -2479,7 +3126,8 @@ export interface components {
          *     - `chat_message`: the chat's members (group chat, E5).
          *     - `match_found`: the person whose match request it fits (E6).
          *     - `payment_request`, `payment_reminder`: the player asked to pay (E10).
-         *     - `next_occurrence`: the players of a repeating game (E10).
+         *     - `next_occurrence`: the players of a repeating game (E10). Not for a series linked to a group, whose members
+         *       get `sign_up_open` instead.
          *     - `player_left`: the organiser, when a player leaves their game. The text names the player and the position
          *       that opened, for example "Vlad left Football 6v6. A defender spot is open." A player removed by the
          *       organiser does not cause one. Bursts are grouped like chat messages.
@@ -2493,9 +3141,26 @@ export interface components {
          *     - `confirm_reminder`: players of a repeating game still `to_confirm` (decision D8), once, the evening before
          *       the game, asking them to confirm or leave; they get it instead of `game_reminder`. The organiser gets one
          *       too, saying how many have not confirmed, when any have not.
+         *     - `group_join_request`: a group's organiser, when someone asks to join through the group's link.
+         *     - `group_invitation`: the person the organiser added from "people you played with", to accept or decline.
+         *     - `group_request_accepted`: the person whose request to join a group the organiser accepted.
+         *     - `sign_up_open`: the members of a group, when sign-up for one of its games opens.
+         *     - `sign_up_result`: every member who signed up, when the list is decided at `closesAt` ("You're in" or
+         *       "You're a reserve, number 2").
+         *     - `spot_offer`: everyone in the current wave of a replacement, when a free spot is offered to them.
+         *     - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
+         *       is filled or when every wave passed without a taker.
+         *
+         *     Where they open:
+         *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
+         *       (`getGroup`); their push `url` is `https://courtal.app/groups/{groupId}`. For `group_invitation`, the sheet
+         *       has `myRole: invited`, and the person answers with `acceptGroupInvitation` or `declineGroupInvitation` by
+         *       `groupId` (the group's link code is the organiser's only).
+         *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled` carry `gameId` and open the game sheet
+         *       (`getGameDetail`); their push `url` is the game's link, `https://courtal.app/g/{code}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -2512,6 +3177,11 @@ export interface components {
              * @description The chat to open on tap, if any; it wins over `gameId`.
              */
             chatId: string | null;
+            /**
+             * Format: uuid
+             * @description The group to open on tap, for the group types; `null` otherwise.
+             */
+            groupId: string | null;
             /** @description How many events this notification groups. */
             count: number;
             read: boolean;
@@ -2573,7 +3243,15 @@ export interface components {
             gameId: string | null;
             /** Format: uuid */
             chatId: string | null;
-            /** @description Where to go on click. The game's link when there is a game, otherwise the website. */
+            /**
+             * Format: uuid
+             * @description The group, for the group types; `null` otherwise.
+             */
+            groupId: string | null;
+            /**
+             * @description Where to go on click: the game's link (`https://courtal.app/g/{code}`) when there is a game, the group
+             *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, otherwise the website.
+             */
             url: string;
             /** @description The same for every update of one notification. */
             tag: string;
@@ -2583,7 +3261,14 @@ export interface components {
          * @enum {string}
          */
         SeriesStatus: "active" | "paused" | "ended";
-        /** @description A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link. */
+        /**
+         * @description A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link.
+         *
+         *     A series linked to a group (`groupId`) creates each next game for the group, and uses sign-up instead of D8's
+         *     roster carry-over: nobody is carried over or `to_confirm`, the members sign up for each game with the group's
+         *     settings, and sign-up never opens before the game exists (D29 Q25). A series without a group keeps D8. The
+         *     series is linked through its games' `GameInput.groupId`; deleting the group ends the series.
+         */
         Series: {
             /** Format: uuid */
             id: string;
@@ -2609,6 +3294,11 @@ export interface components {
              * @description The newest game of the series.
              */
             latestGameId: string | null;
+            /**
+             * Format: uuid
+             * @description The group the series creates its games for; `null` when it has none.
+             */
+            groupId: string | null;
         };
         SeriesUpdate: {
             /** @enum {string} */
@@ -2674,11 +3364,21 @@ export interface components {
         /** @enum {string} */
         MemberAction: "accept" | "decline" | "remove";
         /**
-         * @description My place in a game. `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this
-         *     week yet (D8). It counts as a filled spot.
+         * @description My place in a game.
+         *     - `organiser`: I organise it.
+         *     - `accepted`: I play.
+         *     - `requested`: I asked and wait for the organiser.
+         *     - `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this week yet (D8). It
+         *       counts as a filled spot. Never used for a series linked to a group (D29 Q25).
+         *     - `signed_up`: a game of my group; I signed up and wait for the list to be decided at `closesAt`.
+         *     - `reserve`: a game of my group; I am among the reserves, at the place in `myReservePlace`. I get the next
+         *       free spot offered first, in that order. It does not count as a filled spot.
+         *     - `declined_week`: a game of my group; I said "Not this week", or I left it after signing up, from a place
+         *       among the reserves or from a spot. I am not asked to sign up again, and I can still sign up until the game
+         *       starts.
          * @enum {string}
          */
-        MyGameStatus: "organiser" | "accepted" | "requested" | "to_confirm";
+        MyGameStatus: "organiser" | "accepted" | "requested" | "to_confirm" | "signed_up" | "reserve" | "declined_week";
         PublicPosition: {
             /** @description `null` when positions are off: every spot is public. */
             positionId: string | null;
@@ -2704,6 +3404,8 @@ export interface components {
             organiserFirstName: string;
             /** @description `null` when I have not asked or joined. */
             myStatus: components["schemas"]["MyGameStatus"] | null;
+            /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
+            myReservePlace: number | null;
         };
         OpenGamesPage: {
             items: components["schemas"]["OpenGame"][];
@@ -2780,6 +3482,25 @@ export interface components {
             openToEveryone?: boolean | null;
             /** @description Organiser view only. */
             requests?: components["schemas"]["JoinRequest"][] | null;
+            /**
+             * Format: uuid
+             * @description The group the game belongs to; `null` when it is not a group's game.
+             */
+            groupId: string | null;
+            /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
+            myReservePlace: number | null;
+            /**
+             * @description A group's game only: its sign-up times and my own place and reason. `null` for other games.
+             *     Never anyone else's reason.
+             */
+            signUp: components["schemas"]["GameSignUp"] | null;
+            /** @description Free spots of this game offered to me now (F4). `[]` when there are none. */
+            mySpotOffers: components["schemas"]["SpotOffer"][];
+            /**
+             * @description Whether I came, as the organiser marked it, from the game's start. Only my own; `null` before
+             *     the start.
+             */
+            myAttendance: components["schemas"]["Attendance"] | null;
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
@@ -2794,12 +3515,21 @@ export interface components {
             /** Format: date-time */
             startsAt: string | null;
             status: components["schemas"]["GameStatus"];
-            myStatus: components["schemas"]["MyGameStatus"];
+            /** @description `null` for a game of my group whose sign-up is open and that I have not answered yet. */
+            myStatus: components["schemas"]["MyGameStatus"] | null;
             organiserFirstName: string;
             filled: number;
             total: number;
             /** @description For games I organise; 0 otherwise. */
             waitingRequests: number;
+            /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
+            myReservePlace: number | null;
+            /**
+             * Format: date-time
+             * @description A game of my group whose sign-up is open and that I have not answered: when sign-up closes ("Sign up by
+             *     Saturday 20:00"). Otherwise `null`.
+             */
+            signUpClosesAt: string | null;
         };
         MyGamesPage: {
             items: components["schemas"]["MyGame"][];
@@ -2828,7 +3558,8 @@ export interface components {
         /**
          * @description `weekly` or `biweekly` (every two weeks) makes the game the first of a series (E10, D8): the next game is
          *     created 3 days before its day, on the same weekday and local time, with last time's players to confirm.
-         *     Only games with a set day and time (`court: have`) can repeat.
+         *     Only games with a set day and time (`court: have`) can repeat. For a game with a `groupId`, each next game
+         *     is created for the group, whose members sign up instead (D29 Q25).
          * @enum {string}
          */
         Repeat: "once" | "weekly" | "biweekly";
@@ -2893,6 +3624,19 @@ export interface components {
             organiserPositionId?: string | null;
             /** @description People the organiser already counts in, besides themselves. */
             namedPlayers: components["schemas"]["NamedSpot"][];
+            /**
+             * Format: uuid
+             * @description "For a group": one of my groups, of the same sport. Its members get sign-up for the game, with the group's
+             *     settings, and with `repeat` each next game is created for the group. Only with `court: have` (D22), and
+             *     the group's `lateAfter` must come before the start. `null` or left out: not a group's game.
+             *
+             *     In a group's game, members always come in through sign-up. `linkJoin` and `openToEveryone` keep their
+             *     meaning for people who are not members: they join from the game's link or ask from the open list as for
+             *     any game, and only take a spot that is free when they come in (reason `joined_from_link` on the list).
+             *     A member who uses the game's link or the open list gets 409 `already-member` and signs up instead. To
+             *     invite people to the group itself, share the group's link (`Group.inviteLink`).
+             */
+            groupId?: string | null;
         };
         /** @description Someone holding a spot. First name only; never contact details or last names. */
         RosterPlayer: {
@@ -2962,6 +3706,11 @@ export interface components {
             spotsOpen: number;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: uuid
+             * @description The group the game belongs to; `null` when it is not a group's game.
+             */
+            groupId: string | null;
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -3219,6 +3968,500 @@ export interface components {
             /** @description A short sentence saying what is wrong, ready to show next to the field. */
             message: string;
         };
+        /**
+         * @description My place in a group. `invited`: the organiser added me from "people you played with" and I have not answered
+         *     yet.
+         * @enum {string}
+         */
+        MyGroupRole: "organiser" | "member" | "invited";
+        /**
+         * @description The signed-in viewer's place in the group, on the link's page. `declined`: the organiser declined my request
+         *     or removed me; the page shows a plain message and no button.
+         * @enum {string}
+         */
+        MyGroupInviteStatus: "organiser" | "member" | "requested" | "invited" | "declined";
+        /**
+         * @description A priority subgroup for the `rotation` rule. Shown as A, B, C and D.
+         * @enum {string}
+         */
+        Subgroup: "a" | "b" | "c" | "d";
+        /**
+         * @description Who gets the spots when more members sign up than there are spots (F2):
+         *     - `first_come`: sign-up order. A spot is given as soon as someone signs up, while there is one.
+         *     - `rotation`: priority subgroups take turns, one game each (A, then B, then A). Members of the subgroup with
+         *       priority get a spot as they sign up; at `closesAt` the rest go to the others in sign-up order. Members
+         *       without a subgroup come last.
+         *     - `sat_out_first`: who signed up for the previous game and did not play goes first, then sign-up order.
+         *     - `reliable_first`: fewest late cancellations and no-shows in the group's games of the last 90 days first,
+         *       then sign-up order.
+         *     - `organiser_picks`: nobody gets a spot until the organiser moves them to playing.
+         * @enum {string}
+         */
+        SignUpRule: "first_come" | "rotation" | "sat_out_first" | "reliable_first" | "organiser_picks";
+        /**
+         * @description Who gets a free spot after the reserves and the group's members did not take it (F4): `nobody` (the organiser
+         *     is told, with the invite message to share), `other_group` (another of the organiser's groups of the same
+         *     sport, in `lastWaveGroupId`) or `everyone` (the public list for that position, always with the organiser's
+         *     approval, D2).
+         * @enum {string}
+         */
+        LastWave: "nobody" | "other_group" | "everyone";
+        /**
+         * @description A moment before each game of the group: a number of days before the game's day, at a local time in
+         *     Europe/Bucharest. It stays the same local time when the clocks change. `{daysBefore: 1, time: "20:00"}` is
+         *     "the day before at 20:00".
+         */
+        SignUpTime: {
+            /**
+             * @description 0 is the game's day, 1 the day before, 2 two days before. The next game of a series is created 3 days
+             *     before (D8), so every time comes after the game exists.
+             */
+            daysBefore: number;
+            /** @description `HH:mm`, in 30-minute steps. */
+            time: string;
+        };
+        /**
+         * @description How each game of the group fills its spots (F2, F3, F4). The three times must be in this order: `opensAt`,
+         *     then `closesAt`, then `lateAfter`, then the game's start. Sign-up never opens before the game exists (D29
+         *     Q25): a game created after one of its times takes that step at once.
+         */
+        SignUpSettings: {
+            rule: components["schemas"]["SignUpRule"];
+            /**
+             * @description A player who cancelled late or did not come in the previous game goes last this time. Not used with
+             *     `organiser_picks`.
+             */
+            lastAfterLateCancel: boolean;
+            /**
+             * @description `rotation` only, and required with it: how many priority subgroups, from A. Left out with the other rules.
+             *     Members are put into subgroups with `setGroupSubgroups`.
+             */
+            subgroupCount?: number;
+            opensAt: components["schemas"]["SignUpTime"];
+            closesAt: components["schemas"]["SignUpTime"];
+            lateAfter: components["schemas"]["SignUpTime"];
+            /**
+             * @description How long each wave of a replacement waits for a taker before the next wave gets the offer too.
+             * @enum {integer}
+             */
+            waveMinutes: 30 | 60 | 120;
+            lastWave: components["schemas"]["LastWave"];
+            /**
+             * Format: uuid
+             * @description With `lastWave: other_group` only, and required with it: another group of mine, of the same sport.
+             */
+            lastWaveGroupId?: string;
+        };
+        /** @description The "New group" sheet. */
+        GroupInput: {
+            name: string;
+            sportId: string;
+            cityId: string;
+            /** @description How people with the group's link join (D2). Left out, `approval`. */
+            linkJoin?: components["schemas"]["LinkJoin"];
+            /** @description Left out, the defaults listed in `createGroup`. */
+            signUp?: components["schemas"]["SignUpSettings"];
+        };
+        /** @description Only the fields sent change. `signUp` is replaced as a whole. */
+        GroupUpdate: {
+            name?: string;
+            cityId?: string;
+            linkJoin?: components["schemas"]["LinkJoin"];
+            signUp?: components["schemas"]["SignUpSettings"];
+        };
+        GroupNextGame: {
+            /** Format: uuid */
+            gameId: string;
+            /** Format: date-time */
+            startsAt: string;
+            venue: components["schemas"]["Venue"];
+        };
+        /**
+         * @description A permanent group (F1). Private: only its members see it. `code` and `inviteLink` are `null` for everyone but
+         *     the organiser, and `waitingRequests` is 0.
+         */
+        Group: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sportId: string;
+            cityId: string;
+            organiserFirstName: string;
+            /** @description Members, the organiser included. Requests and invitations do not count. */
+            memberCount: number;
+            myRole: components["schemas"]["MyGroupRole"];
+            linkJoin: components["schemas"]["LinkJoin"];
+            signUp: components["schemas"]["SignUpSettings"];
+            /** @description The group link's code. Organiser only. */
+            code: string | null;
+            /**
+             * Format: uri
+             * @description The group's link, for "Share invite". Organiser only.
+             */
+            inviteLink: string | null;
+            /** @description Requests to join waiting for the organiser. 0 for members. */
+            waitingRequests: number;
+            /** @description The group's next game that has not started, or `null`. */
+            nextGame: components["schemas"]["GroupNextGame"] | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A row in "Your groups". */
+        GroupSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sportId: string;
+            cityId: string;
+            memberCount: number;
+            /** @description `organiser` or `member`; invitations are not listed here. */
+            myRole: components["schemas"]["MyGroupRole"];
+            /** @description For groups I organise; 0 otherwise. */
+            waitingRequests: number;
+        };
+        /**
+         * @description A member, as other members see them: first name, initial and level in the group's sport. Never contact
+         *     details, last names or coordinates.
+         */
+        GroupMember: {
+            /**
+             * Format: uuid
+             * @description The membership in the group, for Remove and for subgroups.
+             */
+            memberId: string;
+            /**
+             * Format: uuid
+             * @description For the player's profile sheet.
+             */
+            userId: string;
+            firstName: string;
+            initial: string;
+            /** @description The level in the group's sport (D24). `null` shows as "Unleveled" (D7). */
+            level: number | null;
+            organiser: boolean;
+            /** @description The priority subgroup with the `rotation` rule; `null` without one, and with other rules. */
+            subgroup: components["schemas"]["Subgroup"] | null;
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        /** @description Someone who asked to join through the link and waits for the organiser ("Want to join"). */
+        GroupJoinRequest: {
+            /**
+             * Format: uuid
+             * @description For Accept and Decline.
+             */
+            memberId: string;
+            /** Format: uuid */
+            userId: string;
+            firstName: string;
+            initial: string;
+            level: number | null;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        GroupMembers: {
+            /** @description The organiser first, then by first name. */
+            members: components["schemas"]["GroupMember"][];
+            /** @description Organiser only, oldest first; `null` for members. */
+            requests: components["schemas"]["GroupJoinRequest"][] | null;
+        };
+        SubgroupAssignment: {
+            /** Format: uuid */
+            memberId: string;
+            subgroup: components["schemas"]["Subgroup"];
+        };
+        SetSubgroupsRequest: {
+            /** @description Every member who has a subgroup. Members left out have none. */
+            members: components["schemas"]["SubgroupAssignment"][];
+        };
+        GroupInvitationRequest: {
+            /**
+             * Format: uuid
+             * @description Someone from `listPlayedWith`.
+             */
+            userId: string;
+        };
+        /** @description What anyone with the group's link may see. Never the members. */
+        PublicGroupInvite: {
+            code: string;
+            /**
+             * Format: uuid
+             * @description For accepting or declining an invitation.
+             */
+            groupId: string;
+            name: string;
+            sportId: string;
+            cityId: string;
+            organiserFirstName: string;
+            /** @description "Join group" with `instant`, "Ask to join" with `approval`. */
+            linkJoin: components["schemas"]["LinkJoin"];
+            /** @description `null` when signed out, or signed in with no place in the group. */
+            myStatus: components["schemas"]["MyGroupInviteStatus"] | null;
+        };
+        GroupJoinResult: {
+            /** Format: uuid */
+            groupId: string;
+            /**
+             * @description `member`: in the group. `requested`: waiting for the organiser.
+             * @enum {string}
+             */
+            status: "member" | "requested";
+        };
+        UnpaidGame: {
+            /** Format: uuid */
+            gameId: string;
+            /**
+             * Format: uuid
+             * @description For `setPlayerPaid`.
+             */
+            membershipId: string;
+            /** @description In the user's language. */
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @description The share asked for, in whole RON, as in the game's cost split. */
+            amountRon: number;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        UnpaidMember: {
+            /** Format: uuid */
+            memberId: string;
+            /** Format: uuid */
+            userId: string;
+            firstName: string;
+            initial: string;
+            totalRon: number;
+            /** @description Oldest game first. */
+            games: components["schemas"]["UnpaidGame"][];
+        };
+        GroupUnpaid: {
+            /** @description Everything the group's members have not paid. */
+            totalRon: number;
+            /** @description Members who owe something, largest total first. */
+            members: components["schemas"]["UnpaidMember"][];
+        };
+        GameSignUpRequest: {
+            /** @description With positions on, the position I sign up for; `null` when positions are off. */
+            positionId?: string | null;
+        };
+        /**
+         * @description `not_open`: before `opensAt`. `open`: members sign up; the list is provisional. `decided`: after `closesAt`;
+         *     signing up now goes to the end of the reserves.
+         * @enum {string}
+         */
+        SignUpState: "not_open" | "open" | "decided";
+        /**
+         * @description Why a player has their place on the list. The client writes the text, for example:
+         *     - `organiser`: the organiser's own spot;
+         *     - `priority_group`: "Priority group A" (the subgroup with priority this game, `rotation`);
+         *     - `sign_up_order`: "Signed up at 18:04";
+         *     - `sat_out_last_time`: "Sat out last time";
+         *     - `most_reliable`: "No late cancellations" (`reliable_first`);
+         *     - `cancelled_late_last_time`: "Cancelled late last time" (or did not come, `lastAfterLateCancel`);
+         *     - `no_subgroup`: "Not in a priority group" (`rotation`);
+         *     - `signed_up_after_close`: "Signed up after the list was decided";
+         *     - `moved_by_organiser`: "Moved by you";
+         *     - `took_offered_spot`: "Took a free spot";
+         *     - `joined_from_link`: "Joined from the game's link" (someone who is not a member, through the game's link or
+         *       the open list).
+         *
+         *     Visible to the organiser only; a player sees their own (`GameDetail.signUp.myReason`).
+         * @enum {string}
+         */
+        SignUpReason: "organiser" | "priority_group" | "sign_up_order" | "sat_out_last_time" | "most_reliable" | "cancelled_late_last_time" | "no_subgroup" | "signed_up_after_close" | "moved_by_organiser" | "took_offered_spot" | "joined_from_link";
+        /**
+         * @description Sign-up for a game of a group, as I see it on the game sheet. Only my own place and reason, never anyone
+         *     else's.
+         */
+        GameSignUp: {
+            state: components["schemas"]["SignUpState"];
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+            /**
+             * Format: date-time
+             * @description Leaving after this counts as a late cancellation ("Cancelling now counts as late").
+             */
+            lateAfter: string;
+            /** @description With `rotation`, the subgroup with priority this game; otherwise `null`. */
+            prioritySubgroup: components["schemas"]["Subgroup"] | null;
+            /** @description The position I signed up for; `null` when positions are off or I have not signed up. */
+            myPositionId: string | null;
+            /** @description Why I have my place; `null` before the list is decided or when I have not signed up. */
+            myReason: components["schemas"]["SignUpReason"] | null;
+        };
+        /** @description A member on the organiser's list. First name, initial and level only. */
+        SignUpPerson: {
+            /** Format: uuid */
+            membershipId: string;
+            /**
+             * Format: uuid
+             * @description `null` for a friend the organiser added by name.
+             */
+            userId: string | null;
+            firstName: string;
+            initial: string;
+            level: number | null;
+            subgroup: components["schemas"]["Subgroup"] | null;
+        };
+        /**
+         * @description A member who left the game or said "Not this week" after signing up. `lateCancel` is visible to the organiser
+         *     only.
+         */
+        SignUpLeaver: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: uuid */
+            userId: string | null;
+            firstName: string;
+            initial: string;
+            level: number | null;
+            subgroup: components["schemas"]["Subgroup"] | null;
+            /** @description The position they had signed up for; `null` when positions are off. */
+            positionId: string | null;
+            /** Format: date-time */
+            leftAt: string;
+            /** @description They had a spot and left after `lateAfter`, so their attendance is `late_cancel`. */
+            lateCancel: boolean;
+        };
+        /** @description A place in "Playing" or "Reserves". */
+        SignUpEntry: {
+            /**
+             * Format: uuid
+             * @description For moving the player, attendance and Paid.
+             */
+            membershipId: string;
+            /**
+             * Format: uuid
+             * @description `null` for a friend the organiser added by name.
+             */
+            userId: string | null;
+            firstName: string;
+            initial: string;
+            level: number | null;
+            subgroup: components["schemas"]["Subgroup"] | null;
+            /** @description `null` when positions are off. */
+            positionId: string | null;
+            /** @description The place in its list, from 1. Among the reserves, the number the player sees. */
+            place: number;
+            reason: components["schemas"]["SignUpReason"];
+            /**
+             * Format: date-time
+             * @description `null` for the organiser and for friends added by name.
+             */
+            signedUpAt: string | null;
+        };
+        /**
+         * @description `running`: the waves go on. `no_taker`: every wave passed and nobody took the spot.
+         * @enum {string}
+         */
+        ReplacementStatus: "running" | "no_taker";
+        /** @description The waves for one free spot (F4). */
+        Replacement: {
+            /** Format: uuid */
+            offerId: string;
+            positionId: string | null;
+            status: components["schemas"]["ReplacementStatus"];
+            /** @description 1 the reserves, 2 the group's members, 3 the group's `lastWave`. */
+            wave: number;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When the next wave gets the offer; `null` in the last wave.
+             */
+            nextWaveAt: string | null;
+        };
+        /**
+         * @description The organiser's list for a game of a group. Organiser only: the reasons, late cancellations and attendance
+         *     are never shown to other players.
+         */
+        SignUpList: {
+            /** Format: uuid */
+            gameId: string;
+            /** Format: uuid */
+            groupId: string;
+            rule: components["schemas"]["SignUpRule"];
+            state: components["schemas"]["SignUpState"];
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+            /** Format: date-time */
+            lateAfter: string;
+            prioritySubgroup: components["schemas"]["Subgroup"] | null;
+            /** @description Who plays, the organiser included, in order. */
+            playing: components["schemas"]["SignUpEntry"][];
+            /** @description The reserves, in order; the first one is offered the next free spot first. */
+            reserves: components["schemas"]["SignUpEntry"][];
+            /**
+             * @description Members who signed up, or had a place among the reserves or a spot, and then left or said "Not this week".
+             *     Their status is `declined_week`. Most recent first.
+             */
+            left: components["schemas"]["SignUpLeaver"][];
+            /** @description Members who said "Not this week" without having signed up. */
+            notThisWeek: components["schemas"]["SignUpPerson"][];
+            /** @description Members who have not signed up or said no yet. */
+            notAnswered: components["schemas"]["SignUpPerson"][];
+            /**
+             * @description Free spots that no replacement is offering yet, per position: show "Find a replacement" where `open` is
+             *     more than 0. A spot with a replacement running is not counted here; it is in `replacements`.
+             */
+            openPositions: components["schemas"]["OpenPosition"][];
+            /** @description Replacements running or that found no taker, newest first. */
+            replacements: components["schemas"]["Replacement"][];
+        };
+        MoveSignUpRequest: {
+            /** @enum {string} */
+            to: "playing" | "reserves";
+            /** @description With positions on, the position to play in when moving to playing. Left out, the player's own. */
+            positionId?: string | null;
+        };
+        StartReplacementRequest: {
+            /** @description The free spot's position; `null` when positions are off. */
+            positionId: string | null;
+        };
+        /**
+         * @description A free spot offered to me (F4). Earlier waves keep the offer when the next wave gets it too; the first person
+         *     to take it gets the spot.
+         */
+        SpotOffer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            gameId: string;
+            /** @description In the user's language. */
+            title: string;
+            sportId: string;
+            venue: components["schemas"]["Venue"];
+            /** Format: date-time */
+            startsAt: string;
+            /** @description `null` when positions are off. */
+            positionId: string | null;
+            /** @description The wave that reached me. */
+            wave: number;
+            /**
+             * Format: date-time
+             * @description When more people get the offer; `null` in the last wave.
+             */
+            nextWaveAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the offer ends if nobody takes it, which is the game's start.
+             */
+            expiresAt: string;
+        };
+        /**
+         * @description Whether a player came (F5). `came`, `no_show` (did not come) or `late_cancel` (left after the group's
+         *     `lateAfter`). Visible to the organiser only; a player sees their own (D29 Q7).
+         * @enum {string}
+         */
+        Attendance: "came" | "no_show" | "late_cancel";
+        SetAttendanceRequest: {
+            attendance: components["schemas"]["Attendance"];
+        };
     };
     responses: {
         /** @description No such chat, or the user is not one of its members. */
@@ -3449,8 +4692,8 @@ export interface components {
             };
         };
         /**
-         * @description Joining is not possible now. `type` says why: `position-full`, `game-full`, `game-cancelled`, `game-past`
-         *     or `already-joined`.
+         * @description Joining is not possible now. `type` says why: `position-full`, `game-full`, `game-cancelled`, `game-past`,
+         *     `already-joined`, or `already-member` (a member of the game's group, who signs up with `signUpForGame`).
          */
         JoinConflict: {
             headers: {
@@ -3582,6 +4825,210 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No such group, or the user is not one of its members. */
+        GroupNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/group-not-found",
+                 *       "title": "Group not found",
+                 *       "status": 404,
+                 *       "detail": "This group does not exist or you are not in it."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No group has this link's code. */
+        GroupInviteNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/group-invite-not-found",
+                 *       "title": "Group not found",
+                 *       "status": 404,
+                 *       "detail": "This link does not lead to a group. Check it with the person who sent it."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description I have no invitation to this group waiting. */
+        InvitationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/invitation-not-found",
+                 *       "title": "Invitation not found",
+                 *       "status": 404,
+                 *       "detail": "You have no invitation to this group."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `not-a-request`: the member is not a waiting request. */
+        NotARequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/not-a-request",
+                 *       "title": "Not a request",
+                 *       "status": 409,
+                 *       "detail": "This person is not waiting for an answer."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Joining or inviting is not possible. `type` says why: `already-member` (the person is a member, has asked to
+         *     join or is invited already) or `request-declined` (the organiser declined or removed them).
+         */
+        GroupJoinConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/already-member",
+                 *       "title": "Already in the group",
+                 *       "status": 409,
+                 *       "detail": "You are already in this group."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `group-not-found`: no such group, or the user is not one of its members. `member-not-found`: the member is not
+         *     in this group.
+         */
+        GroupMemberNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/member-not-found",
+                 *       "title": "Member not found",
+                 *       "status": 404,
+                 *       "detail": "This person is not in the group."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `game-not-found`: no such game, or the user is not its organiser. `member-not-found`: the membership is not a
+         *     player of this game.
+         */
+        GameMemberNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/member-not-found",
+                 *       "title": "Member not found",
+                 *       "status": 404,
+                 *       "detail": "This person is not in the game."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `not-a-member`: the game belongs to a group the user is not a member of. */
+        NotAMember: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/not-a-member",
+                 *       "title": "Not a member",
+                 *       "status": 403,
+                 *       "detail": "Only the group's members can sign up for this game."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Sign-up cannot do this now. `type` says why: `not-a-group-game` (the game is not linked to a group),
+         *     `sign-up-not-open` (before `opensAt`), `position-full` or `game-full` (moving to playing with no free spot),
+         *     `no-free-spot` (a replacement for a position with no free spot left to offer), `game-cancelled` or
+         *     `game-past`.
+         */
+        SignUpConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/sign-up-not-open",
+                 *       "title": "Sign-up not open",
+                 *       "status": 409,
+                 *       "detail": "Sign-up opens on Monday at 18:00."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `offer-not-found`: no such offer was made to me for this game. */
+        SpotOfferNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/offer-not-found",
+                 *       "title": "Offer not found",
+                 *       "status": 404,
+                 *       "detail": "This spot was not offered to you."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The spot cannot be taken. `type` says why: `offer-taken` (someone took it first, or the organiser filled it),
+         *     `offer-expired` (the game has started), or `game-cancelled`.
+         */
+        SpotOfferConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/offer-taken",
+                 *       "title": "Spot taken",
+                 *       "status": 409,
+                 *       "detail": "Someone took this spot first."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description The request is not valid. `errors` lists every invalid field. */
         ValidationError: {
             headers: {
@@ -3696,6 +5143,14 @@ export interface components {
         SportId: string;
         ChatId: string;
         GameId: string;
+        GroupId: string;
+        /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+        GroupMemberId: string;
+        /**
+         * @description The code at the end of the group's link, for example `V6MR` in `courtal.app/j/V6MR`. Case does not matter,
+         *     because people type links by hand.
+         */
+        GroupInviteCode: string;
         MatchRequestId: string;
         /**
          * @description The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
@@ -6559,6 +8014,766 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["FeedItemNotFound"];
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupInput"];
+            };
+        };
+        responses: {
+            /** @description The group, as its organiser sees it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMyGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    updateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Volei miercuri seara",
+                 *       "linkJoin": "instant"
+                 *     }
+                 */
+                "application/json": components["schemas"]["GroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description The group after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    listGroupMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMembers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    removeGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+                /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+                memberId: components["parameters"]["GroupMemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupMemberNotFound"];
+            /** @description `organiser-cannot-leave`: the organiser cannot remove themselves; they delete the group instead. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/organiser-cannot-leave",
+                     *       "title": "Organiser cannot leave",
+                     *       "status": 409,
+                     *       "detail": "Delete the group instead."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    acceptGroupJoinRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+                /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+                memberId: components["parameters"]["GroupMemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members after the change, with the requests list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMembers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupMemberNotFound"];
+            409: components["responses"]["NotARequest"];
+        };
+    };
+    declineGroupJoinRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+                /** @description A membership in the group (a member, a request or an invitation), not a user id. */
+                memberId: components["parameters"]["GroupMemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members after the change, with the requests list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMembers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupMemberNotFound"];
+            409: components["responses"]["NotARequest"];
+        };
+    };
+    setGroupSubgroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "members": [
+                 *         {
+                 *           "memberId": "0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b",
+                 *           "subgroup": "a"
+                 *         },
+                 *         {
+                 *           "memberId": "1f2a3b4c-5d6e-4f7a-9b8c-0d1e2f3a4b5c",
+                 *           "subgroup": "b"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetSubgroupsRequest"];
+            };
+        };
+        responses: {
+            /** @description The members, with their subgroups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMembers"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    leaveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GroupNotFound"];
+            /** @description `organiser-cannot-leave`, or `nothing-to-cancel` when I am not a member and have not asked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/organiser-cannot-leave",
+                     *       "title": "Organiser cannot leave",
+                     *       "status": 409,
+                     *       "detail": "Delete the group instead."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inviteToGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "userId": "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5"
+                 *     }
+                 */
+                "application/json": components["schemas"]["GroupInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description The invitation is sent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupNotFound"];
+            409: components["responses"]["GroupJoinConflict"];
+        };
+    };
+    acceptGroupInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group, as a member sees it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["InvitationNotFound"];
+        };
+    };
+    declineGroupInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declined. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["InvitationNotFound"];
+        };
+    };
+    getGroupInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the group's link, for example `V6MR` in `courtal.app/j/V6MR`. Case does not matter,
+                 *     because people type links by hand.
+                 */
+                code: components["parameters"]["GroupInviteCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group link's page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGroupInvite"];
+                };
+            };
+            404: components["responses"]["GroupInviteNotFound"];
+        };
+    };
+    joinGroupFromInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the group's link, for example `V6MR` in `courtal.app/j/V6MR`. Case does not matter,
+                 *     because people type links by hand.
+                 */
+                code: components["parameters"]["GroupInviteCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In, or asked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "groupId": "4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a",
+                     *       "status": "requested"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupJoinResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GroupInviteNotFound"];
+            409: components["responses"]["GroupJoinConflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getGroupUnpaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unpaid games, per member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupUnpaid"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    signUpForGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "positionId": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["GameSignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description The game sheet after signing up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAMember"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
+    declineThisWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game sheet after answering. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAMember"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
+    getSignUpList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
+    moveSignUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "to": "playing"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MoveSignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description The list after the move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameMemberNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
+    startReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "positionId": "def"
+                 *     }
+                 */
+                "application/json": components["schemas"]["StartReplacementRequest"];
+            };
+        };
+        responses: {
+            /** @description The list, with the replacement running. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
+    listMySpotOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My open offers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpotOffer"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    takeSpotOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                offerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game sheet, with my spot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["SpotOfferNotFound"];
+            409: components["responses"]["SpotOfferConflict"];
+        };
+    };
+    setAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "attendance": "no_show"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The cost split, with the attendance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameMemberNotFound"];
+            /** @description `attendance-not-open`: before the game starts, or more than 30 days after it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/attendance-not-open",
+                     *       "title": "Attendance not open",
+                     *       "status": 409,
+                     *       "detail": "You can mark who came from the start of the game until 30 days after it."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }

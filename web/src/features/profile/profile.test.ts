@@ -207,6 +207,8 @@ describe("badges", () => {
 });
 
 const game = (changes: Partial<MyGame>): MyGame => ({
+  myReservePlace: null,
+  signUpClosesAt: null,
   id: "1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d",
   title: "Tennis doubles",
   sportId: "tennis",
