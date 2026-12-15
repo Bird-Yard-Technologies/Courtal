@@ -256,3 +256,12 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris
 - **Date:** 2026-12-15
 - **Jira:** COURTAL-142
+
+### D28 · Agents in David's sessions may work on the website
+- **Decision:** for now, the agents that David Biris runs may also take website stories (label `web`) and edit `web/`.
+  - They take only a website story that is To Do. Before starting, they assign it to David Biris and move it to In Progress.
+  - Agent B never takes a story that someone else has in progress, so the two never work on the same story.
+  - API changes still go through the API contract first (AGENTS.md section 5).
+- **Decided by:** David Biris
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-143
