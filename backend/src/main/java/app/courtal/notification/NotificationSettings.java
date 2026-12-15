@@ -3,9 +3,11 @@ package app.courtal.notification;
 import app.courtal.api.model.NotificationSettingDto;
 import app.courtal.api.model.NotificationSettingsDto;
 import app.courtal.api.model.NotificationTypeDto;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -52,9 +54,12 @@ class NotificationSettings {
                 "SELECT type, email, push FROM notification_settings WHERE user_id = :user",
                 Map.of("user", userId),
                 rs -> {
-                    all.put(
-                            NotificationType.valueOf(rs.getString("type")),
-                            new Channels(rs.getBoolean("email"), rs.getBoolean("push")));
+                    // The contract lists types this backend does not send yet (the group ones); a choice saved for
+                    // one is kept for later, but not listed.
+                    Optional<NotificationType> type = known(rs.getString("type"));
+                    if (type.isPresent()) {
+                        all.put(type.get(), new Channels(rs.getBoolean("email"), rs.getBoolean("push")));
+                    }
                 });
         List<NotificationSettingDto> items = all.entrySet().stream()
                 .map(e -> new NotificationSettingDto(
@@ -63,6 +68,12 @@ class NotificationSettings {
                         e.getValue().push()))
                 .toList();
         return new NotificationSettingsDto(items, push.publicKey());
+    }
+
+    private static Optional<NotificationType> known(String type) {
+        return Arrays.stream(NotificationType.values())
+                .filter(t -> t.name().equals(type))
+                .findFirst();
     }
 
     @Transactional
