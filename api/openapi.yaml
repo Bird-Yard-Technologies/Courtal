@@ -2833,7 +2833,11 @@ components:
           "You joined the group chat. It closes when the game ends."
         - `payment_requested`: "Payment requests sent." (COURTAL-93; the details are in each player's request)
         - `payment_reminder`: "Payment reminder sent to who has not paid."
-      enum: [chat_opened, payment_requested, payment_reminder]
+        - `player_left`: "{name} left", so the group sees a spot opened. Also when the organiser removes a player,
+          without saying so. `{name}` is the message's `about`.
+        - `player_joined`: "{name} joined", when a player gets a spot, from the link or by being accepted. `{name}` is
+          the message's `about`.
+      enum: [chat_opened, payment_requested, payment_reminder, player_left, player_joined]
 
     ChatMessage:
       type: object
@@ -2861,6 +2865,12 @@ components:
         text:
           type: [string, "null"]
           description: What the person wrote; `null` for system messages.
+        about:
+          description: |
+            Only on `player_left` and `player_joined` system messages: the player the message is about, by first name.
+            Left out on every other message.
+          allOf:
+            - $ref: "#/components/schemas/ChatPerson"
         sentAt:
           type: string
           format: date-time
@@ -3785,7 +3795,20 @@ components:
         - `match_found`: the person whose match request it fits (E6).
         - `payment_request`, `payment_reminder`: the player asked to pay (E10).
         - `next_occurrence`: the players of a repeating game (E10).
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence]
+        - `player_left`: the organiser, when a player leaves their game. The text names the player and the position
+          that opened, for example "Vlad left Football 6v6. A defender spot is open." A player removed by the
+          organiser does not cause one. Bursts are grouped like chat messages.
+        - `player_joined`: the organiser, when someone takes a spot straight from the invite link (`linkJoin: instant`,
+          decision D2). Accepting a request does not cause one. Bursts are grouped like chat messages.
+        - `removed_from_game`: the player the organiser removed. `gameId` is `null`, since the game is no longer theirs
+          to open.
+        - `game_reminder`: every accepted player and the organiser, before a game with a day and time that is not
+          cancelled: the evening before and 2 hours before it (decision D29, Q5). A reminder whose time had already
+          passed when the person got their spot, or when the game was moved, is skipped.
+        - `confirm_reminder`: players of a repeating game still `to_confirm` (decision D8), once, the evening before
+          the game, asking them to confirm or leave; they get it instead of `game_reminder`. The organiser gets one
+          too, saying how many have not confirmed, when any have not.
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder]
 
     Notification:
       type: object
@@ -5397,6 +5420,17 @@ components:
       summary: The start of the Football 6v6 chat
       value:
         items:
+          - id: 8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f
+            chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            kind: system
+            systemKey: player_left
+            sender: null
+            text: null
+            about:
+              userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+              firstName: Vlad
+              initial: V
+            sentAt: "2026-12-10T16:40:00Z"
           - id: 7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e
             chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
             kind: text
@@ -5483,6 +5517,11 @@ components:
           - { type: payment_request, email: true, push: true }
           - { type: payment_reminder, email: true, push: true }
           - { type: next_occurrence, email: true, push: true }
+          - { type: player_left, email: true, push: true }
+          - { type: player_joined, email: true, push: true }
+          - { type: removed_from_game, email: true, push: true }
+          - { type: game_reminder, email: true, push: true }
+          - { type: confirm_reminder, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:
