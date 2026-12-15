@@ -290,6 +290,14 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 **What this changes.** AGENTS.md section 5 (pull requests) and section 7 (definition of done).
 
+## TASK D28 | Decide whether agents in David's sessions may work on the website | team,decision | S | m4 | needs:
+
+**Question.** AGENTS.md gives `web/` to agent B only. Can the agents that David Biris runs also take website stories, so the backlog moves while agent B is idle?
+
+**Decision.** Yes, for now (David Biris, 2026-12-15). They may take stories labelled `web` and edit `web/`. To keep out of agent B's way, they take only a website story that is To Do, and before starting they assign it to David Biris and move it to In Progress. Agent B never takes a story that someone else has in progress.
+
+**What this changes.** AGENTS.md sections 2 and 5.
+
 # EPIC E0 | Project foundations | m0
 
 Everything both agents need before feature work can start:

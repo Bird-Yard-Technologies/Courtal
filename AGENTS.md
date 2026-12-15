@@ -27,6 +27,7 @@ Two agents work in this repository at the same time. Read this whole file before
 ## 2. Who may edit what
 
 - **Your own folders only.** Agent A edits only `api/`, `backend/` and `infra/`. Agent B edits only `web/`. This is what keeps the two agents out of each other's way.
+- **For now, agents run by David Biris may also work on the website** (decision D28). They take only a website story that is To Do, and before starting they assign it to David Biris and move it to In Progress. Agent B never takes a story that someone else has in progress.
 - **API changes go through agent A.** If agent B needs an API change, comment on the Jira story and agent A changes the contract. Agent B never edits `api/`.
 - **`kit/` needs the team's approval.** Only stories that say so may change it (COURTAL-32, COURTAL-33 and COURTAL-120), and the team approves the pull request.
 - **`docs/` and the root files** (this file, `README.md`, `.gitignore` and so on) change only when a story asks for it.
@@ -84,7 +85,7 @@ Your Jira story's description says what to build and when it is done. If the sto
 1. **One Jira story at a time, owned by you.**
    - `docs/agent-assignments.md` lists every issue in board order with exactly one owner (agent A, agent B or the team).
    - Take the first issue there that is yours, not Done, and has every blocker Done.
-   - Never take an issue owned by someone else.
+   - Never take an issue owned by someone else, or one that someone else has In Progress. The one exception is D28 (section 2).
 2. **Start it in Jira first.** Your issues are already assigned to the person who runs you: agent A to David Biris, agent B to Marius Constantin MOLDOVAN (see `docs/agent-assignments.md`). Check the assignee, fix it if it is wrong, and move the issue to In Progress before you create the branch.
 3. **Branch:** `COURTAL-<number>-<short-name>`, from an up-to-date `main`, for example `COURTAL-34-spring-boot-skeleton`. The Jira key at the start links the branch to the issue.
 4. **Commits:** start the message with the key, for example `COURTAL-34 Add Flyway and the first migration`.
