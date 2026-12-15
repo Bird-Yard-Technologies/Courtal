@@ -270,6 +270,18 @@ test.describe("Welcome and sign-in", () => {
     await expect(page).toHaveURL(/\?sheet=signin$/);
   });
 
+  test("Google sign-in to an account whose email is not confirmed asks to confirm it first (D29, Q1)", async ({
+    page,
+  }) => {
+    await answer(page, "auth/google", problem("email-not-confirmed", 409));
+    const s = await openSignIn(page);
+    await s.getByRole("button", { name: "Sign in with Google" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Confirm your email first: open the link we sent you, or reset your password. Then sign in with Google again.",
+    );
+    await expect(page).toHaveURL(/\?sheet=signin$/);
+  });
+
   test("without Google's script, the button says Google sign-in is not available", async ({ page }) => {
     await page.unroute("https://accounts.google.com/**");
     await page.route("https://accounts.google.com/**", (route) => route.abort());
