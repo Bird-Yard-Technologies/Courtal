@@ -90,11 +90,28 @@ const chip = (page: Page, name: string) => page.locator(SHEET).getByRole("button
 const what = (page: Page) => page.locator(SHEET).getByRole("textbox", { name: "What happened?" });
 const send = (page: Page) => page.locator(SHEET).getByRole("button", { name: "Send report" });
 
+/**
+ * Waits for the form to stop sliding in: a forced tap, as on the greyed-out button, does not wait for it.
+ * The button at the bottom is the last part to arrive.
+ */
+async function settled(page: Page, button = send(page)) {
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await page.waitForFunction(
+    (selector) =>
+      document
+        .querySelector(selector)
+        ?.getAnimations({ subtree: true })
+        .every((animation) => animation.playState === "finished") ?? false,
+    SHEET,
+  );
+}
+
 async function open(page: Page, url: string) {
   await page.goto(url);
   await page.locator("html[data-hydrated]").waitFor();
   await pill(page).click();
   await expect(page.locator(SHEET)).toBeVisible();
+  await settled(page);
 }
 
 /** Saves the screenshot a report carried, when a folder is given, to look at it. */
@@ -111,7 +128,8 @@ test.describe("The bug report", () => {
       await page.goto(path);
       await expect(pill(page)).toBeVisible();
     }
-    await expect(page.getByRole("button", { name: "Find a match" })).toBeVisible();
+    // Home's lists have arrived, so nothing moves while the layout is checked.
+    await page.waitForLoadState("networkidle");
     await expectLayoutOk(page);
   });
 
@@ -387,6 +405,7 @@ test.describe("The bug report", () => {
       await page.getByRole("button", { name: "Ceva nu merge?" }).click();
       const sheet = page.locator(SHEET);
       await expect(sheet.getByRole("heading", { name: "Ceva nu merge?" })).toBeVisible();
+      await settled(page, sheet.getByRole("button", { name: "Trimite raportul" }));
       await expect(sheet.getByRole("button", { name: "Acasă", exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
