@@ -1,0 +1,112 @@
+import { format, type Messages } from "@/i18n";
+import type { Language } from "@/lib/language";
+import type { components } from "@/lib/api/schema";
+
+import { plural } from "../games/card";
+
+export type CostSplit = components["schemas"]["CostSplit"];
+export type CostSplitInput = components["schemas"]["CostSplitInput"];
+export type MyPayment = components["schemas"]["MyPayment"];
+export type PaymentMethod = components["schemas"]["PaymentMethod"];
+
+type Texts = Messages["gameSheet"];
+
+/** The court price the API takes, in whole RON (CostSplitInput). */
+export const MAX_PRICE = 10000;
+/** The longest Revolut link or IBAN the API takes. */
+export const MAX_DETAILS = 200;
+
+export const METHODS: readonly PaymentMethod[] = ["revolut", "transfer", "cash"];
+
+/** What the organiser has typed, before it is saved. */
+export type Draft = {
+  price: string;
+  method: PaymentMethod;
+  /** The Revolut link and the IBAN are kept apart, so switching the method back does not lose one. */
+  details: Record<Exclude<PaymentMethod, "cash">, string>;
+};
+
+/** The draft for a cost split as the API gives it. Revolut is chosen until the organiser picks, as in the prototype. */
+export function draftOf(split: CostSplit): Draft {
+  const method = split.method ?? "revolut";
+  const details = { revolut: "", transfer: "" };
+  if (method !== "cash" && split.paymentDetails) details[method] = split.paymentDetails;
+  return { price: split.priceRon === null ? "" : String(split.priceRon), method, details };
+}
+
+/** Only the digits of what was typed, as the prototype's price field keeps it. */
+export function priceDigits(typed: string): string {
+  return typed.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
+}
+
+/** The price to save: a whole number of RON from 1 to 10000, or null when there is none or it is too high. */
+export function priceOf(draft: Draft): number | null {
+  const price = Number.parseInt(draft.price, 10);
+  return Number.isFinite(price) && price >= 1 && price <= MAX_PRICE ? price : null;
+}
+
+/** The request that saves a draft, or null while it has no price the API takes. */
+export function inputOf(draft: Draft): CostSplitInput | null {
+  const priceRon = priceOf(draft);
+  if (priceRon === null) return null;
+  const details = draft.method === "cash" ? "" : draft.details[draft.method].trim();
+  return { priceRon, method: draft.method, paymentDetails: details || null };
+}
+
+/** Whether a draft says something the saved split does not, so it has to be saved first. */
+export function differs(input: CostSplitInput, split: CostSplit): boolean {
+  return (
+    input.priceRon !== split.priceRon ||
+    input.method !== split.method ||
+    (input.paymentDetails ?? null) !== (split.paymentDetails ?? null)
+  );
+}
+
+/**
+ * Each player's share as the organiser types: the price divided by the filled spots, rounded up to the whole
+ * RON, as the backend works it out (200 RON for 7 players is 29 RON). 0 with no price, as in the prototype.
+ */
+export function shareOf(price: string, filledSpots: number): number {
+  const ron = Number.parseInt(price, 10) || 0;
+  return filledSpots > 0 ? Math.ceil(ron / filledSpots) : 0;
+}
+
+/** "Each of 7 players pays". */
+export function splitLine(filledSpots: number, t: Texts, language: Language): string {
+  return plural(filledSpots, { one: t.eachPaysOne, other: t.eachPaysOther, many: t.eachPaysMany }, language);
+}
+
+export function methodLabel(method: PaymentMethod, t: Texts): string {
+  return { revolut: t.methodRevolut, transfer: t.methodTransfer, cash: t.methodCash }[method];
+}
+
+/** The field for the organiser's details under the method: none for cash. */
+export function detailsLabel(method: PaymentMethod, t: Texts): string | null {
+  return method === "revolut" ? t.revolutLink : method === "transfer" ? t.iban : null;
+}
+
+/** The prototype's toast: "Requests sent, Revolut", "Requests sent, bank transfer", "Requests sent, cash". */
+export function requestsSentText(method: PaymentMethod, t: Texts): string {
+  const how = { revolut: t.sentRevolut, transfer: t.sentTransfer, cash: t.sentCash }[method];
+  return format(t.requestsSent, { method: how });
+}
+
+/** The player's side: "To Andrei by Revolut". */
+export function payToLine(payment: MyPayment, t: Texts): string {
+  const text = { revolut: t.payToRevolut, transfer: t.payToTransfer, cash: t.payToCash }[payment.method];
+  return format(text, { name: payment.organiserFirstName });
+}
+
+/**
+ * The organiser's Revolut link, when it is one that can be opened: only https links, so a typed text never
+ * becomes a link to somewhere else.
+ */
+export function revolutLink(payment: MyPayment): string | null {
+  if (payment.method !== "revolut" || !payment.paymentDetails) return null;
+  try {
+    const url = new URL(payment.paymentDetails.trim());
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}

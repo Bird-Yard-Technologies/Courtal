@@ -43,6 +43,7 @@ import {
   type GameDetail,
   type PlayerRow,
 } from "./detail";
+import { MyPaymentBlock } from "./CostSplit";
 import { noteStatus } from "./my-status";
 import { isMine, organiserInfo, personOf, type OrganiserPlayerRow } from "./organiser";
 import { repeatOf, unconfirmed } from "./series";
@@ -360,6 +361,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                     </li>
                   ))}
                 </ul>
+                {/* What you owe the organiser, once they sent payment requests (COURTAL-94). */}
+                <MyPaymentBlock game={game} onTop={onTop} />
               </>
             )}
           </div>

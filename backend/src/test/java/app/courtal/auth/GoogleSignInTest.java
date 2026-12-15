@@ -108,6 +108,8 @@ class GoogleSignInTest extends IntegrationTest {
         assertThat(user.get("email").asString()).isEqualTo("ioana.m@example.com");
         assertThat(user.get("language").asString()).isEqualTo("ro");
         assertThat(user.get("signInMethods").get(0).asString()).isEqualTo("google");
+        // Google has verified the email, so it counts as confirmed from the start.
+        assertThat(user.get("emailConfirmedAt").isNull()).isFalse();
 
         // The same Google user again signs in to the same account.
         JsonNode again = body(google(token(GOOGLE_KEYS, Map.of())));
@@ -116,15 +118,20 @@ class GoogleSignInTest extends IntegrationTest {
                 .isEqualTo(user.get("id").asString());
     }
 
-    @Test
-    void anExistingEmailAccountGetsGoogleLinked() throws Exception {
-        HttpResponse<String> signUp = send(HttpRequest.newBuilder(url("/api/v1/auth/sign-up"))
+    HttpResponse<String> signUp(String email) throws Exception {
+        return send(HttpRequest.newBuilder(url("/api/v1/auth/sign-up"))
                 .header("Content-Type", "application/json")
                 .header("Courtal-Session", "body")
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"email\":\"IOANA.M@example.com\",\"password\":\"a-long-enough-secret\"}"))
+                        "{\"email\":\"" + email + "\",\"password\":\"a-long-enough-secret\"}"))
                 .build());
-        String userId = body(signUp).get("user").get("id").asString();
+    }
+
+    @Test
+    void anExistingEmailAccountWithAConfirmedEmailGetsGoogleLinked() throws Exception {
+        String userId =
+                body(signUp("IOANA.M@example.com")).get("user").get("id").asString();
+        jdbc.update("UPDATE users SET email_confirmed_at = now() WHERE id = ?::uuid", userId);
 
         JsonNode session = body(google(token(GOOGLE_KEYS, Map.of())));
 
@@ -138,13 +145,49 @@ class GoogleSignInTest extends IntegrationTest {
     }
 
     @Test
+    void anAccountWhoseEmailIsNotConfirmedIsNotLinked() throws Exception {
+        String userId =
+                body(signUp("ioana.m@example.com")).get("user").get("id").asString();
+
+        HttpResponse<String> response = google(token(GOOGLE_KEYS, Map.of()));
+
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(409);
+        JsonNode problem = body(response);
+        assertThat(problem.get("type").asString()).isEqualTo("https://courtal.app/problems/email-not-confirmed");
+        assertThat(problem.get("title").asString()).isEqualTo("Confirm your email first");
+        assertThat(problem.get("detail").asString())
+                .isEqualTo("An account with this email exists, but the email is not confirmed yet. Open the link we"
+                        + " sent you, or reset your password, then sign in with Google again.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_identities WHERE provider = 'google'", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class))
+                .isEqualTo(1);
+
+        // Once the email is confirmed, Google sign-in links as before.
+        jdbc.update("UPDATE users SET email_confirmed_at = now() WHERE id = ?::uuid", userId);
+        JsonNode session = body(google(token(GOOGLE_KEYS, Map.of())));
+        assertThat(session.get("user").get("id").asString()).isEqualTo(userId);
+        assertThat(session.get("user").get("signInMethods"))
+                .extracting(JsonNode::asString)
+                .containsExactly("email", "google");
+    }
+
+    @Test
+    void signingInWithALinkedGoogleAccountConfirmsTheSameEmail() throws Exception {
+        String userId =
+                body(google(token(GOOGLE_KEYS, Map.of()))).get("user").get("id").asString();
+        // An account from before COURTAL-167 starts unconfirmed.
+        jdbc.update("UPDATE users SET email_confirmed_at = NULL");
+
+        JsonNode user = body(google(token(GOOGLE_KEYS, Map.of()))).get("user");
+
+        assertThat(user.get("id").asString()).isEqualTo(userId);
+        assertThat(user.get("emailConfirmedAt").isNull()).isFalse();
+    }
+
+    @Test
     void anUnverifiedGoogleEmailDoesNotTakeOverAnAccount() throws Exception {
-        send(HttpRequest.newBuilder(url("/api/v1/auth/sign-up"))
-                .header("Content-Type", "application/json")
-                .header("Courtal-Session", "body")
-                .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"email\":\"ioana.m@example.com\",\"password\":\"a-long-enough-secret\"}"))
-                .build());
+        signUp("ioana.m@example.com");
 
         HttpResponse<String> response = google(token(GOOGLE_KEYS, Map.of("email_verified", false)));
 

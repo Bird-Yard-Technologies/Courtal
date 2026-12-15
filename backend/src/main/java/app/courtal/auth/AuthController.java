@@ -12,20 +12,24 @@ import app.courtal.api.model.SignInRequestDto;
 import app.courtal.api.model.SignUpRequestDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
-import app.courtal.user.MeMapper;
+import app.courtal.user.MeViews;
 import app.courtal.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Sign-up and sign-in (email and password, Google), sessions, password reset and CSRF. Apple comes next. */
+/**
+ * Sign-up and sign-in (email and password, Google), sessions, password reset, email confirmation and CSRF. Apple
+ * comes next.
+ */
 @RestController
 class AuthController implements AuthApi {
 
@@ -34,6 +38,8 @@ class AuthController implements AuthApi {
     private final AuthService auth;
     private final GoogleSignIn google;
     private final PasswordResetService passwordReset;
+    private final EmailConfirmationService emailConfirmation;
+    private final OptionalUser currentUser;
     private final TokenService tokens;
     private final RefreshTokenService refreshTokens;
     private final SessionCookies cookies;
@@ -41,21 +47,27 @@ class AuthController implements AuthApi {
     private final AuthProperties props;
     private final HttpServletRequest request;
     private final Clock clock;
+    private final MeViews views;
 
     AuthController(
             AuthService auth,
             GoogleSignIn google,
             PasswordResetService passwordReset,
+            EmailConfirmationService emailConfirmation,
+            OptionalUser currentUser,
             TokenService tokens,
             RefreshTokenService refreshTokens,
             SessionCookies cookies,
             RateLimiter limiter,
             AuthProperties props,
             HttpServletRequest request,
-            Clock clock) {
+            Clock clock,
+            MeViews views) {
         this.auth = auth;
         this.google = google;
         this.passwordReset = passwordReset;
+        this.emailConfirmation = emailConfirmation;
+        this.currentUser = currentUser;
         this.tokens = tokens;
         this.refreshTokens = refreshTokens;
         this.cookies = cookies;
@@ -63,6 +75,7 @@ class AuthController implements AuthApi {
         this.props = props;
         this.request = request;
         this.clock = clock;
+        this.views = views;
     }
 
     @Override
@@ -82,6 +95,7 @@ class AuthController implements AuthApi {
                 ? Language.valueOf(body.getLanguage().getValue())
                 : languageFromHeader(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
         User user = auth.signUp(body.getEmail(), body.getPassword(), language);
+        emailConfirmation.send(user.getId());
         return session(HttpStatus.CREATED, user, true, delivery);
     }
 
@@ -147,14 +161,26 @@ class AuthController implements AuthApi {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Needs a session, although {@code /api/v1/auth/**} is open and ignores tokens in the security filters: the token is
+     * read here instead.
+     */
     @Override
     public ResponseEntity<Void> sendEmailConfirmation() {
-        throw ApiException.notImplemented("Email confirmation");
+        UUID userId = currentUser
+                .id(request)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.UNAUTHORIZED, "unauthorized", "Unauthorized", "Sign in to continue."));
+        limiter.hit("email-confirmation:user:" + userId, 3, props.limitWindow());
+        emailConfirmation.send(userId);
+        return ResponseEntity.accepted().build();
     }
 
     @Override
     public ResponseEntity<Void> confirmEmail(EmailConfirmationRequestDto body) {
-        throw ApiException.notImplemented("Email confirmation");
+        limiter.hit("email-confirmation-confirm:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
+        emailConfirmation.confirm(body.getToken());
+        return ResponseEntity.noContent().build();
     }
 
     private ResponseEntity<SessionDto> session(HttpStatus status, User user, boolean newUser, String delivery) {
@@ -166,7 +192,7 @@ class AuthController implements AuthApi {
         Instant now = clock.instant();
         TokenService.AccessToken access = tokens.issue(user.getId());
         SessionDto dto =
-                new SessionDto(MeMapper.toDto(user), newUser, access.expiresAt().atOffset(ZoneOffset.UTC));
+                new SessionDto(views.of(user), newUser, access.expiresAt().atOffset(ZoneOffset.UTC));
         ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
         if (BODY.equals(delivery)) {
             dto.setAccessToken(access.value());

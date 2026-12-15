@@ -1,0 +1,361 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+
+import { Avatar } from "@/components/cards";
+import { showToast } from "@/components/chrome";
+import { Button, SegmentedControl, buttonClassName } from "@/components/controls";
+import { format } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { browserApi, csrfHeaders } from "@/lib/api/browser";
+
+import {
+  MAX_DETAILS,
+  MAX_PRICE,
+  METHODS,
+  detailsLabel,
+  differs,
+  draftOf,
+  inputOf,
+  methodLabel,
+  payToLine,
+  priceDigits,
+  requestsSentText,
+  revolutLink,
+  shareOf,
+  splitLine,
+  type CostSplit,
+  type Draft,
+  type MyPayment,
+  type PaymentMethod,
+} from "./cost-split";
+import type { GameDetail } from "./detail";
+import styles from "./game.module.css";
+
+/** Takes the focus off the price field on Enter, which saves it, as the prototype's `blurOnEnter`. */
+function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === "Enter") event.currentTarget.blur();
+}
+
+/**
+ * "Split the cost" on the organiser sheet (prototype, under Players; decision D9): the court price, what each
+ * player pays, the payment method, each player with Paid or Not paid, and Send payment requests, which then
+ * becomes Send a reminder. Courtal never moves money: the organiser marks Paid by hand.
+ *
+ * The price saves when the field loses the focus, the method when it is picked and the Revolut link or IBAN
+ * when its field loses the focus. The split loads again when the players change, since the share does.
+ */
+export function CostSplitBlock({ game }: { game: GameDetail }) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const titleId = useId();
+  const methodId = useId();
+  const [split, setSplit] = useState<{ gameId: string; split: CostSplit }>();
+  // What the organiser typed, for the game it was typed in.
+  const [typed, setTyped] = useState<{ gameId: string; draft: Draft }>();
+  const [busy, setBusy] = useState(false);
+  // The split as last answered, and the save on its way: a save waits for the one before it, so leaving a
+  // field by tapping Send payment requests saves it once, not twice.
+  const latest = useRef<{ gameId: string; split: CostSplit }>(undefined);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+
+  const keep = useCallback(
+    (data: CostSplit) => {
+      latest.current = { gameId: game.id, split: data };
+      setSplit({ gameId: game.id, split: data });
+    },
+    [game.id],
+  );
+
+  // The players in the game: when one joins or goes, the share changes.
+  const roster = game.players.map((p) => p.membershipId).join(",");
+
+  const load = useCallback(
+    (isCurrent: () => boolean = () => true) =>
+      browserApi()
+        .GET("/api/v1/games/{gameId}/cost-split", { params: { path: { gameId: game.id } } })
+        .then(({ data }) => {
+          if (data && isCurrent()) keep(data);
+        })
+        // Not loaded: the sheet shows the game without its split.
+        .catch(() => {}),
+    [game.id, keep],
+  );
+
+  useEffect(() => {
+    let current = true;
+    load(() => current);
+    return () => {
+      current = false;
+    };
+  }, [load, roster]);
+
+  const saved = split && split.gameId === game.id ? split.split : undefined;
+  if (!saved) return null;
+  const current: CostSplit = saved;
+  // Until the organiser types, the split as it is saved.
+  const shown: Draft = typed && typed.gameId === game.id ? typed.draft : draftOf(saved);
+  const setDraft = (draft: Draft) => setTyped({ gameId: game.id, draft });
+
+  /** Saves the draft when it says something new. Returns the split as it is now, or null when that failed. */
+  function save(next: Draft): Promise<CostSplit | null> {
+    const run = saving.current.then(() => saveNow(next));
+    saving.current = run.catch(() => {});
+    return run;
+  }
+
+  async function saveNow(next: Draft): Promise<CostSplit | null> {
+    const now = latest.current?.gameId === game.id ? latest.current.split : current;
+    const input = inputOf(next);
+    if (!input) {
+      if (next.price && Number.parseInt(next.price, 10) > MAX_PRICE) showToast(t.priceTooHigh);
+      return now;
+    }
+    if (!differs(input, now)) return now;
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/games/{gameId}/cost-split", {
+        params: { path: { gameId: game.id } },
+        body: input,
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        keep(data);
+        return data;
+      }
+    } catch {
+      // Said below.
+    }
+    showToast(t.costFailed);
+    return null;
+  }
+
+  function pickMethod(method: PaymentMethod) {
+    const next = { ...shown, method };
+    setDraft(next);
+    void save(next);
+  }
+
+  async function togglePaid(membershipId: string, paid: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/games/{gameId}/cost-split/players/{membershipId}", {
+        params: { path: { gameId: game.id, membershipId } },
+        body: { paid },
+        headers: await csrfHeaders(api),
+      });
+      if (data) keep(data);
+      else {
+        showToast(t.costFailed);
+        await load();
+      }
+    } catch {
+      showToast(t.costFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send() {
+    if (busy) return;
+    if (!inputOf(shown)) {
+      showToast(Number.parseInt(shown.price, 10) > MAX_PRICE ? t.priceTooHigh : t.noPrice);
+      return;
+    }
+    setBusy(true);
+    const reminder = current.requestsSentAt !== null;
+    try {
+      // What was typed last goes first, so the requests carry it.
+      const now = await save(shown);
+      if (!now) return;
+      const api = browserApi();
+      const headers = await csrfHeaders(api);
+      const params = { path: { gameId: game.id } };
+      const { data } = reminder
+        ? await api.POST("/api/v1/games/{gameId}/payment-reminders", { params, headers })
+        : await api.POST("/api/v1/games/{gameId}/payment-requests", { params, headers });
+      if (data) {
+        keep(data);
+        showToast(reminder ? t.reminderSent : requestsSentText(data.method ?? shown.method, t));
+      } else {
+        showToast(reminder ? t.reminderFailed : t.requestsFailed);
+        // Sent from another device in the meantime, for example: the button then says what comes next.
+        await load();
+      }
+    } catch {
+      showToast(reminder ? t.reminderFailed : t.requestsFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const details = detailsLabel(shown.method, t);
+  const detailsKey = shown.method === "cash" ? null : shown.method;
+
+  return (
+    <>
+      <h3 id={titleId} className={styles.orgLine}>
+        {t.costSplit}
+      </h3>
+      <div className={styles.cost} role="group" aria-labelledby={titleId}>
+        <div className={styles.priceRow}>
+          <label htmlFor={`${titleId}-price`} className={styles.priceLabel}>
+            {t.courtPrice}
+          </label>
+          <input
+            id={`${titleId}-price`}
+            className={styles.priceInput}
+            inputMode="numeric"
+            enterKeyHint="done"
+            autoComplete="off"
+            maxLength={5}
+            value={shown.price}
+            onChange={(event) => setDraft({ ...shown, price: priceDigits(event.target.value) })}
+            onKeyDown={blurOnEnter}
+            onBlur={() => void save(shown)}
+          />
+          <span className={styles.priceUnit} aria-hidden="true">
+            {t.ron}
+          </span>
+        </div>
+        <div className={styles.splitLine} aria-live="polite">
+          <span className={styles.splitText}>{splitLine(current.filledSpots, t, language)}</span>
+          <span className={styles.splitAmount}>
+            {format(t.amountRon, { amount: shareOf(shown.price, current.filledSpots) })}
+          </span>
+        </div>
+        <SegmentedControl
+          className={styles.payMethods}
+          label={t.paymentMethod}
+          options={METHODS.map((method) => ({ value: method, label: methodLabel(method, t) }))}
+          value={shown.method}
+          onChange={pickMethod}
+        />
+        {details && detailsKey ? (
+          <div className={styles.payDetails}>
+            <label htmlFor={`${methodId}-details`} className={styles.payDetailsLabel}>
+              {details}
+            </label>
+            <input
+              id={`${methodId}-details`}
+              className={styles.payDetailsInput}
+              type={detailsKey === "revolut" ? "url" : "text"}
+              inputMode={detailsKey === "revolut" ? "url" : "text"}
+              autoComplete="off"
+              autoCapitalize={detailsKey === "transfer" ? "characters" : "none"}
+              spellCheck={false}
+              maxLength={MAX_DETAILS}
+              aria-describedby={`${methodId}-note`}
+              value={shown.details[detailsKey]}
+              onChange={(event) =>
+                setDraft({ ...shown, details: { ...shown.details, [detailsKey]: event.target.value } })
+              }
+              onKeyDown={blurOnEnter}
+              onBlur={() => void save(shown)}
+            />
+            <p id={`${methodId}-note`} className={styles.payDetailsNote}>
+              {t.detailsNote}
+            </p>
+          </div>
+        ) : null}
+        {current.players.length ? (
+          <ul className={styles.payers} aria-label={t.costSplit}>
+            {current.players.map((player) => (
+              <li key={player.membershipId} className={styles.payer}>
+                <Avatar name={player.firstName} size="small" />
+                <span className={styles.payerName}>{player.firstName}</span>
+                <button
+                  type="button"
+                  className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
+                  aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, { name: player.firstName })}
+                  disabled={busy}
+                  onClick={() => void togglePaid(player.membershipId, !player.paid)}
+                >
+                  {player.paid ? t.paid : t.notPaid}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <Button
+          variant="dark"
+          size="medium"
+          fullWidth
+          className={styles.sendPay}
+          disabled={busy}
+          aria-busy={busy || undefined}
+          onClick={() => void send()}
+        >
+          {current.requestsSentAt ? t.sendReminder : t.sendRequests}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The player's side of the cost split, on the game sheet: what they owe, to whom and how, with the
+ * organiser's Revolut link or IBAN, and whether the organiser marked them as paid. The details come only
+ * from `GET /my-payment`, which answers 404 when there is no request for them: then nothing shows.
+ */
+export function MyPaymentBlock({ game, onTop }: { game: GameDetail; onTop: boolean }) {
+  const t = useMessages().gameSheet;
+  const titleId = useId();
+  const [payment, setPayment] = useState<{ gameId: string; payment: MyPayment | null }>();
+  const asks = game.myStatus === "accepted";
+
+  useEffect(() => {
+    // Each time the sheet is on top: the organiser may have marked you as paid since.
+    if (!asks || !onTop) return;
+    let current = true;
+    browserApi()
+      .GET("/api/v1/games/{gameId}/my-payment", { params: { path: { gameId: game.id } } })
+      .then(({ data }) => {
+        if (current) setPayment({ gameId: game.id, payment: data ?? null });
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [asks, onTop, game.id]);
+
+  const mine = asks && payment && payment.gameId === game.id ? payment.payment : null;
+  if (!mine) return null;
+  const link = revolutLink(mine);
+  const iban = mine.method === "transfer" ? mine.paymentDetails : null;
+
+  return (
+    <>
+      <h3 id={titleId} className={styles.orgLine}>
+        {t.yourShare}
+      </h3>
+      <div className={styles.cost} role="group" aria-labelledby={titleId}>
+        <p className={styles.oweAmount}>{format(t.amountRon, { amount: mine.amountRon })}</p>
+        <p className={styles.oweTo}>{payToLine(mine, t)}</p>
+        <p className={`${styles.oweStatus} ${mine.paid ? styles.oweStatusPaid : ""}`}>
+          {mine.paid ? format(t.markedPaid, { name: mine.organiserFirstName }) : t.notPaidYet}
+        </p>
+        {iban ? (
+          <dl className={styles.ibanRow}>
+            <dt className={styles.payDetailsLabel}>{t.ibanTitle}</dt>
+            <dd className={styles.ibanValue}>{iban}</dd>
+          </dl>
+        ) : null}
+        {link ? (
+          <a
+            className={`${buttonClassName({ variant: "dark", size: "medium", fullWidth: true })} ${styles.sendPay}`}
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+          >
+            {t.payWithRevolut}
+          </a>
+        ) : mine.method === "revolut" && mine.paymentDetails ? (
+          <p className={styles.ibanValue}>{mine.paymentDetails}</p>
+        ) : null}
+      </div>
+    </>
+  );
+}

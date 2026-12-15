@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * "Forgot password?": a single-use link, valid for one hour, emailed in the account's language. Using it sets the new
- * password and signs out every session.
+ * password, confirms the email and signs out every session.
  */
 @Service
 public class PasswordResetService {
@@ -118,6 +118,8 @@ public class PasswordResetService {
         policy.check("newPassword", newPassword, user.getEmail());
         UserIdentity identity = user.identity(SignInProvider.email).orElseThrow();
         identity.setPasswordHash(passwords.encode(newPassword));
+        // The link came to this address, so the person reads it: the email counts as confirmed (COURTAL-167).
+        user.confirmEmail(now);
         // This link and every other open link of the account stop working.
         jdbc.update(
                 "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",

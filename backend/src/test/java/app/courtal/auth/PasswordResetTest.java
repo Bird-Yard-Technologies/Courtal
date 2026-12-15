@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -84,7 +85,10 @@ class PasswordResetTest extends IntegrationTest {
                 .statusCode();
     }
 
-    /** The newest email to this address, waiting up to 10 seconds for it. */
+    /**
+     * The newest password reset email to this address, waiting up to 10 seconds for it. Sign-up also sends the link to
+     * confirm the email (COURTAL-167), which is skipped here.
+     */
     JsonNode emailTo(String address) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         while (System.nanoTime() < deadline) {
@@ -94,18 +98,24 @@ class PasswordResetTest extends IntegrationTest {
                                     HttpResponse.BodyHandlers.ofString())
                             .body())
                     .get("messages");
-            if (list != null && !list.isEmpty()) {
-                String id = list.get(0).get("ID").asString();
-                return json.readTree(HTTP.send(
-                                HttpRequest.newBuilder(mailpit("/api/v1/message/" + id))
-                                        .build(),
-                                HttpResponse.BodyHandlers.ofString())
-                        .body());
+            if (list != null) {
+                for (JsonNode message : list) {
+                    if (RESET_SUBJECTS.contains(message.get("Subject").asString())) {
+                        return json.readTree(HTTP.send(
+                                        HttpRequest.newBuilder(mailpit("/api/v1/message/"
+                                                        + message.get("ID").asString()))
+                                                .build(),
+                                        HttpResponse.BodyHandlers.ofString())
+                                .body());
+                    }
+                }
             }
             Thread.sleep(200);
         }
-        throw new AssertionError("No email arrived for " + address);
+        throw new AssertionError("No password reset email arrived for " + address);
     }
+
+    static final Set<String> RESET_SUBJECTS = Set.of("Reset your Courtal password", "Resetează parola Courtal");
 
     int emailCount() throws Exception {
         return json.readTree(HTTP.send(
@@ -159,6 +169,29 @@ class PasswordResetTest extends IntegrationTest {
                 "{\"token\":\"" + token + "\",\"newPassword\":\"yet-another-secret\"}");
         assertThat(again.statusCode()).isEqualTo(401);
         assertThat(again.body()).contains("https://courtal.app/problems/invalid-token");
+    }
+
+    @Test
+    void aPasswordResetAlsoConfirmsTheEmail() throws Exception {
+        JsonNode session = signUp("dana@example.com", "en");
+        assertThat(session.get("user").get("emailConfirmedAt").isNull()).isTrue();
+
+        post("/api/v1/auth/password-reset", "{\"email\":\"dana@example.com\"}");
+        String token = tokenFrom(emailTo("dana@example.com").get("Text").asString());
+        assertThat(post(
+                                "/api/v1/auth/password-reset/confirm",
+                                "{\"token\":\"" + token + "\",\"newPassword\":\"" + NEW + "\"}")
+                        .statusCode())
+                .isEqualTo(204);
+
+        HttpResponse<String> signedIn =
+                post("/api/v1/auth/sign-in", "{\"email\":\"dana@example.com\",\"password\":\"" + NEW + "\"}");
+        assertThat(signedIn.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(signedIn.body())
+                        .get("user")
+                        .get("emailConfirmedAt")
+                        .isNull())
+                .isFalse();
     }
 
     @Test

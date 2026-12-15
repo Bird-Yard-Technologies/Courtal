@@ -26,7 +26,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Sends the waiting emails and pushes (COURTAL-79), a few seconds after the notification is stored. Each send reads
  * the notification's latest text, so a burst grouped in the meantime goes out once. A notification already read in
- * the app is not sent. Failures are retried a few times with a growing delay, then dropped.
+ * the app is not sent, nor an email to an address that is not confirmed yet (COURTAL-167). Failures are retried a few
+ * times with a growing delay, then dropped.
  */
 @Component
 class NotificationDelivery {
@@ -73,6 +74,7 @@ class NotificationDelivery {
             UUID chatId,
             boolean read,
             String address,
+            boolean confirmed,
             Language language,
             String inviteCode) {}
 
@@ -94,7 +96,8 @@ class NotificationDelivery {
         List<Due> due = jdbc.query(
                 """
                 SELECT d.id, d.channel, d.attempts, n.id AS notification_id, n.user_id, n.type, n.text, n.count,
-                       n.game_id, n.chat_id, n.read_at IS NOT NULL AS read, u.email, u.language, g.invite_code
+                       n.game_id, n.chat_id, n.read_at IS NOT NULL AS read, u.email,
+                       u.email_confirmed_at IS NOT NULL AS confirmed, u.language, g.invite_code
                 FROM notification_deliveries d
                 JOIN notifications n ON n.id = d.notification_id
                 JOIN users u ON u.id = n.user_id
@@ -118,6 +121,7 @@ class NotificationDelivery {
                         rs.getObject("chat_id", UUID.class),
                         rs.getBoolean("read"),
                         rs.getString("email"),
+                        rs.getBoolean("confirmed"),
                         Language.valueOf(rs.getString("language")),
                         rs.getString("invite_code")));
         int finished = 0;
@@ -145,7 +149,11 @@ class NotificationDelivery {
         return d.inviteCode() == null ? webUrl : webUrl + "/g/" + d.inviteCode();
     }
 
+    /** Done when sent; an address that is not confirmed gets nothing, and the email is dropped. */
     private boolean sendEmail(Due d) {
+        if (!d.confirmed()) {
+            return true;
+        }
         try {
             email.send(new Email(d.address(), d.text(), NotificationTexts.email(d.language(), d.text(), link(d))));
             return true;

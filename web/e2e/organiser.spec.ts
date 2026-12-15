@@ -59,6 +59,15 @@ type Server = {
   acted: string[];
   cancelled: number;
   saved: unknown[];
+  /** Split the cost (COURTAL-94): what is saved, and every call that changed it. */
+  cost: {
+    priceRon: number | null;
+    method: "revolut" | "transfer" | "cash" | null;
+    paymentDetails: string | null;
+    requestsSentAt: string | null;
+    paid: Record<string, boolean>;
+    calls: string[];
+  };
 };
 
 function fresh(): Server {
@@ -79,8 +88,32 @@ function fresh(): Server {
     acted: [],
     cancelled: 0,
     saved: [],
+    cost: { priceRon: null, method: null, paymentDetails: null, requestsSentAt: null, paid: {}, calls: [] },
   };
 }
+
+/** The cost split as the API answers it: everyone but the organiser pays a share. */
+const costSplit = (server: Server) => {
+  const { priceRon, method, paymentDetails, requestsSentAt, paid } = server.cost;
+  const filledSpots = server.players.length;
+  return {
+    priceRon,
+    method,
+    paymentDetails,
+    filledSpots,
+    shareRon: priceRon === null ? null : Math.ceil(priceRon / filledSpots),
+    requestsSentAt,
+    players: server.players
+      .filter((p) => !p.organiser)
+      .map((p) => ({
+        membershipId: p.membershipId,
+        userId: p.userId,
+        firstName: p.firstName,
+        paid: paid[p.membershipId] ?? false,
+        requested: requestsSentAt !== null && p.userId !== null,
+      })),
+  };
+};
 
 const summary = (m: Member) => ({
   membershipId: m.membershipId,
@@ -247,6 +280,34 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
     server.cancelled += 1;
     server.status = "cancelled";
     return route.fulfill({ json: game(server) });
+  });
+  await page.route(`**/api/v1/games/${GAME_ID}/cost-split`, (route: Route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as Pick<
+        Server["cost"],
+        "priceRon" | "method" | "paymentDetails"
+      >;
+      server.cost = { ...server.cost, ...body };
+      server.cost.calls.push(`save ${body.priceRon} ${body.method} ${body.paymentDetails}`);
+    }
+    return route.fulfill({ json: costSplit(server) });
+  });
+  await page.route(`**/api/v1/games/${GAME_ID}/cost-split/players/*`, (route: Route) => {
+    const membershipId = new URL(route.request().url()).pathname.split("/").pop()!;
+    const { paid } = route.request().postDataJSON() as { paid: boolean };
+    server.cost.paid[membershipId] = paid;
+    server.cost.calls.push(`${paid ? "paid" : "not paid"} ${membershipId}`);
+    return route.fulfill({ json: costSplit(server) });
+  });
+  await page.route(`**/api/v1/games/${GAME_ID}/payment-requests`, (route: Route) => {
+    if (server.cost.priceRon === null) return route.fulfill(problem("price-not-set"));
+    server.cost.requestsSentAt = "2026-12-10T13:00:00Z";
+    server.cost.calls.push("requests");
+    return route.fulfill({ json: costSplit(server) });
+  });
+  await page.route(`**/api/v1/games/${GAME_ID}/payment-reminders`, (route: Route) => {
+    server.cost.calls.push("reminder");
+    return route.fulfill({ json: costSplit(server) });
   });
   await page.route("**/api/v1/players/*?*", (route: Route) =>
     route.fulfill({
@@ -625,5 +686,143 @@ test.describe("Organiser sheet in Romanian", () => {
     await expect(confirm).toContainText("Toți cei care au intrat primesc un mesaj.");
     await confirm.getByRole("button", { name: "Păstrează-l" }).click();
     await expect(confirm).toBeHidden();
+  });
+});
+
+test.describe("Split the cost (COURTAL-94)", () => {
+  const cost = (page: Page) => sheet(page).getByRole("group", { name: "Split the cost" });
+  const price = (page: Page) => cost(page).getByRole("textbox", { name: "Court price" });
+
+  test("sets the price, works out each share and sends the requests", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openSheet(page);
+    await expect(cost(page)).toContainText("Each of 3 players pays");
+    await expect(cost(page)).toContainText("0 RON");
+    await expect(cost(page).getByRole("radio", { name: "Revolut" })).toBeChecked();
+    await expect(cost(page).getByRole("button", { name: "Vlad, not paid" })).toHaveText("Not paid");
+    await expect(cost(page).getByRole("button", { name: "Mara, not paid" })).toBeVisible();
+    // The organiser pays a share but is not on the list.
+    await expect(cost(page).getByRole("listitem")).toHaveCount(2);
+
+    // Sending with no price says what is missing.
+    await cost(page).getByRole("button", { name: "Send payment requests" }).click();
+    await expect(toast(page, "Set the court price first.")).toBeVisible();
+    expect(server.cost.calls).toEqual([]);
+
+    await price(page).fill("200");
+    await expect(cost(page)).toContainText("67 RON");
+    await price(page).press("Enter");
+    await expect.poll(() => server.cost.calls).toEqual(["save 200 revolut null"]);
+
+    await cost(page).getByRole("textbox", { name: "Your Revolut link" }).fill("https://revolut.me/iarina");
+    await cost(page).getByRole("button", { name: "Send payment requests" }).click();
+    await expect(toast(page, "Requests sent, Revolut")).toBeVisible();
+    // What was typed last is saved before the requests go.
+    expect(server.cost.calls).toEqual([
+      "save 200 revolut null",
+      "save 200 revolut https://revolut.me/iarina",
+      "requests",
+    ]);
+
+    await cost(page).getByRole("button", { name: "Send a reminder" }).click();
+    await expect(toast(page, "Reminder sent to who has not paid")).toBeVisible();
+    expect(server.cost.calls.at(-1)).toBe("reminder");
+
+    await expectLayoutOk(page, { within: SHEET });
+    const results = await new AxeBuilder({ page }).include(SHEET).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("marks players as paid and not paid", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = { ...server.cost, priceRon: 120, method: "cash", requestsSentAt: "2026-12-10T12:00:00Z" };
+    await openSheet(page);
+    await expect(cost(page)).toContainText("40 RON");
+    await expect(cost(page).getByRole("radio", { name: "Cash" })).toBeChecked();
+    // Cash needs no link or IBAN.
+    await expect(cost(page).getByRole("textbox")).toHaveCount(1);
+    await expect(cost(page).getByRole("button", { name: "Send a reminder" })).toBeVisible();
+
+    await cost(page).getByRole("button", { name: "Vlad, not paid" }).click();
+    await expect(cost(page).getByRole("button", { name: "Vlad, paid" })).toHaveText("Paid");
+    await cost(page).getByRole("button", { name: "Vlad, paid" }).click();
+    await expect(cost(page).getByRole("button", { name: "Vlad, not paid" })).toBeVisible();
+    expect(server.cost.calls).toEqual([
+      `paid ${server.players[1].membershipId}`,
+      `not paid ${server.players[1].membershipId}`,
+    ]);
+  });
+
+  test("saves the method when it is picked, and asks for the IBAN for a transfer", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = { ...server.cost, priceRon: 200, method: "revolut" };
+    await openSheet(page);
+    await cost(page).getByRole("radio", { name: "Transfer" }).click();
+    await expect.poll(() => server.cost.calls).toEqual(["save 200 transfer null"]);
+    const iban = cost(page).getByRole("textbox", { name: "Your IBAN" });
+    await iban.fill("RO49AAAA1B31007593840000");
+    await iban.press("Enter");
+    await expect.poll(() => server.cost.calls.at(-1)).toBe("save 200 transfer RO49AAAA1B31007593840000");
+    await expect(cost(page)).toContainText("Only players you send a request to see it.");
+    await expectLayoutOk(page, { within: SHEET });
+  });
+
+  test("shares the price again when a player joins", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = { ...server.cost, priceRon: 200, method: "revolut" };
+    await openSheet(page);
+    await expect(cost(page)).toContainText("Each of 3 players pays");
+    await expect(cost(page)).toContainText("67 RON");
+    await sheet(page).getByRole("button", { name: "Accept Andrei" }).click();
+    await expect(cost(page)).toContainText("Each of 4 players pays");
+    await expect(cost(page)).toContainText("50 RON");
+    await expect(cost(page).getByRole("button", { name: "Andrei, not paid" })).toBeVisible();
+  });
+
+  test("leaves the cost split out of a cancelled game", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, { status: "cancelled" });
+    await page.goto(`/games?view=list&sheet=game:${GAME_ID}`);
+    await expect(sheet(page).getByText("Organised by you")).toBeVisible();
+    await expect(sheet(page).getByText("Split the cost")).toHaveCount(0);
+  });
+
+  test("works with the keyboard", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await openSheet(page);
+    await price(page).focus();
+    await page.keyboard.type("150");
+    await page.keyboard.press("Tab");
+    await expect.poll(() => server.cost.calls).toEqual(["save 150 revolut null"]);
+    // Tab reaches the method; the arrow keys change it.
+    await expect(cost(page).getByRole("radio", { name: "Revolut" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(cost(page).getByRole("radio", { name: "Cash" })).toBeChecked();
+    await expect.poll(() => server.cost.calls.at(-1)).toBe("save 150 cash null");
+    await page.keyboard.press("Tab");
+    await expect(cost(page).getByRole("button", { name: "Vlad, not paid" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(cost(page).getByRole("button", { name: "Vlad, paid" })).toBeVisible();
+  });
+});
+
+test.describe("Split the cost in Romanian", () => {
+  test.use({ locale: "ro-RO" });
+
+  test("shows the cost split in Romanian", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = { ...server.cost, priceRon: 200, method: "transfer" };
+    await page.goto(`/games?view=list&sheet=game:${GAME_ID}`);
+    const cost = sheet(page).getByRole("group", { name: "Împarte costul" });
+    await expect(cost).toContainText("Fiecare dintre cei 3 jucători plătește");
+    await expect(cost).toContainText("67 RON");
+    await expect(cost.getByRole("textbox", { name: "IBAN-ul tău" })).toBeVisible();
+    await expect(cost.getByRole("button", { name: "Vlad, neplătit" })).toHaveText("Neplătit");
+    await cost.getByRole("button", { name: "Trimite cererile de plată" }).click();
+    await expect(toast(page, "Cereri trimise, transfer bancar")).toBeVisible();
+    await expectLayoutOk(page, { within: SHEET });
   });
 });

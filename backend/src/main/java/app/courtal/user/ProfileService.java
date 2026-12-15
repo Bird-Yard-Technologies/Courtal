@@ -5,6 +5,7 @@ import app.courtal.api.model.UpdateMeRequestDto;
 import app.courtal.auth.RefreshTokenService;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.place.Places;
 import app.courtal.reference.ReferenceData;
 import java.net.URI;
 import java.util.HashSet;
@@ -24,13 +25,19 @@ public class ProfileService {
     private final ReferenceData reference;
     private final RefreshTokenService refreshTokens;
     private final JdbcTemplate jdbc;
+    private final Places places;
 
     ProfileService(
-            UserRepository users, ReferenceData reference, RefreshTokenService refreshTokens, JdbcTemplate jdbc) {
+            UserRepository users,
+            ReferenceData reference,
+            RefreshTokenService refreshTokens,
+            JdbcTemplate jdbc,
+            Places places) {
         this.users = users;
         this.reference = reference;
         this.refreshTokens = refreshTokens;
         this.jdbc = jdbc;
+        this.places = places;
     }
 
     @Transactional(readOnly = true)
@@ -54,10 +61,13 @@ public class ProfileService {
             user.setLastName(last.isEmpty() ? null : last);
         }
         if (change.getCityId() != null) {
-            if (!reference.cityExists(change.getCityId())) {
+            String city = change.getCityId();
+            if (!reference.cityExists(city)) {
                 throw ProblemHandler.fieldProblem("cityId", "Choose a city from the list.");
             }
-            user.setCityId(change.getCityId());
+            // Deprecated (COURTAL-140): the place becomes the city itself, and any saved location is deleted.
+            String place = places.find(city, user.getLanguage()).isPresent() ? city : null;
+            user.setPlace(place, city, null, null);
         }
         if (change.getMainSport() != null) {
             String sport = change.getMainSport();
@@ -82,6 +92,18 @@ public class ProfileService {
                 throw ProblemHandler.fieldProblem("avatarUrl", "Use an https link.");
             }
         }
+        return user;
+    }
+
+    /**
+     * Sets my place (decision D5): {@code location} is where the place was found from, or {@code null} for a place
+     * picked from the search, which deletes any saved location. My city becomes the place's city.
+     */
+    @Transactional
+    public User setPlace(UUID userId, Places.Entry place, Double lat, Double lng) {
+        User user = loaded(userId);
+        user.setPlace(place.id(), place.cityId(), lat, lng);
+        users.flush();
         return user;
     }
 

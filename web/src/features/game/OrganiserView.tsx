@@ -14,6 +14,7 @@ import { openChat } from "../chat/open-chat";
 import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
 
+import { CostSplitBlock } from "./CostSplit";
 import { closedNote, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
 import {
@@ -128,7 +129,7 @@ export function useOrganiserActions(
 /**
  * The organiser's part of the game sheet, under the info boxes (screenshot 16-organiser): Group chat with
  * the "Private" or "Open to everyone" label, the requests with Decline and Accept, the players with Remove,
- * and Cancel game. A repeating game also has its series, with Pause, Resume and End series (COURTAL-92).
+ * Split the cost (COURTAL-94) and Cancel game. A repeating game also has its series, with Pause, Resume and End series (COURTAL-92).
  */
 export function OrganiserBody({
   game,
@@ -244,7 +245,8 @@ export function OrganiserBody({
 
       {series ? <SeriesBlock series={series} onChanged={onSeries} onFailed={onSeriesFailed} /> : null}
 
-      {/* Split the cost goes here (COURTAL-94). */}
+      {/* Split the cost (COURTAL-94). A cancelled game has nothing to pay for. */}
+      {game.status !== "cancelled" ? <CostSplitBlock game={game} /> : null}
 
       {active ? (
         <button

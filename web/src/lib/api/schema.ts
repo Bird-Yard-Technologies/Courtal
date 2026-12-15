@@ -59,6 +59,10 @@ export interface paths {
          *     - sports and level are set later, in Profile.
          *
          *     The language comes from `language`, or else from `Accept-Language` (Romanian if it is Romanian, otherwise English).
+         *
+         *     A link to confirm the email is sent at once, in that language (see `POST /api/v1/auth/email-confirmation/confirm`).
+         *     The account works before the email is confirmed, except that no notification email goes to it and Google sign-in
+         *     is not linked to it.
          */
         post: operations["signUp"];
         delete?: never;
@@ -95,9 +99,15 @@ export interface paths {
         put?: never;
         /**
          * Sign in or sign up with Google
-         * @description Send the ID token from Google's sign-in button.
-         *     - If its verified email matches an account, that account is linked and signed in.
-         *     - Otherwise a new account is created with the name from Google, and `newUser` is true.
+         * @description Send the ID token from Google's sign-in button. Only an email that Google marks as verified is used.
+         *     - If it matches an account whose email is confirmed (`Me.emailConfirmedAt` is set), Google is linked to that
+         *       account and the person is signed in.
+         *     - If it matches an account whose email was never confirmed, nothing is linked and the answer is `409`
+         *       `email-not-confirmed` (decision D29, Q1). The person confirms the email first, with the link from the email or
+         *       by resetting the password (`POST /api/v1/auth/password-reset`, which also confirms it), then signs in with
+         *       Google again. This keeps whoever signed up with someone else's address from keeping a way in.
+         *     - Otherwise a new account is created with the name from Google, and `newUser` is true. Its email counts as
+         *       confirmed from the start, since Google has verified it.
          */
         post: operations["signInWithGoogle"];
         delete?: never;
@@ -206,8 +216,57 @@ export interface paths {
         /**
          * Set a new password with the link from the email
          * @description The token is the one in the emailed link. It works once. Every other session of the account is signed out.
+         *     Since the link proves the person reads that inbox, the email also counts as confirmed (`Me.emailConfirmedAt`).
          */
         post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the link to confirm my email again
+         * @description For "Send the link again". Emails a new single-use link to the signed-in user's address, in the account's
+         *     language. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`; that page sends the
+         *     token to `POST /api/v1/auth/email-confirmation/confirm`. Links sent earlier keep working until they expire.
+         *
+         *     Always `202`: when the email is already confirmed, nothing is sent. Too many links in a short time get `429`.
+         */
+        post: operations["sendEmailConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email-confirmation/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm my email with the link from the email
+         * @description The token is the one in the emailed link. It works once and for 1 hour. It needs no session, because the link
+         *     may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
+         *     notification emails start (`GET /api/v1/me/notification-settings`).
+         *
+         *     A link sent to an address the account no longer has is treated as expired.
+         */
+        post: operations["confirmEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -500,7 +559,7 @@ export interface paths {
          * The invite page's data
          * @description What the person who opens `courtal.app/g/{code}` may see: first names and open spots, never contact details or
          *     last names. Works without an account. When the request is signed in, `myStatus` says whether the viewer is
-         *     already in.
+         *     already in, and a player the organiser blocked gets `404` `invite-not-found` (`blockPlayer`).
          */
         get: operations["getInvite"];
         put?: never;
@@ -561,6 +620,8 @@ export interface paths {
          *     - With `linkJoin: approval`, it is a request the organiser accepts or declines (`status: requested`).
          *
          *     For "Find one later" games, send the days and time windows the person can play instead of a position.
+         *
+         *     A player the organiser blocked gets `404` `invite-not-found`, as if the game did not exist (`blockPlayer`).
          */
         post: operations["joinFromInvite"];
         delete?: never;
@@ -580,7 +641,8 @@ export interface paths {
          * Open games near me
          * @description For Home's "Open games near you" and the Games tab. Only games whose organiser turned on "Open to everyone",
          *     scheduled, in the future, with at least one public position that still has a free spot. Games the user
-         *     organises are left out; they show as "Organised by you" from `/api/v1/me/games`. Sorted by start time.
+         *     organises are left out; they show as "Organised by you" from `/api/v1/me/games`. Games organised by someone I
+         *     blocked, or who blocked me, are left out too (`blockPlayer`). Sorted by start time.
          */
         get: operations["listOpenGames"];
         put?: never;
@@ -605,7 +667,8 @@ export interface paths {
          * @description The game as a player sees it: hero data, info, open positions, the organiser and the players with their level,
          *     games played and position, and my status. The organiser also gets the requests waiting, and each player's
          *     `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, and to
-         *     anyone signed in when the game is open to everyone. To others it does not exist.
+         *     anyone signed in when the game is open to everyone, except a player the organiser blocked who is not in it yet
+         *     (`blockPlayer`). To others it does not exist.
          */
         get: operations["getGameDetail"];
         put?: never;
@@ -634,6 +697,8 @@ export interface paths {
          *     Besides the `JoinConflict` types, a 409 can be `request-declined` (the organiser already declined or removed
          *     this person; cancelling your own request or leaving does not count) or `time-not-set` ("Find one later" games
          *     take players through the invite link, which asks when they can play).
+         *
+         *     A player the organiser blocked gets `404`, as if the game did not exist (`blockPlayer`).
          */
         post: operations["askToJoin"];
         delete?: never;
@@ -785,7 +850,7 @@ export interface paths {
         /**
          * A player's public profile
          * @description The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
-         *     position. Never contact details or the last name.
+         *     position, and whether I blocked them. Never contact details or the last name.
          */
         get: operations["getPlayerProfile"];
         put?: never;
@@ -849,7 +914,13 @@ export interface paths {
         /**
          * Which notifications reach me by email and push
          * @description One row per notification type, always all of them. The in-app list always gets every notification; these
-         *     settings only decide the extra channels. Defaults until changed:
+         *     settings only decide the extra channels.
+         *
+         *     Email goes only to a confirmed address. While `Me.emailConfirmedAt` is `null`, no notification email is sent,
+         *     whatever `email` says here; the settings are kept and apply once the email is confirmed. Push and the in-app
+         *     list are not affected. Emails about the account itself (password reset, confirming the email) always go.
+         *
+         *     Defaults until changed:
          *     - `join_request`, `request_accepted`, `request_declined`: email and push;
          *     - `chat_message`: push only;
          *     - every other type: email and push.
@@ -1114,8 +1185,8 @@ export interface paths {
          *       location, the distance is not used;
          *     - it has a free spot open to everyone.
          *
-         *     Games the person organises, and games they already asked for or joined, are left out. A cancelled request
-         *     has no matches.
+         *     Games the person organises, and games they already asked for or joined, are left out, and so are games
+         *     organised by someone they blocked or who blocked them (`blockPlayer`). A cancelled request has no matches.
          *
          *     On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
          */
@@ -1154,6 +1225,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the towns and communes by name
+         * @description The place search, for a player who does not share their location (decision D5). Case and accents do not
+         *     matter, so "brasov" finds "Brașov". The best matches come first: names that start with `q`, then towns before
+         *     communes, then the larger places. Each result has its county, so places with the same name can be told apart.
+         *
+         *     A short list: at most `limit` results and no paging.
+         */
+        get: operations["searchPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/places/locate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the town or commune a location is in
+         * @description Answers which place the location falls in, and its city. Nothing is kept: to save the player's place, use
+         *     `PUT /api/v1/me/place`. The location goes in the body, not the address, so it never appears in a log.
+         */
+        post: operations["locatePlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/places/{placeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                placeId: string;
+            };
+            cookie?: never;
+        };
+        /** One town or commune, with its city */
+        get: operations["getPlace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set my place, from my location or from the place search
+         * @description Decision D5: Courtal takes the player's place from the device's location, and a player who does not share it
+         *     picks the place from `GET /api/v1/places`. Send exactly one of `location` and `placeId`.
+         *     - **`location`:** the place is the one the location falls in, and the location is kept with the profile, so
+         *       the Courts tab can sort by distance. It is the player's own data: it appears only in `Me`, never in anything
+         *       another player can see, and it is deleted with the account.
+         *     - **`placeId`:** the place is set and any saved location is deleted.
+         *
+         *     The player's `cityId` becomes the place's city. Answers with the updated user.
+         */
+        put: operations["setMyPlace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venue-pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The venues in a map area, for the pins on the venue map
+         * @description The venue map in Organise (COURTAL-130, decision D25) asks for the pins of the area on screen each time the map
+         *     stops moving. Only venues with a map location are returned.
+         *     - At most 300 pins. When the area holds more, `truncated` is `true` and the map asks the person to zoom in.
+         *     - The area may not be larger than 2 degrees each way; a larger one is a 400 on the field that is too wide.
+         *     - `locationSource` says whose location each pin uses, for the credit (D25).
+         */
+        get: operations["listVenuePins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/venues": {
         parameters: {
             query?: never;
@@ -1162,9 +1348,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Venues in a city
-         * @description The Courts tab and the venue chips in Organise. Sorted by name. `q` searches the name and short name; case and
-         *     accents do not matter, so "faget" finds "Făget".
+         * Venues in a city, or across Romania
+         * @description The Courts tab and the venue search in Organise. `q` searches the name and short name; case and accents do not
+         *     matter, so "faget" finds "Făget".
+         *     - **Where:** a city and its communes (`cityId`), the player's own city when `cityId` is left out, or the whole
+         *       country with `cityId=all`, which the venue search in Organise uses.
+         *     - **Order:** by name, or with `sort=distance` by distance from the location saved with the player's place
+         *       (`PUT /api/v1/me/place`). Without a saved location, `distance` falls back to name order and `distanceKm` is
+         *       `null`. No location is ever sent in the query.
+         *     - **Paging:** cursor paging, as in `CONVENTIONS.md`. Follow `nextCursor` until it is `null`.
+         *     - **Sports:** a venue whose sports the team has not filled in yet has an empty `sportIds` (D5). It is listed
+         *       with `sportId=all` and left out of every other sport filter.
          */
         get: operations["listVenues"];
         put?: never;
@@ -1308,6 +1502,137 @@ export interface paths {
         get: operations["getBugReportScreenshot"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a player or a chat message
+         * @description "Report" on a player's sheet and on a chat message. Send `userId` to report a player, or `messageId` to report
+         *     a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
+         *     player reported is its sender. Nobody can report themselves.
+         *
+         *     The report is stored and emailed to the team, with the message's text when it is a message. The reported
+         *     player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
+         */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The players I blocked
+         * @description For the blocked list in Profile settings. Newest first, by first name and initial only.
+         */
+        get: operations["listMyBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Block a player
+         * @description "Block" on a player's sheet. Blocking twice is fine. The player is not told. Blocking works both ways for
+         *     what each of us sees (decision D29, Q2):
+         *     - they cannot ask to join, or join from the invite link, any game I organise. Those games do not exist for
+         *       them: the game sheet, the invite page (when they are signed in) and joining answer `404`;
+         *     - we never see each other's open games and are never matched: in the open games list (Home and the Games
+         *       tab) and in Find a match, games organised by either of us are left out for the other.
+         *
+         *     A block does not change what already happened: a game we are both in, a request already sent and our chat
+         *     messages stay as they are. The organiser can still decline or remove the player as usual.
+         */
+        put: operations["blockPlayer"];
+        post?: never;
+        /**
+         * Unblock a player
+         * @description Everything blocking hid shows again. Unblocking someone who is not blocked is fine.
+         */
+        delete: operations["unblockPlayer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/players/{userId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an account
+         * @description Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403. Suspending twice is fine.
+         *
+         *     What happens (decision D29, Q2):
+         *     - every session of the account ends, and it can no longer sign in: sign-in with email or Google, and
+         *       refreshing a session, answer `403` `account-suspended`;
+         *     - every game it organises that has not started yet is cancelled, and its players and requesters get the usual
+         *       `game_cancelled` notification;
+         *     - its spots and requests in other people's games stay as they are; the organisers can remove them.
+         */
+        post: operations["suspendPlayer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/players/{userId}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift a suspension
+         * @description Only for the team. The person can sign in again. Games cancelled by the suspension stay cancelled. Lifting a
+         *     suspension that is not there is fine.
+         */
+        post: operations["reinstatePlayer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1536,9 +1861,13 @@ export interface components {
          *       "You joined the group chat. It closes when the game ends."
          *     - `payment_requested`: "Payment requests sent." (COURTAL-93; the details are in each player's request)
          *     - `payment_reminder`: "Payment reminder sent to who has not paid."
+         *     - `player_left`: "{name} left", so the group sees a spot opened. Also when the organiser removes a player,
+         *       without saying so. `{name}` is the message's `about`.
+         *     - `player_joined`: "{name} joined", when a player gets a spot, from the link or by being accepted. `{name}` is
+         *       the message's `about`.
          * @enum {string}
          */
-        ChatSystemKey: "chat_opened" | "payment_requested" | "payment_reminder";
+        ChatSystemKey: "chat_opened" | "payment_requested" | "payment_reminder" | "player_left" | "player_joined";
         ChatMessage: {
             /** Format: uuid */
             id: string;
@@ -1552,6 +1881,11 @@ export interface components {
             sender: components["schemas"]["ChatPerson"] | null;
             /** @description What the person wrote; `null` for system messages. */
             text: string | null;
+            /**
+             * @description Only on `player_left` and `player_joined` system messages: the player the message is about, by first name.
+             *     Left out on every other message.
+             */
+            about?: components["schemas"]["ChatPerson"];
             /** Format: date-time */
             sentAt: string;
         };
@@ -1759,20 +2093,35 @@ export interface components {
          */
         BookingMethod: "online" | "phone" | "mixed";
         /**
-         * @description A venue with everything known about it. Addresses, coordinates, booking links, phones and photos are still
-         *     being collected (COURTAL-85); until then they are `null` or empty, and the venue sheet leaves them out.
+         * @description A venue with everything known about it. Some details are still missing for many venues; they are `null` or
+         *     empty, and the venue sheet leaves them out. Every detail is Courtal's own (D5): none comes from Google.
          */
         VenueDetail: {
             id: string;
+            /** @description The venue's city. For a venue in a commune of a metropolitan area, the city it belongs to. */
             cityId: string;
+            /**
+             * @description The town or commune the venue is in, with its county, for showing where a venue from another city is (the
+             *     venue search across the country). `null` until the places are loaded (COURTAL-134).
+             */
+            place: components["schemas"]["Place"] | null;
             name: string;
             shortName: string;
+            /** @description Empty while the team fills in the sports of a multi-sport base (D5). */
             sportIds: string[];
             bookingMethod: components["schemas"]["BookingMethod"];
             /** @description The booking line of the venue sheet in the user's language, for example "Online, card payment". */
             bookingNote: string;
             address: string | null;
             location: components["schemas"]["Point"] | null;
+            /** @description Whose location this is, for the credit next to it. `null` when there is no location. */
+            locationSource: components["schemas"]["LocationSource"] | null;
+            /**
+             * Format: double
+             * @description With `sort=distance` and a location saved with the player's place, how far the venue is, rounded to 0.1 km.
+             *     Otherwise `null`.
+             */
+            distanceKm: number | null;
             /** Format: uri */
             bookingUrl: string | null;
             /** @description The venue's own booking phone number, as people dial it. */
@@ -1780,8 +2129,73 @@ export interface components {
             /** @description Photo addresses, the main one first. */
             photos: string[];
         };
+        /** @description A page of venues. */
         VenuesList: {
             items: components["schemas"]["VenueDetail"][];
+            nextCursor: string | null;
+            /**
+             * @description How many venues match the filters (`cityId`, `sportId`, `q`) across every page, for "{n} venues in {city}".
+             *     The same on every page.
+             */
+            total: number;
+        };
+        /**
+         * @description `name`, or `distance` from the location saved with the player's place.
+         * @default name
+         * @enum {string}
+         */
+        VenueSort: "name" | "distance";
+        /**
+         * @description Where a venue's location comes from: `openstreetmap` (show "OpenStreetMap contributors" next to it, D25) or
+         *     `venue`, the address on the venue's own pages or a location the venue confirmed.
+         * @enum {string}
+         */
+        LocationSource: "openstreetmap" | "venue";
+        VenuePin: {
+            id: string;
+            shortName: string;
+            sportIds: string[];
+            bookingMethod: components["schemas"]["BookingMethod"];
+            location: components["schemas"]["Point"];
+            locationSource: components["schemas"]["LocationSource"];
+        };
+        VenuePins: {
+            items: components["schemas"]["VenuePin"][];
+            /** @description `true` when the area holds more than 300 venues and only 300 are returned. */
+            truncated: boolean;
+        };
+        /**
+         * @description `municipality` (municipiu), `town` (oraș) or `commune` (comună).
+         * @enum {string}
+         */
+        PlaceKind: "municipality" | "town" | "commune";
+        /** @description A town or commune of Romania, from OpenStreetMap (decision D5). */
+        Place: {
+            /**
+             * @description Treat it as opaque. The six cities of the old city picker keep their ids (`cluj`, `buc`, `bv`, `tm`, `iasi`,
+             *     `bm`), so ids already saved keep working.
+             */
+            id: string;
+            /** @description With diacritics, for example "Florești". */
+            name: string;
+            kind: components["schemas"]["PlaceKind"];
+            /** @description The county's name, for example "Cluj". Bucharest's is "București". */
+            county: string;
+            /**
+             * @description The city this place belongs to: the place itself, or the city of its metropolitan area (Florești belongs to
+             *     `cluj`), or Bucharest for every place in Ilfov. Every city id is also a place id, so
+             *     `GET /api/v1/places/{placeId}` with a `cityId` gives that city's name.
+             */
+            cityId: string;
+            cityName: string;
+        };
+        PlacesList: {
+            items: components["schemas"]["Place"][];
+        };
+        /** @description Exactly one of `location` and `placeId`; anything else is a 400. */
+        SetMyPlaceRequest: {
+            location?: components["schemas"]["Point"];
+            placeId?: string;
         };
         SportStats: {
             sportId: string;
@@ -1892,6 +2306,61 @@ export interface components {
          * @enum {string}
          */
         BugSeverity: "small" | "annoying" | "blocks";
+        /**
+         * @description - `harassment`: insults, threats or harassment;
+         *     - `offensive`: hateful, sexual or otherwise offensive content;
+         *     - `spam`: spam, scams or advertising;
+         *     - `other`: anything else; say what in `text`.
+         * @enum {string}
+         */
+        ReportReason: "harassment" | "offensive" | "spam" | "other";
+        /** @description Exactly one of `userId` and `messageId`. */
+        ReportInput: {
+            /**
+             * Format: uuid
+             * @description The player reported.
+             */
+            userId?: string;
+            /**
+             * Format: uuid
+             * @description The chat message reported. Its sender is the player reported.
+             */
+            messageId?: string;
+            reason: components["schemas"]["ReportReason"];
+            /** @description Optional, what happened in the reporter's words. */
+            text?: string;
+        };
+        ReportReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A player I blocked, by first name and initial only. */
+        BlockedPlayer: {
+            /** Format: uuid */
+            userId: string;
+            firstName: string;
+            initial: string;
+            /** Format: date-time */
+            blockedAt: string;
+        };
+        BlockedPlayersPage: {
+            items: components["schemas"]["BlockedPlayer"][];
+            nextCursor: string | null;
+        };
+        SuspendInput: {
+            /** @description Why, for the team's own record. Never shown to the person. */
+            note: string;
+        };
+        Suspension: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: date-time */
+            suspendedAt: string;
+            /** @description How many of the person's games were cancelled. */
+            gamesCancelled: number;
+        };
         BugReportForm: {
             area: components["schemas"]["BugArea"];
             /** @description "What happened?" Trimmed; only spaces is a 400. */
@@ -2011,9 +2480,22 @@ export interface components {
          *     - `match_found`: the person whose match request it fits (E6).
          *     - `payment_request`, `payment_reminder`: the player asked to pay (E10).
          *     - `next_occurrence`: the players of a repeating game (E10).
+         *     - `player_left`: the organiser, when a player leaves their game. The text names the player and the position
+         *       that opened, for example "Vlad left Football 6v6. A defender spot is open." A player removed by the
+         *       organiser does not cause one. Bursts are grouped like chat messages.
+         *     - `player_joined`: the organiser, when someone takes a spot straight from the invite link (`linkJoin: instant`,
+         *       decision D2). Accepting a request does not cause one. Bursts are grouped like chat messages.
+         *     - `removed_from_game`: the player the organiser removed. `gameId` is `null`, since the game is no longer theirs
+         *       to open.
+         *     - `game_reminder`: every accepted player and the organiser, before a game with a day and time that is not
+         *       cancelled: the evening before and 2 hours before it (decision D29, Q5). A reminder whose time had already
+         *       passed when the person got their spot, or when the game was moved, is skipped.
+         *     - `confirm_reminder`: players of a repeating game still `to_confirm` (decision D8), once, the evening before
+         *       the game, asking them to confirm or leave; they get it instead of `game_reminder`. The organiser gets one
+         *       too, saying how many have not confirmed, when any have not.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -2052,6 +2534,7 @@ export interface components {
         };
         NotificationSetting: {
             type: components["schemas"]["NotificationType"];
+            /** @description Sent only once my email is confirmed (`Me.emailConfirmedAt`). */
             email: boolean;
             push: boolean;
         };
@@ -2334,6 +2817,8 @@ export interface components {
             /** @description Finished games in this sport. */
             gamesPlayed: number;
             preferredPositionId: string | null;
+            /** @description Whether I blocked this player, to show "Block" or "Unblock" on the sheet. Whether they blocked me is never shown. */
+            blockedByMe: boolean;
         };
         /**
          * @description `have`: "I have a court", with a day and start time. `find_later`: "Find one later", with candidate days and time windows.
@@ -2576,12 +3061,26 @@ export interface components {
              * @description The user's own email. Never shown to other players.
              */
             email: string;
+            /**
+             * Format: date-time
+             * @description When the email was confirmed, or `null` if it never was. It is set by the link from
+             *     `POST /api/v1/auth/email-confirmation`, by a password reset, and from the start for accounts created with
+             *     Google. While it is `null`, no notification email is sent and Google sign-in is not linked to the account.
+             */
+            emailConfirmedAt: string | null;
             /** @description Starts as the name from Google or Apple, or the part of the email before "@" (decision D3). */
             firstName: string;
             /** @description Never shown to other players. */
             lastName: string | null;
-            /** @description A city id from the reference data. New accounts start in `cluj`. */
+            /** @description The city of the player's place (see the `places` tag). `cluj` until they set a place. */
             cityId: string;
+            /** @description The town or commune the player set (`PUT /api/v1/me/place`). `null` until they set one. */
+            place: components["schemas"]["Place"] | null;
+            /**
+             * @description The location the place was found from, kept for sorting venues by distance. `null` when the place was
+             *     picked from the search, or never set. The player's own data: it never appears for other players.
+             */
+            location: components["schemas"]["Point"] | null;
             /** @description `all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise. */
             mainSport: string;
             language: components["schemas"]["Language"];
@@ -2657,11 +3156,20 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        EmailConfirmationRequest: {
+            /** @description The token from the emailed link. */
+            token: string;
+        };
         /** @description Only the fields sent are changed. */
         UpdateMeRequest: {
             firstName?: string;
             /** @description An empty string clears it. */
             lastName?: string;
+            /**
+             * @deprecated
+             * @description Use `PUT /api/v1/me/place`. Still accepted while the website moves over (COURTAL-140): it sets the place to
+             *     this city and deletes any saved location.
+             */
             cityId?: string;
             /** @description `all`, or a sport id. */
             mainSport?: string;
@@ -2759,6 +3267,23 @@ export interface components {
                  *       "title": "Request cancelled",
                  *       "status": 409,
                  *       "detail": "This request is cancelled. Send a new one instead."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No place has this id, or the location is outside Romania. */
+        PlaceNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/place-not-found",
+                 *       "title": "Place not found",
+                 *       "status": 404,
+                 *       "detail": "This location is not in a town or commune of Romania."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -2994,6 +3519,23 @@ export interface components {
                  *       "title": "Invalid or expired token",
                  *       "status": 401,
                  *       "detail": "Sign in again."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `account-suspended`: the team suspended this account. It cannot sign in. */
+        AccountSuspended: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/account-suspended",
+                 *       "title": "Account suspended",
+                 *       "status": 403,
+                 *       "detail": "This account is suspended, so you cannot sign in."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -3312,6 +3854,7 @@ export interface operations {
             200: components["responses"]["SessionOk"];
             400: components["responses"]["ValidationError"];
             401: components["responses"]["InvalidCredentials"];
+            403: components["responses"]["AccountSuspended"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -3346,6 +3889,27 @@ export interface operations {
             200: components["responses"]["SessionOk"];
             400: components["responses"]["ValidationError"];
             401: components["responses"]["InvalidToken"];
+            403: components["responses"]["AccountSuspended"];
+            /**
+             * @description `email-not-confirmed`: an account with this email exists, but its email was never confirmed, so Google is
+             *     not linked to it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/email-not-confirmed",
+                     *       "title": "Confirm your email first",
+                     *       "status": 409,
+                     *       "detail": "An account with this email exists, but the email is not confirmed yet. Open the link we sent you, or reset your password, then sign in with Google again."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -3414,6 +3978,7 @@ export interface operations {
         responses: {
             200: components["responses"]["SessionOk"];
             401: components["responses"]["InvalidToken"];
+            403: components["responses"]["AccountSuspended"];
         };
     };
     signOut: {
@@ -3505,6 +4070,92 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["InvalidToken"];
+        };
+    };
+    sendEmailConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A link is on its way, unless the email is already confirmed. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    confirmEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "ec_4d7a1f9c2e6b8d0a3c5e7f9b1d3f5a7c"
+                 *     }
+                 */
+                "application/json": components["schemas"]["EmailConfirmationRequest"];
+            };
+        };
+        responses: {
+            /** @description The email is confirmed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            /** @description `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/confirmation-link-used",
+                     *       "title": "Link already used",
+                     *       "status": 409,
+                     *       "detail": "This link was already used. Sign in to see whether your email is confirmed."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `confirmation-link-expired`: the link is older than 1 hour, or is not one we sent. Send a new one with
+             *     `POST /api/v1/auth/email-confirmation`.
+             */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/confirmation-link-expired",
+                     *       "title": "Link expired",
+                     *       "status": 410,
+                     *       "detail": "This link has expired. Sign in and send yourself a new one."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getMe: {
@@ -4082,6 +4733,10 @@ export interface operations {
     listOpenGames: {
         parameters: {
             query?: {
+                /**
+                 * @description A city id (see the `places` tag). Games in the city's communes count as in the city. Leave it out for the
+                 *     player's own city, which is `cluj` until they set a place.
+                 */
                 cityId?: string;
                 /** @description A sport id, or `all`. */
                 sportId?: string;
@@ -4403,7 +5058,8 @@ export interface operations {
                      *       "sportId": "football",
                      *       "levelId": "adv",
                      *       "gamesPlayed": 40,
-                     *       "preferredPositionId": "def"
+                     *       "preferredPositionId": "def",
+                     *       "blockedByMe": false
                      *     }
                      */
                     "application/json": components["schemas"]["PlayerProfile"];
@@ -4978,14 +5634,12 @@ export interface operations {
             429: components["responses"]["MapLimitReached"];
         };
     };
-    listVenues: {
+    searchPlaces: {
         parameters: {
-            query?: {
-                cityId?: string;
-                /** @description Only venues that host this sport. Leave it out, or send `all`, for every sport. */
-                sportId?: string;
-                /** @description Part of the name or short name. Blank is the same as leaving it out. */
-                q?: string;
+            query: {
+                /** @description Part of the name, at least 2 characters. */
+                q: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -4993,7 +5647,161 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The venues. */
+            /** @description The matching places, best first. Empty when nothing matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    locatePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "lat": 46.738791,
+                 *       "lng": 23.500972
+                 *     }
+                 */
+                "application/json": components["schemas"]["Point"];
+            };
+        };
+        responses: {
+            /** @description The place the location is in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["PlaceNotFound"];
+        };
+    };
+    getPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                placeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["PlaceNotFound"];
+        };
+    };
+    setMyPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMyPlaceRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["PlaceNotFound"];
+        };
+    };
+    listVenuePins: {
+        parameters: {
+            query: {
+                /** @description The southern edge, in degrees of latitude. */
+                south: number;
+                /** @description The western edge, in degrees of longitude. */
+                west: number;
+                /** @description The northern edge. Larger than `south`. */
+                north: number;
+                /** @description The eastern edge. Larger than `west`. */
+                east: number;
+                /**
+                 * @description Only venues that host this sport. Leave it out, or send `all`, for every venue. As in `listVenues`, a venue
+                 *     with an empty `sportIds` is shown only with `all`.
+                 */
+                sportId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pins in the area. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenuePins"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listVenues: {
+        parameters: {
+            query?: {
+                /** @description A city id (see the `places` tag), or `all` for the whole country. Leave it out for the player's city. */
+                cityId?: string;
+                /** @description Only venues that host this sport. Leave it out, or send `all`, for every sport. */
+                sportId?: string;
+                /** @description Part of the name or short name. Blank is the same as leaving it out. */
+                q?: string;
+                sort?: components["schemas"]["VenueSort"];
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of venues. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5187,6 +5995,255 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description Sent to the team. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "2e4a6c8e-0a2c-4e6a-8c0e-2a4c6e8a0c2e",
+                     *       "createdAt": "2026-12-10T21:05:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReportReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/message-not-found",
+                     *       "title": "Message not found",
+                     *       "status": 404,
+                     *       "detail": "This message is not in any of your chats."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMyBlocks: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of blocked players. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "userId": "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+                     *           "firstName": "Cristi",
+                     *           "initial": "C",
+                     *           "blockedAt": "2026-12-10T21:06:00Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BlockedPlayersPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    blockPlayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "userId": "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+                     *       "firstName": "Cristi",
+                     *       "initial": "C",
+                     *       "blockedAt": "2026-12-10T21:06:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BlockedPlayer"];
+                };
+            };
+            /** @description `validation`: I tried to block myself. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `player-not-found`: no such player. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/player-not-found",
+                     *       "title": "Player not found",
+                     *       "status": 404,
+                     *       "detail": "This player does not exist."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unblockPlayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    suspendPlayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "note": "Two reports of insults in chat, checked by the team."
+                 *     }
+                 */
+                "application/json": components["schemas"]["SuspendInput"];
+            };
+        };
+        responses: {
+            /** @description Suspended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "userId": "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+                     *       "suspendedAt": "2026-12-11T08:30:00Z",
+                     *       "gamesCancelled": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Suspension"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `player-not-found`: no such player. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reinstatePlayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account works again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `player-not-found`: no such player. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getCostSplit: {
