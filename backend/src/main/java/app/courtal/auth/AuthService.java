@@ -24,12 +24,19 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final PasswordPolicy policy;
     private final Clock clock;
+    private final SuspendedAccounts suspended;
 
-    AuthService(UserRepository users, PasswordEncoder passwords, PasswordPolicy policy, Clock clock) {
+    AuthService(
+            UserRepository users,
+            PasswordEncoder passwords,
+            PasswordPolicy policy,
+            Clock clock,
+            SuspendedAccounts suspended) {
         this.users = users;
         this.passwords = passwords;
         this.policy = policy;
         this.clock = clock;
+        this.suspended = suspended;
         this.dummyHash = passwords.encode("not-a-real-password-" + UUID.randomUUID());
     }
 
@@ -56,7 +63,10 @@ public class AuthService {
         return users.saveAndFlush(user);
     }
 
-    /** The user if the email and password match an email account; otherwise 401, the same for an unknown email. */
+    /**
+     * The user if the email and password match an email account; otherwise 401, the same for an unknown email. A
+     * suspended account with the right password gets 403 {@code account-suspended}.
+     */
     @Transactional
     public User signIn(String email, String password) {
         String normalized = User.normalizeEmail(email);
@@ -72,6 +82,7 @@ public class AuthService {
                     "Wrong email or password",
                     "Check your email and password and try again.");
         }
+        suspended.check(identity.getUser().getId());
         identity.setLastUsedAt(clock.instant());
         if (passwords.upgradeEncoding(hash)) {
             identity.setPasswordHash(passwords.encode(password));
@@ -88,13 +99,14 @@ public class AuthService {
      * Google: the account already linked to this Google user; else the account with the same verified email, which
      * gets Google linked if that email is confirmed (decision D29, Q1); else a new account named after the Google
      * profile, whose email is confirmed from the start. A verified Google email that is the account's own also
-     * confirms it.
+     * confirms it. A suspended account gets 403 {@code account-suspended}, and nothing is linked to it.
      */
     @Transactional
     public ProviderSignIn signInWithGoogle(GoogleSignIn.GoogleIdentity google, Language language) {
         User linked =
                 users.findByIdentity(SignInProvider.google, google.subject()).orElse(null);
         if (linked != null) {
+            suspended.check(linked.getId());
             linked.identity(SignInProvider.google).ifPresent(i -> {
                 i.setLastUsedAt(clock.instant());
                 i.setProviderEmail(google.email());
@@ -117,6 +129,7 @@ public class AuthService {
         String email = User.normalizeEmail(google.email());
         User existing = users.findByNormalizedEmail(email).orElse(null);
         if (existing != null) {
+            suspended.check(existing.getId());
             if (!google.emailVerified()) {
                 throw new ApiException(
                         HttpStatus.CONFLICT,
