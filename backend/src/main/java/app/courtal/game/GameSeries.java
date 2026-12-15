@@ -263,13 +263,15 @@ public class GameSeries {
 
     /**
      * Creates every game that is due by {@code today} (Cluj date), as the scheduled job does. Returns how many games it
-     * created. A day missed while the server was down is skipped, never created in the past.
+     * created. A day missed while the server was down is skipped, never created in the past. A series whose organiser
+     * is suspended waits, creating nothing (decision D29, Q2); after reinstatement it goes on from the next day due.
      */
     @Transactional
     public int createDue(LocalDate today) {
         List<Row> due = jdbc.query(
-                "SELECT * FROM game_series WHERE status = 'active' AND next_day <= :limit ORDER BY next_day"
-                        + " FOR UPDATE SKIP LOCKED",
+                "SELECT * FROM game_series s WHERE status = 'active' AND next_day <= :limit"
+                        + " AND NOT EXISTS (SELECT 1 FROM suspensions su WHERE su.user_id = s.organiser_id)"
+                        + " ORDER BY next_day FOR UPDATE OF s SKIP LOCKED",
                 Map.of("limit", Date.valueOf(today.plusDays(CREATE_DAYS_BEFORE))),
                 (rs, i) -> map(rs));
         int created = 0;

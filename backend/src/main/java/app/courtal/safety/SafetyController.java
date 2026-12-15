@@ -7,42 +7,55 @@ import app.courtal.api.model.ReportInputDto;
 import app.courtal.api.model.ReportReceiptDto;
 import app.courtal.api.model.SuspendInputDto;
 import app.courtal.api.model.SuspensionDto;
-import app.courtal.common.error.ApiException;
+import app.courtal.auth.CurrentUser;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Reports, blocks and suspensions (COURTAL-169). They answer 501 until COURTAL-170 builds them. */
+/** Reports, blocks and the team's suspensions (decision D29, Q2). */
 @RestController
 class SafetyController implements SafetyApi {
 
+    private final Reports reports;
+    private final Blocks blocks;
+    private final Suspensions suspensions;
+
+    SafetyController(Reports reports, Blocks blocks, Suspensions suspensions) {
+        this.reports = reports;
+        this.blocks = blocks;
+        this.suspensions = suspensions;
+    }
+
     @Override
     public ResponseEntity<ReportReceiptDto> sendReport(ReportInputDto body) {
-        throw ApiException.notImplemented("Reporting");
+        return ResponseEntity.status(HttpStatus.CREATED).body(reports.send(CurrentUser.id(), body));
     }
 
     @Override
     public ResponseEntity<BlockedPlayersPageDto> listMyBlocks(String cursor, Integer limit) {
-        throw ApiException.notImplemented("Blocking");
+        return ResponseEntity.ok(blocks.list(CurrentUser.id(), cursor, limit));
     }
 
     @Override
     public ResponseEntity<BlockedPlayerDto> blockPlayer(UUID userId) {
-        throw ApiException.notImplemented("Blocking");
+        return ResponseEntity.ok(blocks.block(CurrentUser.id(), userId));
     }
 
     @Override
     public ResponseEntity<Void> unblockPlayer(UUID userId) {
-        throw ApiException.notImplemented("Blocking");
+        blocks.unblock(CurrentUser.id(), userId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<SuspensionDto> suspendPlayer(UUID userId, SuspendInputDto body) {
-        throw ApiException.notImplemented("Suspending an account");
+        return ResponseEntity.ok(suspensions.suspend(CurrentUser.id(), userId, body.getNote()));
     }
 
     @Override
     public ResponseEntity<Void> reinstatePlayer(UUID userId) {
-        throw ApiException.notImplemented("Suspending an account");
+        suspensions.reinstate(CurrentUser.id(), userId);
+        return ResponseEntity.noContent().build();
     }
 }

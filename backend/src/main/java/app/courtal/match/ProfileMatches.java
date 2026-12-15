@@ -3,6 +3,7 @@ package app.courtal.match;
 import app.courtal.api.model.OpenGamesPageDto;
 import app.courtal.common.PageCursor;
 import app.courtal.game.OpenGames;
+import app.courtal.safety.Blocks;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,8 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Open games that match my profile, for the Home feed (decision D10), by the rules of Find a match ({@link MatchRules},
  * D7) applied to my profile instead of a request: one of my sports, my city, my level for that sport inside the game's
- * range (Beginner games only without one), a free public spot, and not a game I organise, asked to join or joined.
- * Every day and hour counts, and the distance is not used. Soonest first.
+ * range (Beginner games only without one), a free public spot, and not a game I organise, asked to join or joined,
+ * nor one organised by someone I blocked or who blocked me (decision D29, Q2). Every day and hour counts, and the
+ * distance is not used. Soonest first.
  */
 @Service
 public class ProfileMatches {
@@ -59,7 +61,11 @@ public class ProfileMatches {
                 .addValue("now", Timestamp.from(clock.instant().truncatedTo(ChronoUnit.MICROS)))
                 .addValue("beginner", MatchRules.BEGINNER)
                 .addValue("limit", limit + 1);
-        StringBuilder sql = new StringBuilder(SQL).append(" AND ").append(OpenGames.FREE_PUBLIC_SPOT);
+        StringBuilder sql = new StringBuilder(SQL)
+                .append(" AND NOT ")
+                .append(Blocks.eitherWay("g.organiser_id", ":me"))
+                .append(" AND ")
+                .append(OpenGames.FREE_PUBLIC_SPOT);
         if (after != null) {
             sql.append(" AND (g.starts_at, g.id) > (:afterAt, :afterId)");
             p.addValue("afterAt", Timestamp.from(after.at())).addValue("afterId", after.id());

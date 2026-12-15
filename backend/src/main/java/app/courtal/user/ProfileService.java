@@ -146,8 +146,10 @@ public class ProfileService {
     }
 
     /**
-     * Deletes the account: the user row, their sign-in methods, sports, sessions and reset links. Their spots in games
-     * stay, marked as a former player and shown as "Former player" (decision D15 settles the details).
+     * Deletes the account: the user row, their sign-in methods, sports, sessions and reset links, their blocks both
+     * ways and the reports they made (the foreign keys cascade, V25). Reports about them stay, without the link to the
+     * account, until E11-S6's retention rules say how long. Their spots in games stay, marked as a former player and
+     * shown as "Former player" (decision D15 settles the details).
      */
     @Transactional
     public void delete(UUID userId) {
