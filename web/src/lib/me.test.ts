@@ -12,9 +12,12 @@ vi.mock("./api/browser", () => {
 const ME = {
   id: "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63",
   email: "andrei.pop@example.com",
+  emailConfirmedAt: null,
   firstName: "Andrei",
   lastName: "Pop",
   cityId: "cluj",
+  place: null,
+  location: null,
   mainSport: "football",
   language: "ro",
   avatarUrl: null,
