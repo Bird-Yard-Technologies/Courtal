@@ -35,6 +35,7 @@ const joined = (firstName: string): RosterPlayer => ({
 /** Screenshot 16-organiser: Football 6v6 at Făget on Saturday 12 December at 19:00, with Vlad and Mara. */
 function football(changes: Partial<Game> = {}): Game {
   return {
+    groupId: null,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
     inviteLink: "https://courtal.ro/g/7KQ2WD",
@@ -200,6 +201,7 @@ describe("Edit game", () => {
 
   describe("of a series", () => {
     const series = (status: "active" | "paused" | "ended"): Game["series"] => ({
+      groupId: null,
       id: "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
       repeat: "weekly",
       status,

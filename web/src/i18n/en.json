@@ -639,7 +639,8 @@
     "failed": "That did not work. Try again.",
     "forgotNeedsEmail": "Enter your email to get a reset link.",
     "resetFailed": "The reset link could not be sent. Try again.",
-    "sessionEnded": "Your session ended. Sign in again."
+    "sessionEnded": "Your session ended. Sign in again.",
+    "googleNotConfirmed": "Confirm your email first: open the link we sent you, or reset your password. Then sign in with Google again."
   },
   "resetPassword": {
     "title": "Set a new password",
@@ -739,5 +740,20 @@
     "title": "Page not found",
     "body": "The link may be old or mistyped.",
     "home": "Go to Home"
+  },
+  "confirmEmail": {
+    "title": "Confirm your email",
+    "working": "Confirming your email",
+    "done": "Your email is confirmed. Notification emails can reach you now.",
+    "used": "This link was already used.",
+    "expired": "This link has expired.",
+    "open": "Open Courtal",
+    "sendAgain": "Send the link again",
+    "sent": "Link sent to {email}",
+    "sentPlain": "A new link is on its way.",
+    "signInFirst": "Sign in, then send the link again from Profile.",
+    "tooMany": "Too many links in a short time. Try again later.",
+    "failed": "That did not work. Try again.",
+    "profileLine": "Notification emails start once you confirm {email}."
   }
 }

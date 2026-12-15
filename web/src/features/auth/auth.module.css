@@ -261,3 +261,52 @@
   color: var(--color-abyss);
   font-size: 1.0625rem;
 }
+
+/* The line on Profile while the email is not confirmed (COURTAL-168): the text, then a text button. */
+.confirmLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin: 14px 0 0;
+  padding: 6px 14px;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-info);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.confirmText {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.confirmSend {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.confirmSend:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.confirmSend:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

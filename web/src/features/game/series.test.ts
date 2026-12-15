@@ -20,6 +20,7 @@ const ro = messagesFor("ro").gameSheet;
 
 /** Every Wednesday at 19:00 in Cluj; the next game to add is on 23 December. */
 const series = (changes: Partial<Series> = {}): Series => ({
+  groupId: null,
   id: "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
   repeat: "weekly",
   status: "active",
