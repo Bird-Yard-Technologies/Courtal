@@ -189,5 +189,10 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Map locations come from OpenStreetMap, used with its credit ("OpenStreetMap contributors") wherever a location is shown. Venues can correct them later. Coordinates read from Google Maps are never stored (2026-12-14).
   - Venues in Florești and Apahida belong to Cluj-Napoca (city id `cluj`), with the locality in the address, so people looking in Cluj-Napoca find them (2026-12-14).
   - Every phone number the research found goes in; the team cleans them afterwards, like the other details (2026-12-14).
+  - **The venue map in Organise is Google Maps** (2026-12-14). It shows a pin for each venue and centres on the one picked from the search (COURTAL-130).
+    - The pins use our own coordinates, from OpenStreetMap, so its credit stays next to Google's. Coordinates from Google are still never stored.
+    - An account can load the map at most 70 times a day (COURTAL-131). Over that, the venue search works without the map.
+    - A daily cap on map loads is set in Google Cloud, so the map can be cut off for the day but never cause a bill.
+- **Still open:** whether the map needs the visitor's consent and what the privacy policy says about it, because it sends their IP address to Google (part of D15, COURTAL-29).
 - **Date:** 2026-12-11, completed 2026-12-14
 - **Jira:** COURTAL-124
