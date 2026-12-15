@@ -60,7 +60,9 @@ class ReferenceDataTest extends IntegrationTest {
         assertThat(count("format_positions")).isEqualTo(formatPositions);
         assertThat(count("positions")).isEqualTo(seed.get("POSITIONS").size());
         assertThat(count("levels")).isEqualTo(seed.get("LEVELS").size()).isEqualTo(3);
-        assertThat(count("cities")).isEqualTo(seed.get("CITIES").size());
+        // The places (COURTAL-134) add every other city after the seed's, with sort_order 1000.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cities WHERE sort_order < 1000", Integer.class))
+                .isEqualTo(seed.get("CITIES").size());
         assertThat(count("venues")).isEqualTo(seed.get("VENUES").size());
         assertThat(count("venue_sports")).isEqualTo(venueSports);
         assertThat(count("badges")).isEqualTo(seed.get("BADGES").size()).isEqualTo(6);
