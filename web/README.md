@@ -21,6 +21,7 @@ The browser never calls the backend directly. It calls `/api/...` on the website
 | `COURTAL_API_URL` | `http://localhost:8080` | The backend, or the mock server at `http://localhost:4010`. Read when the website is built and when it starts. Put it in `web/.env.local` to change it locally |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | not set | The OAuth client id from Google Cloud, for "Continue with Google" (decision in `docs/decisions.md`: one client for every environment). It is public: browsers see it. Read when the website is built, and by `npm run dev`; put it in `web/.env.local` locally. The backend needs the same id in `GOOGLE_CLIENT_IDS`. Not set: the Google button says it is not available |
 | `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | not set | The Maps JavaScript API key from Google Cloud, for the venue map in Organise (decision D25). It is public: browsers see it, so it must be restricted to the website's address and capped in Google Cloud. Read when the website is built, and by `npm run dev`; put it in `web/.env.local` locally. Not set: Organise has no map, only the venue search, and Google is never contacted |
+| `COURTAL_VERSION` | not set | The build's name, such as `sha-1a2b3c4`. Read when the website is built, and sent with bug reports after the package's version ("0.1.0 sha-1a2b3c4"), so the team can tell which build a report came from. Without it a report says only "0.1.0". |
 | `COURTAL_GALLERY` | not set | `on` serves the component gallery in a production build, as the Playwright tests do. `npm run dev` always serves it |
 
 ## Commands
@@ -261,6 +262,24 @@ COURTAL-92, decision D8. Each game of a series is a game of its own, with its ow
   - **The organiser:** a player who has not confirmed has ", not confirmed yet" after the position, from the roster's `confirmed`. While someone has not, the sheet asks for the roster again each time it refreshes.
 - **Tests:** `e2e/series.spec.ts` plays the backend and keeps the series.
 
+## Bug report
+
+COURTAL-98, screenshot `20-bug`.
+
+- **Where:** `src/features/bug/`. `BugReport.tsx` is in the tabs' layout, so the "Something not working?" pill is on every in-app screen, also above open sheets, and not on Welcome or the invite page.
+- **The form** opens as `?sheet=bug` on top of whatever is open, and closing or sending it uncovers that again. It starts empty each time.
+  - **Where** starts on the screen the pill was tapped on: the top sheet's area, or the tab's (`areaOf()` in `report.ts`, from the prototype's `BUGWHERE`). A request's results on Home count as Find a match.
+  - **What happened?** is needed. Without it Send report is greyed out; a tap on it says "Tell us what happened first" and marks the field.
+  - **Add a screenshot** is on at the start.
+- **The screenshot:** a website cannot take one by itself, so `capture.ts` copies the page into an image with the `modern-screenshot` library and draws it as a JPEG, at most twice the screen's size.
+  - **Before the form opens.** The page is copied when the pill is tapped, which takes about a third of a second, and the form opens after that. Drawing it goes on while the person fills the form in.
+  - **Sheets on top.** Open sheets are modal dialogs, which only the browser draws above everything else. In the copy they are moved to the end of the page, in the order they opened, and a scrolled page is moved up by as much as it was scrolled.
+  - **Loaded when idle.** The library (about 20 kB) is fetched once the page is idle, not with the page, so the first tap does not wait for it.
+  - **When it fails** (the page could not be copied within 2.5 seconds, or the browser cannot draw it), the form says so and offers "Choose an image": PNG, JPEG or WebP, 5 MB at most. With neither, the report goes without a picture.
+  - **Why not html2canvas,** which the story names as an example: it draws the page itself instead of letting the browser do it, and drew our sheets in the wrong place, under the tab bar and without their buttons.
+- **Sent with it** (`POST /api/v1/bug-reports`, a `multipart/form-data` form): the area, the text, how much it gets in the way, the screen (`/games?sheet=game`: the tab and the open sheets by name, never an id), the device, operating system and browser (`device.ts`, from the user agent and, in Chromium, the browser's own details) and the website's version (see `COURTAL_VERSION`). The image goes under a name of ours, so a chosen file's own name is never sent.
+- **Tests:** `e2e/bug.spec.ts` reads each report in the page before it is sent, with the screenshot's type and size.
+
 ## Design tokens and type
 
 - **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.
@@ -305,7 +324,7 @@ COURTAL-92, decision D8. Each game of a series is a game of its own, with its ow
 - **Confirm dialog:** `<ConfirmDialog open title body cancelLabel confirmLabel onCancel onConfirm />`, before destructive actions. Focus starts on the neutral button, Escape is the neutral button, and a tap outside does nothing (as on iOS).
 - **Tab bar:** `<TabBar items current label />`, with links to the four tabs. Leave room for it at the bottom of the page with `var(--tab-bar-clearance)`.
 - **Header pills:** `CityPill`, `ChatButton` (with the unread badge) and `ProfileButton`, for the top of Home.
-- **Corner slot:** `<CornerSlot>` holds the "Something not working?" pill (`BugReportPill`, wired up in E10-S8) in the top right corner.
+- **Corner slot:** `<CornerSlot>` holds the "Something not working?" pill (`BugReportPill`) in the top right corner. The pill opens the bug report (see Bug report).
 - **Above sheets:** sheets are modal dialogs, which cover the page and make it unusable. So the toast and the corner slot are drawn inside the top open sheet (`useTopLayerHost()` in `top-layer.ts`), and the pill keeps working there.
 - **Test page:** http://localhost:3000/gallery/chrome shows each piece next to the kit's screenshots.
 
