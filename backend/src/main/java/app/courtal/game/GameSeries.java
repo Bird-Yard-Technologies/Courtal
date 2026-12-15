@@ -243,7 +243,8 @@ public class GameSeries {
                 s.startTime().format(DateTimeFormatter.ofPattern("HH:mm")),
                 s.endsOn(),
                 s.status() == Status.ended ? null : s.nextDay(),
-                latest.isEmpty() ? null : latest.getFirst());
+                latest.isEmpty() ? null : latest.getFirst(),
+                null);
     }
 
     private Row owned(UUID organiserId, UUID seriesId) {

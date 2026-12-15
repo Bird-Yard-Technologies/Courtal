@@ -131,6 +131,7 @@ public class Notifications {
                         rs.getString("text"),
                         rs.getObject("game_id", UUID.class),
                         rs.getObject("chat_id", UUID.class),
+                        null,
                         rs.getInt("count"),
                         rs.getTimestamp("read_at") != null,
                         rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),

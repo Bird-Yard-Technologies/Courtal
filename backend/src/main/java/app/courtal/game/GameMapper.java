@@ -100,7 +100,8 @@ public class GameMapper {
                         LinkJoinDto.fromValue(game.getLinkJoin().name()),
                         roster,
                         total - accepted.size(),
-                        utc(game.getCreatedAt()))
+                        utc(game.getCreatedAt()),
+                        null)
                 .series(series.dto(game.getSeriesId()));
     }
 

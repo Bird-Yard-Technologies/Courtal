@@ -122,7 +122,9 @@ public class MyGames {
                     organiser != null ? organiser : ro ? "Fost jucător" : "Former player",
                     rs.getInt("filled"),
                     rs.getInt("total"),
-                    organised ? rs.getInt("waiting") : 0);
+                    organised ? rs.getInt("waiting") : 0,
+                    null,
+                    null);
             return new Row(game, new PageCursor(rs.getTimestamp("sort_at").toInstant(), game.getId()));
         });
 

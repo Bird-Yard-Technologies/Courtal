@@ -1084,8 +1084,9 @@ paths:
         The game as a player sees it: hero data, info, open positions, the organiser and the players with their level,
         games played and position, and my status. The organiser also gets the requests waiting, and each player's
         `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, to the
-        members of its group, and to anyone signed in when the game is open to everyone, except a player the organiser
-        blocked who is not in it yet (`blockPlayer`). To others it does not exist.
+        members of its group, to anyone with an open spot offer for it (`listMySpotOffers`), and to anyone signed in
+        when the game is open to everyone, except a player the organiser blocked who is not in it yet (`blockPlayer`).
+        To others it does not exist.
         In a game of a group, `signUp`, `myReservePlace`, `mySpotOffers` and `myAttendance` carry only my own place.
       responses:
         "200":
@@ -1156,9 +1157,11 @@ paths:
         A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
         leave their own game; they cancel it instead. Cancelled and past games keep their roster.
 
-        In a game of a group, this also takes back a sign-up or a place among the reserves. A player with a spot who
-        leaves after the group's `lateAfter` time gets `attendance: late_cancel`, which only the organiser and the
-        player see. A spot that opens after the list is decided goes to a replacement in waves (`startReplacement`).
+        In a game of a group, this works as "Not this week" (`declineThisWeek`), from `signed_up`, `reserve` or
+        `accepted`: my status becomes `declined_week`, I am in the organiser's `left` list, and I am not asked to sign
+        up again. A player with a spot who leaves after the group's `lateAfter` time gets `attendance: late_cancel`
+        (`lateCancel` on the list), which only the organiser and the player see. A spot that opens after the list is
+        decided goes to a replacement in waves (`startReplacement`).
       responses:
         "204":
           description: Done.
@@ -1334,7 +1337,9 @@ paths:
         candidate day and stay upcoming until the last one has passed.
 
         With `role=joined`, the games of my groups are listed too once their sign-up opens, with `myStatus: null`
-        and `signUpClosesAt` while I have not answered ("Sign up by Saturday 20:00").
+        and `signUpClosesAt` while I have not answered ("Sign up by Saturday 20:00"). After "Not this week" or after
+        leaving, the game stays listed with `myStatus: declined_week` and `signUpClosesAt: null`, so I am not asked
+        again.
       parameters:
         - name: role
           in: query
@@ -2553,6 +2558,8 @@ paths:
         what each of us sees (decision D29, Q2):
         - they cannot ask to join, or join from the invite link, any game I organise. Those games do not exist for
           them: the game sheet, the invite page (when they are signed in) and joining answer `404`;
+        - they cannot join or be invited to a group I organise: the group's link page (when they are signed in) and
+          joining answer `404` `group-invite-not-found`;
         - we never see each other's open games and are never matched: in the open games list (Home and the Games
           tab) and in Find a match, games organised by either of us are left out for the other.
 
@@ -3203,7 +3210,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/GroupNotFound"
+          $ref: "#/components/responses/GroupMemberNotFound"
         "409":
           description: "`organiser-cannot-leave`: the organiser cannot remove themselves; they delete the group instead."
           content:
@@ -3242,7 +3249,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/GroupNotFound"
+          $ref: "#/components/responses/GroupMemberNotFound"
         "409":
           $ref: "#/components/responses/NotARequest"
 
@@ -3272,7 +3279,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/GroupNotFound"
+          $ref: "#/components/responses/GroupMemberNotFound"
         "409":
           $ref: "#/components/responses/NotARequest"
 
@@ -3286,7 +3293,7 @@ paths:
       description: |
         Organiser only, for the `rotation` rule. Replaces the whole list: members left out have no subgroup and come
         last at each close. Every subgroup must be one of the group's (`signUp.subgroupCount`); a group whose rule is
-        not `rotation` answers a validation error.
+        not `rotation`, or a member who is not in the group, answers a validation error.
       requestBody:
         required: true
         content:
@@ -3357,8 +3364,10 @@ paths:
       summary: Invite someone I played with
       description: |
         Organiser only. "Add from people you played with": the person must be in my `listPlayedWith`, otherwise it is
-        a validation error on `userId`. They get `group_invitation` and accept or decline it; until then they are not
-        a member. 409 `already-member` when they are a member, have asked to join or are already invited.
+        a validation error on `userId`. Someone I blocked, or who blocked me (`blockPlayer`), gets the same
+        validation error and no invitation, so the organiser cannot tell. They get `group_invitation` and accept or
+        decline it; until then they are not a member. 409 `already-member` when they are a member, have asked to join
+        or are already invited, and `request-declined` when I declined or removed them before.
       requestBody:
         required: true
         content:
@@ -3379,7 +3388,7 @@ paths:
         "404":
           $ref: "#/components/responses/GroupNotFound"
         "409":
-          $ref: "#/components/responses/AlreadyMember"
+          $ref: "#/components/responses/GroupJoinConflict"
 
   /api/v1/groups/{groupId}/invitation/accept:
     parameters:
@@ -3434,7 +3443,8 @@ paths:
       description: |
         What the person who opens the group's link may see: the group's name, sport, city and the organiser's first
         name. Never the members, not even how many there are. Works without an account. When the request is signed
-        in, `myStatus` says where the viewer stands.
+        in, `myStatus` says where the viewer stands. Someone the organiser blocked, or who blocked the organiser
+        (`blockPlayer`), gets 404 `group-invite-not-found`, as if the group did not exist.
       security:
         - {}
         - cookieAuth: []
@@ -3467,7 +3477,8 @@ paths:
         - Someone with an invitation waiting becomes a member straight away.
 
         409 `already-member` when the person is a member or has asked already; `request-declined` when the organiser
-        declined or removed them.
+        declined or removed them. Someone the organiser blocked, or who blocked the organiser (`blockPlayer`), gets 404
+        `group-invite-not-found`.
       responses:
         "200":
           description: In, or asked.
@@ -3483,7 +3494,7 @@ paths:
         "404":
           $ref: "#/components/responses/GroupInviteNotFound"
         "409":
-          $ref: "#/components/responses/AlreadyMember"
+          $ref: "#/components/responses/GroupJoinConflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -3524,7 +3535,8 @@ paths:
       summary: Sign up for a game of my group
       description: |
         "I'm in" (F3). For members of the game's group, from `opensAt` until the game starts. With positions on,
-        send the position; with positions off, `positionId` is `null`.
+        send one of the positions the game uses (its `openPositions`, also one with no free spot left, where you wait
+        among its reserves); any other position is a validation error. With positions off, `positionId` is `null`.
         - Before `closesAt`, my status is `signed_up` until the list is decided, then `accepted` or `reserve`. With
           `first_come`, or for the subgroup with priority under `rotation`, a free spot is mine at once (`accepted`).
         - After `closesAt`, I go to the end of the reserves, or take a free spot straight away if there is one.
@@ -3569,8 +3581,9 @@ paths:
       summary: Not this week
       description: |
         "Not this week" for a game of my group: my status becomes `declined_week`, and I am not offered this game's
-        free spots. I can change my answer with `signUpForGame`. If I already had a spot, it works as leaving the
-        game (`leaveGame`): after `lateAfter` it counts as a late cancellation, and the spot goes to a replacement.
+        free spots. I can change my answer with `signUpForGame`. If I had signed up, or had a place among the reserves
+        or a spot, it is leaving the game (`leaveGame` does the same): I move to the organiser's `left` list; with a
+        spot after `lateAfter` it counts as a late cancellation, and the spot goes to a replacement.
       responses:
         "200":
           description: The game sheet after answering.
@@ -3599,8 +3612,9 @@ paths:
       summary: The organiser's list for a game of a group
       description: |
         Organiser only; to anyone else the game does not exist. "Playing" and "Reserves" in order, each with the
-        reason for the place, then who said "Not this week" and who has not answered. Before `closesAt` the list is
-        provisional. Also the free spots and the replacements running.
+        reason for the place, then who left, who said "Not this week" and who has not answered. Every member of the
+        group is in exactly one of these lists. Before `closesAt` the list is provisional. Also the free spots and the
+        replacements. The empty state's "Share invite" shares the group's link (`Group.inviteLink`).
 
         The reasons, late cancellations and attendance are visible to the organiser only. A player sees only their
         own status, place and reason, in the game sheet (`GameDetail.signUp`). 409 `not-a-group-game` for a game
@@ -3665,7 +3679,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/GameNotFound"
+          $ref: "#/components/responses/GameMemberNotFound"
         "409":
           $ref: "#/components/responses/SignUpConflict"
 
@@ -3686,7 +3700,7 @@ paths:
 
         Everyone in a wave gets `spot_offer`; the first to take it gets the spot. When fewer than two waves of time
         are left before the game, the remaining waves go out together. 409 `no-free-spot` when the position has no
-        free spot without a replacement already running.
+        free spot left in `SignUpList.openPositions` (spots with a replacement running are not counted there).
       requestBody:
         required: true
         content:
@@ -3755,8 +3769,8 @@ paths:
       description: |
         "Take the spot". The first person to take it gets it (`accepted`) and joins the game's chat; everyone else in
         the waves gets `spot_filled`. When two people take it at the same moment, exactly one wins and the other gets
-        409 `offer-taken`. 409 `offer-expired` when my wave has passed or the game has started. 404 `offer-not-found`
-        when the offer was never made to me.
+        409 `offer-taken`. An offer lasts until the game starts, also after the next wave gets it: 409 `offer-expired`
+        only once the game has started. 404 `offer-not-found` when the offer was never made to me.
       responses:
         "200":
           description: The game sheet, with my spot.
@@ -3816,7 +3830,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/GameNotFound"
+          $ref: "#/components/responses/GameMemberNotFound"
         "409":
           description: "`attendance-not-open`: before the game starts, or more than 30 days after it."
           content:
@@ -4939,7 +4953,7 @@ components:
 
     CostSplitPlayer:
       type: object
-      required: [membershipId, userId, firstName, paid, requested]
+      required: [membershipId, userId, firstName, paid, requested, attendance]
       properties:
         membershipId:
           type: string
@@ -4957,7 +4971,7 @@ components:
           description: A request was sent to this player.
         attendance:
           description: |
-            Whether the player came (F5), from the game's start; `null` or left out before it. The organiser only sees
+            Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
             this list.
           oneOf:
             - $ref: "#/components/schemas/Attendance"
@@ -4989,8 +5003,10 @@ components:
           type: array
           description: |
             Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
-            late are listed too, after the others, with `attendance: late_cancel`; they are not counted in
-            `filledSpots`.
+            late are listed too, after the others, with `attendance: late_cancel`. By default they are out of the
+            split (D29 Q6): they are not counted in `filledSpots`, and get no new request or reminder. They keep
+            their Paid toggle and `requested`, so a request sent before they left can still be marked Paid. Keeping
+            them in the split is the organiser's choice per game, which COURTAL-209 adds.
           items:
             $ref: "#/components/schemas/CostSplitPlayer"
 
@@ -5053,12 +5069,18 @@ components:
         - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
           is filled or when every wave passed without a taker.
 
-        The group types carry `groupId`; the sign-up and spot types carry `gameId`.
+        Where they open:
+        - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
+          (`getGroup`); their push `url` is `https://courtal.app/groups/{groupId}`. For `group_invitation`, the sheet
+          has `myRole: invited`, and the person answers with `acceptGroupInvitation` or `declineGroupInvitation` by
+          `groupId` (the group's link code is the organiser's only).
+        - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled` carry `gameId` and open the game sheet
+          (`getGameDetail`); their push `url` is the game's link, `https://courtal.app/g/{code}`.
       enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled]
 
     Notification:
       type: object
-      required: [id, type, text, gameId, chatId, count, read, createdAt, updatedAt]
+      required: [id, type, text, gameId, chatId, groupId, count, read, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -5079,7 +5101,7 @@ components:
         groupId:
           type: [string, "null"]
           format: uuid
-          description: The group to open on tap, for the group types; `null` or left out otherwise.
+          description: The group to open on tap, for the group types; `null` otherwise.
         count:
           type: integer
           minimum: 1
@@ -5183,7 +5205,7 @@ components:
       description: |
         Not an endpoint: the JSON inside every web push, for the service worker. Show `text` with `tag` as the
         notification's tag, so an update of a grouped notification replaces the earlier one. On click, open `url`.
-      required: [notificationId, type, text, count, gameId, chatId, url, tag]
+      required: [notificationId, type, text, count, gameId, chatId, groupId, url, tag]
       properties:
         notificationId:
           type: string
@@ -5202,11 +5224,15 @@ components:
         chatId:
           type: [string, "null"]
           format: uuid
+        groupId:
+          type: [string, "null"]
+          format: uuid
+          description: The group, for the group types; `null` otherwise.
         url:
           type: string
           description: |
-            Where to go on click. The game's link when there is a game, the group's page for the group types,
-            otherwise the website.
+            Where to go on click: the game's link (`https://courtal.app/g/{code}`) when there is a game, the group
+            sheet (`https://courtal.app/groups/{groupId}`) for the group types, otherwise the website.
         tag:
           type: string
           description: The same for every update of one notification.
@@ -5225,7 +5251,7 @@ components:
         roster carry-over: nobody is carried over or `to_confirm`, the members sign up for each game with the group's
         settings, and sign-up never opens before the game exists (D29 Q25). A series without a group keeps D8. The
         series is linked through its games' `GameInput.groupId`; deleting the group ends the series.
-      required: [id, repeat, status, weekday, startTime, endsOn, nextDay, latestGameId]
+      required: [id, repeat, status, weekday, startTime, endsOn, nextDay, latestGameId, groupId]
       properties:
         id:
           type: string
@@ -5257,7 +5283,7 @@ components:
         groupId:
           type: [string, "null"]
           format: uuid
-          description: The group the series creates its games for; `null` or left out when it has none.
+          description: The group the series creates its games for; `null` when it has none.
 
     SeriesUpdate:
       type: object
@@ -5403,7 +5429,9 @@ components:
         - `signed_up`: a game of my group; I signed up and wait for the list to be decided at `closesAt`.
         - `reserve`: a game of my group; I am among the reserves, at the place in `myReservePlace`. I get the next
           free spot offered first, in that order. It does not count as a filled spot.
-        - `declined_week`: a game of my group; I said "Not this week".
+        - `declined_week`: a game of my group; I said "Not this week", or I left it after signing up, from a place
+          among the reserves or from a spot. I am not asked to sign up again, and I can still sign up until the game
+          starts.
       enum: [organiser, accepted, requested, to_confirm, signed_up, reserve, declined_week]
 
     PublicPosition:
@@ -5419,7 +5447,7 @@ components:
     OpenGame:
       type: object
       description: A card in "Open games near you" and on the Games tab.
-      required: [id, title, sportId, formatId, venue, startsAt, lengthMinutes, levelId, filled, total, publicPositions, organiserFirstName, myStatus]
+      required: [id, title, sportId, formatId, venue, startsAt, lengthMinutes, levelId, filled, total, publicPositions, organiserFirstName, myStatus, myReservePlace]
       properties:
         id:
           type: string
@@ -5459,7 +5487,7 @@ components:
         myReservePlace:
           type: [integer, "null"]
           minimum: 1
-          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null` or left out.
+          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`.
 
     OpenGamesPage:
       type: object
@@ -5536,7 +5564,7 @@ components:
     GameDetail:
       type: object
       description: The game sheet. `requests` and `openToEveryone` are only filled for the organiser.
-      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus]
+      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance]
       properties:
         id:
           type: string
@@ -5596,26 +5624,26 @@ components:
         groupId:
           type: [string, "null"]
           format: uuid
-          description: The group the game belongs to; `null` or left out when it is not a group's game.
+          description: The group the game belongs to; `null` when it is not a group's game.
         myReservePlace:
           type: [integer, "null"]
           minimum: 1
-          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null` or left out.
+          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`.
         signUp:
           description: |
-            A group's game only: its sign-up times and my own place and reason. `null` or left out for other games.
+            A group's game only: its sign-up times and my own place and reason. `null` for other games.
             Never anyone else's reason.
           oneOf:
             - $ref: "#/components/schemas/GameSignUp"
             - type: "null"
         mySpotOffers:
           type: array
-          description: Free spots of this game offered to me now (F4). Empty or left out when there are none.
+          description: Free spots of this game offered to me now (F4). `[]` when there are none.
           items:
             $ref: "#/components/schemas/SpotOffer"
         myAttendance:
           description: |
-            Whether I came, as the organiser marked it, from the game's start. Only my own; `null` or left out before
+            Whether I came, as the organiser marked it, from the game's start. Only my own; `null` before
             the start.
           oneOf:
             - $ref: "#/components/schemas/Attendance"
@@ -5630,7 +5658,7 @@ components:
 
     MyGame:
       type: object
-      required: [id, title, sportId, venue, startsAt, status, myStatus, organiserFirstName, filled, total, waitingRequests]
+      required: [id, title, sportId, venue, startsAt, status, myStatus, organiserFirstName, filled, total, waitingRequests, myReservePlace, signUpClosesAt]
       properties:
         id:
           type: string
@@ -5663,13 +5691,13 @@ components:
         myReservePlace:
           type: [integer, "null"]
           minimum: 1
-          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null` or left out.
+          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`.
         signUpClosesAt:
           type: [string, "null"]
           format: date-time
           description: |
             A game of my group whose sign-up is open and that I have not answered: when sign-up closes ("Sign up by
-            Saturday 20:00"). Otherwise `null` or left out.
+            Saturday 20:00"). Otherwise `null`.
 
     MyGamesPage:
       type: object
@@ -5832,6 +5860,12 @@ components:
             settings, and with `repeat` each next game is created for the group. Only with `court: have` (D22), and
             the group's `lateAfter` must come before the start. `null` or left out: not a group's game.
 
+            In a group's game, members always come in through sign-up. `linkJoin` and `openToEveryone` keep their
+            meaning for people who are not members: they join from the game's link or ask from the open list as for
+            any game, and only take a spot that is free when they come in (reason `joined_from_link` on the list).
+            A member who uses the game's link or the open list gets 409 `already-member` and signs up instead. To
+            invite people to the group itself, share the group's link (`Group.inviteLink`).
+
     RosterPlayer:
       type: object
       description: Someone holding a spot. First name only; never contact details or last names.
@@ -5887,7 +5921,7 @@ components:
     Game:
       type: object
       description: A game as its organiser sees it.
-      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt]
+      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId]
       properties:
         id:
           type: string
@@ -5959,7 +5993,7 @@ components:
         groupId:
           type: [string, "null"]
           format: uuid
-          description: The group the game belongs to; `null` or left out when it is not a group's game.
+          description: The group the game belongs to; `null` when it is not a group's game.
 
     InviteMessage:
       type: object
@@ -6466,8 +6500,10 @@ components:
         daysBefore:
           type: integer
           minimum: 0
-          maximum: 3
-          description: 0 is the game's day. At most 3, because the next game of a series is created 3 days before (D8).
+          maximum: 2
+          description: |
+            0 is the game's day, 1 the day before, 2 two days before. The next game of a series is created 3 days
+            before (D8), so every time comes after the game exists.
         time:
           type: string
           pattern: "^([01][0-9]|2[0-3]):(00|30)$"
@@ -6865,10 +6901,12 @@ components:
         - `no_subgroup`: "Not in a priority group" (`rotation`);
         - `signed_up_after_close`: "Signed up after the list was decided";
         - `moved_by_organiser`: "Moved by you";
-        - `took_offered_spot`: "Took a free spot".
+        - `took_offered_spot`: "Took a free spot";
+        - `joined_from_link`: "Joined from the game's link" (someone who is not a member, through the game's link or
+          the open list).
 
         Visible to the organiser only; a player sees their own (`GameDetail.signUp.myReason`).
-      enum: [organiser, priority_group, sign_up_order, sat_out_last_time, most_reliable, cancelled_late_last_time, no_subgroup, signed_up_after_close, moved_by_organiser, took_offered_spot]
+      enum: [organiser, priority_group, sign_up_order, sat_out_last_time, most_reliable, cancelled_late_last_time, no_subgroup, signed_up_after_close, moved_by_organiser, took_offered_spot, joined_from_link]
 
     GameSignUp:
       type: object
@@ -6928,6 +6966,42 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Subgroup"
             - type: "null"
+
+    SignUpLeaver:
+      type: object
+      description: |
+        A member who left the game or said "Not this week" after signing up. `lateCancel` is visible to the organiser
+        only.
+      required: [membershipId, userId, firstName, initial, level, subgroup, positionId, leftAt, lateCancel]
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        userId:
+          type: [string, "null"]
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+        subgroup:
+          oneOf:
+            - $ref: "#/components/schemas/Subgroup"
+            - type: "null"
+        positionId:
+          type: [string, "null"]
+          description: The position they had signed up for; `null` when positions are off.
+        leftAt:
+          type: string
+          format: date-time
+        lateCancel:
+          type: boolean
+          description: "They had a spot and left after `lateAfter`, so their attendance is `late_cancel`."
 
     SignUpEntry:
       type: object
@@ -7004,7 +7078,7 @@ components:
       description: |
         The organiser's list for a game of a group. Organiser only: the reasons, late cancellations and attendance
         are never shown to other players.
-      required: [gameId, groupId, rule, state, opensAt, closesAt, lateAfter, prioritySubgroup, playing, reserves, notThisWeek, notAnswered, openPositions, replacements]
+      required: [gameId, groupId, rule, state, opensAt, closesAt, lateAfter, prioritySubgroup, playing, reserves, left, notThisWeek, notAnswered, openPositions, replacements]
       properties:
         gameId:
           type: string
@@ -7039,8 +7113,16 @@ components:
           description: The reserves, in order; the first one is offered the next free spot first.
           items:
             $ref: "#/components/schemas/SignUpEntry"
+        left:
+          type: array
+          description: |
+            Members who signed up, or had a place among the reserves or a spot, and then left or said "Not this week".
+            Their status is `declined_week`. Most recent first.
+          items:
+            $ref: "#/components/schemas/SignUpLeaver"
         notThisWeek:
           type: array
+          description: Members who said "Not this week" without having signed up.
           items:
             $ref: "#/components/schemas/SignUpPerson"
         notAnswered:
@@ -7050,7 +7132,9 @@ components:
             $ref: "#/components/schemas/SignUpPerson"
         openPositions:
           type: array
-          description: Free spots, for "Find a replacement".
+          description: |
+            Free spots that no replacement is offering yet, per position: show "Find a replacement" where `open` is
+            more than 0. A spot with a replacement running is not counted here; it is in `replacements`.
           items:
             $ref: "#/components/schemas/OpenPosition"
         replacements:
@@ -7285,8 +7369,8 @@ components:
             detail: 2 defenders are already in. Keep at least 2 defender spots.
     JoinConflict:
       description: |
-        Joining is not possible now. `type` says why: `position-full`, `game-full`, `game-cancelled`, `game-past`
-        or `already-joined`.
+        Joining is not possible now. `type` says why: `position-full`, `game-full`, `game-cancelled`, `game-past`,
+        `already-joined`, or `already-member` (a member of the game's group, who signs up with `signUpForGame`).
       content:
         application/problem+json:
           schema:
@@ -7435,10 +7519,10 @@ components:
             title: Not a request
             status: 409
             detail: This person is not waiting for an answer.
-    AlreadyMember:
+    GroupJoinConflict:
       description: |
-        `already-member`: the person is a member, has asked to join or is invited already. `request-declined`: the
-        organiser declined or removed them.
+        Joining or inviting is not possible. `type` says why: `already-member` (the person is a member, has asked to
+        join or is invited already) or `request-declined` (the organiser declined or removed them).
       content:
         application/problem+json:
           schema:
@@ -7448,6 +7532,32 @@ components:
             title: Already in the group
             status: 409
             detail: You are already in this group.
+    GroupMemberNotFound:
+      description: |
+        `group-not-found`: no such group, or the user is not one of its members. `member-not-found`: the member is not
+        in this group.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/member-not-found
+            title: Member not found
+            status: 404
+            detail: This person is not in the group.
+    GameMemberNotFound:
+      description: |
+        `game-not-found`: no such game, or the user is not its organiser. `member-not-found`: the membership is not a
+        player of this game.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/member-not-found
+            title: Member not found
+            status: 404
+            detail: This person is not in the game.
     NotAMember:
       description: "`not-a-member`: the game belongs to a group the user is not a member of."
       content:
@@ -7668,6 +7778,7 @@ components:
         endsOn: null
         nextDay: "2026-12-23"
         latestGameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+        groupId: null
     NotificationSettings:
       summary: The defaults, on a server that sends push
       value:
@@ -7704,6 +7815,7 @@ components:
             text: 2 people asked to join Football 6v6
             gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
             chatId: null
+            groupId: null
             count: 2
             read: false
             createdAt: "2026-12-08T10:15:00Z"
@@ -7713,6 +7825,7 @@ components:
             text: Mara accepted you in Tennis doubles
             gameId: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
             chatId: null
+            groupId: null
             count: 1
             read: true
             createdAt: "2026-12-07T18:02:00Z"
@@ -7847,6 +7960,7 @@ components:
                   open: 1
               organiserFirstName: Mara
               myStatus: null
+              myReservePlace: null
             facts:
               day: "2026-12-09"
               startHour: 19
@@ -7871,6 +7985,7 @@ components:
                   open: 1
               organiserFirstName: Ioana
               myStatus: null
+              myReservePlace: null
             facts:
               day: "2026-12-11"
               startHour: 20
@@ -8119,6 +8234,7 @@ components:
                 open: 1
             organiserFirstName: Mara
             myStatus: null
+            myReservePlace: null
           - id: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
             title: Football 6v6
             sportId: football
@@ -8140,6 +8256,7 @@ components:
                 open: 1
             organiserFirstName: Vlad
             myStatus: requested
+            myReservePlace: null
         nextCursor: null
     GameDetail:
       summary: Vlad's Football 6v6, as Vlad sees it with one request waiting
@@ -8212,6 +8329,11 @@ components:
             organiser: false
             guest: true
         myStatus: organiser
+        myReservePlace: null
+        groupId: null
+        signUp: null
+        mySpotOffers: []
+        myAttendance: null
         openToEveryone: true
         requests:
           - membershipId: 3d4e5f6a-7b8c-4d9e-bf0a-2b3c4d5e6f7a
@@ -8247,6 +8369,8 @@ components:
             filled: 3
             total: 4
             waitingRequests: 0
+            myReservePlace: null
+            signUpClosesAt: null
           - id: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
             title: Football 6v6
             sportId: football
@@ -8260,6 +8384,8 @@ components:
             filled: 9
             total: 12
             waitingRequests: 0
+            myReservePlace: null
+            signUpClosesAt: null
         nextCursor: null
     GameInput:
       summary: Football 6v6 at Făget Sport Arena, Saturday at 19:00
@@ -8347,6 +8473,7 @@ components:
                 guest: false
         spotsOpen: 9
         createdAt: "2026-12-08T09:30:00Z"
+        groupId: null
     PublicInvite:
       summary: What a friend sees when they open the link
       value:
@@ -8755,6 +8882,7 @@ components:
         reserves:
           - { membershipId: 7a6d5fba-3bff-516f-bc22-cb3d4252bf9e, userId: f54674ae-a299-5683-9959-73e26a44749c, firstName: Andreea, initial: A, level: 3.2, subgroup: a, positionId: null, place: 1, reason: sign_up_order, signedUpAt: "2026-12-14T16:20:00Z" }
           - { membershipId: d8c8f02a-a0f8-590e-ab2b-f65ccc2b3bd8, userId: a0ae20ca-0b90-58a6-9b7d-19a0b69914a2, firstName: Paul, initial: P, level: 3.5, subgroup: a, positionId: null, place: 2, reason: cancelled_late_last_time, signedUpAt: "2026-12-14T16:00:05Z" }
+        left: []
         notThisWeek:
           - { membershipId: 5e686711-e838-5c40-980e-88066e013a11, userId: c4da2499-9fbb-545d-8574-6f248326ce86, firstName: Larisa, initial: L, level: 3.9, subgroup: b }
           - { membershipId: 57a1ca02-b4ed-59b1-b913-5509f50be442, userId: d804e97e-7ea2-528c-ba63-8bee45a2b11c, firstName: Ovidiu, initial: O, level: 4.1, subgroup: a }
@@ -8904,6 +9032,8 @@ components:
           - { membershipId: bec53e4c-f0b1-5ed5-8b50-50a6dc3c4d9a, userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, subgroup: null, positionId: fwd, place: 10, reason: sign_up_order, signedUpAt: "2026-12-15T18:30:00Z" }
           - { membershipId: f2ba5176-15b3-5603-a418-c13f5962b04b, userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, subgroup: null, positionId: def, place: 11, reason: sign_up_order, signedUpAt: "2026-12-16T07:50:00Z" }
         reserves: []
+        left:
+          - { membershipId: fddcc277-1051-54a2-bafe-40033b8c4b8a, userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4, firstName: Cristi, initial: C, level: 4.8, subgroup: null, positionId: def, leftAt: "2026-12-17T15:10:00Z", lateCancel: true }
         notThisWeek:
           - { membershipId: 2efc25ef-fefc-5a27-8ebb-2cf5ee7fa788, userId: e3ba2e5b-9b40-51f7-8817-4437ebfe1f11, firstName: Sergiu, initial: S, level: 3.1, subgroup: null }
         notAnswered:
@@ -8912,7 +9042,7 @@ components:
           - positionId: gk
             open: 0
           - positionId: def
-            open: 1
+            open: 0
           - positionId: mid
             open: 0
           - positionId: fwd

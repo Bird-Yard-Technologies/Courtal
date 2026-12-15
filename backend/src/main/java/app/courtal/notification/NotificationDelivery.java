@@ -171,6 +171,7 @@ class NotificationDelivery {
                         d.count(),
                         d.gameId(),
                         d.chatId(),
+                        null,
                         link(d),
                         d.notificationId().toString()))
                 .getBytes(StandardCharsets.UTF_8);
