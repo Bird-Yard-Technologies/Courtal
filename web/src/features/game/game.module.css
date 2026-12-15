@@ -635,3 +635,190 @@ button.player:focus-visible {
   font-weight: 500;
   color: var(--color-ink-2);
 }
+
+/*
+ * Split the cost (prototype, under Players on the organiser sheet) and the player's share on the game sheet:
+ * a white card with the price, the share, the method and each player with Paid or Not paid.
+ */
+.cost {
+  padding: 14px;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-info);
+}
+
+.priceRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.priceLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.priceInput {
+  flex: none;
+  width: 5.25rem;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-track);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: right;
+  box-sizing: border-box;
+}
+
+.priceInput:focus-visible,
+.payDetailsInput:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 0;
+}
+
+.priceUnit {
+  flex: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.splitLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.splitText {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.splitAmount {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.payMethods {
+  margin-top: 12px;
+}
+
+.payDetails {
+  margin-top: 12px;
+}
+
+.payDetailsLabel {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.payDetailsInput {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-track);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.payDetailsNote {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.payers {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.payerName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* Paid: Abyss with green text, as the prototype's toggle. */
+.paidOn {
+  background-color: var(--color-abyss);
+  color: var(--color-green);
+}
+
+.paidOn:focus-visible {
+  outline-color: var(--color-green);
+  outline-offset: 2px;
+}
+
+.sendPay {
+  margin-top: 10px;
+}
+
+.oweAmount {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.oweTo {
+  margin: 2px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.oweStatus {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.oweStatusPaid {
+  color: var(--color-status-green);
+}
+
+.ibanRow {
+  margin: 12px 0 0;
+}
+
+.ibanValue {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 600;
+  user-select: all;
+}

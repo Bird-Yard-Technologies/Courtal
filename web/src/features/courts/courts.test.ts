@@ -25,6 +25,7 @@ const labels = { tennis: "Tennis", football: "Football", padel: "Padel" };
 const venue = (changes: Partial<Venue>): Venue => ({
   id: "clujana",
   cityId: "cluj",
+  place: null,
   name: "Terenuri tenis Clujana",
   shortName: "Clujana",
   sportIds: ["tennis"],
@@ -32,6 +33,8 @@ const venue = (changes: Partial<Venue>): Venue => ({
   bookingNote: "Online, card payment",
   address: null,
   location: null,
+  locationSource: null,
+  distanceKm: null,
   bookingUrl: null,
   phone: null,
   photos: [],

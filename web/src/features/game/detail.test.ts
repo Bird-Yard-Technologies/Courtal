@@ -290,6 +290,7 @@ describe("the player sheet", () => {
     sportId: "football",
     levelId: "adv",
     gamesPlayed: 40,
+    blockedByMe: false,
     preferredPositionId: "def",
     ...changes,
   });
