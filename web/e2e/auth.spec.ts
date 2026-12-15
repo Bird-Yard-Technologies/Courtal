@@ -69,9 +69,11 @@ async function openSheet(page: Page, name: "signup" | "signin", button: string) 
 const openSignUp = (page: Page) => openSheet(page, "signup", "Get started");
 const openSignIn = (page: Page) => openSheet(page, "signin", "I have an account");
 
-async function expectHome(page: Page) {
-  await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Find your game." })).toBeVisible();
+/** Home, and for a new account "Your place" open over it (decision D5, COURTAL-140). */
+async function expectHome(page: Page, { newUser = false } = {}) {
+  await expect(page).toHaveURL(newUser ? "/?sheet=place" : "/");
+  await expect(page.getByRole("heading", { level: 1, name: "Find your game." })).toBeAttached();
+  if (newUser) await expect(page.getByRole("dialog", { name: "Your place" })).toBeVisible();
 }
 
 test.describe("Welcome and sign-in", () => {
@@ -129,7 +131,7 @@ test.describe("Welcome and sign-in", () => {
     await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await s.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await s.getByRole("button", { name: "Continue", exact: true }).click();
-    await expectHome(page);
+    await expectHome(page, { newUser: true });
     expect(sent).toEqual([
       { email: "ana.pop@example.com", password: "correct-horse-battery", language: "en" },
     ]);
@@ -255,7 +257,7 @@ test.describe("Welcome and sign-in", () => {
     const sent = await answer(page, "auth/google", { status: 200, body: SESSION });
     const s = await openSignUp(page);
     await s.getByRole("button", { name: "Continue with Google" }).click();
-    await expectHome(page);
+    await expectHome(page, { newUser: true });
     expect(sent).toEqual([{ idToken: "e2e-google-id-token" }]);
   });
 
@@ -302,7 +304,7 @@ test.describe("Welcome and sign-in", () => {
     await expect(s.getByRole("textbox", { name: "Password" })).toBeFocused();
     await page.keyboard.type("correct-horse-battery");
     await page.keyboard.press("Enter");
-    await expectHome(page);
+    await expectHome(page, { newUser: true });
     expect(sent).toHaveLength(1);
   });
 
@@ -347,7 +349,9 @@ test.describe("Welcome and sign-in", () => {
       await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
       await s.getByRole("textbox", { name: "Parolă" }).fill("correct-horse-battery");
       await submit.click();
-      await expect(page).toHaveURL("/");
+      // A new account: "Locul tău" opens over Home (COURTAL-140).
+      await expect(page).toHaveURL("/?sheet=place");
+      await expect(page.getByRole("dialog", { name: "Locul tău" })).toBeVisible();
       expect(sent[0].language).toBe("ro");
     });
   });

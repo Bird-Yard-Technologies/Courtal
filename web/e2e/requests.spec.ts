@@ -181,6 +181,8 @@ test.describe("Find a match: searching and results", () => {
 
   test("the dropdowns change the request in place", async ({ page }) => {
     const server = await setUp(page);
+    // Your place is in Bucharest and the request in Cluj-Napoca: Where offers the two (decision D5).
+    await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: { ...ME, cityId: "buc" } }));
     await openResults(page);
     await expect(title(page)).toHaveText("2 matches");
     await expect(filter(page, "Sport")).toContainText("Tennis");

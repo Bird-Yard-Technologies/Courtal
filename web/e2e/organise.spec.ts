@@ -329,8 +329,26 @@ test.describe("Organise a game", () => {
   test("a city without venues takes a typed venue name", async ({ page }) => {
     await openOrganise(page);
     const s = sheet(page);
+    // Where opens the place search (decision D5, COURTAL-140).
+    await page.route("**/api/v1/places?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: "buc",
+              name: "București",
+              kind: "municipality",
+              county: "București",
+              cityId: "buc",
+              cityName: "București",
+            },
+          ],
+        },
+      }),
+    );
     await s.getByRole("button", { name: /Cluj-Napoca/ }).click();
-    await s.getByRole("radio", { name: "Bucharest" }).click();
+    await s.getByRole("searchbox", { name: "Town or commune" }).fill("bucu");
+    await s.getByRole("button", { name: /^București/ }).click();
     await expect(s.getByRole("button", { name: /Bucharest/ })).toHaveAttribute("aria-expanded", "false");
     await expect(s.getByText("Players and courts in this city")).toBeVisible();
     await venueField(page).fill("Arena Nord");
