@@ -167,15 +167,17 @@ Record the source and the date checked for each.
 **What to build.**
 - **Into the repository:** move the script into `backend/tools/venues/` with a README. The Google key comes from `GOOGLE_MAPS_API_KEY` in the environment and is listed, without a value, in `.env.example`. The download cache stays out of git.
 - **Every town:** run the Google search in every town (municipiu and oraș, about 320) and in Bucharest's sectors, not only the 74 places of the first run. Run `--dry-run` first and put the number of paid requests and their cost in the story for the team to approve before the paid run.
-- **Keep the source:** for every venue, record where each detail came from (OpenStreetMap, Google Places, Booksport, the venue's site) and the date. Keep the Google place id of every venue found on Google.
+- **Keep the source:** for every venue, record where each detail came from (OpenStreetMap, Booksport, the venue's site) and the date.
+- **Google is only for finding venues (D5).** Keep the Google place id of every venue found on Google, and nothing else from Google. Names, addresses, coordinates, phones and websites from Google Places are never committed or kept; the download cache is deleted after each run, and within 30 days at most.
+- **Read the venue's own pages:** for every venue with a website or Facebook page, read its name, address, phones and booking page from there.
 - **Fix the filter:** venues such as Complexul Tineretului, Complexul Studențesc Tei and Baza ASPOL in Bucharest were dropped as non-court places. Keep places whose Google type is `sports_complex` when their name says court, base or complex, and list what is still dropped.
-- **Output** stays the raw list (`venues.csv`); turning it into Courtal venues is E7-S8.
+- **Output:** the raw list (`venues.csv`) holds only data Courtal may keep: details from OpenStreetMap, Booksport and the venues' own pages, plus Google place ids. Turning it into Courtal venues is E7-S8.
 
 **Done when.**
 - The scrape runs again from the repository with one command and the cached downloads.
 - The team has approved the cost and the full run is done.
 - The report shows the number of venues per county, and the dropped venues named above are in.
-- No key or token is committed.
+- No key or token is committed, and nothing from Google but place ids is in the output.
 
 ## STORY E7-S5 | Load Romania's towns, communes and metropolitan areas | backend | M | m4 | needs: D5
 
@@ -208,7 +210,7 @@ Record the source and the date checked for each.
   - list venues of a city (including the communes that belong to it) or near a location, sorted by distance, with cursor paging;
   - search by name across the country, accents ignored;
   - venues in a map area, for the pins on the venue map (COURTAL-130);
-  - each venue says where its location came from (OpenStreetMap, Google or the venue), so the website can show the right credit, and its sports may be empty while the team fills them in.
+  - each venue says where its location came from (OpenStreetMap or the venue), so the website can show OpenStreetMap's credit where it is needed, and its sports may be empty while the team fills them in.
 - **City fields** in existing endpoints (profile, games, match requests) say how they map to places.
 
 **Done when.**
@@ -234,17 +236,20 @@ Record the source and the date checked for each.
 
 **What to build.** A repeatable import from the scrape's output to venue data the backend loads, kept in `backend/` (not in `kit/data/seed.json`, which holds the 47 Cluj-Napoca venues):
 - **Which venues (D5):** a sport Courtal supports, not a stadium, and a phone, a website or a name of its own. Venues with only badminton, squash, handball or table tennis are left out.
+- **Own data only (D5):** a venue goes in only with a name, a location and a phone or a booking page from OpenStreetMap, Booksport or its own pages. A venue found only on Google without them goes to the review file with its place id, not into Courtal.
+- **Location:** from OpenStreetMap, or the address on the venue's own pages turned into coordinates with OpenStreetMap's geocoder (Nominatim, within its usage policy of one request a second).
 - **Sports:** soccer, football and futsal become football; volleyball and beach volleyball become volleyball; tennis, padel and basketball stay. A multi-sport or generic base goes in with no sports and a flag for the team (D5).
 - **Duplicates:** venues less than 150 m apart with similar names, and pitches of one complex, become one venue. A scraped venue that is one of the 47 Cluj-Napoca venues is merged into it and does not change it.
 - **Place:** every venue gets its place and city from its location (E7-S5), and the locality in the address when it is not the city itself.
 - **Booking:** online when a booking platform or plugin was found, phone when only a phone is known, mixed when both. The booking page is kept apart from the home page when the scrape found one. The booking lines in English and Romanian come from a few fixed sentences ("Online", "By phone", "Online and by phone"); the Romanian ones go to the team's review (D4).
 - **Phones:** written as +40 numbers, the booking number first and the others kept apart, as in the seed.
 - **Names:** a short name for cards; generic names get the locality ("Teren de sport, Feleacu").
-- **Ids and source:** stable ids that survive a new import; the source of each detail and the Google place id are kept (D5, D26).
-- **Review file:** a CSV for the team with every venue and its flags: no sport, no phone, generic name, merged duplicates, a mobile number that may be personal, low confidence.
+- **Ids and source:** stable ids that survive a new import; the source of each detail is kept, and the Google place id where there is one (D5).
+- **Review file:** a CSV for the team with every venue and its flags: no sport, no phone, generic name, merged duplicates, a mobile number that may be personal, low confidence, and the venues waiting for data of their own.
 
 **Done when.**
-- The import loads in an integration test and the counts are in the pull request: venues in, left out by reason, merged.
+- The import loads in an integration test and the counts are in the pull request: venues in, left out by reason, merged, waiting for data.
+- No detail in the venue data comes from Google, apart from place ids.
 - The 47 Cluj-Napoca venues are unchanged.
 - Every venue has a place and a city.
 
@@ -255,7 +260,7 @@ Record the source and the date checked for each.
 **What to build.**
 - The venue endpoints of E7-S6: by city with paging, near a location by distance, search across the country, and by map area.
 - Indexes so these stay fast with all the venues loaded.
-- The location source of each venue, for the credit.
+- The location source of each venue, for OpenStreetMap's credit.
 - Venues with no sports yet are listed but left out of sport filters.
 
 **Done when.**
@@ -264,14 +269,15 @@ Record the source and the date checked for each.
 
 ## STORY E7-S10 | Review the national venues | team | M | m4 | needs: E7-S8
 
-**Why.** D5 puts about 1,500 venues in with little checking. Like the Cluj-Napoca list (E7-S1), the team cleans them afterwards.
+**Why.** D5 puts about 800 to 850 venues in with little checking, and leaves the venues found only on Google waiting for data of their own. Like the Cluj-Napoca list (E7-S1), the team cleans them afterwards.
 
 **What to do,** working from the review file of E7-S8, starting with the largest cities:
 - fill in the sports of multi-sport and generic bases;
 - remove venues that are closed, private or do not take bookings;
 - check that mobile numbers are meant for the public, not a person's own;
 - review the Romanian booking lines (D4);
-- give names people can tell apart.
+- give names people can tell apart;
+- for venues waiting for data, find their details on their own pages or by contacting them. Never copy them from Google Maps (D5).
 
 Send the changes to agent A, who updates the venue data.
 
@@ -301,7 +307,7 @@ Send the changes to agent A, who updates the venue data.
 - **Courts tab:** "{n} venues in {city}" for the player's city, loaded page by page, and sorted by distance when the location is known.
 - **Venue search in Organise:** searches the whole country, with the city under each result.
 - **Venue map (COURTAL-130):** loads the pins for the area on screen.
-- **Credit:** "OpenStreetMap contributors" or Google's credit, matching where each shown location came from.
+- **Credit:** "OpenStreetMap contributors" wherever a location from OpenStreetMap is shown (D25).
 - **Venues with no sports yet** show without sport tags and are left out of sport filters.
 
 **Done when.**

@@ -276,16 +276,11 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 ## TASK D26 | Decide whether and when Google venue data is replaced | team,decision | S | m5 | needs: D5
 
-**Question.** D5 keeps, for now, the venue names, locations, phones and websites that the national scrape took from Google Places (about 1,300 venues). Should they be replaced with data from OpenStreetMap and the venues' own pages, and by when?
+**Question.** The national scrape took venue names, locations, phones and websites from Google Places (about 1,300 venues). Does Courtal keep them, and if so, until when?
 
-**Context.**
-- D25 said coordinates from Google are never stored; D5 made an exception for the national venues.
-- Google Maps Platform's terms limit how long content from the Places API may be stored. As far as the team knows, place ids may be kept and most other content only for a short time. Someone should read the current terms before this is decided.
-- Each kept venue records its source and its Google place id (E7-S8), so the Google ones can be found and replaced one by one.
+**Decision.** No Google data is kept. Google's terms allow storing a place id but not names, addresses, coordinates or phones, and looking them up live on every view would cost money for every venue opened. Courtal stores only the place id and takes the details from OpenStreetMap, Booksport and the venues' own pages. A venue with no data of its own waits on the team's review list (D5, E7-S8, E7-S10).
 
-**Proposed answer.** Replace them before the public beta: locations from OpenStreetMap or confirmed by the venue, phones and websites from the venue's own pages. Keep only the place id.
-
-**What this blocks.** The public beta (E11-S8).
+**Date.** 2026-12-15, settled together with D5.
 
 # EPIC E0 | Project foundations | m0
 

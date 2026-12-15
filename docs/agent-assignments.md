@@ -187,7 +187,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-104 | E11-S6 | Prepare privacy, terms and data retention | Team | unassigned | To Do | COURTAL-29 |
 | COURTAL-105 | E11-S7 | Do a quality pass on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-100 |
 | COURTAL-106 | E11-S8 | Complete the beta launch checklist | Team | unassigned | To Do | COURTAL-101, COURTAL-104, COURTAL-105 |
-| COURTAL-132 | D26 | Decide whether and when Google venue data is replaced | Team | unassigned | To Do | COURTAL-19 |
+| COURTAL-132 | D26 | Decide whether and when Google venue data is replaced | Team | unassigned | Done | COURTAL-19 |
 
 ### M6 Mobile apps
 
