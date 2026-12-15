@@ -3,8 +3,11 @@ package app.courtal.chat;
 import app.courtal.api.model.ChatMessageDto;
 import app.courtal.api.model.ChatSystemKeyDto;
 import app.courtal.game.GameEvents;
+import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,24 +54,37 @@ class ChatLifecycle {
         sync(e.gameId());
     }
 
+    /**
+     * "Vlad joined", from the link or by being accepted. Posted before the player is added, so it is not unread for
+     * them.
+     */
     @EventListener
     public void on(GameEvents.PlayerJoined e) {
+        post(e.gameId(), ChatSystemKeyDto.PLAYER_JOINED, e.userId());
         sync(e.gameId());
     }
 
     @EventListener
     public void on(GameEvents.RequestAccepted e) {
+        post(e.gameId(), ChatSystemKeyDto.PLAYER_JOINED, e.userId());
         sync(e.gameId());
     }
 
+    /**
+     * "Vlad left", so the group sees a spot opened. Posted after the player is out of the chat, so their live
+     * subscription has ended before it goes out.
+     */
     @EventListener
     public void on(GameEvents.PlayerLeft e) {
         sync(e.gameId());
+        post(e.gameId(), ChatSystemKeyDto.PLAYER_LEFT, e.userId());
     }
 
+    /** A removal reads as "Vlad left" too, without saying who removed whom. */
     @EventListener
     public void on(GameEvents.PlayerRemoved e) {
         sync(e.gameId());
+        post(e.gameId(), ChatSystemKeyDto.PLAYER_LEFT, e.userId());
     }
 
     /** Editing can add or remove friends named by the organiser. */
@@ -83,31 +99,44 @@ class ChatLifecycle {
      */
     @EventListener
     public void on(GameEvents.PaymentRequestsSent e) {
-        ChatSystemKeyDto key = e.reminder() ? ChatSystemKeyDto.PAYMENT_REMINDER : ChatSystemKeyDto.PAYMENT_REQUESTED;
+        post(e.gameId(), e.reminder() ? ChatSystemKeyDto.PAYMENT_REMINDER : ChatSystemKeyDto.PAYMENT_REQUESTED, null);
+    }
+
+    /**
+     * Adds a system message to the game's chat and sends it live once committed. {@code about} is the player a "left"
+     * or "joined" message names; such a message about nobody with an account (a friend added by name) is not posted.
+     */
+    private void post(UUID gameId, ChatSystemKeyDto key, UUID about) {
+        if (Chats.isAboutSomeone(key) && about == null) {
+            return;
+        }
         List<UUID> chat =
-                jdbc.queryForList("SELECT id FROM chats WHERE game_id = :game", Map.of("game", e.gameId()), UUID.class);
+                jdbc.queryForList("SELECT id FROM chats WHERE game_id = :game", Map.of("game", gameId), UUID.class);
         if (chat.isEmpty()) {
             return;
         }
         UUID chatId = chat.getFirst();
         UUID id = UUID.randomUUID();
-        java.time.Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-        Map<String, Object> p = Map.of("id", id, "chat", chatId, "key", key.getValue(), "now", Timestamp.from(now));
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("id", id)
+                .addValue("chat", chatId)
+                .addValue("key", key.getValue())
+                .addValue("about", about)
+                .addValue("now", Timestamp.from(now));
         jdbc.update(
-                "INSERT INTO chat_messages (id, chat_id, kind, system_key, sent_at)"
-                        + " VALUES (:id, :chat, 'system', :key, :now)",
+                "INSERT INTO chat_messages (id, chat_id, kind, system_key, about_user_id, sent_at)"
+                        + " VALUES (:id, :chat, 'system', :key, :about, :now)",
                 p);
         jdbc.update("UPDATE chats SET last_activity_at = :now WHERE id = :chat", p);
-        events.publishEvent(new ChatEvents.SystemPosted(
-                chatId,
-                new ChatMessageDto(
-                        id,
-                        chatId,
-                        ChatMessageDto.KindEnum.SYSTEM,
-                        key,
-                        null,
-                        null,
-                        now.atOffset(java.time.ZoneOffset.UTC))));
+        ChatMessageDto message = new ChatMessageDto(
+                id, chatId, ChatMessageDto.KindEnum.SYSTEM, key, null, null, now.atOffset(ZoneOffset.UTC));
+        if (about != null) {
+            List<String> name =
+                    jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", about), String.class);
+            message.setAbout(Chats.person(about, name.isEmpty() ? null : name.getFirst(), Language.en));
+        }
+        events.publishEvent(new ChatEvents.SystemPosted(chatId, message));
     }
 
     /** A cancelled game's chat becomes read-only straight away. */
