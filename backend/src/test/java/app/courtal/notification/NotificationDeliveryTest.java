@@ -188,6 +188,32 @@ class NotificationDeliveryTest extends GameTestSupport {
     }
 
     @Test
+    void aGroupNotificationOpensTheGroupSheet() throws Exception {
+        ObjectNode in = json.createObjectNode()
+                .put("name", "Volei miercuri")
+                .put("sportId", "volleyball")
+                .put("cityId", "cluj");
+        HttpResponse<String> created = call(andrei.token(), "POST", "/api/v1/groups", in);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        JsonNode group = json.readTree(created.body());
+        String code = group.get("code").asString();
+        ok(call(mara.token(), "POST", "/api/v1/group-invites/" + code + "/join", null));
+
+        assertThat(delivery.sendDue()).isEqualTo(2);
+
+        String link = "https://courtal.test/groups/" + group.get("id").asString();
+        JsonNode message = inbox().get("messages").get(0);
+        assertThat(message.get("Subject").asString()).isEqualTo("Mara asked to join the group Volei miercuri");
+        assertThat(emailText(message.get("ID").asString())).contains("Open in Courtal: " + link);
+        JsonNode push = pushes(andreisPhone).getFirst();
+        assertThat(push.get("type").asString()).isEqualTo("group_join_request");
+        assertThat(push.get("text").asString()).isEqualTo("Mara asked to join the group Volei miercuri");
+        assertThat(push.get("groupId").asString()).isEqualTo(group.get("id").asString());
+        assertThat(push.get("gameId").isNull()).isTrue();
+        assertThat(push.get("url").asString()).isEqualTo(link);
+    }
+
+    @Test
     void aBurstSendsOneEmailAndUpdatesTheSamePush() throws Exception {
         JsonNode game = create(andrei, football(tomorrow, "19:00", true, "def", "fwd"));
         ok(ask(mara, game, "def"));

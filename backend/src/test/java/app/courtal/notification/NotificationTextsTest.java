@@ -45,6 +45,10 @@ class NotificationTextsTest {
                 NotificationTexts.playerJoined(lang, 1, "Vlad", "Football 6v6"),
                 NotificationTexts.playerJoined(lang, 2, "Vlad", "Football 6v6"),
                 NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6"),
+                NotificationTexts.groupJoinRequest(lang, 1, "Mara", "Volei miercuri"),
+                NotificationTexts.groupJoinRequest(lang, 3, "Mara", "Volei miercuri"),
+                NotificationTexts.groupInvitation(lang, "Radu", "Volei miercuri"),
+                NotificationTexts.groupRequestAccepted(lang, "Radu", "Volei miercuri"),
                 NotificationTexts.gameReminder(lang, "Football 6v6", START, TODAY, "Făget Sport Arena"),
                 NotificationTexts.gameStartsSoon(lang, "Football 6v6", START, 120),
                 NotificationTexts.confirmReminder(lang, "Football 6v6", START, TODAY),
@@ -88,6 +92,26 @@ class NotificationTextsTest {
                 .isEqualTo("Mara removed you from Football 6v6");
         assertThat(NotificationTexts.removedFromGame(Language.ro, "Mara", "Fotbal 6v6"))
                 .isEqualTo("Mara te-a scos din Fotbal 6v6");
+    }
+
+    @Test
+    void groupTextsInBothLanguages() {
+        assertThat(NotificationTexts.groupJoinRequest(Language.en, 1, "Ana", "Volei miercuri"))
+                .isEqualTo("Ana asked to join the group Volei miercuri");
+        assertThat(NotificationTexts.groupJoinRequest(Language.en, 2, "Ana", "Volei miercuri"))
+                .isEqualTo("2 people asked to join the group Volei miercuri");
+        assertThat(NotificationTexts.groupJoinRequest(Language.ro, 1, "Ana", "Volei miercuri"))
+                .isEqualTo("Ana a cerut să intre în grupul Volei miercuri");
+        assertThat(NotificationTexts.groupJoinRequest(Language.ro, 20, "Ana", "Volei miercuri"))
+                .isEqualTo("20 de persoane au cerut să intre în grupul Volei miercuri");
+        assertThat(NotificationTexts.groupInvitation(Language.en, "Radu", "Volei miercuri"))
+                .isEqualTo("Radu invited you to the group Volei miercuri");
+        assertThat(NotificationTexts.groupInvitation(Language.ro, "Radu", "Volei miercuri"))
+                .isEqualTo("Radu te-a invitat în grupul Volei miercuri");
+        assertThat(NotificationTexts.groupRequestAccepted(Language.en, "Radu", "Volei miercuri"))
+                .isEqualTo("Radu accepted you in the group Volei miercuri");
+        assertThat(NotificationTexts.groupRequestAccepted(Language.ro, "Radu", "Volei miercuri"))
+                .isEqualTo("Radu te-a acceptat în grupul Volei miercuri");
     }
 
     @Test

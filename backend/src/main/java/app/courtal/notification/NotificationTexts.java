@@ -170,6 +170,32 @@ public final class NotificationTexts {
         return lang == Language.ro ? organiser + " te-a scos din " + title : organiser + " removed you from " + title;
     }
 
+    /** To a group's organiser, when someone asks to join through the group's link. {@code group} is its name. */
+    public static String groupJoinRequest(Language lang, int count, String name, String group) {
+        if (lang == Language.ro) {
+            return count == 1
+                    ? name + " a cerut să intre în grupul " + group
+                    : ro(count, "persoane") + " au cerut să intre în grupul " + group;
+        }
+        return count == 1
+                ? name + " asked to join the group " + group
+                : count + " people asked to join the group " + group;
+    }
+
+    /** To someone the organiser invited from "people you played with". */
+    public static String groupInvitation(Language lang, String organiser, String group) {
+        return lang == Language.ro
+                ? organiser + " te-a invitat în grupul " + group
+                : organiser + " invited you to the group " + group;
+    }
+
+    /** To the person whose request to join the group the organiser accepted. */
+    public static String groupRequestAccepted(Language lang, String organiser, String group) {
+        return lang == Language.ro
+                ? organiser + " te-a acceptat în grupul " + group
+                : organiser + " accepted you in the group " + group;
+    }
+
     public static String chatMessage(Language lang, int count, String title) {
         if (lang == Language.ro) {
             return count == 1 ? "Mesaj nou în " + title : ro(count, "mesaje noi") + " în " + title;

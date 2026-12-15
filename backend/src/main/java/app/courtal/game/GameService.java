@@ -204,7 +204,11 @@ public class GameService {
 
     /** What validation worked out: spots per position, the organiser's position, the people to add, the start. */
     private record Plan(
-            Map<String, Integer> capacity, String organiserPositionId, List<Named> named, Instant startsAt) {}
+            Map<String, Integer> capacity,
+            String organiserPositionId,
+            List<Named> named,
+            Instant startsAt,
+            UUID groupId) {}
 
     private Plan validate(GameInputDto in, UUID organiserId) {
         String sport = in.getSportId();
@@ -349,7 +353,46 @@ public class GameService {
             throw field("publicPositionIds", "Turn on \"Open to everyone\" to choose public positions.");
         }
 
-        return new Plan(capacity, organiserPosition, named, startsAt);
+        UUID groupId = in.getGroupId();
+        if (groupId != null) {
+            checkGroup(groupId, organiserId, sport, in.getDay(), startsAt);
+        }
+
+        return new Plan(capacity, organiserPosition, named, startsAt, groupId);
+    }
+
+    private record GroupFacts(UUID organiserId, String sportId, int lateDaysBefore, LocalTime lateTime) {}
+
+    /**
+     * "For a group": one of the organiser's own groups, of the game's sport, for a game with a day and time (D22) that
+     * starts after cancelling becomes late in that group.
+     */
+    private void checkGroup(UUID groupId, UUID organiserId, String sport, LocalDate day, Instant startsAt) {
+        List<GroupFacts> found = jdbc.query(
+                "SELECT organiser_id, sport_id, late_days_before, late_time FROM groups WHERE id = ?",
+                (rs, i) -> new GroupFacts(
+                        rs.getObject("organiser_id", UUID.class),
+                        rs.getString("sport_id"),
+                        rs.getInt("late_days_before"),
+                        rs.getTime("late_time").toLocalTime()),
+                groupId);
+        if (found.isEmpty() || !organiserId.equals(found.getFirst().organiserId())) {
+            throw field("groupId", "Choose one of your groups.");
+        }
+        GroupFacts group = found.getFirst();
+        if (!group.sportId().equals(sport)) {
+            throw field("groupId", "Choose a group of this sport.");
+        }
+        if (startsAt == null) {
+            throw field("groupId", "A group's game needs a day and a time.");
+        }
+        Instant late = day.minusDays(group.lateDaysBefore())
+                .atTime(group.lateTime())
+                .atZone(CLUJ)
+                .toInstant();
+        if (!late.isBefore(startsAt)) {
+            throw field("groupId", "In this group, cancelling becomes late after this start. Choose a later time.");
+        }
     }
 
     private void checkDay(String field, LocalDate day, LocalDate today) {
@@ -379,6 +422,7 @@ public class GameService {
                 in.getTimeWindowIds().stream().map(TimeWindowIdDto::getValue).toList());
         game.setLengthMinutes(in.getLengthMinutes().getValue());
         game.setRepeat(Repeat.valueOf(in.getRepeat().getValue()));
+        game.setGroupId(plan.groupId());
         game.setOpenToEveryone(Boolean.TRUE.equals(in.getOpenToEveryone()));
         game.setPublicPositionIds(in.getPublicPositionIds());
     }

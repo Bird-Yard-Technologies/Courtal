@@ -18,5 +18,11 @@ public enum NotificationType {
     /** The evening before a game and 2 hours before it (COURTAL-175, {@link GameReminders}). */
     game_reminder,
     /** To confirm a spot in a repeating game, or to its organiser how many have not (COURTAL-175). */
-    confirm_reminder
+    confirm_reminder,
+    /** To a group's organiser, when someone asks to join through the group's link. */
+    group_join_request,
+    /** To someone the organiser invited from "people you played with". */
+    group_invitation,
+    /** To the person whose request to join a group the organiser accepted. */
+    group_request_accepted
 }
