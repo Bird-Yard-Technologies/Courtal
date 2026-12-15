@@ -101,7 +101,8 @@ public class GameMapper {
                         roster,
                         total - accepted.size(),
                         utc(game.getCreatedAt()),
-                        game.getGroupId())
+                        game.getGroupId(),
+                        null) // lateCancelHours: COURTAL-189 stores and returns it
                 .series(series.dto(game.getSeriesId()));
     }
 

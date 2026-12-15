@@ -85,7 +85,17 @@ public class GameSheet {
                 .findFirst()
                 .map(m -> summary(m, names, surveyLevels, levels, played, ro, false))
                 .orElseGet(() -> new PlayerSummaryDto(
-                        null, ro ? "Fost jucător" : "Former player", "F", null, null, 0, null, true, false));
+                        null,
+                        ro ? "Fost jucător" : "Former player",
+                        "F",
+                        null,
+                        null,
+                        0,
+                        null,
+                        true,
+                        false,
+                        null,
+                        null));
 
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
@@ -113,6 +123,8 @@ public class GameSheet {
                 organiser,
                 players,
                 mine,
+                null, // lateCancelHours: COURTAL-189 stores and returns it
+                false, // myLeftLate: COURTAL-189 records leaving late
                 game.getGroupId(),
                 null,
                 null,
@@ -177,7 +189,10 @@ public class GameSheet {
                 m.getUserId() == null ? 0 : played.getOrDefault(m.getUserId(), 0),
                 m.getPositionId(),
                 p.getOrganiser(),
-                p.getGuest());
+                p.getGuest(),
+                // leftLate: false for the organiser's players, who all hold a spot until COURTAL-189 lists late leavers
+                withMembership ? Boolean.FALSE : null,
+                null); // preferredPositionId: COURTAL-191 fills it for join requests
         if (withMembership) {
             dto.membershipId(m.getId());
         }
