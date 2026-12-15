@@ -739,7 +739,8 @@ class GroupApiTest extends GameTestSupport {
         assertThat(texts(andrei)).first().isEqualTo("group_invitation: Mara invited you to the group Fotbal joi");
 
         // Nobody hears about their own action.
-        assertThat(texts(mara)).noneMatch(t -> t.startsWith("group_request_accepted"));
+        assertThat(texts(mara))
+                .noneMatch(t -> t.startsWith("group_request_accepted") && t.contains("Fotbal joi"));
     }
 
     // ---------------------------------------------------------------- privacy

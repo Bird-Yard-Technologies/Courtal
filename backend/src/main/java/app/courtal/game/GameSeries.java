@@ -109,8 +109,10 @@ public class GameSeries {
     private Template templateOf(Game game) {
         String organiserPosition = game.getMemberships().stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
-                .map(Membership::getPositionId)
                 .findFirst()
+                // An organiser without a position (positions off, or none picked) has a null one; findFirst() on a
+                // mapped null would throw.
+                .map(Membership::getPositionId)
                 .orElse(null);
         List<String> details = jdbc.queryForList(
                 "SELECT payment_details FROM games WHERE id = :id", Map.of("id", game.getId()), String.class);
