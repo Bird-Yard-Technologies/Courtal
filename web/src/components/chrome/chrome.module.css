@@ -282,6 +282,27 @@
   background: rgba(255, 255, 255, 0.55);
 }
 
+/* The city on Home is a button that changes the place: 44 px high around the 40 px pill. */
+.cityButton {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cityButton:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
 .cityPill {
   display: inline-flex;
   align-items: center;

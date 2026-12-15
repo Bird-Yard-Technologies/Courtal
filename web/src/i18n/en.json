@@ -739,5 +739,26 @@
     "title": "Page not found",
     "body": "The link may be old or mistyped.",
     "home": "Go to Home"
+  },
+  "place": {
+    "title": "Your place",
+    "intro": "Courtal shows you the games, players and courts of your city.",
+    "useLocation": "Use my location",
+    "locating": "Finding your place",
+    "search": "Town or commune",
+    "searchHint": "Search for your town or commune",
+    "matches": "Towns and communes",
+    "noMatch": "No town or commune has that name.",
+    "searchFailed": "The places could not be loaded. Try again.",
+    "locationOff": "Your location is off. Search for your town or commune.",
+    "outside": "That location is not in Romania. Search for your town or commune.",
+    "saved": "Your place is {name}",
+    "failed": "Your place could not be saved. Try again.",
+    "county": "{county} county",
+    "bucharest": "Bucharest",
+    "partOf": "{county}, part of {city}",
+    "change": "Change",
+    "changeLabel": "Change your place, now {name}",
+    "cityLabel": "Your city, {city}. Change your place"
   }
 }

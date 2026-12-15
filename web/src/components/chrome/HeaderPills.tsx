@@ -11,12 +11,19 @@ function Symbol() {
 }
 
 /** The glass pill at the top left of Home with the Courtal symbol and the city ("Cluj-Napoca"). */
-export function CityPill({ city }: { city: string }) {
-  return (
+export function CityPill({ city, label, onClick }: { city: string; label?: string; onClick?: () => void }) {
+  const pill = (
     <div className={styles.cityPill}>
       <Symbol />
       <span className={styles.cityName}>{city}</span>
     </div>
+  );
+  if (!onClick) return pill;
+  // A tap changes the place (COURTAL-140); the button is 44 px high around the 40 px pill.
+  return (
+    <button type="button" className={styles.cityButton} aria-label={label} onClick={onClick}>
+      {pill}
+    </button>
   );
 }
 

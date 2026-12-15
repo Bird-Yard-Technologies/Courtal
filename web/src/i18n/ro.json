@@ -739,5 +739,26 @@
     "title": "Pagina nu există",
     "body": "Linkul poate fi vechi sau greșit.",
     "home": "Mergi la Acasă"
+  },
+  "place": {
+    "title": "Locul tău",
+    "intro": "Courtal îți arată meciurile, jucătorii și terenurile din orașul tău.",
+    "useLocation": "Folosește locația mea",
+    "locating": "Căutăm locul tău",
+    "search": "Oraș sau comună",
+    "searchHint": "Caută orașul sau comuna ta",
+    "matches": "Orașe și comune",
+    "noMatch": "Niciun oraș sau comună nu are acest nume.",
+    "searchFailed": "Locurile nu au putut fi încărcate. Încearcă din nou.",
+    "locationOff": "Locația ta este oprită. Caută orașul sau comuna ta.",
+    "outside": "Locația nu este în România. Caută orașul sau comuna ta.",
+    "saved": "Locul tău este {name}",
+    "failed": "Locul tău nu a putut fi salvat. Încearcă din nou.",
+    "county": "județul {county}",
+    "bucharest": "București",
+    "partOf": "{county}, face parte din {city}",
+    "change": "Schimbă",
+    "changeLabel": "Schimbă locul, acum {name}",
+    "cityLabel": "Orașul tău, {city}. Schimbă locul"
   }
 }

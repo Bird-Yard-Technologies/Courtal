@@ -80,7 +80,7 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
         setBusy(true);
         const result = await signInWithGoogle(idToken);
         if (result.ok) {
-          enterApp();
+          enterApp({ newUser: result.newUser });
           return;
         }
         setBusy(false);
@@ -115,7 +115,7 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
     const result = signup ? await signUp(email, password, language) : await signIn(email, password);
     if (result.ok) {
       // Stays busy while Home loads.
-      enterApp();
+      enterApp({ newUser: result.newUser });
       return;
     }
     setBusy(false);

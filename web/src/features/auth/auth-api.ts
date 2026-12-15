@@ -4,6 +4,7 @@ import type { components } from "@/lib/api/schema";
 import type { Language } from "@/lib/language";
 import { navigation, noteSession } from "@/lib/session";
 import { NEXT_PARAM, safeNext } from "@/lib/session-paths";
+import { PLACE_SHEET } from "@/features/place/place";
 
 type Problem = components["schemas"]["Problem"];
 
@@ -21,7 +22,8 @@ export type AuthFailure =
   | { why: "fields"; fields: { email: boolean; password: boolean } }
   | { why: "email-taken" | "wrong" | "invalid-token" | "too-many" | "unavailable" | "failed" };
 
-export type AuthResult = { ok: true } | ({ ok: false } & AuthFailure);
+/** `newUser`: the call created the account, so Home asks for the player's place (COURTAL-140). */
+export type AuthResult = { ok: true; newUser?: boolean } | ({ ok: false } & AuthFailure);
 
 const PROBLEM = "https://courtal.app/problems/";
 
@@ -58,23 +60,26 @@ async function run(
 }
 
 /** A call that signs the person in: its answer says until when the new session's access token works. */
-function open(
+async function open(
   api: ApiClient,
   call: (headers: Record<string, string>) => Promise<Answer>,
   tokenCall = false,
 ): Promise<AuthResult> {
-  return run(
+  let newUser = false;
+  const result = await run(
     api,
     async (headers) => {
       const answer = await call(headers);
       if (answer.response.ok) {
         const session = answer.data as components["schemas"]["Session"] | undefined;
         noteSession(session?.accessTokenExpiresAt, answer.response);
+        newUser = session?.newUser === true;
       }
       return answer;
     },
     tokenCall,
   );
+  return result.ok && newUser ? { ok: true, newUser } : result;
 }
 
 /** Creates an account with email and password and signs in. The backend sets the session cookies. */
@@ -125,7 +130,11 @@ export function confirmPasswordReset(
  * remembers (/welcome?next=%2Fgames), or else Home (decision D3, no "About you" step). It loads the page
  * afresh, so every screen starts from the new session, and it takes the sign-in sheet's place in the
  * history, so Back does not reopen it.
+ *
+ * A new account landing on Home finds "Your place" open over it, to set the place from the location or a
+ * search (decision D5, COURTAL-140). A page it came for, such as an invite, opens as it is.
  */
-export function enterApp() {
-  navigation.go(safeNext(new URLSearchParams(window.location.search).get(NEXT_PARAM)) ?? "/");
+export function enterApp({ newUser = false }: { newUser?: boolean } = {}) {
+  const next = safeNext(new URLSearchParams(window.location.search).get(NEXT_PARAM));
+  navigation.go(next ?? (newUser ? `/?sheet=${PLACE_SHEET}` : "/"));
 }

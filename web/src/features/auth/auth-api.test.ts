@@ -50,7 +50,11 @@ describe("sign-in calls", () => {
   it("signs up with the trimmed email, the password as typed, the language and the CSRF token", async () => {
     document.cookie = "XSRF-TOKEN=token-1; path=/";
     const { api, calls } = backend(201, { newUser: true });
-    expect(await signUp("  ana@example.com ", " correct horse ", "ro", api)).toEqual({ ok: true });
+    // A new account: Home asks for the place (COURTAL-140).
+    expect(await signUp("  ana@example.com ", " correct horse ", "ro", api)).toEqual({
+      ok: true,
+      newUser: true,
+    });
     expect(calls).toEqual([
       {
         path: "/api/v1/auth/sign-up",
@@ -74,7 +78,7 @@ describe("sign-in calls", () => {
   it("sends Google's ID token", async () => {
     document.cookie = "XSRF-TOKEN=token-1; path=/";
     const { api, calls } = backend(200, { newUser: true });
-    expect(await signInWithGoogle("id-token", api)).toEqual({ ok: true });
+    expect(await signInWithGoogle("id-token", api)).toEqual({ ok: true, newUser: true });
     expect(calls[0]).toMatchObject({ path: "/api/v1/auth/google", body: { idToken: "id-token" } });
   });
 
@@ -181,6 +185,15 @@ describe("a new session", () => {
     window.history.replaceState(null, "", "/welcome?sheet=signup");
     enterApp();
     expect(go.mock.calls).toEqual([["/games?sheet=game:42"], ["/"]]);
+  });
+
+  it("opens Your place over Home for a new account, but not over a page it came for", () => {
+    const go = vi.spyOn(navigation, "go").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/welcome?sheet=signup");
+    enterApp({ newUser: true });
+    window.history.replaceState(null, "", "/welcome?next=%2Fg%2F7KQ2WD&sheet=signup");
+    enterApp({ newUser: true });
+    expect(go.mock.calls).toEqual([["/?sheet=place"], ["/g/7KQ2WD"]]);
   });
 
   it("never opens another website", () => {
