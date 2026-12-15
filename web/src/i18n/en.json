@@ -661,6 +661,42 @@
     "turnOn": "Turn on notifications",
     "notNow": "Not now"
   },
+  "bug": {
+    "title": "Something not working?",
+    "intro": "Tell us what happened. We read every report and fix what we can.",
+    "where": "Where",
+    "areas": {
+      "home": "Home",
+      "find": "Find a match",
+      "organise": "Organise",
+      "games": "Games",
+      "chat": "Chat",
+      "courts": "Courts",
+      "profile": "Profile",
+      "other": "Something else"
+    },
+    "what": "What happened?",
+    "placeholder": "I tapped Ask to join and nothing happened",
+    "severity": "How much does it get in the way?",
+    "severities": {
+      "small": "Small thing",
+      "annoying": "Annoying",
+      "blocks": "Blocks me"
+    },
+    "screenshot": "Add a screenshot",
+    "screenshotNote": "Of the screen you were on",
+    "shotFailed": "The screenshot could not be taken. You can choose an image instead.",
+    "choose": "Choose an image",
+    "chooseOther": "Choose another",
+    "chosen": "{name} goes with your report.",
+    "badImage": "Choose a PNG, JPEG or WebP image of 5 MB at most.",
+    "note": "Your device, browser and app version are added automatically.",
+    "send": "Send report",
+    "sent": "Thanks. Report sent.",
+    "needText": "Tell us what happened first",
+    "failed": "The report could not be sent. Try again.",
+    "tooMany": "You sent many reports in the last hour. Try again later."
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The link may be old or mistyped.",
