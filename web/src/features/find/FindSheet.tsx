@@ -157,7 +157,6 @@ export function FindSheet({ reference }: { reference: FindReference }) {
     values: partValues(state, weekDates),
     active: open && !loading,
   });
-  const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
   const gridDays: GridDay[] = week
     .filter((d) => days.includes(d.date))
     .map((d) => ({ ...d, weekday: reference.weekdays[weekdayIndex(d.date)] ?? d.initial }));
@@ -277,8 +276,8 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         <CityPicker
           labelledBy={`${id}-where`}
           cities={reference.cities}
-          cityId={city.id}
-          sub={city.id === "cluj" ? t.nearYou : t.otherCity}
+          cityId={state.cityId}
+          sub={state.cityId === (me?.cityId ?? "cluj") ? t.nearYou : t.otherCity}
           onPick={(cityId) => act({ type: "city", cityId })}
         />
 

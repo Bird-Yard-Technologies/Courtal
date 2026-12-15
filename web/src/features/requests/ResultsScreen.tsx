@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ConfirmDialog, CourtalSymbol, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
@@ -18,6 +18,7 @@ import { useToday } from "@/lib/use-today";
 import clujLight from "@/components/shell/images/cluj-light.svg";
 
 import { OpenGameCard } from "../game/OpenGameCard";
+import { useCityName } from "../place/place-api";
 import type { CardReference } from "../games/card";
 
 import { FilterBar, type Filter } from "./FilterBar";
@@ -178,6 +179,13 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
   const listed = useMyRequests(me?.id);
   const requests = meState.status === "failed" ? null : listed;
   const request = requests?.find((one) => one.id === requestId);
+  // "Where" offers the request's city and the player's own (decision D5: no list of cities to pick from).
+  const seedCities = useMemo(
+    () => Object.fromEntries(reference.cities.map((c) => [c.id, c.label])),
+    [reference],
+  );
+  const requestCity = useCityName(request?.cityId, seedCities);
+  const myCity = useCityName(me?.cityId, seedCities);
 
   const [reloads, setReloads] = useState(0);
   const { loaded, fresh, loadingMore, more } = useMatches(request, reloads);
@@ -329,8 +337,11 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
         {
           id: "city",
           title: t.filters.city,
-          label: reference.cities.find((c) => c.id === request.cityId)?.label ?? request.cityId,
-          options: reference.cities.map((c) => ({ id: c.id, label: c.label, on: c.id === request.cityId })),
+          label: requestCity,
+          options: [
+            { id: request.cityId, label: requestCity, on: true },
+            ...(me && me.cityId !== request.cityId ? [{ id: me.cityId, label: myCity, on: false }] : []),
+          ],
         },
       ]
     : [];

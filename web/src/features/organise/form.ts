@@ -109,7 +109,8 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     slots: emptySlots(rowsOf(reference, base)),
     adding: null,
     draft: "",
-    cityId: reference.cities.some((city) => city.id === cityId) ? cityId! : DEFAULTS.cityId,
+    // Any city of the places list (decision D5), not only the six of the seed.
+    cityId: cityId || DEFAULTS.cityId,
     venueId: null,
     venueText: "",
     court: "have",

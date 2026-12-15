@@ -235,8 +235,7 @@ button.spot {
 }
 
 /* Where */
-.cityButton,
-.cityOption {
+.cityButton {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -293,34 +292,13 @@ button.spot {
   transform: rotate(180deg);
 }
 
-.cityOption {
-  min-height: 50px;
-  padding: 4px 16px 4px 64px;
+/* The place search under "Where", inside the card (COURTAL-140). */
+.cityPanel {
+  padding: 12px 16px 16px;
   border-top: 1px solid var(--color-divider);
-  font-size: 1rem;
-  font-weight: 500;
 }
 
-.cityOptionLabel {
-  flex: 1;
-}
-
-.radio {
-  flex: none;
-  box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-unchecked);
-  border-radius: 50%;
-  background: var(--color-white);
-}
-
-.cityOption[aria-checked="true"] .radio {
-  border: 7px solid var(--color-green);
-}
-
-.cityButton:focus-visible,
-.cityOption:focus-visible {
+.cityButton:focus-visible {
   outline: 2px solid var(--color-green);
   outline-offset: -2px;
 }
