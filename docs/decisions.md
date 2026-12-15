@@ -196,3 +196,26 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Still open:** whether the map needs the visitor's consent and what the privacy policy says about it, because it sends their IP address to Google (part of D15, COURTAL-29).
 - **Date:** 2026-12-11, completed 2026-12-14
 - **Jira:** COURTAL-124
+
+### D5 · Where Courtal works at launch
+- **Decision:** Courtal launches in all of Romania, not only Cluj-Napoca. This replaces the proposed "Cluj-Napoca only".
+- **Places:**
+  - Every town (municipiu and oraș) and every commune is a place players can be in.
+  - **Metropolitan areas join their city.** A commune in a city's official metropolitan area (zona metropolitană) belongs to that city, with the locality in the address. Florești and Apahida stay under Cluj-Napoca, as in D25. The same holds for the other cities with a metropolitan area.
+  - **Bucharest is one city, together with Ilfov.** Its six sectors and the towns and communes of Ilfov (Voluntari, Otopeni, Chiajna, Popești-Leordeni and the others) belong to it, with the sector or locality in the address.
+  - Every place can be picked, whether or not it has venues yet. Players there can still find each other and organise at a place they type in. There is no "coming soon".
+- **Choosing the place:**
+  - There is no city picker list. Courtal takes the player's place from the device's location.
+  - When the player does not share their location, they choose the place with a search field and a list of matches below it, like the venue search (D25).
+  - This changes the prototype's city picker.
+- **Venues across the country** (2026-12-15):
+  - The starting point is the national scrape of 2026-12-14 (2,394 venues, from OpenStreetMap, Google Places and Booksport).
+  - Only the usable ones go in, about 1,470: they have a sport Courtal supports, are not a stadium, and have a phone, a website or a name of their own.
+  - Their details are collected again from OpenStreetMap and from each venue's own pages. Google is used only to find venues; nothing from Google is stored, as in D25.
+  - The 47 Cluj-Napoca venues from COURTAL-85 stay as they are.
+- **Still open:**
+  - where the list of places and their locations comes from, and which communes belong to each metropolitan area;
+  - how a device location becomes a place, and what is kept of it (part of D15, COURTAL-29);
+  - the stories for loading the places, re-collecting the venues and the place search on the website.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-19
