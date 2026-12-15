@@ -1,0 +1,20 @@
+player                                                                       true  survey  diff  band
+A. Ex-junior, licensed at a club as a teen, now plays monthly with friends    4.6    4.0  -0.6  Advanced  MISS
+      placement=4.5, rally=4.8, serve=4.8, net=3.5, years=4.5, coaching=5.0, frequency=2.3, competition=2.0(cap 4.9)
+B. Padel player for 2 years, tennis for 6 months, strong at the net           1.8    2.6  +0.8  Improver  MISS
+      placement=3.0, rally=2.0, serve=2.0, net=4.8, years=1.2(cap 3.0), coaching=1.5, frequency=3.3, competition=2.0(cap 4.9)
+C. Weekly hitter, rallies but never plays scored matches, says Advanced       2.5    3.5  +1.0  Intermediate  MISS
+      placement=4.5, rally=4.8, serve=3.5, net=3.5, years=3.5, coaching=1.5, frequency=3.3, competition=2.0(cap 4.9)
+D. Modest: clinic and club doubles twice a week for 4 years, says Beginner    3.3    3.2  -0.1  Intermediate
+E. Doubles specialist, 55, serve and volley, weak from the baseline (singles view)  3.4    3.9  +0.5  Intermediate  MISS
+      placement=3.0, rally=2.0, serve=4.8, net=6.2, years=4.5, coaching=3.0, frequency=4.3, competition=3.5(cap 5.4)
+F. Coached for 10 years as a child, 15-year break, back 2 months ago          2.6    3.2  +0.6  Intermediate  MISS
+      placement=3.0, rally=3.5, serve=3.5, net=2.0, years=4.5, coaching=5.0, frequency=3.3, competition=2.0(cap 4.9)
+G. Amateur weekend tournament regular, trains with a coach                    4.3    4.5  +0.2  Advanced
+H. Adult beginner, 6 lessons so far, coach feeds the ball                     0.8    1.4  +0.6  Beginner  MISS
+      placement=0.5, rally=2.0, serve=0.5, net=0.5, years=1.2(cap 3.0), coaching=3.5, frequency=3.3, competition=2.0(cap 4.9)
+I. Steady baseliner 3 times a week, never comes to the net                    3.8    3.3  -0.5  Intermediate  MISS
+      placement=4.5, rally=4.8, serve=3.5, net=0.5, years=4.5, coaching=3.0, frequency=4.3, competition=2.0(cap 4.9)
+J. Former licensed senior in national club competitions, weekly now           5.5    5.4  -0.1  Expert
+
+10 players, 3 within 0.3, 7 miss by more than 0.3

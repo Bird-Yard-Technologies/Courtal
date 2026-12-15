@@ -35,6 +35,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     // Argon2id password hashing.
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    // Which town or commune a location is in (COURTAL-134, decision D5).
+    implementation("org.locationtech.jts:jts-core:1.20.0")
     implementation(platform("software.amazon.awssdk:bom:2.60.4"))
     implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")
