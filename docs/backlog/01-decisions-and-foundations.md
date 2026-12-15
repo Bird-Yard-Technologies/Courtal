@@ -274,6 +274,14 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 **Date.** 2026-12-07. Applied in COURTAL-112, and the table is in `AGENTS.md`, section 7.
 
+## TASK D26 | Decide whether and when Google venue data is replaced | team,decision | S | m5 | needs: D5
+
+**Question.** The national scrape took venue names, locations, phones and websites from Google Places (about 1,300 venues). Does Courtal keep them, and if so, until when?
+
+**Decision.** No Google data is kept. Google's terms allow storing a place id but not names, addresses, coordinates or phones, and looking them up live on every view would cost money for every venue opened. Courtal stores only the place id and takes the details from OpenStreetMap, Booksport and the venues' own pages. A venue with no data of its own waits on the team's review list (D5, E7-S8, E7-S10).
+
+**Date.** 2026-12-15, settled together with D5.
+
 # EPIC E0 | Project foundations | m0
 
 Everything both agents need before feature work can start:

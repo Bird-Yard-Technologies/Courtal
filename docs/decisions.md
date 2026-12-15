@@ -186,7 +186,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Every venue found in the COURTAL-85 research goes in, including Florești and Apahida. The team curates and cleans their details afterwards.
   - Venues need map locations.
   - When creating or editing a game, the venue is picked with a search field over our venues, not a list of chips. This changes the prototype's Organise form.
-  - Map locations come from OpenStreetMap, used with its credit ("OpenStreetMap contributors") wherever a location is shown. Venues can correct them later. Coordinates read from Google Maps are never stored (2026-12-14).
+  - Map locations come from OpenStreetMap, used with its credit ("OpenStreetMap contributors") wherever a location is shown. Venues can correct them later. Coordinates read from Google Maps are never stored (2026-12-14). D5 keeps this rule for the venues across the country: only a venue's Google place id is stored (2026-12-15).
   - Venues in Florești and Apahida belong to Cluj-Napoca (city id `cluj`), with the locality in the address, so people looking in Cluj-Napoca find them (2026-12-14).
   - Every phone number the research found goes in; the team cleans them afterwards, like the other details (2026-12-14).
   - **The venue map in Organise is Google Maps** (2026-12-14). It shows a pin for each venue and centres on the one picked from the search (COURTAL-130).
@@ -196,3 +196,30 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Still open:** whether the map needs the visitor's consent and what the privacy policy says about it, because it sends their IP address to Google (part of D15, COURTAL-29).
 - **Date:** 2026-12-11, completed 2026-12-14
 - **Jira:** COURTAL-124
+
+### D5 · Where Courtal works at launch
+- **Decision:** Courtal launches in all of Romania, not only Cluj-Napoca. This replaces the proposed "Cluj-Napoca only".
+- **Places:**
+  - Every town (municipiu and oraș) and every commune is a place players can be in.
+  - **Metropolitan areas join their city.** A commune in a city's official metropolitan area (zona metropolitană) belongs to that city, with the locality in the address. Florești and Apahida stay under Cluj-Napoca, as in D25. The same holds for the other cities with a metropolitan area.
+  - **Bucharest is one city, together with Ilfov.** Its six sectors and the towns and communes of Ilfov (Voluntari, Otopeni, Chiajna, Popești-Leordeni and the others) belong to it, with the sector or locality in the address.
+  - Every place can be picked, whether or not it has venues yet. Players there can still find each other and organise at a place they type in. There is no "coming soon".
+  - **The list of places comes from OpenStreetMap:** the boundary of every town and commune, with its official SIRUTA code, under the ODbL licence with its credit. A location belongs to the place whose boundary it falls in.
+  - **Metropolitan areas follow their official member lists,** collected from each metropolitan association's own pages into a data file the team reviews.
+- **Choosing the place:**
+  - There is no city picker list. Courtal takes the player's place from the device's location.
+  - The player's place and the coordinates it was found from are kept with the profile. Other players never see the coordinates, in any screen or API response. The privacy policy has to cover this (D15, COURTAL-29).
+  - When the player does not share their location, they choose the place with a search field and a list of matches below it, like the venue search (D25).
+  - This changes the prototype's city picker.
+- **Venues across the country:**
+  - The starting point is the national scrape of 2026-12-14 (2,394 venues, from OpenStreetMap, Google Places and Booksport).
+  - Only the usable ones can go in, about 1,470: they have a sport Courtal supports, are not a stadium, and have a phone, a website or a name of their own.
+  - **Courtal keeps only its own venue data.** Google is used only to find venues. Of what Google returns, only the place id is stored; Google's names, addresses, coordinates, phones and websites are never stored, and are not looked up live either. This follows Google's terms and keeps D25's rule.
+  - **Where the details come from instead:** OpenStreetMap, Booksport and the venue's own pages (website or Facebook page). A location comes from OpenStreetMap, or from the address on the venue's own pages turned into coordinates with OpenStreetMap's geocoder.
+  - A venue found only on Google goes in once it has a name, a location and a phone or a booking page from those sources. Until then it waits on the team's review list with its place id. About 800 to 850 venues are expected to go in at first.
+  - A venue with no specific sport (a generic "bază sportivă" or a multi-sport base) goes in if it passes the other filters, marked for the team to fill in its sports. Until then it shows under no sport filter.
+  - The 47 Cluj-Napoca venues from COURTAL-85 stay as they are; a scraped venue that is one of them is merged into it.
+  - Later, venues can confirm their own listing, and places organisers type in can become venue suggestions.
+- **Stories:** E7-S4 to E7-S12. D26, about replacing Google data, was settled by this decision: none is kept (2026-12-15).
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-19
