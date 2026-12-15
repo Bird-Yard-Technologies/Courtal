@@ -3,9 +3,17 @@ package app.courtal.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.user.Language;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import org.junit.jupiter.api.Test;
 
 class NotificationTextsTest {
+
+    /** Wednesday 17 December 2026 at 19:00 in Cluj, reminded on the Tuesday. */
+    static final ZonedDateTime START = ZonedDateTime.of(2026, 12, 17, 19, 0, 0, 0, ZoneId.of("Europe/Bucharest"));
+
+    static final LocalDate TODAY = LocalDate.of(2026, 12, 16);
 
     @Test
     void romanianNumbersTakeDeFromTwenty() {
@@ -36,7 +44,12 @@ class NotificationTextsTest {
                 NotificationTexts.playerLeft(lang, 3, "Vlad", "Football 6v6", "defender"),
                 NotificationTexts.playerJoined(lang, 1, "Vlad", "Football 6v6"),
                 NotificationTexts.playerJoined(lang, 2, "Vlad", "Football 6v6"),
-                NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6")
+                NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6"),
+                NotificationTexts.gameReminder(lang, "Football 6v6", START, TODAY, "Făget Sport Arena"),
+                NotificationTexts.gameStartsSoon(lang, "Football 6v6", START, 120),
+                NotificationTexts.confirmReminder(lang, "Football 6v6", START, TODAY),
+                NotificationTexts.notConfirmed(lang, 1, "Football 6v6", START, TODAY),
+                NotificationTexts.notConfirmed(lang, 2, "Football 6v6", START, TODAY)
             }) {
                 assertThat(text).doesNotContain("·", "—", "–", "!");
             }
@@ -75,5 +88,54 @@ class NotificationTextsTest {
                 .isEqualTo("Mara removed you from Football 6v6");
         assertThat(NotificationTexts.removedFromGame(Language.ro, "Mara", "Fotbal 6v6"))
                 .isEqualTo("Mara te-a scos din Fotbal 6v6");
+    }
+
+    @Test
+    void theEveningBeforeSaysWhenAndWhere() {
+        assertThat(NotificationTexts.gameReminder(Language.en, "Football 6v6", START, TODAY, "Făget Sport Arena"))
+                .isEqualTo("Football 6v6 tomorrow at 19:00, Făget Sport Arena");
+        assertThat(NotificationTexts.gameReminder(Language.ro, "Fotbal 6v6", START, TODAY, "Făget Sport Arena"))
+                .isEqualTo("Fotbal 6v6 mâine la 19:00, Făget Sport Arena");
+        // Sent after midnight, the game is today.
+        LocalDate sameDay = START.toLocalDate();
+        assertThat(NotificationTexts.gameReminder(Language.en, "Football 6v6", START, sameDay, "Făget Sport Arena"))
+                .isEqualTo("Football 6v6 today at 19:00, Făget Sport Arena");
+        assertThat(NotificationTexts.gameReminder(Language.ro, "Fotbal 6v6", START, sameDay, "Făget Sport Arena"))
+                .isEqualTo("Fotbal 6v6 azi la 19:00, Făget Sport Arena");
+    }
+
+    @Test
+    void twoHoursBeforeSaysWhenItStarts() {
+        assertThat(NotificationTexts.gameStartsSoon(Language.en, "Football 6v6", START, 120))
+                .isEqualTo("Football 6v6 starts at 19:00, in 2 hours");
+        assertThat(NotificationTexts.gameStartsSoon(Language.ro, "Fotbal 6v6", START, 120))
+                .isEqualTo("Fotbal 6v6 începe la 19:00, peste 2 ore");
+        // Sent late, it does not promise 2 hours.
+        assertThat(NotificationTexts.gameStartsSoon(Language.en, "Football 6v6", START, 75))
+                .isEqualTo("Football 6v6 starts at 19:00");
+        assertThat(NotificationTexts.gameStartsSoon(Language.ro, "Fotbal 6v6", START, 75))
+                .isEqualTo("Fotbal 6v6 începe la 19:00");
+    }
+
+    @Test
+    void aPlayerToConfirmIsAskedToConfirmOrLeave() {
+        assertThat(NotificationTexts.confirmReminder(Language.en, "Football 6v6", START, TODAY))
+                .isEqualTo("Confirm your spot for Football 6v6 tomorrow at 19:00, or leave so someone else can play");
+        assertThat(NotificationTexts.confirmReminder(Language.ro, "Fotbal 6v6", START, TODAY))
+                .isEqualTo("Confirmă-ți locul la Fotbal 6v6 mâine la 19:00 sau ieși, ca să poată juca altcineva");
+    }
+
+    @Test
+    void theOrganiserHearsHowManyHaveNotConfirmed() {
+        assertThat(NotificationTexts.notConfirmed(Language.en, 1, "Football 6v6", START, TODAY))
+                .isEqualTo("1 player has not confirmed Football 6v6 tomorrow");
+        assertThat(NotificationTexts.notConfirmed(Language.en, 2, "Football 6v6", START, TODAY))
+                .isEqualTo("2 players have not confirmed Football 6v6 tomorrow");
+        assertThat(NotificationTexts.notConfirmed(Language.ro, 1, "Fotbal 6v6", START, TODAY))
+                .isEqualTo("Un jucător nu și-a confirmat locul la Fotbal 6v6 de mâine");
+        assertThat(NotificationTexts.notConfirmed(Language.ro, 2, "Fotbal 6v6", START, TODAY))
+                .isEqualTo("2 jucători nu și-au confirmat locul la Fotbal 6v6 de mâine");
+        assertThat(NotificationTexts.notConfirmed(Language.ro, 20, "Fotbal 6v6", START, TODAY))
+                .isEqualTo("20 de jucători nu și-au confirmat locul la Fotbal 6v6 de mâine");
     }
 }
