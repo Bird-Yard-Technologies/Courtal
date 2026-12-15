@@ -155,10 +155,17 @@ const PROFILES: Record<string, object> = {
   },
 };
 
-type Server = { status: Status; asked: unknown[]; spotDeleted: number; profilesAsked: string[] };
+type Server = {
+  status: Status;
+  asked: unknown[];
+  spotDeleted: number;
+  profilesAsked: string[];
+  /** Your payment request for the game (COURTAL-94); none answers 404, as the API. */
+  payment: object | null;
+};
 
 async function setUp(page: Page, baseURL: string | undefined, status: Status = null) {
-  const server: Server = { status, asked: [], spotDeleted: 0, profilesAsked: [] };
+  const server: Server = { status, asked: [], spotDeleted: 0, profilesAsked: [], payment: null };
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
   await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
   await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: ME }));
@@ -207,6 +214,15 @@ async function setUp(page: Page, baseURL: string | undefined, status: Status = n
     server.status = null;
     return route.fulfill({ status: 204 });
   });
+  await page.route("**/api/v1/games/*/my-payment", (route: Route) =>
+    server.payment
+      ? route.fulfill({ json: server.payment })
+      : route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify({ type: "https://courtal.app/problems/payment-not-found", status: 404 }),
+        }),
+  );
   await page.route("**/api/v1/players/*?*", (route: Route) => {
     const url = new URL(route.request().url());
     const userId = url.pathname.split("/").pop() ?? "";
@@ -708,6 +724,78 @@ test.describe("Game sheet", () => {
   });
 });
 
+/** Your request for the game, as `GET /my-payment` answers it. */
+const PAYMENT = {
+  gameId: GAME_ID,
+  title: "Football 6v6",
+  organiserFirstName: "Vlad",
+  amountRon: 29,
+  method: "revolut",
+  paymentDetails: "https://revolut.me/vladpop",
+  paid: false,
+  requestedAt: "2026-12-10T12:00:00Z",
+};
+
+test.describe("Your share of the cost (COURTAL-94)", () => {
+  const share = (page: Page) => sheet(page).getByRole("group", { name: "Your share" });
+
+  test("shows what you owe, to whom, and the Revolut link", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    server.payment = PAYMENT;
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await expect(share(page)).toBeVisible();
+    await expect(share(page)).toContainText("29 RON");
+    await expect(share(page)).toContainText("To Vlad by Revolut");
+    await expect(share(page)).toContainText("Not paid yet");
+    const pay = share(page).getByRole("link", { name: "Pay with Revolut" });
+    await expect(pay).toHaveAttribute("href", "https://revolut.me/vladpop");
+    await expect(pay).toHaveAttribute("target", "_blank");
+
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="game"]').analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("shows the IBAN for a bank transfer, and that the organiser marked you as paid", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    server.payment = {
+      ...PAYMENT,
+      method: "transfer",
+      paymentDetails: "RO49AAAA1B31007593840000",
+      paid: true,
+    };
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await expect(share(page)).toContainText("To Vlad by bank transfer");
+    await expect(share(page).getByText("RO49AAAA1B31007593840000")).toBeVisible();
+    await expect(share(page)).toContainText("Vlad marked you as paid");
+    await expect(share(page).getByRole("link")).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+
+  test("shows nothing before the organiser sends requests", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, "accepted");
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await expect(sheet(page).getByText("Organised by Vlad")).toBeVisible();
+    await expect(sheet(page).getByText("Your share")).toHaveCount(0);
+  });
+
+  test("never asks while you are not in the game", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "requested");
+    server.payment = PAYMENT;
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/my-payment")) asked.push(r.url());
+    });
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
+    await expect(sheet(page).getByText("Your share")).toHaveCount(0);
+    expect(asked).toEqual([]);
+  });
+});
+
 test.describe("Game sheet in Romanian", () => {
   test.use({ locale: "ro-RO" });
 
@@ -722,6 +810,16 @@ test.describe("Game sheet in Romanian", () => {
     await s.getByRole("radio", { name: /Portar/ }).click();
     await s.getByRole("button", { name: "Cere să intri ca portar" }).click();
     await expect(s.getByText("Aștepți ca Vlad să te accepte")).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+  test("shows your share in Romanian", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    server.payment = { ...PAYMENT, method: "cash" };
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    const share = sheet(page).getByRole("group", { name: "Partea ta" });
+    await expect(share).toContainText("29 RON");
+    await expect(share).toContainText("Către Vlad, în numerar");
+    await expect(share).toContainText("Încă neplătit");
     await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
   });
 });
