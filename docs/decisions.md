@@ -122,7 +122,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decision:**
   - The roster carries over from one week to the next, and each player confirms for each week.
   - The invite for the next game goes out 3 days before it.
-  - A priority list by rotation belongs to the separate volleyball pilot (D12), not the beta.
+  - A priority list by rotation belongs to the separate volleyball pilot (D12), not the beta. Changed by D12 on 2026-12-15: it goes into the beta.
 - **Date:** 2026-12-11
 - **Jira:** COURTAL-22
 
@@ -223,3 +223,78 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Stories:** E7-S4 to E7-S12. D26, about replacing Google data, was settled by this decision: none is kept (2026-12-15).
 - **Date:** 2026-12-15
 - **Jira:** COURTAL-19
+
+### D12 · Where the volleyball organiser's features go
+- **Decision:** into the beta, not a separate pilot. These are the P0 features from the volleyball organiser interview (`kit/docs/research/features-interviu-mircea-volei.md`):
+  - F1, a permanent group;
+  - F2, a priority list by rotation;
+  - F3, sign-up with deadlines;
+  - F4, replacements in waves;
+  - F5, attendance and payments in one list.
+- **This changes D8:** the priority list by rotation is part of the beta.
+- **Still open:** the stories for F1 to F5; the P1 and P2 features of the same file are not decided.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-26
+
+### D22 · How games without a time appear to other players
+- **Decision:** as Playtomic does it, a game in a public list always has a day and a time. A game made with "Find one later" has neither yet, so:
+  - it does not appear in Open games near you or the Games tab for other players, and strangers cannot ask to join it;
+  - only people with its invite link see it, and they pick their times there, as today;
+  - once the organiser sets its day and time, it is an ordinary game: it appears in the public lists if it is open to everyone.
+- **Why:** Playtomic's open matches always have a time slot; only the court can be booked later ([open matches](https://playerhelp.playtomic.com/hc/en-gb/articles/19832151055121-How-to-sign-up-for-an-Open-Match), [club side](https://helpmanager.playtomic.com/hc/en-gb/articles/48305440234129-How-to-create-an-open-match-from-Playtomic-Manager), [community matches](https://playerhelp.playtomic.com/hc/en-gb/articles/19831629310481-Community-Match-Play-on-Any-Court-Anywhere)).
+- **What this changes:** nothing in the app. `OpenGame.startsAt` stays required and the open games list keeps leaving untimed games out.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-121
+
+### D23 · The title of the open games section in the Games list
+- **Decision:** it stays "Players needed" ("Se caută jucători"), the prototype's wording, as the Games tab shows it now.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-122
+
+### D27 · Who merges pull requests
+- **Decision:** the coding agents may merge their own pull requests, once every check has passed. Contract pull requests still get agent B's review first. This replaces "a person reviews and merges" in `AGENTS.md`.
+- **Decided by:** David Biris
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-142
+
+### D28 · Agents in David's sessions may work on the website
+- **Decision:** for now, the agents that David Biris runs may also take website stories (label `web`) and edit `web/`.
+  - They take only a website story that is To Do. Before starting, they assign it to David Biris and move it to In Progress.
+  - Agent B never takes a story that someone else has in progress, so the two never work on the same story.
+  - API changes still go through the API contract first (AGENTS.md section 5).
+- **Decided by:** David Biris
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-143
+
+### D29 · Answers to the phase 1 questions
+- **Decision:** the recommendations for the 25 questions raised by the phase 1 research (`docs/research/phase1/proposed-stories.md`, section 2) were taken:
+  - **Q1, Google sign-in to an account whose email was never confirmed:** Refused, with a message asking the person to confirm the email first.
+  - **Q2, Blocking and suspension:** A blocked player cannot ask to join my games, and we never see each other's open games or get matched. A suspended account's future games are cancelled and their players are told.
+  - **Q3, Who sees a profile photo:** People in the same game, and an organiser looking at a request. Everyone else sees initials.
+  - **Q4, Where the notification list opens from:** A bell in the header, next to the chat icon.
+  - **Q5, When reminders go out:** The evening before a game and 2 hours before it; 3 hours before a group's sign-up closes.
+  - **Q6, Keeping a late leaver in the cost split:** Allowed, as the organiser's choice per game, off by default. This changes the spec's split rule (E10-S3), not D9.
+  - **Q7, Who sees late cancellations and attendance:** Only the organiser and the player themselves.
+  - **Q8, A short note on a game:** Allowed: up to 200 characters, shown to players in the game; phone numbers and email addresses are refused; it can be reported.
+  - **Q9, The survey's shape:** Up to 10 questions per sport, with unscored context questions and follow-up questions. Every sport asks when the player last played regularly and the highest level they ever played. Another sport's experience never counts.
+  - **Q10, Padel and Playtomic:** Padel gets its own answer values, near Playtomic's scale. The survey does not name Playtomic or ask for another app's level.
+  - **Q11, Singles or doubles, indoor or beach:** One level per sport, as D24 says. The survey asks the usual format as an unscored context question.
+  - **Q12, Narrower ranges for small games:** No change for now. Games show the span of levels already in them (E17).
+  - **Q13, Scarce positions:** An open keeper or setter spot may notify players who prefer that position. One level per sport stays.
+  - **Q14, Gender:** Not collected in the beta.
+  - **Q15, Minimum age:** 16, the age for consenting to online services under GDPR in Romania, to be confirmed with D15.
+  - **Q16, Seed format changes:** Approved: basketball games with substitutes and a 4v4 half court, a padel Americano for 8 to 16, football "we rotate in goal", basketball positions off by default. The kit pull request still goes to the team.
+  - **Q17, Matching two open requests:** Later, after the beta.
+  - **Q18, A waiting list for full games outside a group:** Yes, the same waiting list as groups.
+  - **Q19, Results moving levels:** Decided in COURTAL-126, after the beta.
+  - **Q20, Asking to join with a partner:** Later.
+  - **Q21, Unnamed public courts:** Not in the beta; organisers type the place (D25).
+  - **Q22, A copy of a person's data:** For the beta, on request by email, answered by hand.
+  - **Q23, Tournaments, ladders, box leagues and coaches' sessions:** Not in the beta.
+  - **Q24, Sharing a link to a game's open spots:** Allowed, still with the organiser's approval.
+  - **Q25, Groups and D8:** A repeating game linked to a group uses sign-up instead of D8's roster carry-over, and sign-up never opens before the game exists.
+- **Also approved:** the must-for-beta and should stories from phase 1, now in `docs/backlog/05-groups-safety-survey-profile.md` (epics E13 to E20). The later stories stay in the research file.
+- **Still open:** Q15 is to be confirmed with D15.
+- **Decided by:** David Biris
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-152

@@ -1,0 +1,13 @@
+player                                                                               true  survey  diff  band
+A. Ex-academy junior, now 38, weekly 6v6 with the same friends, slower                3.8    3.8  +0.0  Intermediate
+B. Over-confident: plays once a month, says Advanced, dribbles, rarely passes         2.3    4.2  +1.9  Advanced  MISS
+C. Modest: twice a week for 4 years, says Beginner                                    3.2    2.9  -0.3  Improver
+D. Goalkeeper by choice: good in goal, weak feet, barely runs                         3.5    3.2  -0.3  Intermediate
+E. Company-league and futsal regular, 30, plays twice a week                          4.3    4.5  +0.2  Advanced
+F. From another sport: ex-club handball player, fit, poor first touch, 6 months in    1.8    2.6  +0.8  Improver  MISS
+G. Out of practice: ex-Liga 4 player, 45, a few games a year, answers from his past   2.8    4.3  +1.5  Advanced  MISS
+H. Newcomer in a mixed group, about a year, modest                                    1.5    2.0  +0.5  Improver  MISS
+I. 18-year-old in a club's U19 squad, trains now                                      5.0    5.5  +0.5  Expert  MISS
+J. Typical weekly regular, 5 years in the same group                                  2.8    3.1  +0.3  Intermediate
+
+10 players, 5 within 0.3, 5 miss by more than 0.3

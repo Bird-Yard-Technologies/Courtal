@@ -27,6 +27,7 @@ Two agents work in this repository at the same time. Read this whole file before
 ## 2. Who may edit what
 
 - **Your own folders only.** Agent A edits only `api/`, `backend/` and `infra/`. Agent B edits only `web/`. This is what keeps the two agents out of each other's way.
+- **For now, agents run by David Biris may also work on the website** (decision D28). They take only a website story that is To Do, and before starting they assign it to David Biris and move it to In Progress. Agent B never takes a story that someone else has in progress.
 - **API changes go through agent A.** If agent B needs an API change, comment on the Jira story and agent A changes the contract. Agent B never edits `api/`.
 - **`kit/` needs the team's approval.** Only stories that say so may change it (COURTAL-32, COURTAL-33 and COURTAL-120), and the team approves the pull request.
 - **`docs/` and the root files** (this file, `README.md`, `.gitignore` and so on) change only when a story asks for it.
@@ -84,7 +85,7 @@ Your Jira story's description says what to build and when it is done. If the sto
 1. **One Jira story at a time, owned by you.**
    - `docs/agent-assignments.md` lists every issue in board order with exactly one owner (agent A, agent B or the team).
    - Take the first issue there that is yours, not Done, and has every blocker Done.
-   - Never take an issue owned by someone else.
+   - Never take an issue owned by someone else, or one that someone else has In Progress. The one exception is D28 (section 2).
 2. **Start it in Jira first.** Your issues are already assigned to the person who runs you: agent A to David Biris, agent B to Marius Constantin MOLDOVAN (see `docs/agent-assignments.md`). Check the assignee, fix it if it is wrong, and move the issue to In Progress before you create the branch.
 3. **Branch:** `COURTAL-<number>-<short-name>`, from an up-to-date `main`, for example `COURTAL-34-spring-boot-skeleton`. The Jira key at the start links the branch to the issue.
 4. **Commits:** start the message with the key, for example `COURTAL-34 Add Flyway and the first migration`.
@@ -98,7 +99,7 @@ Your Jira story's description says what to build and when it is done. If the sto
 6. **Pull request:**
    - **One per story.** The title is `COURTAL-<number> <story title>`.
    - **The description says** what changed, how it was tested, any difference from the kit you noticed, and screenshots for website changes.
-   - **Merging:** a person reviews and merges. Agents never merge their own pull requests.
+   - **Merging:** you merge your own pull request once every check has passed (decision D27). A contract pull request waits for agent B's review first.
    - **After the merge:** move the issue to Done right away, with a comment linking the pull request, before starting anything else.
 7. **Blocked?** Comment on the story, link the blocker, and move on. Never work around an open decision.
 8. **Never commit secrets.** Configuration comes from environment variables; `.env.example` lists them without values.
@@ -158,7 +159,7 @@ A story is done when:
 - **Copy follows section 4.**
 - **Accessibility is checked:** labels, 44 px targets, keyboard, Reduce Motion.
 - **Privacy holds.** No other player's contact details appear anywhere.
-- **The pull request is reviewed and merged by a person.**
+- **The pull request is merged** once every check has passed (decision D27).
 
 ## 8. Where the plan lives
 
