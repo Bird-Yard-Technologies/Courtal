@@ -48,6 +48,9 @@ class VenuesApiTest extends GameTestSupport {
                 .isNotEmpty()
                 .allSatisfy(v -> assertThat(v.get("sportIds").toString()).contains("\"football\""));
         assertThat(ids(football)).contains("faget").doesNotContain("clujana");
+        assertThat(football.get("total").asInt())
+                .as("total counts every match, for \"{n} venues in {city}\"")
+                .isEqualTo(football.get("items").size());
         assertThat(ids(ok(call(andrei.token(), "GET", "/api/v1/venues?sportId=all", null))))
                 .isEqualTo(all);
 

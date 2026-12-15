@@ -29,7 +29,7 @@ Every endpoint in `openapi.yaml` follows these rules. The contract is written fi
 - **JSON properties:** camelCase: `startsAt`, `openPositions`, `nextCursor`.
 - **Enum values:** lowercase snake_case: `have`, `find_later`, `requested`, `instant`, `approval`.
 - **Reference data:** sports, formats, positions and levels use the ids from `kit/data/seed.json` (`football`, `int`).
-- **Places and cities:** towns and communes have string ids from the places list (decision D5), not UUIDs. The six cities of the seed keep their ids (`cluj`, `buc`, `bv`, `tm`, `iasi`, `bm`). A `cityId` is the id of the city a place belongs to.
+- **Places and cities:** towns and communes have string ids from the places list (decision D5), not UUIDs. The six cities of the seed keep their ids (`cluj`, `buc`, `bv`, `tm`, `iasi`, `bm`). A `cityId` is the id of the city a place belongs to, and is itself a place id: `GET /api/v1/places/{placeId}` works with any `cityId`.
 - **Locations:** a person's location is never sent in a query string, where it would end up in logs. It goes in a request body (`POST /api/v1/places/locate`, `PUT /api/v1/me/place`).
 
 ## Ids, time and money

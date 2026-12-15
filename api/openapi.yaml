@@ -2015,7 +2015,9 @@ paths:
         - name: sportId
           in: query
           required: false
-          description: Only venues that host this sport. Leave it out, or send `all`, for every venue.
+          description: |
+            Only venues that host this sport. Leave it out, or send `all`, for every venue. As in `listVenues`, a venue
+            with an empty `sportIds` is shown only with `all`.
           schema:
             type: string
             default: all
@@ -3169,7 +3171,7 @@ components:
     VenuesList:
       type: object
       description: A page of venues.
-      required: [items, nextCursor]
+      required: [items, nextCursor, total]
       properties:
         items:
           type: array
@@ -3177,6 +3179,12 @@ components:
             $ref: "#/components/schemas/VenueDetail"
         nextCursor:
           type: [string, "null"]
+        total:
+          type: integer
+          minimum: 0
+          description: |
+            How many venues match the filters (`cityId`, `sportId`, `q`) across every page, for "{n} venues in {city}".
+            The same on every page.
 
     VenueSort:
       type: string
@@ -3249,7 +3257,8 @@ components:
           type: string
           description: |
             The city this place belongs to: the place itself, or the city of its metropolitan area (Florești belongs to
-            `cluj`), or Bucharest for every place in Ilfov.
+            `cluj`), or Bucharest for every place in Ilfov. Every city id is also a place id, so
+            `GET /api/v1/places/{placeId}` with a `cityId` gives that city's name.
         cityName:
           type: string
 
@@ -5594,6 +5603,7 @@ components:
             phone: 0752 253 650
             photos: []
         nextCursor: eyJkIjoxLjgsImlkIjoiY2x1amFuYSJ9
+        total: 5
     VenuePins:
       summary: Two pins in central Cluj-Napoca
       value:

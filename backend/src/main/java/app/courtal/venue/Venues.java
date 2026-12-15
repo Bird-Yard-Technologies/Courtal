@@ -67,7 +67,7 @@ public class Venues {
         List<VenueDetailDto> all = jdbc.query(sql, p, (rs, i) -> venue(rs, lang));
         String needle = fold(q);
         if (needle.isEmpty()) {
-            return new VenuesListDto(all, null);
+            return new VenuesListDto(all, null, all.size());
         }
         List<VenueDetailDto> found = new ArrayList<>();
         for (VenueDetailDto v : all) {
@@ -75,7 +75,7 @@ public class Venues {
                 found.add(v);
             }
         }
-        return new VenuesListDto(found, null);
+        return new VenuesListDto(found, null, found.size());
     }
 
     @Transactional(readOnly = true)
