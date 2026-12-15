@@ -1,6 +1,7 @@
 package app.courtal.venue;
 
 import app.courtal.api.model.BookingMethodDto;
+import app.courtal.api.model.LocationSourceDto;
 import app.courtal.api.model.PointDto;
 import app.courtal.api.model.VenueDetailDto;
 import app.courtal.api.model.VenuesListDto;
@@ -47,11 +48,17 @@ public class Venues {
         this.jdbc = jdbc;
     }
 
+    /**
+     * The venues of a city, or of the whole country with {@code cityId} {@code all}. Left out, the city is the
+     * player's own. Paging and the distance order come with the venues across the country (COURTAL-138); until then
+     * every match comes in one page, by name.
+     */
     @Transactional(readOnly = true)
     public VenuesListDto list(UUID me, String cityId, String sportId, String q) {
         Language lang = language(me);
-        MapSqlParameterSource p = new MapSqlParameterSource().addValue("city", cityId);
-        String sql = SELECT + " WHERE v.city_id = :city";
+        String city = cityId == null || cityId.isBlank() ? ownCity(me) : cityId;
+        MapSqlParameterSource p = new MapSqlParameterSource().addValue("city", city);
+        String sql = SELECT + ("all".equals(city) ? " WHERE true" : " WHERE v.city_id = :city");
         if (sportId != null && !sportId.isBlank() && !"all".equals(sportId)) {
             sql += " AND EXISTS (SELECT 1 FROM venue_sports f WHERE f.venue_id = v.id AND f.sport_id = :sport)";
             p.addValue("sport", sportId);
@@ -60,7 +67,7 @@ public class Venues {
         List<VenueDetailDto> all = jdbc.query(sql, p, (rs, i) -> venue(rs, lang));
         String needle = fold(q);
         if (needle.isEmpty()) {
-            return new VenuesListDto(all);
+            return new VenuesListDto(all, null);
         }
         List<VenueDetailDto> found = new ArrayList<>();
         for (VenueDetailDto v : all) {
@@ -68,7 +75,7 @@ public class Venues {
                 found.add(v);
             }
         }
-        return new VenuesListDto(found);
+        return new VenuesListDto(found, null);
     }
 
     @Transactional(readOnly = true)
@@ -93,16 +100,21 @@ public class Venues {
         Double lat = (Double) rs.getObject("latitude");
         Double lng = (Double) rs.getObject("longitude");
         String url = rs.getString("booking_url");
+        PointDto location = lat == null || lng == null ? null : new PointDto(lat, lng);
         return new VenueDetailDto(
                 rs.getString("id"),
                 rs.getString("city_id"),
+                null, // the venue's town or commune, once the places are loaded (COURTAL-134)
                 rs.getString("name"),
                 rs.getString("short_name"),
                 strings(rs.getArray("sport_ids")),
                 BookingMethodDto.fromValue(rs.getString("booking_method")),
                 lang == Language.ro ? rs.getString("booking_how_ro") : rs.getString("booking_how"),
                 rs.getString("address"),
-                lat == null || lng == null ? null : new PointDto(lat, lng),
+                location,
+                // Every location in the seed is from OpenStreetMap (decision D25).
+                location == null ? null : LocationSourceDto.OPENSTREETMAP,
+                null, // distances come with sorting by distance (COURTAL-138)
                 url == null ? null : URI.create(url),
                 rs.getString("phone"),
                 strings(rs.getArray("photos")).stream().map(URI::create).toList());
@@ -110,6 +122,12 @@ public class Venues {
 
     private static List<String> strings(Array array) throws SQLException {
         return array == null ? List.of() : Arrays.asList((String[]) array.getArray());
+    }
+
+    private String ownCity(UUID me) {
+        List<String> found =
+                jdbc.queryForList("SELECT city_id FROM users WHERE id = :id", Map.of("id", me), String.class);
+        return found.isEmpty() || found.getFirst() == null ? "cluj" : found.getFirst();
     }
 
     private Language language(UUID me) {
