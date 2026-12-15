@@ -69,6 +69,9 @@ class InviteController implements InvitesApi {
         limiter.hit("invite:ip:" + request.getRemoteAddr(), props.inviteLimit(), props.limitWindow());
         Game game = invites.read(code);
         UUID viewer = optionalUser.id(request).orElse(null);
+        if (invites.blockedOut(game, viewer)) {
+            throw InviteService.notFound();
+        }
         boolean ro = prefersRomanian(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
 
         List<Membership> accepted = game.getMemberships().stream()

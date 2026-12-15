@@ -29,11 +29,13 @@ public class RefreshTokenService {
     private final RefreshTokenRepository tokens;
     private final AuthProperties props;
     private final Clock clock;
+    private final SuspendedAccounts suspended;
 
-    RefreshTokenService(RefreshTokenRepository tokens, AuthProperties props, Clock clock) {
+    RefreshTokenService(RefreshTokenRepository tokens, AuthProperties props, Clock clock, SuspendedAccounts suspended) {
         this.tokens = tokens;
         this.props = props;
         this.clock = clock;
+        this.suspended = suspended;
     }
 
     public record Issued(String value, UUID userId, Instant expiresAt) {}
@@ -46,7 +48,8 @@ public class RefreshTokenService {
 
     /**
      * Exchanges a refresh token for a new one. Empty if the token is unknown, expired, used or revoked; a used or
-     * revoked token also revokes its family.
+     * revoked token also revokes its family. Any token of a suspended account, even one the suspension revoked, is a
+     * 403 {@code account-suspended}, so the app can say why the session ended.
      */
     @Transactional
     public Optional<Issued> rotate(String value) {
@@ -56,6 +59,7 @@ public class RefreshTokenService {
             return Optional.empty();
         }
         RefreshToken token = found.get();
+        suspended.check(token.getUserId());
         if (token.wasUsedOrRevoked()) {
             int revoked = tokens.revokeFamily(token.getFamilyId(), now);
             log.warn("Refresh token reused for user {}: revoked {} tokens of its family", token.getUserId(), revoked);
@@ -74,7 +78,7 @@ public class RefreshTokenService {
         tokens.findForUpdate(hash(value)).ifPresent(t -> tokens.revokeFamily(t.getFamilyId(), clock.instant()));
     }
 
-    /** Password changed or account deleted: every session of the user ends. */
+    /** Password changed, account suspended or deleted: every session of the user ends. */
     @Transactional(propagation = Propagation.REQUIRED)
     public void revokeAll(UUID userId) {
         tokens.revokeAllForUser(userId, clock.instant());

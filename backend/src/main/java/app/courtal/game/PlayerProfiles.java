@@ -6,6 +6,7 @@ import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.level.Levels;
 import app.courtal.reference.ReferenceData;
+import app.courtal.safety.Blocks;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The sheet that opens when you tap a player: first name, initial, level in the sport, games played and preferred
- * position. Never the last name, email or phone number.
+ * position, and whether I blocked them. Never the last name, email or phone number, and never whether they blocked me.
  */
 @Service
 public class PlayerProfiles {
@@ -25,16 +26,19 @@ public class PlayerProfiles {
     private final ReferenceData reference;
     private final PlayerStats stats;
     private final Levels levels;
+    private final Blocks blocks;
 
-    PlayerProfiles(NamedParameterJdbcTemplate jdbc, ReferenceData reference, PlayerStats stats, Levels levels) {
+    PlayerProfiles(
+            NamedParameterJdbcTemplate jdbc, ReferenceData reference, PlayerStats stats, Levels levels, Blocks blocks) {
         this.levels = levels;
+        this.blocks = blocks;
         this.jdbc = jdbc;
         this.reference = reference;
         this.stats = stats;
     }
 
     @Transactional(readOnly = true)
-    public PlayerProfileDto of(UUID userId, String sportId) {
+    public PlayerProfileDto of(UUID viewer, UUID userId, String sportId) {
         if (!reference.sportExists(sportId)) {
             throw ProblemHandler.fieldProblem("sportId", "Choose a sport from the list.");
         }
@@ -58,8 +62,7 @@ public class PlayerProfiles {
                         level == null ? null : LevelIdDto.fromValue(level),
                         stats.gamesPlayed(List.of(userId), sportId).getOrDefault(userId, 0),
                         preferred.isEmpty() ? null : preferred.getFirst(),
-                        // Blocks are stored with COURTAL-170.
-                        false)
+                        blocks.has(viewer, userId))
                 .level(levels.of(userId).get(sportId));
     }
 }

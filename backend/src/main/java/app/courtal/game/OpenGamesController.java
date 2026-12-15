@@ -88,7 +88,7 @@ class OpenGamesController implements OpenGamesApi {
 
     @Override
     public ResponseEntity<PlayerProfileDto> getPlayerProfile(String sportId, UUID userId) {
-        return ResponseEntity.ok(profiles.of(userId, sportId));
+        return ResponseEntity.ok(profiles.of(CurrentUser.id(), userId, sportId));
     }
 
     private Language language(UUID userId) {
