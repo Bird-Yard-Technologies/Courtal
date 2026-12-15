@@ -179,6 +179,86 @@ class ChatApiTest extends GameTestSupport {
     }
 
     @Test
+    void theChatSaysWhoJoinedAndWhoLeft() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ioana = person("ioana", "en");
+        JsonNode game = create(andrei, football(tomorrow, "18:00", true, "def"));
+        JsonNode chat = ok(gameChat(andrei, game));
+
+        // From the instant link, and by being accepted.
+        ok(joinByLink(mara, game, "mid"));
+        assertThat(ok(gameChat(mara, game)).get("unread").asBoolean())
+                .as("her own joining is not news to her")
+                .isFalse();
+        ok(ask(ioana, game, "def"));
+        String request = ok(detail(andrei, game))
+                .get("requests")
+                .get(0)
+                .get("membershipId")
+                .asString();
+        ok(act(andrei, game, request, "accept"));
+
+        // Mara leaves, and the organiser removes Ioana: both read as "left".
+        ok(leave(mara, game));
+        ok(act(andrei, game, request, "remove"));
+        // Vlad, added by name, has no account to name: his removal posts nothing.
+        String vlad = null;
+        for (JsonNode p : ok(detail(andrei, game)).get("players")) {
+            if (p.get("guest").asBoolean()) {
+                vlad = p.get("membershipId").asString();
+            }
+        }
+        ok(act(andrei, game, vlad, "remove"));
+
+        JsonNode items = ok(messages(andrei, chat, null)).get("items");
+        List<String> said = new ArrayList<>();
+        items.forEach(m -> said.add(m.get("systemKey").asString()
+                + (m.has("about") ? " " + m.get("about").get("firstName").asString() : "")));
+        assertThat(said)
+                .containsExactly(
+                        "player_left Ioana",
+                        "player_left Mara",
+                        "player_joined Ioana",
+                        "player_joined Mara",
+                        "chat_opened");
+        JsonNode left = items.get(1);
+        assertThat(left.get("kind").asString()).isEqualTo("system");
+        assertThat(left.get("sender").isNull()).isTrue();
+        assertThat(left.get("text").isNull()).isTrue();
+        assertThat(left.get("about").get("userId").asString())
+                .isEqualTo(mara.id().toString());
+        assertThat(left.get("about").get("initial").asString()).isEqualTo("M");
+        assertThat(left.get("about").has("lastName")).isFalse();
+        assertThat(items.get(0).get("about").get("userId").asString())
+                .isEqualTo(ioana.id().toString());
+        assertThat(items.get(4).has("about")).as("left out on other messages").isFalse();
+
+        JsonNode inbox = ok(call(andrei.token(), "GET", "/api/v1/chats", null));
+        assertThat(inbox.get("items")
+                        .get(0)
+                        .get("lastMessage")
+                        .get("about")
+                        .get("firstName")
+                        .asString())
+                .isEqualTo("Ioana");
+
+        // After Mara deletes her account, the message still reads, as a former player.
+        assertThat(call(mara.token(), "DELETE", "/api/v1/me?confirm=true", null).statusCode())
+                .isEqualTo(204);
+        JsonNode former = ok(messages(andrei, chat, null)).get("items").get(1).get("about");
+        assertThat(former.get("userId").isNull()).isTrue();
+        assertThat(former.get("firstName").asString()).isEqualTo("Former player");
+        assertThat(ok(messages(andrei, chat, null))
+                        .get("items")
+                        .get(3)
+                        .get("about")
+                        .get("userId")
+                        .isNull())
+                .isTrue();
+    }
+
+    @Test
     void historyPagesNewestFirst() throws Exception {
         Person andrei = person("andrei", "en");
         JsonNode game = create(andrei, football(tomorrow, "18:00", false));
@@ -227,7 +307,9 @@ class ChatApiTest extends GameTestSupport {
         assertThat(closed.get("readOnly").asBoolean()).isTrue();
         Instant end = Instant.parse(closed.get("closesAt").asString());
         assertThat(end).isBefore(Instant.now());
-        assertThat(ok(messages(mara, chat, null)).get("items")).hasSize(2);
+        assertThat(ok(messages(mara, chat, null)).get("items"))
+                .as("chat opened, Mara joined, her message")
+                .hasSize(3);
         assertThat(markRead(mara, chat).statusCode()).isEqualTo(204);
         assertThat(ok(call(mara.token(), "GET", "/api/v1/chats", null))
                         .get("items")

@@ -108,7 +108,9 @@ class CostSplitApiTest extends GameTestSupport {
                         m.get("systemKey").isNull()
                                 ? "text"
                                 : m.get("systemKey").asString()));
-        assertThat(keys).containsExactly("payment_reminder", "payment_requested", "chat_opened");
+        assertThat(keys)
+                .containsExactly(
+                        "payment_reminder", "payment_requested", "player_joined", "player_joined", "chat_opened");
     }
 
     @Test

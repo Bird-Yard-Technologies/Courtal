@@ -154,8 +154,31 @@ class LiveChatTest extends GameTestSupport {
         awaitSubscribers(topic(chat), 1);
         ok(say(andrei, chat, "Who else can come?"));
 
-        assertThat(toHim.poll(15, TimeUnit.SECONDS)).isNotNull();
-        assertThat(toHer.poll(500, TimeUnit.MILLISECONDS)).isNull();
+        // He gets "Mara left" and his own message, each once.
+        JsonNode left = null;
+        JsonNode text = null;
+        for (int i = 0; i < 2; i++) {
+            Frame frame = toHim.poll(15, TimeUnit.SECONDS);
+            assertThat(frame).isNotNull();
+            assertThat(frame.body().get("type").asString()).isEqualTo("message");
+            JsonNode message = frame.body().get("message");
+            if (message.get("kind").asString().equals("system")) {
+                left = message;
+            } else {
+                text = message;
+            }
+        }
+        assertThat(left).as("the chat says she left").isNotNull();
+        assertThat(left.get("systemKey").asString()).isEqualTo("player_left");
+        assertThat(left.get("about").get("firstName").asString()).isEqualTo("Mara");
+        assertThat(left.get("about").get("userId").asString())
+                .isEqualTo(mara.id().toString());
+        assertThat(text).isNotNull();
+        assertThat(text.get("text").asString()).isEqualTo("Who else can come?");
+        assertThat(text.has("about")).as("left out on other messages").isFalse();
+        assertThat(toHer.poll(500, TimeUnit.MILLISECONDS))
+                .as("her subscription ended before the message went out")
+                .isNull();
     }
 
     @Test
