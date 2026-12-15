@@ -113,7 +113,7 @@ public class GameSheet {
                 organiser,
                 players,
                 mine,
-                null,
+                game.getGroupId(),
                 null,
                 null,
                 List.of(),

@@ -79,6 +79,10 @@ public class Game {
     @Column(name = "series_id")
     private UUID seriesId;
 
+    /** The group the game belongs to ("For a group"), or {@code null}. Same sport and organiser as the game. */
+    @Column(name = "group_id")
+    private UUID groupId;
+
     /** Stored as {@code visibility}: "open" or "private". */
     @Convert(converter = OpenToEveryoneConverter.class)
     @Column(name = "visibility", nullable = false)
@@ -260,6 +264,14 @@ public class Game {
 
     public void setSeriesId(UUID seriesId) {
         this.seriesId = seriesId;
+    }
+
+    public UUID getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(UUID groupId) {
+        this.groupId = groupId;
     }
 
     public boolean isOpenToEveryone() {

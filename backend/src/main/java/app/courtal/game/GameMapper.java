@@ -101,7 +101,7 @@ public class GameMapper {
                         roster,
                         total - accepted.size(),
                         utc(game.getCreatedAt()),
-                        null)
+                        game.getGroupId())
                 .series(series.dto(game.getSeriesId()));
     }
 
