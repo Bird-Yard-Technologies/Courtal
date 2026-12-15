@@ -78,6 +78,9 @@ public class OpenGames {
     @Transactional(readOnly = true)
     public OpenGamesPageDto list(
             UUID viewer, String cityId, String sportId, LocalDate from, LocalDate to, String cursor, int limit) {
+        if (cityId == null || cityId.isBlank()) {
+            cityId = ownCity(viewer); // left out: the player's own city (decision D5)
+        }
         if (!reference.cityExists(cityId)) {
             throw ProblemHandler.fieldProblem("cityId", "Choose a city from the list.");
         }
@@ -245,6 +248,12 @@ public class OpenGames {
                     status == null ? null : MyGameStatusDto.fromValue(status)));
         }
         return cards;
+    }
+
+    private String ownCity(UUID userId) {
+        List<String> found =
+                jdbc.queryForList("SELECT city_id FROM users WHERE id = :id", Map.of("id", userId), String.class);
+        return found.isEmpty() || found.getFirst() == null ? "cluj" : found.getFirst();
     }
 
     private Language language(UUID userId) {
