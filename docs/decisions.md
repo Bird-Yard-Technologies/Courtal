@@ -122,7 +122,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decision:**
   - The roster carries over from one week to the next, and each player confirms for each week.
   - The invite for the next game goes out 3 days before it.
-  - A priority list by rotation belongs to the separate volleyball pilot (D12), not the beta.
+  - A priority list by rotation belongs to the separate volleyball pilot (D12), not the beta. Changed by D12 on 2026-12-15: it goes into the beta.
 - **Date:** 2026-12-11
 - **Jira:** COURTAL-22
 
@@ -223,3 +223,36 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Stories:** E7-S4 to E7-S12. D26, about replacing Google data, was settled by this decision: none is kept (2026-12-15).
 - **Date:** 2026-12-15
 - **Jira:** COURTAL-19
+
+### D12 · Where the volleyball organiser's features go
+- **Decision:** into the beta, not a separate pilot. These are the P0 features from the volleyball organiser interview (`kit/docs/research/features-interviu-mircea-volei.md`):
+  - F1, a permanent group;
+  - F2, a priority list by rotation;
+  - F3, sign-up with deadlines;
+  - F4, replacements in waves;
+  - F5, attendance and payments in one list.
+- **This changes D8:** the priority list by rotation is part of the beta.
+- **Still open:** the stories for F1 to F5; the P1 and P2 features of the same file are not decided.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-26
+
+### D22 · How games without a time appear to other players
+- **Decision:** as Playtomic does it, a game in a public list always has a day and a time. A game made with "Find one later" has neither yet, so:
+  - it does not appear in Open games near you or the Games tab for other players, and strangers cannot ask to join it;
+  - only people with its invite link see it, and they pick their times there, as today;
+  - once the organiser sets its day and time, it is an ordinary game: it appears in the public lists if it is open to everyone.
+- **Why:** Playtomic's open matches always have a time slot; only the court can be booked later ([open matches](https://playerhelp.playtomic.com/hc/en-gb/articles/19832151055121-How-to-sign-up-for-an-Open-Match), [club side](https://helpmanager.playtomic.com/hc/en-gb/articles/48305440234129-How-to-create-an-open-match-from-Playtomic-Manager), [community matches](https://playerhelp.playtomic.com/hc/en-gb/articles/19831629310481-Community-Match-Play-on-Any-Court-Anywhere)).
+- **What this changes:** nothing in the app. `OpenGame.startsAt` stays required and the open games list keeps leaving untimed games out.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-121
+
+### D23 · The title of the open games section in the Games list
+- **Decision:** it stays "Players needed" ("Se caută jucători"), the prototype's wording, as the Games tab shows it now.
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-122
+
+### D27 · Who merges pull requests
+- **Decision:** the coding agents may merge their own pull requests, once every check has passed. Contract pull requests still get agent B's review first. This replaces "a person reviews and merges" in `AGENTS.md`.
+- **Decided by:** David Biris
+- **Date:** 2026-12-15
+- **Jira:** COURTAL-142
