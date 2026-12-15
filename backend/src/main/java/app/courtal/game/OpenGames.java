@@ -10,6 +10,7 @@ import app.courtal.common.PageCursor;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
+import app.courtal.safety.Blocks;
 import app.courtal.user.Language;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,8 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * "Open games near you" and the Games tab: games whose organiser turned on "Open to everyone", scheduled, still ahead,
- * with at least one public position that has a free spot. Games the viewer organises are left out. Sorted by start
- * time, then id, so the cursor is stable.
+ * with at least one public position that has a free spot. Games the viewer organises are left out, and so are games
+ * organised by someone the viewer blocked or who blocked the viewer (decision D29, Q2). Sorted by start time, then id,
+ * so the cursor is stable.
  */
 @Service
 public class OpenGames {
@@ -113,7 +115,8 @@ public class OpenGames {
                 + " AND g.city_id = :city"
                 // Leaves out "Find one later" games: they have no start time yet, and a card needs one.
                 + " AND g.starts_at > :start AND g.starts_at < :end"
-                + " AND g.organiser_id <> :viewer");
+                + " AND g.organiser_id <> :viewer"
+                + " AND NOT " + Blocks.eitherWay("g.organiser_id", ":viewer"));
         if (!allSports) {
             sql.append(" AND g.sport_id = :sport");
         }

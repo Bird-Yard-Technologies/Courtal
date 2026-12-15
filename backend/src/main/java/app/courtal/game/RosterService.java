@@ -5,6 +5,7 @@ import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
+import app.courtal.safety.Blocks;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,29 +32,50 @@ public class RosterService {
     private final ReferenceData reference;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final Blocks blocks;
 
-    RosterService(GameRepository games, ReferenceData reference, ApplicationEventPublisher events, Clock clock) {
+    RosterService(
+            GameRepository games,
+            ReferenceData reference,
+            ApplicationEventPublisher events,
+            Clock clock,
+            Blocks blocks) {
         this.games = games;
         this.reference = reference;
         this.events = events;
         this.clock = clock;
+        this.blocks = blocks;
     }
 
-    /** The game as the viewer may see it: its players and requesters, its organiser, or anyone if it is open. */
+    /**
+     * The game as the viewer may see it: its players and requesters, its organiser, or anyone if it is open, except a
+     * player the organiser blocked who is not in it yet (decision D29, Q2).
+     */
     @Transactional(readOnly = true)
     public Game visible(UUID viewer, UUID gameId) {
         Game game = games.findWithMembershipsById(gameId).orElseThrow(RosterService::gameNotFound);
-        if (!canSee(game, viewer)) {
+        if (!canSee(game, viewer) || blockedOut(game, viewer)) {
             throw gameNotFound();
         }
         return game;
     }
 
-    /** From the public list: always a request, only for a public position with a free spot, once per game. */
+    /**
+     * Whether the organiser blocked this person and they are not in the game yet: then the game does not exist for
+     * them. A spot or a request they already have stays as it was.
+     */
+    boolean blockedOut(Game game, UUID viewer) {
+        return active(game, viewer).isEmpty() && blocks.has(game.getOrganiserId(), viewer);
+    }
+
+    /**
+     * From the public list: always a request, only for a public position with a free spot, once per game. A player the
+     * organiser blocked gets 404, as if the game did not exist.
+     */
     @Transactional
     public Membership ask(UUID userId, UUID gameId, String positionId) {
         Game game = games.lockById(gameId).orElseThrow(RosterService::gameNotFound);
-        if (!canSee(game, userId)) {
+        if (!canSee(game, userId) || blockedOut(game, userId)) {
             throw gameNotFound();
         }
         if (userId.equals(game.getOrganiserId()) || active(game, userId).isPresent()) {

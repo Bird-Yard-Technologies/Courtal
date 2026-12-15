@@ -6,6 +6,7 @@ import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
+import app.courtal.safety.Blocks;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,18 +32,29 @@ public class InviteService {
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final Blocks blocks;
 
     InviteService(
             GameRepository games,
             ReferenceData reference,
             JdbcTemplate jdbc,
             ApplicationEventPublisher events,
-            Clock clock) {
+            Clock clock,
+            Blocks blocks) {
         this.games = games;
         this.reference = reference;
         this.jdbc = jdbc;
         this.events = events;
         this.clock = clock;
+        this.blocks = blocks;
+    }
+
+    /**
+     * Whether the organiser blocked this signed-in person and they are not in the game yet: then the invite does not
+     * exist for them (decision D29, Q2). A spot or a request they already have stays as it was.
+     */
+    public boolean blockedOut(Game game, UUID viewer) {
+        return viewer != null && statusOf(game, viewer).isEmpty() && blocks.has(game.getOrganiserId(), viewer);
     }
 
     @Transactional(readOnly = true)
@@ -64,6 +76,9 @@ public class InviteService {
     @Transactional
     public Joined join(String code, UUID userId, JoinInviteRequestDto request) {
         Game game = games.lockByInviteCode(normalize(code)).orElseThrow(InviteService::notFound);
+        if (blockedOut(game, userId)) {
+            throw notFound();
+        }
         if (game.getStatus() == GameStatus.cancelled) {
             throw conflict("game-cancelled", "Game cancelled", "This game was cancelled.");
         }
@@ -168,7 +183,7 @@ public class InviteService {
         return code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static ApiException notFound() {
+    static ApiException notFound() {
         return new ApiException(
                 HttpStatus.NOT_FOUND,
                 "invite-not-found",

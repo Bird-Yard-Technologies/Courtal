@@ -2,6 +2,7 @@ package app.courtal.match;
 
 import app.courtal.game.GameService;
 import app.courtal.game.OpenGames;
+import app.courtal.safety.Blocks;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -38,16 +39,18 @@ class Matching {
 
     /**
      * A stored match the player can act on now: the game is open, still ahead, has a free public spot, and is neither
-     * theirs nor one they already asked for or joined. The request is {@code r} and the game {@code g}; needs
-     * {@code :now}.
+     * theirs nor one they already asked for or joined, nor organised by someone they blocked or who blocked them
+     * (decision D29, Q2). Checked when matches are read, counted and announced, so a block or an unblock counts at
+     * once. The request is {@code r} and the game {@code g}; needs {@code :now}.
      */
-    static final String AVAILABLE = """
+    static final String AVAILABLE =
+            """
             g.status = 'scheduled' AND g.visibility = 'open' AND g.starts_at > :now
             AND g.organiser_id IS DISTINCT FROM r.user_id
             AND NOT EXISTS (SELECT 1 FROM memberships mine
                             WHERE mine.game_id = g.id AND mine.user_id = r.user_id
                               AND mine.status IN ('requested', 'accepted'))
-            AND\s""" + OpenGames.FREE_PUBLIC_SPOT;
+            AND NOT\s""" + Blocks.eitherWay("g.organiser_id", "r.user_id") + " AND " + OpenGames.FREE_PUBLIC_SPOT;
 
     private static final String REQUESTS = """
             SELECT r.id, r.user_id, r.sport_id, r.city_id, r.distance_km, r.near_lat, r.near_lng, r.days, r.per_day,
