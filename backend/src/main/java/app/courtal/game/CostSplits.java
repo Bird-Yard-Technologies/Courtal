@@ -267,7 +267,8 @@ public class CostSplits {
                     rs.getObject("user_id", UUID.class),
                     name != null ? name : lang == Language.ro ? "Fost jucător" : "Former player",
                     rs.getBoolean("paid"),
-                    rs.getBoolean("requested"));
+                    rs.getBoolean("requested"),
+                    null);
         });
         OffsetDateTime sent =
                 game.sentAt() == null ? null : game.sentAt().toInstant().atOffset(ZoneOffset.UTC);

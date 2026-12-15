@@ -112,7 +112,12 @@ public class GameSheet {
                 open,
                 organiser,
                 players,
-                mine);
+                mine,
+                null,
+                null,
+                null,
+                List.of(),
+                null);
         if (organiserView) {
             dto.openToEveryone(game.isOpenToEveryone());
             dto.requests(requested.stream()

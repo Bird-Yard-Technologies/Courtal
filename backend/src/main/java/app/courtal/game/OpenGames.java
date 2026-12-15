@@ -245,7 +245,8 @@ public class OpenGames {
                     total,
                     open,
                     r.organiserFirstName(),
-                    status == null ? null : MyGameStatusDto.fromValue(status)));
+                    status == null ? null : MyGameStatusDto.fromValue(status),
+                    null));
         }
         return cards;
     }

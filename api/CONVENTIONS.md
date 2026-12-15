@@ -41,6 +41,7 @@ Every endpoint in `openapi.yaml` follows these rules. The contract is written fi
   - A time of day without a date is a `HH:mm` string, for example `19:00`.
 - **Durations:** whole minutes, in a property ending in `Minutes`, for example `lengthMinutes: 90`.
 - **Money:** an integer number of bani (1/100 RON) in a property ending in `Bani`, with the currency alongside if more than RON is ever needed.
+  - **For now, payments use whole RON.** The cost split and payment requests (and the group's unpaid list) carry whole RON in properties ending in `Ron` (`priceRon`, `shareRon`, `amountRon`, `totalRon`), as the first payment schemas did. This overrides the bani rule for payments until the team decides otherwise.
 
 ## Optional and empty values
 
@@ -105,11 +106,11 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `game-cancelled`, `game-past` | 409 | Joining, leaving or changing the roster of a cancelled game, or one that already happened |
 | `already-joined` | 409 | Joining a game the person is already in or has asked for |
 | `time-not-set` | 409 | The calendar file of a "Find one later" game whose time is not set yet, or asking to join one from the public list |
-| `request-declined` | 409 | Asking again after the organiser declined or removed you |
-| `organiser-cannot-leave` | 409 | The organiser tried to leave their own game, or to remove themselves; they cancel it instead |
-| `nothing-to-cancel` | 409 | Leaving a game the user is not in |
-| `member-not-found` | 404 | Accept, decline or remove on a membership that is not in this game |
-| `not-a-request`, `not-a-player` | 409 | Accept or decline on something that is not a waiting request; remove on someone not in the game |
+| `request-declined` | 409 | Asking again after the organiser declined or removed you, from a game or a group |
+| `organiser-cannot-leave` | 409 | The organiser tried to leave their own game or group, or to remove themselves; they cancel the game or delete the group instead |
+| `nothing-to-cancel` | 409 | Leaving a game or a group the user is not in |
+| `member-not-found` | 404 | Accept, decline, remove, attendance or a move on a membership that is not in this game or group |
+| `not-a-request`, `not-a-player` | 409 | Accept or decline on something that is not a waiting request (in a game or a group); remove on someone not in the game |
 | `player-not-found` | 404 | A player profile for someone who does not exist |
 | `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
 | `chat-closed` | 409 | Sending a message to a read-only chat |
@@ -127,6 +128,18 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `message-not-found` | 404 | Reporting a chat message that does not exist or is not in one of my chats |
 | `account-suspended` | 403 | Signing in, or refreshing a session, with an account the team suspended |
 | `feed-item-not-found` | 404 | Cheering an item that does not exist or is not in my feed |
+| `group-not-found` | 404 | A group that does not exist or that the user is not a member of |
+| `group-invite-not-found` | 404 | No group has this link's code, or the organiser and the person blocked each other |
+| `invitation-not-found` | 404 | Accepting or declining a group invitation the user does not have |
+| `already-member` | 409 | Joining or inviting someone who is already a member of the group, has asked or is invited; or a member joining a game of their group from its link or the open list instead of signing up |
+| `not-a-member` | 403 | Signing up for a game of a group the user is not a member of |
+| `not-a-group-game` | 409 | Sign-up, the organiser's list or a replacement on a game that is not linked to a group |
+| `sign-up-not-open` | 409 | Signing up or saying "Not this week" before the group's sign-up opens |
+| `no-free-spot` | 409 | Starting a replacement for a position with no free spot left to offer |
+| `offer-not-found` | 404 | Taking a spot offer that was never made to the user |
+| `offer-taken` | 409 | Taking an offered spot that someone else took first |
+| `offer-expired` | 409 | Taking an offered spot after the game started (an offer lasts until then) |
+| `attendance-not-open` | 409 | Marking attendance before the game starts or more than 30 days after it |
 | `map-limit-reached` | 429 | Today's map loads for this person are used up (70 a day by default); `Retry-After` says when the next day starts |
 | `too-many-requests` | 429 | Rate limit reached |
 | `internal` | 500 | Our fault; the details are only in the server log |
