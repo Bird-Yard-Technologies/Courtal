@@ -98,7 +98,7 @@ Your Jira story's description says what to build and when it is done. If the sto
 6. **Pull request:**
    - **One per story.** The title is `COURTAL-<number> <story title>`.
    - **The description says** what changed, how it was tested, any difference from the kit you noticed, and screenshots for website changes.
-   - **Merging:** a person reviews and merges. Agents never merge their own pull requests.
+   - **Merging:** you merge your own pull request once every check has passed (decision D27). A contract pull request waits for agent B's review first.
    - **After the merge:** move the issue to Done right away, with a comment linking the pull request, before starting anything else.
 7. **Blocked?** Comment on the story, link the blocker, and move on. Never work around an open decision.
 8. **Never commit secrets.** Configuration comes from environment variables; `.env.example` lists them without values.
@@ -158,7 +158,7 @@ A story is done when:
 - **Copy follows section 4.**
 - **Accessibility is checked:** labels, 44 px targets, keyboard, Reduce Motion.
 - **Privacy holds.** No other player's contact details appear anywhere.
-- **The pull request is reviewed and merged by a person.**
+- **The pull request is merged** once every check has passed (decision D27).
 
 ## 8. Where the plan lives
 
