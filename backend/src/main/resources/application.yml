@@ -64,6 +64,8 @@ courtal:
   notifications:
     # How often waiting notification emails and pushes are sent (COURTAL-79).
     deliver-every: 5s
+    # How often game reminders that are due go out: the evening before and 2 hours before (COURTAL-175, D29).
+    remind-every: 1m
   push:
     # Web push (COURTAL-79). Off until both VAPID keys are set; see infra/production.env.example for making them.
     vapid-public-key: ${PUSH_VAPID_PUBLIC_KEY:}
