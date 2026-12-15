@@ -1,0 +1,159 @@
+package app.courtal.safety;
+
+import app.courtal.api.model.ReportInputDto;
+import app.courtal.api.model.ReportReceiptDto;
+import app.courtal.auth.RateLimiter;
+import app.courtal.common.error.ApiException;
+import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.mail.Email;
+import app.courtal.common.mail.EmailSender;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+
+/**
+ * "Report" on a player's sheet and on a chat message. Each report is stored and emailed to the team (the
+ * {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are. The reported player is not told, and no response
+ * ever shows who reported whom: the only answer is the receipt, to the reporter.
+ */
+@Service
+public class Reports {
+
+    static final int REPORTS_PER_HOUR = 10;
+
+    private static final Logger log = LoggerFactory.getLogger(Reports.class);
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final EmailSender mail;
+    private final RateLimiter limiter;
+    private final Team team;
+    private final Clock clock;
+
+    Reports(NamedParameterJdbcTemplate jdbc, EmailSender mail, RateLimiter limiter, Team team, Clock clock) {
+        this.jdbc = jdbc;
+        this.mail = mail;
+        this.limiter = limiter;
+        this.team = team;
+        this.clock = clock;
+    }
+
+    /** The chat message reported: its sender and text. */
+    private record Message(UUID senderId, String text) {}
+
+    /** Stores the report, then emails the team; one insert, so no transaction is held while the mail goes out. */
+    public ReportReceiptDto send(UUID me, ReportInputDto input) {
+        if ((input.getUserId() == null) == (input.getMessageId() == null)) {
+            String field = input.getUserId() == null ? "userId" : "messageId";
+            throw ProblemHandler.fieldProblem(field, "Report either a player or a message.");
+        }
+        if (me.equals(input.getUserId())) {
+            throw ProblemHandler.fieldProblem("userId", "You cannot report yourself.");
+        }
+        String text = input.getText() == null || input.getText().isBlank()
+                ? null
+                : input.getText().strip();
+        limiter.hit("report:" + me, REPORTS_PER_HOUR, Duration.ofHours(1));
+
+        UUID reported;
+        Message message = null;
+        if (input.getMessageId() != null) {
+            message = message(me, input.getMessageId());
+            if (me.equals(message.senderId())) {
+                throw ProblemHandler.fieldProblem("messageId", "You cannot report your own message.");
+            }
+            reported = message.senderId();
+        } else {
+            reported = input.getUserId();
+            if (firstName(reported) == null) {
+                throw Blocks.playerNotFound();
+            }
+        }
+
+        UUID id = UUID.randomUUID();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        jdbc.update(
+                """
+                INSERT INTO reports (id, reporter_id, reported_id, message_id, message_text, reason, text, created_at)
+                VALUES (:id, :me, :reported, :message, :messageText, :reason, :text, :now)
+                """,
+                new MapSqlParameterSource()
+                        .addValue("id", id)
+                        .addValue("me", me)
+                        .addValue("reported", reported)
+                        .addValue("message", input.getMessageId())
+                        .addValue("messageText", message == null ? null : message.text())
+                        .addValue("reason", input.getReason().getValue())
+                        .addValue("text", text)
+                        .addValue("now", Timestamp.from(now)));
+        tellTheTeam(id, me, reported, input, message, text);
+        return new ReportReceiptDto(id, now.atOffset(ZoneOffset.UTC));
+    }
+
+    /**
+     * A text message in a chat I am a member of. Anything else, including a system message and a message whose sender
+     * deleted their account, is {@code message-not-found}: there is nobody to report.
+     */
+    private Message message(UUID me, UUID messageId) {
+        List<Message> found = jdbc.query(
+                """
+                SELECT m.user_id, m.text FROM chat_messages m
+                JOIN chat_members cm ON cm.chat_id = m.chat_id AND cm.user_id = :me
+                WHERE m.id = :id AND m.kind = 'text' AND m.user_id IS NOT NULL
+                """,
+                Map.of("me", me, "id", messageId),
+                (rs, i) -> new Message(rs.getObject("user_id", UUID.class), rs.getString("text")));
+        if (found.isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "message-not-found",
+                    "Message not found",
+                    "This message is not in any of your chats.");
+        }
+        return found.getFirst();
+    }
+
+    private String firstName(UUID userId) {
+        List<String> names =
+                jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", userId), String.class);
+        return names.isEmpty() ? null : names.getFirst();
+    }
+
+    /** Emails each team member. A failure is logged: the report is already saved. */
+    private void tellTheTeam(UUID id, UUID me, UUID reported, ReportInputDto input, Message message, String text) {
+        String reason = input.getReason().getValue();
+        List<String> lines = new ArrayList<>();
+        lines.add(message == null ? "A report about a player." : "A report about a chat message.");
+        lines.add("");
+        lines.add("Reason: " + reason);
+        lines.add("In their words: " + (text == null ? "-" : text));
+        if (message != null) {
+            lines.add("Message: " + message.text());
+            lines.add("Message id: " + input.getMessageId());
+        }
+        lines.add("Reported: " + firstName(reported) + " (" + reported + ")");
+        lines.add("From: " + firstName(me) + " (" + me + ")");
+        lines.add("Report: " + id);
+        String body = String.join("\n", lines);
+        String subject = (message == null ? "Report, player: " : "Report, chat message: ") + reason;
+        for (String to : team.emails()) {
+            try {
+                mail.send(new Email(to, subject, body));
+            } catch (RuntimeException ex) {
+                log.error("Could not email {} about report {}", to, id, ex);
+            }
+        }
+    }
+}

@@ -10,6 +10,7 @@ import app.courtal.api.model.SuspensionDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.error.ApiException;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,15 +18,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class SafetyController implements SafetyApi {
 
+    private final Reports reports;
     private final Blocks blocks;
 
-    SafetyController(Blocks blocks) {
+    SafetyController(Reports reports, Blocks blocks) {
+        this.reports = reports;
         this.blocks = blocks;
     }
 
     @Override
     public ResponseEntity<ReportReceiptDto> sendReport(ReportInputDto body) {
-        throw ApiException.notImplemented("Reporting");
+        return ResponseEntity.status(HttpStatus.CREATED).body(reports.send(CurrentUser.id(), body));
     }
 
     @Override
