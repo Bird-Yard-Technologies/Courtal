@@ -282,6 +282,14 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 **Date.** 2026-12-15, settled together with D5.
 
+## TASK D27 | Decide who merges pull requests | team,decision | S | m4 | needs:
+
+**Question.** AGENTS.md says a person reviews and merges every pull request, and agents never merge their own. Can the coding agents merge their pull requests themselves, so they can work through the backlog without waiting?
+
+**Decision.** Yes. An agent may merge its own pull request once every check has passed. Contract pull requests still get agent B's review first (AGENTS.md section 5). Decided by David Biris on 2026-12-15.
+
+**What this changes.** AGENTS.md section 5 (pull requests) and section 7 (definition of done).
+
 # EPIC E0 | Project foundations | m0
 
 Everything both agents need before feature work can start:
