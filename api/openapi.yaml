@@ -68,6 +68,19 @@ tags:
     description: |
       The Home feed (decision D10): achievements of mine and of the people I played with, each with Cheer, and open
       games that match my profile. Events and news come later.
+  - name: groups
+    description: |
+      Permanent groups and fair sign-up (decision D12, F1 to F5): a group's members and link, sign-up for each game
+      of the group with the group's rule for who plays, replacements in waves, and attendance next to payments.
+      Every sport and format can use them.
+      - **Groups are private.** A group never appears in a public list. Only its members see it.
+      - **People are shown by first name, initial and level** in the group's sport, plus their priority subgroup when
+        the rule uses one. No response about another person has contact details, last names or coordinates.
+      - **Only the organiser** sees attendance, late cancellations and the reason for each place on a game's list.
+        A player sees only their own (D29 Q7).
+      - **Joining needs an account (D2).** Nobody joins a group by name only. People the organiser blocked, or who
+        blocked the organiser (D29 Q2), cannot join or be invited.
+      - **Every game of a group has a day and a time** (`court: have`, D22), and keeps its own chat (D6).
 paths:
   /api/v1/version:
     get:
@@ -577,7 +590,8 @@ paths:
         - `positionsEnabled` only for formats with named positions; when off, every spot is generic;
         - with `court: find_later`, `day` and `startTime` are replaced by `candidateDays` and `timeWindowIds`;
         - `openToEveryone` publishes only the `publicPositionIds` that still have free spots;
-        - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2).
+        - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2);
+        - `groupId` makes it a game of one of my groups ("For a group"), whose members sign up for it.
       requestBody:
         required: true
         content:
@@ -587,6 +601,8 @@ paths:
             examples:
               football:
                 $ref: "#/components/examples/GameInput"
+              volleyballGroup:
+                $ref: "#/components/examples/GameInputGroup"
       responses:
         "201":
           description: The game, as its organiser sees it.
@@ -943,8 +959,9 @@ paths:
       description: |
         The game as a player sees it: hero data, info, open positions, the organiser and the players with their level,
         games played and position, and my status. The organiser also gets the requests waiting, and each player's
-        `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, and to
-        anyone signed in when the game is open to everyone. To others it does not exist.
+        `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, to the
+        members of its group, and to anyone signed in when the game is open to everyone. To others it does not exist.
+        In a game of a group, `signUp`, `myReservePlace`, `mySpotOffers` and `myAttendance` carry only my own place.
       responses:
         "200":
           description: The game sheet.
@@ -1011,6 +1028,10 @@ paths:
       description: |
         A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
         leave their own game; they cancel it instead. Cancelled and past games keep their roster.
+
+        In a game of a group, this also takes back a sign-up or a place among the reserves. A player with a spot who
+        leaves after the group's `lateAfter` time gets `attendance: late_cancel`, which only the organiser and the
+        player see. A spot that opens after the list is decided goes to a replacement in waves (`startReplacement`).
       responses:
         "204":
           description: Done.
@@ -1042,6 +1063,10 @@ paths:
         D8: the next game of a series keeps last time's players in their spots, each with `myStatus: to_confirm`, and
         each confirms for this week. Confirming makes it `accepted`. To say no, leave the game (`DELETE my-spot`),
         which frees the spot. Confirming twice changes nothing.
+
+        Not for a series linked to a group (D29 Q25): there the roster does not carry over and nobody is `to_confirm`.
+        Each new game of the group has sign-up instead (`signUpForGame`), and sign-up never opens before the game
+        exists. On a group game, confirming changes nothing.
       responses:
         "200":
           description: The game sheet after confirming.
@@ -1180,6 +1205,9 @@ paths:
         the most recent first.
         A game is upcoming until it ends. Cancelled games are left out. "Find one later" games sort by their first
         candidate day and stay upcoming until the last one has passed.
+
+        With `role=joined`, the games of my groups are listed too once their sign-up opens, with `myStatus: null`
+        and `signUpClosesAt` while I have not answered ("Sign up by Saturday 20:00").
       parameters:
         - name: role
           in: query
@@ -2058,6 +2086,10 @@ paths:
       description: |
         "Split the cost" on the organiser sheet. The organiser only; to anyone else the game does not exist. Before a
         price is set, `priceRon`, `method` and `shareRon` are `null`.
+
+        From the game's start it is also the attendance list (F5): each player's `attendance` sits next to Paid / Not
+        paid, in one list. Attendance and late cancellations are visible to the organiser only; a player sees their
+        own in the game sheet (`GameDetail.myAttendance`). It is set with `setAttendance`.
       responses:
         "200":
           description: The cost split.
@@ -2366,6 +2398,831 @@ paths:
         "404":
           $ref: "#/components/responses/FeedItemNotFound"
 
+  /api/v1/groups:
+    post:
+      tags: [groups]
+      operationId: createGroup
+      summary: Create a group
+      description: |
+        "New group" (F1): name, sport and city. The organiser is its first member. The link join choice and the
+        sign-up settings are optional; left out, they take these defaults:
+        - `linkJoin: approval` (D2);
+        - `rule: first_come`, `lastAfterLateCancel: false`;
+        - sign-up opens 2 days before at 18:00, closes the day before at 20:00, and cancelling is late after the
+          day before at 22:00;
+        - `waveMinutes: 60`, `lastWave: nobody`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupInput"
+            examples:
+              volleyball:
+                $ref: "#/components/examples/GroupInputVolleyball"
+              football:
+                $ref: "#/components/examples/GroupInputFootball"
+      responses:
+        "201":
+          description: The group, as its organiser sees it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupVolleyball"
+                football:
+                  $ref: "#/components/examples/GroupFootball"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/groups:
+    get:
+      tags: [groups]
+      operationId: listMyGroups
+      summary: My groups
+      description: |
+        "Your groups" in the Games tab: the groups I organise (`myRole: organiser`) and the groups I am a member of
+        (`myRole: member`), organised ones first, then by name. Requests and invitations not answered yet are left
+        out. A short list, never paged.
+      responses:
+        "200":
+          description: My groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items:
+                  $ref: "#/components/schemas/GroupSummary"
+              examples:
+                twoGroups:
+                  $ref: "#/components/examples/MyGroups"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/groups/{groupId}:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    get:
+      tags: [groups]
+      operationId: getGroup
+      summary: A group
+      description: |
+        The group sheet. Visible to its members and to someone with an invitation not answered yet (`myRole:
+        invited`, who sees it to accept or decline). To anyone else it does not exist (404 `group-not-found`).
+        `code`, `inviteLink` and `waitingRequests` are filled only for the organiser. The members are listed by
+        `listGroupMembers`.
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupVolleyball"
+                football:
+                  $ref: "#/components/examples/GroupFootball"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+    patch:
+      tags: [groups]
+      operationId: updateGroup
+      summary: Edit a group
+      description: |
+        Organiser only. Only the fields sent change. `signUp` is replaced as a whole: send every field of it.
+        The sport cannot change, because the group's games are of that sport.
+
+        New sign-up settings apply from the next game of the group whose sign-up has not opened yet. The times must
+        be in order (see `SignUpSettings`); a change that puts `lateAfter` at or after the start of one of the group's
+        repeating games is refused as a validation error on `signUp.lateAfter`. Fewer subgroups take members out of
+        the subgroups that no longer exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupUpdate"
+            example:
+              name: Volei miercuri seara
+              linkJoin: instant
+      responses:
+        "200":
+          description: The group after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupVolleyball"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+    delete:
+      tags: [groups]
+      operationId: deleteGroup
+      summary: Delete a group
+      description: |
+        Organiser only. The group's series end (`status: ended`) and create no more games; games already created stay,
+        as ordinary games of their organiser. Members are not told.
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+
+  /api/v1/groups/{groupId}/members:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    get:
+      tags: [groups]
+      operationId: listGroupMembers
+      summary: A group's members
+      description: |
+        Members only. Each member by first name, initial and level in the group's sport, plus their priority
+        subgroup when the rule is `rotation`. Never contact details, last names or coordinates. The organiser first,
+        then by first name. The organiser also gets the requests waiting ("Want to join"); for members `requests`
+        is `null`. Not paged: a group has at most 100 members.
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupMembers"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupMembersVolleyball"
+                football:
+                  $ref: "#/components/examples/GroupMembersFootball"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+
+  /api/v1/groups/{groupId}/members/{memberId}:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+      - $ref: "#/components/parameters/GroupMemberId"
+    delete:
+      tags: [groups]
+      operationId: removeGroupMember
+      summary: Remove a member
+      description: |
+        Organiser only. The person keeps their spot in games whose list is already decided, and gets no new sign-ups.
+        Asking to join again through the link answers 409 `request-declined`. A 404 with type `member-not-found`
+        means the member is not in this group.
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+        "409":
+          description: "`organiser-cannot-leave`: the organiser cannot remove themselves; they delete the group instead."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/organiser-cannot-leave
+                title: Organiser cannot leave
+                status: 409
+                detail: Delete the group instead.
+
+  /api/v1/groups/{groupId}/members/{memberId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+      - $ref: "#/components/parameters/GroupMemberId"
+    post:
+      tags: [groups]
+      operationId: acceptGroupJoinRequest
+      summary: Accept a request to join the group
+      description: |
+        Organiser only. The person becomes a member and gets `group_request_accepted`. 409 `not-a-request` when the
+        member is not a waiting request.
+      responses:
+        "200":
+          description: The members after the change, with the requests list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupMembers"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupMembersVolleyball"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+        "409":
+          $ref: "#/components/responses/NotARequest"
+
+  /api/v1/groups/{groupId}/members/{memberId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+      - $ref: "#/components/parameters/GroupMemberId"
+    post:
+      tags: [groups]
+      operationId: declineGroupJoinRequest
+      summary: Decline a request to join the group
+      description: |
+        Organiser only. The person is not told by a notification; the group's link page shows them a plain message.
+        Asking again answers 409 `request-declined`. 409 `not-a-request` when the member is not a waiting request.
+      responses:
+        "200":
+          description: The members after the change, with the requests list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupMembers"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupMembersVolleyball"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+        "409":
+          $ref: "#/components/responses/NotARequest"
+
+  /api/v1/groups/{groupId}/subgroups:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    put:
+      tags: [groups]
+      operationId: setGroupSubgroups
+      summary: Put members into priority subgroups
+      description: |
+        Organiser only, for the `rotation` rule. Replaces the whole list: members left out have no subgroup and come
+        last at each close. Every subgroup must be one of the group's (`signUp.subgroupCount`); a group whose rule is
+        not `rotation` answers a validation error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetSubgroupsRequest"
+            example:
+              members:
+                - memberId: 0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b
+                  subgroup: a
+                - memberId: 1f2a3b4c-5d6e-4f7a-9b8c-0d1e2f3a4b5c
+                  subgroup: b
+      responses:
+        "200":
+          description: The members, with their subgroups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupMembers"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/GroupMembersVolleyball"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+
+  /api/v1/groups/{groupId}/my-membership:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    delete:
+      tags: [groups]
+      operationId: leaveGroup
+      summary: Leave a group, or take back my request
+      description: |
+        A member leaves; a pending request is cancelled. A member who leaves keeps their spot in games whose list is
+        already decided, and gets no new sign-ups. They can ask to join again through the link. The organiser cannot
+        leave; they delete the group instead.
+      responses:
+        "204":
+          description: Done.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+        "409":
+          description: "`organiser-cannot-leave`, or `nothing-to-cancel` when I am not a member and have not asked."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/organiser-cannot-leave
+                title: Organiser cannot leave
+                status: 409
+                detail: Delete the group instead.
+
+  /api/v1/groups/{groupId}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    post:
+      tags: [groups]
+      operationId: inviteToGroup
+      summary: Invite someone I played with
+      description: |
+        Organiser only. "Add from people you played with": the person must be in my `listPlayedWith`, otherwise it is
+        a validation error on `userId`. They get `group_invitation` and accept or decline it; until then they are not
+        a member. 409 `already-member` when they are a member, have asked to join or are already invited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupInvitationRequest"
+            example:
+              userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+      responses:
+        "204":
+          description: The invitation is sent.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+        "409":
+          $ref: "#/components/responses/AlreadyMember"
+
+  /api/v1/groups/{groupId}/invitation/accept:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    post:
+      tags: [groups]
+      operationId: acceptGroupInvitation
+      summary: Accept an invitation to a group
+      description: |
+        The invited person becomes a member, whatever the group's `linkJoin`. 404 `invitation-not-found` when I have
+        no invitation to this group waiting.
+      responses:
+        "200":
+          description: The group, as a member sees it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+              examples:
+                football:
+                  $ref: "#/components/examples/GroupFootballMember"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/InvitationNotFound"
+
+  /api/v1/groups/{groupId}/invitation/decline:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    post:
+      tags: [groups]
+      operationId: declineGroupInvitation
+      summary: Decline an invitation to a group
+      description: |
+        The invitation is gone and the group no longer exists for me. The organiser is not told. 404
+        `invitation-not-found` when I have no invitation to this group waiting.
+      responses:
+        "204":
+          description: Declined.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/InvitationNotFound"
+
+  /api/v1/public/group-invites/{code}:
+    parameters:
+      - $ref: "#/components/parameters/GroupInviteCode"
+    get:
+      tags: [groups]
+      operationId: getGroupInvite
+      summary: The group link's page
+      description: |
+        What the person who opens the group's link may see: the group's name, sport, city and the organiser's first
+        name. Never the members, not even how many there are. Works without an account. When the request is signed
+        in, `myStatus` says where the viewer stands.
+      security:
+        - {}
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The group link's page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicGroupInvite"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/PublicGroupInvite"
+        "404":
+          $ref: "#/components/responses/GroupInviteNotFound"
+
+  /api/v1/group-invites/{code}/join:
+    parameters:
+      - $ref: "#/components/parameters/GroupInviteCode"
+    post:
+      tags: [groups]
+      operationId: joinGroupFromInvite
+      summary: Join a group from its link
+      description: |
+        Needs an account (D2): a signed-out visitor signs up or signs in first, then comes back to the link's page.
+        - With `linkJoin: approval` (the default), it is a request the organiser accepts or declines (`status:
+          requested`), and the organiser gets `group_join_request`.
+        - With `linkJoin: instant`, the person is a member straight away (`status: member`).
+        - Someone with an invitation waiting becomes a member straight away.
+
+        409 `already-member` when the person is a member or has asked already; `request-declined` when the organiser
+        declined or removed them.
+      responses:
+        "200":
+          description: In, or asked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupJoinResult"
+              example:
+                groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+                status: requested
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GroupInviteNotFound"
+        "409":
+          $ref: "#/components/responses/AlreadyMember"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/groups/{groupId}/unpaid:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    get:
+      tags: [groups]
+      operationId: getGroupUnpaid
+      summary: What each member has not paid
+      description: |
+        "Not paid yet" on the group sheet (F5). Organiser only. For each member, the group's games with a payment
+        request they have not paid, the amount of each and their total. Members who owe nothing are left out. To mark
+        one Paid, use `setPlayerPaid` with the game's `gameId` and `membershipId`. Courtal never moves money (D9).
+      responses:
+        "200":
+          description: The unpaid games, per member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupUnpaid"
+              examples:
+                football:
+                  $ref: "#/components/examples/GroupUnpaid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GroupNotFound"
+
+  /api/v1/games/{gameId}/sign-up:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [groups]
+      operationId: signUpForGame
+      summary: Sign up for a game of my group
+      description: |
+        "I'm in" (F3). For members of the game's group, from `opensAt` until the game starts. With positions on,
+        send the position; with positions off, `positionId` is `null`.
+        - Before `closesAt`, my status is `signed_up` until the list is decided, then `accepted` or `reserve`. With
+          `first_come`, or for the subgroup with priority under `rotation`, a free spot is mine at once (`accepted`).
+        - After `closesAt`, I go to the end of the reserves, or take a free spot straight away if there is one.
+        - Signing up again changes my position; after "Not this week" it is a new sign-up.
+
+        Answers 403 `not-a-member` for someone not in the group, and 409 `sign-up-not-open` before `opensAt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameSignUpRequest"
+            example:
+              positionId: null
+      responses:
+        "200":
+          description: The game sheet after signing up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                reserve:
+                  $ref: "#/components/examples/GameDetailGroupReserve"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAMember"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
+  /api/v1/games/{gameId}/not-this-week:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [groups]
+      operationId: declineThisWeek
+      summary: Not this week
+      description: |
+        "Not this week" for a game of my group: my status becomes `declined_week`, and I am not offered this game's
+        free spots. I can change my answer with `signUpForGame`. If I already had a spot, it works as leaving the
+        game (`leaveGame`): after `lateAfter` it counts as a late cancellation, and the spot goes to a replacement.
+      responses:
+        "200":
+          description: The game sheet after answering.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                declined:
+                  $ref: "#/components/examples/GameDetailGroupDeclined"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAMember"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
+  /api/v1/games/{gameId}/sign-ups:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [groups]
+      operationId: getSignUpList
+      summary: The organiser's list for a game of a group
+      description: |
+        Organiser only; to anyone else the game does not exist. "Playing" and "Reserves" in order, each with the
+        reason for the place, then who said "Not this week" and who has not answered. Before `closesAt` the list is
+        provisional. Also the free spots and the replacements running.
+
+        The reasons, late cancellations and attendance are visible to the organiser only. A player sees only their
+        own status, place and reason, in the game sheet (`GameDetail.signUp`). 409 `not-a-group-game` for a game
+        that is not linked to a group.
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignUpList"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/SignUpListVolleyball"
+                football:
+                  $ref: "#/components/examples/SignUpListFootball"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
+  /api/v1/games/{gameId}/sign-ups/{membershipId}/move:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [groups]
+      operationId: moveSignUp
+      summary: Move a player to playing or to the reserves
+      description: |
+        Organiser only, any time before the game starts. The move wins over the rule and shows as
+        `moved_by_organiser` ("Moved by you"). Moving to playing needs a free spot (of the position, with positions
+        on): move someone to the reserves first, or get 409 `position-full` or `game-full`. A player moved to the
+        reserves goes first among them, and their spot goes to a replacement when the list is already decided.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveSignUpRequest"
+            example:
+              to: playing
+      responses:
+        "200":
+          description: The list after the move.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignUpList"
+              examples:
+                volleyball:
+                  $ref: "#/components/examples/SignUpListVolleyball"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
+  /api/v1/games/{gameId}/replacements:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [groups]
+      operationId: startReplacement
+      summary: Find a replacement for a free spot
+      description: |
+        Organiser only (F4). Starts the waves for one free spot, as happens by itself when a spot opens after
+        `closesAt`:
+        1. the game's reserves;
+        2. after `waveMinutes` with no taker, the group's members who did not say "Not this week";
+        3. after another `waveMinutes`, the group's `lastWave`: nobody (the organiser is told), the members of
+           another of the organiser's groups, or the public list for that position, always with approval (D2).
+
+        Everyone in a wave gets `spot_offer`; the first to take it gets the spot. When fewer than two waves of time
+        are left before the game, the remaining waves go out together. 409 `no-free-spot` when the position has no
+        free spot without a replacement already running.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartReplacementRequest"
+            example:
+              positionId: def
+      responses:
+        "200":
+          description: The list, with the replacement running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignUpList"
+              examples:
+                football:
+                  $ref: "#/components/examples/SignUpListFootball"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
+  /api/v1/me/spot-offers:
+    get:
+      tags: [groups]
+      operationId: listMySpotOffers
+      summary: Spots offered to me
+      description: |
+        The spots I can take now, soonest game first. An offer leaves the list when someone takes the spot, when it
+        expires or when the game starts. A short list, never paged. The game sheet carries the same offers for one
+        game (`GameDetail.mySpotOffers`).
+      responses:
+        "200":
+          description: My open offers.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: "#/components/schemas/SpotOffer"
+              examples:
+                football:
+                  $ref: "#/components/examples/MySpotOffers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/games/{gameId}/spot-offers/{offerId}/take:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: offerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [groups]
+      operationId: takeSpotOffer
+      summary: Take an offered spot
+      description: |
+        "Take the spot". The first person to take it gets it (`accepted`) and joins the game's chat; everyone else in
+        the waves gets `spot_filled`. When two people take it at the same moment, exactly one wins and the other gets
+        409 `offer-taken`. 409 `offer-expired` when my wave has passed or the game has started. 404 `offer-not-found`
+        when the offer was never made to me.
+      responses:
+        "200":
+          description: The game sheet, with my spot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                taken:
+                  $ref: "#/components/examples/GameDetailGroupAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/SpotOfferNotFound"
+        "409":
+          $ref: "#/components/responses/SpotOfferConflict"
+
+  /api/v1/games/{gameId}/attendance/{membershipId}:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [groups]
+      operationId: setAttendance
+      summary: Mark whether a player came
+      description: |
+        Organiser only; to anyone else the game does not exist. Works for every game, in a group or not, from the
+        game's start until 30 days after it (409 `attendance-not-open` otherwise). From the start, every player with
+        a spot is `came` until the organiser changes it. `late_cancel` is set by the backend when a player leaves
+        after the group's `lateAfter`; the organiser can change it, for example when the player found their own
+        replacement. A membership that is not a player of this game answers 404 `member-not-found`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAttendanceRequest"
+            example:
+              attendance: no_show
+      responses:
+        "200":
+          description: The cost split, with the attendance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                football:
+                  $ref: "#/components/examples/CostSplit"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          description: "`attendance-not-open`: before the game starts, or more than 30 days after it."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/attendance-not-open
+                title: Attendance not open
+                status: 409
+                detail: You can mark who came from the start of the game until 30 days after it.
+
 components:
   securitySchemes:
     cookieAuth:
@@ -2403,6 +3260,31 @@ components:
       schema:
         type: string
         format: uuid
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GroupMemberId:
+      name: memberId
+      in: path
+      required: true
+      description: A membership in the group (a member, a request or an invitation), not a user id.
+      schema:
+        type: string
+        format: uuid
+    GroupInviteCode:
+      name: code
+      in: path
+      required: true
+      description: |
+        The code at the end of the group's link, for example `V6MR` in `courtal.app/j/V6MR`. Case does not matter,
+        because people type links by hand.
+      schema:
+        type: string
+        pattern: "^[A-Za-z2-9]{4,8}$"
     MatchRequestId:
       name: requestId
       in: path
@@ -3238,6 +4120,13 @@ components:
         requested:
           type: boolean
           description: A request was sent to this player.
+        attendance:
+          description: |
+            Whether the player came (F5), from the game's start; `null` or left out before it. The organiser only sees
+            this list.
+          oneOf:
+            - $ref: "#/components/schemas/Attendance"
+            - type: "null"
 
     CostSplit:
       type: object
@@ -3263,7 +4152,10 @@ components:
           description: When requests were sent; while `null` the button is "Send payment requests", then "Send a reminder".
         players:
           type: array
-          description: Everyone in the game except the organiser, in roster order.
+          description: |
+            Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
+            late are listed too, after the others, with `attendance: late_cancel`; they are not counted in
+            `filledSpots`.
           items:
             $ref: "#/components/schemas/CostSplitPlayer"
 
@@ -3301,8 +4193,20 @@ components:
         - `chat_message`: the chat's members (group chat, E5).
         - `match_found`: the person whose match request it fits (E6).
         - `payment_request`, `payment_reminder`: the player asked to pay (E10).
-        - `next_occurrence`: the players of a repeating game (E10).
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence]
+        - `next_occurrence`: the players of a repeating game (E10). Not for a series linked to a group, whose members
+          get `sign_up_open` instead.
+        - `group_join_request`: a group's organiser, when someone asks to join through the group's link.
+        - `group_invitation`: the person the organiser added from "people you played with", to accept or decline.
+        - `group_request_accepted`: the person whose request to join a group the organiser accepted.
+        - `sign_up_open`: the members of a group, when sign-up for one of its games opens.
+        - `sign_up_result`: every member who signed up, when the list is decided at `closesAt` ("You're in" or
+          "You're a reserve, number 2").
+        - `spot_offer`: everyone in the current wave of a replacement, when a free spot is offered to them.
+        - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
+          is filled or when every wave passed without a taker.
+
+        The group types carry `groupId`; the sign-up and spot types carry `gameId`.
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled]
 
     Notification:
       type: object
@@ -3324,6 +4228,10 @@ components:
           type: [string, "null"]
           format: uuid
           description: The chat to open on tap, if any; it wins over `gameId`.
+        groupId:
+          type: [string, "null"]
+          format: uuid
+          description: The group to open on tap, for the group types; `null` or left out otherwise.
         count:
           type: integer
           minimum: 1
@@ -3447,7 +4355,9 @@ components:
           format: uuid
         url:
           type: string
-          description: Where to go on click. The game's link when there is a game, otherwise the website.
+          description: |
+            Where to go on click. The game's link when there is a game, the group's page for the group types,
+            otherwise the website.
         tag:
           type: string
           description: The same for every update of one notification.
@@ -3459,7 +4369,13 @@ components:
 
     Series:
       type: object
-      description: A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link.
+      description: |
+        A repeating game (E10, D8). Each of its games is a game of its own, with its own chat and link.
+
+        A series linked to a group (`groupId`) creates each next game for the group, and uses sign-up instead of D8's
+        roster carry-over: nobody is carried over or `to_confirm`, the members sign up for each game with the group's
+        settings, and sign-up never opens before the game exists (D29 Q25). A series without a group keeps D8. The
+        series is linked through its games' `GameInput.groupId`; deleting the group ends the series.
       required: [id, repeat, status, weekday, startTime, endsOn, nextDay, latestGameId]
       properties:
         id:
@@ -3489,6 +4405,10 @@ components:
           type: [string, "null"]
           format: uuid
           description: The newest game of the series.
+        groupId:
+          type: [string, "null"]
+          format: uuid
+          description: The group the series creates its games for; `null` or left out when it has none.
 
     SeriesUpdate:
       type: object
@@ -3625,9 +4545,17 @@ components:
     MyGameStatus:
       type: string
       description: |
-        My place in a game. `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this
-        week yet (D8). It counts as a filled spot.
-      enum: [organiser, accepted, requested, to_confirm]
+        My place in a game.
+        - `organiser`: I organise it.
+        - `accepted`: I play.
+        - `requested`: I asked and wait for the organiser.
+        - `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this week yet (D8). It
+          counts as a filled spot. Never used for a series linked to a group (D29 Q25).
+        - `signed_up`: a game of my group; I signed up and wait for the list to be decided at `closesAt`.
+        - `reserve`: a game of my group; I am among the reserves, at the place in `myReservePlace`. I get the next
+          free spot offered first, in that order. It does not count as a filled spot.
+        - `declined_week`: a game of my group; I said "Not this week".
+      enum: [organiser, accepted, requested, to_confirm, signed_up, reserve, declined_week]
 
     PublicPosition:
       type: object
@@ -3679,6 +4607,10 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MyGameStatus"
             - type: "null"
+        myReservePlace:
+          type: [integer, "null"]
+          minimum: 1
+          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null` or left out.
 
     OpenGamesPage:
       type: object
@@ -3812,6 +4744,33 @@ components:
           description: Organiser view only.
           items:
             $ref: "#/components/schemas/JoinRequest"
+        groupId:
+          type: [string, "null"]
+          format: uuid
+          description: The group the game belongs to; `null` or left out when it is not a group's game.
+        myReservePlace:
+          type: [integer, "null"]
+          minimum: 1
+          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null` or left out.
+        signUp:
+          description: |
+            A group's game only: its sign-up times and my own place and reason. `null` or left out for other games.
+            Never anyone else's reason.
+          oneOf:
+            - $ref: "#/components/schemas/GameSignUp"
+            - type: "null"
+        mySpotOffers:
+          type: array
+          description: Free spots of this game offered to me now (F4). Empty or left out when there are none.
+          items:
+            $ref: "#/components/schemas/SpotOffer"
+        myAttendance:
+          description: |
+            Whether I came, as the organiser marked it, from the game's start. Only my own; `null` or left out before
+            the start.
+          oneOf:
+            - $ref: "#/components/schemas/Attendance"
+            - type: "null"
 
     AskToJoinRequest:
       type: object
@@ -3839,7 +4798,10 @@ components:
         status:
           $ref: "#/components/schemas/GameStatus"
         myStatus:
-          $ref: "#/components/schemas/MyGameStatus"
+          description: "`null` for a game of my group whose sign-up is open and that I have not answered yet."
+          oneOf:
+            - $ref: "#/components/schemas/MyGameStatus"
+            - type: "null"
         organiserFirstName:
           type: string
         filled:
@@ -3849,6 +4811,16 @@ components:
         waitingRequests:
           type: integer
           description: For games I organise; 0 otherwise.
+        myReservePlace:
+          type: [integer, "null"]
+          minimum: 1
+          description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null` or left out.
+        signUpClosesAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            A game of my group whose sign-up is open and that I have not answered: when sign-up closes ("Sign up by
+            Saturday 20:00"). Otherwise `null` or left out.
 
     MyGamesPage:
       type: object
@@ -3897,7 +4869,8 @@ components:
       description: |
         `weekly` or `biweekly` (every two weeks) makes the game the first of a series (E10, D8): the next game is
         created 3 days before its day, on the same weekday and local time, with last time's players to confirm.
-        Only games with a set day and time (`court: have`) can repeat.
+        Only games with a set day and time (`court: have`) can repeat. For a game with a `groupId`, each next game
+        is created for the group, whose members sign up instead (D29 Q25).
       enum: [once, weekly, biweekly]
 
     LinkJoin:
@@ -3999,6 +4972,13 @@ components:
           description: People the organiser already counts in, besides themselves.
           items:
             $ref: "#/components/schemas/NamedSpot"
+        groupId:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            "For a group": one of my groups, of the same sport. Its members get sign-up for the game, with the group's
+            settings, and with `repeat` each next game is created for the group. Only with `court: have` (D22), and
+            the group's `lateAfter` must come before the start. `null` or left out: not a group's game.
 
     RosterPlayer:
       type: object
@@ -4124,6 +5104,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        groupId:
+          type: [string, "null"]
+          format: uuid
+          description: The group the game belongs to; `null` or left out when it is not a group's game.
 
     InviteMessage:
       type: object
@@ -4544,6 +5528,725 @@ components:
           type: string
           description: A short sentence saying what is wrong, ready to show next to the field.
 
+    MyGroupRole:
+      type: string
+      description: |
+        My place in a group. `invited`: the organiser added me from "people you played with" and I have not answered
+        yet.
+      enum: [organiser, member, invited]
+
+    MyGroupInviteStatus:
+      type: string
+      description: |
+        The signed-in viewer's place in the group, on the link's page. `declined`: the organiser declined my request
+        or removed me; the page shows a plain message and no button.
+      enum: [organiser, member, requested, invited, declined]
+
+    Subgroup:
+      type: string
+      description: A priority subgroup for the `rotation` rule. Shown as A, B, C and D.
+      enum: [a, b, c, d]
+
+    SignUpRule:
+      type: string
+      description: |
+        Who gets the spots when more members sign up than there are spots (F2):
+        - `first_come`: sign-up order. A spot is given as soon as someone signs up, while there is one.
+        - `rotation`: priority subgroups take turns, one game each (A, then B, then A). Members of the subgroup with
+          priority get a spot as they sign up; at `closesAt` the rest go to the others in sign-up order. Members
+          without a subgroup come last.
+        - `sat_out_first`: who signed up for the previous game and did not play goes first, then sign-up order.
+        - `reliable_first`: fewest late cancellations and no-shows in the group's games of the last 90 days first,
+          then sign-up order.
+        - `organiser_picks`: nobody gets a spot until the organiser moves them to playing.
+      enum: [first_come, rotation, sat_out_first, reliable_first, organiser_picks]
+
+    LastWave:
+      type: string
+      description: |
+        Who gets a free spot after the reserves and the group's members did not take it (F4): `nobody` (the organiser
+        is told, with the invite message to share), `other_group` (another of the organiser's groups of the same
+        sport, in `lastWaveGroupId`) or `everyone` (the public list for that position, always with the organiser's
+        approval, D2).
+      enum: [nobody, other_group, everyone]
+
+    SignUpTime:
+      type: object
+      description: |
+        A moment before each game of the group: a number of days before the game's day, at a local time in
+        Europe/Bucharest. It stays the same local time when the clocks change. `{daysBefore: 1, time: "20:00"}` is
+        "the day before at 20:00".
+      required: [daysBefore, time]
+      properties:
+        daysBefore:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: 0 is the game's day. At most 3, because the next game of a series is created 3 days before (D8).
+        time:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):(00|30)$"
+          description: "`HH:mm`, in 30-minute steps."
+
+    SignUpSettings:
+      type: object
+      description: |
+        How each game of the group fills its spots (F2, F3, F4). The three times must be in this order: `opensAt`,
+        then `closesAt`, then `lateAfter`, then the game's start. Sign-up never opens before the game exists (D29
+        Q25): a game created after one of its times takes that step at once.
+      required: [rule, lastAfterLateCancel, opensAt, closesAt, lateAfter, waveMinutes, lastWave]
+      properties:
+        rule:
+          $ref: "#/components/schemas/SignUpRule"
+        lastAfterLateCancel:
+          type: boolean
+          description: |
+            A player who cancelled late or did not come in the previous game goes last this time. Not used with
+            `organiser_picks`.
+        subgroupCount:
+          type: integer
+          minimum: 2
+          maximum: 4
+          description: |
+            `rotation` only, and required with it: how many priority subgroups, from A. Left out with the other rules.
+            Members are put into subgroups with `setGroupSubgroups`.
+        opensAt:
+          $ref: "#/components/schemas/SignUpTime"
+        closesAt:
+          $ref: "#/components/schemas/SignUpTime"
+        lateAfter:
+          $ref: "#/components/schemas/SignUpTime"
+        waveMinutes:
+          type: integer
+          enum: [30, 60, 120]
+          description: How long each wave of a replacement waits for a taker before the next wave gets the offer too.
+        lastWave:
+          $ref: "#/components/schemas/LastWave"
+        lastWaveGroupId:
+          type: string
+          format: uuid
+          description: |
+            With `lastWave: other_group` only, and required with it: another group of mine, of the same sport.
+
+    GroupInput:
+      type: object
+      description: The "New group" sheet.
+      required: [name, sportId, cityId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        sportId:
+          type: string
+        cityId:
+          type: string
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+          description: How people with the group's link join (D2). Left out, `approval`.
+        signUp:
+          $ref: "#/components/schemas/SignUpSettings"
+          description: Left out, the defaults listed in `createGroup`.
+
+    GroupUpdate:
+      type: object
+      description: Only the fields sent change. `signUp` is replaced as a whole.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        cityId:
+          type: string
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+        signUp:
+          $ref: "#/components/schemas/SignUpSettings"
+
+    GroupNextGame:
+      type: object
+      required: [gameId, startsAt, venue]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        venue:
+          $ref: "#/components/schemas/Venue"
+
+    Group:
+      type: object
+      description: |
+        A permanent group (F1). Private: only its members see it. `code` and `inviteLink` are `null` for everyone but
+        the organiser, and `waitingRequests` is 0.
+      required: [id, name, sportId, cityId, organiserFirstName, memberCount, myRole, linkJoin, signUp, code, inviteLink, waitingRequests, nextGame, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sportId:
+          type: string
+        cityId:
+          type: string
+        organiserFirstName:
+          type: string
+        memberCount:
+          type: integer
+          description: Members, the organiser included. Requests and invitations do not count.
+        myRole:
+          $ref: "#/components/schemas/MyGroupRole"
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+        signUp:
+          $ref: "#/components/schemas/SignUpSettings"
+        code:
+          type: [string, "null"]
+          description: The group link's code. Organiser only.
+        inviteLink:
+          type: [string, "null"]
+          format: uri
+          description: The group's link, for "Share invite". Organiser only.
+        waitingRequests:
+          type: integer
+          description: Requests to join waiting for the organiser. 0 for members.
+        nextGame:
+          description: The group's next game that has not started, or `null`.
+          oneOf:
+            - $ref: "#/components/schemas/GroupNextGame"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+
+    GroupSummary:
+      type: object
+      description: A row in "Your groups".
+      required: [id, name, sportId, cityId, memberCount, myRole, waitingRequests]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sportId:
+          type: string
+        cityId:
+          type: string
+        memberCount:
+          type: integer
+        myRole:
+          description: "`organiser` or `member`; invitations are not listed here."
+          $ref: "#/components/schemas/MyGroupRole"
+        waitingRequests:
+          type: integer
+          description: For groups I organise; 0 otherwise.
+
+    GroupMember:
+      type: object
+      description: |
+        A member, as other members see them: first name, initial and level in the group's sport. Never contact
+        details, last names or coordinates.
+      required: [memberId, userId, firstName, initial, level, organiser, subgroup, joinedAt]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+          description: The membership in the group, for Remove and for subgroups.
+        userId:
+          type: string
+          format: uuid
+          description: For the player's profile sheet.
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+          description: The level in the group's sport (D24). `null` shows as "Unleveled" (D7).
+        organiser:
+          type: boolean
+        subgroup:
+          description: The priority subgroup with the `rotation` rule; `null` without one, and with other rules.
+          oneOf:
+            - $ref: "#/components/schemas/Subgroup"
+            - type: "null"
+        joinedAt:
+          type: string
+          format: date-time
+
+    GroupJoinRequest:
+      type: object
+      description: Someone who asked to join through the link and waits for the organiser ("Want to join").
+      required: [memberId, userId, firstName, initial, level, requestedAt]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+          description: For Accept and Decline.
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+        requestedAt:
+          type: string
+          format: date-time
+
+    GroupMembers:
+      type: object
+      required: [members, requests]
+      properties:
+        members:
+          type: array
+          maxItems: 100
+          description: The organiser first, then by first name.
+          items:
+            $ref: "#/components/schemas/GroupMember"
+        requests:
+          type: [array, "null"]
+          description: Organiser only, oldest first; `null` for members.
+          items:
+            $ref: "#/components/schemas/GroupJoinRequest"
+
+    SubgroupAssignment:
+      type: object
+      required: [memberId, subgroup]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        subgroup:
+          $ref: "#/components/schemas/Subgroup"
+
+    SetSubgroupsRequest:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          maxItems: 100
+          description: Every member who has a subgroup. Members left out have none.
+          items:
+            $ref: "#/components/schemas/SubgroupAssignment"
+
+    GroupInvitationRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Someone from `listPlayedWith`.
+
+    PublicGroupInvite:
+      type: object
+      description: What anyone with the group's link may see. Never the members.
+      required: [code, groupId, name, sportId, cityId, organiserFirstName, linkJoin, myStatus]
+      properties:
+        code:
+          type: string
+        groupId:
+          type: string
+          format: uuid
+          description: For accepting or declining an invitation.
+        name:
+          type: string
+        sportId:
+          type: string
+        cityId:
+          type: string
+        organiserFirstName:
+          type: string
+        linkJoin:
+          $ref: "#/components/schemas/LinkJoin"
+          description: '"Join group" with `instant`, "Ask to join" with `approval`.'
+        myStatus:
+          description: "`null` when signed out, or signed in with no place in the group."
+          oneOf:
+            - $ref: "#/components/schemas/MyGroupInviteStatus"
+            - type: "null"
+
+    GroupJoinResult:
+      type: object
+      required: [groupId, status]
+      properties:
+        groupId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          description: "`member`: in the group. `requested`: waiting for the organiser."
+          enum: [member, requested]
+
+    UnpaidGame:
+      type: object
+      required: [gameId, membershipId, title, startsAt, amountRon, requestedAt]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        membershipId:
+          type: string
+          format: uuid
+          description: For `setPlayerPaid`.
+        title:
+          type: string
+          description: In the user's language.
+        startsAt:
+          type: string
+          format: date-time
+        amountRon:
+          type: integer
+          description: The share asked for, in whole RON, as in the game's cost split.
+        requestedAt:
+          type: string
+          format: date-time
+
+    UnpaidMember:
+      type: object
+      required: [memberId, userId, firstName, initial, totalRon, games]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        totalRon:
+          type: integer
+        games:
+          type: array
+          description: Oldest game first.
+          items:
+            $ref: "#/components/schemas/UnpaidGame"
+
+    GroupUnpaid:
+      type: object
+      required: [totalRon, members]
+      properties:
+        totalRon:
+          type: integer
+          description: Everything the group's members have not paid.
+        members:
+          type: array
+          maxItems: 100
+          description: Members who owe something, largest total first.
+          items:
+            $ref: "#/components/schemas/UnpaidMember"
+
+    GameSignUpRequest:
+      type: object
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: With positions on, the position I sign up for; `null` when positions are off.
+
+    SignUpState:
+      type: string
+      description: |
+        `not_open`: before `opensAt`. `open`: members sign up; the list is provisional. `decided`: after `closesAt`;
+        signing up now goes to the end of the reserves.
+      enum: [not_open, open, decided]
+
+    SignUpReason:
+      type: string
+      description: |
+        Why a player has their place on the list. The client writes the text, for example:
+        - `organiser`: the organiser's own spot;
+        - `priority_group`: "Priority group A" (the subgroup with priority this game, `rotation`);
+        - `sign_up_order`: "Signed up at 18:04";
+        - `sat_out_last_time`: "Sat out last time";
+        - `most_reliable`: "No late cancellations" (`reliable_first`);
+        - `cancelled_late_last_time`: "Cancelled late last time" (or did not come, `lastAfterLateCancel`);
+        - `no_subgroup`: "Not in a priority group" (`rotation`);
+        - `signed_up_after_close`: "Signed up after the list was decided";
+        - `moved_by_organiser`: "Moved by you";
+        - `took_offered_spot`: "Took a free spot".
+
+        Visible to the organiser only; a player sees their own (`GameDetail.signUp.myReason`).
+      enum: [organiser, priority_group, sign_up_order, sat_out_last_time, most_reliable, cancelled_late_last_time, no_subgroup, signed_up_after_close, moved_by_organiser, took_offered_spot]
+
+    GameSignUp:
+      type: object
+      description: |
+        Sign-up for a game of a group, as I see it on the game sheet. Only my own place and reason, never anyone
+        else's.
+      required: [state, opensAt, closesAt, lateAfter, prioritySubgroup, myPositionId, myReason]
+      properties:
+        state:
+          $ref: "#/components/schemas/SignUpState"
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        lateAfter:
+          type: string
+          format: date-time
+          description: Leaving after this counts as a late cancellation ("Cancelling now counts as late").
+        prioritySubgroup:
+          description: With `rotation`, the subgroup with priority this game; otherwise `null`.
+          oneOf:
+            - $ref: "#/components/schemas/Subgroup"
+            - type: "null"
+        myPositionId:
+          type: [string, "null"]
+          description: The position I signed up for; `null` when positions are off or I have not signed up.
+        myReason:
+          description: Why I have my place; `null` before the list is decided or when I have not signed up.
+          oneOf:
+            - $ref: "#/components/schemas/SignUpReason"
+            - type: "null"
+
+    SignUpPerson:
+      type: object
+      description: A member on the organiser's list. First name, initial and level only.
+      required: [membershipId, userId, firstName, initial, level, subgroup]
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        userId:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` for a friend the organiser added by name."
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+        subgroup:
+          oneOf:
+            - $ref: "#/components/schemas/Subgroup"
+            - type: "null"
+
+    SignUpEntry:
+      type: object
+      description: A place in "Playing" or "Reserves".
+      required: [membershipId, userId, firstName, initial, level, subgroup, positionId, place, reason, signedUpAt]
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+          description: For moving the player, attendance and Paid.
+        userId:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` for a friend the organiser added by name."
+        firstName:
+          type: string
+        initial:
+          type: string
+          maxLength: 1
+        level:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 7
+        subgroup:
+          oneOf:
+            - $ref: "#/components/schemas/Subgroup"
+            - type: "null"
+        positionId:
+          type: [string, "null"]
+          description: "`null` when positions are off."
+        place:
+          type: integer
+          minimum: 1
+          description: The place in its list, from 1. Among the reserves, the number the player sees.
+        reason:
+          $ref: "#/components/schemas/SignUpReason"
+        signedUpAt:
+          type: [string, "null"]
+          format: date-time
+          description: "`null` for the organiser and for friends added by name."
+
+    ReplacementStatus:
+      type: string
+      description: "`running`: the waves go on. `no_taker`: every wave passed and nobody took the spot."
+      enum: [running, no_taker]
+
+    Replacement:
+      type: object
+      description: The waves for one free spot (F4).
+      required: [offerId, positionId, status, wave, startedAt, nextWaveAt]
+      properties:
+        offerId:
+          type: string
+          format: uuid
+        positionId:
+          type: [string, "null"]
+        status:
+          $ref: "#/components/schemas/ReplacementStatus"
+        wave:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: 1 the reserves, 2 the group's members, 3 the group's `lastWave`.
+        startedAt:
+          type: string
+          format: date-time
+        nextWaveAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the next wave gets the offer; `null` in the last wave.
+
+    SignUpList:
+      type: object
+      description: |
+        The organiser's list for a game of a group. Organiser only: the reasons, late cancellations and attendance
+        are never shown to other players.
+      required: [gameId, groupId, rule, state, opensAt, closesAt, lateAfter, prioritySubgroup, playing, reserves, notThisWeek, notAnswered, openPositions, replacements]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+          format: uuid
+        rule:
+          $ref: "#/components/schemas/SignUpRule"
+        state:
+          $ref: "#/components/schemas/SignUpState"
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        lateAfter:
+          type: string
+          format: date-time
+        prioritySubgroup:
+          oneOf:
+            - $ref: "#/components/schemas/Subgroup"
+            - type: "null"
+        playing:
+          type: array
+          description: Who plays, the organiser included, in order.
+          items:
+            $ref: "#/components/schemas/SignUpEntry"
+        reserves:
+          type: array
+          description: The reserves, in order; the first one is offered the next free spot first.
+          items:
+            $ref: "#/components/schemas/SignUpEntry"
+        notThisWeek:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignUpPerson"
+        notAnswered:
+          type: array
+          description: Members who have not signed up or said no yet.
+          items:
+            $ref: "#/components/schemas/SignUpPerson"
+        openPositions:
+          type: array
+          description: Free spots, for "Find a replacement".
+          items:
+            $ref: "#/components/schemas/OpenPosition"
+        replacements:
+          type: array
+          description: Replacements running or that found no taker, newest first.
+          items:
+            $ref: "#/components/schemas/Replacement"
+
+    MoveSignUpRequest:
+      type: object
+      required: [to]
+      properties:
+        to:
+          type: string
+          enum: [playing, reserves]
+        positionId:
+          type: [string, "null"]
+          description: With positions on, the position to play in when moving to playing. Left out, the player's own.
+
+    StartReplacementRequest:
+      type: object
+      required: [positionId]
+      properties:
+        positionId:
+          type: [string, "null"]
+          description: The free spot's position; `null` when positions are off.
+
+    SpotOffer:
+      type: object
+      description: |
+        A free spot offered to me (F4). Earlier waves keep the offer when the next wave gets it too; the first person
+        to take it gets the spot.
+      required: [id, gameId, title, sportId, venue, startsAt, positionId, wave, nextWaveAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        gameId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: In the user's language.
+        sportId:
+          type: string
+        venue:
+          $ref: "#/components/schemas/Venue"
+        startsAt:
+          type: string
+          format: date-time
+        positionId:
+          type: [string, "null"]
+          description: "`null` when positions are off."
+        wave:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: The wave that reached me.
+        nextWaveAt:
+          type: [string, "null"]
+          format: date-time
+          description: When more people get the offer; `null` in the last wave.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the offer ends if nobody takes it, which is the game's start.
+
+    Attendance:
+      type: string
+      description: |
+        Whether a player came (F5). `came`, `no_show` (did not come) or `late_cancel` (left after the group's
+        `lateAfter`). Visible to the organiser only; a player sees their own (D29 Q7).
+      enum: [came, no_show, late_cancel]
+
+    SetAttendanceRequest:
+      type: object
+      required: [attendance]
+      properties:
+        attendance:
+          $ref: "#/components/schemas/Attendance"
+
   responses:
     ChatNotFound:
       description: No such chat, or the user is not one of its members.
@@ -4781,6 +6484,113 @@ components:
             title: Too many attempts
             status: 429
             detail: Wait a minute and try again.
+    GroupNotFound:
+      description: No such group, or the user is not one of its members.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/group-not-found
+            title: Group not found
+            status: 404
+            detail: This group does not exist or you are not in it.
+    GroupInviteNotFound:
+      description: No group has this link's code.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/group-invite-not-found
+            title: Group not found
+            status: 404
+            detail: This link does not lead to a group. Check it with the person who sent it.
+    InvitationNotFound:
+      description: I have no invitation to this group waiting.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/invitation-not-found
+            title: Invitation not found
+            status: 404
+            detail: You have no invitation to this group.
+    NotARequest:
+      description: "`not-a-request`: the member is not a waiting request."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/not-a-request
+            title: Not a request
+            status: 409
+            detail: This person is not waiting for an answer.
+    AlreadyMember:
+      description: |
+        `already-member`: the person is a member, has asked to join or is invited already. `request-declined`: the
+        organiser declined or removed them.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/already-member
+            title: Already in the group
+            status: 409
+            detail: You are already in this group.
+    NotAMember:
+      description: "`not-a-member`: the game belongs to a group the user is not a member of."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/not-a-member
+            title: Not a member
+            status: 403
+            detail: Only the group's members can sign up for this game.
+    SignUpConflict:
+      description: |
+        Sign-up cannot do this now. `type` says why: `not-a-group-game` (the game is not linked to a group),
+        `sign-up-not-open` (before `opensAt`), `position-full` or `game-full` (moving to playing with no free spot),
+        `no-free-spot` (a replacement for a position with no free spot left to offer), `game-cancelled` or
+        `game-past`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/sign-up-not-open
+            title: Sign-up not open
+            status: 409
+            detail: Sign-up opens on Monday at 18:00.
+    SpotOfferNotFound:
+      description: "`offer-not-found`: no such offer was made to me for this game."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/offer-not-found
+            title: Offer not found
+            status: 404
+            detail: This spot was not offered to you.
+    SpotOfferConflict:
+      description: |
+        The spot cannot be taken. `type` says why: `offer-taken` (someone took it first, or the organiser filled it),
+        `offer-expired` (the game has started), or `game-cancelled`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/offer-taken
+            title: Spot taken
+            status: 409
+            detail: Someone took this spot first.
     ValidationError:
       description: The request is not valid. `errors` lists every invalid field.
       content:
@@ -4955,6 +6765,13 @@ components:
           - { type: payment_request, email: true, push: true }
           - { type: payment_reminder, email: true, push: true }
           - { type: next_occurrence, email: true, push: true }
+          - { type: group_join_request, email: true, push: true }
+          - { type: group_invitation, email: true, push: true }
+          - { type: group_request_accepted, email: true, push: true }
+          - { type: sign_up_open, email: true, push: true }
+          - { type: sign_up_result, email: true, push: true }
+          - { type: spot_offer, email: true, push: true }
+          - { type: spot_filled, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:
@@ -5273,7 +7090,7 @@ components:
             createdAt: "2026-12-09T20:40:00Z"
         nextCursor: null
     CostSplit:
-      summary: 200 RON for 7 players, requests sent, one player paid
+      summary: 200 RON for 7 players, requests sent, one player paid, one did not come
       value:
         priceRon: 200
         method: revolut
@@ -5287,11 +7104,13 @@ components:
             firstName: Mara
             paid: true
             requested: true
+            attendance: came
           - membershipId: 3b5d7f9b-1d3f-4b5d-9f7b-9d1f3b5d7f9b
             userId: null
             firstName: Vlad
             paid: false
             requested: false
+            attendance: no_show
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:
@@ -5630,3 +7449,556 @@ components:
           createdAt: "2026-12-08T09:30:00Z"
         newUser: true
         accessTokenExpiresAt: "2026-12-08T09:45:00Z"
+    GroupInputVolleyball:
+      summary: Volleyball on Wednesdays, groups A and B take turns
+      value:
+        name: Volei miercuri
+        sportId: volleyball
+        cityId: cluj
+        linkJoin: approval
+        signUp:
+          rule: rotation
+          lastAfterLateCancel: true
+          subgroupCount: 2
+          opensAt:
+            daysBefore: 2
+            time: "18:00"
+          closesAt:
+            daysBefore: 1
+            time: "20:00"
+          lateAfter:
+            daysBefore: 1
+            time: "22:00"
+          waveMinutes: 60
+          lastWave: nobody
+    GroupInputFootball:
+      summary: Football on Thursdays, first to sign up plays
+      value:
+        name: Fotbal joi
+        sportId: football
+        cityId: cluj
+        linkJoin: instant
+        signUp:
+          rule: first_come
+          lastAfterLateCancel: false
+          opensAt:
+            daysBefore: 2
+            time: "12:00"
+          closesAt:
+            daysBefore: 0
+            time: "12:00"
+          lateAfter:
+            daysBefore: 0
+            time: "16:00"
+          waveMinutes: 30
+          lastWave: everyone
+    GroupVolleyball:
+      summary: Radu's volleyball group, as Radu sees it
+      value:
+        id: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+        name: Volei miercuri
+        sportId: volleyball
+        cityId: cluj
+        organiserFirstName: Radu
+        memberCount: 17
+        myRole: organiser
+        linkJoin: approval
+        signUp:
+          rule: rotation
+          lastAfterLateCancel: true
+          subgroupCount: 2
+          opensAt:
+            daysBefore: 2
+            time: "18:00"
+          closesAt:
+            daysBefore: 1
+            time: "20:00"
+          lateAfter:
+            daysBefore: 1
+            time: "22:00"
+          waveMinutes: 60
+          lastWave: nobody
+        code: V6MR
+        inviteLink: https://courtal.app/j/V6MR
+        waitingRequests: 1
+        nextGame:
+          gameId: aeceafbf-3182-5326-ae2d-fb6b38627466
+          startsAt: "2026-12-16T17:00:00Z"
+          venue:
+            id: transilvania
+            name: Club Transilvania
+        createdAt: "2026-12-15T09:10:00Z"
+    GroupFootball:
+      summary: Vlad's football group, as Vlad sees it
+      value:
+        id: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+        name: Fotbal joi
+        sportId: football
+        cityId: cluj
+        organiserFirstName: Vlad
+        memberCount: 15
+        myRole: organiser
+        linkJoin: instant
+        signUp:
+          rule: first_come
+          lastAfterLateCancel: false
+          opensAt:
+            daysBefore: 2
+            time: "12:00"
+          closesAt:
+            daysBefore: 0
+            time: "12:00"
+          lateAfter:
+            daysBefore: 0
+            time: "16:00"
+          waveMinutes: 30
+          lastWave: everyone
+        code: F7TQ
+        inviteLink: https://courtal.app/j/F7TQ
+        waitingRequests: 0
+        nextGame:
+          gameId: f489417b-7aaf-5586-ba86-53d1501de385
+          startsAt: "2026-12-17T18:30:00Z"
+          venue:
+            id: faget
+            name: Făget Sport Arena
+        createdAt: "2026-12-15T10:30:00Z"
+    GroupFootballMember:
+      summary: Vlad's football group, as Ioana sees it after accepting the invitation
+      value:
+        id: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+        name: Fotbal joi
+        sportId: football
+        cityId: cluj
+        organiserFirstName: Vlad
+        memberCount: 15
+        myRole: member
+        linkJoin: instant
+        signUp:
+          rule: first_come
+          lastAfterLateCancel: false
+          opensAt:
+            daysBefore: 2
+            time: "12:00"
+          closesAt:
+            daysBefore: 0
+            time: "12:00"
+          lateAfter:
+            daysBefore: 0
+            time: "16:00"
+          waveMinutes: 30
+          lastWave: everyone
+        code: null
+        inviteLink: null
+        waitingRequests: 0
+        nextGame:
+          gameId: f489417b-7aaf-5586-ba86-53d1501de385
+          startsAt: "2026-12-17T18:30:00Z"
+          venue:
+            id: faget
+            name: Făget Sport Arena
+        createdAt: "2026-12-15T10:30:00Z"
+    MyGroups:
+      summary: Vlad organises a football group and plays in Radu's volleyball group
+      value:
+        - id: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+          name: Fotbal joi
+          sportId: football
+          cityId: cluj
+          memberCount: 15
+          myRole: organiser
+          waitingRequests: 0
+        - id: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+          name: Volei miercuri
+          sportId: volleyball
+          cityId: cluj
+          memberCount: 17
+          myRole: member
+          waitingRequests: 0
+    GroupMembersVolleyball:
+      summary: Radu's volleyball group, as Radu sees it, with one request waiting
+      value:
+        members:
+          - { memberId: 3d842a6f-6370-528b-8b80-ae1da2d8295e, userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, organiser: true, subgroup: a, joinedAt: "2026-12-15T09:10:00Z" }
+          - { memberId: 5f0b19d7-793e-5f3c-bb81-26e8ff91073a, userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, organiser: false, subgroup: b, joinedAt: "2026-12-15T10:07:00Z" }
+          - { memberId: 38691a25-1d36-5b5a-b88e-8862215cca7a, userId: f54674ae-a299-5683-9959-73e26a44749c, firstName: Andreea, initial: A, level: 3.2, organiser: false, subgroup: a, joinedAt: "2026-12-15T12:24:00Z" }
+          - { memberId: 21f82196-f303-5cea-90a6-f560030a7ae2, userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, organiser: false, subgroup: b, joinedAt: "2026-12-15T10:14:00Z" }
+          - { memberId: 93e5280b-9dd6-5617-bc2e-ff05b64f8cff, userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, organiser: false, subgroup: b, joinedAt: "2026-12-15T10:21:00Z" }
+          - { memberId: 24edd250-2f82-596d-a364-4a6469663315, userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, organiser: false, subgroup: b, joinedAt: "2026-12-15T10:28:00Z" }
+          - { memberId: 8c64b432-2592-5e0c-98c4-bc1653e406c8, userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, organiser: false, subgroup: b, joinedAt: "2026-12-15T10:35:00Z" }
+          - { memberId: d6758253-96a2-5555-8090-7bf8a26bf31e, userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, organiser: false, subgroup: b, joinedAt: "2026-12-15T11:42:00Z" }
+          - { memberId: ba377243-f45e-5da6-9d60-a8edeba0dfed, userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, organiser: false, subgroup: b, joinedAt: "2026-12-15T11:49:00Z" }
+          - { memberId: 07080444-3393-5591-9be5-0da839e48b65, userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, organiser: false, subgroup: a, joinedAt: "2026-12-15T11:56:00Z" }
+          - { memberId: 0193f48e-89a5-5931-8d08-7981b1d82bb4, userId: c4da2499-9fbb-545d-8574-6f248326ce86, firstName: Larisa, initial: L, level: 3.9, organiser: false, subgroup: b, joinedAt: "2026-12-15T12:38:00Z" }
+          - { memberId: 86cf1e05-c754-56cf-a1a1-3b6ae7668125, userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, organiser: false, subgroup: a, joinedAt: "2026-12-15T11:03:00Z" }
+          - { memberId: 77ef69f9-9b71-588f-a817-e67fb627e111, userId: d804e97e-7ea2-528c-ba63-8bee45a2b11c, firstName: Ovidiu, initial: O, level: 4.1, organiser: false, subgroup: a, joinedAt: "2026-12-15T12:45:00Z" }
+          - { memberId: cfc210d7-37e5-59cf-950d-2af487ac4169, userId: a0ae20ca-0b90-58a6-9b7d-19a0b69914a2, firstName: Paul, initial: P, level: 3.5, organiser: false, subgroup: a, joinedAt: "2026-12-15T12:31:00Z" }
+          - { memberId: d2488c2e-77e1-546b-81be-5e31b848dbf5, userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, organiser: false, subgroup: a, joinedAt: "2026-12-15T11:10:00Z" }
+          - { memberId: 505617f8-4ecb-5508-b07a-9a9852374eb7, userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, organiser: false, subgroup: null, joinedAt: "2026-12-15T11:17:00Z" }
+          - { memberId: 7112311d-75ee-52ce-b61d-1ac4083d855f, userId: 67ccab12-87eb-53b1-a99e-4f458f223151, firstName: Tudor, initial: T, level: 2.8, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:52:00Z" }
+        requests:
+          - { memberId: bde44b42-1d2f-57d9-962c-6f1ed34a2dd1, userId: 896cea72-664e-5fed-9197-bbc0b998f977, firstName: Laura, initial: L, level: 3.4, requestedAt: "2026-12-15T15:20:00Z" }
+    GroupMembersFootball:
+      summary: "Vlad's football group, as a member sees it (first_come: no subgroups)"
+      value:
+        members:
+          - { memberId: 7b3457c4-62ab-527e-a0bf-9c234672ddce, userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, organiser: true, subgroup: null, joinedAt: "2026-12-15T10:30:00Z" }
+          - { memberId: 8d4f4fcb-0a71-5c19-b6e9-6630cea9fa8d, userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:42:00Z" }
+          - { memberId: f36ebab9-2e2d-5c85-b076-b6ce670748e1, userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, organiser: false, subgroup: null, joinedAt: "2026-12-15T11:07:00Z" }
+          - { memberId: 6937ea3e-28c4-5e80-a6bc-5dddaff99f84, userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, organiser: false, subgroup: null, joinedAt: "2026-12-15T11:14:00Z" }
+          - { memberId: 14f6f17f-8fae-5dfe-864f-1082be435357, userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4, firstName: Cristi, initial: C, level: 4.8, organiser: false, subgroup: null, joinedAt: "2026-12-15T13:24:00Z" }
+          - { memberId: aee53dbd-615b-59bb-b540-7f0b9887effe, userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:56:00Z" }
+          - { memberId: 5154721a-118e-5ddd-8143-af4ec55aa0f7, userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, organiser: false, subgroup: null, joinedAt: "2026-12-15T11:28:00Z" }
+          - { memberId: aa4fa44b-c58f-581d-bd5a-8eb57920c8a9, userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, organiser: false, subgroup: null, joinedAt: "2026-12-15T11:35:00Z" }
+          - { memberId: ce9c6125-44cb-51db-89da-3240b85a4552, userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, level: null, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:17:00Z" }
+          - { memberId: 70dabd5f-81a2-5c6b-88a6-8408af35d18b, userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:49:00Z" }
+          - { memberId: aa8273ed-ded9-5648-8503-35e46968d64a, userId: d9bfd912-72a0-5036-9201-457d446bc9ea, firstName: Lucian, initial: L, level: null, organiser: false, subgroup: null, joinedAt: "2026-12-15T13:38:00Z" }
+          - { memberId: df4a8279-4a18-56be-9e24-c49ebc0d3b0d, userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, organiser: false, subgroup: null, joinedAt: "2026-12-15T11:21:00Z" }
+          - { memberId: d0368310-7735-5f57-9de3-597c115793f1, userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:03:00Z" }
+          - { memberId: 59cbee57-2d0d-5740-a26a-ac40b73373ef, userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, organiser: false, subgroup: null, joinedAt: "2026-12-15T12:10:00Z" }
+          - { memberId: 2a88b35e-07ce-5ea6-9c92-efdb871f6d0d, userId: e3ba2e5b-9b40-51f7-8817-4437ebfe1f11, firstName: Sergiu, initial: S, level: 3.1, organiser: false, subgroup: null, joinedAt: "2026-12-15T13:31:00Z" }
+        requests: null
+    PublicGroupInvite:
+      summary: What a friend sees when they open the volleyball group's link, signed out
+      value:
+        code: V6MR
+        groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+        name: Volei miercuri
+        sportId: volleyball
+        cityId: cluj
+        organiserFirstName: Radu
+        linkJoin: approval
+        myStatus: null
+    GroupUnpaid:
+      summary: "Vlad's football group: two members have not paid"
+      value:
+        totalRon: 87
+        members:
+          - memberId: 6937ea3e-28c4-5e80-a6bc-5dddaff99f84
+            userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd
+            firstName: Bogdan
+            initial: B
+            totalRon: 58
+            games:
+              - gameId: 1ff6f8ba-fbd2-5a4d-8697-deff82594795
+                membershipId: 67449a57-3e40-5b3a-a510-1f8a4b46ec47
+                title: Football 6v6
+                startsAt: "2026-12-03T18:30:00Z"
+                amountRon: 29
+                requestedAt: "2026-12-03T21:00:00Z"
+              - gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+                membershipId: beb45581-9247-5c2b-a21e-87cafe3076b3
+                title: Football 6v6
+                startsAt: "2026-12-10T18:30:00Z"
+                amountRon: 29
+                requestedAt: "2026-12-10T21:00:00Z"
+          - memberId: aee53dbd-615b-59bb-b540-7f0b9887effe
+            userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc
+            firstName: Darius
+            initial: D
+            totalRon: 29
+            games:
+              - gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+                membershipId: dda1d176-0111-5dc3-8806-00aba8782010
+                title: Football 6v6
+                startsAt: "2026-12-10T18:30:00Z"
+                amountRon: 29
+                requestedAt: "2026-12-10T21:00:00Z"
+    SignUpListVolleyball:
+      summary: "Radu's Wednesday game after the close: group B had priority, Paul cancelled late last time"
+      value:
+        gameId: aeceafbf-3182-5326-ae2d-fb6b38627466
+        groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+        rule: rotation
+        state: decided
+        opensAt: "2026-12-14T16:00:00Z"
+        closesAt: "2026-12-15T18:00:00Z"
+        lateAfter: "2026-12-15T20:00:00Z"
+        prioritySubgroup: b
+        playing:
+          - { membershipId: 88799890-f658-5421-b243-e2b2c64bfcba, userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, subgroup: a, positionId: null, place: 1, reason: organiser, signedUpAt: null }
+          - { membershipId: 8c1de041-f0e8-5cfa-aca2-a1107130851e, userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, subgroup: b, positionId: null, place: 2, reason: priority_group, signedUpAt: "2026-12-14T16:00:40Z" }
+          - { membershipId: 3205f06e-24e6-57f0-8e03-f1913eef8320, userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, subgroup: b, positionId: null, place: 3, reason: priority_group, signedUpAt: "2026-12-14T16:01:12Z" }
+          - { membershipId: c58c6311-80d6-5f02-9632-466827b90260, userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, subgroup: b, positionId: null, place: 4, reason: priority_group, signedUpAt: "2026-12-14T16:03:05Z" }
+          - { membershipId: 3b72db2d-0387-543e-8f3c-38598db33ce9, userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, subgroup: b, positionId: null, place: 5, reason: priority_group, signedUpAt: "2026-12-14T16:10:30Z" }
+          - { membershipId: 4b6944fa-5a3a-5109-8ef0-004a14677ac7, userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, subgroup: b, positionId: null, place: 6, reason: priority_group, signedUpAt: "2026-12-14T17:22:00Z" }
+          - { membershipId: 33d4b3ac-b355-55dc-8cd3-8bb95758b578, userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, subgroup: b, positionId: null, place: 7, reason: priority_group, signedUpAt: "2026-12-14T19:45:00Z" }
+          - { membershipId: ec730ee9-dec3-5118-b4b2-425b8724aa4d, userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, subgroup: b, positionId: null, place: 8, reason: priority_group, signedUpAt: "2026-12-15T07:30:00Z" }
+          - { membershipId: 05457e1b-1f99-5ee4-bb7a-02d86ef1e9bc, userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, subgroup: a, positionId: null, place: 9, reason: sign_up_order, signedUpAt: "2026-12-14T16:00:15Z" }
+          - { membershipId: 2dceb7a1-a93b-574c-90f5-40aef1b5f333, userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, subgroup: a, positionId: null, place: 10, reason: sign_up_order, signedUpAt: "2026-12-14T16:02:00Z" }
+          - { membershipId: ee457f71-c777-5ac8-9da4-7cbf9d582bb9, userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, subgroup: a, positionId: null, place: 11, reason: sign_up_order, signedUpAt: "2026-12-14T16:05:00Z" }
+          - { membershipId: bbc946ea-1678-5fd9-829c-43c3817b3279, userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, subgroup: null, positionId: null, place: 12, reason: moved_by_organiser, signedUpAt: "2026-12-14T18:40:00Z" }
+        reserves:
+          - { membershipId: 7a6d5fba-3bff-516f-bc22-cb3d4252bf9e, userId: f54674ae-a299-5683-9959-73e26a44749c, firstName: Andreea, initial: A, level: 3.2, subgroup: a, positionId: null, place: 1, reason: sign_up_order, signedUpAt: "2026-12-14T16:20:00Z" }
+          - { membershipId: d8c8f02a-a0f8-590e-ab2b-f65ccc2b3bd8, userId: a0ae20ca-0b90-58a6-9b7d-19a0b69914a2, firstName: Paul, initial: P, level: 3.5, subgroup: a, positionId: null, place: 2, reason: cancelled_late_last_time, signedUpAt: "2026-12-14T16:00:05Z" }
+        notThisWeek:
+          - { membershipId: 5e686711-e838-5c40-980e-88066e013a11, userId: c4da2499-9fbb-545d-8574-6f248326ce86, firstName: Larisa, initial: L, level: 3.9, subgroup: b }
+          - { membershipId: 57a1ca02-b4ed-59b1-b913-5509f50be442, userId: d804e97e-7ea2-528c-ba63-8bee45a2b11c, firstName: Ovidiu, initial: O, level: 4.1, subgroup: a }
+        notAnswered:
+          - { membershipId: a1d2bd54-d626-58ee-9695-b4cc0d98537b, userId: 67ccab12-87eb-53b1-a99e-4f458f223151, firstName: Tudor, initial: T, level: 2.8, subgroup: null }
+        openPositions:
+          - positionId: null
+            open: 0
+        replacements: []
+    GameDetailGroupReserve:
+      summary: Paul is reserve number 2, because he cancelled late last time
+      value:
+        id: aeceafbf-3182-5326-ae2d-fb6b38627466
+        code: W4VB
+        status: scheduled
+        title: Volleyball 6v6
+        sportId: volleyball
+        formatId: "6v6"
+        positionsEnabled: false
+        levelId: int
+        venue:
+          id: transilvania
+          name: Club Transilvania
+        court: have
+        startsAt: "2026-12-16T17:00:00Z"
+        endsAt: "2026-12-16T19:00:00Z"
+        lengthMinutes: 120
+        spotsOpen: 0
+        openPositions:
+          - positionId: null
+            open: 0
+        organiser:
+          userId: 0189d44c-a2a7-503a-a7c1-839b005938fe
+          firstName: Radu
+          initial: R
+          level: 4.2
+          levelId: int
+          gamesPlayed: 64
+          positionId: null
+          organiser: true
+          guest: false
+        players:
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false }
+        myStatus: reserve
+        myReservePlace: 2
+        groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+        signUp:
+          state: decided
+          opensAt: "2026-12-14T16:00:00Z"
+          closesAt: "2026-12-15T18:00:00Z"
+          lateAfter: "2026-12-15T20:00:00Z"
+          prioritySubgroup: b
+          myPositionId: null
+          myReason: cancelled_late_last_time
+        mySpotOffers: []
+        myAttendance: null
+    GameDetailGroupDeclined:
+      summary: Ovidiu said not this week
+      value:
+        id: aeceafbf-3182-5326-ae2d-fb6b38627466
+        code: W4VB
+        status: scheduled
+        title: Volleyball 6v6
+        sportId: volleyball
+        formatId: "6v6"
+        positionsEnabled: false
+        levelId: int
+        venue:
+          id: transilvania
+          name: Club Transilvania
+        court: have
+        startsAt: "2026-12-16T17:00:00Z"
+        endsAt: "2026-12-16T19:00:00Z"
+        lengthMinutes: 120
+        spotsOpen: 0
+        openPositions:
+          - positionId: null
+            open: 0
+        organiser:
+          userId: 0189d44c-a2a7-503a-a7c1-839b005938fe
+          firstName: Radu
+          initial: R
+          level: 4.2
+          levelId: int
+          gamesPlayed: 64
+          positionId: null
+          organiser: true
+          guest: false
+        players:
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false }
+        myStatus: declined_week
+        myReservePlace: null
+        groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
+        signUp:
+          state: decided
+          opensAt: "2026-12-14T16:00:00Z"
+          closesAt: "2026-12-15T18:00:00Z"
+          lateAfter: "2026-12-15T20:00:00Z"
+          prioritySubgroup: b
+          myPositionId: null
+          myReason: null
+        mySpotOffers: []
+        myAttendance: null
+    SignUpListFootball:
+      summary: "Vlad's Thursday game: Cristi left late, and the defender spot is in wave 2"
+      value:
+        gameId: f489417b-7aaf-5586-ba86-53d1501de385
+        groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+        rule: first_come
+        state: decided
+        opensAt: "2026-12-15T10:00:00Z"
+        closesAt: "2026-12-17T10:00:00Z"
+        lateAfter: "2026-12-17T14:00:00Z"
+        prioritySubgroup: null
+        playing:
+          - { membershipId: 8221d25a-dfef-59f6-97ce-c77ceb987240, userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, subgroup: null, positionId: mid, place: 1, reason: organiser, signedUpAt: null }
+          - { membershipId: 4aaaa9af-d641-51cd-95bc-ccdc1ed27a54, userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, subgroup: null, positionId: gk, place: 2, reason: sign_up_order, signedUpAt: "2026-12-15T10:00:20Z" }
+          - { membershipId: 363af196-2c74-5434-af03-223bf64d0b5e, userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, subgroup: null, positionId: def, place: 3, reason: sign_up_order, signedUpAt: "2026-12-15T10:00:45Z" }
+          - { membershipId: 84ea3502-2a08-5283-8767-aad17e6fe0db, userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, subgroup: null, positionId: fwd, place: 4, reason: sign_up_order, signedUpAt: "2026-12-15T10:01:30Z" }
+          - { membershipId: 425fe9b3-f2a0-5800-bb48-e8995227c9f7, userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, subgroup: null, positionId: mid, place: 5, reason: sign_up_order, signedUpAt: "2026-12-15T10:02:10Z" }
+          - { membershipId: edc724a2-4617-5dc8-bc99-f3418794c810, userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, subgroup: null, positionId: fwd, place: 6, reason: sign_up_order, signedUpAt: "2026-12-15T10:04:00Z" }
+          - { membershipId: f27ce395-1860-5deb-b13b-087e62dccdf9, userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, subgroup: null, positionId: def, place: 7, reason: sign_up_order, signedUpAt: "2026-12-15T10:15:00Z" }
+          - { membershipId: b40c0f08-2efc-55e6-81f1-2709d2040473, userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, subgroup: null, positionId: gk, place: 8, reason: sign_up_order, signedUpAt: "2026-12-15T11:40:00Z" }
+          - { membershipId: 33d9c4ac-9fe2-559c-8a72-bbd1fed16ee5, userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, subgroup: null, positionId: fwd, place: 9, reason: sign_up_order, signedUpAt: "2026-12-15T13:05:00Z" }
+          - { membershipId: bec53e4c-f0b1-5ed5-8b50-50a6dc3c4d9a, userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, subgroup: null, positionId: fwd, place: 10, reason: sign_up_order, signedUpAt: "2026-12-15T18:30:00Z" }
+          - { membershipId: f2ba5176-15b3-5603-a418-c13f5962b04b, userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, subgroup: null, positionId: def, place: 11, reason: sign_up_order, signedUpAt: "2026-12-16T07:50:00Z" }
+        reserves: []
+        notThisWeek:
+          - { membershipId: 2efc25ef-fefc-5a27-8ebb-2cf5ee7fa788, userId: e3ba2e5b-9b40-51f7-8817-4437ebfe1f11, firstName: Sergiu, initial: S, level: 3.1, subgroup: null }
+        notAnswered:
+          - { membershipId: 7e142488-4abf-5ed8-98ee-131e3076f19a, userId: d9bfd912-72a0-5036-9201-457d446bc9ea, firstName: Lucian, initial: L, level: null, subgroup: null }
+        openPositions:
+          - positionId: gk
+            open: 0
+          - positionId: def
+            open: 1
+          - positionId: mid
+            open: 0
+          - positionId: fwd
+            open: 0
+        replacements:
+          - offerId: 985e864f-d67f-57a7-bbe3-10e38ba3c5a3
+            positionId: def
+            status: running
+            wave: 2
+            startedAt: "2026-12-17T15:10:00Z"
+            nextWaveAt: "2026-12-17T15:40:00Z"
+    MySpotOffers:
+      summary: Ioana is offered the defender spot in Vlad's game
+      value:
+        - id: 985e864f-d67f-57a7-bbe3-10e38ba3c5a3
+          gameId: f489417b-7aaf-5586-ba86-53d1501de385
+          title: Football 6v6
+          sportId: football
+          venue:
+            id: faget
+            name: Făget Sport Arena
+          startsAt: "2026-12-17T18:30:00Z"
+          positionId: def
+          wave: 2
+          nextWaveAt: "2026-12-17T15:40:00Z"
+          expiresAt: "2026-12-17T18:30:00Z"
+    GameDetailGroupAccepted:
+      summary: Ioana took the defender spot
+      value:
+        id: f489417b-7aaf-5586-ba86-53d1501de385
+        code: T9KD
+        status: scheduled
+        title: Football 6v6
+        sportId: football
+        formatId: "6v6"
+        positionsEnabled: true
+        levelId: int
+        venue:
+          id: faget
+          name: Făget Sport Arena
+        court: have
+        startsAt: "2026-12-17T18:30:00Z"
+        endsAt: "2026-12-17T20:00:00Z"
+        lengthMinutes: 90
+        spotsOpen: 0
+        openPositions:
+          - positionId: gk
+            open: 0
+          - positionId: def
+            open: 0
+          - positionId: mid
+            open: 0
+          - positionId: fwd
+            open: 0
+        organiser:
+          userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+          firstName: Vlad
+          initial: V
+          level: 3.6
+          levelId: int
+          gamesPlayed: 27
+          positionId: mid
+          organiser: true
+          guest: false
+        players:
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false }
+          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false }
+          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false }
+          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false }
+        myStatus: accepted
+        myReservePlace: null
+        groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+        signUp:
+          state: decided
+          opensAt: "2026-12-15T10:00:00Z"
+          closesAt: "2026-12-17T10:00:00Z"
+          lateAfter: "2026-12-17T14:00:00Z"
+          prioritySubgroup: null
+          myPositionId: def
+          myReason: took_offered_spot
+        mySpotOffers: []
+        myAttendance: null
+    GameInputGroup:
+      summary: Volleyball 6v6 every Wednesday at 19:00, for Radu's group
+      value:
+        sportId: volleyball
+        formatId: "6v6"
+        positionsEnabled: false
+        levelId: int
+        cityId: cluj
+        venueId: transilvania
+        customVenueName: null
+        court: have
+        day: "2026-12-16"
+        startTime: "19:00"
+        candidateDays: []
+        timeWindowIds: []
+        lengthMinutes: 120
+        repeat: weekly
+        openToEveryone: false
+        publicPositionIds: []
+        linkJoin: approval
+        organiserPositionId: null
+        namedPlayers: []
+        groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
