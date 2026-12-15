@@ -37,6 +37,10 @@ public class User {
     @Column(nullable = false)
     private String email;
 
+    /** When the person proved they read this address (COURTAL-167); {@code null} until then. */
+    @Column(name = "email_confirmed_at")
+    private Instant emailConfirmedAt;
+
     @Column(name = "first_name", nullable = false)
     private String firstName;
 
@@ -131,6 +135,21 @@ public class User {
 
     public void setEmail(String email) {
         this.email = normalizeEmail(email);
+    }
+
+    public Instant getEmailConfirmedAt() {
+        return emailConfirmedAt;
+    }
+
+    public boolean isEmailConfirmed() {
+        return emailConfirmedAt != null;
+    }
+
+    /** Marks the email as confirmed now; an email confirmed earlier keeps its first time. */
+    public void confirmEmail(Instant now) {
+        if (emailConfirmedAt == null) {
+            emailConfirmedAt = now;
+        }
     }
 
     public String getFirstName() {
