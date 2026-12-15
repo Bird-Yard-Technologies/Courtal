@@ -8,7 +8,6 @@ import app.courtal.api.model.ReportReceiptDto;
 import app.courtal.api.model.SuspendInputDto;
 import app.courtal.api.model.SuspensionDto;
 import app.courtal.auth.CurrentUser;
-import app.courtal.common.error.ApiException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,10 +19,12 @@ class SafetyController implements SafetyApi {
 
     private final Reports reports;
     private final Blocks blocks;
+    private final Suspensions suspensions;
 
-    SafetyController(Reports reports, Blocks blocks) {
+    SafetyController(Reports reports, Blocks blocks, Suspensions suspensions) {
         this.reports = reports;
         this.blocks = blocks;
+        this.suspensions = suspensions;
     }
 
     @Override
@@ -49,11 +50,12 @@ class SafetyController implements SafetyApi {
 
     @Override
     public ResponseEntity<SuspensionDto> suspendPlayer(UUID userId, SuspendInputDto body) {
-        throw ApiException.notImplemented("Suspending an account");
+        return ResponseEntity.ok(suspensions.suspend(CurrentUser.id(), userId, body.getNote()));
     }
 
     @Override
     public ResponseEntity<Void> reinstatePlayer(UUID userId) {
-        throw ApiException.notImplemented("Suspending an account");
+        suspensions.reinstate(CurrentUser.id(), userId);
+        return ResponseEntity.noContent().build();
     }
 }
