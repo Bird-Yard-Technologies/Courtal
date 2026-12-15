@@ -24,6 +24,8 @@ import app.courtal.auth.CurrentUser;
 import app.courtal.auth.OptionalUser;
 import app.courtal.auth.RateLimiter;
 import app.courtal.common.error.ApiException;
+import app.courtal.common.error.ProblemHandler;
+import app.courtal.game.CostSplits;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.List;
@@ -34,8 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Groups and fair sign-up (D12, COURTAL-153). The groups themselves, their members, link and invitations are built
- * (COURTAL-154). Sign-up, the sign-up list, moves, replacements, spot offers, attendance and unpaid answer 501 until
- * COURTAL-155 to 158 build them; until then the website works against the Prism mock.
+ * (COURTAL-154), and so are attendance and what members have not paid (COURTAL-155). Sign-up, the sign-up list, moves,
+ * replacements and spot offers answer 501 until COURTAL-156 to 158 build them; until then the website works against
+ * the Prism mock.
  */
 @RestController
 class GroupController implements GroupsApi {
@@ -43,6 +46,8 @@ class GroupController implements GroupsApi {
     private static final String WHAT = "Groups";
 
     private final Groups groups;
+    private final GroupUnpaid unpaid;
+    private final CostSplits splits;
     private final OptionalUser optionalUser;
     private final RateLimiter limiter;
     private final AuthProperties props;
@@ -50,11 +55,15 @@ class GroupController implements GroupsApi {
 
     GroupController(
             Groups groups,
+            GroupUnpaid unpaid,
+            CostSplits splits,
             OptionalUser optionalUser,
             RateLimiter limiter,
             AuthProperties props,
             HttpServletRequest request) {
         this.groups = groups;
+        this.unpaid = unpaid;
+        this.splits = splits;
         this.optionalUser = optionalUser;
         this.limiter = limiter;
         this.props = props;
@@ -156,7 +165,7 @@ class GroupController implements GroupsApi {
 
     @Override
     public ResponseEntity<GroupUnpaidDto> getGroupUnpaid(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(unpaid.of(CurrentUser.id(), groupId));
     }
 
     @Override
@@ -196,6 +205,9 @@ class GroupController implements GroupsApi {
 
     @Override
     public ResponseEntity<CostSplitDto> setAttendance(UUID gameId, UUID membershipId, SetAttendanceRequestDto body) {
-        throw ApiException.notImplemented(WHAT);
+        if (body == null || body.getAttendance() == null) {
+            throw ProblemHandler.fieldProblem("attendance", "Choose whether the player came.");
+        }
+        return ResponseEntity.ok(splits.setAttendance(CurrentUser.id(), gameId, membershipId, body.getAttendance()));
     }
 }
