@@ -65,6 +65,11 @@ function football(changes: Partial<GameDetail> = {}): GameDetail {
   ];
   return {
     id: "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c",
+    groupId: null,
+    signUp: null,
+    mySpotOffers: [],
+    myAttendance: null,
+    myReservePlace: null,
     code: "7KQ2WD",
     status: "scheduled",
     title: "Football 6v6",

@@ -12,6 +12,7 @@ const ro = { ref: shareReference("ro"), t: messagesFor("ro").share };
 /** The game from screenshot 10-share: Football 6v6 at Făget, Saturday 5 December at 19:00. */
 function kitGame(changes: Partial<Game> = {}): Game {
   return {
+    groupId: null,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2",
     inviteLink: "https://courtal.app/g/7KQ2",

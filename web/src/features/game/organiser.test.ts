@@ -62,6 +62,11 @@ const request = (changes: Partial<JoinRequest> = {}): JoinRequest => ({
 /** Screenshot 16-organiser: your Football 6v6 on Saturday 12 December at 19:00, 3 of 12 players. */
 function mine(changes: Partial<GameDetail> = {}): GameDetail {
   return {
+    groupId: null,
+    signUp: null,
+    mySpotOffers: [],
+    myAttendance: null,
+    myReservePlace: null,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
     status: "scheduled",

@@ -97,9 +97,13 @@ export function cardContent(game: OpenGame, ref: CardReference, t: Texts, langua
       ? "in"
       : game.myStatus === "to_confirm"
         ? "confirm"
-        : game.myStatus === "requested"
+        : game.myStatus === "requested" || game.myStatus === "signed_up" || game.myStatus === "reserve"
           ? "pending"
-          : (game.myStatus ?? "join");
+          : game.myStatus === "organiser"
+            ? "organiser"
+            : // No place, or this week declined in a group game: the card offers to join.
+              // A group game's own labels come with COURTAL-162.
+              "join";
   const statusLabel = {
     join: t.join,
     pending: t.pending,
