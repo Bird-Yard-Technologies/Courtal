@@ -1,0 +1,18 @@
+package app.courtal.group;
+
+import java.util.UUID;
+
+/** What happened in a group, published after the change so notifications can follow once it is committed. */
+public final class GroupEvents {
+
+    private GroupEvents() {}
+
+    /** Someone asked to join through the group's link, with {@code linkJoin: approval}. */
+    public record JoinRequested(UUID groupId, UUID organiserId, UUID userId) {}
+
+    /** The organiser accepted a request to join. */
+    public record RequestAccepted(UUID groupId, UUID userId, UUID by) {}
+
+    /** The organiser invited someone they played with. */
+    public record Invited(UUID groupId, UUID userId, UUID by) {}
+}

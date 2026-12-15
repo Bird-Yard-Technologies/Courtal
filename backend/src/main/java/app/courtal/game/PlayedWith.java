@@ -56,4 +56,27 @@ public class PlayedWith {
                 Timestamp.from(clock.instant()),
                 LIMIT);
     }
+
+    /**
+     * Whether the two played in the same past game, by the same rule as {@link #of}, but without its limit of
+     * {@value #LIMIT}: someone the list no longer shows still counts.
+     */
+    @Transactional(readOnly = true)
+    public boolean together(UUID userId, UUID otherId) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM memberships me
+                    JOIN games g ON g.id = me.game_id
+                    JOIN memberships other ON other.game_id = g.id
+                        AND other.status = 'accepted'
+                        AND other.user_id = ?
+                    WHERE me.user_id = ?
+                      AND me.status = 'accepted'
+                      AND me.user_id <> other.user_id
+                      AND g.status <> 'cancelled'
+                      AND g.starts_at < ?)
+                """, Boolean.class, otherId, userId, Timestamp.from(clock.instant())));
+    }
 }

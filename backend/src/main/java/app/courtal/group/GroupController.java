@@ -19,99 +19,139 @@ import app.courtal.api.model.SetSubgroupsRequestDto;
 import app.courtal.api.model.SignUpListDto;
 import app.courtal.api.model.SpotOfferDto;
 import app.courtal.api.model.StartReplacementRequestDto;
+import app.courtal.auth.AuthProperties;
+import app.courtal.auth.CurrentUser;
+import app.courtal.auth.OptionalUser;
+import app.courtal.auth.RateLimiter;
 import app.courtal.common.error.ApiException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Groups and fair sign-up (D12, COURTAL-153). The contract is written first; every endpoint answers 501 until
- * COURTAL-154 to 158 build it. Until then the website works against the Prism mock.
+ * Groups and fair sign-up (D12, COURTAL-153). The groups themselves, their members, link and invitations are built
+ * (COURTAL-154). Sign-up, the sign-up list, moves, replacements, spot offers, attendance and unpaid answer 501 until
+ * COURTAL-155 to 158 build them; until then the website works against the Prism mock.
  */
 @RestController
 class GroupController implements GroupsApi {
 
     private static final String WHAT = "Groups";
 
+    private final Groups groups;
+    private final OptionalUser optionalUser;
+    private final RateLimiter limiter;
+    private final AuthProperties props;
+    private final HttpServletRequest request;
+
+    GroupController(
+            Groups groups,
+            OptionalUser optionalUser,
+            RateLimiter limiter,
+            AuthProperties props,
+            HttpServletRequest request) {
+        this.groups = groups;
+        this.optionalUser = optionalUser;
+        this.limiter = limiter;
+        this.props = props;
+        this.request = request;
+    }
+
     @Override
     public ResponseEntity<GroupDto> createGroup(GroupInputDto body) {
-        throw ApiException.notImplemented(WHAT);
+        GroupDto group = groups.create(CurrentUser.id(), body);
+        return ResponseEntity.created(URI.create("/api/v1/groups/" + group.getId()))
+                .body(group);
     }
 
     @Override
     public ResponseEntity<List<GroupSummaryDto>> listMyGroups() {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.mine(CurrentUser.id()));
     }
 
     @Override
     public ResponseEntity<GroupDto> getGroup(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.get(CurrentUser.id(), groupId));
     }
 
     @Override
     public ResponseEntity<GroupDto> updateGroup(UUID groupId, GroupUpdateDto body) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.update(CurrentUser.id(), groupId, body));
     }
 
     @Override
     public ResponseEntity<Void> deleteGroup(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        groups.delete(CurrentUser.id(), groupId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<GroupMembersDto> listGroupMembers(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.members(CurrentUser.id(), groupId));
     }
 
     @Override
     public ResponseEntity<Void> removeGroupMember(UUID groupId, UUID memberId) {
-        throw ApiException.notImplemented(WHAT);
+        groups.remove(CurrentUser.id(), groupId, memberId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<GroupMembersDto> acceptGroupJoinRequest(UUID groupId, UUID memberId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.accept(CurrentUser.id(), groupId, memberId));
     }
 
     @Override
     public ResponseEntity<GroupMembersDto> declineGroupJoinRequest(UUID groupId, UUID memberId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.decline(CurrentUser.id(), groupId, memberId));
     }
 
     @Override
     public ResponseEntity<GroupMembersDto> setGroupSubgroups(UUID groupId, SetSubgroupsRequestDto body) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.setSubgroups(CurrentUser.id(), groupId, body));
     }
 
     @Override
     public ResponseEntity<Void> leaveGroup(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        groups.leave(CurrentUser.id(), groupId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> inviteToGroup(UUID groupId, GroupInvitationRequestDto body) {
-        throw ApiException.notImplemented(WHAT);
+        groups.invite(CurrentUser.id(), groupId, body.getUserId());
+        return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<GroupDto> acceptGroupInvitation(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(groups.acceptInvitation(CurrentUser.id(), groupId));
     }
 
     @Override
     public ResponseEntity<Void> declineGroupInvitation(UUID groupId) {
-        throw ApiException.notImplemented(WHAT);
+        groups.declineInvitation(CurrentUser.id(), groupId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<PublicGroupInviteDto> getGroupInvite(String code) {
-        throw ApiException.notImplemented(WHAT);
+        limiter.hit("group-invite:ip:" + request.getRemoteAddr(), props.inviteLimit(), props.limitWindow());
+        return ResponseEntity.ok(
+                groups.invitePage(code, optionalUser.id(request).orElse(null)));
     }
 
     @Override
     public ResponseEntity<GroupJoinResultDto> joinGroupFromInvite(String code) {
-        throw ApiException.notImplemented(WHAT);
+        UUID me = CurrentUser.id();
+        limiter.hit("group-join:ip:" + request.getRemoteAddr(), props.inviteLimit(), props.limitWindow());
+        limiter.hit(
+                "group-join:code:" + code.trim().toUpperCase(Locale.ROOT), props.inviteLimit(), props.limitWindow());
+        return ResponseEntity.ok(groups.join(code, me));
     }
 
     @Override
