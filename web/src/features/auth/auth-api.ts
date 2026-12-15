@@ -19,7 +19,16 @@ type Problem = components["schemas"]["Problem"];
  */
 export type AuthFailure =
   | { why: "fields"; fields: { email: boolean; password: boolean } }
-  | { why: "email-taken" | "wrong" | "invalid-token" | "too-many" | "unavailable" | "failed" };
+  | {
+      why:
+        | "email-taken"
+        | "email-not-confirmed"
+        | "wrong"
+        | "invalid-token"
+        | "too-many"
+        | "unavailable"
+        | "failed";
+    };
 
 export type AuthResult = { ok: true } | ({ ok: false } & AuthFailure);
 
@@ -34,6 +43,8 @@ export function failureOf(status: number, problem: Problem | undefined, tokenCal
     const password = named.includes("password") || named.includes("newPassword");
     return email || password ? { why: "fields", fields: { email, password } } : { why: "failed" };
   }
+  // Google sign-in to an account whose email was never confirmed (decision D29, Q1).
+  if (status === 409 && kind === "email-not-confirmed") return { why: "email-not-confirmed" };
   if (status === 409) return { why: "email-taken" };
   if (status === 401) return { why: tokenCall || kind === "invalid-token" ? "invalid-token" : "wrong" };
   if (status === 429) return { why: "too-many" };
@@ -128,4 +139,49 @@ export function confirmPasswordReset(
  */
 export function enterApp() {
   navigation.go(safeNext(new URLSearchParams(window.location.search).get(NEXT_PARAM)) ?? "/");
+}
+
+/** How confirming an email went (COURTAL-168). */
+export type ConfirmEmailResult = "confirmed" | "used" | "expired" | "too-many" | "failed";
+
+/**
+ * Confirms the email with the token from the emailed link. It needs no session: the link may be opened in
+ * another browser than the one used to sign up.
+ */
+export async function confirmEmail(
+  token: string,
+  api: ApiClient = browserApi(),
+): Promise<ConfirmEmailResult> {
+  try {
+    const { response } = await api.POST("/api/v1/auth/email-confirmation/confirm", {
+      body: { token },
+      headers: await csrfHeaders(api),
+    });
+    if (response.ok) return "confirmed";
+    if (response.status === 409) return "used";
+    // 410: older than an hour, never sent, or sent to an address the account no longer has. 400: no token.
+    if (response.status === 410 || response.status === 400) return "expired";
+    if (response.status === 429) return "too-many";
+    return "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** How asking for a new confirmation link went. */
+export type SendLinkResult = "sent" | "signed-out" | "too-many" | "failed";
+
+/** "Send the link again": a new link to the signed-in person's email. Nothing is sent when it is confirmed. */
+export async function sendEmailConfirmation(api: ApiClient = browserApi()): Promise<SendLinkResult> {
+  try {
+    const { response } = await api.POST("/api/v1/auth/email-confirmation", {
+      headers: await csrfHeaders(api),
+    });
+    if (response.ok) return "sent";
+    if (response.status === 401) return "signed-out";
+    if (response.status === 429) return "too-many";
+    return "failed";
+  } catch {
+    return "failed";
+  }
 }

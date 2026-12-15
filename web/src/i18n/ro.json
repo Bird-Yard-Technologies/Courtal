@@ -639,7 +639,8 @@
     "failed": "Nu a mers. Încearcă din nou.",
     "forgotNeedsEmail": "Scrie adresa de email ca să primești un link de resetare.",
     "resetFailed": "Linkul de resetare nu a putut fi trimis. Încearcă din nou.",
-    "sessionEnded": "Sesiunea ta s-a încheiat. Intră din nou în cont."
+    "sessionEnded": "Sesiunea ta s-a încheiat. Intră din nou în cont.",
+    "googleNotConfirmed": "Confirmă întâi emailul: deschide linkul primit sau resetează parola. Apoi intră din nou cu Google."
   },
   "resetPassword": {
     "title": "Alege o parolă nouă",
@@ -739,5 +740,20 @@
     "title": "Pagina nu există",
     "body": "Linkul poate fi vechi sau greșit.",
     "home": "Mergi la Acasă"
+  },
+  "confirmEmail": {
+    "title": "Confirmă emailul",
+    "working": "Confirmăm emailul",
+    "done": "Emailul tău este confirmat. Acum poți primi emailuri de notificare.",
+    "used": "Acest link a fost deja folosit.",
+    "expired": "Acest link a expirat.",
+    "open": "Deschide Courtal",
+    "sendAgain": "Trimite linkul din nou",
+    "sent": "Link trimis la {email}",
+    "sentPlain": "Un link nou este pe drum.",
+    "signInFirst": "Intră în cont, apoi trimite linkul din nou din Profil.",
+    "tooMany": "Prea multe linkuri într-un timp scurt. Încearcă mai târziu.",
+    "failed": "Nu a mers. Încearcă din nou.",
+    "profileLine": "Emailurile de notificare încep după ce confirmi {email}."
   }
 }

@@ -4,12 +4,14 @@ import { createApiClient } from "@/lib/api/client";
 import { forgetSession, navigation, signedInHint } from "@/lib/session";
 
 import {
+  confirmEmail,
   confirmPasswordReset,
   enterApp,
   failureOf,
   requestPasswordReset,
   signIn,
   signInWithGoogle,
+  sendEmailConfirmation,
   signUp,
 } from "./auth-api";
 
@@ -144,6 +146,40 @@ describe("failureOf", () => {
     expect(failureOf(401, undefined)).toEqual({ why: "wrong" });
     expect(failureOf(500, undefined)).toEqual({ why: "failed" });
     expect(failureOf(403, undefined)).toEqual({ why: "failed" });
+  });
+});
+
+describe("email confirmation (COURTAL-168)", () => {
+  it("refuses Google sign-in to an account whose email was never confirmed (decision D29, Q1)", () => {
+    expect(failureOf(409, problem("email-not-confirmed", 409))).toEqual({ why: "email-not-confirmed" });
+    expect(failureOf(409, problem("email-taken", 409))).toEqual({ why: "email-taken" });
+  });
+
+  it("confirms with the token from the link, with the CSRF token", async () => {
+    const { api, calls } = backend(204);
+    expect(await confirmEmail("ec_1", api)).toBe("confirmed");
+    expect(calls.at(-1)).toMatchObject({
+      path: "/api/v1/auth/email-confirmation/confirm",
+      method: "POST",
+      body: { token: "ec_1" },
+    });
+  });
+
+  it("tells a used link from an expired one", async () => {
+    expect(await confirmEmail("ec_1", backend(409, problem("confirmation-link-used", 409)).api)).toBe("used");
+    expect(await confirmEmail("ec_1", backend(410, problem("confirmation-link-expired", 410)).api)).toBe(
+      "expired",
+    );
+    expect(await confirmEmail("ec_1", backend(429, problem("too-many-requests", 429)).api)).toBe("too-many");
+    expect(await confirmEmail("ec_1", backend(500).api)).toBe("failed");
+  });
+
+  it("sends the link again, and says when signing in is needed first", async () => {
+    const sent = backend(202);
+    expect(await sendEmailConfirmation(sent.api)).toBe("sent");
+    expect(sent.calls.at(-1)).toMatchObject({ path: "/api/v1/auth/email-confirmation", method: "POST" });
+    expect(await sendEmailConfirmation(backend(401, problem("unauthorized", 401)).api)).toBe("signed-out");
+    expect(await sendEmailConfirmation(backend(429, problem("too-many-requests", 429)).api)).toBe("too-many");
   });
 });
 

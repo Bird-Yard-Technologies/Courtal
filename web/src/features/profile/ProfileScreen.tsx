@@ -10,6 +10,7 @@ import { RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
+import { ConfirmEmailLine } from "@/features/auth/ConfirmEmailLine";
 import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
@@ -168,6 +169,9 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           </button>
         ) : null}
       </div>
+
+      {/* While the email is not confirmed, no notification email goes to it (COURTAL-168). */}
+      {me && me.emailConfirmedAt === null ? <ConfirmEmailLine email={me.email} /> : null}
 
       <ul className={styles.stats} aria-busy={data.stats === undefined || undefined}>
         {[
