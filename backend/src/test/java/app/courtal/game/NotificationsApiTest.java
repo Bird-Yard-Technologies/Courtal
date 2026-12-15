@@ -87,14 +87,34 @@ class NotificationsApiTest extends GameTestSupport {
     }
 
     @Test
-    void anApprovalLinkRequestTellsTheOrganiserButAnInstantJoinDoesNot() throws Exception {
+    void anApprovalLinkAsksTheOrganiserAndAnInstantJoinTellsThem() throws Exception {
         ObjectNode body = football(tomorrow, "19:00", false);
         body.put("linkJoin", "approval");
         ok(joinByLink(mara, create(andrei, body), "mid"));
         assertThat(texts(andrei)).containsExactly("join_request: Mara asked to join Football 6v6");
 
-        ok(joinByLink(ioana, create(andrei, football(tomorrow, "20:00", false)), "mid"));
-        assertThat(texts(andrei)).hasSize(1);
+        JsonNode instant = create(andrei, football(tomorrow, "20:00", false));
+        ok(joinByLink(ioana, instant, "mid"));
+        JsonNode joined = inbox(andrei).get("items").get(0);
+        assertThat(joined.get("type").asString()).isEqualTo("player_joined");
+        assertThat(joined.get("text").asString()).isEqualTo("Ioana joined Football 6v6");
+        assertThat(joined.get("gameId").asString()).isEqualTo(instant.get("id").asString());
+        assertThat(joined.get("chatId").isNull()).isTrue();
+        assertThat(texts(ioana)).as("nobody hears about their own join").isEmpty();
+
+        // A burst from the same link is one notification.
+        ok(joinByLink(person("radu", "en"), instant, "fwd"));
+        assertThat(texts(andrei))
+                .containsExactly(
+                        "player_joined: 2 players joined Football 6v6",
+                        "join_request: Mara asked to join Football 6v6");
+        assertThat(inbox(andrei).get("items").get(0).get("count").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void anInstantJoinTellsAnOrganiserInTheirLanguage() throws Exception {
+        ok(joinByLink(andrei, create(mara, football(tomorrow, "19:00", false)), "fwd"));
+        assertThat(texts(mara)).containsExactly("player_joined: Andrei a intrat în Fotbal 6v6");
     }
 
     @Test
@@ -132,28 +152,123 @@ class NotificationsApiTest extends GameTestSupport {
         assertThat(inbox(andrei).get("unreadCount").asInt()).isZero();
     }
 
+    /** The Leave dialog promises "{name} gets a message and your spot opens up." */
     @Test
-    void leavingCancellingARequestAndRemovalTellNobody() throws Exception {
+    void leavingTellsTheOrganiserWhichSpotOpened() throws Exception {
         JsonNode game = create(andrei, football(tomorrow, "19:00", false));
         ok(joinByLink(mara, game, "mid"));
+        ok(joinByLink(ioana, game, "def"));
+        read(andrei);
+
+        ok(leave(ioana, game));
+        JsonNode left = inbox(andrei).get("items").get(0);
+        assertThat(left.get("type").asString()).isEqualTo("player_left");
+        assertThat(left.get("text").asString()).isEqualTo("Ioana left Football 6v6. A defender spot is open.");
+        assertThat(left.get("gameId").asString()).isEqualTo(game.get("id").asString());
+        assertThat(left.get("chatId").isNull()).isTrue();
+        assertThat(left.get("count").asInt()).isEqualTo(1);
+        assertThat(left.get("read").asBoolean()).isFalse();
+        assertThat(texts(ioana)).as("nobody hears about their own leaving").isEmpty();
+        assertThat(texts(mara)).isEmpty();
+
+        // A second dropout while the first is unread is grouped into it.
         ok(leave(mara, game));
-        ok(joinByLink(ioana, game, "mid"));
-        JsonNode sheet = ok(detail(andrei, game));
-        String ioanaSpot = null;
-        for (JsonNode p : sheet.get("players")) {
-            if (ioana.id().toString().equals(p.get("userId").asString())) {
-                ioanaSpot = p.get("membershipId").asString();
+        JsonNode page = inbox(andrei);
+        assertThat(page.get("unreadCount").asInt()).isEqualTo(1);
+        assertThat(page.get("items").get(0).get("text").asString())
+                .isEqualTo("2 players left Football 6v6. 2 spots are open.");
+        assertThat(page.get("items").get(0).get("count").asInt()).isEqualTo(2);
+        assertThat(texts(mara)).isEmpty();
+    }
+
+    @Test
+    void leavingTellsAnOrganiserInTheirLanguageAndWithoutPositions() throws Exception {
+        JsonNode football = create(mara, football(tomorrow, "19:00", false));
+        ok(joinByLink(andrei, football, "def"));
+        ok(joinByLink(ioana, football, "mid"));
+        read(mara);
+        ok(leave(andrei, football));
+        assertThat(texts(mara))
+                .first()
+                .isEqualTo("player_left: Andrei a ieșit din Fotbal 6v6. S-a eliberat un loc de fundaș.");
+        ok(leave(ioana, football));
+        assertThat(texts(mara))
+                .first()
+                .isEqualTo("player_left: 2 jucători au ieșit din Fotbal 6v6. S-au eliberat 2 locuri.");
+
+        JsonNode singles = create(andrei, singles(tomorrow, "10:00"));
+        ok(ask(ioana, singles, null));
+        ok(act(andrei, singles, membershipOf(singles, ioana), "accept"));
+        read(andrei);
+        ok(leave(ioana, singles));
+        assertThat(texts(andrei)).first().isEqualTo("player_left: Ioana left Tennis singles. A spot is open.");
+
+        JsonNode tenis = create(mara, singles(tomorrow, "11:00"));
+        ok(ask(andrei, tenis, null));
+        String request = ok(detail(mara, tenis))
+                .get("requests")
+                .get(0)
+                .get("membershipId")
+                .asString();
+        ok(act(mara, tenis, request, "accept"));
+        read(mara);
+        ok(leave(andrei, tenis));
+        assertThat(texts(mara)).first().isEqualTo("player_left: Andrei a ieșit din Tenis simplu. S-a eliberat un loc.");
+    }
+
+    @Test
+    void removalTellsThePlayerAndIsNotALeave() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", false));
+        ok(joinByLink(mara, game, "mid"));
+        ok(joinByLink(ioana, game, "fwd"));
+        read(andrei);
+
+        ok(act(andrei, game, spotOf(game, mara), "remove"));
+        ok(act(andrei, game, spotOf(game, ioana), "remove"));
+        String vlad = null;
+        for (JsonNode p : ok(detail(andrei, game)).get("players")) {
+            if (p.get("guest").asBoolean()) {
+                vlad = p.get("membershipId").asString();
             }
         }
-        ok(act(andrei, game, ioanaSpot, "remove"));
+        ok(act(andrei, game, vlad, "remove"));
 
+        JsonNode removed = inbox(mara).get("items").get(0);
+        assertThat(removed.get("type").asString()).isEqualTo("removed_from_game");
+        assertThat(removed.get("text").asString()).isEqualTo("Andrei te-a scos din Fotbal 6v6");
+        assertThat(removed.get("gameId").isNull())
+                .as("the game is no longer hers to open")
+                .isTrue();
+        assertThat(removed.get("chatId").isNull()).isTrue();
+        assertThat(texts(mara)).hasSize(1);
+        assertThat(texts(ioana)).containsExactly("removed_from_game: Andrei removed you from Football 6v6");
+        assertThat(inbox(andrei).get("unreadCount").asInt())
+                .as("the organiser gets no player_left for his own removals")
+                .isZero();
+    }
+
+    @Test
+    void cancellingARequestTellsNobody() throws Exception {
         JsonNode open = create(andrei, football(tomorrow, "20:00", true, "def"));
         ok(ask(mara, open, "def"));
         ok(leave(mara, open));
 
         assertThat(texts(mara)).isEmpty();
-        assertThat(texts(ioana)).isEmpty();
         assertThat(texts(andrei)).containsExactly("join_request: Mara asked to join Football 6v6");
+    }
+
+    void read(Person who) throws Exception {
+        ok(call(who.token(), "POST", "/api/v1/me/notifications/read", json.createObjectNode()));
+    }
+
+    /** The accepted player's spot, from the organiser's game sheet. */
+    String spotOf(JsonNode game, Person who) throws Exception {
+        for (JsonNode p : ok(detail(andrei, game)).get("players")) {
+            if (who.id().toString().equals(p.get("userId").asString())) {
+                return p.get("membershipId").asString();
+            }
+        }
+        throw new AssertionError(who + " is not in the game");
     }
 
     @Test

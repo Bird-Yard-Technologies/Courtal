@@ -11,5 +11,12 @@ public enum NotificationType {
     match_found,
     payment_request,
     payment_reminder,
-    next_occurrence
+    next_occurrence,
+    player_left,
+    player_joined,
+    removed_from_game,
+    /** Sent by COURTAL-175; listed now so the settings follow the contract. */
+    game_reminder,
+    /** Sent by COURTAL-175; listed now so the settings follow the contract. */
+    confirm_reminder
 }

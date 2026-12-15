@@ -75,6 +75,42 @@ public final class NotificationTexts {
         return count == 1 ? "A new game fits your request: " + title : count + " new games fit your request";
     }
 
+    /**
+     * To the organiser: "Vlad left Football 6v6. A defender spot is open." {@code position} is the position's singular
+     * name in {@code lang}, or {@code null} for a game without named positions.
+     */
+    public static String playerLeft(Language lang, int count, String name, String title, String position) {
+        if (lang == Language.ro) {
+            if (count > 1) {
+                return ro(count, "jucători") + " au ieșit din " + title + ". S-au eliberat " + ro(count, "locuri")
+                        + ".";
+            }
+            return name + " a ieșit din " + title + ". S-a eliberat un loc"
+                    + (position == null ? "" : " de " + position) + ".";
+        }
+        if (count > 1) {
+            return count + " players left " + title + ". " + count + " spots are open.";
+        }
+        if (position == null) {
+            return name + " left " + title + ". A spot is open.";
+        }
+        String article = "aeiou".indexOf(Character.toLowerCase(position.charAt(0))) >= 0 ? "An " : "A ";
+        return name + " left " + title + ". " + article + position + " spot is open.";
+    }
+
+    /** To the organiser, when someone took a spot straight from the invite link (D2). */
+    public static String playerJoined(Language lang, int count, String name, String title) {
+        if (lang == Language.ro) {
+            return count == 1 ? name + " a intrat în " + title : ro(count, "jucători") + " au intrat în " + title;
+        }
+        return count == 1 ? name + " joined " + title : count + " players joined " + title;
+    }
+
+    /** To the player the organiser removed. */
+    public static String removedFromGame(Language lang, String organiser, String title) {
+        return lang == Language.ro ? organiser + " te-a scos din " + title : organiser + " removed you from " + title;
+    }
+
     public static String chatMessage(Language lang, int count, String title) {
         if (lang == Language.ro) {
             return count == 1 ? "Mesaj nou în " + title : ro(count, "mesaje noi") + " în " + title;

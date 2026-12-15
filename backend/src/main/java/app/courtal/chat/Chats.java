@@ -51,6 +51,13 @@ public class Chats {
     private static final String UNREAD = "EXISTS (SELECT 1 FROM chat_messages um WHERE um.chat_id = c.id"
             + " AND um.sent_at > cm.last_read_at AND um.user_id IS DISTINCT FROM cm.user_id)";
 
+    /** A message with its sender's first name and, for "left" and "joined", the first name of who it is about. */
+    private static final String MESSAGE_COLUMNS = "m.id, m.chat_id, m.user_id, m.kind, m.system_key, m.text, m.sent_at,"
+            + " u.first_name, m.about_user_id, a.first_name AS about_first_name";
+
+    private static final String MESSAGE_TABLES =
+            "chat_messages m LEFT JOIN users u ON u.id = m.user_id" + " LEFT JOIN users a ON a.id = m.about_user_id";
+
     private final NamedParameterJdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final RateLimiter limiter;
@@ -138,8 +145,7 @@ public class Chats {
         Language lang = language(me);
         MapSqlParameterSource p =
                 new MapSqlParameterSource().addValue("chat", chatId).addValue("limit", limit + 1);
-        String sql = "SELECT m.id, m.chat_id, m.user_id, m.kind, m.system_key, m.text, m.sent_at, u.first_name"
-                + " FROM chat_messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.chat_id = :chat";
+        String sql = "SELECT " + MESSAGE_COLUMNS + " FROM " + MESSAGE_TABLES + " WHERE m.chat_id = :chat";
         if (after != null) {
             sql += " AND (m.sent_at, m.id) < (:afterAt, :afterId)";
             p.addValue("afterAt", Timestamp.from(after.at())).addValue("afterId", after.id());
@@ -292,8 +298,7 @@ public class Chats {
             return last;
         }
         jdbc.query(
-                "SELECT DISTINCT ON (m.chat_id) m.id, m.chat_id, m.user_id, m.kind, m.system_key, m.text, m.sent_at,"
-                        + " u.first_name FROM chat_messages m LEFT JOIN users u ON u.id = m.user_id"
+                "SELECT DISTINCT ON (m.chat_id) " + MESSAGE_COLUMNS + " FROM " + MESSAGE_TABLES
                         + " WHERE m.chat_id IN (:chats) ORDER BY m.chat_id, m.sent_at DESC, m.id DESC",
                 Map.of("chats", chatIds),
                 rs -> {
@@ -311,18 +316,28 @@ public class Chats {
 
     private static ChatMessageDto message(ResultSet rs, Language lang) throws SQLException {
         boolean system = "system".equals(rs.getString("kind"));
-        return new ChatMessageDto(
+        ChatSystemKeyDto key = system ? ChatSystemKeyDto.fromValue(rs.getString("system_key")) : null;
+        ChatMessageDto message = new ChatMessageDto(
                 rs.getObject("id", UUID.class),
                 rs.getObject("chat_id", UUID.class),
                 system ? ChatMessageDto.KindEnum.SYSTEM : ChatMessageDto.KindEnum.TEXT,
-                system ? ChatSystemKeyDto.fromValue(rs.getString("system_key")) : null,
+                key,
                 system ? null : person(rs.getObject("user_id", UUID.class), rs.getString("first_name"), lang),
                 rs.getString("text"),
                 time(rs, "sent_at"));
+        if (isAboutSomeone(key)) {
+            message.setAbout(person(rs.getObject("about_user_id", UUID.class), rs.getString("about_first_name"), lang));
+        }
+        return message;
+    }
+
+    /** "Vlad left" and "Vlad joined" name a player ({@code about}); other messages leave it out. */
+    static boolean isAboutSomeone(ChatSystemKeyDto key) {
+        return key == ChatSystemKeyDto.PLAYER_LEFT || key == ChatSystemKeyDto.PLAYER_JOINED;
     }
 
     /** First name only (privacy). A deleted account shows as "Former player", as in games. */
-    private static ChatPersonDto person(UUID userId, String firstName, Language lang) {
+    static ChatPersonDto person(UUID userId, String firstName, Language lang) {
         if (userId == null || firstName == null || firstName.isBlank()) {
             return new ChatPersonDto(null, lang == Language.ro ? "Fost jucător" : "Former player", "F");
         }

@@ -21,8 +21,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Turns game and roster events into notifications, once the change is committed. Nobody hears about their own action.
  * A failure here is logged and never undoes the change that caused it.
  *
- * <p>Joining with an instant link, cancelling a request, leaving and being removed notify nobody: they are not in the
- * list of notifications to plan ({@code kit/docs/03-data-model.md}).
+ * <p>The organiser hears when a player leaves or joins from an instant link, and a removed player hears it from the
+ * organiser (COURTAL-174). Cancelling a request notifies nobody.
  */
 @Component
 class GameNotifications {
@@ -126,6 +126,69 @@ class GameNotifications {
         });
     }
 
+    /** A dropout: the organiser hears at once which spot opened, grouped per game while unread (COURTAL-174). */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.PlayerLeft e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            if (g.organiserId() == null || g.organiserId().equals(e.userId())) {
+                return;
+            }
+            String name = firstName(e.userId());
+            Position position = position(e.membershipId());
+            notifications.notify(
+                    g.organiserId(),
+                    NotificationType.player_left,
+                    e.gameId(),
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> NotificationTexts.playerLeft(lang, n, name, g.title(lang), position.in(lang)));
+        });
+    }
+
+    /** Only an instant join from the invite link (D2); accepting a request is the organiser's own action. */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.PlayerJoined e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            if (g.organiserId() == null || g.organiserId().equals(e.userId())) {
+                return;
+            }
+            String name = firstName(e.userId());
+            notifications.notify(
+                    g.organiserId(),
+                    NotificationType.player_joined,
+                    e.gameId(),
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> NotificationTexts.playerJoined(lang, n, name, g.title(lang)));
+        });
+    }
+
+    /**
+     * The removed player is told, without a game to open: it is no longer theirs. A friend added by name has no
+     * account to tell.
+     */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.PlayerRemoved e) {
+        safely(e, () -> {
+            if (e.userId() == null || e.userId().equals(e.by())) {
+                return;
+            }
+            GameInfo g = game(e.gameId());
+            notifications.notify(
+                    e.userId(),
+                    NotificationType.removed_from_game,
+                    null,
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> NotificationTexts.removedFromGame(lang, g.organiserName(), g.title(lang)));
+        });
+    }
+
     private void answered(UUID gameId, UUID userId, UUID by, boolean accepted) {
         if (userId == null || userId.equals(by)) {
             return;
@@ -175,6 +238,25 @@ class GameNotifications {
                         Objects.requireNonNullElse(rs.getString("first_name"), "?"),
                         rs.getString("title_en"),
                         rs.getString("title_ro")));
+    }
+
+    /** A spot's position by its singular name, or none when the game has no named positions or the spot is generic. */
+    private record Position(String en, String ro) {
+        static final Position NONE = new Position(null, null);
+
+        String in(Language lang) {
+            return lang == Language.ro ? ro : en;
+        }
+    }
+
+    private Position position(UUID membershipId) {
+        List<Position> found = jdbc.query(
+                "SELECT p.singular_en, p.singular_ro FROM memberships m JOIN games g ON g.id = m.game_id"
+                        + " JOIN positions p ON p.id = m.position_id"
+                        + " WHERE m.id = :id AND g.positions_enabled AND NOT p.generic",
+                Map.of("id", membershipId),
+                (rs, i) -> new Position(rs.getString("singular_en"), rs.getString("singular_ro")));
+        return found.isEmpty() ? Position.NONE : found.getFirst();
     }
 
     /** Everyone in the game or waiting to be, with an account, except {@code except}. */

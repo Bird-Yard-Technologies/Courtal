@@ -30,10 +30,50 @@ class NotificationTextsTest {
                 NotificationTexts.chatMessage(lang, 1, "Football 6v6"),
                 NotificationTexts.chatMessage(lang, 3, "Football 6v6"),
                 NotificationTexts.matchFound(lang, 1, "Football 6v6"),
-                NotificationTexts.matchFound(lang, 21, "Football 6v6")
+                NotificationTexts.matchFound(lang, 21, "Football 6v6"),
+                NotificationTexts.playerLeft(lang, 1, "Vlad", "Football 6v6", "defender"),
+                NotificationTexts.playerLeft(lang, 1, "Vlad", "Football 6v6", null),
+                NotificationTexts.playerLeft(lang, 3, "Vlad", "Football 6v6", "defender"),
+                NotificationTexts.playerJoined(lang, 1, "Vlad", "Football 6v6"),
+                NotificationTexts.playerJoined(lang, 2, "Vlad", "Football 6v6"),
+                NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6")
             }) {
                 assertThat(text).doesNotContain("·", "—", "–", "!");
             }
         }
+    }
+
+    @Test
+    void aDropoutNamesThePlayerAndTheSpotThatOpened() {
+        assertThat(NotificationTexts.playerLeft(Language.en, 1, "Vlad", "Football 6v6", "defender"))
+                .isEqualTo("Vlad left Football 6v6. A defender spot is open.");
+        assertThat(NotificationTexts.playerLeft(Language.en, 1, "Ana", "Volleyball 6v6", "outside hitter"))
+                .isEqualTo("Ana left Volleyball 6v6. An outside hitter spot is open.");
+        assertThat(NotificationTexts.playerLeft(Language.en, 1, "Ana", "Tennis singles", null))
+                .isEqualTo("Ana left Tennis singles. A spot is open.");
+        assertThat(NotificationTexts.playerLeft(Language.en, 2, "Ana", "Football 6v6", "defender"))
+                .isEqualTo("2 players left Football 6v6. 2 spots are open.");
+        assertThat(NotificationTexts.playerLeft(Language.ro, 1, "Vlad", "Fotbal 6v6", "fundaș"))
+                .isEqualTo("Vlad a ieșit din Fotbal 6v6. S-a eliberat un loc de fundaș.");
+        assertThat(NotificationTexts.playerLeft(Language.ro, 1, "Ana", "Tenis simplu", null))
+                .isEqualTo("Ana a ieșit din Tenis simplu. S-a eliberat un loc.");
+        assertThat(NotificationTexts.playerLeft(Language.ro, 20, "Ana", "Fotbal 6v6", "fundaș"))
+                .isEqualTo("20 de jucători au ieșit din Fotbal 6v6. S-au eliberat 20 de locuri.");
+    }
+
+    @Test
+    void joiningAndRemovalInBothLanguages() {
+        assertThat(NotificationTexts.playerJoined(Language.en, 1, "Vlad", "Football 6v6"))
+                .isEqualTo("Vlad joined Football 6v6");
+        assertThat(NotificationTexts.playerJoined(Language.en, 3, "Vlad", "Football 6v6"))
+                .isEqualTo("3 players joined Football 6v6");
+        assertThat(NotificationTexts.playerJoined(Language.ro, 1, "Vlad", "Fotbal 6v6"))
+                .isEqualTo("Vlad a intrat în Fotbal 6v6");
+        assertThat(NotificationTexts.playerJoined(Language.ro, 3, "Vlad", "Fotbal 6v6"))
+                .isEqualTo("3 jucători au intrat în Fotbal 6v6");
+        assertThat(NotificationTexts.removedFromGame(Language.en, "Mara", "Football 6v6"))
+                .isEqualTo("Mara removed you from Football 6v6");
+        assertThat(NotificationTexts.removedFromGame(Language.ro, "Mara", "Fotbal 6v6"))
+                .isEqualTo("Mara te-a scos din Fotbal 6v6");
     }
 }
