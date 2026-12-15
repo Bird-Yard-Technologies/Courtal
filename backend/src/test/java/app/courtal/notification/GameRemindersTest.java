@@ -86,7 +86,7 @@ class GameRemindersTest extends GameTestSupport {
 
     @Test
     void playersAndTheOrganiserAreRemindedTheEveningBeforeAndTwoHoursBeforeOnce() throws Exception {
-        JsonNode game = create(andrei, football(day, "19:00", false));
+        JsonNode game = create(andrei, football(day, "19:00", true, "fwd"));
         ok(joinByLink(mara, game, "mid"));
         // Ioana only asked: she has no spot, so no reminder.
         ok(ask(ioana, game, "fwd"));
