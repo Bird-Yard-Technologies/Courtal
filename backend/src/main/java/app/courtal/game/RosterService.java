@@ -33,18 +33,21 @@ public class RosterService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final Blocks blocks;
+    private final Attendances attendances;
 
     RosterService(
             GameRepository games,
             ReferenceData reference,
             ApplicationEventPublisher events,
             Clock clock,
-            Blocks blocks) {
+            Blocks blocks,
+            Attendances attendances) {
         this.games = games;
         this.reference = reference;
         this.events = events;
         this.clock = clock;
         this.blocks = blocks;
+        this.attendances = attendances;
     }
 
     /**
@@ -118,7 +121,10 @@ public class RosterService {
         return m;
     }
 
-    /** A pending request is cancelled; an accepted player leaves and the spot opens again. */
+    /**
+     * A pending request is cancelled; an accepted player leaves and the spot opens again. A player who leaves a game of
+     * a group after the group's {@code lateAfter} gets {@code late_cancel} as attendance (COURTAL-155).
+     */
     @Transactional
     public void leave(UUID userId, UUID gameId) {
         Game game = games.lockById(gameId).orElseThrow(RosterService::gameNotFound);
@@ -135,6 +141,9 @@ public class RosterService {
         boolean wasRequest = m.getStatus() == MembershipStatus.requested;
         m.setStatus(MembershipStatus.left);
         games.saveAndFlush(game);
+        if (!wasRequest) {
+            attendances.recordLeave(game, m);
+        }
         events.publishEvent(
                 wasRequest
                         ? new GameEvents.RequestCancelled(game.getId(), m.getId(), userId)

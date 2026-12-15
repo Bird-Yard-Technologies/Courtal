@@ -87,9 +87,11 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
         showToast(
           result.why === "unavailable"
             ? t.googleUnavailable
-            : result.why === "too-many"
-              ? t.tooMany
-              : t.googleFailed,
+            : result.why === "email-not-confirmed"
+              ? t.googleNotConfirmed
+              : result.why === "too-many"
+                ? t.tooMany
+                : t.googleFailed,
         );
       }),
     [setBusy, t],

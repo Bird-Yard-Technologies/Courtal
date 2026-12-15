@@ -76,7 +76,8 @@ public class GameSeries {
             LocalTime startTime,
             LocalDate nextDay,
             LocalDate endsOn,
-            Template template) {
+            Template template,
+            UUID groupId) {
 
         int interval() {
             return repeat == Repeat.biweekly ? 14 : 7;
@@ -108,8 +109,10 @@ public class GameSeries {
     private Template templateOf(Game game) {
         String organiserPosition = game.getMemberships().stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
-                .map(Membership::getPositionId)
                 .findFirst()
+                // An organiser without a position (positions off, or none picked) has a null one; findFirst() on a
+                // mapped null would throw.
+                .map(Membership::getPositionId)
                 .orElse(null);
         List<String> details = jdbc.queryForList(
                 "SELECT payment_details FROM games WHERE id = :id", Map.of("id", game.getId()), String.class);
@@ -140,8 +143,9 @@ public class GameSeries {
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.update(
                 """
-                INSERT INTO game_series (id, organiser_id, repeat, start_time, next_day, template, created_at, updated_at)
-                VALUES (:id, :organiser, :repeat, :time, :next, CAST(:template AS jsonb), :now, :now)
+                INSERT INTO game_series (id, organiser_id, repeat, start_time, next_day, template, group_id, created_at,
+                                         updated_at)
+                VALUES (:id, :organiser, :repeat, :time, :next, CAST(:template AS jsonb), :group, :now, :now)
                 """,
                 new MapSqlParameterSource()
                         .addValue("id", id)
@@ -150,6 +154,7 @@ public class GameSeries {
                         .addValue("time", Time.valueOf(start.toLocalTime()))
                         .addValue("next", Date.valueOf(start.toLocalDate().plusDays(interval(game.getRepeat()))))
                         .addValue("template", json.writeValueAsString(templateOf(game)))
+                        .addValue("group", game.getGroupId())
                         .addValue("now", now));
         game.setSeriesId(id);
     }
@@ -171,7 +176,7 @@ public class GameSeries {
         jdbc.update(
                 """
                 UPDATE game_series SET repeat = :repeat, start_time = :time, next_day = :next,
-                                       template = CAST(:template AS jsonb), updated_at = :now
+                                       template = CAST(:template AS jsonb), group_id = :group, updated_at = :now
                 WHERE id = :id
                 """,
                 new MapSqlParameterSource()
@@ -179,6 +184,7 @@ public class GameSeries {
                         .addValue("time", Time.valueOf(start.toLocalTime()))
                         .addValue("next", Date.valueOf(start.toLocalDate().plusDays(interval(game.getRepeat()))))
                         .addValue("template", json.writeValueAsString(templateOf(game)))
+                        .addValue("group", game.getGroupId())
                         .addValue("now", Timestamp.from(clock.instant()))
                         .addValue("id", s.id()));
     }
@@ -244,7 +250,7 @@ public class GameSeries {
                 s.endsOn(),
                 s.status() == Status.ended ? null : s.nextDay(),
                 latest.isEmpty() ? null : latest.getFirst(),
-                null);
+                s.groupId());
     }
 
     private Row owned(UUID organiserId, UUID seriesId) {
@@ -327,6 +333,7 @@ public class GameSeries {
         game.setLengthMinutes(template.lengthMinutes());
         game.setRepeat(s.repeat());
         game.setSeriesId(s.id());
+        game.setGroupId(s.groupId());
         game.setOpenToEveryone(template.openToEveryone());
         game.setPublicPositionIds(List.copyOf(template.publicPositionIds()));
         game.setPriceBani(template.priceBani());
@@ -421,7 +428,8 @@ public class GameSeries {
                 rs.getTime("start_time").toLocalTime(),
                 rs.getDate("next_day").toLocalDate(),
                 ends == null ? null : ends.toLocalDate(),
-                json.readValue(rs.getString("template"), Template.class));
+                json.readValue(rs.getString("template"), Template.class),
+                rs.getObject("group_id", UUID.class));
     }
 
     private static int interval(Repeat repeat) {

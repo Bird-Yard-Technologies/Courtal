@@ -1,6 +1,7 @@
 package app.courtal.notification;
 
 import app.courtal.user.Language;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -65,6 +66,64 @@ public final class NotificationTexts {
         return title + " is on again on " + day + " at " + time + ". Confirm your spot.";
     }
 
+    /** The evening before (D29, Q5): "Football 6v6 tomorrow at 19:00, Făget Sport Arena". */
+    public static String gameReminder(Language lang, String title, ZonedDateTime start, LocalDate today, String venue) {
+        return title + " " + when(lang, start, today) + ", " + venue;
+    }
+
+    /**
+     * Two hours before (D29, Q5): "Football 6v6 starts at 19:00, in 2 hours". The hours are left out when the reminder
+     * goes out late, so the text never says more time is left than there is.
+     */
+    public static String gameStartsSoon(Language lang, String title, ZonedDateTime start, long minutesLeft) {
+        boolean twoHours = minutesLeft > 90;
+        if (lang == Language.ro) {
+            return title + " începe la " + time(start) + (twoHours ? ", peste 2 ore" : "");
+        }
+        return title + " starts at " + time(start) + (twoHours ? ", in 2 hours" : "");
+    }
+
+    /** To a player of a repeating game who has not confirmed this week's spot (D8), once, the evening before. */
+    public static String confirmReminder(Language lang, String title, ZonedDateTime start, LocalDate today) {
+        if (lang == Language.ro) {
+            return "Confirmă-ți locul la " + title + " " + when(lang, start, today)
+                    + " sau ieși, ca să poată juca altcineva";
+        }
+        return "Confirm your spot for " + title + " " + when(lang, start, today)
+                + ", or leave so someone else can play";
+    }
+
+    /** To the organiser of a repeating game, the evening before: "2 players have not confirmed Football 6v6 tomorrow". */
+    public static String notConfirmed(Language lang, int count, String title, ZonedDateTime start, LocalDate today) {
+        if (lang == Language.ro) {
+            String day = "de " + day(lang, start, today);
+            return count == 1
+                    ? "Un jucător nu și-a confirmat locul la " + title + " " + day
+                    : ro(count, "jucători") + " nu și-au confirmat locul la " + title + " " + day;
+        }
+        String day = day(lang, start, today);
+        return count == 1
+                ? "1 player has not confirmed " + title + " " + day
+                : count + " players have not confirmed " + title + " " + day;
+    }
+
+    /** "tomorrow at 19:00", or "today at 19:00" when a reminder of the evening before goes out after midnight. */
+    private static String when(Language lang, ZonedDateTime start, LocalDate today) {
+        return day(lang, start, today) + (lang == Language.ro ? " la " : " at ") + time(start);
+    }
+
+    private static String day(Language lang, ZonedDateTime start, LocalDate today) {
+        boolean sameDay = start.toLocalDate().equals(today);
+        if (lang == Language.ro) {
+            return sameDay ? "azi" : "mâine";
+        }
+        return sameDay ? "today" : "tomorrow";
+    }
+
+    private static String time(ZonedDateTime start) {
+        return start.format(DateTimeFormatter.ofPattern("HH:mm"));
+    }
+
     /** A game fits one of the person's Find a match requests (decision D7). */
     public static String matchFound(Language lang, int count, String title) {
         if (lang == Language.ro) {
@@ -109,6 +168,32 @@ public final class NotificationTexts {
     /** To the player the organiser removed. */
     public static String removedFromGame(Language lang, String organiser, String title) {
         return lang == Language.ro ? organiser + " te-a scos din " + title : organiser + " removed you from " + title;
+    }
+
+    /** To a group's organiser, when someone asks to join through the group's link. {@code group} is its name. */
+    public static String groupJoinRequest(Language lang, int count, String name, String group) {
+        if (lang == Language.ro) {
+            return count == 1
+                    ? name + " a cerut să intre în grupul " + group
+                    : ro(count, "persoane") + " au cerut să intre în grupul " + group;
+        }
+        return count == 1
+                ? name + " asked to join the group " + group
+                : count + " people asked to join the group " + group;
+    }
+
+    /** To someone the organiser invited from "people you played with". */
+    public static String groupInvitation(Language lang, String organiser, String group) {
+        return lang == Language.ro
+                ? organiser + " te-a invitat în grupul " + group
+                : organiser + " invited you to the group " + group;
+    }
+
+    /** To the person whose request to join the group the organiser accepted. */
+    public static String groupRequestAccepted(Language lang, String organiser, String group) {
+        return lang == Language.ro
+                ? organiser + " te-a acceptat în grupul " + group
+                : organiser + " accepted you in the group " + group;
     }
 
     public static String chatMessage(Language lang, int count, String title) {
