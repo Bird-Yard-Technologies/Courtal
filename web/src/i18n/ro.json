@@ -661,6 +661,42 @@
     "turnOn": "Pornește notificările",
     "notNow": "Nu acum"
   },
+  "bug": {
+    "title": "Ceva nu merge?",
+    "intro": "Spune-ne ce s-a întâmplat. Citim fiecare raport și reparăm ce putem.",
+    "where": "Unde",
+    "areas": {
+      "home": "Acasă",
+      "find": "Găsește un meci",
+      "organise": "Organizează",
+      "games": "Meciuri",
+      "chat": "Chat",
+      "courts": "Terenuri",
+      "profile": "Profil",
+      "other": "Altceva"
+    },
+    "what": "Ce s-a întâmplat?",
+    "placeholder": "Am apăsat pe Cere să intri și nu s-a întâmplat nimic",
+    "severity": "Cât de mult te încurcă?",
+    "severities": {
+      "small": "Un detaliu",
+      "annoying": "Enervant",
+      "blocks": "Mă blochează"
+    },
+    "screenshot": "Adaugă o captură de ecran",
+    "screenshotNote": "A ecranului pe care erai",
+    "shotFailed": "Captura de ecran nu a putut fi făcută. Poți alege o imagine în schimb.",
+    "choose": "Alege o imagine",
+    "chooseOther": "Alege alta",
+    "chosen": "{name} se trimite cu raportul tău.",
+    "badImage": "Alege o imagine PNG, JPEG sau WebP de cel mult 5 MB.",
+    "note": "Dispozitivul, browserul și versiunea aplicației se adaugă automat.",
+    "send": "Trimite raportul",
+    "sent": "Mulțumim. Raport trimis.",
+    "needText": "Spune-ne mai întâi ce s-a întâmplat",
+    "failed": "Raportul nu a putut fi trimis. Încearcă din nou.",
+    "tooMany": "Ai trimis multe rapoarte în ultima oră. Încearcă mai târziu."
+  },
   "notFound": {
     "title": "Pagina nu există",
     "body": "Linkul poate fi vechi sau greșit.",

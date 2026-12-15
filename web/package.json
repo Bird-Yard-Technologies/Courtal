@@ -23,6 +23,7 @@
     "e2e:install": "playwright install chromium webkit"
   },
   "dependencies": {
+    "modern-screenshot": "4.7.0",
     "next": "16.5.1",
     "openapi-fetch": "^0.17.0",
     "react": "19.3.1",

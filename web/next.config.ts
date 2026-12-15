@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { NextConfig } from "next";
@@ -8,7 +9,15 @@ import { apiUrl } from "./src/lib/config";
 // outside web/, so the build may read from the whole repository.
 const repository = path.resolve(process.cwd(), "..");
 
+// The website's version, sent with bug reports (COURTAL-98): the package's version, and the build's name
+// (COURTAL_VERSION, such as "sha-1a2b3c4") when the build is given one.
+const { version } = JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")) as {
+  version: string;
+};
+const appVersion = [version, process.env.COURTAL_VERSION?.trim()].filter(Boolean).join(" ");
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   turbopack: { root: repository },
   outputFileTracingRoot: repository,
   cacheComponents: true,
