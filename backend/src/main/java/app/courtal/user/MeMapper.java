@@ -26,9 +26,13 @@ public final class MeMapper {
         MeDto dto = new MeDto(
                 user.getId(),
                 user.getEmail(),
+                // Email confirmation is stored with COURTAL-167; until then no address counts as confirmed.
+                null,
                 user.getFirstName(),
                 user.getLastName(),
                 user.getCityId(),
+                null, // the place and its location come with COURTAL-136
+                null,
                 user.getMainSportId() == null ? ALL_SPORTS : user.getMainSportId(),
                 LanguageDto.fromValue(user.getLanguage().name()),
                 user.getAvatarUrl() == null || user.getAvatarUrl().isBlank() ? null : URI.create(user.getAvatarUrl()),

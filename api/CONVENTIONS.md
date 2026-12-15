@@ -28,7 +28,9 @@ Every endpoint in `openapi.yaml` follows these rules. The contract is written fi
 - **Schemas:** PascalCase: `Game`, `JoinRequest`, `PublicInvite`. The backend's generated classes add `Dto`, for example `GameDto`.
 - **JSON properties:** camelCase: `startsAt`, `openPositions`, `nextCursor`.
 - **Enum values:** lowercase snake_case: `have`, `find_later`, `requested`, `instant`, `approval`.
-- **Reference data:** sports, formats, positions, levels and cities use the ids from `kit/data/seed.json` (`football`, `int`, `cluj`).
+- **Reference data:** sports, formats, positions and levels use the ids from `kit/data/seed.json` (`football`, `int`).
+- **Places and cities:** towns and communes have string ids from the places list (decision D5), not UUIDs. The six cities of the seed keep their ids (`cluj`, `buc`, `bv`, `tm`, `iasi`, `bm`). A `cityId` is the id of the city a place belongs to, and is itself a place id: `GET /api/v1/places/{placeId}` works with any `cityId`.
+- **Locations:** a person's location is never sent in a query string, where it would end up in logs. It goes in a request body (`POST /api/v1/places/locate`, `PUT /api/v1/me/place`).
 
 ## Ids, time and money
 
@@ -60,8 +62,9 @@ Lists that can grow use cursor-based paging.
 
 - **The cursor is opaque.** Clients pass it back unchanged and never build or read one.
   - The server encodes the sort key of the last item plus its id, so new items do not shift pages.
+  - A cursor belongs to the query that made it; send it back with the same filters and sort.
   - A cursor that no longer makes sense gets a `400` validation problem.
-- **Short lists** that never grow beyond a few dozen items may return a plain array instead, and say so in their description. For example, the venues of one city, or the sports.
+- **Short lists** that never grow beyond a few dozen items may return a plain array instead, and say so in their description. For example, the place search's best matches, or the sports.
 
 ## Errors
 
@@ -92,6 +95,9 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
 | `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
 | `email-taken` | 409 | Sign-up with an email that already has an account |
+| `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
+| `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
+| `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |
 | `game-not-found` | 404 | No such game, or the user is not its organiser |
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
@@ -110,6 +116,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `match-request-not-found` | 404 | A match request that does not exist or is someone else's |
 | `match-request-cancelled` | 409 | Editing a cancelled match request |
 | `venue-not-found` | 404 | A venue id that does not exist |
+| `place-not-found` | 404 | A place id that does not exist, or a location outside Romania |
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
@@ -152,7 +159,7 @@ The group chat pushes new messages over a STOMP WebSocket connection at `/ws`. H
 
 ## Examples
 
-Every response has an `example`, with realistic data from the kit: Cluj venues, Romanian first names, the Football 6v6 at Făget Sport Arena. The Prism mock server returns these examples, so the website can be built before the endpoint exists.
+Every response has an `example`, with realistic data from the kit: Cluj venues, Romanian first names, the Football 6v6 at Făget Sport Arena. Place ids in examples (`floresti-cj`) only show the shape; treat place ids as opaque. The Prism mock server returns these examples, so the website can be built before the endpoint exists.
 
 ## Changing the contract
 

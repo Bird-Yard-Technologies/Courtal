@@ -43,7 +43,8 @@ tags:
   - name: notifications
     description: |
       The in-app list of things that happened to me, and marking them read. Which types also reach me by email and
-      by browser push, and the browsers that receive push.
+      by browser push, and the browsers that receive push. No notification email goes to an address that is not
+      confirmed yet (`Me.emailConfirmedAt` is `null`); push and the in-app list are not affected.
   - name: chats
     description: |
       The group chat of each game: the Chats inbox, history, sending and read state. New messages arrive over a
@@ -54,7 +55,17 @@ tags:
       Find a match: the requests a player keeps open, and the open games that fit each one. When a request is
       matched is decision D7 (COURTAL-21); the contract only carries the request and the facts about each match.
   - name: venues
-    description: Courts and the places that have them, for the Courts tab, the venue sheet and Organise.
+    description: |
+      Courts and the places that have them, for the Courts tab, the venue sheet, the venue search and map in Organise.
+      Venues across Romania (decision D5): only Courtal's own data, from OpenStreetMap, Booksport and each venue's
+      own pages. Nothing from Google is stored but a place id, and no endpoint returns Google data.
+  - name: places
+    description: |
+      The towns and communes of Romania (decision D5): searching for one, finding the one a location is in, and the
+      signed-in player's place. A commune in a city's metropolitan area, and every place in Ilfov, belongs to that
+      city (Florești to Cluj-Napoca, Voluntari to Bucharest); `cityId` everywhere in the API is the id of such a city.
+      The list comes from OpenStreetMap: show "OpenStreetMap contributors" wherever a place's boundary or location is
+      shown on a map.
   - name: stats
     description: The numbers and the history on the Profile tab, computed from finished games.
   - name: bug-reports
@@ -123,6 +134,10 @@ paths:
         - sports and level are set later, in Profile.
 
         The language comes from `language`, or else from `Accept-Language` (Romanian if it is Romanian, otherwise English).
+
+        A link to confirm the email is sent at once, in that language (see `POST /api/v1/auth/email-confirmation/confirm`).
+        The account works before the email is confirmed, except that no notification email goes to it and Google sign-in
+        is not linked to it.
       security: []
       parameters:
         - $ref: "#/components/parameters/SessionDelivery"
@@ -190,9 +205,15 @@ paths:
       operationId: signInWithGoogle
       summary: Sign in or sign up with Google
       description: |
-        Send the ID token from Google's sign-in button.
-        - If its verified email matches an account, that account is linked and signed in.
-        - Otherwise a new account is created with the name from Google, and `newUser` is true.
+        Send the ID token from Google's sign-in button. Only an email that Google marks as verified is used.
+        - If it matches an account whose email is confirmed (`Me.emailConfirmedAt` is set), Google is linked to that
+          account and the person is signed in.
+        - If it matches an account whose email was never confirmed, nothing is linked and the answer is `409`
+          `email-not-confirmed` (decision D29, Q1). The person confirms the email first, with the link from the email or
+          by resetting the password (`POST /api/v1/auth/password-reset`, which also confirms it), then signs in with
+          Google again. This keeps whoever signed up with someone else's address from keeping a way in.
+        - Otherwise a new account is created with the name from Google, and `newUser` is true. Its email counts as
+          confirmed from the start, since Google has verified it.
       security: []
       parameters:
         - $ref: "#/components/parameters/SessionDelivery"
@@ -213,6 +234,21 @@ paths:
           $ref: "#/components/responses/InvalidToken"
         "403":
           $ref: "#/components/responses/AccountSuspended"
+        "409":
+          description: |
+            `email-not-confirmed`: an account with this email exists, but its email was never confirmed, so Google is
+            not linked to it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/email-not-confirmed
+                title: Confirm your email first
+                status: 409
+                detail: >-
+                  An account with this email exists, but the email is not confirmed yet. Open the link we sent you, or
+                  reset your password, then sign in with Google again.
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -328,7 +364,9 @@ paths:
       tags: [auth]
       operationId: confirmPasswordReset
       summary: Set a new password with the link from the email
-      description: The token is the one in the emailed link. It works once. Every other session of the account is signed out.
+      description: |
+        The token is the one in the emailed link. It works once. Every other session of the account is signed out.
+        Since the link proves the person reads that inbox, the email also counts as confirmed (`Me.emailConfirmedAt`).
       security: []
       requestBody:
         required: true
@@ -346,6 +384,77 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/InvalidToken"
+
+  /api/v1/auth/email-confirmation:
+    post:
+      tags: [auth]
+      operationId: sendEmailConfirmation
+      summary: Send the link to confirm my email again
+      description: |
+        For "Send the link again". Emails a new single-use link to the signed-in user's address, in the account's
+        language. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`; that page sends the
+        token to `POST /api/v1/auth/email-confirmation/confirm`. Links sent earlier keep working until they expire.
+
+        Always `202`: when the email is already confirmed, nothing is sent. Too many links in a short time get `429`.
+      responses:
+        "202":
+          description: A link is on its way, unless the email is already confirmed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/email-confirmation/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmEmail
+      summary: Confirm my email with the link from the email
+      description: |
+        The token is the one in the emailed link. It works once and for 1 hour. It needs no session, because the link
+        may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
+        notification emails start (`GET /api/v1/me/notification-settings`).
+
+        A link sent to an address the account no longer has is treated as expired.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailConfirmationRequest"
+            example:
+              token: ec_4d7a1f9c2e6b8d0a3c5e7f9b1d3f5a7c
+      responses:
+        "204":
+          description: The email is confirmed.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: "`confirmation-link-used`: this link was already used. The email it confirmed stays confirmed."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/confirmation-link-used
+                title: Link already used
+                status: 409
+                detail: This link was already used. Sign in to see whether your email is confirmed.
+        "410":
+          description: |
+            `confirmation-link-expired`: the link is older than 1 hour, or is not one we sent. Send a new one with
+            `POST /api/v1/auth/email-confirmation`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/confirmation-link-expired
+                title: Link expired
+                status: 410
+                detail: This link has expired. Sign in and send yourself a new one.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/me:
     get:
@@ -905,9 +1014,11 @@ paths:
         - name: cityId
           in: query
           required: false
+          description: |
+            A city id (see the `places` tag). Games in the city's communes count as in the city. Leave it out for the
+            player's own city, which is `cluj` until they set a place.
           schema:
             type: string
-            default: cluj
         - name: sportId
           in: query
           required: false
@@ -1331,7 +1442,13 @@ paths:
       summary: Which notifications reach me by email and push
       description: |
         One row per notification type, always all of them. The in-app list always gets every notification; these
-        settings only decide the extra channels. Defaults until changed:
+        settings only decide the extra channels.
+
+        Email goes only to a confirmed address. While `Me.emailConfirmedAt` is `null`, no notification email is sent,
+        whatever `email` says here; the settings are kept and apply once the email is confirmed. Push and the in-app
+        list are not affected. Emails about the account itself (password reset, confirming the email) always go.
+
+        Defaults until changed:
         - `join_request`, `request_accepted`, `request_declined`: email and push;
         - `chat_message`: push only;
         - every other type: email and push.
@@ -1817,21 +1934,253 @@ paths:
         "429":
           $ref: "#/components/responses/MapLimitReached"
 
+  /api/v1/places:
+    get:
+      tags: [places]
+      operationId: searchPlaces
+      summary: Search the towns and communes by name
+      description: |
+        The place search, for a player who does not share their location (decision D5). Case and accents do not
+        matter, so "brasov" finds "Brașov". The best matches come first: names that start with `q`, then towns before
+        communes, then the larger places. Each result has its county, so places with the same name can be told apart.
+
+        A short list: at most `limit` results and no paging.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Part of the name, at least 2 characters.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 60
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        "200":
+          description: The matching places, best first. Empty when nothing matches.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlacesList"
+              examples:
+                floresti:
+                  $ref: "#/components/examples/PlacesList"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/places/locate:
+    post:
+      tags: [places]
+      operationId: locatePlace
+      summary: Find the town or commune a location is in
+      description: |
+        Answers which place the location falls in, and its city. Nothing is kept: to save the player's place, use
+        `PUT /api/v1/me/place`. The location goes in the body, not the address, so it never appears in a log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Point"
+            example:
+              lat: 46.738791
+              lng: 23.500972
+      responses:
+        "200":
+          description: The place the location is in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Place"
+              examples:
+                floresti:
+                  $ref: "#/components/examples/PlaceFloresti"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/PlaceNotFound"
+
+  /api/v1/places/{placeId}:
+    parameters:
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 60
+    get:
+      tags: [places]
+      operationId: getPlace
+      summary: One town or commune, with its city
+      responses:
+        "200":
+          description: The place.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Place"
+              examples:
+                floresti:
+                  $ref: "#/components/examples/PlaceFloresti"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/PlaceNotFound"
+
+  /api/v1/me/place:
+    put:
+      tags: [places]
+      operationId: setMyPlace
+      summary: Set my place, from my location or from the place search
+      description: |
+        Decision D5: Courtal takes the player's place from the device's location, and a player who does not share it
+        picks the place from `GET /api/v1/places`. Send exactly one of `location` and `placeId`.
+        - **`location`:** the place is the one the location falls in, and the location is kept with the profile, so
+          the Courts tab can sort by distance. It is the player's own data: it appears only in `Me`, never in anything
+          another player can see, and it is deleted with the account.
+        - **`placeId`:** the place is set and any saved location is deleted.
+
+        The player's `cityId` becomes the place's city. Answers with the updated user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMyPlaceRequest"
+            examples:
+              location:
+                summary: From the device's location, in Florești
+                value:
+                  location:
+                    lat: 46.738791
+                    lng: 23.500972
+              search:
+                summary: Picked from the place search
+                value:
+                  placeId: bv
+      responses:
+        "200":
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                floresti:
+                  $ref: "#/components/examples/MeInFloresti"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/PlaceNotFound"
+
+  /api/v1/venue-pins:
+    get:
+      tags: [venues]
+      operationId: listVenuePins
+      summary: The venues in a map area, for the pins on the venue map
+      description: |
+        The venue map in Organise (COURTAL-130, decision D25) asks for the pins of the area on screen each time the map
+        stops moving. Only venues with a map location are returned.
+        - At most 300 pins. When the area holds more, `truncated` is `true` and the map asks the person to zoom in.
+        - The area may not be larger than 2 degrees each way; a larger one is a 400 on the field that is too wide.
+        - `locationSource` says whose location each pin uses, for the credit (D25).
+      parameters:
+        - name: south
+          in: query
+          required: true
+          description: The southern edge, in degrees of latitude.
+          schema:
+            type: number
+            format: double
+            minimum: -90
+            maximum: 90
+        - name: west
+          in: query
+          required: true
+          description: The western edge, in degrees of longitude.
+          schema:
+            type: number
+            format: double
+            minimum: -180
+            maximum: 180
+        - name: north
+          in: query
+          required: true
+          description: The northern edge. Larger than `south`.
+          schema:
+            type: number
+            format: double
+            minimum: -90
+            maximum: 90
+        - name: east
+          in: query
+          required: true
+          description: The eastern edge. Larger than `west`.
+          schema:
+            type: number
+            format: double
+            minimum: -180
+            maximum: 180
+        - name: sportId
+          in: query
+          required: false
+          description: |
+            Only venues that host this sport. Leave it out, or send `all`, for every venue. As in `listVenues`, a venue
+            with an empty `sportIds` is shown only with `all`.
+          schema:
+            type: string
+            default: all
+      responses:
+        "200":
+          description: The pins in the area.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenuePins"
+              examples:
+                cluj:
+                  $ref: "#/components/examples/VenuePins"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/venues:
     get:
       tags: [venues]
       operationId: listVenues
-      summary: Venues in a city
+      summary: Venues in a city, or across Romania
       description: |
-        The Courts tab and the venue chips in Organise. Sorted by name. `q` searches the name and short name; case and
-        accents do not matter, so "faget" finds "Făget".
+        The Courts tab and the venue search in Organise. `q` searches the name and short name; case and accents do not
+        matter, so "faget" finds "Făget".
+        - **Where:** a city and its communes (`cityId`), the player's own city when `cityId` is left out, or the whole
+          country with `cityId=all`, which the venue search in Organise uses.
+        - **Order:** by name, or with `sort=distance` by distance from the location saved with the player's place
+          (`PUT /api/v1/me/place`). Without a saved location, `distance` falls back to name order and `distanceKm` is
+          `null`. No location is ever sent in the query.
+        - **Paging:** cursor paging, as in `CONVENTIONS.md`. Follow `nextCursor` until it is `null`.
+        - **Sports:** a venue whose sports the team has not filled in yet has an empty `sportIds` (D5). It is listed
+          with `sportId=all` and left out of every other sport filter.
       parameters:
         - name: cityId
           in: query
           required: false
+          description: A city id (see the `places` tag), or `all` for the whole country. Leave it out for the player's city.
           schema:
             type: string
-            default: cluj
         - name: sportId
           in: query
           required: false
@@ -1846,9 +2195,16 @@ paths:
           schema:
             type: string
             maxLength: 60
+        - name: sort
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/VenueSort"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: The venues.
+          description: A page of venues.
           content:
             application/json:
               schema:
@@ -2727,7 +3083,11 @@ components:
           "You joined the group chat. It closes when the game ends."
         - `payment_requested`: "Payment requests sent." (COURTAL-93; the details are in each player's request)
         - `payment_reminder`: "Payment reminder sent to who has not paid."
-      enum: [chat_opened, payment_requested, payment_reminder]
+        - `player_left`: "{name} left", so the group sees a spot opened. Also when the organiser removes a player,
+          without saying so. `{name}` is the message's `about`.
+        - `player_joined`: "{name} joined", when a player gets a spot, from the link or by being accepted. `{name}` is
+          the message's `about`.
+      enum: [chat_opened, payment_requested, payment_reminder, player_left, player_joined]
 
     ChatMessage:
       type: object
@@ -2755,6 +3115,12 @@ components:
         text:
           type: [string, "null"]
           description: What the person wrote; `null` for system messages.
+        about:
+          description: |
+            Only on `player_left` and `player_joined` system messages: the player the message is about, by first name.
+            Left out on every other message.
+          allOf:
+            - $ref: "#/components/schemas/ChatPerson"
         sentAt:
           type: string
           format: date-time
@@ -3106,20 +3472,29 @@ components:
     VenueDetail:
       type: object
       description: |
-        A venue with everything known about it. Addresses, coordinates, booking links, phones and photos are still
-        being collected (COURTAL-85); until then they are `null` or empty, and the venue sheet leaves them out.
-      required: [id, cityId, name, shortName, sportIds, bookingMethod, bookingNote, address, location, bookingUrl, phone, photos]
+        A venue with everything known about it. Some details are still missing for many venues; they are `null` or
+        empty, and the venue sheet leaves them out. Every detail is Courtal's own (D5): none comes from Google.
+      required: [id, cityId, place, name, shortName, sportIds, bookingMethod, bookingNote, address, location, locationSource, distanceKm, bookingUrl, phone, photos]
       properties:
         id:
           type: string
         cityId:
           type: string
+          description: The venue's city. For a venue in a commune of a metropolitan area, the city it belongs to.
+        place:
+          description: |
+            The town or commune the venue is in, with its county, for showing where a venue from another city is (the
+            venue search across the country). `null` until the places are loaded (COURTAL-134).
+          oneOf:
+            - $ref: "#/components/schemas/Place"
+            - type: "null"
         name:
           type: string
         shortName:
           type: string
         sportIds:
           type: array
+          description: Empty while the team fills in the sports of a multi-sport base (D5).
           items:
             type: string
         bookingMethod:
@@ -3133,6 +3508,18 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Point"
             - type: "null"
+        locationSource:
+          description: Whose location this is, for the credit next to it. `null` when there is no location.
+          oneOf:
+            - $ref: "#/components/schemas/LocationSource"
+            - type: "null"
+        distanceKm:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          description: |
+            With `sort=distance` and a location saved with the player's place, how far the venue is, rounded to 0.1 km.
+            Otherwise `null`.
         bookingUrl:
           type: [string, "null"]
           format: uri
@@ -3148,12 +3535,118 @@ components:
 
     VenuesList:
       type: object
-      required: [items]
+      description: A page of venues.
+      required: [items, nextCursor, total]
       properties:
         items:
           type: array
           items:
             $ref: "#/components/schemas/VenueDetail"
+        nextCursor:
+          type: [string, "null"]
+        total:
+          type: integer
+          minimum: 0
+          description: |
+            How many venues match the filters (`cityId`, `sportId`, `q`) across every page, for "{n} venues in {city}".
+            The same on every page.
+
+    VenueSort:
+      type: string
+      description: "`name`, or `distance` from the location saved with the player's place."
+      enum: [name, distance]
+      default: name
+
+    LocationSource:
+      type: string
+      description: |
+        Where a venue's location comes from: `openstreetmap` (show "OpenStreetMap contributors" next to it, D25) or
+        `venue`, the address on the venue's own pages or a location the venue confirmed.
+      enum: [openstreetmap, venue]
+
+    VenuePin:
+      type: object
+      required: [id, shortName, sportIds, bookingMethod, location, locationSource]
+      properties:
+        id:
+          type: string
+        shortName:
+          type: string
+        sportIds:
+          type: array
+          items:
+            type: string
+        bookingMethod:
+          $ref: "#/components/schemas/BookingMethod"
+        location:
+          $ref: "#/components/schemas/Point"
+        locationSource:
+          $ref: "#/components/schemas/LocationSource"
+
+    VenuePins:
+      type: object
+      required: [items, truncated]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VenuePin"
+        truncated:
+          type: boolean
+          description: "`true` when the area holds more than 300 venues and only 300 are returned."
+
+    PlaceKind:
+      type: string
+      description: "`municipality` (municipiu), `town` (oraș) or `commune` (comună)."
+      enum: [municipality, town, commune]
+
+    Place:
+      type: object
+      description: A town or commune of Romania, from OpenStreetMap (decision D5).
+      required: [id, name, kind, county, cityId, cityName]
+      properties:
+        id:
+          type: string
+          description: |
+            Treat it as opaque. The six cities of the old city picker keep their ids (`cluj`, `buc`, `bv`, `tm`, `iasi`,
+            `bm`), so ids already saved keep working.
+        name:
+          type: string
+          description: With diacritics, for example "Florești".
+        kind:
+          $ref: "#/components/schemas/PlaceKind"
+        county:
+          type: string
+          description: The county's name, for example "Cluj". Bucharest's is "București".
+        cityId:
+          type: string
+          description: |
+            The city this place belongs to: the place itself, or the city of its metropolitan area (Florești belongs to
+            `cluj`), or Bucharest for every place in Ilfov. Every city id is also a place id, so
+            `GET /api/v1/places/{placeId}` with a `cityId` gives that city's name.
+        cityName:
+          type: string
+
+    PlacesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Place"
+
+    SetMyPlaceRequest:
+      type: object
+      description: Exactly one of `location` and `placeId`; anything else is a 400.
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        location:
+          $ref: "#/components/schemas/Point"
+        placeId:
+          type: string
+          maxLength: 60
 
     SportStats:
       type: object
@@ -3644,7 +4137,20 @@ components:
         - `match_found`: the person whose match request it fits (E6).
         - `payment_request`, `payment_reminder`: the player asked to pay (E10).
         - `next_occurrence`: the players of a repeating game (E10).
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence]
+        - `player_left`: the organiser, when a player leaves their game. The text names the player and the position
+          that opened, for example "Vlad left Football 6v6. A defender spot is open." A player removed by the
+          organiser does not cause one. Bursts are grouped like chat messages.
+        - `player_joined`: the organiser, when someone takes a spot straight from the invite link (`linkJoin: instant`,
+          decision D2). Accepting a request does not cause one. Bursts are grouped like chat messages.
+        - `removed_from_game`: the player the organiser removed. `gameId` is `null`, since the game is no longer theirs
+          to open.
+        - `game_reminder`: every accepted player and the organiser, before a game with a day and time that is not
+          cancelled: the evening before and 2 hours before it (decision D29, Q5). A reminder whose time had already
+          passed when the person got their spot, or when the game was moved, is skipped.
+        - `confirm_reminder`: players of a repeating game still `to_confirm` (decision D8), once, the evening before
+          the game, asking them to confirm or leave; they get it instead of `game_reminder`. The organiser gets one
+          too, saying how many have not confirmed, when any have not.
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder]
 
     Notification:
       type: object
@@ -3712,6 +4218,7 @@ components:
           $ref: "#/components/schemas/NotificationType"
         email:
           type: boolean
+          description: Sent only once my email is confirmed (`Me.emailConfirmedAt`).
         push:
           type: boolean
 
@@ -4636,7 +5143,7 @@ components:
       description: |
         The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
         appear in any schema.
-      required: [id, email, firstName, lastName, cityId, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
+      required: [id, email, emailConfirmedAt, firstName, lastName, cityId, place, location, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
       properties:
         id:
           type: string
@@ -4645,6 +5152,13 @@ components:
           type: string
           format: email
           description: The user's own email. Never shown to other players.
+        emailConfirmedAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the email was confirmed, or `null` if it never was. It is set by the link from
+            `POST /api/v1/auth/email-confirmation`, by a password reset, and from the start for accounts created with
+            Google. While it is `null`, no notification email is sent and Google sign-in is not linked to the account.
         firstName:
           type: string
           description: Starts as the name from Google or Apple, or the part of the email before "@" (decision D3).
@@ -4653,7 +5167,19 @@ components:
           description: Never shown to other players.
         cityId:
           type: string
-          description: A city id from the reference data. New accounts start in `cluj`.
+          description: The city of the player's place (see the `places` tag). `cluj` until they set a place.
+        place:
+          description: The town or commune the player set (`PUT /api/v1/me/place`). `null` until they set one.
+          oneOf:
+            - $ref: "#/components/schemas/Place"
+            - type: "null"
+        location:
+          description: |
+            The location the place was found from, kept for sorting venues by distance. `null` when the place was
+            picked from the search, or never set. The player's own data: it never appears for other players.
+          oneOf:
+            - $ref: "#/components/schemas/Point"
+            - type: "null"
         mainSport:
           type: string
           description: "`all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise."
@@ -4799,6 +5325,16 @@ components:
           minLength: 10
           maxLength: 128
 
+    EmailConfirmationRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The token from the emailed link.
+
     UpdateMeRequest:
       type: object
       description: Only the fields sent are changed.
@@ -4814,6 +5350,10 @@ components:
           description: An empty string clears it.
         cityId:
           type: string
+          deprecated: true
+          description: |
+            Use `PUT /api/v1/me/place`. Still accepted while the website moves over (COURTAL-140): it sets the place to
+            this city and deletes any saved location.
         mainSport:
           type: string
           description: "`all`, or a sport id."
@@ -4923,6 +5463,17 @@ components:
             title: Request cancelled
             status: 409
             detail: This request is cancelled. Send a new one instead.
+    PlaceNotFound:
+      description: No place has this id, or the location is outside Romania.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/place-not-found
+            title: Place not found
+            status: 404
+            detail: This location is not in a town or commune of Romania.
     VenueNotFound:
       description: No venue has this id.
       content:
@@ -5225,6 +5776,17 @@ components:
       summary: The start of the Football 6v6 chat
       value:
         items:
+          - id: 8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f
+            chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            kind: system
+            systemKey: player_left
+            sender: null
+            text: null
+            about:
+              userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+              firstName: Vlad
+              initial: V
+            sentAt: "2026-12-10T16:40:00Z"
           - id: 7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e
             chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
             kind: text
@@ -5311,6 +5873,11 @@ components:
           - { type: payment_request, email: true, push: true }
           - { type: payment_reminder, email: true, push: true }
           - { type: next_occurrence, email: true, push: true }
+          - { type: player_left, email: true, push: true }
+          - { type: player_joined, email: true, push: true }
+          - { type: removed_from_game, email: true, push: true }
+          - { type: game_reminder, email: true, push: true }
+          - { type: confirm_reminder, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:
@@ -5501,36 +6068,100 @@ components:
         nextCursor: null
         requestStatus: open
     VenueDetail:
-      summary: A venue whose details are still being collected
+      summary: A venue in Cluj-Napoca
       value:
         id: clujana
         cityId: cluj
+        place:
+          id: cluj
+          name: Cluj-Napoca
+          kind: municipality
+          county: Cluj
+          cityId: cluj
+          cityName: Cluj-Napoca
         name: Terenuri tenis Clujana
         shortName: Clujana
         sportIds: [tennis]
         bookingMethod: online
         bookingNote: Online, card payment
-        address: null
-        location: null
-        bookingUrl: null
-        phone: null
+        address: Str. Tăbăcarilor 15B
+        location:
+          lat: 46.789972
+          lng: 23.611365
+        locationSource: openstreetmap
+        distanceKm: null
+        bookingUrl: https://complexclujana.ro/terenuri-tenis/
+        phone: 0752 253 650
         photos: []
     VenuesList:
-      summary: Tennis venues in Cluj-Napoca
+      summary: Tennis venues in Cluj-Napoca, nearest first
       value:
         items:
           - id: clujana
             cityId: cluj
+            place:
+              id: cluj
+              name: Cluj-Napoca
+              kind: municipality
+              county: Cluj
+              cityId: cluj
+              cityName: Cluj-Napoca
             name: Terenuri tenis Clujana
             shortName: Clujana
             sportIds: [tennis]
             bookingMethod: online
             bookingNote: Online, card payment
-            address: null
-            location: null
-            bookingUrl: null
-            phone: null
+            address: Str. Tăbăcarilor 15B
+            location:
+              lat: 46.789972
+              lng: 23.611365
+            locationSource: openstreetmap
+            distanceKm: 1.8
+            bookingUrl: https://complexclujana.ro/terenuri-tenis/
+            phone: 0752 253 650
             photos: []
+        nextCursor: eyJkIjoxLjgsImlkIjoiY2x1amFuYSJ9
+        total: 5
+    VenuePins:
+      summary: Two pins in central Cluj-Napoca
+      value:
+        items:
+          - id: clujana
+            shortName: Clujana
+            sportIds: [tennis]
+            bookingMethod: online
+            location:
+              lat: 46.789972
+              lng: 23.611365
+            locationSource: openstreetmap
+          - id: unirea
+            shortName: Unirea
+            sportIds: [tennis, football]
+            bookingMethod: mixed
+            location:
+              lat: 46.749411
+              lng: 23.54112
+            locationSource: openstreetmap
+        truncated: false
+    PlaceFloresti:
+      summary: A commune in Cluj-Napoca's metropolitan area
+      value:
+        id: floresti-cj
+        name: Florești
+        kind: commune
+        county: Cluj
+        cityId: cluj
+        cityName: Cluj-Napoca
+    PlacesList:
+      summary: Searching "flor"
+      value:
+        items:
+          - id: floresti-cj
+            name: Florești
+            kind: commune
+            county: Cluj
+            cityId: cluj
+            cityName: Cluj-Napoca
     MyStats:
       summary: A player with games in two sports
       value:
@@ -5937,9 +6568,40 @@ components:
       value:
         id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
         email: andrei.pop@example.com
+        emailConfirmedAt: "2026-12-08T09:41:00Z"
         firstName: Andrei
         lastName: Pop
         cityId: cluj
+        place: null
+        location: null
+        mainSport: football
+        language: ro
+        avatarUrl: null
+        sports:
+          - sportId: football
+            levelId: int
+            preferredPositionId: def
+        signInMethods: [email]
+        createdAt: "2026-12-08T09:30:00Z"
+    MeInFloresti:
+      summary: A player whose place was set from their location in Florești
+      value:
+        id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
+        email: andrei.pop@example.com
+        emailConfirmedAt: "2026-12-08T09:41:00Z"
+        firstName: Andrei
+        lastName: Pop
+        cityId: cluj
+        place:
+          id: floresti-cj
+          name: Florești
+          kind: commune
+          county: Cluj
+          cityId: cluj
+          cityName: Cluj-Napoca
+        location:
+          lat: 46.738791
+          lng: 23.500972
         mainSport: football
         language: ro
         avatarUrl: null
@@ -5955,9 +6617,12 @@ components:
         user:
           id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
           email: andrei.pop@example.com
+          emailConfirmedAt: "2026-12-08T09:41:00Z"
           firstName: Andrei
           lastName: Pop
           cityId: cluj
+          place: null
+          location: null
           mainSport: football
           language: ro
           avatarUrl: null
@@ -5975,9 +6640,12 @@ components:
         user:
           id: 8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d
           email: andrei.pop@example.com
+          emailConfirmedAt: null
           firstName: andrei.pop
           lastName: null
           cityId: cluj
+          place: null
+          location: null
           mainSport: all
           language: ro
           avatarUrl: null
