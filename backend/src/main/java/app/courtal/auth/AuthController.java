@@ -2,6 +2,7 @@ package app.courtal.auth;
 
 import app.courtal.api.AuthApi;
 import app.courtal.api.model.AppleSignInRequestDto;
+import app.courtal.api.model.EmailConfirmationRequestDto;
 import app.courtal.api.model.GoogleSignInRequestDto;
 import app.courtal.api.model.PasswordResetConfirmRequestDto;
 import app.courtal.api.model.PasswordResetRequestDto;
@@ -144,6 +145,16 @@ class AuthController implements AuthApi {
         limiter.hit("reset-confirm:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
         passwordReset.confirm(body.getToken(), body.getNewPassword());
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> sendEmailConfirmation() {
+        throw ApiException.notImplemented("Email confirmation");
+    }
+
+    @Override
+    public ResponseEntity<Void> confirmEmail(EmailConfirmationRequestDto body) {
+        throw ApiException.notImplemented("Email confirmation");
     }
 
     private ResponseEntity<SessionDto> session(HttpStatus status, User user, boolean newUser, String delivery) {

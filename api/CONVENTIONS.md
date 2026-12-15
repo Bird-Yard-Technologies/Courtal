@@ -92,6 +92,9 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
 | `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
 | `email-taken` | 409 | Sign-up with an email that already has an account |
+| `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
+| `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
+| `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |
 | `game-not-found` | 404 | No such game, or the user is not its organiser |
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
