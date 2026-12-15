@@ -12,7 +12,7 @@ import app.courtal.api.model.SignInRequestDto;
 import app.courtal.api.model.SignUpRequestDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
-import app.courtal.user.MeMapper;
+import app.courtal.user.MeViews;
 import app.courtal.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
@@ -41,6 +41,7 @@ class AuthController implements AuthApi {
     private final AuthProperties props;
     private final HttpServletRequest request;
     private final Clock clock;
+    private final MeViews views;
 
     AuthController(
             AuthService auth,
@@ -52,7 +53,8 @@ class AuthController implements AuthApi {
             RateLimiter limiter,
             AuthProperties props,
             HttpServletRequest request,
-            Clock clock) {
+            Clock clock,
+            MeViews views) {
         this.auth = auth;
         this.google = google;
         this.passwordReset = passwordReset;
@@ -63,6 +65,7 @@ class AuthController implements AuthApi {
         this.props = props;
         this.request = request;
         this.clock = clock;
+        this.views = views;
     }
 
     @Override
@@ -166,7 +169,7 @@ class AuthController implements AuthApi {
         Instant now = clock.instant();
         TokenService.AccessToken access = tokens.issue(user.getId());
         SessionDto dto =
-                new SessionDto(MeMapper.toDto(user), newUser, access.expiresAt().atOffset(ZoneOffset.UTC));
+                new SessionDto(views.of(user), newUser, access.expiresAt().atOffset(ZoneOffset.UTC));
         ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
         if (BODY.equals(delivery)) {
             dto.setAccessToken(access.value());

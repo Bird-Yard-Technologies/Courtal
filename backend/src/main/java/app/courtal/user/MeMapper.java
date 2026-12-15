@@ -4,6 +4,8 @@ import app.courtal.api.model.LanguageDto;
 import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.MeDto;
 import app.courtal.api.model.MySportDto;
+import app.courtal.api.model.PlaceDto;
+import app.courtal.api.model.PointDto;
 import app.courtal.api.model.SignInMethodDto;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -17,12 +19,11 @@ public final class MeMapper {
 
     private MeMapper() {}
 
-    public static MeDto toDto(User user) {
-        return toDto(user, Map.of());
-    }
-
-    /** With my levels from the survey by sport id (COURTAL-127). */
-    public static MeDto toDto(User user, Map<String, BigDecimal> levels) {
+    /**
+     * With my levels from the survey by sport id (COURTAL-127) and my place (decision D5), {@code null} until I set
+     * one. The location my place came from is only ever shown here, to me.
+     */
+    public static MeDto toDto(User user, Map<String, BigDecimal> levels, PlaceDto place) {
         MeDto dto = new MeDto(
                 user.getId(),
                 user.getEmail(),
@@ -31,8 +32,10 @@ public final class MeMapper {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getCityId(),
-                null, // the place and its location come with COURTAL-136
-                null,
+                place,
+                user.getLocationLat() == null || user.getLocationLng() == null
+                        ? null
+                        : new PointDto(user.getLocationLat(), user.getLocationLng()),
                 user.getMainSportId() == null ? ALL_SPORTS : user.getMainSportId(),
                 LanguageDto.fromValue(user.getLanguage().name()),
                 user.getAvatarUrl() == null || user.getAvatarUrl().isBlank() ? null : URI.create(user.getAvatarUrl()),

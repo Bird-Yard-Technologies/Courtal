@@ -46,6 +46,17 @@ public class User {
     @Column(name = "city_id", nullable = false)
     private String cityId = DEFAULT_CITY;
 
+    /** The town or commune the player set (decision D5); {@code null} until they set one. */
+    @Column(name = "place_id")
+    private String placeId;
+
+    /** The location the place was found from. The player's own data: never shown to others, never logged. */
+    @Column(name = "location_lat")
+    private Double locationLat;
+
+    @Column(name = "location_lng")
+    private Double locationLng;
+
     /** {@code null} means "All". */
     @Column(name = "main_sport_id")
     private String mainSportId;
@@ -144,6 +155,32 @@ public class User {
 
     public void setCityId(String cityId) {
         this.cityId = cityId;
+    }
+
+    public String getPlaceId() {
+        return placeId;
+    }
+
+    public Double getLocationLat() {
+        return locationLat;
+    }
+
+    public Double getLocationLng() {
+        return locationLng;
+    }
+
+    /**
+     * Sets the player's place and its city. The location is the one the place was found from, or {@code null} for a
+     * place picked from the search, which deletes any saved location.
+     */
+    public void setPlace(String placeId, String cityId, Double lat, Double lng) {
+        if ((lat == null) != (lng == null)) {
+            throw new IllegalArgumentException("A location needs both coordinates");
+        }
+        this.placeId = placeId;
+        this.cityId = cityId;
+        this.locationLat = lat;
+        this.locationLng = lng;
     }
 
     public String getMainSportId() {
