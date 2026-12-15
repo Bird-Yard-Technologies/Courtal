@@ -27,8 +27,9 @@ public final class MeMapper {
         MeDto dto = new MeDto(
                 user.getId(),
                 user.getEmail(),
-                // Email confirmation is stored with COURTAL-167; until then no address counts as confirmed.
-                null,
+                user.getEmailConfirmedAt() == null
+                        ? null
+                        : user.getEmailConfirmedAt().atOffset(ZoneOffset.UTC),
                 user.getFirstName(),
                 user.getLastName(),
                 user.getCityId(),
