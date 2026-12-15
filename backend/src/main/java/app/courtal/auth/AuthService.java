@@ -86,7 +86,9 @@ public class AuthService {
 
     /**
      * Google: the account already linked to this Google user; else the account with the same verified email, which
-     * gets Google linked; else a new account named after the Google profile.
+     * gets Google linked if that email is confirmed (decision D29, Q1); else a new account named after the Google
+     * profile, whose email is confirmed from the start. A verified Google email that is the account's own also
+     * confirms it.
      */
     @Transactional
     public ProviderSignIn signInWithGoogle(GoogleSignIn.GoogleIdentity google, Language language) {
@@ -97,6 +99,11 @@ public class AuthService {
                 i.setLastUsedAt(clock.instant());
                 i.setProviderEmail(google.email());
             });
+            if (google.emailVerified()
+                    && google.email() != null
+                    && User.normalizeEmail(google.email()).equals(linked.getEmail())) {
+                linked.confirmEmail(clock.instant());
+            }
             linked.getSports().size();
             return new ProviderSignIn(linked, false);
         }
@@ -117,6 +124,15 @@ public class AuthService {
                         "Email already used",
                         "An account with this email already exists. Sign in with your password.");
             }
+            if (!existing.isEmailConfirmed()) {
+                // Whoever signed up with this address may not own it: linking would leave them a way in (D29, Q1).
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "email-not-confirmed",
+                        "Confirm your email first",
+                        "An account with this email exists, but the email is not confirmed yet. Open the link we sent"
+                                + " you, or reset your password, then sign in with Google again.");
+            }
             UserIdentity identity = existing.addIdentity(SignInProvider.google, google.subject());
             identity.setProviderEmail(google.email());
             identity.setLastUsedAt(clock.instant());
@@ -129,6 +145,9 @@ public class AuthService {
         User user = new User(email, firstName, language);
         if (google.familyName() != null && !google.familyName().isBlank()) {
             user.setLastName(google.familyName().trim());
+        }
+        if (google.emailVerified()) {
+            user.confirmEmail(clock.instant());
         }
         UserIdentity identity = user.addIdentity(SignInProvider.google, google.subject());
         identity.setProviderEmail(google.email());
