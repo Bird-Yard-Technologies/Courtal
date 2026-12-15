@@ -6,6 +6,9 @@ import app.courtal.api.model.SignUpSettingsDto;
 import app.courtal.api.model.SignUpTimeDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.game.GameService;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -142,6 +145,18 @@ final class SignUpRules {
     /** Whether cancelling becomes late before a game that starts at {@code start} on its day. */
     static boolean lateBeforeStart(Time lateAfter, LocalTime start) {
         return lateAfter.minutes() < start.getHour() * 60 + start.getMinute();
+    }
+
+    /**
+     * When cancelling becomes late for a game that starts at {@code startsAt}: {@code lateAfter.daysBefore} days before
+     * the game's day in Cluj, at {@code lateAfter.time} local time.
+     */
+    static Instant lateFrom(Time lateAfter, Instant startsAt) {
+        LocalDate day = startsAt.atZone(GameService.CLUJ).toLocalDate();
+        return day.minusDays(lateAfter.daysBefore())
+                .atTime(lateAfter.time())
+                .atZone(GameService.CLUJ)
+                .toInstant();
     }
 
     private static Time time(String name, SignUpTimeDto in) {
