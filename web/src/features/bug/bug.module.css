@@ -1,0 +1,70 @@
+/* The bug report form (COURTAL-98), from the prototype's bug sheet (screenshot 20-bug). */
+
+.body {
+  padding-bottom: 8px;
+}
+
+.intro {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.label {
+  margin: 1.375rem 0 0.625rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.screenshot {
+  margin-top: 1.375rem;
+}
+
+/* When the page could not be drawn: one line and a button to choose an image instead. */
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 10px;
+}
+
+.chooseText {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* The browser's own file button is replaced by ours, which opens it. */
+.file {
+  display: none;
+}
+
+.note {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.42;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* Send report without text: faded, as a disabled button is, but it still says what is missing. */
+.incomplete:not(:disabled) {
+  opacity: 0.4;
+  box-shadow: none;
+}

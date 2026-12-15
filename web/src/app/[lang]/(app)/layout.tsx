@@ -1,4 +1,5 @@
 import { SessionKeeper } from "@/features/auth/SessionKeeper";
+import { BugReport } from "@/features/bug/BugReport";
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
 import { GameSheets } from "@/features/game/GameSheets";
 import { ShareSheet } from "@/features/share/ShareSheet";
@@ -45,7 +46,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <ProfileSheets language={language} />
       {/* The notification settings (COURTAL-80) */}
       <NotificationsSheet />
-      {/* The bug report (COURTAL-98) */}
+      {/* The bug report (COURTAL-98): the pill in the corner and its form */}
+      <BugReport />
     </AppShell>
   );
 }
