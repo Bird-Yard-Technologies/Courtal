@@ -31,6 +31,8 @@ public final class MeMapper {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getCityId(),
+                null, // the place and its location come with COURTAL-136
+                null,
                 user.getMainSportId() == null ? ALL_SPORTS : user.getMainSportId(),
                 LanguageDto.fromValue(user.getLanguage().name()),
                 user.getAvatarUrl() == null || user.getAvatarUrl().isBlank() ? null : URI.create(user.getAvatarUrl()),

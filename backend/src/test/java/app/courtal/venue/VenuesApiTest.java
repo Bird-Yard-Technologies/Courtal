@@ -48,6 +48,9 @@ class VenuesApiTest extends GameTestSupport {
                 .isNotEmpty()
                 .allSatisfy(v -> assertThat(v.get("sportIds").toString()).contains("\"football\""));
         assertThat(ids(football)).contains("faget").doesNotContain("clujana");
+        assertThat(football.get("total").asInt())
+                .as("total counts every match, for \"{n} venues in {city}\"")
+                .isEqualTo(football.get("items").size());
         assertThat(ids(ok(call(andrei.token(), "GET", "/api/v1/venues?sportId=all", null))))
                 .isEqualTo(all);
 
@@ -55,6 +58,29 @@ class VenuesApiTest extends GameTestSupport {
                         .get("items"))
                 .as("no venues collected outside Cluj-Napoca yet")
                 .isEmpty();
+    }
+
+    @Test
+    void theCityDefaultsToThePlayersOwnAndAllMeansTheWholeCountry() throws Exception {
+        Person andrei = person("andrei", "en");
+        List<String> cluj = ids(ok(call(andrei.token(), "GET", "/api/v1/venues", null)));
+        jdbc.update(
+                "INSERT INTO venues (id, city_id, name, short_name, booking_method, booking_how, booking_how_ro)"
+                        + " VALUES (?, 'bv', 'Teren de probă Brașov', 'Probă', 'phone', 'By phone', 'La telefon')",
+                BARE);
+
+        jdbc.update("UPDATE users SET city_id = 'bv' WHERE id = ?", andrei.id());
+        assertThat(ids(ok(call(andrei.token(), "GET", "/api/v1/venues", null))))
+                .as("left out, the city is the player's own")
+                .containsExactly(BARE);
+
+        JsonNode country = ok(call(andrei.token(), "GET", "/api/v1/venues?cityId=all", null));
+        assertThat(ids(country)).containsAll(cluj).contains(BARE);
+        assertThat(country.get("nextCursor").isNull())
+                .as("one page until COURTAL-138")
+                .isTrue();
+        assertThat(ids(ok(call(andrei.token(), "GET", "/api/v1/venues?cityId=all&q=brasov", null))))
+                .containsExactly(BARE);
     }
 
     @Test
@@ -86,7 +112,8 @@ class VenuesApiTest extends GameTestSupport {
         assertThat(v.get("cityId").asString()).isEqualTo("cluj");
         assertThat(v.get("bookingMethod").asString()).isEqualTo("phone");
         assertThat(v.get("bookingNote").asString()).isEqualTo("By phone");
-        for (String field : List.of("address", "location", "bookingUrl", "phone")) {
+        for (String field :
+                List.of("place", "address", "location", "locationSource", "distanceKm", "bookingUrl", "phone")) {
             assertThat(v.has(field)).as(field).isTrue();
             assertThat(v.get(field).isNull()).as(field).isTrue();
         }
@@ -108,9 +135,21 @@ class VenuesApiTest extends GameTestSupport {
         assertThat(v.get("bookingNote").asString()).isEqualTo("La telefon");
         assertThat(v.get("location").get("lat").asDouble()).isEqualTo(46.7712);
         assertThat(v.get("location").get("lng").asDouble()).isEqualTo(23.6236);
+        assertThat(v.get("locationSource").asString())
+                .as("seed locations are from OpenStreetMap")
+                .isEqualTo("openstreetmap");
         assertThat(v.get("bookingUrl").asString()).isEqualTo("https://example.com/book");
         assertThat(v.get("phone").asString()).isEqualTo("0264 000 000");
         assertThat(v.get("photos").get(0).asString()).isEqualTo("https://example.com/1.jpg");
+    }
+
+    @Test
+    void thePinsOfTheVenueMapAreNotBuiltYet() throws Exception {
+        Person andrei = person("andrei", "en");
+        assertProblem(
+                call(andrei.token(), "GET", "/api/v1/venue-pins?south=46.7&west=23.5&north=46.8&east=23.7", null),
+                501,
+                "not-implemented");
     }
 
     @Test
