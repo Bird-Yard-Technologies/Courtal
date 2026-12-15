@@ -67,7 +67,7 @@ class BugReportsApiTest extends GameTestSupport {
         if (s3.listBuckets().buckets().stream().noneMatch(b -> b.name().equals(BUCKET))) {
             s3.createBucket(b -> b.bucket(BUCKET));
         }
-        send(HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build());
+        clearInbox();
         jdbc.update("DELETE FROM bug_reports");
     }
 
@@ -75,6 +75,7 @@ class BugReportsApiTest extends GameTestSupport {
     void aReportWithoutAScreenshotReachesTheTeamsList() throws Exception {
         Person andrei = person("andrei", "en");
         Person mara = person("mara", "ro");
+        clearInbox(); // the links to confirm their emails (COURTAL-167)
 
         HttpResponse<String> sent = report(mara, fields("find", "  Send request stays grey.  ", "annoying"), null);
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
@@ -108,6 +109,7 @@ class BugReportsApiTest extends GameTestSupport {
     void aBlockingReportWithAScreenshotIsStoredAndEmailed() throws Exception {
         Person andrei = person("andrei", "en");
         Person mara = person("mara", "ro");
+        clearInbox(); // the links to confirm their emails (COURTAL-167)
 
         HttpResponse<String> sent = report(mara, fields("chat", "I cannot send anything.", "blocks"), PNG);
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
@@ -238,6 +240,10 @@ class BugReportsApiTest extends GameTestSupport {
 
     HttpResponse<String> get(URI uri) throws Exception {
         return send(HttpRequest.newBuilder(uri).GET().build());
+    }
+
+    void clearInbox() throws Exception {
+        send(HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build());
     }
 
     int inboxCount() throws Exception {

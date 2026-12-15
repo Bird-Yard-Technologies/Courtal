@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.GameTestSupport;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,13 +70,19 @@ class NotificationDeliveryTest extends GameTestSupport {
 
     @BeforeEach
     void setUp() throws Exception {
-        send(HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build());
         PUSH_SERVICE.clear();
         andrei = person("andrei", "en");
         mara = person("mara", "ro");
         ioana = person("ioana", "en");
         andreisPhone = PUSH_SERVICE.browser("andrei-" + andrei.id());
         assertThat(subscribe(andrei, andreisPhone).statusCode()).isEqualTo(204);
+        // Notification emails go only to confirmed addresses (COURTAL-167); the sign-up links are not needed here.
+        jdbc.update("UPDATE users SET email_confirmed_at = now()");
+        clearInbox();
+    }
+
+    void clearInbox() throws Exception {
+        send(HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build());
     }
 
     HttpResponse<String> subscribe(Person who, TestPushService.Browser browser) throws Exception {
@@ -229,6 +238,48 @@ class NotificationDeliveryTest extends GameTestSupport {
         // The in-app list still has both.
         JsonNode list = ok(call(andrei.token(), "GET", "/api/v1/me/notifications", null));
         assertThat(list.get("items")).hasSize(2);
+    }
+
+    @Test
+    void noNotificationEmailGoesToAnAddressThatIsNotConfirmed() throws Exception {
+        jdbc.update("UPDATE users SET email_confirmed_at = NULL WHERE id = ?", andrei.id());
+        JsonNode game = create(andrei, football(tomorrow, "19:00", true, "def", "fwd"));
+        ok(ask(mara, game, "def"));
+
+        assertThat(delivery.sendDue()).isEqualTo(2);
+        assertThat(inbox().get("messages_count").asInt()).isZero();
+        // Push and the in-app list are not affected, and the email is not kept for later.
+        assertThat(PUSH_SERVICE.received(andreisPhone)).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_deliveries", Integer.class))
+                .isZero();
+        JsonNode list = ok(call(andrei.token(), "GET", "/api/v1/me/notifications", null));
+        assertThat(list.get("items")).hasSize(1);
+
+        // Andrei asks for the link and confirms his email with it.
+        assertThat(call(andrei.token(), "POST", "/api/v1/auth/email-confirmation", null)
+                        .statusCode())
+                .isEqualTo(202);
+        JsonNode link = inbox().get("messages").get(0);
+        assertThat(link.get("To").get(0).get("Address").asString()).isEqualTo("andrei@example.com");
+        Matcher m = Pattern.compile("https://courtal\\.test/confirm-email\\?token=(\\S+)")
+                .matcher(emailText(link.get("ID").asString()));
+        assertThat(m.find()).as("the email contains the link").isTrue();
+        String token = URLDecoder.decode(m.group(1), StandardCharsets.UTF_8);
+        HttpResponse<String> confirmed = send(HttpRequest.newBuilder(url("/api/v1/auth/email-confirmation/confirm"))
+                .header("Content-Type", "application/json")
+                .header("Courtal-Session", "body")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"token\":\"" + token + "\"}"))
+                .build());
+        assertThat(confirmed.statusCode()).as(confirmed.body()).isEqualTo(204);
+        clearInbox();
+
+        // The next request reaches him by email.
+        ok(call(andrei.token(), "POST", "/api/v1/me/notifications/read", json.createObjectNode()));
+        ok(ask(ioana, game, "fwd"));
+        delivery.sendDue();
+        JsonNode mail = inbox();
+        assertThat(mail.get("messages_count").asInt()).isEqualTo(1);
+        assertThat(mail.get("messages").get(0).get("Subject").asString()).isEqualTo("Ioana asked to join Football 6v6");
     }
 
     @Test
