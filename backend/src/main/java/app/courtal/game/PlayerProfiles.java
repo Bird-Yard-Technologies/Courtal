@@ -57,7 +57,9 @@ public class PlayerProfiles {
                         sportId,
                         level == null ? null : LevelIdDto.fromValue(level),
                         stats.gamesPlayed(List.of(userId), sportId).getOrDefault(userId, 0),
-                        preferred.isEmpty() ? null : preferred.getFirst())
+                        preferred.isEmpty() ? null : preferred.getFirst(),
+                        // Blocks are stored with COURTAL-170.
+                        false)
                 .level(levels.of(userId).get(sportId));
     }
 }

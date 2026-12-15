@@ -60,6 +60,10 @@ tags:
   - name: bug-reports
     description: |
       "Something not working?": reports sent from the screen where something went wrong, and the team's list of them.
+  - name: safety
+    description: |
+      Reporting a player or a chat message, blocking players, and the team's suspensions. No response ever shows who
+      reported whom.
   - name: payments
     description: |
       Split the cost on the organiser sheet, and payment requests. Courtal never moves money (decision D9): it works
@@ -175,6 +179,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/InvalidCredentials"
+        "403":
+          $ref: "#/components/responses/AccountSuspended"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -205,6 +211,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/InvalidToken"
+        "403":
+          $ref: "#/components/responses/AccountSuspended"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -264,6 +272,8 @@ paths:
           $ref: "#/components/responses/SessionOk"
         "401":
           $ref: "#/components/responses/InvalidToken"
+        "403":
+          $ref: "#/components/responses/AccountSuspended"
 
   /api/v1/auth/sign-out:
     post:
@@ -772,7 +782,7 @@ paths:
       description: |
         What the person who opens `courtal.app/g/{code}` may see: first names and open spots, never contact details or
         last names. Works without an account. When the request is signed in, `myStatus` says whether the viewer is
-        already in.
+        already in, and a player the organiser blocked gets `404` `invite-not-found` (`blockPlayer`).
       security:
         - {}
         - cookieAuth: []
@@ -849,6 +859,8 @@ paths:
         - With `linkJoin: approval`, it is a request the organiser accepts or declines (`status: requested`).
 
         For "Find one later" games, send the days and time windows the person can play instead of a position.
+
+        A player the organiser blocked gets `404` `invite-not-found`, as if the game did not exist (`blockPlayer`).
       requestBody:
         required: true
         content:
@@ -887,7 +899,8 @@ paths:
       description: |
         For Home's "Open games near you" and the Games tab. Only games whose organiser turned on "Open to everyone",
         scheduled, in the future, with at least one public position that still has a free spot. Games the user
-        organises are left out; they show as "Organised by you" from `/api/v1/me/games`. Sorted by start time.
+        organises are left out; they show as "Organised by you" from `/api/v1/me/games`. Games organised by someone I
+        blocked, or who blocked me, are left out too (`blockPlayer`). Sorted by start time.
       parameters:
         - name: cityId
           in: query
@@ -944,7 +957,8 @@ paths:
         The game as a player sees it: hero data, info, open positions, the organiser and the players with their level,
         games played and position, and my status. The organiser also gets the requests waiting, and each player's
         `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, and to
-        anyone signed in when the game is open to everyone. To others it does not exist.
+        anyone signed in when the game is open to everyone, except a player the organiser blocked who is not in it yet
+        (`blockPlayer`). To others it does not exist.
       responses:
         "200":
           description: The game sheet.
@@ -973,6 +987,8 @@ paths:
         Besides the `JoinConflict` types, a 409 can be `request-declined` (the organiser already declined or removed
         this person; cancelling your own request or leaving does not count) or `time-not-set` ("Find one later" games
         take players through the invite link, which asks when they can play).
+
+        A player the organiser blocked gets `404`, as if the game did not exist (`blockPlayer`).
       requestBody:
         required: true
         content:
@@ -1225,7 +1241,7 @@ paths:
       summary: A player's public profile
       description: |
         The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
-        position. Never contact details or the last name.
+        position, and whether I blocked them. Never contact details or the last name.
       parameters:
         - name: sportId
           in: query
@@ -1247,6 +1263,7 @@ paths:
                 levelId: adv
                 gamesPlayed: 40
                 preferredPositionId: def
+                blockedByMe: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1745,8 +1762,8 @@ paths:
           location, the distance is not used;
         - it has a free spot open to everyone.
 
-        Games the person organises, and games they already asked for or joined, are left out. A cancelled request
-        has no matches.
+        Games the person organises, and games they already asked for or joined, are left out, and so are games
+        organised by someone they blocked or who blocked them (`blockPlayer`). A cancelled request has no matches.
 
         On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
       parameters:
@@ -2047,6 +2064,239 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports:
+    post:
+      tags: [safety]
+      operationId: sendReport
+      summary: Report a player or a chat message
+      description: |
+        "Report" on a player's sheet and on a chat message. Send `userId` to report a player, or `messageId` to report
+        a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
+        player reported is its sender. Nobody can report themselves.
+
+        The report is stored and emailed to the team, with the message's text when it is a message. The reported
+        player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportInput"
+            examples:
+              player:
+                summary: A player
+                value:
+                  userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                  reason: harassment
+                  text: Kept insulting the other team after the game.
+              message:
+                summary: A chat message
+                value:
+                  messageId: 7c1e3a5b-9d2f-4e6a-8b0c-2d4f6a8c0e1b
+                  reason: spam
+      responses:
+        "201":
+          description: Sent to the team.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportReceipt"
+              example:
+                id: 2e4a6c8e-0a2c-4e6a-8c0e-2a4c6e8a0c2e
+                createdAt: "2026-12-10T21:05:00Z"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: |
+            `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/message-not-found
+                title: Message not found
+                status: 404
+                detail: This message is not in any of your chats.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/me/blocks:
+    get:
+      tags: [safety]
+      operationId: listMyBlocks
+      summary: The players I blocked
+      description: For the blocked list in Profile settings. Newest first, by first name and initial only.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of blocked players.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedPlayersPage"
+              example:
+                items:
+                  - userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                    firstName: Cristi
+                    initial: C
+                    blockedAt: "2026-12-10T21:06:00Z"
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/blocks/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [safety]
+      operationId: blockPlayer
+      summary: Block a player
+      description: |
+        "Block" on a player's sheet. Blocking twice is fine. The player is not told. Blocking works both ways for
+        what each of us sees (decision D29, Q2):
+        - they cannot ask to join, or join from the invite link, any game I organise. Those games do not exist for
+          them: the game sheet, the invite page (when they are signed in) and joining answer `404`;
+        - we never see each other's open games and are never matched: in the open games list (Home and the Games
+          tab) and in Find a match, games organised by either of us are left out for the other.
+
+        A block does not change what already happened: a game we are both in, a request already sent and our chat
+        messages stay as they are. The organiser can still decline or remove the player as usual.
+      responses:
+        "200":
+          description: Blocked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedPlayer"
+              example:
+                userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                firstName: Cristi
+                initial: C
+                blockedAt: "2026-12-10T21:06:00Z"
+        "400":
+          description: "`validation`: I tried to block myself."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`player-not-found`: no such player."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/player-not-found
+                title: Player not found
+                status: 404
+                detail: This player does not exist.
+    delete:
+      tags: [safety]
+      operationId: unblockPlayer
+      summary: Unblock a player
+      description: Everything blocking hid shows again. Unblocking someone who is not blocked is fine.
+      responses:
+        "204":
+          description: Unblocked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/players/{userId}/suspend:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [safety]
+      operationId: suspendPlayer
+      summary: Suspend an account
+      description: |
+        Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403. Suspending twice is fine.
+
+        What happens (decision D29, Q2):
+        - every session of the account ends, and it can no longer sign in: sign-in with email or Google, and
+          refreshing a session, answer `403` `account-suspended`;
+        - every game it organises that has not started yet is cancelled, and its players and requesters get the usual
+          `game_cancelled` notification;
+        - its spots and requests in other people's games stay as they are; the organisers can remove them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendInput"
+            example:
+              note: Two reports of insults in chat, checked by the team.
+      responses:
+        "200":
+          description: Suspended.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Suspension"
+              example:
+                userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                suspendedAt: "2026-12-11T08:30:00Z"
+                gamesCancelled: 1
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`player-not-found`: no such player."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/players/{userId}/reinstate:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [safety]
+      operationId: reinstatePlayer
+      summary: Lift a suspension
+      description: |
+        Only for the team. The person can sign in again. Games cancelled by the suspension stay cancelled. Lifting a
+        suspension that is not there is fine.
+      responses:
+        "204":
+          description: The account works again.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`player-not-found`: no such player."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/v1/games/{gameId}/cost-split:
     parameters:
@@ -3094,6 +3344,98 @@ components:
       description: '"How much does it get in the way?": Small thing, Annoying or Blocks me.'
       enum: [small, annoying, blocks]
 
+    ReportReason:
+      type: string
+      description: |
+        - `harassment`: insults, threats or harassment;
+        - `offensive`: hateful, sexual or otherwise offensive content;
+        - `spam`: spam, scams or advertising;
+        - `other`: anything else; say what in `text`.
+      enum: [harassment, offensive, spam, other]
+
+    ReportInput:
+      type: object
+      description: Exactly one of `userId` and `messageId`.
+      required: [reason]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: The player reported.
+        messageId:
+          type: string
+          format: uuid
+          description: The chat message reported. Its sender is the player reported.
+        reason:
+          $ref: "#/components/schemas/ReportReason"
+        text:
+          type: string
+          maxLength: 500
+          description: Optional, what happened in the reporter's words.
+
+    ReportReceipt:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    BlockedPlayer:
+      type: object
+      description: A player I blocked, by first name and initial only.
+      required: [userId, firstName, initial, blockedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        initial:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+
+    BlockedPlayersPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlockedPlayer"
+        nextCursor:
+          type: [string, "null"]
+
+    SuspendInput:
+      type: object
+      required: [note]
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Why, for the team's own record. Never shown to the person.
+
+    Suspension:
+      type: object
+      required: [userId, suspendedAt, gamesCancelled]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        suspendedAt:
+          type: string
+          format: date-time
+        gamesCancelled:
+          type: integer
+          minimum: 0
+          description: How many of the person's games were cancelled.
+
     BugReportForm:
       type: object
       required: [area, text, severity]
@@ -3863,7 +4205,7 @@ components:
 
     PlayerProfile:
       type: object
-      required: [userId, firstName, initial, sportId, levelId, gamesPlayed, preferredPositionId]
+      required: [userId, firstName, initial, sportId, levelId, gamesPlayed, preferredPositionId, blockedByMe]
       properties:
         userId:
           type: string
@@ -3886,6 +4228,9 @@ components:
           description: Finished games in this sport.
         preferredPositionId:
           type: [string, "null"]
+        blockedByMe:
+          type: boolean
+          description: Whether I blocked this player, to show "Block" or "Unblock" on the sheet. Whether they blocked me is never shown.
 
     CourtStatus:
       type: string
@@ -4747,6 +5092,17 @@ components:
             title: Invalid or expired token
             status: 401
             detail: Sign in again.
+    AccountSuspended:
+      description: "`account-suspended`: the team suspended this account. It cannot sign in."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/account-suspended
+            title: Account suspended
+            status: 403
+            detail: This account is suspended, so you cannot sign in.
     MapLimitReached:
       description: "`map-limit-reached`: today's map loads are used up. Try again after `Retry-After` seconds."
       headers:
