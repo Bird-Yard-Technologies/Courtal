@@ -38,7 +38,8 @@ class BotTest {
 
         RecordingSender() {
             super(
-                    new WhatsAppSettings("t", "s", "v", "1", "http://localhost:1", false, "demo", "", "", "", "", ""),
+                    new WhatsAppSettings(
+                            "t", "s", "v", "1", "http://localhost:1", false, "demo", "", "", "", "", "", "", ""),
                     JsonMapper.builder().build());
         }
 

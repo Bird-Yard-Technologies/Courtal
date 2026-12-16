@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * A language model the bot talks to (decision D34), kept apart from any SDK so the conversation can be tested with a
- * scripted model. {@link ClaudeModel} is the real one.
+ * scripted model. {@link OpenAIModel} is the real one.
  */
 interface LanguageModel {
 

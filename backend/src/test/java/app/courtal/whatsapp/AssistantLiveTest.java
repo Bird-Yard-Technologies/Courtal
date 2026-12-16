@@ -12,16 +12,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Real messages through the real model (COURTAL-254, decision D34), against the demo calendar on Wednesday 16 December
- * 2026 at 10:00 in Cluj. It calls Anthropic's API, which costs a little each run, so it runs only when
- * {@code ANTHROPIC_API_KEY} is set, never in CI:
+ * 2026 at 10:00 in Cluj. It calls OpenAI's API, which costs a little each run, so it runs only when
+ * {@code OPENAI_API_KEY} is set, never in CI:
  *
  * <pre>
- * ANTHROPIC_API_KEY=... ./gradlew test --tests app.courtal.whatsapp.AssistantLiveTest
+ * OPENAI_API_KEY=... ./gradlew test --tests app.courtal.whatsapp.AssistantLiveTest
  * </pre>
  *
- * {@code ANTHROPIC_MODEL} picks another model to compare.
+ * {@code OPENAI_MODEL} picks another model to compare.
  */
-@EnabledIfEnvironmentVariable(named = "ANTHROPIC_API_KEY", matches = ".+")
+@EnabledIfEnvironmentVariable(named = "OPENAI_API_KEY", matches = ".+")
 class AssistantLiveTest {
 
     private static final String ROMANIAN = "40700000001";
@@ -37,9 +37,12 @@ class AssistantLiveTest {
             new BotTest.SportNames(),
             BotTest.CLOCK,
             new Assistant(
-                    new ClaudeModel(
-                            System.getenv("ANTHROPIC_API_KEY"),
-                            System.getenv().getOrDefault("ANTHROPIC_MODEL", "claude-haiku-5-5")),
+                    new OpenAIModel(
+                            System.getenv("OPENAI_API_KEY"),
+                            System.getenv().getOrDefault("OPENAI_MODEL", "gpt-5-mini"),
+                            System.getenv().getOrDefault("OPENAI_REASONING_EFFORT", "low"),
+                            "https://api.openai.com/v1",
+                            JsonMapper.builder().build()),
                     calendar,
                     new BotTest.SportNames(),
                     BotTest.CLOCK,

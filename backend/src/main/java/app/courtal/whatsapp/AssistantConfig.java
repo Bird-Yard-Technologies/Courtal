@@ -3,8 +3,9 @@ package app.courtal.whatsapp;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
-/** The language model the bot talks to: Claude when {@code ANTHROPIC_API_KEY} is set, otherwise none (buttons only). */
+/** The language model the bot talks to: OpenAI's when {@code OPENAI_API_KEY} is set, otherwise none (buttons only). */
 @Configuration(proxyBeanMethods = false)
 class AssistantConfig {
 
@@ -22,9 +23,14 @@ class AssistantConfig {
     };
 
     @Bean
-    LanguageModel languageModel(WhatsAppSettings settings) {
-        return settings.anthropicApiKey().isEmpty()
+    LanguageModel languageModel(WhatsAppSettings settings, JsonMapper json) {
+        return settings.openaiApiKey().isEmpty()
                 ? OFF
-                : new ClaudeModel(settings.anthropicApiKey(), settings.anthropicModel());
+                : new OpenAIModel(
+                        settings.openaiApiKey(),
+                        settings.openaiModel(),
+                        settings.openaiReasoningEffort(),
+                        settings.openaiBaseUrl(),
+                        json);
     }
 }

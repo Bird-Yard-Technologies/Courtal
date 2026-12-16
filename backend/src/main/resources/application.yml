@@ -94,9 +94,11 @@ courtal:
       api-key: ${CALENDAR_API_KEY:}
       events-secret: ${CALENDAR_EVENTS_SECRET:}
     assistant:
-      # Understanding typed messages with Claude (decision D34). Empty key: the bot uses its buttons only.
-      api-key: ${ANTHROPIC_API_KEY:}
-      model: ${ANTHROPIC_MODEL:claude-haiku-5-5}
+      # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-5-mini}
+      # For models that take a reasoning effort; empty for models that do not.
+      reasoning-effort: ${OPENAI_REASONING_EFFORT:low}
   places:
     # Romania's towns and communes and their boundaries, built by tools/places/build_places.py (COURTAL-134).
     list: classpath:places/places.csv

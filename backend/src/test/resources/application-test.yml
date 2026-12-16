@@ -46,7 +46,7 @@ courtal:
       mode: demo
       events-secret: test-events-secret
     assistant:
-      # Never the real model in tests, even when the machine has ANTHROPIC_API_KEY set; AssistantLiveTest is the one
+      # Never the real model in tests, even when the machine has OPENAI_API_KEY set; AssistantLiveTest is the one
       # test that calls it, on purpose.
       api-key: ""
   storage:
