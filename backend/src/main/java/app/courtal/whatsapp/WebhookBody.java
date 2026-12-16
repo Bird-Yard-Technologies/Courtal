@@ -37,6 +37,7 @@ final class WebhookBody {
                     }
                     String text = "";
                     String choice = null;
+                    String audioId = null;
                     switch (m.path("type").asString("")) {
                         case "text" -> text = m.path("text").path("body").asString("");
                         case "interactive" -> {
@@ -49,11 +50,12 @@ final class WebhookBody {
                             choice = m.path("button").path("payload").asString(null);
                             text = m.path("button").path("text").asString("");
                         }
+                        case "audio" -> audioId = m.path("audio").path("id").asString(null);
                         default -> {
                             // Images, voice notes, stickers, locations: the bot answers with what it can do.
                         }
                     }
-                    out.add(new IncomingMessage(id, from, names.get(from), text.trim(), choice));
+                    out.add(new IncomingMessage(id, from, names.get(from), text.trim(), choice, audioId));
                 }
             }
         }

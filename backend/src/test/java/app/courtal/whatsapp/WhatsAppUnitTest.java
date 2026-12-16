@@ -64,7 +64,9 @@ class WhatsAppUnitTest {
                     "interactive":{"type":"button_reply","button_reply":{"id":"sport:tennis","title":"Tenis"}}},
                    {"from":"40700000001","id":"wamid.3","type":"interactive",
                     "interactive":{"type":"list_reply","list_reply":{"id":"time:1","title":"19:00"}}},
-                   {"from":"40700000001","id":"wamid.4","type":"image","image":{"id":"x"}}]}},
+                   {"from":"40700000001","id":"wamid.4","type":"image","image":{"id":"x"}},
+                   {"from":"40700000001","id":"wamid.5","type":"audio",
+                    "audio":{"mime_type":"audio/ogg; codecs=opus","id":"1234567890","voice":true}}]}},
                  {"field":"messages","value":{"statuses":[{"id":"wamid.sent","status":"delivered"}]}}]}]}
                 """);
 
@@ -75,7 +77,8 @@ class WhatsAppUnitTest {
                         new IncomingMessage("wamid.1", "40700000001", "Andrei", "Rezervare demo", null),
                         new IncomingMessage("wamid.2", "40700000001", "Andrei", "Tenis", "sport:tennis"),
                         new IncomingMessage("wamid.3", "40700000001", "Andrei", "19:00", "time:1"),
-                        new IncomingMessage("wamid.4", "40700000001", "Andrei", "", null));
+                        new IncomingMessage("wamid.4", "40700000001", "Andrei", "", null),
+                        new IncomingMessage("wamid.5", "40700000001", "Andrei", "", null, "1234567890"));
         assertThat(messages.getFirst().language()).isEqualTo("ro");
         assertThat(new IncomingMessage("x", "447700900123", null, "", null).language())
                 .isEqualTo("en");

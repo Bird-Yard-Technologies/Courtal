@@ -88,6 +88,21 @@ class AssistantTest {
     private final BotTest.RecordingSender sender = new BotTest.RecordingSender();
     private final BotTest.MemoryChats chats = new BotTest.MemoryChats();
     private final ScriptedModel model = new ScriptedModel();
+
+    /** What each voice note says, by its media id; a note not listed cannot be heard. */
+    private final Map<String, String> voiceNotes = new java.util.HashMap<>();
+
+    private final VoiceNotes voice = new VoiceNotes() {
+        @Override
+        public boolean on() {
+            return true;
+        }
+
+        @Override
+        public java.util.Optional<String> words(String audioId) {
+            return java.util.Optional.ofNullable(voiceNotes.get(audioId));
+        }
+    };
     private final Bot bot = new Bot(
             chats,
             calendar,
@@ -99,7 +114,8 @@ class AssistantTest {
                     calendar,
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
-                    JsonMapper.builder().build()));
+                    JsonMapper.builder().build()),
+            voice);
 
     private BotTest.Sent write(String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", text, null));
@@ -370,5 +386,25 @@ class AssistantTest {
         assertThat(Assistant.clean("Super! Ai terenul — mâine la 19:00–20:00 · Teren 1"))
                 .isEqualTo("Super. Ai terenul, mâine la 19:00-20:00, Teren 1");
         assertThat(Assistant.clean("**Gata**...")).isEqualTo("Gata.");
+    }
+
+    @Test
+    void aVoiceMessageBooksLikeATypedOne() {
+        voiceNotes.put("media-1", "Vreau tenis mâine la 19");
+        model.then(call("book", booking("2026-12-17", "19:00")));
+
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", "", null, "media-1"));
+
+        assertThat(model.seen).contains("Vreau tenis mâine la 19");
+        assertThat(sender.last().body()).startsWith("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void aVoiceMessageThatCannotBeHeardAsksThePlayerToWrite() {
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", "", null, "media-unknown"));
+
+        assertThat(sender.last().body()).isEqualTo("Nu am înțeles mesajul vocal. Scrie-l sau trimite-l din nou.");
+        assertThat(model.seen).isEmpty();
     }
 }

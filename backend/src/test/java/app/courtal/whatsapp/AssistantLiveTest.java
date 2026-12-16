@@ -47,7 +47,8 @@ class AssistantLiveTest {
                     calendar,
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
-                    JsonMapper.builder().build()));
+                    JsonMapper.builder().build()),
+            BotTest.NO_VOICE);
 
     private BotTest.Sent write(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));
