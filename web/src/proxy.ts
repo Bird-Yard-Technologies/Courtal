@@ -1,14 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isLanguage, pickLanguage } from "@/lib/language";
-import { isManagementHost, isManagementPage, managementPage } from "@/lib/management-host";
-import {
-  needsAccount,
-  SESSION_COOKIE,
-  SIGNED_IN_COOKIE,
-  SIGNED_IN_MAX_AGE,
-  welcomeAddress,
-} from "@/lib/session-paths";
+import { isManagementHost, isManagementPage, managementPage, needsAccountOn } from "@/lib/management-host";
+import { SESSION_COOKIE, SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "@/lib/session-paths";
 
 /**
  * Runs on the server before every page.
@@ -25,7 +19,8 @@ import {
  *   refreshes the session itself (src/lib/session.ts).
  *
  * Management (decision D31): management.courtal.ro shows the venue calendar's pages and nothing of the
- * Courtal app, and every other address answers as if those pages did not exist.
+ * Courtal app, and every other address answers as if those pages did not exist. Its sessions are its own:
+ * cookies belong to one address.
  *
  * Neither cookie is checked here: this only decides which page to show. The pages hold no personal data,
  * and the backend checks the session on every API call.
@@ -40,20 +35,23 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(url);
   };
 
-  if (isManagementHost(request.headers.get("host"))) return rewrite(managementPage(pathname));
+  const host = request.headers.get("host");
+  const management = isManagementHost(host);
   // No page has this address, so it shows the not-found page (src/app/[lang]/[...missing]).
-  if (isManagementPage(pathname)) return rewrite("/not-found");
+  if (!management && isManagementPage(pathname)) return rewrite("/not-found");
 
   const session = request.cookies.has(SESSION_COOKIE);
-  const tab = needsAccount(pathname);
+  const closed = needsAccountOn(host, pathname);
 
-  if (tab && !session && !request.cookies.has(SIGNED_IN_COOKIE)) {
+  if (closed && !session && !request.cookies.has(SIGNED_IN_COOKIE)) {
     const welcome = welcomeAddress(`${pathname}${search}`, language ? { language } : {});
     return NextResponse.redirect(new URL(welcome, request.url));
   }
 
   let response: NextResponse;
-  if (language) {
+  if (management) {
+    response = rewrite(managementPage(pathname));
+  } else if (language) {
     // Addresses that already name a language (/en/games) are served as they are.
     response = NextResponse.next();
   } else {
@@ -63,7 +61,7 @@ export function proxy(request: NextRequest) {
   // Set by the server each time, so the note lasts as long as the person keeps coming back: browsers
   // shorten the life of cookies set from scripts. Not on Welcome: a session that just ended there must
   // stay forgotten, even while its access token's cookie is still around.
-  if (tab && session) {
+  if (closed && session) {
     response.cookies.set(SIGNED_IN_COOKIE, "1", {
       path: "/",
       maxAge: SIGNED_IN_MAX_AGE,

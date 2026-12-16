@@ -13,6 +13,15 @@
   color: var(--color-white);
 }
 
+/* The venue calendar's Welcome: the same map, darker, so it is clear which of the two you are in. */
+.page[data-management]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--welcome-management-shade);
+}
+
 /* Glass on the map. It names the city and does nothing when tapped. */
 .cityPill {
   display: flex;

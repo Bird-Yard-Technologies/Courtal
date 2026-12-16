@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useMyGamesVersion } from "@/features/game/my-games";
+import { signOut as endSession } from "@/features/auth/auth-api";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { endPushSignUp, turnPushOff } from "@/features/notifications/push";
 import { setMe } from "@/lib/me";
@@ -217,9 +218,7 @@ export async function signOut(): Promise<boolean> {
   try {
     // While the session still stands: the backend stops sending this account's push to this browser.
     await turnPushOff();
-    const api = browserApi();
-    const { response } = await api.POST("/api/v1/auth/sign-out", { headers: await csrfHeaders(api) });
-    return response.ok;
+    return await endSession();
   } catch {
     return false;
   }

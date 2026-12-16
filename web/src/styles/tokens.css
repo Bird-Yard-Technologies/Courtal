@@ -121,6 +121,7 @@
   --welcome-glass-filter: blur(20px) saturate(160%);
   --welcome-pill-border: 1px solid rgba(255, 255, 255, 0.18);
   --welcome-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --welcome-management-shade: rgba(0, 0, 0, 0.5);
   --welcome-button-border: 1px solid rgba(255, 255, 255, 0.2);
   --welcome-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 24px rgba(0, 0, 0, 0.18);
 

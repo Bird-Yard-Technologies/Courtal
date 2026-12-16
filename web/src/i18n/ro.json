@@ -760,6 +760,10 @@
     "title": "Administrare",
     "bookings": "Rezervări",
     "settings": "Setări",
-    "backToBookings": "Mergi la rezervări"
+    "backToBookings": "Mergi la rezervări",
+    "noVenue": "Contul acesta nu administrează nicio bază.",
+    "loadFailed": "Baza ta nu a putut fi încărcată.",
+    "tryAgain": "Încearcă din nou",
+    "account": "Cont"
   }
 }

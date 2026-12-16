@@ -286,7 +286,12 @@ COURTAL-98, screenshot `20-bug`.
   - an address starting with `management.` shows only the pages in `src/app/[lang]/management/`, without `/management` in the link: `/settings` there is `management/settings`;
   - every other address answers those pages with the not-found page;
   - a server in front of the website must pass the `Host` header on, and a cache there must keep the two addresses apart.
-- **Pages:** Bookings (`/`) and Settings (`/settings`), both empty until their stories. There is no sign-in yet, so they hold no data; the frame shows the venue and the person once there is (COURTAL-235).
+- **Signing in:** Courtal's own Welcome, Welcome back sheet and reset page, with the same code (`WelcomeScreen` with `management`): a darker map, and only email and password, because the team creates these accounts.
+  - **Which pages need an account:** all of them but `/welcome`, `/reset-password` and `/gallery` (`needsAccountOn` in `src/lib/management-host.ts`). A new page is closed unless it is added there.
+  - **Sessions are separate** from Courtal's, as cookies belong to one address.
+  - **Links in emails** (an invitation, a forgotten password) open the calendar's `/reset-password`; the website asks for that with `site: management`.
+- **The venue:** `VenueGate` loads it once, before any page shows. An account without one reads so and can sign out. With no courts yet, Bookings leads to Settings, to add the first one.
+- **Pages:** Bookings (`/`) and Settings (`/settings`), both empty until their stories.
 - **Look:** the approved design, `docs/venue-calendar/approved-design.pdf`. Its colours and shapes are in `src/features/management/ui/theme.module.css` and only apply inside the management pages, so Courtal's tokens and components stay as they are. Controls are 44 px high.
 - **Parts (`src/features/management/ui`):** `Button`, `IconButton`, `TextField`, `ListField`, `ChoiceRow`, `SidePanel`, `SmallCard` and `Notice`.
   - **Panel and card** are not modal: the calendar next to them stays in use. X, Escape and a click outside close them, and that click still does what it was for (`use-dismiss.ts`).

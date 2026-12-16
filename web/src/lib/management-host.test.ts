@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isManagementHost, isManagementPage, managementPage } from "./management-host";
+import { isManagementHost, isManagementPage, managementPage, needsAccountOn } from "./management-host";
 
 describe("the venue calendar's address", () => {
   it("is known by its first word, on every environment", () => {
@@ -16,6 +16,27 @@ describe("the venue calendar's address", () => {
     expect(managementPage("/")).toBe("/management");
     expect(managementPage("/settings")).toBe("/management/settings");
     expect(managementPage("/ro/settings")).toBe("/management/settings");
+  });
+
+  it("needs an account for every page but the few that open without one", () => {
+    const host = "management.courtal.ro";
+    for (const path of [
+      "/",
+      "/ro",
+      "/settings",
+      "/en/settings/",
+      "/games",
+      "/welcomes",
+      "/reset-password/x",
+    ]) {
+      expect(needsAccountOn(host, path), path).toBe(true);
+    }
+    for (const path of ["/welcome", "/ro/welcome", "/reset-password", "/gallery/"]) {
+      expect(needsAccountOn(host, path), path).toBe(false);
+    }
+    // Courtal's own address keeps its own list.
+    expect(needsAccountOn("courtal.ro", "/games")).toBe(true);
+    expect(needsAccountOn("courtal.ro", "/settings")).toBe(false);
   });
 
   it("recognises that folder however it is written", () => {

@@ -1,7 +1,8 @@
 import { createApiClient, type ApiClient } from "./api/client";
 import { csrfHeadersFor, readCookie } from "./api/csrf";
 import { isLanguage } from "./language";
-import { needsAccount, SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "./session-paths";
+import { needsAccountOn } from "./management-host";
+import { SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "./session-paths";
 
 /*
  * The signed-in session in the browser (E2-S9).
@@ -164,8 +165,8 @@ export function refreshSession(api: ApiClient = authApi()): Promise<RefreshOutco
 /** The session is over: forget it, and from a page that needs an account, go to Welcome back. */
 function endSession() {
   forgetSession();
-  const { pathname, search, hash } = window.location;
-  if (!needsAccount(pathname)) return;
+  const { host, pathname, search, hash } = window.location;
+  if (!needsAccountOn(host, pathname)) return;
   const named = pathname.split("/")[1];
   navigation.go(
     welcomeAddress(`${pathname}${search}${hash}`, {
@@ -239,7 +240,7 @@ export function keepSessionFresh(refresh: () => Promise<RefreshOutcome> = () => 
   const onStorage = (event: StorageEvent) => {
     if (event.key !== STAMP_KEY) return;
     // Another tab signed out, or its session ended.
-    if (event.newValue === null && needsAccount(window.location.pathname)) {
+    if (event.newValue === null && needsAccountOn(window.location.host, window.location.pathname)) {
       navigation.go(welcomeAddress(null));
     } else plan();
   };
