@@ -96,11 +96,15 @@ class WhatsAppApiTest extends IntegrationTest {
         assertThat(sent.path()).isEqualTo("/v23.0/1553182047874589/messages");
         assertThat(sent.authorization()).isEqualTo("Bearer test-access-token");
         assertThat(sent.body().path("to").asString()).isEqualTo("40700000001");
-        assertThat(sent.body().path("text").path("body").asString()).startsWith("Salut.");
+        // The demo venue's sports, as buttons.
+        assertThat(sent.body().path("interactive").path("body").path("text").asString())
+                .isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+        assertThat(sent.body().path("interactive").path("action").path("buttons"))
+                .hasSize(3);
 
         postSigned(message("wamid." + UUID.randomUUID(), "447700900123", "Hello"));
         assertThat(META.sent().get(1).body().path("text").path("body").asString())
-                .startsWith("Hi.");
+                .isEqualTo("Which venue would you like to book at? Write its name.");
     }
 
     @Test
