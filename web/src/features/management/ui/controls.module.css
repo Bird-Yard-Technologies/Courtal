@@ -1,0 +1,158 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+  background: #fff;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--m-sidebar);
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--m-green);
+  font-weight: 600;
+}
+
+.primary:hover {
+  background: #10c812;
+}
+
+.danger {
+  color: var(--m-danger);
+}
+
+.large {
+  min-height: 50px;
+  font-size: 1.0625rem;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.iconButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: none;
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: rgba(15, 46, 42, 0.06);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--m-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+  background: #fff;
+  font-weight: 500;
+}
+
+.input::placeholder {
+  color: var(--m-muted);
+  font-weight: 400;
+  opacity: 1;
+}
+
+/* The doubled classes below win over the theme's outline and the segmented control's own styles. */
+.input.input:focus-visible {
+  outline-offset: -2px;
+}
+
+.select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.select select {
+  padding-right: 2.25rem;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.select svg {
+  position: absolute;
+  right: 0.75rem;
+  color: var(--m-muted);
+  pointer-events: none;
+}
+
+/* Courtal's segmented control, in the calendar's shapes. */
+.choice.choice {
+  --radius-seg-track: var(--m-radius);
+  --radius-seg: 6px;
+  --color-track: var(--m-track);
+
+  box-shadow: none;
+}
+
+.choice.choice button {
+  --shape: 2.375rem;
+}
+
+.choice.choice button > span {
+  color: #3f5551;
+  font-size: 1rem;
+}
+
+.choice.choice button[aria-checked="true"] > span {
+  color: var(--m-ink);
+  box-shadow: 0 0 0 1px #d5ddda;
+}
+
+.choice.choice button:focus-visible > span {
+  outline-color: var(--m-ink);
+}
+
+/* As wide as its words, for the calendar's bar. Otherwise it fills the panel. */
+.fit {
+  width: max-content;
+  max-width: 100%;
+}
+
+.fit.fit button {
+  flex: 1 1 auto;
+}
+
+.fit.fit button > span {
+  padding-inline: 0.875rem;
+}

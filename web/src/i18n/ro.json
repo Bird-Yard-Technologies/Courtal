@@ -755,5 +755,11 @@
     "tooMany": "Prea multe linkuri într-un timp scurt. Încearcă mai târziu.",
     "failed": "Nu a mers. Încearcă din nou.",
     "profileLine": "Emailurile de notificare încep după ce confirmi {email}."
+  },
+  "management": {
+    "title": "Administrare",
+    "bookings": "Rezervări",
+    "settings": "Setări",
+    "backToBookings": "Mergi la rezervări"
   }
 }

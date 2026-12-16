@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isLanguage, pickLanguage } from "@/lib/language";
+import { isManagementHost, isManagementPage, managementPage } from "@/lib/management-host";
 import {
   needsAccount,
   SESSION_COOKIE,
@@ -23,6 +24,9 @@ import {
  *   sent to /api/v1/auth, so it never reaches a page; with this note the page opens and the browser
  *   refreshes the session itself (src/lib/session.ts).
  *
+ * Management (decision D31): management.courtal.ro shows the venue calendar's pages and nothing of the
+ * Courtal app, and every other address answers as if those pages did not exist.
+ *
  * Neither cookie is checked here: this only decides which page to show. The pages hold no personal data,
  * and the backend checks the session on every API call.
  */
@@ -30,6 +34,16 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const named = pathname.split("/")[1];
   const language = isLanguage(named) ? named : null;
+  const rewrite = (page: string) => {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${language ?? pickLanguage(request.headers.get("accept-language"))}${page}`;
+    return NextResponse.rewrite(url);
+  };
+
+  if (isManagementHost(request.headers.get("host"))) return rewrite(managementPage(pathname));
+  // No page has this address, so it shows the not-found page (src/app/[lang]/[...missing]).
+  if (isManagementPage(pathname)) return rewrite("/not-found");
+
   const session = request.cookies.has(SESSION_COOKIE);
   const tab = needsAccount(pathname);
 
@@ -43,9 +57,7 @@ export function proxy(request: NextRequest) {
     // Addresses that already name a language (/en/games) are served as they are.
     response = NextResponse.next();
   } else {
-    const url = request.nextUrl.clone();
-    url.pathname = `/${pickLanguage(request.headers.get("accept-language"))}${pathname === "/" ? "" : pathname}`;
-    response = NextResponse.rewrite(url);
+    response = rewrite(pathname === "/" ? "" : pathname);
   }
 
   // Set by the server each time, so the note lasts as long as the person keeps coming back: browsers
