@@ -1,0 +1,131 @@
+package app.courtal.whatsapp;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.HashMap;
+import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * The bot's words in Romanian and English (decision D4), and dates and times in {@code Europe/Bucharest}. Times are
+ * "19:00-20:00", with a plain hyphen; no middle dots, dashes or exclamation marks (AGENTS.md section 4).
+ */
+@Component
+class Texts {
+
+    static final ZoneId ZONE = ZoneId.of("Europe/Bucharest");
+
+    private static final String[] DAYS_EN = {
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+    };
+    private static final String[] DAYS_RO = {"luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"};
+    private static final String[] DAYS_EN_SHORT = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+    private static final String[] DAYS_RO_SHORT = {"Lun", "Mar", "Mie", "Joi", "Vin", "Sâm", "Dum"};
+    private static final String[] MONTHS_EN = {
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+    };
+    private static final String[] MONTHS_RO = {
+        "ianuarie",
+        "februarie",
+        "martie",
+        "aprilie",
+        "mai",
+        "iunie",
+        "iulie",
+        "august",
+        "septembrie",
+        "octombrie",
+        "noiembrie",
+        "decembrie"
+    };
+    private static final String[] MONTHS_EN_SHORT = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    private static final String[] MONTHS_RO_SHORT = {
+        "ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "nov", "dec"
+    };
+
+    private final JdbcTemplate jdbc;
+    private volatile Map<String, String[]> sports;
+
+    Texts(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** The text in the chat's language: {@code ro} or {@code en}. */
+    static String t(Chat chat, String en, String ro) {
+        return chat.romanian() ? ro : en;
+    }
+
+    /** "Tennis" or "Tenis", from the seed's sports. */
+    String sport(Chat chat, String sportId) {
+        Map<String, String[]> names = sports;
+        if (names == null) {
+            Map<String, String[]> loaded = new HashMap<>();
+            jdbc.query("SELECT id, name_en, name_ro FROM sports", rs -> {
+                loaded.put(rs.getString(1), new String[] {rs.getString(2), rs.getString(3)});
+            });
+            sports = names = loaded;
+        }
+        String[] n = names.get(sportId);
+        return n == null ? sportId : chat.romanian() ? n[1] : n[0];
+    }
+
+    /** "Friday 18 December" or "vineri 18 decembrie". */
+    static String day(Chat chat, LocalDate d) {
+        int w = d.getDayOfWeek().getValue() - 1;
+        int m = d.getMonthValue() - 1;
+        return chat.romanian()
+                ? DAYS_RO[w] + " " + d.getDayOfMonth() + " " + MONTHS_RO[m]
+                : DAYS_EN[w] + " " + d.getDayOfMonth() + " " + MONTHS_EN[m];
+    }
+
+    /** "Today", "Tomorrow", then "Fri 18 Dec"; or "Azi", "Mâine", "Vin 18 dec". */
+    static String dayShort(Chat chat, LocalDate d, LocalDate today) {
+        if (d.equals(today)) {
+            return t(chat, "Today", "Azi");
+        }
+        if (d.equals(today.plusDays(1))) {
+            return t(chat, "Tomorrow", "Mâine");
+        }
+        int w = d.getDayOfWeek().getValue() - 1;
+        int m = d.getMonthValue() - 1;
+        return chat.romanian()
+                ? DAYS_RO_SHORT[w] + " " + d.getDayOfMonth() + " " + MONTHS_RO_SHORT[m]
+                : DAYS_EN_SHORT[w] + " " + d.getDayOfMonth() + " " + MONTHS_EN_SHORT[m];
+    }
+
+    /** "19:00-20:00". */
+    static String hours(Instant start, Instant end) {
+        return time(start) + "-" + time(end);
+    }
+
+    static String time(Instant i) {
+        ZonedDateTime z = i.atZone(ZONE);
+        return "%02d:%02d".formatted(z.getHour(), z.getMinute());
+    }
+
+    static LocalDate localDay(Instant i) {
+        return i.atZone(ZONE).toLocalDate();
+    }
+
+    /** "Teren 1, Friday 18 December, 19:00-20:00". */
+    static String when(Chat chat, String court, Instant start, Instant end) {
+        String w = day(chat, localDay(start)) + ", " + hours(start, end);
+        return court == null || court.isBlank() ? w : court + ", " + w;
+    }
+}

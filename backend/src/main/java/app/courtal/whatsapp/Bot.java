@@ -1,25 +1,560 @@
 package app.courtal.whatsapp;
 
+import static app.courtal.whatsapp.Texts.t;
+
+import app.courtal.whatsapp.Chat.Step;
+import app.courtal.whatsapp.VenueCalendar.Booking;
+import app.courtal.whatsapp.VenueCalendar.Outcome;
+import app.courtal.whatsapp.VenueCalendar.Slot;
+import app.courtal.whatsapp.VenueCalendar.Venue;
+import app.courtal.whatsapp.WhatsAppSender.Choice;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * The bot's answers. For now every message gets a short note that booking is coming; the booking conversation comes in
- * COURTAL-224.
+ * The booking conversation (COURTAL-224, decision D30). A player opens a venue's link ("Rezervare demo"), picks the
+ * sport, day, length and a free time, gives a name once and confirms; the booking goes into the venue calendar. "My
+ * bookings", "cancel" and the language work at any point. Choices are WhatsApp buttons and lists, so nothing typed has
+ * to be understood except the venue's name and the player's name.
  */
 @Component
 class Bot implements MessageHandler {
 
-    private final WhatsAppSender sender;
+    private static final Logger log = LoggerFactory.getLogger(Bot.class);
 
-    Bot(WhatsAppSender sender) {
+    /** Times per list: Meta allows 10 rows, and the last one may be "Later". */
+    private static final int TIMES_PER_PAGE = 9;
+
+    private static final Set<String> BOOK = Set.of(
+            "rezervare",
+            "rezerva",
+            "rezervare noua",
+            "book",
+            "booking",
+            "new booking",
+            "start",
+            "salut",
+            "buna",
+            "hello",
+            "hi");
+    private static final Set<String> MENU = Set.of("meniu", "menu", "ajutor", "help");
+    private static final Set<String> MINE =
+            Set.of("rezervarile mele", "rezervari", "rezervarile", "my bookings", "bookings");
+    private static final Set<String> CANCEL = Set.of("anuleaza", "anulare", "anulez", "cancel");
+    private static final Set<String> ENGLISH = Set.of("english", "engleza", "en");
+    private static final Set<String> ROMANIAN = Set.of("romana", "romanian", "ro");
+
+    private final WhatsAppChats chats;
+    private final VenueCalendar calendar;
+    private final WhatsAppSender sender;
+    private final Texts texts;
+    private final Clock clock;
+
+    Bot(WhatsAppChats chats, VenueCalendar calendar, WhatsAppSender sender, Texts texts, Clock clock) {
+        this.chats = chats;
+        this.calendar = calendar;
         this.sender = sender;
+        this.texts = texts;
+        this.clock = clock;
     }
 
     @Override
-    public void handle(IncomingMessage message) {
-        String text = "ro".equals(message.language())
-                ? "Salut. În curând vei putea rezerva un teren aici."
-                : "Hi. You'll soon be able to book a court here.";
-        sender.text(message.from(), text);
+    public void handle(IncomingMessage m) {
+        chats.with(m.from(), m.language(), chat -> {
+            try {
+                answer(chat, m);
+            } catch (VenueCalendar.Unavailable e) {
+                log.warn("WhatsApp message {}: {}", m.id(), e.getMessage());
+                text(
+                        chat,
+                        t(
+                                chat,
+                                "Booking isn't working right now. Try again in a few minutes.",
+                                "Rezervările nu merg acum. Încearcă din nou în câteva minute."));
+            }
+        });
+    }
+
+    private void answer(Chat chat, IncomingMessage m) {
+        String said = DemoCalendar.fold(m.text())
+                .replaceAll("[^a-z0-9 -]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        String choice = m.choice();
+        if (choice != null) {
+            choose(chat, m, choice);
+            return;
+        }
+        if (ENGLISH.contains(said) || ROMANIAN.contains(said)) {
+            chat.language = ENGLISH.contains(said) ? "en" : "ro";
+            menu(chat);
+            return;
+        }
+        if (MINE.contains(said)) {
+            showMine(chat);
+            return;
+        }
+        if (CANCEL.contains(said)) {
+            askWhichToCancel(chat);
+            return;
+        }
+        if (MENU.contains(said)) {
+            menu(chat);
+            return;
+        }
+        if (BOOK.contains(said)) {
+            chat.restart(true);
+            ask(chat, m);
+            return;
+        }
+        // "Rezervare demo", "Book demo": the venue's link.
+        for (String word : List.of("rezervare ", "rezerva ", "book ")) {
+            if (said.startsWith(word)) {
+                if (findVenue(chat, m, said.substring(word.length()).trim())) {
+                    return;
+                }
+            }
+        }
+        if (chat.step == Step.VENUE || chat.isNew) {
+            findVenue(chat, m, said);
+            return;
+        }
+        if (chat.step == Step.NAME && !m.text().isBlank()) {
+            String name = m.text().trim();
+            chat.name = name.length() > 60 ? name.substring(0, 60).trim() : name;
+            chat.step = Step.CONFIRM;
+            ask(chat, m);
+            return;
+        }
+        if (chat.step == Step.DONE) {
+            menu(chat);
+            return;
+        }
+        ask(chat, m);
+    }
+
+    /** Finds the venue by its link's word, then by name. Returns whether anything was answered. */
+    private boolean findVenue(Chat chat, IncomingMessage m, String text) {
+        if (text.length() < 2) {
+            chat.restart(false);
+            ask(chat, m);
+            return true;
+        }
+        Optional<Venue> bySlug = calendar.venueBySlug(text.replace(' ', '-'));
+        if (bySlug.isPresent()) {
+            chat.restart(false);
+            chat.venueId = bySlug.get().id();
+            chat.step = Step.SPORT;
+            ask(chat, m);
+            return true;
+        }
+        List<Venue> found = calendar.searchVenues(text);
+        chat.restart(false);
+        if (found.size() == 1) {
+            chat.venueId = found.getFirst().id();
+            chat.step = Step.SPORT;
+            ask(chat, m);
+        } else if (found.isEmpty()) {
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "I couldn't find a venue called \"" + text
+                                    + "\". Write its name as it appears on its sign or page.",
+                            "Nu am găsit nicio bază cu numele „" + text
+                                    + "”. Scrie numele așa cum apare pe firma sau pagina ei."));
+        } else {
+            List<Choice> rows =
+                    found.stream().map(v -> new Choice("v:" + v.id(), v.name())).toList();
+            sender.list(chat.phone, t(chat, "Which venue?", "Care bază?"), t(chat, "Venues", "Baze"), rows);
+        }
+        return true;
+    }
+
+    private void choose(Chat chat, IncomingMessage m, String choice) {
+        String value = choice.contains(":") ? choice.substring(choice.indexOf(':') + 1) : "";
+        try {
+            switch (choice.contains(":") ? choice.substring(0, choice.indexOf(':')) : choice) {
+                case "menu" -> {
+                    switch (value) {
+                        case "mine" -> showMine(chat);
+                        case "cancel" -> askWhichToCancel(chat);
+                        default -> {
+                            chat.restart(true);
+                            ask(chat, m);
+                        }
+                    }
+                }
+                case "lang" -> {
+                    chat.language = chat.romanian() ? "en" : "ro";
+                    menu(chat);
+                }
+                case "v" -> {
+                    chat.restart(false);
+                    chat.venueId = UUID.fromString(value);
+                    chat.step = Step.SPORT;
+                    ask(chat, m);
+                }
+                case "s" -> {
+                    chat.sportId = value;
+                    chat.step = Step.DAY;
+                    ask(chat, m);
+                }
+                case "d" -> {
+                    chat.day = LocalDate.parse(value);
+                    chat.step = Step.LENGTH;
+                    ask(chat, m);
+                }
+                case "l" -> {
+                    chat.lengthMinutes = Integer.parseInt(value);
+                    chat.page = 0;
+                    chat.step = Step.TIME;
+                    ask(chat, m);
+                }
+                case "m" -> {
+                    chat.page = Integer.parseInt(value);
+                    chat.step = Step.TIME;
+                    ask(chat, m);
+                }
+                case "t" -> {
+                    chat.startsAt = Instant.ofEpochSecond(Long.parseLong(value));
+                    chat.bookingKey = null;
+                    chat.step = chat.name == null ? Step.NAME : Step.CONFIRM;
+                    ask(chat, m);
+                }
+                case "n" -> {
+                    chat.name = m.profileName() == null ? m.text() : m.profileName();
+                    chat.step = Step.CONFIRM;
+                    ask(chat, m);
+                }
+                case "ok" -> book(chat, m);
+                case "chg" -> {
+                    chat.page = 0;
+                    chat.step = Step.TIME;
+                    ask(chat, m);
+                }
+                case "c" -> cancel(chat, UUID.fromString(value));
+                default -> ask(chat, m);
+            }
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            // A choice from an old message that no longer makes sense: ask the current question again.
+            ask(chat, m);
+        }
+    }
+
+    /** Asks the question of the chat's step, skipping a step that has only one answer. */
+    private void ask(Chat chat, IncomingMessage m) {
+        if (chat.step == Step.VENUE) {
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "Which venue would you like to book at? Write its name.",
+                            "La ce bază vrei să rezervi? Scrie numele ei."));
+            return;
+        }
+        if (chat.step == Step.DONE) {
+            menu(chat);
+            return;
+        }
+        Optional<Venue> found = calendar.venue(chat.venueId);
+        if (found.isEmpty()) {
+            chat.restart(false);
+            ask(chat, m);
+            return;
+        }
+        Venue venue = found.get();
+        switch (chat.step) {
+            case SPORT -> {
+                List<String> sports = venue.sportIds();
+                if (sports.size() == 1) {
+                    chat.sportId = sports.getFirst();
+                    chat.step = Step.DAY;
+                    ask(chat, m);
+                    return;
+                }
+                List<Choice> choices = sports.stream()
+                        .map(s -> new Choice("s:" + s, texts.sport(chat, s)))
+                        .toList();
+                String body = venue.name() + ". " + t(chat, "What would you like to play?", "Ce vrei să joci?");
+                if (choices.size() <= WhatsAppSender.MAX_BUTTONS) {
+                    sender.buttons(chat.phone, body, choices);
+                } else {
+                    sender.list(chat.phone, body, t(chat, "Sports", "Sporturi"), choices);
+                }
+            }
+            case DAY ->
+                sender.list(chat.phone, t(chat, "Which day?", "În ce zi?"), t(chat, "Days", "Zile"), days(chat, venue));
+            case LENGTH -> {
+                List<Integer> lengths = venue.rules().lengthsMinutes();
+                if (lengths.size() == 1) {
+                    chat.lengthMinutes = lengths.getFirst();
+                    chat.page = 0;
+                    chat.step = Step.TIME;
+                    ask(chat, m);
+                    return;
+                }
+                List<Choice> choices = lengths.stream()
+                        .map(l -> new Choice("l:" + l, l + " min"))
+                        .toList();
+                if (choices.size() <= WhatsAppSender.MAX_BUTTONS) {
+                    sender.buttons(chat.phone, t(chat, "How long?", "Cât timp?"), choices);
+                } else {
+                    sender.list(chat.phone, t(chat, "How long?", "Cât timp?"), t(chat, "Lengths", "Durate"), choices);
+                }
+            }
+            case TIME -> askTime(chat, venue);
+            case NAME -> {
+                if (chat.name != null) {
+                    chat.step = Step.CONFIRM;
+                    ask(chat, m);
+                    return;
+                }
+                String question = t(chat, "What name should the booking be under?", "Pe ce nume fac rezervarea?");
+                if (m.profileName() != null && !m.profileName().isBlank()) {
+                    sender.buttons(
+                            chat.phone,
+                            question + " " + t(chat, "Or write another one.", "Sau scrie altul."),
+                            List.of(new Choice("n:profile", m.profileName())));
+                } else {
+                    text(chat, question);
+                }
+            }
+            case CONFIRM -> {
+                if (chat.bookingKey == null) {
+                    chat.bookingKey = UUID.randomUUID();
+                }
+                Instant end = chat.startsAt.plusSeconds(chat.lengthMinutes * 60L);
+                String summary = texts.sport(chat, chat.sportId) + t(chat, " at ", " la ") + venue.name() + ", "
+                        + Texts.day(chat, Texts.localDay(chat.startsAt)) + ", " + Texts.hours(chat.startsAt, end)
+                        + t(chat, ", under the name ", ", pe numele ") + chat.name + ". "
+                        // The venue gets the name and the WhatsApp number with the booking; the player is told first.
+                        + t(
+                                chat,
+                                venue.name() + " will see your name and phone number.",
+                                venue.name() + " va vedea numele și numărul tău de telefon.");
+                sender.buttons(
+                        chat.phone,
+                        summary,
+                        List.of(
+                                new Choice("ok", t(chat, "Book", "Rezervă")),
+                                new Choice("chg", t(chat, "Another time", "Altă oră"))));
+            }
+            default -> menu(chat);
+        }
+    }
+
+    private List<Choice> days(Chat chat, Venue venue) {
+        LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
+        int count = Math.min(venue.rules().maxDaysAhead() + 1, WhatsAppSender.MAX_ROWS);
+        List<Choice> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            LocalDate d = today.plusDays(i);
+            rows.add(new Choice("d:" + d, Texts.dayShort(chat, d, today)));
+        }
+        return rows;
+    }
+
+    private void askTime(Chat chat, Venue venue) {
+        List<Slot> slots = calendar.availability(venue.id(), chat.day, chat.sportId, chat.lengthMinutes);
+        if (slots.isEmpty()) {
+            chat.step = Step.DAY;
+            sender.list(
+                    chat.phone,
+                    t(
+                            chat,
+                            "There are no free times on " + Texts.day(chat, chat.day) + ". Pick another day.",
+                            "Nu mai sunt ore libere " + Texts.day(chat, chat.day) + ". Alege altă zi."),
+                    t(chat, "Days", "Zile"),
+                    days(chat, venue));
+            return;
+        }
+        int from = Math.min(chat.page * TIMES_PER_PAGE, Math.max(0, slots.size() - 1));
+        List<Slot> page = slots.subList(from, Math.min(slots.size(), from + TIMES_PER_PAGE));
+        List<Choice> rows = new ArrayList<>();
+        page.forEach(
+                s -> rows.add(new Choice("t:" + s.startsAt().getEpochSecond(), Texts.hours(s.startsAt(), s.endsAt()))));
+        if (from + TIMES_PER_PAGE < slots.size()) {
+            rows.add(new Choice("m:" + (chat.page + 1), t(chat, "Later", "Mai târziu")));
+        }
+        sender.list(
+                chat.phone,
+                t(
+                        chat,
+                        "Free times on " + Texts.day(chat, chat.day) + ".",
+                        "Ore libere " + Texts.day(chat, chat.day) + "."),
+                t(chat, "Times", "Ore"),
+                rows);
+    }
+
+    private void book(Chat chat, IncomingMessage m) {
+        if (chat.step != Step.CONFIRM || chat.startsAt == null || chat.bookingKey == null) {
+            ask(chat, m);
+            return;
+        }
+        Venue venue = calendar.venue(chat.venueId).orElse(null);
+        if (venue == null) {
+            chat.restart(false);
+            ask(chat, m);
+            return;
+        }
+        Outcome o = calendar.book(
+                venue.id(),
+                new VenueCalendar.NewBooking(
+                        chat.sportId, chat.startsAt, chat.lengthMinutes, chat.name, "+" + chat.phone),
+                chat.bookingKey);
+        if (o.booking() != null) {
+            Booking b = o.booking();
+            String when = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
+            if ("pending".equals(b.status())) {
+                text(
+                        chat,
+                        t(
+                                chat,
+                                "Request sent to " + venue.name() + " for " + when + ". You'll get their answer here.",
+                                "Am trimis cererea la " + venue.name() + " pentru " + when
+                                        + ". Primești răspunsul aici."));
+            } else {
+                text(
+                        chat,
+                        t(
+                                chat,
+                                "Booked: " + when + ", at " + venue.name() + ". To cancel, write cancel.",
+                                "Gata, ai rezervat: " + when + ", la " + venue.name()
+                                        + ". Ca să anulezi, scrie „anulează”."));
+            }
+            chat.restart(true);
+            chat.step = Step.DONE;
+            return;
+        }
+        chat.bookingKey = null;
+        chat.page = 0;
+        chat.step = Step.TIME;
+        text(
+                chat,
+                "slot-taken".equals(o.refusal())
+                        ? t(
+                                chat,
+                                "Someone just took that time. Pick another one.",
+                                "Cineva tocmai a luat ora asta. Alege alta.")
+                        : t(
+                                chat,
+                                "That time can't be booked any more. Pick another one.",
+                                "Ora asta nu mai poate fi rezervată. Alege alta."));
+        ask(chat, m);
+    }
+
+    private void showMine(Chat chat) {
+        List<Booking> mine = calendar.upcoming("+" + chat.phone);
+        if (mine.isEmpty()) {
+            sender.buttons(
+                    chat.phone,
+                    t(chat, "You have no upcoming bookings.", "Nu ai nicio rezervare."),
+                    List.of(new Choice("menu:new", t(chat, "New booking", "Rezervare nouă"))));
+            return;
+        }
+        Map<UUID, String> venues = new HashMap<>();
+        StringBuilder s = new StringBuilder(t(chat, "Your bookings:", "Rezervările tale:"));
+        for (Booking b : mine) {
+            s.append("\n")
+                    .append(Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt()))
+                    .append(", ")
+                    .append(venueName(venues, b.venueId()));
+            if ("pending".equals(b.status())) {
+                s.append(t(chat, " (waiting for the venue)", " (așteaptă confirmarea bazei)"));
+            }
+        }
+        sender.buttons(
+                chat.phone,
+                s.toString(),
+                List.of(
+                        new Choice("menu:new", t(chat, "New booking", "Rezervare nouă")),
+                        new Choice("menu:cancel", t(chat, "Cancel one", "Anulează una"))));
+    }
+
+    private void askWhichToCancel(Chat chat) {
+        List<Booking> mine = calendar.upcoming("+" + chat.phone);
+        if (mine.isEmpty()) {
+            showMine(chat);
+            return;
+        }
+        Map<UUID, String> venues = new HashMap<>();
+        LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
+        List<Choice> rows = mine.stream()
+                .limit(WhatsAppSender.MAX_ROWS)
+                .map(b -> new Choice(
+                        "c:" + b.id(),
+                        Texts.dayShort(chat, Texts.localDay(b.startsAt()), today) + " " + Texts.time(b.startsAt()),
+                        b.courtName() + ", " + venueName(venues, b.venueId())))
+                .toList();
+        sender.list(
+                chat.phone,
+                t(chat, "Which booking do you want to cancel?", "Ce rezervare vrei să anulezi?"),
+                t(chat, "Bookings", "Rezervări"),
+                rows);
+    }
+
+    private void cancel(Chat chat, UUID bookingId) {
+        boolean mine = calendar.upcoming("+" + chat.phone).stream().anyMatch(b -> b.id().equals(bookingId));
+        if (!mine) {
+            showMine(chat);
+            return;
+        }
+        Outcome o = calendar.cancel(bookingId);
+        if (o.booking() != null) {
+            Booking b = o.booking();
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "Cancelled: " + Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt()) + ".",
+                            "Am anulat: " + Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt()) + "."));
+            return;
+        }
+        text(
+                chat,
+                switch (o.refusal()) {
+                    case "too-late-to-cancel" ->
+                        t(
+                                chat,
+                                "It's too late to cancel here. Call the venue.",
+                                "E prea târziu să anulezi aici. Sună la bază.");
+                    case "booking-past" -> t(chat, "That booking has already started.", "Rezervarea a început deja.");
+                    default ->
+                        t(
+                                chat,
+                                "That booking can't be cancelled here. Call the venue.",
+                                "Rezervarea asta nu poate fi anulată aici. Sună la bază.");
+                });
+    }
+
+    private void menu(Chat chat) {
+        chat.step = Step.DONE;
+        sender.buttons(
+                chat.phone,
+                t(chat, "What would you like to do?", "Ce vrei să faci?"),
+                List.of(
+                        new Choice("menu:new", t(chat, "New booking", "Rezervare nouă")),
+                        new Choice("menu:mine", t(chat, "My bookings", "Rezervările mele")),
+                        new Choice("lang", t(chat, "Română", "English"))));
+    }
+
+    private String venueName(Map<UUID, String> cache, UUID id) {
+        return cache.computeIfAbsent(id, k -> calendar.venue(k).map(Venue::name).orElse(""));
+    }
+
+    private void text(Chat chat, String body) {
+        sender.text(chat.phone, body);
     }
 }
