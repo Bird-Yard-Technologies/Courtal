@@ -26,6 +26,10 @@
   outline: none;
 }
 
+.add {
+  margin-left: auto;
+}
+
 .failed {
   display: flex;
   flex-wrap: wrap;
@@ -171,6 +175,31 @@
   background: var(--m-hover);
   font-size: 0.9375rem;
   font-weight: 600;
+}
+
+/* The time the side panel is choosing: above the other bookings, so a clash shows, and under the one being changed. */
+.chosen {
+  position: absolute;
+  top: calc(var(--at) * var(--hour));
+  right: 9px;
+  left: 4px;
+  z-index: 2;
+  height: calc(var(--long) * var(--hour));
+  padding: 0.5rem 12px;
+  overflow: hidden;
+  border: 1.5px solid var(--m-green);
+  border-radius: var(--m-radius-booking);
+  background: var(--m-hover);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.chosen[data-taken] {
+  border-color: var(--m-danger);
+  background: rgba(184, 19, 44, 0.1);
+  color: var(--m-danger);
 }
 
 .hourLine,

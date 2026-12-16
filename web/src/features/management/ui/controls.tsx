@@ -60,15 +60,30 @@ export function IconButton({
   );
 }
 
-/** A line of text to type, with its label above. */
-export function TextField({ label, ...rest }: ComponentProps<"input"> & { label: ReactNode }) {
+/** A line of text to type, with its label above, and what is wrong with it below, in red. */
+export function TextField({
+  label,
+  error,
+  ...rest
+}: ComponentProps<"input"> & { label: ReactNode; error?: string }) {
   const id = useId();
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
-      <input id={id} className={styles.input} {...rest} />
+      <input
+        id={id}
+        className={styles.input}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        {...rest}
+      />
+      {error && (
+        <span id={`${id}-error`} className={styles.error}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -106,13 +121,15 @@ export function ListField({
 export function ChoiceRow<T extends string>({
   label,
   hideLabel,
+  fit = true,
   options,
   value,
   onChange,
 }: {
   label: string;
-  /** Only for screen readers, and as wide as its words: "Zi" and "Săptămână" in the calendar's bar. */
+  /** Only for screen readers. Then it is as wide as its words, as "Zi" and "Săptămână" in the calendar's bar, unless `fit` is false. */
   hideLabel?: boolean;
+  fit?: boolean;
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -120,7 +137,7 @@ export function ChoiceRow<T extends string>({
   const id = useId();
   const control = { options, value, onChange };
   if (hideLabel) {
-    return <SegmentedControl label={label} className={cx(styles.choice, styles.fit)} {...control} />;
+    return <SegmentedControl label={label} className={cx(styles.choice, fit && styles.fit)} {...control} />;
   }
   return (
     <div className={styles.field}>

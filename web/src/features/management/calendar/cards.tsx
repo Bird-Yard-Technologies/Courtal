@@ -50,6 +50,36 @@ function Problem({ text }: { text: string | undefined }) {
   );
 }
 
+/** "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. */
+export function CancelQuestion({
+  booking,
+  open,
+  onKeep,
+  onConfirm,
+}: {
+  booking: CourtBooking;
+  open: boolean;
+  onKeep: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useMessages().management;
+  const name = booking.customerName ?? t.noName;
+  return (
+    <ConfirmDialog
+      open={open}
+      title={t.cancelTitle}
+      body={format(booking.source === "whatsapp" ? t.cancelWhatsApp : t.cancelBody, {
+        name,
+        time: timesOf(booking),
+      })}
+      cancelLabel={t.keep}
+      confirmLabel={t.cancel}
+      onCancel={onKeep}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
 /** The quick check (designs 4 and 5): who, when, and one button for the money. */
 export function BookingCard({
   booking,
@@ -130,13 +160,10 @@ export function BookingCard({
       </div>
       <Problem text={problem} />
       {/* Inside the card, so a click in the question does not close it. */}
-      <ConfirmDialog
+      <CancelQuestion
+        booking={booking}
         open={asking}
-        title={t.cancelTitle}
-        body={format(booking.source === "whatsapp" ? t.cancelWhatsApp : t.cancelBody, { name, time })}
-        cancelLabel={t.keep}
-        confirmLabel={t.cancel}
-        onCancel={() => setAsking(false)}
+        onKeep={() => setAsking(false)}
         onConfirm={() => {
           setAsking(false);
           void run(() => cancelBooking(booking), onCancelled);
