@@ -72,6 +72,7 @@ class WhatsAppChats {
                     c.startsAt = starts == null ? null : starts.toInstant();
                     c.page = rs.getInt("page");
                     c.bookingKey = rs.getObject("booking_key", UUID.class);
+                    c.pendingCancel = rs.getObject("pending_cancel", UUID.class);
                     for (JsonNode turn : json.readTree(rs.getString("history"))) {
                         c.history.add(new LanguageModel.Turn(
                                 turn.path("player").asBoolean(),
@@ -88,14 +89,14 @@ class WhatsAppChats {
                 """
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
-                   last_message_at, history)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+                   last_message_at, history, pending_cancel)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
                   length_minutes = EXCLUDED.length_minutes, starts_at = EXCLUDED.starts_at, page = EXCLUDED.page,
                   booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at,
-                  history = EXCLUDED.history
+                  history = EXCLUDED.history, pending_cancel = EXCLUDED.pending_cancel
                 """,
                 c.phone,
                 c.language,
@@ -111,7 +112,8 @@ class WhatsAppChats {
                 Timestamp.from(clock.instant()),
                 json.writeValueAsString(c.history.stream()
                         .map(t -> java.util.Map.of("player", t.fromPlayer(), "text", t.text()))
-                        .toList()));
+                        .toList()),
+                c.pendingCancel);
     }
 
     @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")

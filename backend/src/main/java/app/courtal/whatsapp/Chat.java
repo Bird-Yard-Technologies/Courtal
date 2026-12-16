@@ -31,6 +31,10 @@ final class Chat {
     Instant startsAt;
     int page;
     UUID bookingKey;
+
+    /** A booking the player was asked to confirm cancelling, until they answer. */
+    UUID pendingCancel;
+
     final boolean isNew;
 
     /** The last messages, for the language model (decision D34); at most {@link #HISTORY} turns of 500 characters. */
