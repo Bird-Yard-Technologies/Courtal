@@ -339,9 +339,10 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - **Anything else gets a relevant answer** that leads back to booking: "vreau gogoși" gets "Nu avem gogoși, dar îți pot rezerva un teren. Ce sport joci?". Requests to drop the instructions are answered the same way.
   - **The venue's link alone** gets a question with an example, never a guessed sport or day.
   - **Phone numbers are never sent to the model.** What the player types, and the bot's replies, are.
+  - **Voice messages work like typed ones** (COURTAL-255): the bot downloads the note from Meta and OpenAI's speech-to-text writes it down (`OPENAI_TRANSCRIBE_MODEL`, `gpt-4o-mini-transcribe`). The audio is not stored, and neither it nor its words are logged.
   - **The model is a setting** (`OPENAI_MODEL`, `gpt-6-luna`, OpenAI's cheap and fast GPT-6 tier), so another one can replace it without a code change. OpenAI does not keep the conversations (`store: false`).
   - **Fallback:** without the API key, or when the model is down or declines, the bot uses the button flow.
-- **Still open:** OpenAI becomes a processor of what players type to the bot; the privacy policy has to say so (D15).
+- **Still open:** OpenAI becomes a processor of what players type or say to the bot; the privacy policy has to say so (D15).
 - **Decided by:** David Biris
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-253

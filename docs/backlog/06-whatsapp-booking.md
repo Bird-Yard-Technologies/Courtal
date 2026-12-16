@@ -134,3 +134,17 @@ Built by David's colleague, outside this repository, following `api/venue-calend
 **Done when**
 - Unit tests drive the conversation with a scripted model: booking, a taken time, cancelling, a refusal and a failed call falling back to buttons.
 - A test set of real messages in Romanian and English runs against the real model when a key is set, and is left out of CI.
+
+## STORY E21-S8 | Understand voice messages to the bot | backend | S | m5 | needs: E21-S7
+
+A voice message works like a typed one: "Vreau tenis mâine la 19", said, books the same way.
+
+**What to build**
+- **The voice note:** downloaded from Meta (the media id, then its address, both with the access token). Notes larger than 2 MB are refused.
+- **Transcription:** OpenAI's speech-to-text (`OPENAI_TRANSCRIBE_MODEL`, `gpt-4o-mini-transcribe` to start), with a hint about courts, sports and times. The text then goes through the bot as if it had been typed.
+- **Nothing kept:** the audio is not stored, and neither the audio nor its text is logged.
+- **When it cannot listen:** without the OpenAI key, the bot asks the player to write. When a note cannot be understood, it asks the player to write or try again.
+
+**Done when**
+- Tests cover reading the voice note from Meta's webhook, the download and the transcription against fakes of Meta and OpenAI, and a booking from a voice note.
+- A real voice note, made with OpenAI's text-to-speech, is transcribed in a test that runs only with a key.
