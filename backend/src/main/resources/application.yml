@@ -77,6 +77,14 @@ courtal:
   reference-data:
     # kit/data/seed.json, copied into the jar by the build.
     seed: classpath:seed/seed.json
+  whatsapp:
+    # The WhatsApp booking bot (decision D30), on Meta's WhatsApp Cloud API. Off, and its addresses answer 404, until
+    # the first four are set; see infra/production.env.example for where each one comes from.
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    graph-url: ${WHATSAPP_GRAPH_URL:https://graph.facebook.com/v23.0}
   places:
     # Romania's towns and communes and their boundaries, built by tools/places/build_places.py (COURTAL-134).
     list: classpath:places/places.csv
