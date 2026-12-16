@@ -85,6 +85,14 @@ courtal:
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     graph-url: ${WHATSAPP_GRAPH_URL:https://graph.facebook.com/v23.0}
+    calendar:
+      # Where bookings go: "demo", a built-in calendar with one demo venue for pitches, or "remote", the venue calendar
+      # at base-url (api/venue-calendar/openapi.yaml). The events secret checks the calendar's events; empty: the
+      # events address answers 404.
+      mode: ${CALENDAR_MODE:demo}
+      base-url: ${CALENDAR_BASE_URL:}
+      api-key: ${CALENDAR_API_KEY:}
+      events-secret: ${CALENDAR_EVENTS_SECRET:}
   places:
     # Romania's towns and communes and their boundaries, built by tools/places/build_places.py (COURTAL-134).
     list: classpath:places/places.csv
