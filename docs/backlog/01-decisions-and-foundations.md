@@ -347,6 +347,27 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 **What this changes.** The spec's "no bookings" rule, for venues that use the calendar. The stories are in `docs/backlog/06-whatsapp-booking.md` (epic E21).
 
+## TASK D31 | Decide whether the venue calendar is built inside the Courtal app | team,decision | S | m5 | needs: D30
+
+**Question.** D30 makes the venue calendar a separate tool at `management.courtal.ro`, which the WhatsApp bot calls over the internet with a key. Should it be built inside the Courtal app instead?
+
+**Decision.** Yes (David Biris, 2026-12-16):
+
+- **One app, one database.** The calendar is part of the Courtal backend and website, so the bot books into it directly. A booking from the bot and one an admin adds are checked against each other in the same database, with no keys, signed events or retries between two servers.
+- **The admin screens** may still open at `management.courtal.ro`, served by the same website.
+- **The calendar gets paths of its own** in `api/openapi.yaml`; the separate contract's `/api/v1/venues` paths would clash with Courtal's.
+- **The work follows AGENTS.md:** the calendar's backend is agent A's, its screens agent B's.
+
+**What this changes.** D30's "separate tool" and its contract (`api/venue-calendar/`, COURTAL-219), which now only keep their rules. COURTAL-225 and COURTAL-226 are replaced by the venue calendar's own epic.
+
+## TASK D32 | Decide whether venue bookings survive the launch reset | team,decision | S | m5 | needs: D14, D31
+
+**Question.** D14 resets the database at the public launch. Venues may already have real bookings in the calendar by then. Are they kept?
+
+**Decision.** Yes (David Biris, 2026-12-16). The launch reset clears player data only and keeps the venue calendar's data: venues' admins, courts, opening hours and bookings. The reset is a script that names every table it clears, so nothing of the calendar's is cleared by accident.
+
+**What this changes.** D14's launch reset.
+
 # EPIC E0 | Project foundations | m0
 
 Everything both agents need before feature work can start:

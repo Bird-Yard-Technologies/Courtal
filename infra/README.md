@@ -56,7 +56,7 @@ docker compose -f infra/docker-compose.prod.yml up -d
 
 ## courtal.ro
 
-https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). There is no separate staging: every commit on main goes straight to courtal.ro once CI has passed on it, and the database is reset at the public launch. `staging.courtal.ro`, the former staging address, sends visitors on to courtal.ro.
+https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). There is no separate staging: every commit on main goes straight to courtal.ro once CI has passed on it, and the database is reset at the public launch, except the venue calendar's data (D32). `staging.courtal.ro`, the former staging address, sends visitors on to courtal.ro.
 
 - **Email:** real email, through the Google Workspace relay from `noreply@courtal.ro` (D13). The relay knows the server by its IP addresses, so `MAIL_AUTH=false`.
 - **Search engines:** the Caddyfile sends `X-Robots-Tag: noindex` until the public launch. There is no `robots.txt` block, because WhatsApp and other link preview crawlers must still read invite pages.

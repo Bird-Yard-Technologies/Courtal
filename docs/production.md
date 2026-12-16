@@ -7,7 +7,7 @@ How production is run, backed up, restored and rolled back (COURTAL-101). How th
 - **Address:** https://courtal.ro. The former `staging.courtal.ro` sends visitors on to it.
 - **Server:** Hetzner Cloud `courtal-1` (CPX02, Helsinki), IP `5.222.55.9` (decision D14). SSH as `root` with a team member's key.
 - **Stack:** `/opt/courtal/infra` (compose project `courtal-prod`). Its settings and secrets are in `/opt/courtal/infra/.env`, owned by `deploy`, mode 600. Never copy them off the server.
-- **Deploys:** every commit on main, once CI passes (the Deploy workflow on GitHub). There is no separate staging; the database is reset at the public launch.
+- **Deploys:** every commit on main, once CI passes (the Deploy workflow on GitHub). There is no separate staging; the database is reset at the public launch, except the venue calendar's data (D32).
 - **Backups:** `/opt/courtal/backups/courtal-<time>.sql.gz`, every night at 03:30 Cluj time, kept 30 days.
 
 ## Looking at it
