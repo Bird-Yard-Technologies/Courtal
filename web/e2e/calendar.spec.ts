@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { booking, setUpCalendar, TODAY } from "./calendar-fixtures";
+import { booking, setUpCalendar, spotAt, tile, TODAY } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
@@ -19,27 +19,8 @@ test.beforeEach(({}, testInfo) => {
   test.skip(!projects.includes(testInfo.project.name), "Runs at computer sizes, once per browser engine.");
 });
 
-const tile = (page: Page, name: RegExp | string) =>
-  page
-    .getByRole("region")
-    .getByRole("button", { name: typeof name === "string" ? new RegExp(`^${name}`) : name });
 const card = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const question = (page: Page) => page.getByRole("alertdialog");
-
-/** The middle of a time on a court, on the screen. */
-async function spotAt(page: Page, court: number, time: string) {
-  const [h, m] = time.split(":").map(Number);
-  return page.evaluate(
-    ({ court, hour }) => {
-      const column = document.querySelectorAll<HTMLElement>("[class*='spots']")[court - 1];
-      const scroller = document.querySelector<HTMLElement>("[role='region']")!;
-      const top = () => column.getBoundingClientRect().top + ((hour - 7) / 16) * column.clientHeight;
-      scroller.scrollTop += top() - window.innerHeight / 2;
-      return { x: column.getBoundingClientRect().left + 40, y: top() };
-    },
-    { court, hour: h + m / 60 },
-  );
-}
 
 test("the day shows every court, who has booked and who has paid", async ({ page }) => {
   await setUpCalendar(page);
