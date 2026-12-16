@@ -55,13 +55,13 @@ class Bot implements MessageHandler {
     private static final Set<String> ENGLISH = Set.of("english", "engleza", "en");
     private static final Set<String> ROMANIAN = Set.of("romana", "romanian", "ro");
 
-    private final Chats chats;
+    private final WhatsAppChats chats;
     private final VenueCalendar calendar;
     private final WhatsAppSender sender;
     private final Texts texts;
     private final Clock clock;
 
-    Bot(Chats chats, VenueCalendar calendar, WhatsAppSender sender, Texts texts, Clock clock) {
+    Bot(WhatsAppChats chats, VenueCalendar calendar, WhatsAppSender sender, Texts texts, Clock clock) {
         this.chats = chats;
         this.calendar = calendar;
         this.sender = sender;

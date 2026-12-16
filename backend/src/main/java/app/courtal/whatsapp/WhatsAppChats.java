@@ -14,10 +14,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Keeps each player's chat in {@code whatsapp_chats}. One message per player is handled at a time, so two quick taps
- * cannot book twice. Chats are deleted 30 days after the player's last message.
+ * cannot book twice. WhatsAppChats are deleted 30 days after the player's last message.
  */
 @Component
-class Chats {
+class WhatsAppChats {
 
     static final Duration FORGET_AFTER = Duration.ofDays(30);
 
@@ -25,7 +25,7 @@ class Chats {
     private final Clock clock;
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
-    Chats(JdbcTemplate jdbc, Clock clock) {
+    WhatsAppChats(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
         for (int i = 0; i < locks.length; i++) {

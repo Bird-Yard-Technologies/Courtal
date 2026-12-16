@@ -18,10 +18,10 @@ class CalendarEvents {
 
     private final JdbcTemplate jdbc;
     private final VenueCalendar calendar;
-    private final Chats chats;
+    private final WhatsAppChats chats;
     private final WhatsAppSender sender;
 
-    CalendarEvents(JdbcTemplate jdbc, VenueCalendar calendar, Chats chats, WhatsAppSender sender) {
+    CalendarEvents(JdbcTemplate jdbc, VenueCalendar calendar, WhatsAppChats chats, WhatsAppSender sender) {
         this.jdbc = jdbc;
         this.calendar = calendar;
         this.chats = chats;

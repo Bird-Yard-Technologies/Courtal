@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The booking conversation against the demo calendar (COURTAL-224, decision D30), in Romanian and English: a whole
- * booking, a time taken meanwhile, a double tap, my bookings and cancelling. Chats and sport names are kept in memory.
+ * booking, a time taken meanwhile, a double tap, my bookings and cancelling. WhatsAppChats and sport names are kept in memory.
  */
 class BotTest {
 
@@ -72,7 +72,7 @@ class BotTest {
         }
     }
 
-    static final class MemoryChats extends Chats {
+    static final class MemoryChats extends WhatsAppChats {
 
         final Map<String, Chat> chats = new HashMap<>();
 

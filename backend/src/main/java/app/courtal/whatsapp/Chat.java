@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Where a player's chat with the bot is up to. Changed by {@link Bot}, kept by {@link Chats}. */
+/** Where a player's chat with the bot is up to. Changed by {@link Bot}, kept by {@link WhatsAppChats}. */
 final class Chat {
 
     enum Step {
