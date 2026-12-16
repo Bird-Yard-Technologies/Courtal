@@ -816,5 +816,40 @@
     "changesSaved": "Modificările sunt salvate",
     "noShowSaved": "Am notat că nu a venit",
     "cameSaved": "Am notat că a venit"
+  },
+  "safety": {
+    "report": "Raportează",
+    "block": "Blochează",
+    "unblock": "Deblochează",
+    "reportPlayer": "Raportare: {name}",
+    "reportMessage": "Raportează un mesaj de la {name}",
+    "why": "Ce nu este în regulă?",
+    "reasons": {
+      "harassment": "Insulte, amenințări sau hărțuire",
+      "offensive": "Conținut de ură, sexual sau ofensator",
+      "spam": "Spam, înșelătorii sau reclame",
+      "other": "Altceva"
+    },
+    "details": "Ce s-a întâmplat (opțional)",
+    "detailsOther": "Ce s-a întâmplat",
+    "pickReason": "Alege ce nu este în regulă.",
+    "detailsNeeded": "Spune ce s-a întâmplat.",
+    "send": "Trimite raportul",
+    "sent": "Raport trimis. Echipa citește fiecare raport, iar {name} nu află.",
+    "reportFailed": "Raportul nu a putut fi trimis. Încearcă din nou.",
+    "tooMany": "Prea multe rapoarte într-un timp scurt. Încearcă mai târziu.",
+    "messageGone": "Acest mesaj nu mai este în conversațiile tale.",
+    "blockTitle": "Blochezi jucătorul {name}?",
+    "blockBody": "{name} nu mai poate cere să intre în meciurile tale, iar voi nu vă mai vedeți meciurile deschise și nu mai sunteți potriviți. {name} nu află.",
+    "cancel": "Anulează",
+    "blocked": "Jucător blocat: {name}",
+    "unblocked": "Jucător deblocat: {name}",
+    "blockFailed": "Nu a mers. Încearcă din nou.",
+    "blockedPeople": "Persoane blocate",
+    "noBlocked": "Nu ai blocat pe nimeni.",
+    "blockedFailed": "Lista nu a putut fi încărcată.",
+    "more": "Arată mai multe",
+    "unblockLabel": "Deblochează {name}",
+    "messageOptions": "Opțiuni pentru mesajul de la {name}"
   }
 }

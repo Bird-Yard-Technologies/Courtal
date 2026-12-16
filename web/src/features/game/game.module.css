@@ -822,3 +822,35 @@ button.player:focus-visible {
   font-weight: 600;
   user-select: all;
 }
+
+/* Report and Block on a player's sheet (COURTAL-171): two quiet buttons side by side under the level. */
+.safetyButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.safetyButton {
+  flex: 1 1 8rem;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-tag);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.safetyButton:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.safetyButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

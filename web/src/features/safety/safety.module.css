@@ -1,0 +1,161 @@
+/* Report and Block (COURTAL-171): the report form, and the list of blocked people. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-bubble);
+  background: var(--color-white);
+  box-shadow: var(--shadow-bubble);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: -6px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-danger);
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.blocked {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-info);
+}
+
+.blockedRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.blockedRow + .blockedRow {
+  border-top: 1px solid var(--color-divider);
+}
+
+.blockedName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.rowButton,
+.more {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: var(--color-tag);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more {
+  display: block;
+  margin: 12px auto 0;
+}
+
+.rowButton:focus-visible,
+.more:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.rowButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The menu of another person's chat message: a 44 px "⋯" button, and the menu under it. */
+.messageMenu {
+  position: relative;
+  flex: none;
+  align-self: center;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-chevron);
+  cursor: pointer;
+}
+
+.dots:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  min-width: 9rem;
+  padding: 4px;
+  border-radius: var(--radius-chip);
+  border: var(--glass-border);
+  background: var(--glass-background);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .menuItem:hover {
+    background: var(--color-track);
+  }
+}

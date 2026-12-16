@@ -117,6 +117,17 @@
   align-self: flex-start;
 }
 
+/* The bubble, then the message's menu (COURTAL-171). */
+.otherRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.otherRow .bubble {
+  min-width: 0;
+}
+
 .mine {
   align-self: flex-end;
 }
