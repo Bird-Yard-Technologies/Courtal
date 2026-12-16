@@ -6,7 +6,7 @@ The API contract, `openapi.yaml`. It is the single source of truth for every end
 
 The rules every endpoint follows are in `CONVENTIONS.md`.
 
-`venue-calendar/` holds a second, separate contract: the API the venue calendar at `management.courtal.ro` offers to Courtal's WhatsApp booking bot, with a guide for building it (`venue-calendar/README.md`).
+`venue-calendar/` holds a second, separate contract: the API the venue calendar at `management.courtal.ro` offers to Courtal's WhatsApp booking bot, with a guide for building it (`venue-calendar/README.md`). Decision D31 replaced it: the calendar is part of this app, and its calls are in `openapi.yaml` under `/api/v1/management`. The folder goes away with COURTAL-251.
 
 **Owner:** agent A (backend). Agent B never edits this folder. To ask for a change, comment on the Jira story.
 
