@@ -5,38 +5,117 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.courtal.IntegrationTest;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * The WhatsApp bot's addresses (COURTAL-222, decision D30): Meta and the venue calendar reach them without signing in
- * and without a CSRF token. Until COURTAL-223 and COURTAL-224 build them, they answer 501.
+ * The WhatsApp bot's addresses (COURTAL-222, COURTAL-223, decision D30), with a Meta of our own on localhost: Meta's
+ * check, signed and unsigned messages, the bot's answer, and a repeated message answered once.
  */
 class WhatsAppApiTest extends IntegrationTest {
 
-    private static final String SIGNATURE = "sha256=" + "0".repeat(64);
+    static final FakeMeta META = new FakeMeta();
 
-    @Test
-    void metasCheckReachesTheBotWithoutSigningIn() throws Exception {
-        HttpResponse<String> r =
-                get("/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=x&hub.challenge=1158201444");
-        assertThat(r.statusCode()).isEqualTo(501);
+    @DynamicPropertySource
+    static void meta(DynamicPropertyRegistry registry) {
+        registry.add("courtal.whatsapp.graph-url", META::url);
     }
 
-    @Test
-    void metasMessagesReachTheBotWithoutSigningInOrACsrfToken() throws Exception {
-        HttpResponse<String> r = send(HttpRequest.newBuilder(url("/api/v1/whatsapp/webhook"))
+    @AfterAll
+    static void stop() {
+        META.close();
+    }
+
+    @BeforeEach
+    void clear() {
+        META.clear();
+    }
+
+    private static String message(String id, String from, String text) {
+        return """
+                {"object":"whatsapp_business_account","entry":[{"id":"102290129340398","changes":[{"field":"messages",
+                "value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15551967102",
+                "phone_number_id":"1553182047874589"},"contacts":[{"profile":{"name":"Andrei"},"wa_id":"%s"}],
+                "messages":[{"from":"%s","id":"%s","timestamp":"1765879200","type":"text","text":{"body":"%s"}}]}}]}]}
+                """.formatted(from, from, id, text);
+    }
+
+    private HttpResponse<String> post(String body, String signature) throws Exception {
+        HttpRequest.Builder r = HttpRequest.newBuilder(url("/api/v1/whatsapp/webhook"))
                 .header("Content-Type", "application/json")
-                .header("X-Hub-Signature-256", SIGNATURE)
-                .POST(HttpRequest.BodyPublishers.ofString("{\"object\":\"whatsapp_business_account\",\"entry\":[]}"))
-                .build());
-        assertThat(r.statusCode()).isEqualTo(501);
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (signature != null) {
+            r.header("X-Hub-Signature-256", signature);
+        }
+        return send(r.build());
+    }
+
+    private HttpResponse<String> postSigned(String body) throws Exception {
+        return post(body, Signatures.sign("test-app-secret", body.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
-    void calendarEventsReachTheBotWithoutSigningInOrACsrfToken() throws Exception {
+    void metasCheckGetsTheChallengeBackWithTheRightToken() throws Exception {
+        HttpResponse<String> r = get(
+                "/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=test-verify-token&hub.challenge=1158201444");
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(r.body()).isEqualTo("1158201444");
+
+        HttpResponse<String> wrong =
+                get("/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=guess&hub.challenge=1158201444");
+        assertThat(wrong.statusCode()).isEqualTo(403);
+        assertThat(wrong.body()).doesNotContain("1158201444");
+    }
+
+    @Test
+    void aMessageWithoutTheRightSignatureIsNotRead() throws Exception {
+        String body = message("wamid." + UUID.randomUUID(), "40700000001", "Rezervare demo");
+
+        HttpResponse<String> none = post(body, null);
+        assertThat(none.statusCode()).isEqualTo(401);
+        assertThat(none.body()).contains("bad-signature");
+
+        HttpResponse<String> forged = post(body, Signatures.sign("not-the-app-secret", body.getBytes()));
+        assertThat(forged.statusCode()).isEqualTo(401);
+
+        assertThat(META.sent()).isEmpty();
+    }
+
+    @Test
+    void aSignedMessageGetsAnAnswerInThePlayersLanguage() throws Exception {
+        HttpResponse<String> r = postSigned(message("wamid." + UUID.randomUUID(), "40700000001", "Rezervare demo"));
+        assertThat(r.statusCode()).isEqualTo(200);
+
+        assertThat(META.sent()).hasSize(1);
+        FakeMeta.Sent sent = META.sent().getFirst();
+        assertThat(sent.path()).isEqualTo("/v23.0/1553182047874589/messages");
+        assertThat(sent.authorization()).isEqualTo("Bearer test-access-token");
+        assertThat(sent.body().path("to").asString()).isEqualTo("40700000001");
+        assertThat(sent.body().path("text").path("body").asString()).startsWith("Salut.");
+
+        postSigned(message("wamid." + UUID.randomUUID(), "447700900123", "Hello"));
+        assertThat(META.sent().get(1).body().path("text").path("body").asString())
+                .startsWith("Hi.");
+    }
+
+    @Test
+    void aMessageMetaSendsTwiceIsAnsweredOnce() throws Exception {
+        String body = message("wamid." + UUID.randomUUID(), "40700000001", "Rezervare demo");
+        assertThat(postSigned(body).statusCode()).isEqualTo(200);
+        assertThat(postSigned(body).statusCode()).isEqualTo(200);
+        assertThat(META.sent()).hasSize(1);
+    }
+
+    @Test
+    void calendarEventsAreNotBuiltYet() throws Exception {
         HttpResponse<String> r = send(HttpRequest.newBuilder(url("/api/v1/whatsapp/calendar-events"))
                 .header("Content-Type", "application/json")
-                .header("X-Courtal-Signature", SIGNATURE)
+                .header("X-Courtal-Signature", "sha256=" + "0".repeat(64))
                 .header("X-Courtal-Timestamp", "1765879200")
                 .POST(HttpRequest.BodyPublishers.ofString("{}"))
                 .build());
