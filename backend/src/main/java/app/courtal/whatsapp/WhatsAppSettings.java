@@ -20,6 +20,10 @@ class WhatsAppSettings {
     private final String calendarBaseUrl;
     private final String calendarApiKey;
     private final String calendarEventsSecret;
+    private final String openaiApiKey;
+    private final String openaiModel;
+    private final String openaiReasoningEffort;
+    private final String openaiBaseUrl;
 
     WhatsAppSettings(
             @Value("${courtal.whatsapp.access-token:}") String accessToken,
@@ -31,7 +35,11 @@ class WhatsAppSettings {
             @Value("${courtal.whatsapp.calendar.mode:demo}") String calendarMode,
             @Value("${courtal.whatsapp.calendar.base-url:}") String calendarBaseUrl,
             @Value("${courtal.whatsapp.calendar.api-key:}") String calendarApiKey,
-            @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret) {
+            @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret,
+            @Value("${courtal.whatsapp.assistant.api-key:}") String openaiApiKey,
+            @Value("${courtal.whatsapp.assistant.model:gpt-5-mini}") String openaiModel,
+            @Value("${courtal.whatsapp.assistant.reasoning-effort:low}") String openaiReasoningEffort,
+            @Value("${courtal.whatsapp.assistant.base-url:https://api.openai.com/v1}") String openaiBaseUrl) {
         this.accessToken = accessToken.trim();
         this.appSecret = appSecret.trim();
         this.verifyToken = verifyToken.trim();
@@ -42,6 +50,28 @@ class WhatsAppSettings {
         this.calendarBaseUrl = calendarBaseUrl.trim();
         this.calendarApiKey = calendarApiKey.trim();
         this.calendarEventsSecret = calendarEventsSecret.trim();
+        this.openaiApiKey = openaiApiKey.trim();
+        this.openaiModel = openaiModel.trim().isEmpty() ? "gpt-5-mini" : openaiModel.trim();
+        this.openaiReasoningEffort = openaiReasoningEffort.trim();
+        this.openaiBaseUrl = openaiBaseUrl.trim();
+    }
+
+    /** OpenAI's API key for understanding typed messages (decision D34). Empty: the bot uses buttons only. */
+    String openaiApiKey() {
+        return openaiApiKey;
+    }
+
+    String openaiModel() {
+        return openaiModel;
+    }
+
+    /** OpenAI's reasoning effort for models that take one ({@code low}); empty for models that do not. */
+    String openaiReasoningEffort() {
+        return openaiReasoningEffort;
+    }
+
+    String openaiBaseUrl() {
+        return openaiBaseUrl;
     }
 
     boolean on() {

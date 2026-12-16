@@ -98,20 +98,20 @@ Built by David's colleague, outside this repository, following `api/venue-calend
 
 **Decision.** Yes (David Biris, 2026-12-16):
 
-- **Model:** Claude Haiku 5.5 through Anthropic's API, the cheapest and fastest model that fits; about 0.2 euro cents per conversation, by estimate. The model is a setting, so a larger one can replace it without a code change.
+- **Model:** a small OpenAI model through OpenAI's API (`gpt-5-mini` to start). Claude Haiku 5.5 was chosen first; David Biris switched to OpenAI the same day, because Courtal has an OpenAI account. The model is a setting, so another one can replace it without a code change.
 - **The model only talks; Courtal's code decides.** It calls Courtal's own functions to find a venue, check free times and list bookings. Opening hours, overlaps, notice and dates are checked in code against the calendar.
 - **It never books or cancels by itself.** It proposes; the player sees the exact day, date, time and court, worked out in code, and confirms with a button.
 - **Phone numbers are never sent to the model.** What the player types, and the bot's replies, are.
 - **Fallback:** without the API key, or when the model is down or declines, the bot uses the button flow.
 
-**Still open:** Anthropic becomes a processor of what players type to the bot; the privacy policy has to say so (D15).
+**Still open:** OpenAI becomes a processor of what players type to the bot; the privacy policy has to say so (D15).
 
 **What this changes.** The bot's conversation (E21-S4). The stories are E21-S7.
 
 ## STORY E21-S7 | Understand booking messages with a language model | backend | M | m5 | needs: D34, E21-S4
 
 **What to build**
-- **A conversation with Claude Haiku 5.5** (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`) for every typed message, with Courtal's functions as tools:
+- **A conversation with an OpenAI model** (`OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`) for every typed message, with Courtal's functions as tools:
   - find a venue;
   - free times on a day;
   - propose a booking;

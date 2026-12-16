@@ -23,9 +23,10 @@ import tools.jackson.databind.json.JsonMapper;
 class BotTest {
 
     /** Wednesday 16 December 2026, 10:00 in Cluj. */
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-16T08:00:00Z"), ZoneOffset.UTC);
+    static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-16T08:00:00Z"), ZoneOffset.UTC);
 
-    private static final String ANDREI = "40700000001";
+    static final String ANDREI_NUMBER = "40700000001";
+    private static final String ANDREI = ANDREI_NUMBER;
     private static final String TOM = "447700900123";
 
     /** What the bot sent: the text, and the ids of the buttons or list rows under it. */
@@ -37,7 +38,8 @@ class BotTest {
 
         RecordingSender() {
             super(
-                    new WhatsAppSettings("t", "s", "v", "1", "http://localhost:1", false, "demo", "", "", ""),
+                    new WhatsAppSettings(
+                            "t", "s", "v", "1", "http://localhost:1", false, "demo", "", "", "", "", "", "", ""),
                     JsonMapper.builder().build());
         }
 
@@ -77,7 +79,7 @@ class BotTest {
         final Map<String, Chat> chats = new HashMap<>();
 
         MemoryChats() {
-            super(null, CLOCK);
+            super(null, null, CLOCK);
         }
 
         @Override
@@ -96,6 +98,7 @@ class BotTest {
 
         private static Chat copy(Chat s) {
             Chat c = new Chat(s.phone, s.language, false);
+            c.history.addAll(s.history);
             c.name = s.name;
             c.step = s.step;
             c.venueId = s.venueId;
@@ -128,7 +131,18 @@ class BotTest {
     private final DemoCalendar calendar = new DemoCalendar(CLOCK);
     private final RecordingSender sender = new RecordingSender();
     private final MemoryChats chats = new MemoryChats();
-    private final Bot bot = new Bot(chats, calendar, sender, new SportNames(), CLOCK);
+    private final Bot bot = new Bot(
+            chats,
+            calendar,
+            sender,
+            new SportNames(),
+            CLOCK,
+            new Assistant(
+                    AssistantConfig.OFF,
+                    calendar,
+                    new SportNames(),
+                    CLOCK,
+                    JsonMapper.builder().build()));
 
     private Sent say(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));

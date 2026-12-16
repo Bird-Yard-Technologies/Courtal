@@ -19,7 +19,20 @@ class WhatsAppUnitTest {
 
     private static WhatsAppSettings settings(String token) {
         return new WhatsAppSettings(
-                token, "secret", "verify", "1553182047874589", "http://localhost:1/v23.0/", false, "demo", "", "", "");
+                token,
+                "secret",
+                "verify",
+                "1553182047874589",
+                "http://localhost:1/v23.0/",
+                false,
+                "demo",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "");
     }
 
     @Test

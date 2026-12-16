@@ -60,8 +60,16 @@ class Bot implements MessageHandler {
     private final WhatsAppSender sender;
     private final Texts texts;
     private final Clock clock;
+    private final Assistant assistant;
 
-    Bot(WhatsAppChats chats, VenueCalendar calendar, WhatsAppSender sender, Texts texts, Clock clock) {
+    Bot(
+            WhatsAppChats chats,
+            VenueCalendar calendar,
+            WhatsAppSender sender,
+            Texts texts,
+            Clock clock,
+            Assistant assistant) {
+        this.assistant = assistant;
         this.chats = chats;
         this.calendar = calendar;
         this.sender = sender;
@@ -92,6 +100,7 @@ class Bot implements MessageHandler {
                 .replaceAll("\\s+", " ")
                 .trim();
         String choice = m.choice();
+        chat.remember(true, m.text());
         if (choice != null) {
             choose(chat, m, choice);
             return;
@@ -113,10 +122,44 @@ class Bot implements MessageHandler {
             menu(chat);
             return;
         }
-        if (BOOK.contains(said)) {
+        if (BOOK.contains(said) && !assistant.on()) {
             chat.restart(true);
             ask(chat, m);
             return;
+        }
+        if (chat.step == Step.NAME && !m.text().isBlank() && assistant.on()) {
+            setName(chat, m);
+            return;
+        }
+        if (assistant.on()) {
+            // "Rezervare demo": the venue's link picks the venue without the model; the model takes it from there.
+            for (String word : List.of("rezervare ", "rezerva ", "book ")) {
+                if (said.startsWith(word)) {
+                    calendar.venueBySlug(said.substring(word.length()).trim().replace(' ', '-'))
+                            .ifPresent(v -> {
+                                chat.restart(false);
+                                chat.venueId = v.id();
+                            });
+                }
+            }
+            Assistant.Result r = assistant.handle(chat, m);
+            switch (r.kind()) {
+                case REPLY -> {
+                    text(chat, r.text());
+                    return;
+                }
+                case PROPOSED_BOOKING -> {
+                    ask(chat, m);
+                    return;
+                }
+                case PROPOSED_CANCEL -> {
+                    proposeCancel(chat, r.bookingId());
+                    return;
+                }
+                case NOT_HANDLED -> {
+                    // The buttons below.
+                }
+            }
         }
         // "Rezervare demo", "Book demo": the venue's link.
         for (String word : List.of("rezervare ", "rezerva ", "book ")) {
@@ -131,10 +174,7 @@ class Bot implements MessageHandler {
             return;
         }
         if (chat.step == Step.NAME && !m.text().isBlank()) {
-            String name = m.text().trim();
-            chat.name = name.length() > 60 ? name.substring(0, 60).trim() : name;
-            chat.step = Step.CONFIRM;
-            ask(chat, m);
+            setName(chat, m);
             return;
         }
         if (chat.step == Step.DONE) {
@@ -142,6 +182,36 @@ class Bot implements MessageHandler {
             return;
         }
         ask(chat, m);
+    }
+
+    private void setName(Chat chat, IncomingMessage m) {
+        String name = m.text().trim();
+        chat.name = name.length() > 60 ? name.substring(0, 60).trim() : name;
+        chat.step = Step.CONFIRM;
+        ask(chat, m);
+    }
+
+    /** Asks the player to confirm cancelling a booking the language model picked (decision D34). */
+    private void proposeCancel(Chat chat, UUID bookingId) {
+        Optional<Booking> booking = calendar.upcoming("+" + chat.phone).stream()
+                .filter(b -> b.id().equals(bookingId))
+                .findFirst();
+        if (booking.isEmpty()) {
+            showMine(chat);
+            return;
+        }
+        Booking b = booking.get();
+        String where = calendar.venue(b.venueId()).map(Venue::name).orElse("");
+        String body = t(chat, "Cancel this booking: ", "Anulez rezervarea: ")
+                + Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt())
+                + (where.isEmpty() ? "" : t(chat, ", at ", ", la ") + where) + "?";
+        chat.remember(false, body);
+        sender.buttons(
+                chat.phone,
+                body,
+                List.of(
+                        new Choice("c:" + b.id(), t(chat, "Cancel it", "Anulează")),
+                        new Choice("keep", t(chat, "Keep it", "Păstrează"))));
     }
 
     /** Finds the venue by its link's word, then by name. Returns whether anything was answered. */
@@ -196,6 +266,7 @@ class Bot implements MessageHandler {
                         }
                     }
                 }
+                case "keep" -> text(chat, t(chat, "OK, your booking stays.", "Bine, rezervarea rămâne."));
                 case "lang" -> {
                     chat.language = chat.romanian() ? "en" : "ro";
                     menu(chat);
@@ -344,6 +415,7 @@ class Bot implements MessageHandler {
                                 chat,
                                 venue.name() + " will see your name and phone number.",
                                 venue.name() + " va vedea numele și numărul tău de telefon.");
+                chat.remember(false, summary);
                 sender.buttons(
                         chat.phone,
                         summary,
@@ -555,6 +627,7 @@ class Bot implements MessageHandler {
     }
 
     private void text(Chat chat, String body) {
+        chat.remember(false, body);
         sender.text(chat.phone, body);
     }
 }
