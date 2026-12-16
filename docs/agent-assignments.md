@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-228 issues: 102 for agent A, 72 for agent B, 54 for the team.
+230 issues: 103 for agent A, 72 for agent B, 55 for the team.
 
 
 ### M0 Foundations
@@ -268,7 +268,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-228 | D32 | Decide whether venue bookings survive the launch reset | Team | unassigned | Done | COURTAL-227 |
 | COURTAL-230 | D33 | Decide how bookings that need the venue's approval work | Team | unassigned | To Do | none |
 | COURTAL-231 | E22-S1 | Write the API contract for the venue calendar | Agent A | David Biris | To Do | COURTAL-227 |
-| COURTAL-232 | E22-S2 | Add the management part of the website | Agent B | Marius Constantin MOLDOVAN | In Progress | COURTAL-227 |
+| COURTAL-232 | E22-S2 | Add the management part of the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-227 |
 | COURTAL-233 | E22-S3 | Store courts, hours and bookings, with no double bookings | Agent A | David Biris | To Do | COURTAL-231 |
 | COURTAL-234 | E22-S4 | Create the management accounts for a venue | Agent A | David Biris | To Do | COURTAL-233 |
 | COURTAL-235 | E22-S5 | Sign in to the calendar with Courtal's sign-in page | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-232, COURTAL-231 |
@@ -289,6 +289,8 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-247 | E22-S17 | Check everything together for the first pitch | Team | unassigned | To Do | COURTAL-238, COURTAL-242, COURTAL-244, COURTAL-246, COURTAL-250 |
 | COURTAL-248 | E22-S18 | Let the venue approve WhatsApp bookings | Team | unassigned | To Do | COURTAL-230, COURTAL-238, COURTAL-244 |
 | COURTAL-249 | E22-S19 | Add bookings that repeat every week | Team | unassigned | To Do | COURTAL-238 |
+| COURTAL-253 | D34 | Decide whether the WhatsApp bot understands plain messages with a language model | Team | unassigned | Done | none |
+| COURTAL-254 | E21-S7 | Understand booking messages with a language model | Agent A | David Biris | In Progress | COURTAL-253, COURTAL-224 |
 
 ### M6 Mobile apps
 
