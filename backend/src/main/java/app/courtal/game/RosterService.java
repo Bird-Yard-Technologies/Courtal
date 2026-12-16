@@ -37,6 +37,7 @@ public class RosterService {
     private final Attendances attendances;
     private final SignUps signUps;
     private final GroupSignUp groups;
+    private final Replacements replacements;
 
     RosterService(
             GameRepository games,
@@ -46,7 +47,8 @@ public class RosterService {
             Blocks blocks,
             Attendances attendances,
             SignUps signUps,
-            GroupSignUp groups) {
+            GroupSignUp groups,
+            Replacements replacements) {
         this.games = games;
         this.reference = reference;
         this.events = events;
@@ -55,6 +57,7 @@ public class RosterService {
         this.attendances = attendances;
         this.signUps = signUps;
         this.groups = groups;
+        this.replacements = replacements;
     }
 
     /**
@@ -236,7 +239,7 @@ public class RosterService {
 
     /**
      * The organiser, anyone in the game or waiting to be, anyone if it is open, and in a game of a group its members
-     * and everyone who answered its sign-up.
+     * and everyone who answered its sign-up or has a free spot offered.
      */
     boolean canSee(Game game, UUID viewer) {
         return viewer.equals(game.getOrganiserId())
@@ -246,7 +249,8 @@ public class RosterService {
                                 && (m.isActive()
                                         || m.getStatus().isSignUp()
                                         || (game.getGroupId() != null && m.getStatus() == MembershipStatus.left)))
-                || groups.isMember(game.getGroupId(), viewer);
+                || groups.isMember(game.getGroupId(), viewer)
+                || (game.getGroupId() != null && replacements.offeredTo(game.getId(), viewer));
     }
 
     private static Optional<Membership> active(Game game, UUID userId) {

@@ -122,6 +122,57 @@ public final class NotificationTexts {
         return "Choose who plays " + title + " on " + day + " at " + time + ". " + spots + " and " + people + ".";
     }
 
+    /**
+     * A free spot offered in a wave of a replacement (COURTAL-158): "A defender spot opened in Football 6v6 on Thursday
+     * 17 December at 19:00. The first to take it plays." {@code position} is the singular name, or null.
+     */
+    public static String spotOffer(Language lang, String title, ZonedDateTime start, String position) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            return "S-a eliberat un loc" + (position == null ? "" : " de " + position) + " la " + title + ", " + day
+                    + ", la " + time + ". Primul care îl ia joacă.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String spot = position == null
+                ? "A spot"
+                : ("aeiou".indexOf(Character.toLowerCase(position.charAt(0))) >= 0 ? "An " : "A ") + position + " spot";
+        return spot + " opened in " + title + " on " + day + " at " + time + ". The first to take it plays.";
+    }
+
+    /** To the others offered the spot, once someone took it: "The free spot in Football 6v6 on Thursday 17 December was taken". */
+    public static String spotTaken(Language lang, String title, ZonedDateTime start) {
+        if (lang == Language.ro) {
+            return "Locul liber la " + title + ", " + roDay(start) + ", a fost luat";
+        }
+        return "The free spot in " + title + " on " + enDay(start) + " was taken";
+    }
+
+    /** To the organiser: "Mara took the free spot in Football 6v6 on Thursday 17 December". */
+    public static String spotFilled(Language lang, String name, String title, ZonedDateTime start) {
+        if (lang == Language.ro) {
+            return name + " a luat locul liber la " + title + ", " + roDay(start);
+        }
+        return name + " took the free spot in " + title + " on " + enDay(start);
+    }
+
+    /** To the organiser, when every wave passed: nobody took the spot, so they share the invite themselves. */
+    public static String spotNotFilled(Language lang, String title, ZonedDateTime start) {
+        if (lang == Language.ro) {
+            return "Nimeni nu a luat locul liber la " + title + ", " + roDay(start)
+                    + ". Trimite invitația ca să găsești pe cineva.";
+        }
+        return "Nobody took the free spot in " + title + " on " + enDay(start) + ". Share the invite to find someone.";
+    }
+
+    private static String roDay(ZonedDateTime start) {
+        return start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+    }
+
+    private static String enDay(ZonedDateTime start) {
+        return start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+    }
+
     /** The evening before (D29, Q5): "Football 6v6 tomorrow at 19:00, Făget Sport Arena". */
     public static String gameReminder(Language lang, String title, ZonedDateTime start, LocalDate today, String venue) {
         return title + " " + when(lang, start, today) + ", " + venue;

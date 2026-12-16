@@ -100,6 +100,101 @@ class SignUpNotifications {
                                 lang, g.title(lang), g.start(), e.free(), e.waiting())));
     }
 
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.SpotOffered e) {
+        GameInfo g = game(e.gameId());
+        if (g == null) {
+            return;
+        }
+        Position p = position(e.positionId());
+        for (UUID user : e.userIds()) {
+            safely(
+                    e,
+                    () -> notifications.notify(
+                            user,
+                            NotificationType.spot_offer,
+                            e.gameId(),
+                            null,
+                            e.replacementId().toString(),
+                            (lang, n) -> NotificationTexts.spotOffer(lang, g.title(lang), g.start(), p.in(lang))));
+        }
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.SpotFilled e) {
+        GameInfo g = game(e.gameId());
+        if (g == null) {
+            return;
+        }
+        for (UUID other : e.others()) {
+            safely(
+                    e,
+                    () -> notifications.notify(
+                            other,
+                            NotificationType.spot_filled,
+                            e.gameId(),
+                            null,
+                            e.replacementId().toString(),
+                            (lang, n) -> NotificationTexts.spotTaken(lang, g.title(lang), g.start())));
+        }
+        if (e.organiserId() != null && e.takerId() != null && !e.organiserId().equals(e.takerId())) {
+            String name = firstName(e.takerId());
+            safely(
+                    e,
+                    () -> notifications.notify(
+                            e.organiserId(),
+                            NotificationType.spot_filled,
+                            e.gameId(),
+                            null,
+                            e.replacementId().toString(),
+                            (lang, n) -> NotificationTexts.spotFilled(lang, name, g.title(lang), g.start())));
+        }
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.SpotNotFilled e) {
+        GameInfo g = game(e.gameId());
+        if (g == null) {
+            return;
+        }
+        safely(
+                e,
+                () -> notifications.notify(
+                        e.organiserId(),
+                        NotificationType.spot_filled,
+                        e.gameId(),
+                        null,
+                        e.replacementId().toString(),
+                        (lang, n) -> NotificationTexts.spotNotFilled(lang, g.title(lang), g.start())));
+    }
+
+    /** A position by its singular name; none with positions off or for a generic spot. */
+    private record Position(String en, String ro) {
+        String in(Language lang) {
+            return lang == Language.ro ? ro : en;
+        }
+    }
+
+    private Position position(String positionId) {
+        if (positionId == null) {
+            return new Position(null, null);
+        }
+        List<Position> found = jdbc.query(
+                "SELECT singular_en, singular_ro FROM positions WHERE id = :id AND NOT generic",
+                Map.of("id", positionId),
+                (rs, i) -> new Position(rs.getString("singular_en"), rs.getString("singular_ro")));
+        return found.isEmpty() ? new Position(null, null) : found.getFirst();
+    }
+
+    private String firstName(UUID userId) {
+        List<String> names =
+                jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", userId), String.class);
+        return names.isEmpty() ? "?" : names.getFirst();
+    }
+
     private GameInfo game(UUID gameId) {
         List<GameInfo> found = jdbc.query(
                 "SELECT f.title_en, f.title_ro, g.starts_at, g.sign_up_closes_at FROM games g"
