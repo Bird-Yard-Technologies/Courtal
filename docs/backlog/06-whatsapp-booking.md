@@ -91,3 +91,42 @@ Built by David's colleague, outside this repository, following `api/venue-calend
 **Done when**
 - A booking made from a phone on WhatsApp appears in the calendar.
 - Confirming, cancelling and moving it in the calendar each reach the phone.
+
+## TASK D34 | Decide whether the WhatsApp bot understands plain messages with a language model | team,decision | S | m5 | needs: D30
+
+**Question.** The bot leads players through seven taps (sport, day, length, time, name, confirm). Tried on a phone, that is too slow and too easy to get wrong. Should the bot understand a plain message such as "tenis mâine la 19, o oră" with a language model instead?
+
+**Decision.** Yes (David Biris, 2026-12-16):
+
+- **Model:** Claude Haiku 5.5 through Anthropic's API, the cheapest and fastest model that fits; about 0.2 euro cents per conversation, by estimate. The model is a setting, so a larger one can replace it without a code change.
+- **The model only talks; Courtal's code decides.** It calls Courtal's own functions to find a venue, check free times and list bookings. Opening hours, overlaps, notice and dates are checked in code against the calendar.
+- **It never books or cancels by itself.** It proposes; the player sees the exact day, date, time and court, worked out in code, and confirms with a button.
+- **Phone numbers are never sent to the model.** What the player types, and the bot's replies, are.
+- **Fallback:** without the API key, or when the model is down or declines, the bot uses the button flow.
+
+**Still open:** Anthropic becomes a processor of what players type to the bot; the privacy policy has to say so (D15).
+
+**What this changes.** The bot's conversation (E21-S4). The stories are E21-S7.
+
+## STORY E21-S7 | Understand booking messages with a language model | backend | M | m5 | needs: D34, E21-S4
+
+**What to build**
+- **A conversation with Claude Haiku 5.5** (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`) for every typed message, with Courtal's functions as tools:
+  - find a venue;
+  - free times on a day;
+  - propose a booking;
+  - my bookings;
+  - propose a cancel;
+  - set the language.
+- **Proposals reuse the bot's confirmation:** the player confirms or cancels with the same buttons as today, and the booking goes through the same code.
+- **The venue's link** ("Rezervare demo") still picks the venue without the model. Button taps never go to the model.
+- **The last turns of each chat are kept with it,** so "la 20 mai bine" works. They are deleted with the chat after 30 days.
+- **Limits:**
+  - a few model calls per message;
+  - a cap per player per hour;
+  - over the cap, or on any failure, the button flow.
+- **Copy rules (AGENTS.md section 4)** in the instructions to the model, and checked on its replies.
+
+**Done when**
+- Unit tests drive the conversation with a scripted model: booking, a taken time, cancelling, a refusal and a failed call falling back to buttons.
+- A test set of real messages in Romanian and English runs against the real model when a key is set, and is left out of CI.
