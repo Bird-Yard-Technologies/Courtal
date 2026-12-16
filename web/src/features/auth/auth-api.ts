@@ -111,10 +111,18 @@ export function signInWithGoogle(idToken: string, api: ApiClient = browserApi())
   return open(api, (headers) => api.POST("/api/v1/auth/google", { body: { idToken }, headers }), true);
 }
 
-/** Asks for a reset link. The backend answers the same whether or not the email has an account. */
-export function requestPasswordReset(email: string, api: ApiClient = browserApi()): Promise<AuthResult> {
+/**
+ * Asks for a reset link. The backend answers the same whether or not the email has an account.
+ *
+ * @param site "management" for a link that opens the venue calendar's address. Courtal's own when left out.
+ */
+export function requestPasswordReset(
+  email: string,
+  site?: "management",
+  api: ApiClient = browserApi(),
+): Promise<AuthResult> {
   return run(api, (headers) =>
-    api.POST("/api/v1/auth/password-reset", { body: { email: email.trim() }, headers }),
+    api.POST("/api/v1/auth/password-reset", { body: { email: email.trim(), site }, headers }),
   );
 }
 
@@ -129,6 +137,16 @@ export function confirmPasswordReset(
     (headers) => api.POST("/api/v1/auth/password-reset/confirm", { body: { token, newPassword }, headers }),
     true,
   );
+}
+
+/** Ends the session in the backend, which clears its cookies. Returns false when it could not. */
+export async function signOut(api: ApiClient = browserApi()): Promise<boolean> {
+  try {
+    const { response } = await api.POST("/api/v1/auth/sign-out", { headers: await csrfHeaders(api) });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**

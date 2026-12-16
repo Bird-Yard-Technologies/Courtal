@@ -126,7 +126,7 @@ describe("the website's own cookie", () => {
 
 describe("the venue calendar's address", () => {
   const pageOf = (path: string, host: string, options: Options = {}) => {
-    const response = ask(path, { host, language: "ro", ...options });
+    const response = ask(path, { host, language: "ro", cookies: SIGNED_IN, ...options });
     expect(response.headers.get("location"), path).toBeNull();
     const rewrite = response.headers.get("x-middleware-rewrite");
     return rewrite ? new URL(rewrite).pathname + new URL(rewrite).search : null;
@@ -142,13 +142,32 @@ describe("the venue calendar's address", () => {
     expect(pageOf("/ro", "management.courtal.ro")).toBe("/ro/management");
   });
 
-  it("never shows the Courtal app, with a session or without", () => {
-    for (const cookies of [undefined, SIGNED_IN]) {
-      for (const page of ["/games", "/ro/games", "/welcome", "/g/abc", "/management"]) {
-        const shown = pageOf(page, "management.courtal.ro", { cookies });
-        expect(shown, page).toBe(`/ro/management${page.replace("/ro", "")}`);
-      }
+  it("never shows the Courtal app", () => {
+    for (const page of ["/games", "/ro/games", "/welcome", "/g/abc", "/management"]) {
+      const shown = pageOf(page, "management.courtal.ro");
+      expect(shown, page).toBe(`/ro/management${page.replace("/ro", "")}`);
     }
+  });
+
+  it("sends a signed-out visitor to its own Welcome from every page but the open ones", () => {
+    const host = "management.courtal.ro";
+    expect(redirectOf("/", { host })).toBe("/welcome");
+    expect(redirectOf("/settings?court=2", { host })).toBe("/welcome?next=%2Fsettings%3Fcourt%3D2");
+    expect(redirectOf("/en/settings", { host })).toBe("/en/welcome?next=%2Fen%2Fsettings");
+    expect(redirectOf("/no-such-page", { host })).toBe("/welcome?next=%2Fno-such-page");
+    expect(ask("/", { host }).headers.get("location")).toBe("http://management.courtal.ro/welcome");
+    for (const page of ["/welcome?sheet=signin", "/reset-password?token=abc"]) {
+      expect(pageOf(page, host, { cookies: "" }), page).toBe(`/ro/management${page}`);
+    }
+  });
+
+  it("remembers that the browser is signed in, as Courtal does", () => {
+    const setCookie = (path: string) =>
+      ask(path, { host: "management.courtal.ro", cookies: SIGNED_IN }).headers.get("set-cookie");
+    expect(setCookie("/settings")).toContain("courtal_signed_in=1");
+    // Without a domain, the cookie belongs to this address only.
+    expect(setCookie("/")?.toLowerCase()).not.toContain("domain");
+    expect(setCookie("/welcome")).toBeNull();
   });
 
   it("is the only one that shows the management pages", () => {

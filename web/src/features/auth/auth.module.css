@@ -139,6 +139,11 @@
   align-items: stretch;
 }
 
+/* The venue calendar's sheet has nothing above the form. */
+.form[data-alone] {
+  margin-top: 22px;
+}
+
 .fields {
   overflow: hidden;
   border-radius: var(--radius-group);

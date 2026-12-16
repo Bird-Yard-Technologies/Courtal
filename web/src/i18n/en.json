@@ -760,6 +760,10 @@
     "title": "Management",
     "bookings": "Bookings",
     "settings": "Settings",
-    "backToBookings": "Go to bookings"
+    "backToBookings": "Go to bookings",
+    "noVenue": "This account does not manage a venue.",
+    "loadFailed": "Your venue could not be loaded.",
+    "tryAgain": "Try again",
+    "account": "Account"
   }
 }

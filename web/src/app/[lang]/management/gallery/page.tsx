@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Theme } from "@/features/management/ui";
+
 import { galleryEnabled } from "../../gallery/catalogue";
 import { PartsDemo } from "./parts-demo";
 
@@ -10,5 +12,9 @@ export const metadata: Metadata = { title: "Parts" };
 
 export default function PartsPage() {
   if (!galleryEnabled()) notFound();
-  return <PartsDemo />;
+  return (
+    <Theme>
+      <PartsDemo />
+    </Theme>
+  );
 }

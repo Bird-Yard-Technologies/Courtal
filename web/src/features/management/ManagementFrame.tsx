@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 
 import { Wordmark } from "@/components/chrome";
 import { useMessages } from "@/i18n/client";
 
 import styles from "./frame.module.css";
-import { Icon } from "./ui";
+import { SignOutButton } from "./SignOutButton";
+import { Icon, SmallCard } from "./ui";
 
 type Section = "bookings" | "settings" | null;
 
@@ -37,8 +38,7 @@ function PageMenu() {
 
 /**
  * The frame around the venue calendar: the menu on the left, and the page next to it. A page is a `Page`,
- * with a `SidePanel` after it when one is open. The venue and the person arrive with sign-in
- * (COURTAL-235).
+ * with a `SidePanel` after it when one is open. The venue and the person are empty while they load.
  */
 export function ManagementFrame({
   venue,
@@ -64,15 +64,41 @@ export function ManagementFrame({
         <Suspense fallback={<Menu current={null} />}>
           <PageMenu />
         </Suspense>
-        {person && (
-          <div className={styles.person}>
-            <Icon name="person" />
-            {person}
-          </div>
-        )}
+        {person && <Person name={person} />}
       </header>
       <main className={styles.main}>{children}</main>
     </div>
+  );
+}
+
+/** Who is signed in. A click opens a small card to sign out. */
+function Person({ name }: { name: string }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.person}
+        aria-haspopup="dialog"
+        aria-expanded={!!anchor}
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        <Icon name="person" />
+        {name}
+      </button>
+      {anchor && (
+        <SmallCard
+          anchor={anchor}
+          label={name}
+          tone="blocked"
+          icon="person"
+          band={<b>{name}</b>}
+          onClose={() => setAnchor(null)}
+        >
+          <SignOutButton />
+        </SmallCard>
+      )}
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { withoutLanguage } from "./session-paths";
+import { needsAccount, WELCOME_PATH, withoutLanguage } from "./session-paths";
 
 /*
  * The venue calendar (decision D31) is part of this website but has an address of its own:
@@ -18,6 +18,19 @@ export function isManagementHost(host: string | null | undefined): boolean {
 export function managementPage(pathname: string): string {
   const path = withoutLanguage(pathname);
   return `/${FOLDER}${path === "/" ? "" : path}`;
+}
+
+/** The calendar's pages that open without an account. The gallery is only served to the team. */
+const OPEN_PAGES = [WELCOME_PATH, "/reset-password", "/gallery"];
+
+/**
+ * Whether a page needs an account, on the address it is on. In the calendar every page does but a few, so a
+ * new page is closed unless it is named here.
+ */
+export function needsAccountOn(host: string | null | undefined, pathname: string): boolean {
+  if (!isManagementHost(host)) return needsAccount(pathname);
+  const path = withoutLanguage(pathname).replace(/\/+$/, "");
+  return !OPEN_PAGES.includes(path);
 }
 
 /** Whether a path leads into the management folder, which only the management address may show. */
