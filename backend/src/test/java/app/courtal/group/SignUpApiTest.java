@@ -429,4 +429,205 @@ class SignUpApiTest extends GameTestSupport {
         String after = list(game).get("closesAt").asString();
         assertThat(after).isNotEqualTo(before);
     }
+
+    // ---------------------------------------------------------------- the rule for who plays (COURTAL-157)
+
+    ObjectNode settings(String rule, Integer subgroups, boolean lastAfterLateCancel) {
+        ObjectNode s = json.createObjectNode()
+                .put("rule", rule)
+                .put("lastAfterLateCancel", lastAfterLateCancel)
+                .put("waveMinutes", 60)
+                .put("lastWave", "nobody");
+        if (subgroups != null) {
+            s.put("subgroupCount", subgroups);
+        }
+        s.putObject("opensAt").put("daysBefore", 2).put("time", "18:00");
+        s.putObject("closesAt").put("daysBefore", 1).put("time", "20:00");
+        s.putObject("lateAfter").put("daysBefore", 1).put("time", "22:00");
+        return s;
+    }
+
+    /** Puts each person in a priority subgroup: {@code mara, "a", radu, "b"}. */
+    void subgroups(JsonNode group, Object... personAndSubgroup) throws Exception {
+        JsonNode members = ok(call(andrei.token(), "GET", "/api/v1/groups/" + id(group) + "/members", null))
+                .get("members");
+        ObjectNode body = json.createObjectNode();
+        var list = body.putArray("members");
+        for (int i = 0; i < personAndSubgroup.length; i += 2) {
+            Person p = (Person) personAndSubgroup[i];
+            for (JsonNode m : members) {
+                if (m.get("userId").asString().equals(p.id().toString())) {
+                    list.addObject()
+                            .put("memberId", m.get("memberId").asString())
+                            .put("subgroup", (String) personAndSubgroup[i + 1]);
+                }
+            }
+        }
+        ok(call(andrei.token(), "PUT", "/api/v1/groups/" + id(group) + "/subgroups", body));
+    }
+
+    HttpResponse<String> move(Person who, JsonNode game, String membershipId, String to) throws Exception {
+        return call(
+                who.token(),
+                "POST",
+                "/api/v1/games/" + id(game) + "/sign-ups/" + membershipId + "/move",
+                json.createObjectNode().put("to", to));
+    }
+
+    static String membership(JsonNode list, String name) {
+        for (String part : new String[] {"playing", "reserves"}) {
+            for (JsonNode e : list.get(part)) {
+                if (e.get("firstName").asString().equals(name)) {
+                    return e.get("membershipId").asString();
+                }
+            }
+        }
+        throw new AssertionError(name + " not in " + list);
+    }
+
+    /** {@code "Name reason"} for each place in this part of the list. */
+    static List<String> reasons(JsonNode entries) {
+        List<String> found = new ArrayList<>();
+        entries.forEach(e ->
+                found.add(e.get("firstName").asString() + " " + e.get("reason").asString()));
+        return found;
+    }
+
+    JsonNode nextWeek(JsonNode first, LocalDate day) throws Exception {
+        assertThat(series.createDue(day.minusDays(3))).isEqualTo(1);
+        String latest = ok(call(
+                        andrei.token(),
+                        "GET",
+                        "/api/v1/series/" + first.get("series").get("id").asString(),
+                        null))
+                .get("latestGameId")
+                .asString();
+        return ok(call(andrei.token(), "GET", "/api/v1/games/" + latest, null));
+    }
+
+    @Test
+    void theRotationAlternatesForFourWeeksAndALateCancellationGoesLastNextWeek() throws Exception {
+        JsonNode group = group("tennis", settings("rotation", 2, true), mara, ioana, radu, elena);
+        subgroups(group, mara, "a", ioana, "a", radu, "b", elena, "b");
+        LocalDate day = tomorrow;
+        JsonNode first = create(andrei, doubles(group, day).put("repeat", "weekly"));
+        JsonNode game = first;
+
+        // Week 1, A has priority: Mara and Ioana get spots as they sign up; the last spot goes to Radu, first of B.
+        assertThat(list(game).get("prioritySubgroup").asString()).isEqualTo("a");
+        open(game);
+        ok(signUp(radu, game, null));
+        ok(signUp(elena, game, null));
+        assertThat(ok(signUp(mara, game, null)).get("myStatus").asString()).isEqualTo("accepted");
+        JsonNode ioanas = ok(signUp(ioana, game, null));
+        assertThat(ioanas.get("myStatus").asString()).isEqualTo("accepted");
+        assertThat(ioanas.get("signUp").get("prioritySubgroup").asString()).isEqualTo("a");
+        assertThat(status(radu, game)).as("B waits for closesAt").isEqualTo("signed_up");
+        close(game);
+        JsonNode week1 = list(game);
+        assertThat(reasons(week1.get("playing")))
+                .containsExactly(
+                        "Andrei organiser", "Radu sign_up_order", "Mara priority_group", "Ioana priority_group");
+        assertThat(names(week1.get("reserves"))).containsExactly("Elena");
+        // Mara cancels late.
+        lateNow(game);
+        ok(leave(mara, game));
+
+        // Week 2, B has priority; Mara signs up first but goes last for cancelling late.
+        day = day.plusDays(7);
+        game = nextWeek(first, day);
+        assertThat(list(game).get("prioritySubgroup").asString()).isEqualTo("b");
+        open(game);
+        assertThat(ok(signUp(mara, game, null)).get("myStatus").asString()).isEqualTo("signed_up");
+        ok(signUp(ioana, game, null));
+        assertThat(ok(signUp(radu, game, null)).get("myStatus").asString()).isEqualTo("accepted");
+        ok(signUp(elena, game, null));
+        close(game);
+        JsonNode week2 = list(game);
+        assertThat(reasons(week2.get("playing")))
+                .containsExactly(
+                        "Andrei organiser", "Ioana sign_up_order", "Radu priority_group", "Elena priority_group");
+        assertThat(reasons(week2.get("reserves"))).containsExactly("Mara cancelled_late_last_time");
+
+        // Week 3, A again; nobody cancelled late in week 2.
+        day = day.plusDays(7);
+        game = nextWeek(first, day);
+        assertThat(list(game).get("prioritySubgroup").asString()).isEqualTo("a");
+        open(game);
+        ok(signUp(elena, game, null));
+        ok(signUp(radu, game, null));
+        ok(signUp(mara, game, null));
+        ok(signUp(ioana, game, null));
+        close(game);
+        JsonNode week3 = list(game);
+        assertThat(names(week3.get("playing"))).containsExactly("Andrei", "Elena", "Mara", "Ioana");
+        assertThat(names(week3.get("reserves"))).containsExactly("Radu");
+
+        // Week 4, B.
+        day = day.plusDays(7);
+        game = nextWeek(first, day);
+        assertThat(list(game).get("prioritySubgroup").asString()).isEqualTo("b");
+    }
+
+    @Test
+    void theOrganiserMovesPlayersAndTheMoveWins() throws Exception {
+        JsonNode group = group("tennis", null, mara, ioana, radu, elena);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)));
+        open(game);
+        ok(signUp(mara, game, null));
+        ok(signUp(ioana, game, null));
+        ok(signUp(radu, game, null));
+        ok(signUp(elena, game, null)); // waits: the game is full
+
+        JsonNode list = list(game);
+        assertProblem(move(andrei, game, membership(list, "Elena"), "playing"), 409, "game-full");
+        assertProblem(move(mara, game, membership(list, "Elena"), "playing"), 404, "game-not-found");
+        assertProblem(move(andrei, game, java.util.UUID.randomUUID().toString(), "playing"), 404, "member-not-found");
+
+        // Radu to the reserves before the list is decided: Elena, first waiting, gets his spot; Radu waits first.
+        JsonNode moved = ok(move(andrei, game, membership(list, "Radu"), "reserves"));
+        assertThat(names(moved.get("playing"))).containsExactly("Andrei", "Mara", "Ioana", "Elena");
+        assertThat(reasons(moved.get("reserves"))).containsExactly("Radu moved_by_organiser");
+        assertThat(inChat(radu, game)).isFalse();
+        assertThat(inChat(elena, game)).isTrue();
+
+        close(game);
+        JsonNode decided = list(game);
+        assertThat(names(decided.get("reserves")))
+                .as("the move wins over the rule")
+                .containsExactly("Radu");
+
+        // After the list is decided: Ioana to the reserves goes first among them, and Radu takes her spot.
+        JsonNode ioanaOut = ok(move(andrei, game, membership(decided, "Ioana"), "reserves"));
+        assertThat(names(ioanaOut.get("reserves"))).containsExactly("Ioana", "Radu");
+        JsonNode raduIn = ok(move(andrei, game, membership(decided, "Radu"), "playing"));
+        assertThat(reasons(raduIn.get("playing")))
+                .containsExactly(
+                        "Andrei organiser", "Mara sign_up_order", "Radu moved_by_organiser", "Elena sign_up_order");
+        assertThat(status(radu, game)).isEqualTo("accepted");
+        assertThat(ok(detail(radu, game)).get("signUp").get("myReason").asString())
+                .isEqualTo("moved_by_organiser");
+    }
+
+    @Test
+    void withOrganiserPicksNobodyGetsASpotUntilTheOrganiserMovesThem() throws Exception {
+        JsonNode group = group("tennis", settings("organiser_picks", null, false), mara, ioana);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)));
+        open(game);
+        assertThat(ok(signUp(mara, game, null)).get("myStatus").asString()).isEqualTo("signed_up");
+        ok(signUp(ioana, game, null));
+        close(game);
+
+        JsonNode list = list(game);
+        assertThat(names(list.get("playing"))).containsExactly("Andrei");
+        assertThat(names(list.get("reserves"))).containsExactly("Mara", "Ioana");
+        assertThat(notifications(andrei).getFirst())
+                .startsWith("sign_up_result: Choose who plays Tennis doubles on ")
+                .endsWith("3 spots are free and 2 people are waiting.");
+
+        JsonNode picked = ok(move(andrei, game, membership(list, "Ioana"), "playing"));
+        assertThat(reasons(picked.get("playing"))).containsExactly("Andrei organiser", "Ioana moved_by_organiser");
+        assertThat(status(ioana, game)).isEqualTo("accepted");
+        assertThat(inChat(ioana, game)).isTrue();
+    }
 }

@@ -104,6 +104,24 @@ public final class NotificationTexts {
                 : "You're a reserve, number " + reservePlace + ", for " + when;
     }
 
+    /**
+     * organiser_picks, to the organiser when the list is decided: "Choose who plays Football 6v6 on Thursday 17 December
+     * at 19:00. 3 spots are free and 5 people are waiting."
+     */
+    public static String organiserToPick(Language lang, String title, ZonedDateTime start, int free, int waiting) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            String spots = free == 1 ? "Un loc e liber" : ro(free, "locuri") + " sunt libere";
+            String people = waiting == 1 ? "o persoană așteaptă" : ro(waiting, "persoane") + " așteaptă";
+            return "Alege cine joacă la " + title + ", " + day + ", la " + time + ". " + spots + " și " + people + ".";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String spots = free == 1 ? "1 spot is free" : free + " spots are free";
+        String people = waiting == 1 ? "1 person is waiting" : waiting + " people are waiting";
+        return "Choose who plays " + title + " on " + day + " at " + time + ". " + spots + " and " + people + ".";
+    }
+
     /** The evening before (D29, Q5): "Football 6v6 tomorrow at 19:00, Făget Sport Arena". */
     public static String gameReminder(Language lang, String title, ZonedDateTime start, LocalDate today, String venue) {
         return title + " " + when(lang, start, today) + ", " + venue;

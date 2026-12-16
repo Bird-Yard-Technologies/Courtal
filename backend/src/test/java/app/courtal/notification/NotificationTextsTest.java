@@ -41,6 +41,8 @@ class NotificationTextsTest {
                 NotificationTexts.signUpOpen(lang, "Football 6v6", START, START.minusHours(23)),
                 NotificationTexts.signUpResult(lang, "Football 6v6", START, null),
                 NotificationTexts.signUpResult(lang, "Football 6v6", START, 2),
+                NotificationTexts.organiserToPick(lang, "Football 6v6", START, 1, 1),
+                NotificationTexts.organiserToPick(lang, "Football 6v6", START, 3, 20),
                 NotificationTexts.matchFound(lang, 21, "Football 6v6"),
                 NotificationTexts.playerLeft(lang, 1, "Vlad", "Football 6v6", "defender"),
                 NotificationTexts.playerLeft(lang, 1, "Vlad", "Football 6v6", null),
@@ -164,6 +166,18 @@ class NotificationTextsTest {
                 .isEqualTo("2 jucători nu și-au confirmat locul la Fotbal 6v6 de mâine");
         assertThat(NotificationTexts.notConfirmed(Language.ro, 20, "Fotbal 6v6", START, TODAY))
                 .isEqualTo("20 de jucători nu și-au confirmat locul la Fotbal 6v6 de mâine");
+    }
+
+    @Test
+    void organiserToPickTexts() {
+        assertThat(NotificationTexts.organiserToPick(Language.en, "Football 6v6", START, 3, 5))
+                .isEqualTo(
+                        "Choose who plays Football 6v6 on Thursday 17 December at 19:00. 3 spots are free and 5 people"
+                                + " are waiting.");
+        assertThat(NotificationTexts.organiserToPick(Language.ro, "Fotbal 6v6", START, 1, 20))
+                .isEqualTo(
+                        "Alege cine joacă la Fotbal 6v6, joi, 17 decembrie, la 19:00. Un loc e liber și 20 de persoane"
+                                + " așteaptă.");
     }
 
     @Test

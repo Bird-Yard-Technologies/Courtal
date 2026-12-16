@@ -126,6 +126,10 @@ public class Game {
     @Column(name = "sign_up_decided_at")
     private Instant signUpDecidedAt;
 
+    /** With the rotation rule, the subgroup with priority in this game (COURTAL-157). */
+    @Column(name = "sign_up_priority")
+    private String signUpPriority;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -368,6 +372,14 @@ public class Game {
 
     public void setSignUpOpenedAt(Instant signUpOpenedAt) {
         this.signUpOpenedAt = signUpOpenedAt;
+    }
+
+    public String getSignUpPriority() {
+        return signUpPriority;
+    }
+
+    public void setSignUpPriority(String signUpPriority) {
+        this.signUpPriority = signUpPriority;
     }
 
     public Instant getSignUpDecidedAt() {

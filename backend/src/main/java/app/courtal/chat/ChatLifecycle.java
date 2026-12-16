@@ -64,6 +64,12 @@ class ChatLifecycle {
         sync(e.gameId());
     }
 
+    /** The organiser moved a player to the reserves of a group's game (COURTAL-157). */
+    @EventListener
+    public void on(GameEvents.MovedToReserves e) {
+        sync(e.gameId());
+    }
+
     /** A member got a spot through the sign-up of a group's game (COURTAL-156). */
     @EventListener
     public void on(GameEvents.SpotGiven e) {

@@ -17,7 +17,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Sign-up for the games of a group (COURTAL-156), once the step is committed: {@code sign_up_open} to the members who
- * have not answered, and {@code sign_up_result} to everyone who signed up when the list is decided. Both open the game
+ * have not answered, and {@code sign_up_result} to everyone who signed up when the list is decided (and to the
+ * organiser, when the rule leaves the spots to them: {@code organiser_picks}). Both open the game
  * sheet. A failure here is logged and never undoes the step.
  */
 @Component
@@ -78,6 +79,25 @@ class SignUpNotifications {
                             (lang, n) -> NotificationTexts.signUpResult(
                                     lang, g.title(lang), g.start(), r.in() ? null : r.reservePlace())));
         }
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.OrganiserToPick e) {
+        GameInfo g = game(e.gameId());
+        if (g == null) {
+            return;
+        }
+        safely(
+                e,
+                () -> notifications.notify(
+                        e.organiserId(),
+                        NotificationType.sign_up_result,
+                        e.gameId(),
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.organiserToPick(
+                                lang, g.title(lang), g.start(), e.free(), e.waiting())));
     }
 
     private GameInfo game(UUID gameId) {
