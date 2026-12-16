@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The game sheet ({@code GameDetail}). Players see the roster, the organiser and their own status; the organiser also
- * gets the requests waiting and each player's membership id. First names only, never contact details.
+ * gets the requests waiting and each player's membership id. First names only, never contact details. A player sees
+ * only their own attendance ({@code myAttendance}), never anyone else's.
  */
 @Component
 public class GameSheet {
@@ -30,11 +31,13 @@ public class GameSheet {
     private final ReferenceData reference;
     private final GameMapper mapper;
     private final PlayerStats stats;
+    private final Attendances attendances;
 
-    GameSheet(ReferenceData reference, GameMapper mapper, PlayerStats stats) {
+    GameSheet(ReferenceData reference, GameMapper mapper, PlayerStats stats, Attendances attendances) {
         this.reference = reference;
         this.mapper = mapper;
         this.stats = stats;
+        this.attendances = attendances;
     }
 
     /** Call inside the transaction that loaded the game: it reads the memberships. */
@@ -129,7 +132,7 @@ public class GameSheet {
                 null,
                 null,
                 List.of(),
-                null);
+                attendances.mine(game, viewer));
         if (organiserView) {
             dto.openToEveryone(game.isOpenToEveryone());
             dto.requests(requested.stream()

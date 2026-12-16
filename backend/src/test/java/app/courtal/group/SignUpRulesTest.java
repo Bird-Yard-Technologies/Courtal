@@ -8,6 +8,7 @@ import app.courtal.api.model.SignUpRuleDto;
 import app.courtal.api.model.SignUpSettingsDto;
 import app.courtal.api.model.SignUpTimeDto;
 import app.courtal.common.error.ApiException;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -102,5 +103,28 @@ class SignUpRulesTest {
         assertThat(SignUpRules.lateBeforeStart(sameDay, LocalTime.of(19, 30))).isTrue();
         assertThat(SignUpRules.lateBeforeStart(sameDay, LocalTime.of(19, 0))).isFalse();
         assertThat(SignUpRules.lateBeforeStart(sameDay, LocalTime.of(18, 0))).isFalse();
+    }
+
+    @Test
+    void cancellingIsLateFromTheLocalTimeBeforeTheGamesDayInCluj() {
+        SignUpRules.Time dayBefore = new SignUpRules.Time(1, LocalTime.of(22, 0));
+        assertThat(SignUpRules.lateFrom(dayBefore, Instant.parse("2026-12-17T17:30:00Z")))
+                .as("19:30 in Cluj in winter")
+                .isEqualTo(Instant.parse("2026-12-16T20:00:00Z"));
+        assertThat(SignUpRules.lateFrom(dayBefore, Instant.parse("2026-12-17T22:30:00Z")))
+                .as("00:30 on the 18th in Cluj: the day before is the 17th")
+                .isEqualTo(Instant.parse("2026-12-17T20:00:00Z"));
+        assertThat(SignUpRules.lateFrom(
+                        new SignUpRules.Time(2, LocalTime.of(18, 0)), Instant.parse("2026-07-02T16:00:00Z")))
+                .as("summer time")
+                .isEqualTo(Instant.parse("2026-06-30T15:00:00Z"));
+        assertThat(SignUpRules.lateFrom(
+                        new SignUpRules.Time(2, LocalTime.of(20, 0)), Instant.parse("2026-10-26T17:00:00Z")))
+                .as("across the October clock change")
+                .isEqualTo(Instant.parse("2026-10-24T17:00:00Z"));
+        assertThat(SignUpRules.lateFrom(
+                        new SignUpRules.Time(0, LocalTime.of(17, 0)), Instant.parse("2026-12-17T17:30:00Z")))
+                .as("on the game's day")
+                .isEqualTo(Instant.parse("2026-12-17T15:00:00Z"));
     }
 }

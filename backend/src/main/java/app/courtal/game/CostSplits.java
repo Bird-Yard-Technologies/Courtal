@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.api.model.AttendanceDto;
 import app.courtal.api.model.CostSplitDto;
 import app.courtal.api.model.CostSplitInputDto;
 import app.courtal.api.model.CostSplitPlayerDto;
@@ -27,6 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Split the cost (decision D9): the organiser sets the court price and how to pay, Courtal works out each share, sends
  * payment requests and reminders, and keeps the Paid marks the organiser sets by hand. No money moves through
  * Courtal.
+ *
+ * <p>From the game's start the cost split is also the attendance list (F5, COURTAL-155): each player's attendance sits
+ * next to Paid. Players who cancelled late are listed too, after the others: they are out of the split (not counted
+ * in the filled spots, no new request or reminder) but keep their Paid toggle, so a request sent before they left can
+ * still be marked Paid.
  */
 @Service
 public class CostSplits {
@@ -34,12 +40,24 @@ public class CostSplits {
     private final NamedParameterJdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final Attendances attendances;
 
-    CostSplits(NamedParameterJdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock) {
+    CostSplits(
+            NamedParameterJdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock, Attendances attendances) {
         this.jdbc = jdbc;
         this.events = events;
         this.clock = clock;
+        this.attendances = attendances;
     }
+
+    /**
+     * A player on the cost split list: one with a spot, or one who cancelled late (a {@code left} membership with an
+     * attendance record). Use with the membership as {@code m}.
+     */
+    private static final String ON_THE_LIST = """
+            m.role = 'player' AND (m.status = 'accepted' OR (m.status = 'left'
+                AND EXISTS (SELECT 1 FROM attendance_records a WHERE a.membership_id = m.id)))
+            """;
 
     /** The share of one filled spot: the price divided by the spots, rounded up to the whole RON. */
     static int share(int priceRon, int filledSpots) {
@@ -85,17 +103,43 @@ public class CostSplits {
     public CostSplitDto setPaid(UUID me, UUID gameId, UUID membershipId, boolean paid) {
         own(me, gameId, true);
         int updated = jdbc.update(
-                "UPDATE memberships SET paid = :paid, paid_at = CASE WHEN CAST(:paid AS boolean) THEN CAST(:now AS timestamptz) END, updated_at = :now"
-                        + " WHERE id = :membership AND game_id = :game AND role = 'player' AND status = 'accepted'",
+                "UPDATE memberships m SET paid = :paid, paid_at = CASE WHEN CAST(:paid AS boolean) THEN CAST(:now AS timestamptz) END, updated_at = :now"
+                        + " WHERE m.id = :membership AND m.game_id = :game AND " + ON_THE_LIST,
                 new MapSqlParameterSource()
                         .addValue("paid", paid)
                         .addValue("now", now())
                         .addValue("membership", membershipId)
                         .addValue("game", gameId));
         if (updated == 0) {
-            throw new ApiException(
-                    HttpStatus.NOT_FOUND, "member-not-found", "Player not found", "This person is not in this game.");
+            throw memberNotFound();
         }
+        return split(gameId, me);
+    }
+
+    /**
+     * "Mark whether a player came" (F5): organiser only, from the game's start until 30 days after it. Works for every
+     * game, in a group or not, and for late leavers, whose {@code late_cancel} the organiser can change.
+     */
+    @Transactional
+    public CostSplitDto setAttendance(UUID me, UUID gameId, UUID membershipId, AttendanceDto attendance) {
+        Owned game = own(me, gameId, true);
+        GameStatus status = GameStatus.valueOf(game.status());
+        if (!Attendances.open(status, game.startsAt(), clock.instant())) {
+            throw conflict(
+                    "attendance-not-open",
+                    "Attendance not open",
+                    status == GameStatus.cancelled
+                            ? "This game was cancelled."
+                            : "You can mark who came from the start of the game until 30 days after it.");
+        }
+        List<UUID> player = jdbc.query(
+                "SELECT m.user_id FROM memberships m WHERE m.id = :membership AND m.game_id = :game AND " + ON_THE_LIST,
+                Map.of("membership", membershipId, "game", gameId),
+                (rs, i) -> rs.getObject("user_id", UUID.class));
+        if (player.isEmpty()) {
+            throw memberNotFound();
+        }
+        attendances.set(gameId, membershipId, player.getFirst(), attendance);
         return split(gameId, me);
     }
 
@@ -168,24 +212,27 @@ public class CostSplits {
 
     // ---------------------------------------------------------------- helpers
 
-    private record Owned(UUID id, String status, Integer priceRon, String method, Instant requestsSentAt) {}
+    private record Owned(
+            UUID id, String status, Integer priceRon, String method, Instant requestsSentAt, Instant startsAt) {}
 
     /** The game, if {@code me} organises it; locked when it is about to change. To anyone else it does not exist. */
     private Owned own(UUID me, UUID gameId, boolean lock) {
         return jdbc
                 .query(
-                        "SELECT id, status, price_bani, payment_method, payment_requests_sent_at FROM games"
+                        "SELECT id, status, price_bani, payment_method, payment_requests_sent_at, starts_at FROM games"
                                 + " WHERE id = :game AND organiser_id = :me" + (lock ? " FOR UPDATE" : ""),
                         Map.of("game", gameId, "me", me),
                         (rs, i) -> {
                             Integer bani = (Integer) rs.getObject("price_bani");
                             Timestamp sent = rs.getTimestamp("payment_requests_sent_at");
+                            Timestamp starts = rs.getTimestamp("starts_at");
                             return new Owned(
                                     rs.getObject("id", UUID.class),
                                     rs.getString("status"),
                                     bani == null ? null : bani / 100,
                                     rs.getString("payment_method"),
-                                    sent == null ? null : sent.toInstant());
+                                    sent == null ? null : sent.toInstant(),
+                                    starts == null ? null : starts.toInstant());
                         })
                 .stream()
                 .findFirst()
@@ -239,9 +286,11 @@ public class CostSplits {
 
     private CostSplitDto split(UUID gameId, UUID me) {
         Language lang = language(me);
-        record Row(Integer priceRon, String method, String details, Timestamp sentAt) {}
+        record Row(
+                Integer priceRon, String method, String details, Timestamp sentAt, String status, Timestamp startsAt) {}
         Row game = jdbc.queryForObject(
-                "SELECT price_bani, payment_method, payment_details, payment_requests_sent_at FROM games WHERE id = :game",
+                "SELECT price_bani, payment_method, payment_details, payment_requests_sent_at, status, starts_at"
+                        + " FROM games WHERE id = :game",
                 Map.of("game", gameId),
                 (rs, i) -> {
                     Integer bani = (Integer) rs.getObject("price_bani");
@@ -249,27 +298,40 @@ public class CostSplits {
                             bani == null ? null : bani / 100,
                             rs.getString("payment_method"),
                             rs.getString("payment_details"),
-                            rs.getTimestamp("payment_requests_sent_at"));
+                            rs.getTimestamp("payment_requests_sent_at"),
+                            rs.getString("status"),
+                            rs.getTimestamp("starts_at"));
                 });
         int filled = filledSpots(gameId);
-        List<CostSplitPlayerDto> players = jdbc.query("""
+        // Attendance from the start; late leavers are listed from then too, after the others.
+        boolean started = Attendances.started(
+                GameStatus.valueOf(game.status()),
+                game.startsAt() == null ? null : game.startsAt().toInstant(),
+                clock.instant());
+        List<CostSplitPlayerDto> players = jdbc.query(
+                """
                 SELECT m.id, m.user_id, m.paid, r.membership_id IS NOT NULL AS requested,
-                       coalesce(u.first_name, m.guest_name) AS name
+                       coalesce(u.first_name, m.guest_name) AS name, a.attendance
                 FROM memberships m
                 LEFT JOIN users u ON u.id = m.user_id
                 LEFT JOIN payment_requests r ON r.membership_id = m.id
-                WHERE m.game_id = :game AND m.role = 'player' AND m.status = 'accepted'
-                ORDER BY m.created_at, m.id
-                """, Map.of("game", gameId), (rs, i) -> {
-            String name = rs.getString("name");
-            return new CostSplitPlayerDto(
-                    rs.getObject("id", UUID.class),
-                    rs.getObject("user_id", UUID.class),
-                    name != null ? name : lang == Language.ro ? "Fost jucător" : "Former player",
-                    rs.getBoolean("paid"),
-                    rs.getBoolean("requested"),
-                    null);
-        });
+                LEFT JOIN attendance_records a ON a.membership_id = m.id
+                WHERE m.game_id = :game AND m.role = 'player'
+                  AND (m.status = 'accepted' OR (CAST(:started AS boolean) AND m.status = 'left' AND a.membership_id IS NOT NULL))
+                ORDER BY m.status <> 'accepted', m.created_at, m.id
+                """, new MapSqlParameterSource().addValue("game", gameId).addValue("started", started), (rs, i) -> {
+                    String name = rs.getString("name");
+                    String attendance = rs.getString("attendance");
+                    return new CostSplitPlayerDto(
+                            rs.getObject("id", UUID.class),
+                            rs.getObject("user_id", UUID.class),
+                            name != null ? name : lang == Language.ro ? "Fost jucător" : "Former player",
+                            rs.getBoolean("paid"),
+                            rs.getBoolean("requested"),
+                            !started
+                                    ? null
+                                    : attendance == null ? AttendanceDto.CAME : AttendanceDto.fromValue(attendance));
+                });
         OffsetDateTime sent =
                 game.sentAt() == null ? null : game.sentAt().toInstant().atOffset(ZoneOffset.UTC);
         return new CostSplitDto(
@@ -294,6 +356,11 @@ public class CostSplits {
         if ("cancelled".equals(game.status())) {
             throw conflict("game-cancelled", "Game cancelled", "This game was cancelled.");
         }
+    }
+
+    private static ApiException memberNotFound() {
+        return new ApiException(
+                HttpStatus.NOT_FOUND, "member-not-found", "Player not found", "This person is not in this game.");
     }
 
     private static ApiException conflict(String type, String title, String detail) {

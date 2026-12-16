@@ -602,7 +602,7 @@ public class Groups {
     }
 
     /** Organiser only: 404 to people who cannot see the group, 403 to the ones who can. */
-    private Group organised(UUID me, UUID groupId) {
+    Group organised(UUID me, UUID groupId) {
         Group g = visible(me, groupId);
         if (!me.equals(g.organiserId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Forbidden", "Only the organiser can do this.");

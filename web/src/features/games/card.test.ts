@@ -18,6 +18,7 @@ const ro = { ref: homeReference("ro"), t: messagesFor("ro").gameCard };
 /** The first card of screenshot 04-sportmenu: Tennis doubles at Clujana, 3 of 4, intermediate. */
 function tennis(changes: Partial<OpenGame> = {}): OpenGame {
   return {
+    myReservePlace: null,
     id: "1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d",
     title: "Tennis doubles",
     sportId: "tennis",
@@ -169,6 +170,16 @@ describe("plural", () => {
   });
 });
 
+describe("a game of a group on a card", () => {
+  it("shows a sign-up or a reserve place as pending, and a declined week as join, until COURTAL-162", () => {
+    const status = (myStatus: OpenGame["myStatus"]) =>
+      cardContent(tennis({ myStatus }), en.ref, en.t, "en").status;
+    expect(status("signed_up")).toBe("pending");
+    expect(status("reserve")).toBe("pending");
+    expect(status("declined_week")).toBe("join");
+  });
+});
+
 describe("a game you organise without a time", () => {
   const game = {
     id: "g",
@@ -182,6 +193,8 @@ describe("a game you organise without a time", () => {
     filled: 2,
     total: 12,
     waitingRequests: 0,
+    myReservePlace: null,
+    signUpClosesAt: null,
   } as const;
 
   it("shows the week over its first day from today, no time and no court yet", () => {
