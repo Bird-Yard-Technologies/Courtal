@@ -42,6 +42,9 @@ courtal:
     phone-number-id: "1553182047874589"
     graph-url: http://localhost:1
     in-background: false
+    calendar:
+      mode: demo
+      events-secret: test-events-secret
   storage:
     endpoint: http://localhost:1
     region: eu-central-1

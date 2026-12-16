@@ -18,7 +18,8 @@ class WhatsAppUnitTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static WhatsAppSettings settings(String token) {
-        return new WhatsAppSettings(token, "secret", "verify", "1553182047874589", "http://localhost:1/v23.0/", false);
+        return new WhatsAppSettings(
+                token, "secret", "verify", "1553182047874589", "http://localhost:1/v23.0/", false, "demo", "", "", "");
     }
 
     @Test
@@ -106,7 +107,7 @@ class WhatsAppUnitTest {
         assertThat(settings("t").on()).isTrue();
         assertThat(settings("t").graphUrl()).isEqualTo("http://localhost:1/v23.0");
 
-        WhatsAppFilter off = new WhatsAppFilter(settings(""), JSON);
+        WhatsAppFilter off = new WhatsAppFilter(settings(""), JSON, java.time.Clock.systemUTC());
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/whatsapp/webhook");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = (req, res) -> {
