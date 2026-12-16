@@ -26,6 +26,12 @@ import app.courtal.auth.RateLimiter;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.game.CostSplits;
+import app.courtal.game.Game;
+import app.courtal.game.GameSheet;
+import app.courtal.game.SignUps;
+import app.courtal.user.Language;
+import app.courtal.user.User;
+import app.courtal.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.List;
@@ -36,9 +42,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Groups and fair sign-up (D12, COURTAL-153). The groups themselves, their members, link and invitations are built
- * (COURTAL-154), and so are attendance and what members have not paid (COURTAL-155). Sign-up, the sign-up list, moves,
- * replacements and spot offers answer 501 until COURTAL-156 to 158 build them; until then the website works against
- * the Prism mock.
+ * (COURTAL-154), and so are attendance and what members have not paid (COURTAL-155), sign-up and the organiser's list
+ * (COURTAL-156). Moves, replacements and spot offers answer 501 until COURTAL-157 and 158 build them; until then the
+ * website works against the Prism mock.
  */
 @RestController
 class GroupController implements GroupsApi {
@@ -52,6 +58,9 @@ class GroupController implements GroupsApi {
     private final RateLimiter limiter;
     private final AuthProperties props;
     private final HttpServletRequest request;
+    private final SignUps signUps;
+    private final GameSheet sheet;
+    private final UserRepository users;
 
     GroupController(
             Groups groups,
@@ -60,7 +69,10 @@ class GroupController implements GroupsApi {
             OptionalUser optionalUser,
             RateLimiter limiter,
             AuthProperties props,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            SignUps signUps,
+            GameSheet sheet,
+            UserRepository users) {
         this.groups = groups;
         this.unpaid = unpaid;
         this.splits = splits;
@@ -68,6 +80,9 @@ class GroupController implements GroupsApi {
         this.limiter = limiter;
         this.props = props;
         this.request = request;
+        this.signUps = signUps;
+        this.sheet = sheet;
+        this.users = users;
     }
 
     @Override
@@ -170,17 +185,20 @@ class GroupController implements GroupsApi {
 
     @Override
     public ResponseEntity<GameDetailDto> signUpForGame(UUID gameId, GameSignUpRequestDto body) {
-        throw ApiException.notImplemented(WHAT);
+        UUID me = CurrentUser.id();
+        Game game = signUps.signUp(me, gameId, body == null ? null : body.getPositionId());
+        return ResponseEntity.ok(sheet.of(game, me, language(me)));
     }
 
     @Override
     public ResponseEntity<GameDetailDto> declineThisWeek(UUID gameId) {
-        throw ApiException.notImplemented(WHAT);
+        UUID me = CurrentUser.id();
+        return ResponseEntity.ok(sheet.of(signUps.declineThisWeek(me, gameId), me, language(me)));
     }
 
     @Override
     public ResponseEntity<SignUpListDto> getSignUpList(UUID gameId) {
-        throw ApiException.notImplemented(WHAT);
+        return ResponseEntity.ok(signUps.list(CurrentUser.id(), gameId));
     }
 
     @Override
@@ -209,5 +227,9 @@ class GroupController implements GroupsApi {
             throw ProblemHandler.fieldProblem("attendance", "Choose whether the player came.");
         }
         return ResponseEntity.ok(splits.setAttendance(CurrentUser.id(), gameId, membershipId, body.getAttendance()));
+    }
+
+    private Language language(UUID userId) {
+        return users.findById(userId).map(User::getLanguage).orElse(Language.en);
     }
 }

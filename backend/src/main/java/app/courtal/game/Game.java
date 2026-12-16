@@ -109,6 +109,23 @@ public class Game {
     @Column(name = "payment_method")
     private String paymentMethod;
 
+    /** A group's game: sign-up opens, closes and cancelling becomes late (COURTAL-156). */
+    @Column(name = "sign_up_opens_at")
+    private Instant signUpOpensAt;
+
+    @Column(name = "sign_up_closes_at")
+    private Instant signUpClosesAt;
+
+    @Column(name = "sign_up_late_after")
+    private Instant signUpLateAfter;
+
+    /** When the members were told sign-up is open, and when the list was decided. */
+    @Column(name = "sign_up_opened_at")
+    private Instant signUpOpenedAt;
+
+    @Column(name = "sign_up_decided_at")
+    private Instant signUpDecidedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -324,6 +341,41 @@ public class Game {
 
     public void setPaymentMethod(String paymentMethod) {
         this.paymentMethod = paymentMethod;
+    }
+
+    public Instant getSignUpOpensAt() {
+        return signUpOpensAt;
+    }
+
+    public Instant getSignUpClosesAt() {
+        return signUpClosesAt;
+    }
+
+    public Instant getSignUpLateAfter() {
+        return signUpLateAfter;
+    }
+
+    /** The three times of sign-up, from the group's settings. */
+    public void setSignUpTimes(Instant opensAt, Instant closesAt, Instant lateAfter) {
+        this.signUpOpensAt = opensAt;
+        this.signUpClosesAt = closesAt;
+        this.signUpLateAfter = lateAfter;
+    }
+
+    public Instant getSignUpOpenedAt() {
+        return signUpOpenedAt;
+    }
+
+    public void setSignUpOpenedAt(Instant signUpOpenedAt) {
+        this.signUpOpenedAt = signUpOpenedAt;
+    }
+
+    public Instant getSignUpDecidedAt() {
+        return signUpDecidedAt;
+    }
+
+    public void setSignUpDecidedAt(Instant signUpDecidedAt) {
+        this.signUpDecidedAt = signUpDecidedAt;
     }
 
     public Instant getCreatedAt() {

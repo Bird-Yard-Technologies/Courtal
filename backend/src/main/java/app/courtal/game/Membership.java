@@ -74,6 +74,22 @@ public class Membership {
     @Column(nullable = false)
     private boolean confirmed = true;
 
+    /** When a member of the game's group signed up for it; {@code null} for "Not this week" without signing up. */
+    @Column(name = "signed_up_at")
+    private Instant signedUpAt;
+
+    /** Why the member has their place in a game of a group ({@code SignUpReason} in the contract). */
+    @Column(name = "sign_up_reason")
+    private String signUpReason;
+
+    /** The order among the reserves: smaller goes first. */
+    @Column(name = "reserve_rank")
+    private Integer reserveRank;
+
+    /** When the member left or said no after signing up. */
+    @Column(name = "left_at")
+    private Instant leftAt;
+
     @ElementCollection
     @CollectionTable(name = "membership_availability", joinColumns = @JoinColumn(name = "membership_id"))
     private Set<Availability> availability = new LinkedHashSet<>();
@@ -171,6 +187,38 @@ public class Membership {
 
     public Set<Availability> getAvailability() {
         return availability;
+    }
+
+    public Instant getSignedUpAt() {
+        return signedUpAt;
+    }
+
+    public void setSignedUpAt(Instant signedUpAt) {
+        this.signedUpAt = signedUpAt;
+    }
+
+    public String getSignUpReason() {
+        return signUpReason;
+    }
+
+    public void setSignUpReason(String signUpReason) {
+        this.signUpReason = signUpReason;
+    }
+
+    public Integer getReserveRank() {
+        return reserveRank;
+    }
+
+    public void setReserveRank(Integer reserveRank) {
+        this.reserveRank = reserveRank;
+    }
+
+    public Instant getLeftAt() {
+        return leftAt;
+    }
+
+    public void setLeftAt(Instant leftAt) {
+        this.leftAt = leftAt;
     }
 
     public Instant getCreatedAt() {

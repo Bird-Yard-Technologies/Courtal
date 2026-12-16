@@ -352,9 +352,10 @@ public class GameSeries {
         room.merge(template.positionsEnabled() ? key(organiserPosition) : "", -1, Integer::sum);
 
         // D8: last time's players keep their spots and confirm for this week. Friends added by name need no
-        // confirmation; the organiser answers for them.
+        // confirmation; the organiser answers for them. A series linked to a group carries nobody over: its members
+        // sign up for each game (D29 Q25, COURTAL-156).
         List<UUID> toConfirm = new ArrayList<>();
-        for (Membership m : previousRoster(s.id())) {
+        for (Membership m : s.groupId() != null ? List.<Membership>of() : previousRoster(s.id())) {
             if (m.getRole() != MembershipRole.player
                     || m.getStatus() != MembershipStatus.accepted
                     || (m.getUserId() == null && m.getGuestName() == null)

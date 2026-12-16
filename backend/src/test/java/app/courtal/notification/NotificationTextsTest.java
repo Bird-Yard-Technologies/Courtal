@@ -38,6 +38,9 @@ class NotificationTextsTest {
                 NotificationTexts.chatMessage(lang, 1, "Football 6v6"),
                 NotificationTexts.chatMessage(lang, 3, "Football 6v6"),
                 NotificationTexts.matchFound(lang, 1, "Football 6v6"),
+                NotificationTexts.signUpOpen(lang, "Football 6v6", START, START.minusHours(23)),
+                NotificationTexts.signUpResult(lang, "Football 6v6", START, null),
+                NotificationTexts.signUpResult(lang, "Football 6v6", START, 2),
                 NotificationTexts.matchFound(lang, 21, "Football 6v6"),
                 NotificationTexts.playerLeft(lang, 1, "Vlad", "Football 6v6", "defender"),
                 NotificationTexts.playerLeft(lang, 1, "Vlad", "Football 6v6", null),
@@ -161,5 +164,25 @@ class NotificationTextsTest {
                 .isEqualTo("2 jucători nu și-au confirmat locul la Fotbal 6v6 de mâine");
         assertThat(NotificationTexts.notConfirmed(Language.ro, 20, "Fotbal 6v6", START, TODAY))
                 .isEqualTo("20 de jucători nu și-au confirmat locul la Fotbal 6v6 de mâine");
+    }
+
+    @Test
+    void signUpTexts() {
+        ZonedDateTime closes = START.minusHours(23); // Wednesday 20:00
+        assertThat(NotificationTexts.signUpOpen(Language.en, "Football 6v6", START, closes))
+                .isEqualTo(
+                        "Sign-up is open for Football 6v6 on Thursday 17 December at 19:00. Sign up by Wednesday 20:00.");
+        assertThat(NotificationTexts.signUpOpen(Language.ro, "Fotbal 6v6", START, closes))
+                .isEqualTo(
+                        "S-a deschis înscrierea la Fotbal 6v6, joi, 17 decembrie, la 19:00. Înscrie-te până miercuri,"
+                                + " la 20:00.");
+        assertThat(NotificationTexts.signUpResult(Language.en, "Football 6v6", START, null))
+                .isEqualTo("You're in for Football 6v6 on Thursday 17 December at 19:00");
+        assertThat(NotificationTexts.signUpResult(Language.en, "Football 6v6", START, 2))
+                .isEqualTo("You're a reserve, number 2, for Football 6v6 on Thursday 17 December at 19:00");
+        assertThat(NotificationTexts.signUpResult(Language.ro, "Fotbal 6v6", START, null))
+                .isEqualTo("Joci la Fotbal 6v6, joi, 17 decembrie, la 19:00");
+        assertThat(NotificationTexts.signUpResult(Language.ro, "Fotbal 6v6", START, 2))
+                .isEqualTo("Ești rezervă, numărul 2, la Fotbal 6v6, joi, 17 decembrie, la 19:00");
     }
 }

@@ -236,6 +236,9 @@ public class Groups {
                             .addValue("id", g.id())
                             .addValue("kept", subgroups(signUp.subgroupCount())));
         }
+        if (in.getSignUp() != null) {
+            events.publishEvent(new GroupEvents.SignUpSettingsChanged(g.id()));
+        }
         return dto(find(g.id()), me);
     }
 

@@ -64,6 +64,13 @@ class ChatLifecycle {
         sync(e.gameId());
     }
 
+    /** A member got a spot through the sign-up of a group's game (COURTAL-156). */
+    @EventListener
+    public void on(GameEvents.SpotGiven e) {
+        post(e.gameId(), ChatSystemKeyDto.PLAYER_JOINED, e.userId());
+        sync(e.gameId());
+    }
+
     @EventListener
     public void on(GameEvents.RequestAccepted e) {
         post(e.gameId(), ChatSystemKeyDto.PLAYER_JOINED, e.userId());

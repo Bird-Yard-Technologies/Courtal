@@ -4,6 +4,7 @@ import app.courtal.api.model.JoinInviteRequestDto;
 import app.courtal.api.model.TimeWindowIdDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.group.GroupSignUp;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.safety.Blocks;
@@ -33,6 +34,7 @@ public class InviteService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final Blocks blocks;
+    private final GroupSignUp groups;
 
     InviteService(
             GameRepository games,
@@ -40,13 +42,15 @@ public class InviteService {
             JdbcTemplate jdbc,
             ApplicationEventPublisher events,
             Clock clock,
-            Blocks blocks) {
+            Blocks blocks,
+            GroupSignUp groups) {
         this.games = games;
         this.reference = reference;
         this.jdbc = jdbc;
         this.events = events;
         this.clock = clock;
         this.blocks = blocks;
+        this.groups = groups;
     }
 
     /**
@@ -88,6 +92,9 @@ public class InviteService {
         boolean alreadyIn = game.getMemberships().stream().anyMatch(m -> m.isActive() && userId.equals(m.getUserId()));
         if (alreadyIn) {
             throw conflict("already-joined", "Already in", "You are already in this game, or waiting to be.");
+        }
+        if (groups.isMember(game.getGroupId(), userId)) {
+            throw RosterService.alreadyMember();
         }
 
         // The spot.
@@ -168,6 +175,27 @@ public class InviteService {
                         ? "to_confirm"
                         : m.getStatus().name())
                 .findFirst();
+    }
+
+    /**
+     * My status on the game sheet: {@link #statusOf} and, in a game of a group, my sign-up. Leaving a group's game
+     * after signing up reads as {@code declined_week} (COURTAL-156).
+     */
+    public static Optional<String> sheetStatusOf(Game game, UUID viewer) {
+        Optional<String> status = statusOf(game, viewer);
+        if (status.isPresent() || viewer == null || game.getGroupId() == null) {
+            return status;
+        }
+        Optional<String> signUp = game.getMemberships().stream()
+                .filter(m -> viewer.equals(m.getUserId()) && m.getStatus().isSignUp())
+                .map(m -> m.getStatus().name())
+                .findFirst();
+        if (signUp.isPresent()) {
+            return signUp;
+        }
+        boolean left = game.getMemberships().stream()
+                .anyMatch(m -> viewer.equals(m.getUserId()) && m.getStatus() == MembershipStatus.left);
+        return left ? Optional.of(MembershipStatus.declined_week.name()) : Optional.empty();
     }
 
     private boolean isPast(Game game) {

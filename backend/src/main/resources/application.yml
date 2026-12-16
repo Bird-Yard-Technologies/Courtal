@@ -58,6 +58,8 @@ courtal:
     finish-every: 1m
     # How often repeating series create their next games, 3 days before each (COURTAL-91, D8).
     series-every: 1h
+    # How often group games open sign-up and decide their lists (COURTAL-156).
+    sign-up-every: 1m
   maps:
     # Google Maps loads allowed per account per day, Europe/Bucharest days (COURTAL-131, D25).
     daily-loads-per-account: ${MAPS_DAILY_LOADS_PER_ACCOUNT:70}

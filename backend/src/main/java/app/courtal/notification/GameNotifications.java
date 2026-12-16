@@ -259,11 +259,11 @@ class GameNotifications {
         return found.isEmpty() ? Position.NONE : found.getFirst();
     }
 
-    /** Everyone in the game or waiting to be, with an account, except {@code except}. */
+    /** Everyone in the game or waiting to be (also signed up or a reserve), with an account, except {@code except}. */
     private List<UUID> people(UUID gameId, UUID except) {
         return jdbc.queryForList(
                 "SELECT DISTINCT user_id FROM memberships WHERE game_id = :game AND user_id IS NOT NULL"
-                        + " AND user_id <> :except AND status IN ('requested', 'accepted')",
+                        + " AND user_id <> :except AND status IN ('requested', 'accepted', 'signed_up', 'reserve')",
                 Map.of("game", gameId, "except", except),
                 UUID.class);
     }

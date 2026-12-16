@@ -68,16 +68,29 @@ public class MyGames {
                 .addValue("now", Timestamp.from(clock.instant()))
                 .addValue("today", Date.valueOf(LocalDate.now(clock.withZone(GameService.CLUJ))))
                 .addValue("limit", limit + 1);
+        // In a game of my group (COURTAL-156): my sign-up, "Not this week" after leaving, or null while I have not
+        // answered. Only upcoming games list sign-ups; past ones keep the games I played or asked for.
+        String statuses = past
+                ? "('requested', 'accepted')"
+                : "('requested', 'accepted', 'signed_up', 'reserve', 'declined_week')";
         String mine = organised
                 ? "'organiser'"
-                : "(SELECT CASE WHEN m.status = 'accepted' AND NOT m.confirmed THEN 'to_confirm' ELSE m.status END"
+                : "coalesce((SELECT CASE WHEN m.status = 'accepted' AND NOT m.confirmed THEN 'to_confirm' ELSE m.status END"
                         + " FROM memberships m WHERE m.game_id = g.id AND m.user_id = :me"
-                        + " AND m.role = 'player' AND m.status IN ('requested', 'accepted'))";
+                        + " AND m.role = 'player' AND m.status IN " + statuses + "),"
+                        + " CASE WHEN g.group_id IS NOT NULL AND EXISTS (SELECT 1 FROM memberships m"
+                        + " WHERE m.game_id = g.id AND m.user_id = :me AND m.status = 'left') THEN 'declined_week' END)";
+        String reservePlace = organised
+                ? "NULL"
+                : "(SELECT count(*) FROM memberships r JOIN memberships m ON m.game_id = r.game_id"
+                        + " WHERE m.game_id = g.id AND m.user_id = :me AND m.status = 'reserve'"
+                        + " AND r.status = 'reserve' AND r.position_id IS NOT DISTINCT FROM m.position_id"
+                        + " AND (r.reserve_rank, r.created_at) <= (m.reserve_rank, m.created_at))";
         StringBuilder sql =
                 new StringBuilder("SELECT * FROM (SELECT g.id, g.sport_id, g.status, g.starts_at, g.venue_id,"
                         + " coalesce(v.name, g.custom_venue_name) AS venue_name, f." + (ro ? "title_ro" : "title_en")
                         + " AS title, u.first_name AS organiser_first_name, " + mine + " AS my_status, " + WHEN
-                        + " AS sort_at,"
+                        + " AS sort_at, " + reservePlace + " AS reserve_place, g.sign_up_closes_at,"
                         + " (SELECT count(*) FROM memberships m WHERE m.game_id = g.id AND m.status = 'accepted') AS filled,"
                         + " (SELECT count(*) FROM memberships m WHERE m.game_id = g.id AND m.status = 'requested') AS waiting,"
                         + " (SELECT sum(fp.spots) FROM format_positions fp"
@@ -90,8 +103,16 @@ public class MyGames {
         sql.append(
                 organised
                         ? " AND g.organiser_id = :me"
-                        : " AND EXISTS (SELECT 1 FROM memberships m WHERE m.game_id = g.id AND m.user_id = :me"
-                                + " AND m.role = 'player' AND m.status IN ('requested', 'accepted'))");
+                        : past
+                                ? " AND EXISTS (SELECT 1 FROM memberships m WHERE m.game_id = g.id AND m.user_id = :me"
+                                        + " AND m.role = 'player' AND m.status IN ('requested', 'accepted'))"
+                                : " AND (EXISTS (SELECT 1 FROM memberships m WHERE m.game_id = g.id"
+                                        + " AND m.user_id = :me AND m.role = 'player' AND (m.status IN " + statuses
+                                        + " OR (g.group_id IS NOT NULL AND m.status = 'left')))"
+                                        + " OR (g.group_id IS NOT NULL AND g.sign_up_opened_at IS NOT NULL"
+                                        + " AND g.organiser_id <> :me AND EXISTS (SELECT 1 FROM group_members gm"
+                                        + " WHERE gm.group_id = g.group_id AND gm.user_id = :me"
+                                        + " AND gm.status = 'member')))");
         sql.append(past ? " AND NOT (" : " AND (").append(NOT_OVER).append(")) t");
         if (after != null) {
             sql.append(
@@ -110,6 +131,9 @@ public class MyGames {
                 venue.id(rs.getString("venue_id"));
             }
             Timestamp starts = rs.getTimestamp("starts_at");
+            String status = rs.getString("my_status");
+            int place = rs.getInt("reserve_place");
+            Timestamp closes = rs.getTimestamp("sign_up_closes_at");
             String organiser = rs.getString("organiser_first_name");
             MyGameDto game = new MyGameDto(
                     rs.getObject("id", UUID.class),
@@ -118,13 +142,13 @@ public class MyGames {
                     venue,
                     starts == null ? null : GameMapper.utc(starts.toInstant()),
                     GameStatusDto.fromValue(rs.getString("status")),
-                    MyGameStatusDto.fromValue(rs.getString("my_status")),
+                    status == null ? null : MyGameStatusDto.fromValue(status),
                     organiser != null ? organiser : ro ? "Fost jucător" : "Former player",
                     rs.getInt("filled"),
                     rs.getInt("total"),
                     organised ? rs.getInt("waiting") : 0,
-                    null,
-                    null);
+                    "reserve".equals(status) && place > 0 ? place : null,
+                    status == null && closes != null ? GameMapper.utc(closes.toInstant()) : null);
             return new Row(game, new PageCursor(rs.getTimestamp("sort_at").toInstant(), game.getId()));
         });
 
