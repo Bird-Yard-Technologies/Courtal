@@ -96,7 +96,7 @@ class OpenAIModel implements LanguageModel {
             body.set("tools", tools);
             JsonNode message = call(body).path("choices").path(0).path("message");
             if (message.isMissingNode()) {
-                throw new IllegalStateException("OpenAI answered without a message");
+                throw new Unavailable("OpenAI answered without a message");
             }
             // The answer goes back as it came, with its tool calls, before the tool results.
             ObjectNode assistant = messages.addObject().put("role", "assistant");
@@ -154,24 +154,23 @@ class OpenAIModel implements LanguageModel {
         try {
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() / 100 != 2) {
-                String type = "?";
+                String reason = "?";
                 try {
-                    type = json.readTree(response.body())
-                            .path("error")
-                            .path("type")
-                            .asString("?");
+                    JsonNode error = json.readTree(response.body()).path("error");
+                    reason = error.path("type").asString("?") + ", "
+                            + error.path("code").asString("-") + ", param "
+                            + error.path("param").asString("-");
                 } catch (RuntimeException e) {
                     // Not JSON.
                 }
-                throw new IllegalStateException("OpenAI answered " + response.statusCode() + " (" + type + ")");
+                throw new Unavailable("OpenAI answered " + response.statusCode() + " (" + reason + ")");
             }
             return json.readTree(response.body());
         } catch (IOException e) {
-            throw new IllegalStateException(
-                    "OpenAI could not be reached: " + e.getClass().getSimpleName());
+            throw new Unavailable("OpenAI could not be reached: " + e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted");
+            throw new Unavailable("Interrupted");
         }
     }
 }

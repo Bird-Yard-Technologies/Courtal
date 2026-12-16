@@ -30,6 +30,17 @@ interface LanguageModel {
         void answer(List<ToolAnswer> answers);
     }
 
+    /**
+     * The model could not answer. The message says why in the provider's terms (an HTTP status, an error type and code)
+     * and never holds what the player wrote, so it is safe to log.
+     */
+    class Unavailable extends RuntimeException {
+
+        Unavailable(String message) {
+            super(message, null, false, false);
+        }
+    }
+
     /** Whether the model can be used (its key is set). */
     boolean on();
 

@@ -96,7 +96,7 @@ courtal:
     assistant:
       # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
       api-key: ${OPENAI_API_KEY:}
-      model: ${OPENAI_MODEL:gpt-5-mini}
+      model: ${OPENAI_MODEL:gpt-6-luna}
       # For models that take a reasoning effort; empty for models that do not.
       reasoning-effort: ${OPENAI_REASONING_EFFORT:low}
   places:

@@ -207,6 +207,10 @@ class Assistant {
             return Result.NOT_HANDLED;
         } catch (VenueCalendar.Unavailable e) {
             throw e;
+        } catch (LanguageModel.Unavailable e) {
+            // The provider's status, error type and code: enough to tell a wrong key or model from an outage.
+            log.warn("WhatsApp message {}: the model failed: {}", m.id(), e.getMessage());
+            return Result.NOT_HANDLED;
         } catch (RuntimeException e) {
             // The message id and the kind of failure, never the text.
             log.warn(
