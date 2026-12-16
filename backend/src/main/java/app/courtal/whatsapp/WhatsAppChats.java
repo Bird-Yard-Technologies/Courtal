@@ -11,6 +11,8 @@ import java.util.function.Consumer;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Keeps each player's chat in {@code whatsapp_chats}. One message per player is handled at a time, so two quick taps
@@ -22,11 +24,13 @@ class WhatsAppChats {
     static final Duration FORGET_AFTER = Duration.ofDays(30);
 
     private final JdbcTemplate jdbc;
+    private final JsonMapper json;
     private final Clock clock;
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
-    WhatsAppChats(JdbcTemplate jdbc, Clock clock) {
+    WhatsAppChats(JdbcTemplate jdbc, JsonMapper json, Clock clock) {
         this.jdbc = jdbc;
+        this.json = json;
         this.clock = clock;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
@@ -68,6 +72,11 @@ class WhatsAppChats {
                     c.startsAt = starts == null ? null : starts.toInstant();
                     c.page = rs.getInt("page");
                     c.bookingKey = rs.getObject("booking_key", UUID.class);
+                    for (JsonNode turn : json.readTree(rs.getString("history"))) {
+                        c.history.add(new LanguageModel.Turn(
+                                turn.path("player").asBoolean(),
+                                turn.path("text").asString("")));
+                    }
                     return c;
                 },
                 phone);
@@ -79,13 +88,14 @@ class WhatsAppChats {
                 """
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
-                   last_message_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   last_message_at, history)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
                   length_minutes = EXCLUDED.length_minutes, starts_at = EXCLUDED.starts_at, page = EXCLUDED.page,
-                  booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at
+                  booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at,
+                  history = EXCLUDED.history
                 """,
                 c.phone,
                 c.language,
@@ -98,7 +108,10 @@ class WhatsAppChats {
                 c.startsAt == null ? null : Timestamp.from(c.startsAt),
                 c.page,
                 c.bookingKey,
-                Timestamp.from(clock.instant()));
+                Timestamp.from(clock.instant()),
+                json.writeValueAsString(c.history.stream()
+                        .map(t -> java.util.Map.of("player", t.fromPlayer(), "text", t.text()))
+                        .toList()));
     }
 
     @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")
