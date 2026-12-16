@@ -23,6 +23,19 @@ import tools.jackson.databind.json.JsonMapper;
 class BotTest {
 
     /** Wednesday 16 December 2026, 10:00 in Cluj. */
+    /** Voice messages switched off, as without the OpenAI key. */
+    static final VoiceNotes NO_VOICE = new VoiceNotes() {
+        @Override
+        public boolean on() {
+            return false;
+        }
+
+        @Override
+        public java.util.Optional<String> words(String audioId) {
+            return java.util.Optional.empty();
+        }
+    };
+
     static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-16T08:00:00Z"), ZoneOffset.UTC);
 
     static final String ANDREI_NUMBER = "40700000001";
@@ -143,7 +156,8 @@ class BotTest {
                     calendar,
                     new SportNames(),
                     CLOCK,
-                    JsonMapper.builder().build()));
+                    JsonMapper.builder().build()),
+            NO_VOICE);
 
     private Sent say(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));

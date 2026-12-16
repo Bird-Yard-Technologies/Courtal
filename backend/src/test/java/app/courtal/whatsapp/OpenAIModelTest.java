@@ -203,7 +203,8 @@ class OpenAIModelTest {
                 sender,
                 new BotTest.SportNames(),
                 BotTest.CLOCK,
-                new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON));
+                new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON),
+                BotTest.NO_VOICE);
         openai.toolCall(
                 "book",
                 "{\"venue_id\":\"" + DemoCalendar.VENUE_ID
