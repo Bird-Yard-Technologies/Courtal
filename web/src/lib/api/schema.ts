@@ -2477,6 +2477,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Answer Meta's check of the webhook address
+         * @description Meta calls this once, when the address is set in the app's WhatsApp settings. When `hub.mode` is `subscribe`
+         *     and `hub.verify_token` matches the server's `WHATSAPP_VERIFY_TOKEN`, the answer is `hub.challenge`, as is.
+         */
+        get: operations["verifyWhatsAppWebhook"];
+        put?: never;
+        /**
+         * Receive what Meta sends about Courtal's WhatsApp number
+         * @description Messages from players, and the delivery status of the bot's own messages, in Meta's webhook format
+         *     ([WhatsApp Cloud API webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview)).
+         *
+         *     - **Signature:** `X-Hub-Signature-256` is `sha256=` and the hex HMAC-SHA256 of the raw body with the app
+         *       secret (`WHATSAPP_APP_SECRET`). Anything else gets `401` and is not read.
+         *     - **Answer at once:** the answer is `200` as soon as the signature checks out; the message is handled in the
+         *       background, because Meta sends again what is not answered quickly.
+         *     - **Repeats:** Meta may send the same message more than once; a message id that was already handled is
+         *       skipped.
+         */
+        post: operations["receiveWhatsAppWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/calendar-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a booking event from the venue calendar
+         * @description The venue calendar tells the bot that the venue confirmed, declined, cancelled or moved a booking made on
+         *     WhatsApp, and the bot writes to the player. The body is a `BookingEvent` and the signature is described under
+         *     `webhooks` in `venue-calendar/openapi.yaml`.
+         *
+         *     - **Signature:** `X-Courtal-Signature` is `sha256=` and the hex HMAC-SHA256 of `<X-Courtal-Timestamp>.<raw
+         *       body>` with `CALENDAR_EVENTS_SECRET`. A wrong signature, or a timestamp more than 5 minutes off, gets `401`.
+         *     - **Repeats:** an event id that was already handled is answered `204` and skipped.
+         */
+        post: operations["receiveCalendarEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5064,6 +5123,23 @@ export interface components {
                  *       "title": "Unauthorized",
                  *       "status": 401,
                  *       "detail": "Sign in to continue."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The request's signature is missing or does not match. Nothing in it was read. */
+        BadSignature: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/bad-signature",
+                 *       "title": "Bad signature",
+                 *       "status": 401,
+                 *       "detail": "The signature does not match."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -8774,6 +8850,133 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    verifyWhatsAppWebhook: {
+        parameters: {
+            query: {
+                /** @example subscribe */
+                "hub.mode": string;
+                "hub.verify_token": string;
+                /** @example 1158201444 */
+                "hub.challenge": string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The challenge, unchanged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /** @example 1158201444 */
+                    "text/plain": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveWhatsAppWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Hub-Signature-256": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "object": "whatsapp_business_account",
+                 *       "entry": [
+                 *         {
+                 *           "id": "102290129340398",
+                 *           "changes": [
+                 *             {
+                 *               "field": "messages",
+                 *               "value": {
+                 *                 "messaging_product": "whatsapp",
+                 *                 "metadata": {
+                 *                   "display_phone_number": "15551967102",
+                 *                   "phone_number_id": "1553182047874589"
+                 *                 },
+                 *                 "contacts": [
+                 *                   {
+                 *                     "profile": {
+                 *                       "name": "Andrei"
+                 *                     },
+                 *                     "wa_id": "40700000001"
+                 *                   }
+                 *                 ],
+                 *                 "messages": [
+                 *                   {
+                 *                     "from": "40700000001",
+                 *                     "id": "wamid.HBgLNDA3MDAwMDAwMDEVAgASGBQzQTlCNkU3RTA1QjQyQjZGNkM3MgA=",
+                 *                     "timestamp": "1765879200",
+                 *                     "type": "text",
+                 *                     "text": {
+                 *                       "body": "Rezervare demo"
+                 *                     }
+                 *                   }
+                 *                 ]
+                 *               }
+                 *             }
+                 *           ]
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Received. What it holds is handled in the background. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["BadSignature"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveCalendarEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Courtal-Signature": string;
+                "X-Courtal-Timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["BadSignature"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

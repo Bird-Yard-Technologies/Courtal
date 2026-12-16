@@ -755,5 +755,11 @@
     "tooMany": "Too many links in a short time. Try again later.",
     "failed": "That did not work. Try again.",
     "profileLine": "Notification emails start once you confirm {email}."
+  },
+  "management": {
+    "title": "Management",
+    "bookings": "Bookings",
+    "settings": "Settings",
+    "backToBookings": "Go to bookings"
   }
 }

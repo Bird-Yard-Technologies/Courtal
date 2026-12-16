@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-205 issues: 92 for agent A, 63 for agent B, 50 for the team.
+228 issues: 102 for agent A, 72 for agent B, 54 for the team.
 
 
 ### M0 Foundations
@@ -261,11 +261,34 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-221 | D30 | Decide whether Courtal takes court bookings through a WhatsApp bot | Team | unassigned | Done | none |
 | COURTAL-222 | E21-S2 | Write the API contract for the WhatsApp bot's addresses | Agent A | David Biris | Done | COURTAL-221 |
 | COURTAL-223 | E21-S3 | Receive and send WhatsApp messages | Agent A | David Biris | Done | COURTAL-222 |
-| COURTAL-224 | E21-S4 | Book a court in a WhatsApp chat | Agent A | David Biris | In Progress | COURTAL-223, COURTAL-219 |
+| COURTAL-224 | E21-S4 | Book a court in a WhatsApp chat | Agent A | David Biris | Done | COURTAL-223, COURTAL-219 |
 | COURTAL-225 | E21-S5 | Build the venue calendar at management.courtal.ro | Team | unassigned | Done | COURTAL-219 |
 | COURTAL-226 | E21-S6 | Connect the bot to the venue calendar and try it on phones | Agent A | David Biris | Done | COURTAL-224, COURTAL-225 |
 | COURTAL-227 | D31 | Decide whether the venue calendar is built inside the Courtal app | Team | unassigned | Done | COURTAL-221 |
 | COURTAL-228 | D32 | Decide whether venue bookings survive the launch reset | Team | unassigned | Done | COURTAL-227 |
+| COURTAL-230 | D33 | Decide how bookings that need the venue's approval work | Team | unassigned | To Do | none |
+| COURTAL-231 | E22-S1 | Write the API contract for the venue calendar | Agent A | David Biris | To Do | COURTAL-227 |
+| COURTAL-232 | E22-S2 | Add the management part of the website | Agent B | Marius Constantin MOLDOVAN | In Progress | COURTAL-227 |
+| COURTAL-233 | E22-S3 | Store courts, hours and bookings, with no double bookings | Agent A | David Biris | To Do | COURTAL-231 |
+| COURTAL-234 | E22-S4 | Create the management accounts for a venue | Agent A | David Biris | To Do | COURTAL-233 |
+| COURTAL-235 | E22-S5 | Sign in to the calendar with Courtal's sign-in page | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-232, COURTAL-231 |
+| COURTAL-236 | E22-S6 | Build the bookings API for the calendar's screens | Agent A | David Biris | To Do | COURTAL-234 |
+| COURTAL-250 | E22-S20 | Build the settings API for courts, hours and WhatsApp | Agent A | David Biris | To Do | COURTAL-234 |
+| COURTAL-237 | E22-S7 | Build the day view and the quick check | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-235 |
+| COURTAL-238 | E22-S8 | Build the side panel for new bookings, editing and blocking | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-237 |
+| COURTAL-239 | E22-S9 | Build the week view | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-238 |
+| COURTAL-240 | E22-S10 | Find a booking by name or phone | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-237 |
+| COURTAL-241 | E22-S11 | Build the courts in Setări | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-235 |
+| COURTAL-242 | E22-S12 | Set opening hours, closed days and WhatsApp bookings | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-241 |
+| COURTAL-243 | E22-S13 | Let the WhatsApp bot book into the calendar | Agent A | David Biris | To Do | COURTAL-233, COURTAL-224 |
+| COURTAL-244 | E22-S14 | Tell the bot when the venue changes a WhatsApp booking | Agent A | David Biris | To Do | COURTAL-236, COURTAL-243 |
+| COURTAL-251 | E22-S21 | Remove the old setup for a calendar on another server | Agent A | David Biris | To Do | COURTAL-243, COURTAL-244 |
+| COURTAL-252 | E22-S22 | Write the launch reset script | Agent A | David Biris | To Do | COURTAL-228, COURTAL-234 |
+| COURTAL-245 | E22-S15 | Make the calendar work on phones and tablets | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-239, COURTAL-240, COURTAL-242 |
+| COURTAL-246 | E22-S16 | Put the calendar online at management.courtal.ro | Agent A | David Biris | To Do | COURTAL-235 |
+| COURTAL-247 | E22-S17 | Check everything together for the first pitch | Team | unassigned | To Do | COURTAL-238, COURTAL-242, COURTAL-244, COURTAL-246, COURTAL-250 |
+| COURTAL-248 | E22-S18 | Let the venue approve WhatsApp bookings | Team | unassigned | To Do | COURTAL-230, COURTAL-238, COURTAL-244 |
+| COURTAL-249 | E22-S19 | Add bookings that repeat every week | Team | unassigned | To Do | COURTAL-238 |
 
 ### M6 Mobile apps
 

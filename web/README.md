@@ -280,6 +280,19 @@ COURTAL-98, screenshot `20-bug`.
 - **Sent with it** (`POST /api/v1/bug-reports`, a `multipart/form-data` form): the area, the text, how much it gets in the way, the screen (`/games?sheet=game`: the tab and the open sheets by name, never an id), the device, operating system and browser (`device.ts`, from the user agent and, in Chromium, the browser's own details) and the website's version (see `COURTAL_VERSION`). The image goes under a name of ours, so a chosen file's own name is never sent.
 - **Tests:** `e2e/bug.spec.ts` reads each report in the page before it is sent, with the screenshot's type and size.
 
+## The venue calendar (management)
+
+- **Its own address (decision D31):** https://management.courtal.ro, and http://management.localhost:3000 locally, next to Courtal on http://localhost:3000. `src/proxy.ts` goes by the `Host` header (`src/lib/management-host.ts`):
+  - an address starting with `management.` shows only the pages in `src/app/[lang]/management/`, without `/management` in the link: `/settings` there is `management/settings`;
+  - every other address answers those pages with the not-found page;
+  - a server in front of the website must pass the `Host` header on, and a cache there must keep the two addresses apart.
+- **Pages:** Bookings (`/`) and Settings (`/settings`), both empty until their stories. There is no sign-in yet, so they hold no data; the frame shows the venue and the person once there is (COURTAL-235).
+- **Look:** the approved design, `docs/venue-calendar/approved-design.pdf`. Its colours and shapes are in `src/features/management/ui/theme.module.css` and only apply inside the management pages, so Courtal's tokens and components stay as they are. Controls are 44 px high.
+- **Parts (`src/features/management/ui`):** `Button`, `IconButton`, `TextField`, `ListField`, `ChoiceRow`, `SidePanel`, `SmallCard` and `Notice`.
+  - **Panel and card** are not modal: the calendar next to them stays in use. X, Escape and a click outside close them, and that click still does what it was for (`use-dismiss.ts`).
+  - **The message** stays 8 seconds, or as long as the mouse or the keyboard is on it, so "Renunță" can be reached.
+- **Test page:** http://management.localhost:3000/gallery shows every part, in the same cases as Courtal's gallery. `e2e/management.spec.ts` runs at computer sizes; phones and tablets come with COURTAL-245.
+
 ## Design tokens and type
 
 - **Tokens:** `src/styles/tokens.css` holds every colour, radius, shadow, glass and motion value from `kit/docs/02-design-system.md` as CSS variables (`--color-abyss`, `--radius-button`, `--shadow-card`, `--duration-sheet`...). Use the variables; never write a hex value or a radius in a component.

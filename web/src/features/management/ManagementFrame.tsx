@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useSelectedLayoutSegment } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+
+import { Wordmark } from "@/components/chrome";
+import { useMessages } from "@/i18n/client";
+
+import styles from "./frame.module.css";
+import { Icon } from "./ui";
+
+type Section = "bookings" | "settings" | null;
+
+function Menu({ current }: { current: Section }) {
+  const t = useMessages();
+  return (
+    <nav aria-label={t.tabs.label}>
+      <Link href="/" aria-current={current === "bookings" ? "page" : undefined}>
+        <Icon name="calendar" size={21} />
+        {t.management.bookings}
+      </Link>
+      <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
+        <Icon name="settings" size={21} />
+        {t.management.settings}
+      </Link>
+    </nav>
+  );
+}
+
+/** The menu with the page being shown marked, and nothing marked on the not-found page. */
+function PageMenu() {
+  // From the folders, not the address, which the proxy changes (src/proxy.ts).
+  const segment = useSelectedLayoutSegment();
+  return <Menu current={segment === null ? "bookings" : segment === "settings" ? "settings" : null} />;
+}
+
+/**
+ * The frame around the venue calendar: the menu on the left, and the page next to it. A page is a `Page`,
+ * with a `SidePanel` after it when one is open. The venue and the person arrive with sign-in
+ * (COURTAL-235).
+ */
+export function ManagementFrame({
+  venue,
+  person,
+  children,
+}: {
+  /** The venue's name. */
+  venue?: string;
+  /** The first name of who is signed in. */
+  person?: string;
+  children: ReactNode;
+}) {
+  const t = useMessages();
+  return (
+    <div className={styles.frame}>
+      <header className={styles.sidebar}>
+        <Wordmark width={118} height={42} label="Courtal" onLight />
+        <div className={styles.venue}>
+          {venue && <b>{venue}</b>}
+          <span>{t.management.title}</span>
+        </div>
+        {/* An address that matches no page is only known when it is asked for. */}
+        <Suspense fallback={<Menu current={null} />}>
+          <PageMenu />
+        </Suspense>
+        {person && (
+          <div className={styles.person}>
+            <Icon name="person" />
+            {person}
+          </div>
+        )}
+      </header>
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}
+
+/** A page's content, next to the menu. */
+export function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className={styles.page}>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  );
+}
