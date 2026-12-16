@@ -1,0 +1,151 @@
+import type { components } from "@/lib/api/schema";
+import { bucharestDate, bucharestTime, longDate, weekdayIndex } from "@/lib/dates";
+import type { Language } from "@/lib/language";
+
+import type { ManagedVenue } from "../venue";
+
+/*
+ * Where things are on the calendar. A time of the day is the minutes since midnight in Bucharest, 0 to
+ * 1440, so it stays right when the clocks change.
+ */
+
+export type Schedule = components["schemas"]["Schedule"];
+export type CourtBooking = components["schemas"]["CourtBooking"];
+export type CourtBlock = components["schemas"]["CourtBlock"];
+
+/** From and to a time of the day. */
+export type Span = { from: number; to: number };
+
+const DAY = 24 * 60;
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+/** The shortest booking the API takes. */
+const SHORTEST = 30;
+/** Shown when nothing says otherwise: every court is closed and nothing is booked. */
+const PLAIN_DAY: Span = { from: 8 * 60, to: 22 * 60 };
+
+const minutesOf = (time: string) => {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+
+/** A time of the day as it is written: "09:30", and "24:00" for the end of the day. */
+export function timeOf(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** A day for a title: "Joi, 6 nov", "Thursday, 6 Nov". */
+export function dayTitle(date: string, language: Language): string {
+  return longDate(date, language).replace(" ", ", ");
+}
+
+/** The date an address asks for (?date=2026-12-18), or `null` when it is not one. */
+export function dateFrom(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const day = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value) ? value : null;
+}
+
+/** The part of a booking or a block that is on a day, or `null` when none is. */
+export function spanOn(date: string, item: { startsAt: string; endsAt: string }): Span | null {
+  const at = (timestamp: string) => {
+    const day = bucharestDate(timestamp);
+    return day < date ? 0 : day > date ? DAY : minutesOf(bucharestTime(timestamp));
+  };
+  const span = { from: at(item.startsAt), to: at(item.endsAt) };
+  return span.from < span.to ? span : null;
+}
+
+/** When a court is open on a day. */
+export function openOn(schedule: Schedule, courtId: string, date: string): Span[] {
+  const day = schedule.days.find((entry) => entry.courtId === courtId && entry.date === date);
+  return (day?.hours ?? []).map(({ opensAt, closesAt }) => ({
+    from: minutesOf(opensAt),
+    to: minutesOf(closesAt),
+  }));
+}
+
+/**
+ * The hours a day shows, in whole hours: from the first opening to the last closing of any court, and
+ * further when a booking is outside them. A block only adds hours when none of it would show otherwise, so
+ * closing a court for the night does not stretch the day.
+ */
+export function shownHours(schedule: Schedule, date: string): Span {
+  const on = (items: { startsAt: string; endsAt: string }[]) =>
+    items.map((item) => spanOn(date, item)).filter((span) => span !== null);
+  const around = (spans: Span[]): Span => ({
+    from: Math.floor(Math.min(...spans.map((span) => span.from)) / 60) * 60,
+    to: Math.ceil(Math.max(...spans.map((span) => span.to)) / 60) * 60,
+  });
+
+  const spans = [
+    ...schedule.courts.flatMap((court) => openOn(schedule, court.id, date)),
+    ...on(schedule.bookings),
+  ];
+  let shown = spans.length ? around(spans) : null;
+  for (const block of on(schedule.blocks)) {
+    if (!shown) shown = around([block]);
+    else if (block.to <= shown.from || block.from >= shown.to) shown = around([shown, block]);
+  }
+  return shown ?? PLAIN_DAY;
+}
+
+/** The parts of `shown` a court is closed in: before opening, the midday break, after closing. */
+export function closedIn(shown: Span, open: Span[]): Span[] {
+  const closed: Span[] = [];
+  let from = shown.from;
+  for (const span of [...open].sort((a, b) => a.from - b.from)) {
+    if (span.from > from) closed.push({ from, to: Math.min(span.from, shown.to) });
+    from = Math.max(from, span.to);
+  }
+  if (from < shown.to) closed.push({ from, to: shown.to });
+  return closed;
+}
+
+/**
+ * The empty spot at a time, for a new booking: it starts on the grid or right after the booking before it,
+ * and is as long as a usual booking or as there is room for. `null` on a booking, and in a gap too short for
+ * any booking.
+ */
+export function spotAt(
+  minute: number,
+  { taken, shown, step, length }: { taken: Span[]; shown: Span; step: number; length: number },
+): Span | null {
+  if (minute < shown.from || minute >= shown.to) return null;
+  if (taken.some((span) => span.from <= minute && minute < span.to)) return null;
+  const free = {
+    from: Math.max(shown.from, ...taken.filter((span) => span.to <= minute).map((span) => span.to)),
+    to: Math.min(shown.to, ...taken.filter((span) => span.from > minute).map((span) => span.from)),
+  };
+  const from = Math.max(free.from, Math.floor(minute / step) * step);
+  const to = Math.min(free.to, from + length);
+  if (to - from >= SHORTEST) return { from, to };
+  return to - SHORTEST >= free.from ? { from: to - SHORTEST, to } : null;
+}
+
+/** What a day looks like until its bookings arrive: the venue's courts and hours. */
+export function emptyDay(venue: ManagedVenue, date: string): Schedule {
+  const weekday = WEEKDAYS[weekdayIndex(date)];
+  return {
+    courts: venue.courts.map(({ id, name }) => ({ id, name, active: true })),
+    days: venue.courts.map((court) => {
+      const closed = venue.closedDays.find(
+        (day) => day.date === date && (day.courtId === null || day.courtId === court.id),
+      );
+      const { days } = court.openingHours ?? venue.openingHours;
+      return {
+        courtId: court.id,
+        date,
+        hours: closed ? [] : (days.find((day) => day.weekday === weekday)?.hours ?? []),
+        closedReason: closed?.reason ?? null,
+      };
+    }),
+    bookings: [],
+    blocks: [],
+  };
+}
+
+/** A phone number as people in Romania write it, "0700 000 124". One from abroad keeps its country code. */
+export function phoneText(phone: string): string {
+  const local = /^\+40(\d{3})(\d{3})(\d{3})$/.exec(phone);
+  return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
+}

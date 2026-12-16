@@ -19,8 +19,11 @@ import { checkEmail, EMAIL_MAX, PASSWORD_MAX } from "./validate";
 /**
  * Create account and Welcome back (screenshot 02-signup and the prototype's sign-in sheet): Apple, Google,
  * or email and password. There is no "About you" step (decision D3): a new person lands straight on Home.
+ *
+ * @param management on the venue calendar: only Welcome back, and only with email and password.
  */
-export function AuthSheets() {
+export function AuthSheets({ management = false }: { management?: boolean }) {
+  if (management) return <AuthSheet mode="signin" management />;
   return (
     <>
       <AuthSheet mode="signup" />
@@ -29,7 +32,7 @@ export function AuthSheets() {
   );
 }
 
-function AuthSheet({ mode }: { mode: AuthMode }) {
+function AuthSheet({ mode, management = false }: { mode: AuthMode; management?: boolean }) {
   const messages = useMessages();
   const t = messages.auth;
   const [busy, setBusy] = useState(false);
@@ -50,15 +53,21 @@ function AuthSheet({ mode }: { mode: AuthMode }) {
         </Button>
       }
     >
-      <AuthForm mode={mode} formId={formId} busy={busy} setBusy={setBusy} />
+      <AuthForm mode={mode} management={management} formId={formId} busy={busy} setBusy={setBusy} />
     </Sheet>
   );
 }
 
-type AuthFormProps = { mode: AuthMode; formId: string; busy: boolean; setBusy: (busy: boolean) => void };
+type AuthFormProps = {
+  mode: AuthMode;
+  management: boolean;
+  formId: string;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+};
 
 /** The sheet's content. It is inside the sheet, so it starts empty each time the sheet opens. */
-function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
+function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   const t = useMessages().auth;
   const language = useLanguage();
   const signup = mode === "signup";
@@ -134,7 +143,7 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
     }
     setErrors({});
     setBusy(true);
-    const result = await requestPasswordReset(email);
+    const result = await requestPasswordReset(email, management ? "management" : undefined);
     setBusy(false);
     if (result.ok) showToast(t.resetSent);
     else if (result.why === "fields") show({ email: t.emailInvalid });
@@ -144,22 +153,32 @@ function AuthForm({ mode, formId, busy, setBusy }: AuthFormProps) {
   return (
     <>
       {ended ? <p className={styles.sessionNote}>{t.sessionEnded}</p> : null}
-      <div className={styles.providers}>
-        <button type="button" className={styles.apple} onClick={() => showToast(t.appleUnavailable)}>
-          {signup ? t.continueWithApple : t.signInWithApple}
-        </button>
-        <GoogleButton
-          text={signup ? "continue_with" : "signin_with"}
-          label={signup ? t.continueWithGoogle : t.signInWithGoogle}
-          onUnavailable={() => showToast(t.googleUnavailable)}
-        />
-      </div>
-      <div className={styles.or}>
-        <span className={styles.orLine} />
-        {t.or}
-        <span className={styles.orLine} />
-      </div>
-      <form id={formId} className={styles.form} onSubmit={submit} noValidate>
+      {management ? null : (
+        <>
+          <div className={styles.providers}>
+            <button type="button" className={styles.apple} onClick={() => showToast(t.appleUnavailable)}>
+              {signup ? t.continueWithApple : t.signInWithApple}
+            </button>
+            <GoogleButton
+              text={signup ? "continue_with" : "signin_with"}
+              label={signup ? t.continueWithGoogle : t.signInWithGoogle}
+              onUnavailable={() => showToast(t.googleUnavailable)}
+            />
+          </div>
+          <div className={styles.or}>
+            <span className={styles.orLine} />
+            {t.or}
+            <span className={styles.orLine} />
+          </div>
+        </>
+      )}
+      <form
+        id={formId}
+        className={styles.form}
+        data-alone={management || undefined}
+        onSubmit={submit}
+        noValidate
+      >
         <div className={styles.fields}>
           <div className={styles.field}>
             <input

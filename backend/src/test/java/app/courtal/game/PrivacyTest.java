@@ -35,6 +35,13 @@ class PrivacyTest extends GameTestSupport {
     /** Switches, not addresses: "email" in the notification settings says whether that channel is on. */
     private static final Map<String, Set<String>> CHANNEL_SWITCHES = Map.of("NotificationSetting", Set.of("email"));
 
+    /**
+     * The venue calendar (decision D31): customers are not players, and only their own venue's admins get a booking.
+     * The admins' emails are in the Courtal team's list only.
+     */
+    private static final Map<String, Set<String>> VENUE_CALENDAR =
+            Map.of("CourtBooking", Set.of("customerPhone"), "VenueAdmin", Set.of("email"));
+
     @Test
     @SuppressWarnings("unchecked")
     void noResponseSchemaCarriesContactDetailsOfOthers() throws Exception {
@@ -83,6 +90,9 @@ class PrivacyTest extends GameTestSupport {
             if (schema.get("properties") instanceof Map<?, ?> props) {
                 for (Object property : props.keySet()) {
                     if (PUBLIC_BUSINESS_DETAILS.getOrDefault(name, Set.of()).contains(property.toString())) {
+                        continue;
+                    }
+                    if (VENUE_CALENDAR.getOrDefault(name, Set.of()).contains(property.toString())) {
                         continue;
                     }
                     if (CHANNEL_SWITCHES.getOrDefault(name, Set.of()).contains(property.toString())) {

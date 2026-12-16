@@ -100,6 +100,7 @@ export const GLASS_TOKENS = [
   "--welcome-glass-filter",
   "--welcome-pill-border",
   "--welcome-pill-shadow",
+  "--welcome-management-shade",
   "--welcome-button-border",
   "--welcome-button-shadow",
 ] as const;

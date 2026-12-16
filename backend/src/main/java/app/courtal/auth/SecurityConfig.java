@@ -67,7 +67,8 @@ class SecurityConfig {
                 .headers(h -> h.contentSecurityPolicy(
                                 p -> p.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
-                .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/**", "/api/v1/version", "/api/v1/public/**")
+                .authorizeHttpRequests(a -> a.requestMatchers(
+                                "/api/v1/auth/**", "/api/v1/version", "/api/v1/public/**", "/api/v1/whatsapp/**")
                         .permitAll()
                         .requestMatchers("/api/**")
                         .authenticated()
@@ -133,6 +134,7 @@ class SecurityConfig {
             if (path.startsWith("/api/v1/auth/")
                     || path.startsWith("/api/v1/public/")
                     || path.equals("/api/v1/version")
+                    || path.startsWith("/api/v1/whatsapp/")
                     || !path.startsWith("/api/")) {
                 return null;
             }
@@ -143,9 +145,14 @@ class SecurityConfig {
         };
     }
 
+    /**
+     * Requests that change data from a browser with cookies. Meta and the venue calendar call {@code /api/v1/whatsapp}
+     * without cookies and sign each request instead (decision D30), so those need no CSRF token.
+     */
     static RequestMatcher csrfRequired() {
         return request -> !SAFE_METHODS.contains(request.getMethod())
                 && request.getRequestURI().startsWith("/api/")
+                && !request.getRequestURI().startsWith("/api/v1/whatsapp/")
                 && request.getHeader(HttpHeaders.AUTHORIZATION) == null
                 && !AuthController.BODY.equals(request.getHeader("Courtal-Session"));
     }

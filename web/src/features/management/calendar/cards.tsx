@@ -1,0 +1,183 @@
+"use client";
+
+import { useState } from "react";
+
+import { ConfirmDialog } from "@/components/chrome";
+import { format } from "@/i18n";
+import { useMessages } from "@/i18n/client";
+import { bucharestTime } from "@/lib/dates";
+
+import { Button, SmallCard } from "../ui";
+import styles from "./calendar.module.css";
+import { phoneText, type CourtBlock, type CourtBooking } from "./day";
+import { cancelBooking, markPaid, removeBlock, type Outcome } from "./schedule";
+
+type CardProps = {
+  anchor: HTMLElement;
+  onClose: () => void;
+  onEdit: () => void;
+  /** Someone else changed it meanwhile: load the day again. */
+  onStale: () => void;
+};
+
+const timesOf = (item: { startsAt: string; endsAt: string }) =>
+  `${bucharestTime(item.startsAt)}-${bucharestTime(item.endsAt)}`;
+
+/** Runs one change at a time, and keeps what went wrong for the card to say. */
+function useChange(onStale: () => void) {
+  const t = useMessages().management;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+
+  async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void) {
+    if (busy) return;
+    setBusy(true);
+    setProblem(undefined);
+    const outcome = await call();
+    setBusy(false);
+    if (outcome.status === "done") return done(outcome.value);
+    setProblem(outcome.status === "changed" ? t.changedMeanwhile : t.actionFailed);
+    if (outcome.status === "changed") onStale();
+  }
+  return { busy, problem, run };
+}
+
+function Problem({ text }: { text: string | undefined }) {
+  return (
+    <p role="alert" className={styles.problem}>
+      {text}
+    </p>
+  );
+}
+
+/** The quick check (designs 4 and 5): who, when, and one button for the money. */
+export function BookingCard({
+  booking,
+  anchor,
+  onClose,
+  onEdit,
+  onStale,
+  onChanged,
+  onCancelled,
+}: CardProps & {
+  booking: CourtBooking;
+  onChanged: (booking: CourtBooking) => void;
+  onCancelled: (booking: CourtBooking) => void;
+}) {
+  const t = useMessages().management;
+  const { busy, problem, run } = useChange(onStale);
+  const [asking, setAsking] = useState(false);
+  // A phone or a tablet can call the number. A computer would only ask which app to open.
+  const [canCall] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const name = booking.customerName ?? t.noName;
+  const time = timesOf(booking);
+  const phone = booking.customerPhone;
+
+  return (
+    <SmallCard
+      anchor={anchor}
+      label={name}
+      tone={booking.paid ? "paid" : "due"}
+      icon={booking.paid ? "check" : "cash"}
+      band={
+        booking.paid ? (
+          <b>{t.paid}</b>
+        ) : (
+          <>
+            <b>{format(t.lei, { n: booking.priceRon })}</b>
+            {t.toCollect}
+          </>
+        )
+      }
+      onClose={onClose}
+    >
+      <div>
+        <p className={styles.who}>
+          <b>{name}</b>
+          {phone &&
+            (canCall ? <a href={`tel:${phone}`}>{phoneText(phone)}</a> : <span>{phoneText(phone)}</span>)}
+        </p>
+        <p className={styles.when}>{time}</p>
+      </div>
+      {!booking.paid && (
+        <Button
+          variant="primary"
+          icon="check"
+          fullWidth
+          aria-busy={busy || undefined}
+          onClick={(event) => {
+            const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
+            void run(
+              () => markPaid(booking),
+              (paid) => {
+                // The button goes away, so the keyboard moves to the card it was in.
+                card?.focus();
+                onChanged(paid);
+              },
+            );
+          }}
+        >
+          {t.collected}
+        </Button>
+      )}
+      <div className={styles.pair}>
+        <Button icon="pen" onClick={onEdit}>
+          {t.edit}
+        </Button>
+        <Button variant="danger" icon="close" onClick={() => setAsking(true)}>
+          {t.cancel}
+        </Button>
+      </div>
+      <Problem text={problem} />
+      {/* Inside the card, so a click in the question does not close it. */}
+      <ConfirmDialog
+        open={asking}
+        title={t.cancelTitle}
+        body={format(booking.source === "whatsapp" ? t.cancelWhatsApp : t.cancelBody, { name, time })}
+        cancelLabel={t.keep}
+        confirmLabel={t.cancel}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          void run(() => cancelBooking(booking), onCancelled);
+        }}
+      />
+    </SmallCard>
+  );
+}
+
+/** The same card for a blocked time, with its reason. */
+export function BlockCard({
+  block,
+  anchor,
+  onClose,
+  onEdit,
+  onStale,
+  onRemoved,
+}: CardProps & { block: CourtBlock; onRemoved: () => void }) {
+  const t = useMessages().management;
+  const { busy, problem, run } = useChange(onStale);
+  const reason = t[block.reason];
+
+  return (
+    <SmallCard
+      anchor={anchor}
+      label={`${t.blocked}, ${reason}`}
+      tone="blocked"
+      icon="lock"
+      band={<b>{reason}</b>}
+      onClose={onClose}
+    >
+      <p className={styles.when}>{timesOf(block)}</p>
+      <div className={styles.pair}>
+        <Button icon="pen" onClick={onEdit}>
+          {t.edit}
+        </Button>
+        <Button aria-busy={busy || undefined} onClick={() => void run(() => removeBlock(block), onRemoved)}>
+          {t.unblock}
+        </Button>
+      </div>
+      <Problem text={problem} />
+    </SmallCard>
+  );
+}

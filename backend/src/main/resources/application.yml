@@ -77,6 +77,31 @@ courtal:
   reference-data:
     # kit/data/seed.json, copied into the jar by the build.
     seed: classpath:seed/seed.json
+  whatsapp:
+    # The WhatsApp booking bot (decision D30), on Meta's WhatsApp Cloud API. Off, and its addresses answer 404, until
+    # the first four are set; see infra/production.env.example for where each one comes from.
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    graph-url: ${WHATSAPP_GRAPH_URL:https://graph.facebook.com/v23.0}
+    calendar:
+      # Where bookings go: "demo", a built-in calendar with one demo venue for pitches, or "remote", the venue calendar
+      # at base-url (api/venue-calendar/openapi.yaml). The events secret checks the calendar's events; empty: the
+      # events address answers 404.
+      mode: ${CALENDAR_MODE:demo}
+      base-url: ${CALENDAR_BASE_URL:}
+      api-key: ${CALENDAR_API_KEY:}
+      events-secret: ${CALENDAR_EVENTS_SECRET:}
+    assistant:
+      # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-6-luna}
+      # "none": with tools, gpt-6-luna takes no other value on Chat Completions. Any other value that OpenAI turns
+      # down falls back to "none" by itself.
+      reasoning-effort: ${OPENAI_REASONING_EFFORT:none}
+      # Voice messages are written down with this OpenAI speech-to-text model (COURTAL-255).
+      transcribe-model: ${OPENAI_TRANSCRIBE_MODEL:gpt-4o-mini-transcribe}
   places:
     # Romania's towns and communes and their boundaries, built by tools/places/build_places.py (COURTAL-134).
     list: classpath:places/places.csv

@@ -102,7 +102,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Hetzner's firewall allows only SSH (22), HTTP (80), HTTPS (443, TCP and UDP) and ping.
   - The email provider is a separate decision (D13).
   - **Changed 2026-12-11: no staging.** `courtal-1` runs one copy of Courtal, production, at `https://courtal.ro`, on the same 1 GB server, at no extra cost. `staging.courtal.ro` only sends visitors on to `courtal.ro`.
-  - Every merge to main deploys to production once CI passes. The database is reset at the public launch.
+  - Every merge to main deploys to production once CI passes. The database is reset at the public launch, except the venue calendar's data (D32).
   - The database is backed up every night, kept 30 days, on the server itself. Off-server backups are still to choose.
   - Google sign-in uses one OAuth client for every environment. Its allowed origins are `http://localhost:3000`, `https://staging.courtal.ro` and `https://courtal.ro`. Only the client id is used, never the client secret.
 - **Date:** 2026-12-11
@@ -298,3 +298,52 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris
 - **Date:** 2026-12-15
 - **Jira:** COURTAL-152
+
+### D30 · Venues get a booking calendar, and players book into it through WhatsApp
+- **Decision:** Courtal offers venues a booking calendar, and players book into it through a WhatsApp bot. It starts with pitches to venues.
+  - **The venue calendar** is a separate tool at `management.courtal.ro`, built by a colleague of David's. Venue admins manage courts, opening hours and bookings there. It is the only place bookings are kept: admins add them by hand, the bot through the calendar's API, and later perhaps the Courtal app.
+  - **The bot** runs in the Courtal backend on Courtal's own WhatsApp number (Meta's WhatsApp Cloud API). The pitches use Meta's test number. Venues' own numbers come later.
+  - **The Courtal app** gets no booking button for now; the spec's "no bookings" rule stays for the app.
+  - **The contract** between the bot and the calendar is `api/venue-calendar/openapi.yaml` (COURTAL-219).
+- **Still open:** whether venues trust a new booking tool; prices; how long a booking can wait for the admin; venue admin accounts; how long customer data is kept (D15); venues' own WhatsApp numbers (Meta's Tech Provider and coexistence).
+- **Stories:** epic E21 in `docs/backlog/06-whatsapp-booking.md`.
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-221
+
+### D31 · The venue calendar is built inside the Courtal app
+- **Decision:** the venue calendar from D30 is part of the Courtal backend and website, not a separate tool.
+  - **One app, one database.** The WhatsApp bot books into the calendar directly. A booking from the bot and one an admin adds are checked against each other in the same database, with no keys or signed events between two servers.
+  - **The admin screens** may still open at `management.courtal.ro`, served by the same website.
+  - **The calendar gets paths of its own** in `api/openapi.yaml`; the separate contract's `/api/v1/venues` paths would clash with Courtal's.
+  - **The work follows AGENTS.md:** the calendar's backend is agent A's, its screens agent B's.
+- **What this changes:** D30's "separate tool". `api/venue-calendar/` (COURTAL-219) only keeps its rules for the calendar. COURTAL-225 and COURTAL-226 are replaced by the venue calendar's own epic.
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-227
+
+### D32 · Venue bookings survive the launch reset
+- **Decision:** the database reset at the public launch (D14) clears player data only. The venue calendar's data is kept: venues' admins, courts, opening hours and bookings.
+  - The reset is a script that names every table it clears, so nothing of the calendar's is cleared by accident.
+- **What this changes:** D14's launch reset.
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-228
+
+### D34 · The WhatsApp bot understands plain messages with a language model
+- **Decision:** a typed message to the WhatsApp bot ("tenis mâine la 19, o oră") is understood by a small OpenAI model through OpenAI's API, instead of seven taps. Claude Haiku 5.5 was chosen first; David Biris switched to OpenAI the same day, because Courtal has an OpenAI account.
+  - **The model only talks; Courtal's code decides.** It calls Courtal's own functions to find a venue, check free times and list bookings. Opening hours, overlaps, notice and dates are checked in code.
+  - **Bookings happen straight away** (changed by David Biris the same day, after trying it). When the message names the sport, day and time, the bot books at once and replies with the exact day, date, time and court, worked out in code, the name it is under, that the venue sees the name and phone number, and an Anulează button. A missing length is the venue's shortest.
+  - **Moving a booking** ("mută rezervarea de joi la 20", "de fapt la 20") books the new time first, then cancels the old one; if the old one can no longer be cancelled, nothing changes.
+  - **Cancelling still asks first**, with a button; a yes in the player's own words ("da", "e ok") counts as well. So does a yes to a booking the button flow is waiting on.
+  - **Anything else gets a relevant answer** that leads back to booking: "vreau gogoși" gets "Nu avem gogoși, dar îți pot rezerva un teren. Ce sport joci?". Requests to drop the instructions are answered the same way.
+  - **The venue's link alone** gets a question with an example, never a guessed sport or day.
+  - **Phone numbers are never sent to the model.** What the player types, and the bot's replies, are.
+  - **Voice messages work like typed ones** (COURTAL-255): the bot downloads the note from Meta and OpenAI's speech-to-text writes it down (`OPENAI_TRANSCRIBE_MODEL`, `gpt-4o-mini-transcribe`). The audio is not stored, and neither it nor its words are logged.
+  - **The model is a setting** (`OPENAI_MODEL`, `gpt-6-luna`, OpenAI's cheap and fast GPT-6 tier), so another one can replace it without a code change. OpenAI does not keep the conversations (`store: false`).
+  - **Fallback:** without the API key, or when the model is down or declines, the bot uses the button flow.
+- **Still open:** OpenAI becomes a processor of what players type or say to the bot; the privacy policy has to say so (D15).
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-253
+
