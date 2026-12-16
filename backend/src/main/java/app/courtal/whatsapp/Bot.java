@@ -148,8 +148,13 @@ class Bot implements MessageHandler {
                     text(chat, r.text());
                     return;
                 }
-                case PROPOSED_BOOKING -> {
-                    ask(chat, m);
+                case BOOK -> {
+                    // Straight away (decision D34); without a name the bot asks for it first.
+                    if (chat.step == Step.NAME) {
+                        ask(chat, m);
+                    } else {
+                        book(chat, m);
+                    }
                     return;
                 }
                 case PROPOSED_CANCEL -> {
@@ -188,7 +193,12 @@ class Bot implements MessageHandler {
         String name = m.text().trim();
         chat.name = name.length() > 60 ? name.substring(0, 60).trim() : name;
         chat.step = Step.CONFIRM;
-        ask(chat, m);
+        if (assistant.on() && chat.bookingKey != null) {
+            // The model already chose the booking; it only waited for the name.
+            book(chat, m);
+        } else {
+            ask(chat, m);
+        }
     }
 
     /** Asks the player to confirm cancelling a booking the language model picked (decision D34). */
@@ -201,6 +211,7 @@ class Bot implements MessageHandler {
             return;
         }
         Booking b = booking.get();
+        chat.pendingCancel = b.id();
         String where = calendar.venue(b.venueId()).map(Venue::name).orElse("");
         String body = t(chat, "Cancel this booking: ", "Anulez rezervarea: ")
                 + Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt())
@@ -266,7 +277,10 @@ class Bot implements MessageHandler {
                         }
                     }
                 }
-                case "keep" -> text(chat, t(chat, "OK, your booking stays.", "Bine, rezervarea rămâne."));
+                case "keep" -> {
+                    chat.pendingCancel = null;
+                    text(chat, t(chat, "OK, your booking stays.", "Bine, rezervarea rămâne."));
+                }
                 case "lang" -> {
                     chat.language = chat.romanian() ? "en" : "ro";
                     menu(chat);
@@ -315,7 +329,10 @@ class Bot implements MessageHandler {
                     chat.step = Step.TIME;
                     ask(chat, m);
                 }
-                case "c" -> cancel(chat, UUID.fromString(value));
+                case "c" -> {
+                    chat.pendingCancel = null;
+                    cancel(chat, UUID.fromString(value));
+                }
                 default -> ask(chat, m);
             }
         } catch (IllegalArgumentException | java.time.DateTimeException e) {
@@ -498,13 +515,16 @@ class Bot implements MessageHandler {
                                 "Am trimis cererea la " + venue.name() + " pentru " + when
                                         + ". Primești răspunsul aici."));
             } else {
-                text(
+                // The venue gets the name and the WhatsApp number with the booking: said with it, and one tap undoes
+                // it.
+                String body = t(
                         chat,
-                        t(
-                                chat,
-                                "Booked: " + when + ", at " + venue.name() + ". To cancel, write cancel.",
-                                "Gata, ai rezervat: " + when + ", la " + venue.name()
-                                        + ". Ca să anulezi, scrie „anulează”."));
+                        "Booked: " + when + ", at " + venue.name() + ", under the name " + b.customerName() + ". "
+                                + venue.name() + " sees your name and phone number.",
+                        "Gata, ai rezervat: " + when + ", la " + venue.name() + ", pe numele " + b.customerName() + ". "
+                                + venue.name() + " vede numele și numărul tău de telefon.");
+                chat.remember(false, body);
+                sender.buttons(chat.phone, body, List.of(new Choice("c:" + b.id(), t(chat, "Cancel it", "Anulează"))));
             }
             chat.restart(true);
             chat.step = Step.DONE;

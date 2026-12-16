@@ -333,7 +333,11 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 ### D34 · The WhatsApp bot understands plain messages with a language model
 - **Decision:** a typed message to the WhatsApp bot ("tenis mâine la 19, o oră") is understood by a small OpenAI model through OpenAI's API, instead of seven taps. Claude Haiku 5.5 was chosen first; David Biris switched to OpenAI the same day, because Courtal has an OpenAI account.
   - **The model only talks; Courtal's code decides.** It calls Courtal's own functions to find a venue, check free times and list bookings. Opening hours, overlaps, notice and dates are checked in code.
-  - **It never books or cancels by itself.** It proposes; the player sees the exact day, date, time and court, worked out in code, and confirms with a button.
+  - **Bookings happen straight away** (changed by David Biris the same day, after trying it). When the message names the sport, day and time, the bot books at once and replies with the exact day, date, time and court, worked out in code, the name it is under, that the venue sees the name and phone number, and an Anulează button. A missing length is the venue's shortest.
+  - **Moving a booking** ("mută rezervarea de joi la 20", "de fapt la 20") books the new time first, then cancels the old one; if the old one can no longer be cancelled, nothing changes.
+  - **Cancelling still asks first**, with a button; a yes in the player's own words ("da", "e ok") counts as well. So does a yes to a booking the button flow is waiting on.
+  - **Anything else gets a relevant answer** that leads back to booking: "vreau gogoși" gets "Nu avem gogoși, dar îți pot rezerva un teren. Ce sport joci?". Requests to drop the instructions are answered the same way.
+  - **The venue's link alone** gets a question with an example, never a guessed sport or day.
   - **Phone numbers are never sent to the model.** What the player types, and the bot's replies, are.
   - **The model is a setting** (`OPENAI_MODEL`, `gpt-6-luna`, OpenAI's cheap and fast GPT-6 tier), so another one can replace it without a code change. OpenAI does not keep the conversations (`store: false`).
   - **Fallback:** without the API key, or when the model is down or declines, the bot uses the button flow.

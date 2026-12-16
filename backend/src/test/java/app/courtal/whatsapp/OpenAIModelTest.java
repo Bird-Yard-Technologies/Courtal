@@ -205,17 +205,15 @@ class OpenAIModelTest {
                 BotTest.CLOCK,
                 new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON));
         openai.toolCall(
-                "propose_booking",
+                "book",
                 "{\"venue_id\":\"" + DemoCalendar.VENUE_ID
                         + "\",\"date\":\"2026-12-17\",\"start\":\"19:00\",\"sport\":\"tennis\",\"length_minutes\":60}");
 
         bot.handle(new IncomingMessage(
                 "wamid.1", BotTest.ANDREI_NUMBER, "Andrei", "Rezervare demo tenis mâine la 19", null));
 
-        assertThat(sender.last().body()).startsWith("Tenis la Baza demo Courtal, joi 17 decembrie, 19:00-20:00");
-        assertThat(sender.last().choices()).containsExactly("ok", "chg");
+        assertThat(sender.last().body()).startsWith("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00");
         assertThat(openai.requests.getFirst().toString()).doesNotContain("700000001");
-        bot.handle(new IncomingMessage("wamid.2", BotTest.ANDREI_NUMBER, "Andrei", "Rezervă", "ok"));
         assertThat(calendar.upcoming("+" + BotTest.ANDREI_NUMBER)).hasSize(1);
     }
 }
