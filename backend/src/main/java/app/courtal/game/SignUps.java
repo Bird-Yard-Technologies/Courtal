@@ -297,12 +297,20 @@ public class SignUps {
                 .toList();
     }
 
-    /** The first one waiting for a spot in this position (in the game, with positions off). */
-    private static Membership firstWaiting(Game game, String position) {
+    /** Whether nobody signed up before this member for a spot in their position (in the game, positions off). */
+    private static boolean isFirstWaiting(Game game, Membership member) {
         return waiting(game).stream()
-                .filter(m -> Objects.equals(m.getPositionId(), position))
+                .filter(m -> Objects.equals(m.getPositionId(), member.getPositionId()))
                 .findFirst()
-                .orElse(null);
+                .map(m -> m.getId().equals(member.getId()))
+                .orElse(false);
+    }
+
+    private static Membership byId(Game game, UUID id) {
+        return game.getMemberships().stream()
+                .filter(m -> m.getId().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 
     /**
@@ -370,7 +378,7 @@ public class SignUps {
             m.setPositionId(position);
             games.saveAndFlush(game);
             if (!GameSheet.isFull(game, rows, position)
-                    && (m.getStatus() == MembershipStatus.reserve || firstWaiting(game, position) == m)) {
+                    && (m.getStatus() == MembershipStatus.reserve || isFirstWaiting(game, m))) {
                 give(game, m, decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE : SignUpReasonDto.SIGN_UP_ORDER);
             }
             return game;
@@ -388,7 +396,9 @@ public class SignUps {
         m.setReserveRank(null);
         m.setSignUpReason(decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE.getValue() : null);
         games.saveAndFlush(game);
-        if (!GameSheet.isFull(game, rows, position) && (decided || firstWaiting(game, position) == m)) {
+        // Saving merges a new membership into a managed copy: carry on with that one.
+        m = byId(game, m.getId());
+        if (!GameSheet.isFull(game, rows, position) && (decided || isFirstWaiting(game, m))) {
             give(game, m, decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE : SignUpReasonDto.SIGN_UP_ORDER);
         } else if (decided) {
             m.setStatus(MembershipStatus.reserve);
@@ -706,7 +716,12 @@ public class SignUps {
         List<Membership> line = reserves(game).stream()
                 .filter(m -> Objects.equals(m.getPositionId(), reserve.getPositionId()))
                 .toList();
-        return line.indexOf(reserve) + 1;
+        for (int i = 0; i < line.size(); i++) {
+            if (line.get(i).getId().equals(reserve.getId())) {
+                return i + 1;
+            }
+        }
+        return line.size() + 1;
     }
 
     /** The reserves in order. */
