@@ -30,7 +30,16 @@ public class GroupSignUp {
 
     /** The group's rule for who plays ({@code SignUpRule}), or {@code first_come} when the group is gone. */
     public String rule(UUID groupId) {
-        return settings(groupId).map(SignUpRules.Settings::rule).orElse("first_come");
+        return rules(groupId).rule();
+    }
+
+    /** What the rule for who plays needs from the group's settings (COURTAL-157). */
+    public record Rules(String rule, boolean lastAfterLateCancel, Integer subgroupCount) {}
+
+    public Rules rules(UUID groupId) {
+        return settings(groupId)
+                .map(s -> new Rules(s.rule(), s.lastAfterLateCancel(), s.subgroupCount()))
+                .orElse(new Rules("first_come", false, null));
     }
 
     /** Whether this person is a member of the group now; the organiser is one too. */

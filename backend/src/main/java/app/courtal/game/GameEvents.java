@@ -66,6 +66,12 @@ public final class GameEvents {
     /** The list of a group's game was decided at its {@code closesAt}: everyone who signed up hears where they stand. */
     public record SignUpDecided(UUID gameId, List<SignUpResult> results) {}
 
+    /** organiser_picks: the list was decided with {@code free} spots left for the organiser to give (COURTAL-157). */
+    public record OrganiserToPick(UUID gameId, UUID organiserId, int free, int waiting) {}
+
+    /** The organiser moved a player from their spot to the reserves: they leave the game's chat. */
+    public record MovedToReserves(UUID gameId, UUID membershipId, UUID userId) {}
+
     /** A member got a spot through sign-up: they join the game's chat. */
     public record SpotGiven(UUID gameId, UUID membershipId, UUID userId) {}
 }

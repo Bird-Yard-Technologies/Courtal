@@ -43,8 +43,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Groups and fair sign-up (D12, COURTAL-153). The groups themselves, their members, link and invitations are built
  * (COURTAL-154), and so are attendance and what members have not paid (COURTAL-155), sign-up and the organiser's list
- * (COURTAL-156). Moves, replacements and spot offers answer 501 until COURTAL-157 and 158 build them; until then the
- * website works against the Prism mock.
+ * (COURTAL-156) and the rule for who plays with the organiser's moves (COURTAL-157). Replacements and spot offers
+ * answer 501 until COURTAL-158 builds them; until then the website works against the Prism mock.
  */
 @RestController
 class GroupController implements GroupsApi {
@@ -203,7 +203,11 @@ class GroupController implements GroupsApi {
 
     @Override
     public ResponseEntity<SignUpListDto> moveSignUp(UUID gameId, UUID membershipId, MoveSignUpRequestDto body) {
-        throw ApiException.notImplemented(WHAT);
+        if (body == null || body.getTo() == null) {
+            throw ProblemHandler.fieldProblem("to", "Choose playing or the reserves.");
+        }
+        return ResponseEntity.ok(signUps.move(
+                CurrentUser.id(), gameId, membershipId, body.getTo().getValue(), body.getPositionId()));
     }
 
     @Override

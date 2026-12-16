@@ -17,7 +17,9 @@ import app.courtal.group.GroupSignUp;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -160,7 +162,7 @@ public class SignUps {
                                 + " AND sign_up_decided_at IS NULL AND sign_up_opens_at <= :now",
                         new MapSqlParameterSource()
                                 .addValue("group", e.groupId())
-                                .addValue("now", java.sql.Timestamp.from(clock.instant())),
+                                .addValue("now", Timestamp.from(clock.instant())),
                         UUID.class)
                 .forEach(this::catchUpSafely);
     }
@@ -172,6 +174,14 @@ public class SignUps {
                         opens || game.getSignUpOpensAt() == null ? t.opensAt() : game.getSignUpOpensAt(),
                         closes || game.getSignUpClosesAt() == null ? t.closesAt() : game.getSignUpClosesAt(),
                         t.lateAfter()));
+        if (opens && game.getStartsAt() != null) {
+            // Before sign-up opens, the rotation's priority follows the group's settings.
+            GroupSignUp.Rules rules = groups.rules(game.getGroupId());
+            game.setSignUpPriority(null);
+            if ("rotation".equals(rules.rule())) {
+                priority(game, rules.subgroupCount());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- the steps
@@ -187,7 +197,7 @@ public class SignUps {
                 WHERE group_id IS NOT NULL AND status = 'scheduled' AND sign_up_decided_at IS NULL
                   AND sign_up_opens_at <= :now AND (sign_up_opened_at IS NULL OR sign_up_closes_at <= :now)
                 ORDER BY sign_up_opens_at
-                """, Map.of("now", java.sql.Timestamp.from(clock.instant())), UUID.class);
+                """, Map.of("now", Timestamp.from(clock.instant())), UUID.class);
         int moved = 0;
         for (UUID id : due) {
             try {
@@ -251,17 +261,25 @@ public class SignUps {
     private void decide(Game game, Instant now, boolean tell) {
         Set<UUID> members = new HashSet<>(groups.members(game.getGroupId()));
         List<FormatPosition> rows = rows(game);
-        List<Membership> given = new ArrayList<>();
+        WhoPlays.Context rule = context(game);
+        List<WhoPlays.Candidate> candidates = new ArrayList<>();
         for (Membership m : waiting(game)) {
             if (m.getUserId() != null && !members.contains(m.getUserId())) {
                 m.setStatus(MembershipStatus.declined_week);
                 m.setLeftAt(now);
                 continue;
             }
-            if (m.getSignUpReason() == null) {
-                m.setSignUpReason(SignUpReasonDto.SIGN_UP_ORDER.getValue());
-            }
-            if (!GameSheet.isFull(game, rows, m.getPositionId())) {
+            candidates.add(new WhoPlays.Candidate(m.getId(), m.getUserId(), m.getPositionId(), m.getSignedUpAt()));
+        }
+        Map<String, Integer> free = new HashMap<>();
+        for (OpenPositionDto p : openPositions(game)) {
+            free.put(p.getPositionId() == null ? "" : p.getPositionId(), p.getOpen());
+        }
+        List<Membership> given = new ArrayList<>();
+        for (WhoPlays.Placed p : WhoPlays.decide(rule, candidates, free)) {
+            Membership m = byId(game, p.candidate().membershipId());
+            m.setSignUpReason(p.reason().getValue());
+            if (p.in()) {
                 m.setStatus(MembershipStatus.accepted);
                 given.add(m);
             } else {
@@ -287,9 +305,20 @@ public class SignUps {
             }
         }
         events.publishEvent(new GameEvents.SignUpDecided(game.getId(), results));
+        if (!WhoPlays.givesSpots(rule)) {
+            // organiser_picks: the organiser is reminded of the free spots.
+            int open = openPositions(game).stream().mapToInt(p -> p.getOpen()).sum();
+            long waitingNow = game.getMemberships().stream()
+                    .filter(m -> m.getStatus() == MembershipStatus.reserve)
+                    .count();
+            if (open > 0 && game.getOrganiserId() != null) {
+                events.publishEvent(
+                        new GameEvents.OrganiserToPick(game.getId(), game.getOrganiserId(), open, (int) waitingNow));
+            }
+        }
     }
 
-    /** Signed up and waiting for the list, in the rule's order: for now sign-up order. */
+    /** Signed up and waiting for the list, in sign-up order. */
     private static List<Membership> waiting(Game game) {
         return game.getMemberships().stream()
                 .filter(m -> m.getStatus() == MembershipStatus.signed_up)
@@ -297,10 +326,17 @@ public class SignUps {
                 .toList();
     }
 
-    /** Whether nobody signed up before this member for a spot in their position (in the game, positions off). */
-    private static boolean isFirstWaiting(Game game, Membership member) {
+    /**
+     * Whether this member takes a free spot as they sign up, by the rule, and nobody who also would signed up before
+     * them for their position (in the game, with positions off).
+     */
+    private static boolean isFirstWaiting(Game game, Membership member, WhoPlays.Context rule) {
+        if (!WhoPlays.takesAtOnce(rule, member.getUserId())) {
+            return false;
+        }
         return waiting(game).stream()
                 .filter(m -> Objects.equals(m.getPositionId(), member.getPositionId()))
+                .filter(m -> WhoPlays.takesAtOnce(rule, m.getUserId()))
                 .findFirst()
                 .map(m -> m.getId().equals(member.getId()))
                 .orElse(false);
@@ -322,11 +358,17 @@ public class SignUps {
             return;
         }
         List<FormatPosition> rows = rows(game);
+        WhoPlays.Context rule = context(game);
         for (Membership m : waiting(game)) {
-            if (!GameSheet.isFull(game, rows, m.getPositionId())) {
-                give(game, m, SignUpReasonDto.SIGN_UP_ORDER);
+            if (WhoPlays.takesAtOnce(rule, m.getUserId()) && !GameSheet.isFull(game, rows, m.getPositionId())) {
+                give(game, m, atOnce(rule));
             }
         }
+    }
+
+    /** The reason of a spot taken as soon as someone signs up. */
+    private static SignUpReasonDto atOnce(WhoPlays.Context rule) {
+        return "rotation".equals(rule.rule()) ? SignUpReasonDto.PRIORITY_GROUP : SignUpReasonDto.SIGN_UP_ORDER;
     }
 
     private void give(Game game, Membership m, SignUpReasonDto reason) {
@@ -335,6 +377,94 @@ public class SignUps {
         m.setSignUpReason(reason.getValue());
         games.saveAndFlush(game);
         events.publishEvent(new GameEvents.SpotGiven(game.getId(), m.getId(), m.getUserId()));
+    }
+
+    // ---------------------------------------------------------------- the rule
+
+    /** How far back reliable_first looks for late cancellations and no-shows. */
+    static final Duration RELIABLE_FOR = Duration.ofDays(90);
+
+    /** What the group's rule needs for this game (COURTAL-157). */
+    WhoPlays.Context context(Game game) {
+        GroupSignUp.Rules rules = groups.rules(game.getGroupId());
+        if ("first_come".equals(rules.rule()) && !rules.lastAfterLateCancel()) {
+            return WhoPlays.Context.firstCome();
+        }
+        UUID previous = previousGame(game);
+        Set<UUID> satOut = new HashSet<>();
+        Set<UUID> late = new HashSet<>();
+        if (previous != null) {
+            satOut.addAll(jdbc.queryForList(
+                    "SELECT user_id FROM memberships WHERE game_id = :game AND user_id IS NOT NULL"
+                            + " AND signed_up_at IS NOT NULL AND status = 'reserve'",
+                    Map.of("game", previous),
+                    UUID.class));
+            late.addAll(jdbc.queryForList(
+                    "SELECT user_id FROM attendance_records WHERE game_id = :game AND user_id IS NOT NULL"
+                            + " AND attendance IN ('late_cancel', 'no_show')",
+                    Map.of("game", previous),
+                    UUID.class));
+        }
+        Map<UUID, Integer> unreliable = new HashMap<>();
+        if ("reliable_first".equals(rules.rule())) {
+            Instant now = clock.instant();
+            jdbc.query(
+                    "SELECT a.user_id, count(*) AS n FROM attendance_records a JOIN games g ON g.id = a.game_id"
+                            + " WHERE g.group_id = :group AND a.user_id IS NOT NULL"
+                            + " AND a.attendance IN ('late_cancel', 'no_show')"
+                            + " AND g.starts_at > :from AND g.starts_at <= :now GROUP BY a.user_id",
+                    new MapSqlParameterSource()
+                            .addValue("group", game.getGroupId())
+                            .addValue("from", Timestamp.from(now.minus(RELIABLE_FOR)))
+                            .addValue("now", Timestamp.from(now)),
+                    rs -> {
+                        unreliable.put(rs.getObject("user_id", UUID.class), rs.getInt("n"));
+                    });
+        }
+        return new WhoPlays.Context(
+                rules.rule(),
+                rules.lastAfterLateCancel(),
+                "rotation".equals(rules.rule()) ? priority(game, rules.subgroupCount()) : null,
+                groups.subgroups(game.getGroupId()),
+                satOut,
+                late,
+                unreliable);
+    }
+
+    /**
+     * The subgroup with priority in this game under {@code rotation}: it moves on by one with each game of the series
+     * (of the group, for a game outside a series). Kept once known, so it never changes under the members.
+     */
+    private String priority(Game game, Integer subgroupCount) {
+        if (game.getSignUpPriority() != null || subgroupCount == null) {
+            return game.getSignUpPriority();
+        }
+        Integer earlier = jdbc.queryForObject(
+                "SELECT count(*) FROM games WHERE id <> :id AND status <> 'cancelled' AND starts_at < :start"
+                        + (game.getSeriesId() != null ? " AND series_id = :series" : " AND group_id = :group"),
+                sameRun(game),
+                Integer.class);
+        game.setSignUpPriority(WhoPlays.priority(subgroupCount, earlier == null ? 0 : earlier));
+        return game.getSignUpPriority();
+    }
+
+    /** "Last time": the previous game of the same series; for a game outside a series, the group's latest game. */
+    private UUID previousGame(Game game) {
+        List<UUID> found = jdbc.queryForList(
+                "SELECT id FROM games WHERE id <> :id AND status <> 'cancelled' AND starts_at < :start"
+                        + (game.getSeriesId() != null ? " AND series_id = :series" : " AND group_id = :group")
+                        + " ORDER BY starts_at DESC LIMIT 1",
+                sameRun(game),
+                UUID.class);
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    private static MapSqlParameterSource sameRun(Game game) {
+        return new MapSqlParameterSource()
+                .addValue("id", game.getId())
+                .addValue("start", Timestamp.from(game.getStartsAt()))
+                .addValue("series", game.getSeriesId())
+                .addValue("group", game.getGroupId());
     }
 
     // ---------------------------------------------------------------- what members do
@@ -362,6 +492,8 @@ public class SignUps {
         Instant now = clock.instant();
         boolean decided = game.getSignUpDecidedAt() != null;
         List<FormatPosition> rows = rows(game);
+        WhoPlays.Context rule = context(game);
+        boolean ruleGives = WhoPlays.givesSpots(rule);
         Membership m = current(game, me).orElse(null);
 
         if (m != null && m.getStatus() == MembershipStatus.accepted) {
@@ -377,9 +509,9 @@ public class SignUps {
         if (m != null && (m.getStatus() == MembershipStatus.signed_up || m.getStatus() == MembershipStatus.reserve)) {
             m.setPositionId(position);
             games.saveAndFlush(game);
-            if (!GameSheet.isFull(game, rows, position)
-                    && (m.getStatus() == MembershipStatus.reserve || isFirstWaiting(game, m))) {
-                give(game, m, decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE : SignUpReasonDto.SIGN_UP_ORDER);
+            boolean takes = m.getStatus() == MembershipStatus.reserve ? ruleGives : isFirstWaiting(game, m, rule);
+            if (!GameSheet.isFull(game, rows, position) && takes) {
+                give(game, m, decided ? reasonOf(m) : atOnce(rule));
             }
             return game;
         }
@@ -398,8 +530,9 @@ public class SignUps {
         games.saveAndFlush(game);
         // Saving merges a new membership into a managed copy: carry on with that one.
         m = byId(game, m.getId());
-        if (!GameSheet.isFull(game, rows, position) && (decided || isFirstWaiting(game, m))) {
-            give(game, m, decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE : SignUpReasonDto.SIGN_UP_ORDER);
+        boolean takes = decided ? ruleGives : isFirstWaiting(game, m, rule);
+        if (!GameSheet.isFull(game, rows, position) && takes) {
+            give(game, m, decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE : atOnce(rule));
         } else if (decided) {
             m.setStatus(MembershipStatus.reserve);
             m.setReserveRank(nextRank(game));
@@ -478,6 +611,78 @@ public class SignUps {
             }
             default -> {}
         }
+    }
+
+    // ---------------------------------------------------------------- moves by the organiser
+
+    /**
+     * Organiser only, any time before the game starts: moves a player to playing (into a free spot, of a position with
+     * positions on) or to the reserves, where they go first. The move wins over the rule ("Moved by you"). A spot freed
+     * before the list is decided goes to whom the rule gives it; after, it waits for a replacement (COURTAL-158).
+     */
+    @Transactional
+    public SignUpListDto move(UUID me, UUID gameId, UUID membershipId, String to, String positionId) {
+        Game game = games.lockById(gameId)
+                .filter(g -> me.equals(g.getOrganiserId()))
+                .orElseThrow(RosterService::gameNotFound);
+        if (game.getGroupId() == null) {
+            throw notAGroupGame();
+        }
+        if (!"playing".equals(to) && !"reserves".equals(to)) {
+            throw ProblemHandler.fieldProblem("to", "Choose playing or the reserves.");
+        }
+        Membership m = game.getMemberships().stream()
+                .filter(x -> x.getId().equals(membershipId)
+                        && x.getRole() == MembershipRole.player
+                        && (x.getStatus() == MembershipStatus.accepted
+                                || x.getStatus() == MembershipStatus.signed_up
+                                || x.getStatus() == MembershipStatus.reserve))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "member-not-found",
+                        "Player not found",
+                        "This person is not playing or among the reserves."));
+        checkOn(game);
+        catchUp(game);
+        boolean hadSpot = m.getStatus() == MembershipStatus.accepted;
+        if ("playing".equals(to)) {
+            String wanted = positionId == null || positionId.isBlank() ? m.getPositionId() : positionId;
+            String position = game.isPositionsEnabled() ? position(game, wanted) : null;
+            if (hadSpot && Objects.equals(position, m.getPositionId())) {
+                return listOf(game);
+            }
+            // Out of the count while the new place is checked.
+            MembershipStatus was = m.getStatus();
+            m.setStatus(MembershipStatus.signed_up);
+            if (GameSheet.isFull(game, rows(game), position)) {
+                m.setStatus(was);
+                throw RosterService.full(position);
+            }
+            m.setPositionId(position);
+            if (hadSpot) {
+                m.setStatus(MembershipStatus.accepted);
+                m.setSignUpReason(SignUpReasonDto.MOVED_BY_ORGANISER.getValue());
+                games.saveAndFlush(game);
+            } else {
+                give(game, m, SignUpReasonDto.MOVED_BY_ORGANISER);
+            }
+        } else {
+            int first = game.getMemberships().stream()
+                    .filter(x -> x.getStatus() == MembershipStatus.reserve && x.getReserveRank() != null)
+                    .mapToInt(Membership::getReserveRank)
+                    .min()
+                    .orElse(1);
+            m.setStatus(MembershipStatus.reserve);
+            m.setReserveRank(first - 1);
+            m.setSignUpReason(SignUpReasonDto.MOVED_BY_ORGANISER.getValue());
+            games.saveAndFlush(game);
+            if (hadSpot) {
+                events.publishEvent(new GameEvents.MovedToReserves(game.getId(), m.getId(), m.getUserId()));
+                fillBeforeClose(game);
+            }
+        }
+        return listOf(game);
     }
 
     // ---------------------------------------------------------------- the organiser's list
@@ -591,7 +796,7 @@ public class SignUps {
                 GameMapper.utc(game.getSignUpOpensAt()),
                 GameMapper.utc(game.getSignUpClosesAt()),
                 GameMapper.utc(game.getSignUpLateAfter()),
-                null,
+                subgroup(game.getSignUpPriority()),
                 playingDtos,
                 reserveDtos,
                 left,
@@ -689,7 +894,7 @@ public class SignUps {
                 GameMapper.utc(game.getSignUpOpensAt()),
                 GameMapper.utc(game.getSignUpClosesAt()),
                 GameMapper.utc(game.getSignUpLateAfter()),
-                null,
+                subgroup(game.getSignUpPriority()),
                 placed ? mine.getPositionId() : null,
                 reason);
     }
@@ -732,6 +937,10 @@ public class SignUps {
                                 (Membership m) -> m.getReserveRank() == null ? Integer.MAX_VALUE : m.getReserveRank())
                         .thenComparing(Membership::getCreatedAt))
                 .toList();
+    }
+
+    private static SubgroupDto subgroup(String subgroup) {
+        return subgroup == null ? null : SubgroupDto.fromValue(subgroup);
     }
 
     static SignUpStateDto state(Game game) {
