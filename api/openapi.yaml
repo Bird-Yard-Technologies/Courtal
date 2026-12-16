@@ -96,6 +96,15 @@ tags:
       - **Joining needs an account (D2).** Nobody joins a group by name only. People the organiser blocked, or who
         blocked the organiser (D29 Q2), cannot join or be invited.
       - **Every game of a group has a day and a time** (`court: have`, D22), and keeps its own chat (D6).
+  - name: whatsapp
+    description: |
+      The WhatsApp booking bot (decision D30). Players book a court by writing to Courtal's WhatsApp number; the bot
+      writes the booking into the venue calendar at `management.courtal.ro` (`venue-calendar/openapi.yaml`).
+      - **Not for the website or the apps.** Only Meta and the venue calendar call these addresses.
+      - **No sign-in** (`security: []`): each address checks its own signature over the raw body instead, and answers
+        `401` when it does not match.
+      - **Off until set up.** Without the WhatsApp settings on the server, every address answers `404`.
+      - **The bodies are other people's formats,** Meta's and the calendar's, so they are described by reference.
 paths:
   /api/v1/version:
     get:
@@ -3842,6 +3851,148 @@ paths:
                 title: Attendance not open
                 status: 409
                 detail: You can mark who came from the start of the game until 30 days after it.
+
+  /api/v1/whatsapp/webhook:
+    get:
+      tags: [whatsapp]
+      operationId: verifyWhatsAppWebhook
+      summary: Answer Meta's check of the webhook address
+      description: |
+        Meta calls this once, when the address is set in the app's WhatsApp settings. When `hub.mode` is `subscribe`
+        and `hub.verify_token` matches the server's `WHATSAPP_VERIFY_TOKEN`, the answer is `hub.challenge`, as is.
+      security: []
+      parameters:
+        - name: hub.mode
+          in: query
+          required: true
+          schema:
+            type: string
+          example: subscribe
+        - name: hub.verify_token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: hub.challenge
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "1158201444"
+      responses:
+        "200":
+          description: The challenge, unchanged.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "1158201444"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [whatsapp]
+      operationId: receiveWhatsAppWebhook
+      summary: Receive what Meta sends about Courtal's WhatsApp number
+      description: |
+        Messages from players, and the delivery status of the bot's own messages, in Meta's webhook format
+        ([WhatsApp Cloud API webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview)).
+
+        - **Signature:** `X-Hub-Signature-256` is `sha256=` and the hex HMAC-SHA256 of the raw body with the app
+          secret (`WHATSAPP_APP_SECRET`). Anything else gets `401` and is not read.
+        - **Answer at once:** the answer is `200` as soon as the signature checks out; the message is handled in the
+          background, because Meta sends again what is not answered quickly.
+        - **Repeats:** Meta may send the same message more than once; a message id that was already handled is
+          skipped.
+      security: []
+      parameters:
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^sha256=[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Meta's webhook body (`object`, `entry[].changes[].value`), described by Meta.
+              additionalProperties: true
+            example:
+              object: whatsapp_business_account
+              entry:
+                - id: "102290129340398"
+                  changes:
+                    - field: messages
+                      value:
+                        messaging_product: whatsapp
+                        metadata:
+                          display_phone_number: "15551967102"
+                          phone_number_id: "1553182047874589"
+                        contacts:
+                          - profile:
+                              name: Andrei
+                            wa_id: "40700000001"
+                        messages:
+                          - from: "40700000001"
+                            id: wamid.HBgLNDA3MDAwMDAwMDEVAgASGBQzQTlCNkU3RTA1QjQyQjZGNkM3MgA=
+                            timestamp: "1765879200"
+                            type: text
+                            text:
+                              body: Rezervare demo
+      responses:
+        "200":
+          description: Received. What it holds is handled in the background.
+        "401":
+          $ref: "#/components/responses/BadSignature"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/whatsapp/calendar-events:
+    post:
+      tags: [whatsapp]
+      operationId: receiveCalendarEvent
+      summary: Receive a booking event from the venue calendar
+      description: |
+        The venue calendar tells the bot that the venue confirmed, declined, cancelled or moved a booking made on
+        WhatsApp, and the bot writes to the player. The body is a `BookingEvent` and the signature is described under
+        `webhooks` in `venue-calendar/openapi.yaml`.
+
+        - **Signature:** `X-Courtal-Signature` is `sha256=` and the hex HMAC-SHA256 of `<X-Courtal-Timestamp>.<raw
+          body>` with `CALENDAR_EVENTS_SECRET`. A wrong signature, or a timestamp more than 5 minutes off, gets `401`.
+        - **Repeats:** an event id that was already handled is answered `204` and skipped.
+      security: []
+      parameters:
+        - name: X-Courtal-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^sha256=[0-9a-f]{64}$"
+        - name: X-Courtal-Timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]{10}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: A `BookingEvent` from `venue-calendar/openapi.yaml`.
+              additionalProperties: true
+      responses:
+        "204":
+          description: Received.
+        "401":
+          $ref: "#/components/responses/BadSignature"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
 components:
   securitySchemes:
@@ -7633,6 +7784,17 @@ components:
             title: Unauthorized
             status: 401
             detail: Sign in to continue.
+    BadSignature:
+      description: The request's signature is missing or does not match. Nothing in it was read.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/bad-signature
+            title: Bad signature
+            status: 401
+            detail: The signature does not match.
     Forbidden:
       description: The signed-in user may not do this.
       content:
