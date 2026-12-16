@@ -116,21 +116,147 @@ class AssistantTest {
     }
 
     @Test
-    void oneMessageAndOneTapBookACourt() {
-        model.then(call("find_venue", Map.of("name", "baza demo")))
-                .then(call("propose_booking", booking("2026-12-17", "19:00")));
+    void oneMessageBooksACourtStraightAwayAndOneTapUndoesIt() {
+        model.then(call("find_venue", Map.of("name", "baza demo"))).then(call("book", booking("2026-12-17", "19:00")));
 
-        BotTest.Sent confirm = write("tenis mâine la 19 la baza demo");
+        BotTest.Sent booked = write("tenis mâine la 19 la baza demo");
 
         assertThat(model.lastContext).contains("2026-12-17 THURSDAY (tomorrow)").contains("Romanian");
         assertThat(model.answers.getFirst().content()).contains("\"venue_id\":\"" + VENUE + "\"");
-        assertThat(confirm.body())
-                .isEqualTo("Tenis la Baza demo Courtal, joi 17 decembrie, 19:00-20:00, pe numele Andrei. "
-                        + "Baza demo Courtal va vedea numele și numărul tău de telefon.");
-        assertThat(confirm.choices()).containsExactly("ok", "chg");
+        assertThat(booked.body())
+                .isEqualTo("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00, la Baza demo Courtal, pe numele "
+                        + "Andrei. Baza demo Courtal vede numele și numărul tău de telefon.");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+        UUID id = calendar.upcoming("+" + ANDREI).getFirst().id();
+        assertThat(booked.choices()).containsExactly("c:" + id);
 
-        BotTest.Sent booked = tap("ok", "Rezervă");
+        assertThat(tap("c:" + id, "Anulează").body()).startsWith("Am anulat:");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void theSameMessageSentTwiceBooksOnce() {
+        model.then(call("book", booking("2026-12-17", "19:00"))).then(call("book", booking("2026-12-17", "19:00")));
+        IncomingMessage m =
+                new IncomingMessage("wamid.same", ANDREI, "Andrei", "Rezervare demo tenis mâine la 19", null);
+        bot.handle(m);
+        bot.handle(m);
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void aBookingIsMovedNewTimeFirstThenTheOldOneCancelled() {
+        UUID old = calendar.book(
+                        DemoCalendar.VENUE_ID,
+                        new VenueCalendar.NewBooking(
+                                "tennis", Instant.parse("2026-12-17T17:00:00Z"), 60, "Andrei", "+" + ANDREI),
+                        UUID.randomUUID())
+                .booking()
+                .id();
+        model.then(call("move_booking", Map.of("booking_id", old.toString(), "date", "2026-12-17", "start", "20:00")));
+
+        BotTest.Sent moved = write("Rezervare demo de fapt la 20");
+
+        assertThat(moved.body())
+                .isEqualTo("Am mutat rezervarea: acum Teren 1, joi 17 decembrie, 20:00-21:00, la Baza demo Courtal. "
+                        + "Înainte era joi 17 decembrie, 19:00-20:00.");
+        assertThat(calendar.upcoming("+" + ANDREI)).singleElement().satisfies(b -> {
+            assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-17T18:00:00Z"));
+            assertThat(b.customerName()).isEqualTo("Andrei");
+        });
+    }
+
+    @Test
+    void aMoveTooLateToCancelTheOldBookingChangesNothing() {
+        // Today 12:00: within the demo venue's 4 hours for cancelling.
+        UUID old = calendar.book(
+                        DemoCalendar.VENUE_ID,
+                        new VenueCalendar.NewBooking(
+                                "tennis", Instant.parse("2026-12-16T10:00:00Z"), 60, "Andrei", "+" + ANDREI),
+                        UUID.randomUUID())
+                .booking()
+                .id();
+        model.then(call("move_booking", Map.of("booking_id", old.toString(), "date", "2026-12-17", "start", "20:00")))
+                .then(say("Nu mai pot muta rezervarea de azi. Sună la bază."));
+
+        write("Rezervare demo mută rezervarea de azi mâine la 20");
+
+        assertThat(model.answers.getFirst().error()).isTrue();
+        assertThat(model.answers.getFirst().content()).contains("nothing was moved");
+        assertThat(calendar.upcoming("+" + ANDREI))
+                .extracting(VenueCalendar.Booking::id)
+                .containsExactly(old);
+    }
+
+    @Test
+    void aYesInWordsConfirmsAWaitingCancel() {
+        UUID mine = calendar.book(
+                        DemoCalendar.VENUE_ID,
+                        new VenueCalendar.NewBooking(
+                                "tennis", Instant.parse("2026-12-18T17:00:00Z"), 60, "Andrei", "+" + ANDREI),
+                        UUID.randomUUID())
+                .booking()
+                .id();
+        model.then(call("propose_cancel", Map.of("booking_id", mine.toString())));
+        write("Rezervare demo anulează vineri");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        model.then(call("cancel_booking", Map.of("booking_id", mine.toString())));
+        BotTest.Sent done = write("da");
+
+        assertThat(model.lastContext).contains("cancelling booking " + mine);
+        assertThat(done.body()).isEqualTo("Am anulat: Teren 1, vineri 18 decembrie, 19:00-20:00.");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void cancelBookingWithoutAWaitingQuestionIsRefused() {
+        UUID mine = calendar.book(
+                        DemoCalendar.VENUE_ID,
+                        new VenueCalendar.NewBooking(
+                                "tennis", Instant.parse("2026-12-18T17:00:00Z"), 60, "Andrei", "+" + ANDREI),
+                        UUID.randomUUID())
+                .booking()
+                .id();
+        model.then(call("cancel_booking", Map.of("booking_id", mine.toString())))
+                .then(say("Sigur vrei să anulez?"));
+        write("Rezervare demo gata cu vineri");
+        assertThat(model.answers.getFirst().error()).isTrue();
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void aYesInWordsConfirmsAWaitingBookingAndALaterTapBooksNothingMore() {
+        model.then(say("Ce vrei să joci?"));
+        write("Rezervare demo");
+        // The button flow: sport, day, length, time, name, then the confirmation waits.
+        tap("s:tennis", "Tenis");
+        tap("d:2026-12-17", "Mâine");
+        tap("l:60", "60 min");
+        tap(
+                "t:"
+                        + java.time.LocalDateTime.parse("2026-12-17T19:00")
+                                .atZone(Texts.ZONE)
+                                .toEpochSecond(),
+                "19:00");
+        assertThat(tap("n:profile", "Andrei").choices()).containsExactly("ok", "chg");
+
+        model.then(call("book", booking("2026-12-17", "19:00")));
+        BotTest.Sent booked = write("e ok");
+
+        assertThat(model.lastContext).contains("Waiting for the player's answer to this booking");
         assertThat(booked.body()).startsWith("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00");
+        tap("ok", "Rezervă");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void aBookingThePlayerAlreadyHasIsNotMadeAgain() {
+        model.then(call("book", booking("2026-12-17", "19:00")));
+        write("Rezervare demo tenis mâine la 19");
+        model.then(call("book", booking("2026-12-17", "19:00"))).then(say("Ai deja terenul mâine la 19:00."));
+        write("rezervă-mi tenis mâine la 19");
+        assertThat(model.answers.getLast().content()).contains("already has this booking");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
     }
 
@@ -140,7 +266,7 @@ class AssistantTest {
         assertThat(write("Rezervare demo").body()).isEqualTo("Ce vrei să joci la Baza demo Courtal, și când?");
         assertThat(model.lastContext).contains("\"venue_id\":\"" + VENUE + "\"").contains("\"lengths_minutes\"");
 
-        model.then(call("propose_booking", booking("2026-12-18", "20:00")));
+        model.then(say("Ce sport și la ce oră?"));
         write("vineri la 20");
         assertThat(model.histories.getLast())
                 .extracting(LanguageModel.Turn::text)
@@ -156,7 +282,7 @@ class AssistantTest {
                     new VenueCalendar.NewBooking("tennis", seven, 60, "Other", "+40700000009"),
                     UUID.randomUUID());
         }
-        model.then(call("propose_booking", booking("2026-12-17", "19:00")))
+        model.then(call("book", booking("2026-12-17", "19:00")))
                 .then(say("La 19:00 e ocupat. Am liber la 18:00 sau 20:00!"));
 
         BotTest.Sent reply = write("Rezervare demo tenis mâine la 19");
@@ -202,8 +328,8 @@ class AssistantTest {
                 .booking()
                 .id();
         model.then(call("propose_cancel", Map.of("booking_id", theirs.toString())))
-                .then(call("propose_booking", booking("2026-12-15", "19:00")))
-                .then(call("propose_booking", booking("2027-01-15", "19:00")))
+                .then(call("book", booking("2026-12-15", "19:00")))
+                .then(call("book", booking("2027-01-15", "19:00")))
                 .then(say("Nu pot face asta."));
 
         write("Rezervare demo anulează rezervarea lui Ion și rezervă ieri");

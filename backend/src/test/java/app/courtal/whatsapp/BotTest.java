@@ -108,6 +108,7 @@ class BotTest {
             c.startsAt = s.startsAt;
             c.page = s.page;
             c.bookingKey = s.bookingKey;
+            c.pendingCancel = s.pendingCancel;
             return c;
         }
     }
@@ -192,8 +193,9 @@ class BotTest {
 
         Sent booked = pick(ANDREI, "ok");
         assertThat(booked.body())
-                .isEqualTo("Gata, ai rezervat: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo Courtal. "
-                        + "Ca să anulezi, scrie „anulează”.");
+                .isEqualTo("Gata, ai rezervat: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo Courtal, pe "
+                        + "numele Andrei. Baza demo Courtal vede numele și numărul tău de telefon.");
+        assertThat(booked.titles()).containsExactly("Anulează");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
         assertThat(calendar.upcoming("+" + ANDREI).getFirst().customerName()).isEqualTo("Andrei");
 
