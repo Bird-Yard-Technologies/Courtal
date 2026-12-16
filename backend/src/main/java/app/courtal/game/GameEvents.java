@@ -72,6 +72,18 @@ public final class GameEvents {
     /** The organiser moved a player from their spot to the reserves: they leave the game's chat. */
     public record MovedToReserves(UUID gameId, UUID membershipId, UUID userId) {}
 
+    /** A free spot was offered to these people, in a wave of a replacement (COURTAL-158). */
+    public record SpotOffered(UUID gameId, UUID replacementId, String positionId, List<UUID> userIds) {}
+
+    /**
+     * Someone took an offered spot ({@code takerId}), or it was filled another way ({@code takerId} null): {@code others}
+     * were offered it too, and the organiser hears who took it.
+     */
+    public record SpotFilled(UUID gameId, UUID replacementId, UUID takerId, List<UUID> others, UUID organiserId) {}
+
+    /** Every wave of a replacement passed and nobody took the spot: the organiser is told. */
+    public record SpotNotFilled(UUID gameId, UUID replacementId, UUID organiserId) {}
+
     /** A member got a spot through sign-up: they join the game's chat. */
     public record SpotGiven(UUID gameId, UUID membershipId, UUID userId) {}
 }

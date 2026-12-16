@@ -36,6 +36,15 @@ public class GroupSignUp {
     /** What the rule for who plays needs from the group's settings (COURTAL-157). */
     public record Rules(String rule, boolean lastAfterLateCancel, Integer subgroupCount) {}
 
+    /** How a free spot is offered (COURTAL-158): minutes between waves, and who the last wave reaches. */
+    public record Waves(int waveMinutes, String lastWave, UUID lastWaveGroupId) {}
+
+    public Waves waves(UUID groupId) {
+        return settings(groupId)
+                .map(s -> new Waves(s.waveMinutes(), s.lastWave(), s.lastWaveGroupId()))
+                .orElse(new Waves(60, "nobody", null));
+    }
+
     public Rules rules(UUID groupId) {
         return settings(groupId)
                 .map(s -> new Rules(s.rule(), s.lastAfterLateCancel(), s.subgroupCount()))
