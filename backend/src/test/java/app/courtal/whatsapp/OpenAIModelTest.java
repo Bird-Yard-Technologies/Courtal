@@ -153,6 +153,27 @@ class OpenAIModelTest {
     }
 
     @Test
+    void aReasoningEffortOpenAITurnsDownFallsBackToNoneForGood() throws IOException {
+        OpenAIModel model = model("low");
+        openai.answers.add(new String[] {
+            "400",
+            "{\"error\":{\"message\":\"Function tools with reasoning_effort are not supported\","
+                    + "\"type\":\"invalid_request_error\",\"param\":\"reasoning_effort\",\"code\":null}}"
+        });
+        openai.text("Ce vrei să joci?").text("Salut.");
+
+        assertThat(model.start("I", "C", Assistant.TOOLS, List.of(), "salut")
+                        .next()
+                        .text())
+                .isEqualTo("Ce vrei să joci?");
+        model.start("I", "C", Assistant.TOOLS, List.of(), "salut").next();
+
+        assertThat(openai.requests)
+                .extracting(r -> r.path("reasoning_effort").asString())
+                .containsExactly("low", "none", "none");
+    }
+
+    @Test
     void aRefusalAndAnErrorAreReported() throws IOException {
         OpenAIModel model = model("low");
         openai.answers.add(new String[] {

@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -23,12 +25,16 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class OpenAIModel implements LanguageModel {
 
+    private static final Logger log = LoggerFactory.getLogger(OpenAIModel.class);
+
     /** Room for the model's reasoning plus a short reply; its replies are one or two sentences. */
     private static final int MAX_TOKENS = 4096;
 
     private final String apiKey;
     private final String model;
-    private final String reasoningEffort;
+    /** Becomes {@code none} for good when OpenAI turns the set value down, so one wrong setting cannot stop the bot. */
+    private volatile String reasoningEffort;
+
     private final String baseUrl;
     private final JsonMapper json;
     private final HttpClient http;
@@ -145,6 +151,29 @@ class OpenAIModel implements LanguageModel {
     }
 
     private JsonNode call(ObjectNode body) {
+        try {
+            return send(body);
+        } catch (EffortRefused e) {
+            if (!body.has("reasoning_effort")
+                    || "none".equals(body.path("reasoning_effort").asString())) {
+                throw e;
+            }
+            log.warn("OpenAI does not take reasoning_effort {} here; using none from now on", reasoningEffort);
+            reasoningEffort = "none";
+            body.put("reasoning_effort", "none");
+            return send(body);
+        }
+    }
+
+    /** OpenAI turned down the request's reasoning_effort. */
+    private static final class EffortRefused extends Unavailable {
+
+        EffortRefused(String message) {
+            super(message);
+        }
+    }
+
+    private JsonNode send(ObjectNode body) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
                 .timeout(Duration.ofSeconds(30))
                 .header("Authorization", "Bearer " + apiKey)
@@ -155,15 +184,18 @@ class OpenAIModel implements LanguageModel {
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() / 100 != 2) {
                 String reason = "?";
+                boolean effort = false;
                 try {
                     JsonNode error = json.readTree(response.body()).path("error");
+                    effort = "reasoning_effort".equals(error.path("param").asString(""));
                     reason = error.path("type").asString("?") + ", "
                             + error.path("code").asString("-") + ", param "
                             + error.path("param").asString("-");
                 } catch (RuntimeException e) {
                     // Not JSON.
                 }
-                throw new Unavailable("OpenAI answered " + response.statusCode() + " (" + reason + ")");
+                String message = "OpenAI answered " + response.statusCode() + " (" + reason + ")";
+                throw effort ? new EffortRefused(message) : new Unavailable(message);
             }
             return json.readTree(response.body());
         } catch (IOException e) {

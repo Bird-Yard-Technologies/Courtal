@@ -97,8 +97,9 @@ courtal:
       # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
       api-key: ${OPENAI_API_KEY:}
       model: ${OPENAI_MODEL:gpt-6-luna}
-      # For models that take a reasoning effort; empty for models that do not.
-      reasoning-effort: ${OPENAI_REASONING_EFFORT:low}
+      # "none": with tools, gpt-6-luna takes no other value on Chat Completions. Any other value that OpenAI turns
+      # down falls back to "none" by itself.
+      reasoning-effort: ${OPENAI_REASONING_EFFORT:none}
   places:
     # Romania's towns and communes and their boundaries, built by tools/places/build_places.py (COURTAL-134).
     list: classpath:places/places.csv
