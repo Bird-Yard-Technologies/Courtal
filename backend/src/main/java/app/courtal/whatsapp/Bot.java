@@ -61,6 +61,7 @@ class Bot implements MessageHandler {
     private final Texts texts;
     private final Clock clock;
     private final Assistant assistant;
+    private final VoiceNotes voice;
 
     Bot(
             WhatsAppChats chats,
@@ -68,8 +69,10 @@ class Bot implements MessageHandler {
             WhatsAppSender sender,
             Texts texts,
             Clock clock,
-            Assistant assistant) {
+            Assistant assistant,
+            VoiceNotes voice) {
         this.assistant = assistant;
+        this.voice = voice;
         this.chats = chats;
         this.calendar = calendar;
         this.sender = sender;
@@ -81,7 +84,14 @@ class Bot implements MessageHandler {
     public void handle(IncomingMessage m) {
         chats.with(m.from(), m.language(), chat -> {
             try {
-                answer(chat, m);
+                if (m.audioId() == null) {
+                    answer(chat, m);
+                } else {
+                    IncomingMessage heard = hear(chat, m);
+                    if (heard != null) {
+                        answer(chat, heard);
+                    }
+                }
             } catch (VenueCalendar.Unavailable e) {
                 log.warn("WhatsApp message {}: {}", m.id(), e.getMessage());
                 text(
@@ -92,6 +102,30 @@ class Bot implements MessageHandler {
                                 "Rezervările nu merg acum. Încearcă din nou în câteva minute."));
             }
         });
+    }
+
+    /** A voice message as words, or {@code null} once the player has been asked to write instead (COURTAL-255). */
+    private IncomingMessage hear(Chat chat, IncomingMessage m) {
+        if (!voice.on()) {
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "I can't listen to voice messages here. Write to me, for example: tennis tomorrow at 7pm.",
+                            "Nu pot asculta mesaje vocale aici. Scrie-mi, de exemplu: tenis mâine la 19."));
+            return null;
+        }
+        Optional<String> words = voice.words(m.audioId());
+        if (words.isEmpty()) {
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "I couldn't make out your voice message. Write it, or send it again.",
+                            "Nu am înțeles mesajul vocal. Scrie-l sau trimite-l din nou."));
+            return null;
+        }
+        return m.heard(words.get());
     }
 
     private void answer(Chat chat, IncomingMessage m) {
