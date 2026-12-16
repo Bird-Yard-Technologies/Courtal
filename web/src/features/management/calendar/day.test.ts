@@ -6,10 +6,16 @@ import {
   dateFrom,
   dayTitle,
   emptyDay,
+  instantOf,
+  nextFree,
   phoneText,
+  priceOf,
   shownHours,
   spanOn,
   spotAt,
+  spotTitle,
+  startOptions,
+  takenOn,
   timeOf,
   type Schedule,
 } from "./day";
@@ -180,5 +186,62 @@ describe("the words", () => {
     for (const value of [null, "", "2026-02-30", "2026-13-01", "18.12.2026", "2026-12-18x"]) {
       expect(dateFrom(value), String(value)).toBeNull();
     }
+  });
+});
+
+describe("the side panel's helpers", () => {
+  it("turn a time in Bucharest into the moment, in winter, in summer and on the nights the clocks change", () => {
+    expect(instantOf(DATE, 19 * 60)).toBe("2026-12-18T17:00:00Z");
+    expect(instantOf("2026-07-18", 19 * 60)).toBe("2026-07-18T16:00:00Z");
+    expect(instantOf(DATE, 0)).toBe("2026-12-17T22:00:00Z");
+    expect(instantOf("2026-03-29", 5 * 60)).toBe("2026-03-29T02:00:00Z");
+    expect(instantOf("2026-10-25", 5 * 60)).toBe("2026-10-25T03:00:00Z");
+    for (const minutes of [0, 450, 1170, 1410]) {
+      const at = instantOf(DATE, minutes);
+      expect(spanOn(DATE, item(at, at.replace("Z", "Z")))).toBeNull();
+      expect(timeOf(spanOn(DATE, item(at, instantOf(DATE, minutes + 30)))!.from)).toBe(timeOf(minutes));
+    }
+  });
+
+  it("work out the price as the API does", () => {
+    expect([priceOf(120, 60), priceOf(120, 90), priceOf(125, 45)]).toEqual([120, 180, 94]);
+  });
+
+  const day = schedule({
+    hours: [["08:00", "22:00"]],
+    bookings: [{ id: "b", courtId: "1", ...item("2026-12-18T08:00:00Z", "2026-12-18T09:00:00Z") }],
+    blocks: [{ id: "k", courtId: "1", ...item("2026-12-18T10:00:00Z", "2026-12-18T11:00:00Z") }],
+  });
+
+  it("know when a court is taken, apart from the booking being changed", () => {
+    const at = (from: number, to: number) => ({ courtId: "1", from, to });
+    expect(takenOn(day, DATE, at(570, 630))).toBe(true);
+    expect(takenOn(day, DATE, at(660, 720))).toBe(false);
+    expect(takenOn(day, DATE, at(540, 600))).toBe(false);
+    expect(takenOn(day, DATE, at(570, 630), "b")).toBe(false);
+    expect(takenOn(day, DATE, { ...at(570, 630), courtId: "2" })).toBe(false);
+  });
+
+  it("find the next free time on the grid, while the court is open", () => {
+    expect(nextFree(day, DATE, { after: 0, step: 30, length: 60 })).toEqual({
+      courtId: "1",
+      from: 480,
+      to: 540,
+    });
+    expect(nextFree(day, DATE, { after: 581, step: 30, length: 60 })).toEqual({
+      courtId: "1",
+      from: 660,
+      to: 720,
+    });
+    expect(nextFree(day, DATE, { after: 21 * 60 + 15, step: 30, length: 60 })).toBeNull();
+  });
+
+  it("offer every start on the grid, and a booking's own", () => {
+    expect(startOptions(60, [])).toHaveLength(24);
+    expect(startOptions(30, [645]).slice(20, 24)).toEqual([600, 630, 645, 660]);
+  });
+
+  it("name a new booking by the day and the time", () => {
+    expect(spotTitle("2026-11-05", 900, "ro")).toBe("Joi, 15:00");
   });
 });

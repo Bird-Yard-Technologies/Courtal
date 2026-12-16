@@ -4,13 +4,22 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useLanguage, useMessages } from "@/i18n/client";
-import { addDays, bucharestToday, spokenDate } from "@/lib/dates";
+import { addDays, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
-import { Button, IconButton, Notice, SidePanel, type NoticeContent } from "../ui";
+import { Button, IconButton, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
 import styles from "./calendar.module.css";
+import { BookingPanel, type Chosen, type PanelFor } from "./BookingPanel";
 import { BlockCard, BookingCard } from "./cards";
-import { dateFrom, dayTitle, emptyDay, timeOf, type Schedule } from "./day";
+import {
+  dateFrom,
+  dayTitle,
+  emptyDay,
+  nextFree,
+  type CourtBlock,
+  type CourtBooking,
+  type Schedule,
+} from "./day";
 import { DayGrid, type Opened } from "./DayGrid";
 import { useDay } from "./schedule";
 
@@ -33,7 +42,6 @@ function useNow(): Date {
  */
 export function DayView() {
   const t = useMessages().management;
-  const building = useMessages().comingSoon.body;
   const language = useLanguage();
   const venue = useVenue();
   const now = useNow();
@@ -42,8 +50,8 @@ export function DayView() {
   const { schedule, failed, reload, change } = useDay(date);
 
   const [card, setCard] = useState<(Opened & { anchor: HTMLElement }) | null>(null);
-  // The side panel's own story is COURTAL-238; until then it only opens.
-  const [panel, setPanel] = useState<string | null>(null);
+  const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
@@ -55,18 +63,60 @@ export function DayView() {
     window.history.replaceState(null, "", address);
   }
 
-  /** Takes something off the calendar, and says so. Its card and what opened it go with it. */
-  function remove(message: string, edit: (schedule: Schedule) => Schedule) {
+  /**
+   * Changes what the calendar shows after a change was saved, and says so. The card or the panel it was
+   * made in closes, and the keyboard goes to the day's title.
+   */
+  function show(message: string, edit: (schedule: Schedule) => Schedule) {
     setCard(null);
+    closePanel();
     change(edit);
     notices.current += 1;
     setNotice({ id: notices.current, message });
     title.current?.focus();
   }
 
-  function edit() {
+  const put = <T extends { id: string }>(list: T[], item: T) => [
+    ...list.filter(({ id }) => id !== item.id),
+    item,
+  ];
+  const without = <T extends { id: string }>(list: T[], item: T) => list.filter(({ id }) => id !== item.id);
+
+  function openPanel(open: PanelFor) {
     setCard(null);
-    setPanel(t.edit);
+    setPanel({ ...open, key: (panel?.key ?? 0) + 1 });
+  }
+
+  function closePanel() {
+    setPanel(null);
+    setChosen(null);
+  }
+
+  /** "Rezervare": the next time a booking fits, from now on, on the day shown or the next one. */
+  function addNext() {
+    const { slotStepMinutes: step, lengthsMinutes } = venue.bookingRules;
+    const length = Math.min(...lengthsMinutes);
+    const start = date < today ? today : date;
+    const [hour, minute] = bucharestTime(now.toISOString()).split(":").map(Number);
+    const after = start === today ? hour * 60 + minute : 0;
+    const tomorrow = addDays(start, 1);
+    const free =
+      nextFree(start === date && schedule ? schedule : emptyDay(venue, start), start, {
+        after,
+        step,
+        length,
+      }) ??
+      (({ courtId, from }) => ({ courtId, from, date: tomorrow }))(
+        nextFree(emptyDay(venue, tomorrow), tomorrow, { after: 0, step, length }) ?? {
+          courtId: venue.courts[0].id,
+          from: 9 * 60,
+        },
+      );
+    openPanel({ mode: "new", date: start, length, ...free });
+  }
+
+  function edit(item: { booking: CourtBooking } | { block: CourtBlock }) {
+    openPanel("booking" in item ? { mode: "booking", ...item } : { mode: "block", ...item });
   }
 
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
@@ -74,7 +124,6 @@ export function DayView() {
   const cardProps = card && {
     anchor: card.anchor,
     onClose: () => setCard(null),
-    onEdit: edit,
     onStale: () => void reload(),
   };
 
@@ -88,6 +137,15 @@ export function DayView() {
             {dayTitle(date, language)}
           </h1>
           <Button onClick={() => go(today)}>{t.today}</Button>
+          <Button
+            variant="primary"
+            icon="plus"
+            className={styles.add}
+            aria-haspopup="dialog"
+            onClick={addNext}
+          >
+            {t.booking}
+          </Button>
           {failed && (
             <div role="alert" className={styles.failed}>
               {t.notUpdated}
@@ -105,34 +163,73 @@ export function DayView() {
             step: Math.max(30, venue.bookingRules.slotStepMinutes),
             length: Math.min(...venue.bookingRules.lengthsMinutes),
           }}
-          opened={card}
+          opened={
+            card ??
+            (panel?.mode === "booking"
+              ? { kind: "booking", id: panel.booking.id }
+              : panel?.mode === "block"
+                ? { kind: "block", id: panel.block.id }
+                : null)
+          }
+          chosen={chosen?.date === date ? chosen : undefined}
           onOpen={(item, anchor) => setCard({ ...item, anchor })}
           // An admin can still add a booking earlier today, but not on a day that has passed.
           onSpot={
             schedule && date >= today
-              ? (spot) => setPanel(`${dayTitle(date, language).split(",")[0]}, ${timeOf(spot.from)}`)
+              ? ({ courtId, from, to }) => openPanel({ mode: "new", courtId, date, from, length: to - from })
               : undefined
           }
         />
       </div>
       {panel && (
-        <SidePanel key={panel} title={panel} onClose={() => setPanel(null)}>
-          <p>{building}</p>
-        </SidePanel>
+        <BookingPanel
+          key={panel.key}
+          open={panel}
+          latest={
+            panel.mode === "booking"
+              ? schedule?.bookings.find(({ id }) => id === panel.booking.id)
+              : panel.mode === "block"
+                ? schedule?.blocks.find(({ id }) => id === panel.block.id)
+                : undefined
+          }
+          schedule={schedule && { date, day: schedule }}
+          today={today}
+          onChoose={(next) => {
+            setChosen(next);
+            if (next.date !== date) go(next.date);
+          }}
+          onSaved={(saved, message) =>
+            show(message, (day) =>
+              "booking" in saved
+                ? { ...day, bookings: put(day.bookings, saved.booking) }
+                : { ...day, blocks: put(day.blocks, saved.block) },
+            )
+          }
+          onRemoved={(removed, message) =>
+            show(message, (day) =>
+              "booking" in removed
+                ? { ...day, bookings: without(day.bookings, removed.booking) }
+                : { ...day, blocks: without(day.blocks, removed.block) },
+            )
+          }
+          onStale={() => void reload()}
+          onClose={closePanel}
+        />
       )}
       {booking && cardProps && (
         <BookingCard
           key={booking.id}
           {...cardProps}
           booking={booking}
+          onEdit={() => edit({ booking })}
           onChanged={(next) =>
             change((day) => ({
               ...day,
               bookings: day.bookings.map((one) => (one.id === next.id ? next : one)),
             }))
           }
-          onCancelled={({ id }) =>
-            remove(t.cancelled, (day) => ({ ...day, bookings: day.bookings.filter((one) => one.id !== id) }))
+          onCancelled={(cancelled) =>
+            show(t.cancelled, (day) => ({ ...day, bookings: without(day.bookings, cancelled) }))
           }
         />
       )}
@@ -141,12 +238,8 @@ export function DayView() {
           key={block.id}
           {...cardProps}
           block={block}
-          onRemoved={() =>
-            remove(t.unblocked, (day) => ({
-              ...day,
-              blocks: day.blocks.filter((one) => one.id !== block.id),
-            }))
-          }
+          onEdit={() => edit({ block })}
+          onRemoved={() => show(t.unblocked, (day) => ({ ...day, blocks: without(day.blocks, block) }))}
         />
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />

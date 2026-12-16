@@ -4,6 +4,7 @@ import type { components } from "../src/lib/api/schema";
 
 type Schemas = components["schemas"];
 type Booking = Schemas["CourtBooking"];
+type Block = Schemas["CourtBlock"];
 type Schedule = Schemas["Schedule"];
 
 /*
@@ -138,29 +139,107 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     });
   });
 
-  const refused = (status: number) => ({
+  const problem = (status: number, type: string, more: object = {}) => ({
     status,
     contentType: "application/problem+json",
-    body: JSON.stringify({ type: "https://courtal.app/problems/booking-changed", title: "x", status }),
+    body: JSON.stringify({ type: `https://courtal.app/problems/${type}`, title: type, status, ...more }),
   });
-  await page.route(/\/api\/v1\/management\/(bookings|blocks)\//, async (route) => {
+  let added = 0;
+
+  /** Like the backend: one booking or block at a time on a court, and the price from the court and the length. */
+  await page.route(/\/api\/v1\/management\/(bookings|blocks)(\/|$)/, async (route) => {
     const request = route.request();
     const [, , , , kind, id, action] = new URL(request.url()).pathname.split("/").map(decodeURIComponent);
-    const body = request.postDataJSON() as Partial<Booking> | null;
+    const body = request.postDataJSON() as (Partial<Booking> & Partial<Block>) | null;
     calendar.changes.push({ call: [request.method(), id, action].filter(Boolean).join(" "), body });
-    if (calendar.refuse) return route.fulfill(refused(calendar.refuse));
+    if (calendar.refuse) return route.fulfill(problem(calendar.refuse, "booking-changed"));
     const { schedule } = calendar;
-    if (kind === "blocks") {
+    const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
+    const before = list.find((one) => one.id === id);
+    if (id && !before) return route.fulfill(problem(404, "booking-not-found"));
+    if (before && body && "version" in body && body.version !== before.version) {
+      return route.fulfill(problem(409, kind === "blocks" ? "block-changed" : "booking-changed"));
+    }
+    const save = (item: Booking | Block) => {
+      if (kind === "blocks")
+        schedule.blocks = [...schedule.blocks.filter((one) => one.id !== item.id), item as Block];
+      else schedule.bookings = [...schedule.bookings.filter((one) => one.id !== item.id), item as Booking];
+    };
+
+    if (request.method() === "DELETE") {
       schedule.blocks = schedule.blocks.filter((one) => one.id !== id);
       return route.fulfill({ status: 204 });
     }
-    const before = schedule.bookings.find((one) => one.id === id)!;
-    const after = { ...before, ...body, version: before.version + 1 };
-    schedule.bookings =
-      action === "cancel"
-        ? schedule.bookings.filter((one) => one.id !== id)
-        : schedule.bookings.map((one) => (one.id === id ? after : one));
-    return route.fulfill({ json: action === "cancel" ? { ...after, status: "cancelled" } : after });
+    if (action === "cancel") {
+      schedule.bookings = schedule.bookings.filter((one) => one.id !== id);
+      return route.fulfill({ json: { ...before, status: "cancelled" } });
+    }
+
+    const { customerPhone, ...rest } = body ?? {};
+    delete rest.version;
+    if (customerPhone && /[^\d +]/.test(customerPhone)) {
+      return route.fulfill(
+        problem(400, "validation", { errors: [{ field: "customerPhone", message: "x" }] }),
+      );
+    }
+    added += 1;
+    const merged = {
+      ...(before ?? {
+        id: `${kind}-new-${added}`,
+        paid: false,
+        noShow: false,
+        status: "confirmed",
+        source: "manual",
+        sportId: "tennis",
+        customerPhone: null,
+      }),
+      ...rest,
+      ...(customerPhone !== undefined && {
+        customerPhone: customerPhone ? `+40${customerPhone.replace(/\D/g, "").replace(/^0/, "")}` : null,
+      }),
+      version: (before?.version ?? 0) + 1,
+    } as Booking & Block;
+    merged.endsAt = new Date(Date.parse(merged.startsAt) + merged.lengthMinutes * 60_000)
+      .toISOString()
+      .replace(".000", "");
+    const court = schedule.courts.find((one) => one.id === merged.courtId)!;
+    if (kind === "bookings") {
+      merged.courtName = court.name;
+      if (!before || body?.courtId || body?.lengthMinutes)
+        merged.priceRon = Math.ceil((120 * merged.lengthMinutes) / 60);
+    }
+    const clash = [...schedule.bookings, ...schedule.blocks].some(
+      (one) =>
+        one.id !== merged.id &&
+        one.courtId === merged.courtId &&
+        Date.parse(one.startsAt) < Date.parse(merged.endsAt) &&
+        Date.parse(merged.startsAt) < Date.parse(one.endsAt),
+    );
+    if (clash) return route.fulfill(problem(409, "slot-taken"));
+    save(merged);
+    return route.fulfill({ status: before ? 200 : 201, json: merged });
   });
   return calendar;
+}
+
+/** A booking or a blocked time on the calendar, by the start of what screen readers say for it. */
+export const tile = (page: Page, name: RegExp | string) =>
+  page
+    .getByRole("region")
+    .getByRole("button", { name: typeof name === "string" ? new RegExp(`^${name}`) : name });
+
+/** The middle of a time on a court, on the screen, scrolled into view. The day shown is 07:00-23:00. */
+export async function spotAt(page: Page, court: number, time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return page.evaluate(
+    ({ court, hour }) => {
+      const column = document.querySelectorAll<HTMLElement>("[class*='spots']")[court - 1];
+      const scroller = document.querySelector<HTMLElement>("[role='region']")!;
+      const top = () => column.getBoundingClientRect().top + ((hour - 7) / 16) * column.clientHeight;
+      scroller.scrollTop += top() - window.innerHeight / 2;
+      column.scrollIntoView({ inline: "nearest", block: "nearest" });
+      return { x: column.getBoundingClientRect().left + 40, y: top() };
+    },
+    { court, hour: h + m / 60 },
+  );
 }

@@ -4,39 +4,71 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 
 import type { CourtBlock, CourtBooking, Schedule } from "./day";
 
 /** How often an open calendar asks again, so WhatsApp bookings appear by themselves. */
 export const POLL_MS = 30_000;
 
+type Schemas = components["schemas"];
+export type BookingInput = Schemas["CourtBookingInput"];
+export type BookingPatch = Schemas["CourtBookingPatch"];
+export type BlockInput = Schemas["CourtBlockInput"];
+export type BlockPatch = Schemas["CourtBlockPatch"];
+
 /**
  * How a change went:
  * - done;
+ * - taken: the court has a booking or a blocked time then;
+ * - invalid: the fields the API turned down, such as `customerPhone`;
  * - changed: someone else changed or removed it meanwhile, so nothing was saved: load the day again;
  * - failed: it could not be saved; try again.
  */
-export type Outcome<T> = { status: "done"; value: T } | { status: "changed" | "failed" };
+export type Outcome<T> =
+  | { status: "done"; value: T }
+  | { status: "invalid"; fields: string[] }
+  | { status: "taken" | "changed" | "failed" };
 
-async function outcomeOf<T>(call: () => Promise<{ data?: T; response: Response }>): Promise<Outcome<T>> {
+type Problem = { type?: string; errors?: { field: string }[] };
+
+async function outcomeOf<T>(
+  call: () => Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<Outcome<T>> {
   try {
-    const { data, response } = await call();
+    const { data, error, response } = await call();
     if (response.ok) return { status: "done", value: data as T };
+    const problem = (error ?? {}) as Problem;
+    if (problem.type?.endsWith("/slot-taken")) return { status: "taken" };
+    if (response.status === 400) {
+      return { status: "invalid", fields: (problem.errors ?? []).map(({ field }) => field) };
+    }
     return { status: response.status === 409 || response.status === 404 ? "changed" : "failed" };
   } catch {
     return { status: "failed" };
   }
 }
 
-/** "Am încasat". */
-export function markPaid({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+export function addBooking(body: BookingInput, api: ApiClient = browserApi()) {
+  return outcomeOf<CourtBooking>(async () =>
+    api.POST("/api/v1/management/bookings", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** Sends the `version` and only what changes. */
+export function changeBooking(id: string, body: BookingPatch, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBooking>(async () =>
     api.PATCH("/api/v1/management/bookings/{bookingId}", {
       params: { path: { bookingId: id } },
-      body: { version, paid: true },
+      body,
       headers: await csrfHeaders(api),
     }),
   );
+}
+
+/** "Am încasat". */
+export function markPaid({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+  return changeBooking(id, { version, paid: true }, api);
 }
 
 export function cancelBooking({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
@@ -44,6 +76,22 @@ export function cancelBooking({ id, version }: CourtBooking, api: ApiClient = br
     api.POST("/api/v1/management/bookings/{bookingId}/cancel", {
       params: { path: { bookingId: id } },
       body: { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+export function addBlock(body: BlockInput, api: ApiClient = browserApi()) {
+  return outcomeOf<CourtBlock>(async () =>
+    api.POST("/api/v1/management/blocks", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+export function changeBlock(id: string, body: BlockPatch, api: ApiClient = browserApi()) {
+  return outcomeOf<CourtBlock>(async () =>
+    api.PATCH("/api/v1/management/blocks/{blockId}", {
+      params: { path: { blockId: id } },
+      body,
       headers: await csrfHeaders(api),
     }),
   );
