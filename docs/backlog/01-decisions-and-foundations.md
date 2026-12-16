@@ -332,6 +332,21 @@ New issues are assigned the same way with `python docs/backlog/create_jira_issue
 
 **What this changes.** The stories in `docs/backlog/05-groups-safety-survey-profile.md` that needed these answers. Q15 still has to be confirmed with D15.
 
+## TASK D30 | Decide whether Courtal takes court bookings through a WhatsApp bot | team,decision | S | m5 | needs:
+
+**Question.** The spec says Courtal takes no court bookings and sends players to the venue's own way of booking. About 7 in 10 venues take bookings only by phone, mostly on WhatsApp. Should Courtal offer venues a booking calendar, and let players book into it through a WhatsApp bot?
+
+**Decision.** Yes, starting with pitches to venues (David Biris, 2026-12-16):
+
+- **The venue calendar.** A separate tool at `management.courtal.ro`, built by a colleague of David's, where venue admins manage courts, opening hours and bookings. It is the only place bookings are kept: an admin adds them by hand, the bot adds them through the calendar's API, and later the Courtal app may too.
+- **The bot.** It runs in the Courtal backend on Courtal's own WhatsApp number, on Meta's WhatsApp Cloud API. For the pitches it uses Meta's test number. Venues' own numbers come later (Meta's Tech Provider and coexistence).
+- **The Courtal app** gets no booking button for now. The spec's rule stays for the app.
+- **The contract** between the bot and the calendar is `api/venue-calendar/openapi.yaml` (COURTAL-219).
+
+**Still open:** whether venues trust a new booking tool; prices; how long a booking can wait for the admin; venue admin accounts; how long customer data is kept (D15); venues' own WhatsApp numbers.
+
+**What this changes.** The spec's "no bookings" rule, for venues that use the calendar. The stories are in `docs/backlog/06-whatsapp-booking.md` (epic E21).
+
 # EPIC E0 | Project foundations | m0
 
 Everything both agents need before feature work can start:

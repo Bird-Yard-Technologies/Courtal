@@ -1,6 +1,6 @@
 # Agent assignments
 
-Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from 2026-12-15.
+Which agent takes which Jira issue. Generated from Jira by `python docs/backlog/create_jira_issues.py assignments`; regenerate it whenever issues are added or reordered. Jira (project `COURTAL`, board 34) is the live source for status; the status column below is a snapshot from 2026-12-16.
 
 ## Who is who
 
@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-196 issues: 87 for agent A, 63 for agent B, 46 for the team.
+203 issues: 92 for agent A, 63 for agent B, 48 for the team.
 
 
 ### M0 Foundations
@@ -155,26 +155,26 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-130 | E3-S11 | Guide people through Find a match and Organise, and pick the venue with a search and a map | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-131 |
 | COURTAL-131 | E3-S12 | Limit map loads per account per day | Agent A | David Biris | Done | none |
 | COURTAL-133 | E7-S4 | Extend the national venue scrape to every town | Agent A | David Biris | To Do | COURTAL-19 |
-| COURTAL-134 | E7-S5 | Load Romania's towns, communes and metropolitan areas | Agent A | David Biris | In Progress | COURTAL-19 |
-| COURTAL-135 | E7-S6 | Write the API contract for places and venues across the country | Agent A | David Biris | In Progress | COURTAL-19 |
-| COURTAL-136 | E7-S7 | Implement place search, location lookup and the player's place | Agent A | David Biris | To Do | COURTAL-134, COURTAL-135 |
+| COURTAL-134 | E7-S5 | Load Romania's towns, communes and metropolitan areas | Agent A | David Biris | Done | COURTAL-19 |
+| COURTAL-135 | E7-S6 | Write the API contract for places and venues across the country | Agent A | David Biris | Done | COURTAL-19 |
+| COURTAL-136 | E7-S7 | Implement place search, location lookup and the player's place | Agent A | David Biris | Done | COURTAL-134, COURTAL-135 |
 | COURTAL-137 | E7-S8 | Turn the national scrape into Courtal venues | Agent A | David Biris | To Do | COURTAL-133, COURTAL-134 |
 | COURTAL-138 | E7-S9 | Serve venues across the country | Agent A | David Biris | To Do | COURTAL-135, COURTAL-136, COURTAL-137 |
 | COURTAL-139 | E7-S10 | Review the national venues | Team | unassigned | To Do | COURTAL-137 |
-| COURTAL-140 | E7-S11 | Take the player's place from their location or a search | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-135 |
+| COURTAL-140 | E7-S11 | Take the player's place from their location or a search | Agent B | David Biris | In Progress | COURTAL-135 |
 | COURTAL-141 | E7-S12 | Show venues across the country on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-135, COURTAL-140 |
 | COURTAL-142 | D27 | Decide who merges pull requests | Team | unassigned | Done | none |
 | COURTAL-143 | D28 | Decide whether agents in David's sessions may work on the website | Team | unassigned | Done | none |
-| COURTAL-152 | D29 | Answer the questions raised by the phase 1 research | Team | unassigned | To Do | none |
-| COURTAL-166 | P13-S1 | Write the API contract for email confirmation and safe Google linking | Agent A | David Biris | To Do | COURTAL-152, COURTAL-47 |
-| COURTAL-167 | P13-S2 | Confirm email addresses and link Google sign-in safely | Agent A | David Biris | To Do | COURTAL-166, COURTAL-49, COURTAL-50, COURTAL-51 |
-| COURTAL-168 | P13-S3 | Build email confirmation on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-166, COURTAL-54 |
-| COURTAL-169 | P13-S4 | Write the API contract for reporting and blocking players | Agent A | David Biris | To Do | COURTAL-152, COURTAL-66, COURTAL-74 |
-| COURTAL-170 | P13-S5 | Implement reports, blocks and account suspension | Agent A | David Biris | To Do | COURTAL-169, COURTAL-97 |
-| COURTAL-171 | P13-S6 | Build Report and Block on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-169, COURTAL-72, COURTAL-76 |
-| COURTAL-173 | P13-S8 | Write the API contract for leave, join and removal notifications and game reminders | Agent A | David Biris | To Do | COURTAL-78 |
-| COURTAL-174 | P13-S9 | Tell the organiser when a player leaves or joins, and the player when removed | Agent A | David Biris | To Do | COURTAL-173 |
-| COURTAL-175 | P13-S10 | Send a reminder before each game | Agent A | David Biris | To Do | COURTAL-173, COURTAL-152 |
+| COURTAL-152 | D29 | Answer the questions raised by the phase 1 research | Team | unassigned | Done | none |
+| COURTAL-166 | P13-S1 | Write the API contract for email confirmation and safe Google linking | Agent A | David Biris | Done | COURTAL-152, COURTAL-47 |
+| COURTAL-167 | P13-S2 | Confirm email addresses and link Google sign-in safely | Agent A | David Biris | Done | COURTAL-166, COURTAL-49, COURTAL-50, COURTAL-51 |
+| COURTAL-168 | P13-S3 | Build email confirmation on the website | Agent B | David Biris | Done | COURTAL-166, COURTAL-54 |
+| COURTAL-169 | P13-S4 | Write the API contract for reporting and blocking players | Agent A | David Biris | Done | COURTAL-152, COURTAL-66, COURTAL-74 |
+| COURTAL-170 | P13-S5 | Implement reports, blocks and account suspension | Agent A | David Biris | Done | COURTAL-169, COURTAL-97 |
+| COURTAL-171 | P13-S6 | Build Report and Block on the website | Agent B | David Biris | In Progress | COURTAL-169, COURTAL-72, COURTAL-76 |
+| COURTAL-173 | P13-S8 | Write the API contract for leave, join and removal notifications and game reminders | Agent A | David Biris | Done | COURTAL-78 |
+| COURTAL-174 | P13-S9 | Tell the organiser when a player leaves or joins, and the player when removed | Agent A | David Biris | Done | COURTAL-173 |
+| COURTAL-175 | P13-S10 | Send a reminder before each game | Agent A | David Biris | Done | COURTAL-173, COURTAL-152 |
 | COURTAL-176 | P13-S11 | Show every notification type in the settings, and the new chat messages | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-173, COURTAL-80 |
 
 ### M5 Public beta of the website
@@ -189,7 +189,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-91 | E10-S1 | Implement repeating games in the backend | Agent A | David Biris | Done | COURTAL-22, COURTAL-58 |
 | COURTAL-92 | E10-S2 | Build repeating games on the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-91 |
 | COURTAL-93 | E10-S3 | Implement the cost split and payment requests in the backend | Agent A | David Biris | Done | COURTAL-23, COURTAL-68 |
-| COURTAL-94 | E10-S4 | Build the cost split on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-93 |
+| COURTAL-94 | E10-S4 | Build the cost split on the website | Agent B | David Biris | Done | COURTAL-93 |
 | COURTAL-95 | E10-S5 | Implement the Home feed in the backend | Agent A | David Biris | Done | COURTAL-24, COURTAL-89 |
 | COURTAL-96 | E10-S6 | Build the Home feed on the website | Agent B | Marius Constantin MOLDOVAN | Done | COURTAL-95 |
 | COURTAL-97 | E10-S7 | Implement bug reports in the backend | Agent A | David Biris | Done | COURTAL-35 |
@@ -201,10 +201,10 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-105 | E11-S7 | Do a quality pass on the website | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-100 |
 | COURTAL-106 | E11-S8 | Complete the beta launch checklist | Team | unassigned | To Do | COURTAL-101, COURTAL-104, COURTAL-105 |
 | COURTAL-132 | D26 | Decide whether and when Google venue data is replaced | Team | unassigned | Done | COURTAL-19 |
-| COURTAL-153 | P12-S1 | Write the API contract for groups and fair sign-up | Agent A | David Biris | To Do | COURTAL-26 |
-| COURTAL-154 | P12-S2 | Implement groups and their members | Agent A | David Biris | To Do | COURTAL-153, COURTAL-65 |
-| COURTAL-155 | P12-S3 | Record attendance next to payments | Agent A | David Biris | To Do | COURTAL-153, COURTAL-93 |
-| COURTAL-156 | P12-S4 | Implement sign-up with deadlines for group games | Agent A | David Biris | To Do | COURTAL-154, COURTAL-91 |
+| COURTAL-153 | P12-S1 | Write the API contract for groups and fair sign-up | Agent A | David Biris | Done | COURTAL-26 |
+| COURTAL-154 | P12-S2 | Implement groups and their members | Agent A | David Biris | Done | COURTAL-153, COURTAL-65 |
+| COURTAL-155 | P12-S3 | Record attendance next to payments | Agent A | David Biris | Done | COURTAL-153, COURTAL-93 |
+| COURTAL-156 | P12-S4 | Implement sign-up with deadlines for group games | Agent A | David Biris | In Progress | COURTAL-154, COURTAL-91 |
 | COURTAL-157 | P12-S5 | Implement the rule for who plays | Agent A | David Biris | To Do | COURTAL-155, COURTAL-156 |
 | COURTAL-158 | P12-S6 | Implement replacements in waves | Agent A | David Biris | To Do | COURTAL-156 |
 | COURTAL-159 | P12-S7 | Build the group sheet and its members | Agent B | Marius Constantin MOLDOVAN | To Do | COURTAL-153, COURTAL-73 |
@@ -226,7 +226,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-185 | P13-S19 | Rewrite the basketball survey questions | Team | unassigned | To Do | COURTAL-180, COURTAL-181 |
 | COURTAL-186 | P13-S20 | Rewrite the volleyball survey questions | Team | unassigned | To Do | COURTAL-180, COURTAL-181 |
 | COURTAL-187 | P13-S21 | Check survey levels against real players | Team | unassigned | To Do | COURTAL-182, COURTAL-183, COURTAL-184, COURTAL-185, COURTAL-186 |
-| COURTAL-188 | P13-S22 | Write the API contract for late cancelling, minimum players and players' levels | Agent A | David Biris | To Do | COURTAL-153 |
+| COURTAL-188 | P13-S22 | Write the API contract for late cancelling, minimum players and players' levels | Agent A | David Biris | In Progress | COURTAL-153 |
 | COURTAL-189 | P13-S23 | Record late cancelling in games outside a group | Agent A | David Biris | To Do | COURTAL-188, COURTAL-155 |
 | COURTAL-190 | P13-S24 | Add a minimum to play and a sign-up reminder to group games | Agent A | David Biris | To Do | COURTAL-188, COURTAL-156, COURTAL-152 |
 | COURTAL-191 | P13-S25 | Show the span of players' levels, order matches by it and add the requester's position | Agent A | David Biris | To Do | COURTAL-188 |
@@ -257,6 +257,13 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-216 | P13-S51 | Collect venue surface, cover, lights and booking rules | Team | unassigned | To Do | COURTAL-137 |
 | COURTAL-217 | P13-S52 | Choose the numbers that show how the beta is going | Team | unassigned | To Do | none |
 | COURTAL-218 | P13-S53 | Compute the beta numbers each week | Agent A | David Biris | To Do | COURTAL-217 |
+| COURTAL-219 | E21-S1 | Write the venue calendar API contract for the WhatsApp booking bot | Agent A | David Biris | Done | COURTAL-221 |
+| COURTAL-221 | D30 | Decide whether Courtal takes court bookings through a WhatsApp bot | Team | unassigned | Done | none |
+| COURTAL-222 | E21-S2 | Write the API contract for the WhatsApp bot's addresses | Agent A | David Biris | To Do | COURTAL-221 |
+| COURTAL-223 | E21-S3 | Receive and send WhatsApp messages | Agent A | David Biris | To Do | COURTAL-222 |
+| COURTAL-224 | E21-S4 | Book a court in a WhatsApp chat | Agent A | David Biris | To Do | COURTAL-223, COURTAL-219 |
+| COURTAL-225 | E21-S5 | Build the venue calendar at management.courtal.ro | Team | unassigned | To Do | COURTAL-219 |
+| COURTAL-226 | E21-S6 | Connect the bot to the venue calendar and try it on phones | Agent A | David Biris | To Do | COURTAL-224, COURTAL-225 |
 
 ### M6 Mobile apps
 

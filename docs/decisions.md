@@ -298,3 +298,15 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris
 - **Date:** 2026-12-15
 - **Jira:** COURTAL-152
+
+### D30 · Venues get a booking calendar, and players book into it through WhatsApp
+- **Decision:** Courtal offers venues a booking calendar, and players book into it through a WhatsApp bot. It starts with pitches to venues.
+  - **The venue calendar** is a separate tool at `management.courtal.ro`, built by a colleague of David's. Venue admins manage courts, opening hours and bookings there. It is the only place bookings are kept: admins add them by hand, the bot through the calendar's API, and later perhaps the Courtal app.
+  - **The bot** runs in the Courtal backend on Courtal's own WhatsApp number (Meta's WhatsApp Cloud API). The pitches use Meta's test number. Venues' own numbers come later.
+  - **The Courtal app** gets no booking button for now; the spec's "no bookings" rule stays for the app.
+  - **The contract** between the bot and the calendar is `api/venue-calendar/openapi.yaml` (COURTAL-219).
+- **Still open:** whether venues trust a new booking tool; prices; how long a booking can wait for the admin; venue admin accounts; how long customer data is kept (D15); venues' own WhatsApp numbers (Meta's Tech Provider and coexistence).
+- **Stories:** epic E21 in `docs/backlog/06-whatsapp-booking.md`.
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-221
