@@ -29,7 +29,8 @@ test.beforeEach(({}, testInfo) => {
 test("the management address shows its own pages, and the menu moves between them", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("Rezervări | Courtal");
-  await expect(page.getByRole("heading", { level: 1, name: "Rezervări" })).toBeVisible();
+  // The day, with its courts as columns.
+  await expect(page.getByRole("heading", { level: 2, name: "Teren 1" })).toBeVisible();
   const menu = page.getByRole("navigation");
   await expect(menu.getByRole("link", { name: "Rezervări" })).toHaveAttribute("aria-current", "page");
 
@@ -207,7 +208,8 @@ test("a venue that cannot be loaded can be tried again", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Baza ta nu a putut fi încărcată.")).toBeVisible();
   await page.getByRole("button", { name: "Încearcă din nou" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Rezervări" })).toBeVisible();
+  // The day, with its courts as columns.
+  await expect(page.getByRole("heading", { level: 2, name: "Teren 1" })).toBeVisible();
 });
 
 test.describe("the shared parts", () => {
