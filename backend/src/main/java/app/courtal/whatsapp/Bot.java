@@ -338,7 +338,12 @@ class Bot implements MessageHandler {
                 Instant end = chat.startsAt.plusSeconds(chat.lengthMinutes * 60L);
                 String summary = texts.sport(chat, chat.sportId) + t(chat, " at ", " la ") + venue.name() + ", "
                         + Texts.day(chat, Texts.localDay(chat.startsAt)) + ", " + Texts.hours(chat.startsAt, end)
-                        + t(chat, ", under the name ", ", pe numele ") + chat.name + ".";
+                        + t(chat, ", under the name ", ", pe numele ") + chat.name + ". "
+                        // The venue gets the name and the WhatsApp number with the booking; the player is told first.
+                        + t(
+                                chat,
+                                venue.name() + " will see your name and phone number.",
+                                venue.name() + " va vedea numele și numărul tău de telefon.");
                 sender.buttons(
                         chat.phone,
                         summary,

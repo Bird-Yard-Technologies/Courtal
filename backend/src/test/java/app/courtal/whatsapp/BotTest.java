@@ -172,7 +172,8 @@ class BotTest {
 
         Sent confirm = pick(ANDREI, "n:profile");
         assertThat(confirm.body())
-                .isEqualTo("Tenis la Baza demo Courtal, vineri 18 decembrie, 19:00-20:00, pe numele Andrei.");
+                .isEqualTo("Tenis la Baza demo Courtal, vineri 18 decembrie, 19:00-20:00, pe numele Andrei. "
+                        + "Baza demo Courtal va vedea numele și numărul tău de telefon.");
         assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră");
 
         Sent booked = pick(ANDREI, "ok");
@@ -194,7 +195,8 @@ class BotTest {
         assertThat(name.body()).startsWith("What name should the booking be under?");
         say(TOM, "Tom");
         assertThat(sender.last().body())
-                .isEqualTo("Tennis at Baza demo Courtal, Friday 18 December, 19:00-20:00, under the name Tom.");
+                .isEqualTo("Tennis at Baza demo Courtal, Friday 18 December, 19:00-20:00, under the name Tom. "
+                        + "Baza demo Courtal will see your name and phone number.");
 
         // Both tennis courts at 19:00 are taken before Tom taps Book.
         Instant seven = Instant.parse("2026-12-18T17:00:00Z");
