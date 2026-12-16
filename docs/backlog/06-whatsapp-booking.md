@@ -71,6 +71,8 @@ Neither needs a signed-in user (`security: []`); each checks its own signature i
 
 ## STORY E21-S5 | Build the venue calendar at management.courtal.ro | team | L | m5 | needs: E21-S1
 
+**Replaced (D31).** The calendar is built inside the Courtal app, in its own epic. Closed without being built.
+
 Built by David's colleague, outside this repository, following `api/venue-calendar/README.md`: the admin screens, the database, and the API in `api/venue-calendar/openapi.yaml`.
 
 **Done when**
@@ -78,6 +80,8 @@ Built by David's colleague, outside this repository, following `api/venue-calend
 - `prism proxy` reports no difference from the contract.
 
 ## STORY E21-S6 | Connect the bot to the venue calendar and try it on phones | backend | S | m5 | needs: E21-S4, E21-S5
+
+**Replaced (D31).** With the calendar inside the app, the bot books into it directly; that is part of the venue calendar's epic. Closed without being built.
 
 **What to do**
 1. **Secrets:** make the integration key and the events secret, and set them on both sides as environment settings.

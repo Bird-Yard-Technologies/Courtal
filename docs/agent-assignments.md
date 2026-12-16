@@ -34,7 +34,7 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 
 ## All issues, in board order
 
-203 issues: 92 for agent A, 63 for agent B, 48 for the team.
+205 issues: 92 for agent A, 63 for agent B, 50 for the team.
 
 
 ### M0 Foundations
@@ -259,11 +259,13 @@ Each issue has exactly one owner. An agent never takes an issue owned by the oth
 | COURTAL-218 | P13-S53 | Compute the beta numbers each week | Agent A | David Biris | To Do | COURTAL-217 |
 | COURTAL-219 | E21-S1 | Write the venue calendar API contract for the WhatsApp booking bot | Agent A | David Biris | Done | COURTAL-221 |
 | COURTAL-221 | D30 | Decide whether Courtal takes court bookings through a WhatsApp bot | Team | unassigned | Done | none |
-| COURTAL-222 | E21-S2 | Write the API contract for the WhatsApp bot's addresses | Agent A | David Biris | To Do | COURTAL-221 |
-| COURTAL-223 | E21-S3 | Receive and send WhatsApp messages | Agent A | David Biris | To Do | COURTAL-222 |
-| COURTAL-224 | E21-S4 | Book a court in a WhatsApp chat | Agent A | David Biris | To Do | COURTAL-223, COURTAL-219 |
-| COURTAL-225 | E21-S5 | Build the venue calendar at management.courtal.ro | Team | unassigned | To Do | COURTAL-219 |
-| COURTAL-226 | E21-S6 | Connect the bot to the venue calendar and try it on phones | Agent A | David Biris | To Do | COURTAL-224, COURTAL-225 |
+| COURTAL-222 | E21-S2 | Write the API contract for the WhatsApp bot's addresses | Agent A | David Biris | Done | COURTAL-221 |
+| COURTAL-223 | E21-S3 | Receive and send WhatsApp messages | Agent A | David Biris | Done | COURTAL-222 |
+| COURTAL-224 | E21-S4 | Book a court in a WhatsApp chat | Agent A | David Biris | In Progress | COURTAL-223, COURTAL-219 |
+| COURTAL-225 | E21-S5 | Build the venue calendar at management.courtal.ro | Team | unassigned | Done | COURTAL-219 |
+| COURTAL-226 | E21-S6 | Connect the bot to the venue calendar and try it on phones | Agent A | David Biris | Done | COURTAL-224, COURTAL-225 |
+| COURTAL-227 | D31 | Decide whether the venue calendar is built inside the Courtal app | Team | unassigned | Done | COURTAL-221 |
+| COURTAL-228 | D32 | Decide whether venue bookings survive the launch reset | Team | unassigned | Done | COURTAL-227 |
 
 ### M6 Mobile apps
 

@@ -102,7 +102,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - Hetzner's firewall allows only SSH (22), HTTP (80), HTTPS (443, TCP and UDP) and ping.
   - The email provider is a separate decision (D13).
   - **Changed 2026-12-11: no staging.** `courtal-1` runs one copy of Courtal, production, at `https://courtal.ro`, on the same 1 GB server, at no extra cost. `staging.courtal.ro` only sends visitors on to `courtal.ro`.
-  - Every merge to main deploys to production once CI passes. The database is reset at the public launch.
+  - Every merge to main deploys to production once CI passes. The database is reset at the public launch, except the venue calendar's data (D32).
   - The database is backed up every night, kept 30 days, on the server itself. Off-server backups are still to choose.
   - Google sign-in uses one OAuth client for every environment. Its allowed origins are `http://localhost:3000`, `https://staging.courtal.ro` and `https://courtal.ro`. Only the client id is used, never the client secret.
 - **Date:** 2026-12-11
@@ -310,3 +310,23 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-221
+
+### D31 · The venue calendar is built inside the Courtal app
+- **Decision:** the venue calendar from D30 is part of the Courtal backend and website, not a separate tool.
+  - **One app, one database.** The WhatsApp bot books into the calendar directly. A booking from the bot and one an admin adds are checked against each other in the same database, with no keys or signed events between two servers.
+  - **The admin screens** may still open at `management.courtal.ro`, served by the same website.
+  - **The calendar gets paths of its own** in `api/openapi.yaml`; the separate contract's `/api/v1/venues` paths would clash with Courtal's.
+  - **The work follows AGENTS.md:** the calendar's backend is agent A's, its screens agent B's.
+- **What this changes:** D30's "separate tool". `api/venue-calendar/` (COURTAL-219) only keeps its rules for the calendar. COURTAL-225 and COURTAL-226 are replaced by the venue calendar's own epic.
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-227
+
+### D32 · Venue bookings survive the launch reset
+- **Decision:** the database reset at the public launch (D14) clears player data only. The venue calendar's data is kept: venues' admins, courts, opening hours and bookings.
+  - The reset is a script that names every table it clears, so nothing of the calendar's is cleared by accident.
+- **What this changes:** D14's launch reset.
+- **Decided by:** David Biris
+- **Date:** 2026-12-16
+- **Jira:** COURTAL-228
+

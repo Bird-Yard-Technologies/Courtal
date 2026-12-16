@@ -1,5 +1,7 @@
 # Venue calendar API: a guide for building management.courtal.ro
 
+> **Superseded by decision D31.** The venue calendar is now built inside the Courtal app, so the bot books into it directly and this API between two servers is not built. What still holds are the calendar's rules: no double bookings (section 3), free slots (section 4), idempotent booking, and privacy (section 7).
+
 Venue admins use the venue calendar at `management.courtal.ro` to manage their courts and bookings. Players book courts by WhatsApp, through a bot on Courtal's own number, and those bookings go straight into the calendar.
 
 The two halves are built at the same time, by different people:
