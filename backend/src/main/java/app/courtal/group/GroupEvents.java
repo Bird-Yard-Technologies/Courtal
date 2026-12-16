@@ -15,4 +15,7 @@ public final class GroupEvents {
 
     /** The organiser invited someone they played with. */
     public record Invited(UUID groupId, UUID userId, UUID by) {}
+
+    /** The organiser changed the sign-up settings: they apply to the games whose sign-up has not opened yet. */
+    public record SignUpSettingsChanged(UUID groupId) {}
 }

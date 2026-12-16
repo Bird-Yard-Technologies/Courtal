@@ -66,6 +66,44 @@ public final class NotificationTexts {
         return title + " is on again on " + day + " at " + time + ". Confirm your spot.";
     }
 
+    /**
+     * Sign-up opened for a game of a group (COURTAL-156): "Sign-up is open for Football 6v6 on Thursday 17 December at
+     * 19:00. Sign up by Wednesday 20:00."
+     */
+    public static String signUpOpen(Language lang, String title, ZonedDateTime start, ZonedDateTime closes) {
+        String time = time(start);
+        String closesAt = time(closes);
+        if (lang == Language.ro) {
+            Locale ro = Locale.forLanguageTag("ro");
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", ro));
+            String by = closes.format(DateTimeFormatter.ofPattern("EEEE", ro));
+            return "S-a deschis înscrierea la " + title + ", " + day + ", la " + time + ". Înscrie-te până " + by
+                    + ", la " + closesAt + ".";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String by = closes.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH));
+        return "Sign-up is open for " + title + " on " + day + " at " + time + ". Sign up by " + by + " " + closesAt
+                + ".";
+    }
+
+    /**
+     * The list of a group's game was decided: "You're in for Football 6v6 on Thursday 17 December at 19:00", or
+     * "You're a reserve, number 2, for Football 6v6 on Thursday 17 December at 19:00".
+     */
+    public static String signUpResult(Language lang, String title, ZonedDateTime start, Integer reservePlace) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            String when = title + ", " + day + ", la " + time;
+            return reservePlace == null ? "Joci la " + when : "Ești rezervă, numărul " + reservePlace + ", la " + when;
+        }
+        String when = title + " on " + start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)) + " at "
+                + time;
+        return reservePlace == null
+                ? "You're in for " + when
+                : "You're a reserve, number " + reservePlace + ", for " + when;
+    }
+
     /** The evening before (D29, Q5): "Football 6v6 tomorrow at 19:00, Făget Sport Arena". */
     public static String gameReminder(Language lang, String title, ZonedDateTime start, LocalDate today, String venue) {
         return title + " " + when(lang, start, today) + ", " + venue;

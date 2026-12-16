@@ -56,4 +56,16 @@ public final class GameEvents {
 
     /** The organiser removed a player. {@code userId} is {@code null} for a friend added by name. */
     public record PlayerRemoved(UUID gameId, UUID membershipId, UUID userId, UUID by) {}
+
+    /** Sign-up opened for a game of a group (COURTAL-156): {@code members} are told, the ones who have not answered. */
+    public record SignUpOpened(UUID gameId, List<UUID> members) {}
+
+    /** Where one member stands once the list is decided: in, or a reserve at {@code reservePlace}. */
+    public record SignUpResult(UUID userId, boolean in, Integer reservePlace) {}
+
+    /** The list of a group's game was decided at its {@code closesAt}: everyone who signed up hears where they stand. */
+    public record SignUpDecided(UUID gameId, List<SignUpResult> results) {}
+
+    /** A member got a spot through sign-up: they join the game's chat. */
+    public record SpotGiven(UUID gameId, UUID membershipId, UUID userId) {}
 }

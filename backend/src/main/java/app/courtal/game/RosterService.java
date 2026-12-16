@@ -3,6 +3,7 @@ package app.courtal.game;
 import app.courtal.api.model.MemberActionDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.group.GroupSignUp;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.safety.Blocks;
@@ -34,6 +35,8 @@ public class RosterService {
     private final Clock clock;
     private final Blocks blocks;
     private final Attendances attendances;
+    private final SignUps signUps;
+    private final GroupSignUp groups;
 
     RosterService(
             GameRepository games,
@@ -41,13 +44,17 @@ public class RosterService {
             ApplicationEventPublisher events,
             Clock clock,
             Blocks blocks,
-            Attendances attendances) {
+            Attendances attendances,
+            SignUps signUps,
+            GroupSignUp groups) {
         this.games = games;
         this.reference = reference;
         this.events = events;
         this.clock = clock;
         this.blocks = blocks;
         this.attendances = attendances;
+        this.signUps = signUps;
+        this.groups = groups;
     }
 
     /**
@@ -83,6 +90,9 @@ public class RosterService {
         }
         if (userId.equals(game.getOrganiserId()) || active(game, userId).isPresent()) {
             throw conflict("already-joined", "Already in", "You are already in this game, or waiting to be.");
+        }
+        if (groups.isMember(game.getGroupId(), userId)) {
+            throw alreadyMember();
         }
         if (!game.isOpenToEveryone()) {
             throw gameNotFound();
@@ -133,6 +143,12 @@ public class RosterService {
         }
         if (userId.equals(game.getOrganiserId())) {
             throw conflict("organiser-cannot-leave", "Organiser cannot leave", "Cancel the game instead.");
+        }
+        if (game.getGroupId() != null) {
+            // In a group's game this works as "Not this week" (COURTAL-156).
+            checkOn(game);
+            signUps.leave(game, userId);
+            return;
         }
         Membership m = active(game, userId)
                 .orElseThrow(
@@ -218,10 +234,19 @@ public class RosterService {
 
     // ---------------------------------------------------------------- rules
 
-    static boolean canSee(Game game, UUID viewer) {
+    /**
+     * The organiser, anyone in the game or waiting to be, anyone if it is open, and in a game of a group its members
+     * and everyone who answered its sign-up.
+     */
+    boolean canSee(Game game, UUID viewer) {
         return viewer.equals(game.getOrganiserId())
                 || game.isOpenToEveryone()
-                || game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()));
+                || game.getMemberships().stream()
+                        .anyMatch(m -> viewer.equals(m.getUserId())
+                                && (m.isActive()
+                                        || m.getStatus().isSignUp()
+                                        || (game.getGroupId() != null && m.getStatus() == MembershipStatus.left)))
+                || groups.isMember(game.getGroupId(), viewer);
     }
 
     private static Optional<Membership> active(Game game, UUID userId) {
@@ -247,10 +272,19 @@ public class RosterService {
 
     private static void checkRoom(Game game, List<FormatPosition> rows, String position) {
         if (GameSheet.isFull(game, rows, position)) {
-            throw position == null
-                    ? conflict("game-full", "Game full", "Every spot is taken.")
-                    : conflict("position-full", "Position full", "This position is full. Pick another one.");
+            throw full(position);
         }
+    }
+
+    static ApiException full(String position) {
+        return position == null
+                ? conflict("game-full", "Game full", "Every spot is taken.")
+                : conflict("position-full", "Position full", "This position is full. Pick another one.");
+    }
+
+    /** A member of the game's group signs up instead of joining from the link or the open list. */
+    static ApiException alreadyMember() {
+        return conflict("already-member", "Already a member", "You are in this game's group. Sign up for it instead.");
     }
 
     private static void requireRequest(Membership m) {
@@ -264,7 +298,7 @@ public class RosterService {
                 HttpStatus.NOT_FOUND, "game-not-found", "Game not found", "This game does not exist or is not yours.");
     }
 
-    private static ApiException conflict(String type, String title, String detail) {
+    static ApiException conflict(String type, String title, String detail) {
         return new ApiException(HttpStatus.CONFLICT, type, title, detail);
     }
 }
