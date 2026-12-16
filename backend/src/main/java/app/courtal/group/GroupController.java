@@ -178,6 +178,12 @@ class GroupController implements GroupsApi {
         throw ApiException.notImplemented(WHAT);
     }
 
+    /** "Play anyway" below the group's minimum is COURTAL-190. */
+    @Override
+    public ResponseEntity<GameDetailDto> playAnyway(UUID gameId) {
+        throw ApiException.notImplemented(WHAT);
+    }
+
     @Override
     public ResponseEntity<SignUpListDto> getSignUpList(UUID gameId) {
         throw ApiException.notImplemented(WHAT);

@@ -3619,6 +3619,38 @@ paths:
         "409":
           $ref: "#/components/responses/SignUpConflict"
 
+  /api/v1/games/{gameId}/play-anyway:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [groups]
+      operationId: playAnyway
+      summary: Play anyway, below the minimum
+      description: |
+        The organiser's answer to `not_enough_players`: the game goes ahead with the players it has. The game's
+        `signUp.belowMinimum` becomes `playing`, and the question is not asked again. The players are not told,
+        because nothing changes for them. The other answer is `cancelGame`.
+
+        Answering again when it is already `playing` changes nothing and answers 200. Answers 409
+        `not-below-minimum` when `signUp.belowMinimum` is `null`. Someone who is not the organiser gets 404, as for
+        the organiser's list.
+      responses:
+        "200":
+          description: The game sheet after answering, with `signUp.belowMinimum` `playing`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                playing:
+                  $ref: "#/components/examples/GameDetailGroupPlayingAnyway"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
   /api/v1/games/{gameId}/not-this-week:
     parameters:
       - $ref: "#/components/parameters/GameId"
@@ -6287,8 +6319,9 @@ components:
         - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
           is filled or when every wave passed without a taker.
         - `not_enough_players`: the organiser of a group's game, at `closesAt`, when fewer players have a spot than
-          the group's `minPlayers`. They play anyway or cancel the game (`cancelGame`); the players are told as for
-          any cancelled game.
+          the group's `minPlayers`. Sent once. They play anyway (`playAnyway`) or cancel the game (`cancelGame`);
+          the players are told as for any cancelled game. Until they answer, the game sheet has
+          `signUp.belowMinimum: waiting`.
         - `sign_up_reminder`: the members of a group who have not answered (not signed up and not said "Not this
           week"), once, 3 hours before sign-up for a game closes (decision D29, Q5). Skipped when sign-up opens later
           than that.
@@ -7869,8 +7902,9 @@ components:
           maximum: 14
           description: |
             The minimum to play, optional. Left out: no minimum. At `closesAt`, when fewer players have a spot than
-            this, the organiser included, the organiser gets `not_enough_players` and chooses to play anyway or to
-            cancel the game (`cancelGame`). A game with fewer spots than `minPlayers` uses its number of spots as the
+            this, the organiser included, the organiser gets `not_enough_players` and chooses to play anyway
+            (`playAnyway`) or to cancel the game (`cancelGame`); the game sheet shows the question while
+            `signUp.belowMinimum` is `waiting`. A game with fewer spots than `minPlayers` uses its number of spots as the
             minimum. 14 is the most spots of any format.
 
     GroupInput:
@@ -8237,7 +8271,7 @@ components:
       description: |
         Sign-up for a game of a group, as I see it on the game sheet. Only my own place and reason, never anyone
         else's.
-      required: [state, opensAt, closesAt, lateAfter, prioritySubgroup, myPositionId, myReason]
+      required: [state, opensAt, closesAt, lateAfter, prioritySubgroup, myPositionId, myReason, belowMinimum]
       properties:
         state:
           $ref: "#/components/schemas/SignUpState"
@@ -8264,6 +8298,18 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SignUpReason"
             - type: "null"
+        belowMinimum:
+          type: [string, "null"]
+          enum: [waiting, playing, null]
+          description: |
+            The organiser's only; `null` for everyone else. Whether the game closed below the group's `minPlayers`
+            and what the organiser answered:
+            - `waiting`: at `closesAt` fewer players had a spot than the minimum, and the organiser has not answered.
+              The sheet shows "Play anyway" (`playAnyway`) and "Cancel the game" (`cancelGame`).
+            - `playing`: the organiser chose "Play anyway". The question is not asked again for this game.
+            - `null`: no minimum, the minimum was reached, or sign-up has not closed yet.
+
+            Cancelling answers it too: the game is then `cancelled`. Players who find a spot later do not change it.
 
     SignUpPerson:
       type: object
@@ -9794,8 +9840,8 @@ components:
       description: |
         Sign-up cannot do this now. `type` says why: `not-a-group-game` (the game is not linked to a group),
         `sign-up-not-open` (before `opensAt`), `position-full` or `game-full` (moving to playing with no free spot),
-        `no-free-spot` (a replacement for a position with no free spot left to offer), `game-cancelled` or
-        `game-past`.
+        `no-free-spot` (a replacement for a position with no free spot left to offer), `not-below-minimum`
+        ("Play anyway" on a game that did not close below its minimum), `game-cancelled` or `game-past`.
       content:
         application/problem+json:
           schema:
@@ -12011,6 +12057,7 @@ components:
           prioritySubgroup: b
           myPositionId: null
           myReason: cancelled_late_last_time
+          belowMinimum: null
         mySpotOffers: []
         myAttendance: null
         lateCancelHours: null
@@ -12073,6 +12120,7 @@ components:
           prioritySubgroup: b
           myPositionId: null
           myReason: null
+          belowMinimum: null
         mySpotOffers: []
         myAttendance: null
         lateCancelHours: null
@@ -12202,6 +12250,65 @@ components:
           prioritySubgroup: null
           myPositionId: def
           myReason: took_offered_spot
+          belowMinimum: null
+        mySpotOffers: []
+        myAttendance: null
+        lateCancelHours: null
+        myLeftLate: false
+    GameDetailGroupPlayingAnyway:
+      summary: Vlad plays anyway with 9 of the 10 the group wants
+      value:
+        id: 2b6f0c8e-91d4-5a7e-b3c2-6e1f4d8a9c05
+        code: H7QM
+        status: scheduled
+        title: Football 6v6
+        sportId: football
+        formatId: "6v6"
+        positionsEnabled: false
+        levelId: int
+        venue:
+          id: faget
+          name: Făget Sport Arena
+        court: have
+        startsAt: "2026-12-24T18:30:00Z"
+        endsAt: "2026-12-24T20:00:00Z"
+        lengthMinutes: 90
+        spotsOpen: 3
+        openPositions: []
+        organiser:
+          userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+          firstName: Vlad
+          initial: V
+          level: 3.6
+          levelId: int
+          gamesPlayed: 27
+          positionId: null
+          organiser: true
+          guest: false
+          leftLate: false
+          preferredPositionId: null
+        players:
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: null, organiser: true, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+        myStatus: organiser
+        myReservePlace: null
+        groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+        signUp:
+          state: decided
+          opensAt: "2026-12-22T10:00:00Z"
+          closesAt: "2026-12-24T10:00:00Z"
+          lateAfter: "2026-12-24T14:00:00Z"
+          prioritySubgroup: null
+          myPositionId: null
+          myReason: null
+          belowMinimum: playing
         mySpotOffers: []
         myAttendance: null
         lateCancelHours: null
