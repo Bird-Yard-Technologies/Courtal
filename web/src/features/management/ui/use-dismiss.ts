@@ -36,7 +36,10 @@ export function useDismiss(
       if (el && event.target instanceof Node && !el.contains(event.target)) close.current();
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented) close.current();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // In a question on top, such as "Cancel this booking?", Escape only answers the question.
+      if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
+      close.current();
     }
     // Before the page's own handlers run, while what was clicked is still there.
     document.addEventListener("click", onClick, true);

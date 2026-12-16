@@ -14,6 +14,7 @@ import { ManagementFrame } from "./ManagementFrame";
 import { SignOutButton } from "./SignOutButton";
 import { Button } from "./ui";
 import { loadVenue, type VenueAnswer } from "./venue";
+import { VenueContext } from "./venue-context";
 
 /**
  * Loads the signed-in person's venue before any page of the calendar shows, and puts the frame around the
@@ -70,9 +71,11 @@ export function VenueGate({ children }: { children: ReactNode }) {
   return (
     <ManagementFrame venue={venue?.name} person={person}>
       {venue && (
-        <Suspense>
-          <FirstCourt missing={venue.courts.length === 0}>{children}</FirstCourt>
-        </Suspense>
+        <VenueContext value={venue}>
+          <Suspense>
+            <FirstCourt missing={venue.courts.length === 0}>{children}</FirstCourt>
+          </Suspense>
+        </VenueContext>
       )}
     </ManagementFrame>
   );

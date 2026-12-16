@@ -13,6 +13,8 @@
   --m-due: #ffe9a3; /* a booking still to be paid */
   --m-due-bar: #f0b400;
   --m-blocked: #f3f5f4;
+  --m-blocked-stripe: #e3e7e5;
+  --m-blocked-text: #4c5f5b;
   --m-sidebar: #f3f6f5;
   --m-track: #e9eeec; /* behind a choice */
   --m-danger: #b8132c;
