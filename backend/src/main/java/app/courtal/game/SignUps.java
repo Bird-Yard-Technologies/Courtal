@@ -76,6 +76,7 @@ public class SignUps {
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final Replacements replacements;
 
     SignUps(
             GameRepository games,
@@ -86,7 +87,8 @@ public class SignUps {
             ApplicationEventPublisher events,
             NamedParameterJdbcTemplate jdbc,
             Clock clock,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            Replacements replacements) {
         this.games = games;
         this.groups = groups;
         this.reference = reference;
@@ -96,6 +98,7 @@ public class SignUps {
         this.jdbc = jdbc;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactions);
+        this.replacements = replacements;
     }
 
     // ---------------------------------------------------------------- the times
@@ -360,7 +363,7 @@ public class SignUps {
         List<FormatPosition> rows = rows(game);
         WhoPlays.Context rule = context(game);
         for (Membership m : waiting(game)) {
-            if (WhoPlays.takesAtOnce(rule, m.getUserId()) && !GameSheet.isFull(game, rows, m.getPositionId())) {
+            if (WhoPlays.takesAtOnce(rule, m.getUserId()) && replacements.free(game, m.getPositionId()) > 0) {
                 give(game, m, atOnce(rule));
             }
         }
@@ -510,7 +513,7 @@ public class SignUps {
             m.setPositionId(position);
             games.saveAndFlush(game);
             boolean takes = m.getStatus() == MembershipStatus.reserve ? ruleGives : isFirstWaiting(game, m, rule);
-            if (!GameSheet.isFull(game, rows, position) && takes) {
+            if (replacements.free(game, position) > 0 && takes) {
                 give(game, m, decided ? reasonOf(m) : atOnce(rule));
             }
             return game;
@@ -531,7 +534,7 @@ public class SignUps {
         // Saving merges a new membership into a managed copy: carry on with that one.
         m = byId(game, m.getId());
         boolean takes = decided ? ruleGives : isFirstWaiting(game, m, rule);
-        if (!GameSheet.isFull(game, rows, position) && takes) {
+        if (replacements.free(game, position) > 0 && takes) {
             give(game, m, decided ? SignUpReasonDto.SIGNED_UP_AFTER_CLOSE : atOnce(rule));
         } else if (decided) {
             m.setStatus(MembershipStatus.reserve);
@@ -803,7 +806,7 @@ public class SignUps {
                 notThisWeek,
                 notAnswered,
                 openPositions(game),
-                List.of());
+                replacements.list(game.getId()));
     }
 
     private record Person(Map<UUID, String> names, Map<UUID, BigDecimal> levels, Map<UUID, String> subgroups) {
@@ -839,20 +842,15 @@ public class SignUps {
                 GameMapper.utc(m.getSignedUpAt()));
     }
 
+    /** Free spots per position that no replacement is offering yet (COURTAL-158). */
     private List<OpenPositionDto> openPositions(Game game) {
-        List<FormatPosition> rows = rows(game);
         List<OpenPositionDto> open = new ArrayList<>();
         if (game.isPositionsEnabled()) {
-            for (FormatPosition row : rows) {
-                open.add(new OpenPositionDto(
-                        row.positionId(), (int) Math.max(0, row.spots() - GameSheet.taken(game, row))));
+            for (FormatPosition row : rows(game)) {
+                open.add(new OpenPositionDto(row.positionId(), replacements.free(game, row.positionId())));
             }
         } else {
-            long accepted = game.getMemberships().stream()
-                    .filter(m -> m.getStatus() == MembershipStatus.accepted)
-                    .count();
-            int total = rows.stream().mapToInt(FormatPosition::spots).sum();
-            open.add(new OpenPositionDto(null, (int) Math.max(0, total - accepted)));
+            open.add(new OpenPositionDto(null, replacements.free(game, null)));
         }
         return open;
     }

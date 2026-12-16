@@ -33,13 +33,21 @@ public class GameSheet {
     private final PlayerStats stats;
     private final Attendances attendances;
     private final SignUps signUps;
+    private final Replacements replacements;
 
-    GameSheet(ReferenceData reference, GameMapper mapper, PlayerStats stats, Attendances attendances, SignUps signUps) {
+    GameSheet(
+            ReferenceData reference,
+            GameMapper mapper,
+            PlayerStats stats,
+            Attendances attendances,
+            SignUps signUps,
+            Replacements replacements) {
         this.reference = reference;
         this.mapper = mapper;
         this.stats = stats;
         this.attendances = attendances;
         this.signUps = signUps;
+        this.replacements = replacements;
     }
 
     /** Call inside the transaction that loaded the game: it reads the memberships. */
@@ -122,7 +130,9 @@ public class GameSheet {
                 game.getGroupId(),
                 SignUps.myReservePlace(game, viewer),
                 signUps.sheet(game, viewer),
-                List.of(),
+                game.getGroupId() == null || viewer == null
+                        ? List.of()
+                        : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer));
         if (organiserView) {
             dto.openToEveryone(game.isOpenToEveryone());

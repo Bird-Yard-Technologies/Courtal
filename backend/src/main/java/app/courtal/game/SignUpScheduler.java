@@ -5,16 +5,21 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Opens sign-up and decides the lists of group games when their times come (COURTAL-156), every minute. */
+/**
+ * Every minute: opens sign-up and decides the lists of group games when their times come (COURTAL-156), and sends the
+ * next wave of replacements that are due (COURTAL-158).
+ */
 @Component
 class SignUpScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(SignUpScheduler.class);
 
     private final SignUps signUps;
+    private final Replacements replacements;
 
-    SignUpScheduler(SignUps signUps) {
+    SignUpScheduler(SignUps signUps, Replacements replacements) {
         this.signUps = signUps;
+        this.replacements = replacements;
     }
 
     @Scheduled(
@@ -28,6 +33,14 @@ class SignUpScheduler {
             }
         } catch (RuntimeException e) {
             log.warn("Taking the sign-up steps of group games failed", e);
+        }
+        try {
+            int waves = replacements.advanceDue();
+            if (waves > 0) {
+                log.info("Sent the next wave of {} replacements", waves);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Sending the next waves of replacements failed", e);
         }
     }
 }
