@@ -38,7 +38,7 @@ class WhatsAppSettings {
             @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret,
             @Value("${courtal.whatsapp.assistant.api-key:}") String openaiApiKey,
             @Value("${courtal.whatsapp.assistant.model:gpt-6-luna}") String openaiModel,
-            @Value("${courtal.whatsapp.assistant.reasoning-effort:low}") String openaiReasoningEffort,
+            @Value("${courtal.whatsapp.assistant.reasoning-effort:none}") String openaiReasoningEffort,
             @Value("${courtal.whatsapp.assistant.base-url:https://api.openai.com/v1}") String openaiBaseUrl) {
         this.accessToken = accessToken.trim();
         this.appSecret = appSecret.trim();
@@ -65,7 +65,7 @@ class WhatsAppSettings {
         return openaiModel;
     }
 
-    /** OpenAI's reasoning effort for models that take one ({@code low}); empty for models that do not. */
+    /** OpenAI's reasoning effort: {@code none}, which every model takes with tools on Chat Completions; empty sends none. */
     String openaiReasoningEffort() {
         return openaiReasoningEffort;
     }

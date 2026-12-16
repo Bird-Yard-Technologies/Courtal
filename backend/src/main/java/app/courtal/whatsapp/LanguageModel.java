@@ -36,7 +36,7 @@ interface LanguageModel {
      */
     class Unavailable extends RuntimeException {
 
-        Unavailable(String message) {
+        protected Unavailable(String message) {
             super(message, null, false, false);
         }
     }
