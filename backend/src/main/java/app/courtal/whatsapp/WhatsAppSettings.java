@@ -37,7 +37,7 @@ class WhatsAppSettings {
             @Value("${courtal.whatsapp.calendar.api-key:}") String calendarApiKey,
             @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret,
             @Value("${courtal.whatsapp.assistant.api-key:}") String openaiApiKey,
-            @Value("${courtal.whatsapp.assistant.model:gpt-5-mini}") String openaiModel,
+            @Value("${courtal.whatsapp.assistant.model:gpt-6-luna}") String openaiModel,
             @Value("${courtal.whatsapp.assistant.reasoning-effort:low}") String openaiReasoningEffort,
             @Value("${courtal.whatsapp.assistant.base-url:https://api.openai.com/v1}") String openaiBaseUrl) {
         this.accessToken = accessToken.trim();
@@ -51,7 +51,7 @@ class WhatsAppSettings {
         this.calendarApiKey = calendarApiKey.trim();
         this.calendarEventsSecret = calendarEventsSecret.trim();
         this.openaiApiKey = openaiApiKey.trim();
-        this.openaiModel = openaiModel.trim().isEmpty() ? "gpt-5-mini" : openaiModel.trim();
+        this.openaiModel = openaiModel.trim().isEmpty() ? "gpt-6-luna" : openaiModel.trim();
         this.openaiReasoningEffort = openaiReasoningEffort.trim();
         this.openaiBaseUrl = openaiBaseUrl.trim();
     }

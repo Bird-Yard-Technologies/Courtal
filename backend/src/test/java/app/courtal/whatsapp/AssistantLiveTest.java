@@ -39,7 +39,7 @@ class AssistantLiveTest {
             new Assistant(
                     new OpenAIModel(
                             System.getenv("OPENAI_API_KEY"),
-                            System.getenv().getOrDefault("OPENAI_MODEL", "gpt-5-mini"),
+                            System.getenv().getOrDefault("OPENAI_MODEL", "gpt-6-luna"),
                             System.getenv().getOrDefault("OPENAI_REASONING_EFFORT", "low"),
                             "https://api.openai.com/v1",
                             JsonMapper.builder().build()),

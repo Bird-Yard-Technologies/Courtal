@@ -89,7 +89,7 @@ class OpenAIModelTest {
 
     private OpenAIModel model(String effort) throws IOException {
         openai = new FakeOpenAI();
-        return new OpenAIModel("test-openai-key", "gpt-5-mini", effort, openai.url(), JSON);
+        return new OpenAIModel("test-openai-key", "gpt-6-luna", effort, openai.url(), JSON);
     }
 
     @Test
@@ -117,7 +117,7 @@ class OpenAIModelTest {
 
         JsonNode request = openai.requests.get(1);
         assertThat(openai.authorizations).containsOnly("Bearer test-openai-key");
-        assertThat(request.path("model").asString()).isEqualTo("gpt-5-mini");
+        assertThat(request.path("model").asString()).isEqualTo("gpt-6-luna");
         assertThat(request.path("store").asBoolean()).isFalse();
         assertThat(request.path("reasoning_effort").asString()).isEqualTo("low");
         assertThat(request.path("tools")).hasSize(Assistant.TOOLS.size());
@@ -158,14 +158,16 @@ class OpenAIModelTest {
         openai.answers.add(new String[] {
             "200", "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":\"No.\"}}]}"
         });
-        openai.answers.add(new String[] {"429", "{\"error\":{\"type\":\"rate_limit_exceeded\"}}"});
+        openai.answers.add(new String[] {
+            "404", "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"model_not_found\",\"param\":null}}"
+        });
 
         assertThat(model.start("I", "C", Assistant.TOOLS, List.of(), "x").next().refused())
                 .isTrue();
         assertThatThrownBy(() ->
                         model.start("I", "C", Assistant.TOOLS, List.of(), "x").next())
-                .hasMessageContaining("429")
-                .hasMessageContaining("rate_limit_exceeded");
+                .isInstanceOf(LanguageModel.Unavailable.class)
+                .hasMessage("OpenAI answered 404 (invalid_request_error, model_not_found, param -)");
     }
 
     @Test
