@@ -20,6 +20,8 @@ class WhatsAppSettings {
     private final String calendarBaseUrl;
     private final String calendarApiKey;
     private final String calendarEventsSecret;
+    private final String anthropicApiKey;
+    private final String anthropicModel;
 
     WhatsAppSettings(
             @Value("${courtal.whatsapp.access-token:}") String accessToken,
@@ -31,7 +33,9 @@ class WhatsAppSettings {
             @Value("${courtal.whatsapp.calendar.mode:demo}") String calendarMode,
             @Value("${courtal.whatsapp.calendar.base-url:}") String calendarBaseUrl,
             @Value("${courtal.whatsapp.calendar.api-key:}") String calendarApiKey,
-            @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret) {
+            @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret,
+            @Value("${courtal.whatsapp.assistant.api-key:}") String anthropicApiKey,
+            @Value("${courtal.whatsapp.assistant.model:claude-haiku-5-5}") String anthropicModel) {
         this.accessToken = accessToken.trim();
         this.appSecret = appSecret.trim();
         this.verifyToken = verifyToken.trim();
@@ -42,6 +46,17 @@ class WhatsAppSettings {
         this.calendarBaseUrl = calendarBaseUrl.trim();
         this.calendarApiKey = calendarApiKey.trim();
         this.calendarEventsSecret = calendarEventsSecret.trim();
+        this.anthropicApiKey = anthropicApiKey.trim();
+        this.anthropicModel = anthropicModel.trim().isEmpty() ? "claude-haiku-5-5" : anthropicModel.trim();
+    }
+
+    /** Anthropic's API key for understanding typed messages (decision D34). Empty: the bot uses buttons only. */
+    String anthropicApiKey() {
+        return anthropicApiKey;
+    }
+
+    String anthropicModel() {
+        return anthropicModel;
     }
 
     boolean on() {
