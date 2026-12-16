@@ -287,7 +287,7 @@ COURTAL-98, screenshot `20-bug`.
   - every other address answers those pages with the not-found page;
   - a server in front of the website must pass the `Host` header on, and a cache there must keep the two addresses apart.
 - **Pages:** Bookings (`/`) and Settings (`/settings`), both empty until their stories. There is no sign-in yet, so they hold no data; the frame shows the venue and the person once there is (COURTAL-235).
-- **Look:** the design approved in December 2026. Its colours and shapes are in `src/features/management/ui/theme.module.css` and only apply inside the management pages, so Courtal's tokens and components stay as they are. Controls are 44 px high.
+- **Look:** the approved design, `docs/venue-calendar/approved-design.pdf`. Its colours and shapes are in `src/features/management/ui/theme.module.css` and only apply inside the management pages, so Courtal's tokens and components stay as they are. Controls are 44 px high.
 - **Parts (`src/features/management/ui`):** `Button`, `IconButton`, `TextField`, `ListField`, `ChoiceRow`, `SidePanel`, `SmallCard` and `Notice`.
   - **Panel and card** are not modal: the calendar next to them stays in use. X, Escape and a click outside close them, and that click still does what it was for (`use-dismiss.ts`).
   - **The message** stays 8 seconds, or as long as the mouse or the keyboard is on it, so "Renunță" can be reached.
