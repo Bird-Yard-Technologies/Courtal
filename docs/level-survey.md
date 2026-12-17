@@ -759,10 +759,10 @@ Line above it: Think of a normal match against players at your level. If you are
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | Fewer than half go over and in | Mai puțin de jumătate trec și intră în teren | 0.2 |  |  |  |
-| About half to seven go in, underarm or a soft overarm | Cam jumătate până la șapte intră, de jos sau de sus, ușor | 1.8 |  |  |  |
-| Eight or more go in, overarm | Opt sau mai multe intră, de sus | 3.2 |  |  |  |
-| Nine or more go in, and I can aim at a zone or a player | Nouă sau mai multe intră și pot ținti o zonă sau un jucător | 4.4 |  |  |  |
-| Nearly all go in, aimed, and the other side often cannot pass them well | Aproape toate intră, țintite, și adversarii de multe ori nu le pot prelua bine | 5.6 |  |  |  |
+| Half to seven go in, underarm or a soft overarm | Din 10, între cinci și șapte intră, de jos sau de sus, ușor | 1.8 |  |  |  |
+| Seven or more go in, overarm | Din 10, șapte sau mai multe intră, de sus | 3.2 |  |  |  |
+| Nine or more go in, and I can aim at a zone or a player | Din 10, nouă sau mai multe intră și pot ținti o zonă sau un jucător | 4.4 |  |  |  |
+| Nearly all go in, aimed, and the other side often cannot pass them well | Aproape toate intră, țintite, și adversarii de multe ori nu le pot prelua bine | 5.4 |  |  |  |
 
 **4. When an easy ball comes over the net, or an easy serve...** / *Când primești o minge ușoară peste fileu sau un serviciu ușor...*
 
@@ -770,8 +770,8 @@ Scored, weight 1.5.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| It often goes off my arms in any direction | Îmi sare des de pe brațe în orice direcție | 0.2 |  |  |  |
-| It stays on our side, but someone has to chase it | Rămâne la noi, dar cineva trebuie să alerge după ea | 1.8 |  |  |  |
+| It often goes off my arms in any direction | Îmi sare des de pe brațe în orice direcție | 0.2 | 2.2 |  |  |
+| It stays on our side, but someone has to chase it | Rămâne la noi, dar cineva trebuie să alerge după ea | 1.8 | 3.2 |  |  |
 | Most land where a teammate can set them without moving far | Majoritatea ajung unde un coleg le poate ridica fără să se miște mult | 3.3 |  |  |  |
 | Almost every one lands on the spot we want, easy to set | Aproape fiecare ajunge unde vrem, ușor de ridicat | 4.7 |  |  |  |
 
@@ -784,11 +784,12 @@ Scored, weight 2.
 | I rarely keep it in play | Rar o țin în joc | 0.7 |  |  |  |
 | I keep it in play on our side | O țin în joc, pe partea noastră | 2.3 |  |  |  |
 | I usually pass it to where it can be set | De obicei o preiau unde poate fi ridicată | 3.9 |  |  |  |
-| I pass even jump serves and hard attacks to target, most of the time | Preiau la țintă chiar și servicii din săritură și atacuri tari, de cele mai multe ori | 5.6 |  |  |  |
+| I pass most hard serves to target, and dig hard attacks I can reach | Preiau la țintă majoritatea serviciilor puternice și scot atacurile tari la care ajung | 4.7 |  |  |  |
+| I pass even jump serves and hard attacks to target, most of the time | Preiau la țintă chiar și servicii din săritură și atacuri tari, de cele mai multe ori | 5.2 |  |  |  |
 
 **6. When you make the second touch...** / *Când faci a doua atingere...*
 
-Scored, weight 1.25. Follow-up: shown only after "I play everywhere (on the beach, pick this)", "Mostly attacker on the side", "Opposite", "Mostly setter", "Mostly defence or libero" to "What is your main role?".
+Scored, weight 1.25. Follow-up: shown only after "I play everywhere (on the beach, pick this)", "Mostly attacker on the side", "Opposite", "Mostly setter" to "What is your main role?".
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
@@ -808,7 +809,7 @@ Scored, weight 1.25. Follow-up: shown only after "I play everywhere (on the beac
 | I swing at good sets; about half land in | Lovesc la ridicările bune; cam jumătate intră | 1.8 |  |  |  |
 | I use a run-up and hit most good sets into the court | Îmi iau elan și lovesc în teren majoritatea ridicărilor bune | 3.3 |  |  |  |
 | I hit where I choose, line, angle or tip, on good sets | Lovesc unde aleg, pe linie, în diagonală sau plasat, la ridicările bune | 4.7 |  |  |  |
-| I score from imperfect sets and against a block | Înscriu din ridicări imperfecte și în fața blocajului | 5.6 |  |  |  |
+| I score from imperfect sets and against a block | Înscriu din ridicări imperfecte și în fața blocajului | 5.5 |  |  |  |
 
 **8. When you do not have the ball...** / *Când nu ai mingea...*
 
@@ -820,20 +821,21 @@ Scored, weight 1.25.
 | We get three touches in most rallies, and I go where I am needed | Facem trei atingeri în majoritatea fazelor și merg unde e nevoie | 1.8 |  |  |  |
 | I know where to stand when we receive and defend, and I call the ball | Știu unde să stau la preluare și în apărare și strig mingea | 3.4 |  |  |  |
 | I move to cover before the ball is hit, and block or defend by the attacker | Mă mut să acopăr înainte de lovire și blochez sau apăr după atacant | 4.7 |  |  |  |
-| I read the other side's attack before contact, and others follow my calls | Citesc atacul advers înainte de lovire, iar ceilalți se iau după mine | 5.6 |  |  |  |
+| I read the other side's attack before contact, and move before the hitter swings | Citesc atacul advers înainte de lovire și mă mut înainte ca atacantul să lovească | 5.6 |  |  |  |
 
-**9. When did you last play volleyball every week for a few months?** / *Când ai jucat ultima dată volei în fiecare săptămână, câteva luni la rând?*
+**9. When did you last play this game (the one you picked first) every week for a few months?** / *Când ai jucat ultima dată acest joc (cel ales la început) în fiecare săptămână, câteva luni la rând?*
 
 Scored with weight 0: it only sets caps and limits.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I still do | Încă joc în fiecare săptămână |  |  |  |  |
+| I do now, but I started this game less than a year ago | Joc așa acum, dar am început acest joc acum mai puțin de un an |  | 4.0 |  | highest at most 3.8 |
 | I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | highest at most 4.6 |
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | highest at most 4.4 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | highest at most 3.6 |
-| Never | Niciodată |  |  |  | highest at most 3.0 |
+| More than 3 years ago | Acum mai mult de 3 ani |  | 4.4 |  | highest at most 3.6 |
+| Never | Niciodată |  | 3.4 |  | highest at most 3.0 |
 
 **10. What is the highest level of volleyball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat volei?*
 
@@ -842,12 +844,13 @@ Scored, weight 1.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | Only with friends or at open sessions | Doar cu prietenii sau la sesiuni deschise | 1.9 |  |  |  |
-| A weekly group or a course for adults | O grupă săptămânală sau un curs pentru adulți | 2.4 |  |  |  |
+| A weekly group or a course for adults | Un grup săptămânal sau un curs pentru adulți | 2.9 |  |  |  |
 | A school team | Echipa școlii | 2.7 |  |  |  |
 | A university team | Echipa facultății | 3.2 |  |  |  |
 | Amateur leagues or tournaments | Ligi sau turnee de amatori | 3.7 |  |  |  |
 | Licensed with a club, as a cadet or junior | Legitimație la un club, la cadeți sau juniori | 4.3 |  | 2.8 |  |
-| Ranked national beach tournaments | Turnee naționale de plajă, cu clasament | 4.8 |  | 3.0 |  |
+| Ranked amateur beach tournaments | Turnee de amatori pe plajă, cu clasament | 4.2 |  |  |  |
+| The national beach championship | Campionatul național de volei pe plajă | 5.5 |  | 3.6 |  |
 | A national junior final tournament | Un turneu final național de juniori | 5.4 |  | 3.6 |  |
 | Licensed as a senior, in Divizia A2 | Legitimație la seniori, în Divizia A2 | 6.0 |  | 4.2 |  |
 | Divizia A1, or abroad at a similar level | Divizia A1 sau în străinătate la un nivel similar | 7.0 |  | 5.5 |  |

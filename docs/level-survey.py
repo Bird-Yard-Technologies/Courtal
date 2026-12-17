@@ -671,6 +671,21 @@ def history_only(question, ids):
     return question
 
 
+def volleyball_recency(sport):
+    """Recency for the game picked first (indoor, beach or 4 a side): a long break caps the whole level, and a player
+    new to this game though not to volleyball says so (Diana's first-sand-season players)."""
+    question = history_only(recency(sport, back=4.6, one_to_three=4.4, older=3.6, never=3.0), ["highest"])
+    question["en"] = "When did you last play this game (the one you picked first) every week for a few months?"
+    question["ro"] = "Când ai jucat ultima dată acest joc (cel ales la început) în fiecare săptămână, câteva luni la rând?"
+    by_id = {y["id"]: y for y in question["answers"]}
+    by_id["older"]["cap"] = 4.4
+    by_id["never"]["cap"] = 3.4
+    question["answers"].insert(1, a("new", "I do now, but I started this game less than a year ago",
+                                    "Joc așa acum, dar am început acest joc acum mai puțin de un an", limit=3.8,
+                                    limit_on=["highest"], cap=4.0))
+    return question
+
+
 def volleyball(sport):
     """COURTAL-186. Within 10 questions: the format and the role are context. The role, still unscored, hides the
     skill a player's role does not use (a libero is not asked about attacking, a middle about setting), as football's
@@ -690,32 +705,35 @@ def volleyball(sport):
             a("libero", "Mostly defence or libero", "Mai ales apărare sau libero")], scored=False),
         skill("serve", "Out of 10 serves in a normal game...", "Din 10 servicii într-un meci obișnuit...", [
             ("Fewer than half go over and in", "Mai puțin de jumătate trec și intră în teren"),
-            ("About half to seven go in, underarm or a soft overarm", "Cam jumătate până la șapte intră, de jos sau de sus, ușor"),
-            ("Eight or more go in, overarm", "Opt sau mai multe intră, de sus"),
+            ("Half to seven go in, underarm or a soft overarm", "Din 10, între cinci și șapte intră, de jos sau de sus, ușor"),
+            ("Seven or more go in, overarm", "Din 10, șapte sau mai multe intră, de sus"),
             ("Nine or more go in, and I can aim at a zone or a player",
-             "Nouă sau mai multe intră și pot ținti o zonă sau un jucător"),
+             "Din 10, nouă sau mai multe intră și pot ținti o zonă sau un jucător"),
             ("Nearly all go in, aimed, and the other side often cannot pass them well",
              "Aproape toate intră, țintite, și adversarii de multe ori nu le pot prelua bine")],
-              [0.6, 1.9, 3.0, 4.0, 5.2], weight=1.5,
+              [0.6, 1.9, 3.0, 4.0, 4.8], weight=1.5,
               note=(en_a + " On the beach, think of a normal day with some wind.",
                     ro_a + " Pe plajă, gândește-te la o zi obișnuită, cu puțin vânt.")),
-        skill("easy", "When an easy ball comes over the net, or an easy serve...",
-              "Când primești o minge ușoară peste fileu sau un serviciu ușor...", [
-                  ("It often goes off my arms in any direction", "Îmi sare des de pe brațe în orice direcție"),
-                  ("It stays on our side, but someone has to chase it", "Rămâne la noi, dar cineva trebuie să alerge după ea"),
-                  ("Most land where a teammate can set them without moving far",
-                   "Majoritatea ajung unde un coleg le poate ridica fără să se miște mult"),
-                  ("Almost every one lands on the spot we want, easy to set",
-                   "Aproape fiecare ajunge unde vrem, ușor de ridicat")],
-              [0.6, 1.9, 3.1, 4.2], weight=1.5),
+        q("easy", "When an easy ball comes over the net, or an easy serve...",
+          "Când primești o minge ușoară peste fileu sau un serviciu ușor...", [
+              a("1", "It often goes off my arms in any direction", "Îmi sare des de pe brațe în orice direcție", 0.6,
+                cap=2.2),
+              a("2", "It stays on our side, but someone has to chase it",
+                "Rămâne la noi, dar cineva trebuie să alerge după ea", 1.9, cap=3.2),
+              a("3", "Most land where a teammate can set them without moving far",
+                "Majoritatea ajung unde un coleg le poate ridica fără să se miște mult", 3.1),
+              a("4", "Almost every one lands on the spot we want, easy to set",
+                "Aproape fiecare ajunge unde vrem, ușor de ridicat", 4.2)], weight=1.5),
         skill("hard", "When a hard serve or a hard attack comes to you...",
               "Când primești un serviciu puternic sau un atac tare...", [
                   ("I rarely keep it in play", "Rar o țin în joc"),
                   ("I keep it in play on our side", "O țin în joc, pe partea noastră"),
                   ("I usually pass it to where it can be set", "De obicei o preiau unde poate fi ridicată"),
+                  ("I pass most hard serves to target, and dig hard attacks I can reach",
+                   "Preiau la țintă majoritatea serviciilor puternice și scot atacurile tari la care ajung"),
                   ("I pass even jump serves and hard attacks to target, most of the time",
                    "Preiau la țintă chiar și servicii din săritură și atacuri tari, de cele mai multe ori")],
-              [1.0, 2.3, 3.6, 5.0], weight=2.0),
+              [1.0, 2.3, 3.6, 4.2, 4.6], weight=2.0),
         skill("set", "When you make the second touch...", "Când faci a doua atingere...", [
             ("I just send it up or over", "Doar o trimit în sus sau peste fileu"),
             ("I bump set, but it is often hard to hit", "O ridic din antebrațe, dar de multe ori e greu de atacat"),
@@ -726,7 +744,7 @@ def volleyball(sport):
             ("I make hittable sets from bad passes, and change their height and speed",
              "Fac ridicări bune de atacat din pase proaste și le schimb înălțimea și viteza")],
               [0.8, 1.9, 3.1, 4.2, 5.3], weight=1.25,
-              show_if=("role", ["everywhere", "outside", "opp", "setter", "libero"])),
+              show_if=("role", ["everywhere", "outside", "opp", "setter"])),
         skill("attack", "When you attack...", "Când ataci...", [
             ("I push or tip the ball over", "Împing sau plasez mingea peste fileu"),
             ("I swing at good sets; about half land in", "Lovesc la ridicările bune; cam jumătate intră"),
@@ -735,7 +753,7 @@ def volleyball(sport):
             ("I hit where I choose, line, angle or tip, on good sets",
              "Lovesc unde aleg, pe linie, în diagonală sau plasat, la ridicările bune"),
             ("I score from imperfect sets and against a block", "Înscriu din ridicări imperfecte și în fața blocajului")],
-              [0.8, 1.9, 3.1, 4.2, 5.3], weight=1.25,
+              [0.8, 1.9, 3.1, 4.2, 4.9], weight=1.25,
               show_if=("role", ["everywhere", "outside", "opp", "middle"])),
         skill("court", "When you do not have the ball...", "Când nu ai mingea...", [
             ("I am often not sure where to stand; we sometimes run into each other",
@@ -746,19 +764,20 @@ def volleyball(sport):
              "Știu unde să stau la preluare și în apărare și strig mingea"),
             ("I move to cover before the ball is hit, and block or defend by the attacker",
              "Mă mut să acopăr înainte de lovire și blochez sau apăr după atacant"),
-            ("I read the other side's attack before contact, and others follow my calls",
-             "Citesc atacul advers înainte de lovire, iar ceilalți se iau după mine")],
+            ("I read the other side's attack before contact, and move before the hitter swings",
+             "Citesc atacul advers înainte de lovire și mă mut înainte ca atacantul să lovească")],
               [0.6, 1.9, 3.2, 4.2, 5.2], weight=1.25),
-        history_only(recency(sport, back=4.6, one_to_three=4.4, older=3.6, never=3.0), ["highest"]),
+        volleyball_recency(sport),
         highest(sport, [
             ("friends", "Only with friends or at open sessions", "Doar cu prietenii sau la sesiuni deschise", 2.0),
-            ("course", "A weekly group or a course for adults", "O grupă săptămânală sau un curs pentru adulți", 2.4),
+            ("course", "A weekly group or a course for adults", "Un grup săptămânal sau un curs pentru adulți", 2.8),
             ("school", "A school team", "Echipa școlii", 2.6),
             ("university", "A university team", "Echipa facultății", 3.0),
             ("amateur", "Amateur leagues or tournaments", "Ligi sau turnee de amatori", 3.4),
             ("cadet", "Licensed with a club, as a cadet or junior", "Legitimație la un club, la cadeți sau juniori", 3.9,
              2.8),
-            ("beach", "Ranked national beach tournaments", "Turnee naționale de plajă, cu clasament", 4.3, 3.0),
+            ("beachranked", "Ranked amateur beach tournaments", "Turnee de amatori pe plajă, cu clasament", 3.8),
+            ("beach", "The national beach championship", "Campionatul național de volei pe plajă", 4.9, 3.6),
             ("juniorfinal", "A national junior final tournament", "Un turneu final național de juniori", 4.8, 3.6),
             ("a2", "Licensed as a senior, in Divizia A2", "Legitimație la seniori, în Divizia A2", 5.3, 4.2),
             ("a1", "Divizia A1, or abroad at a similar level", "Divizia A1 sau în străinătate la un nivel similar", 6.3,

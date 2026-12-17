@@ -1404,27 +1404,27 @@
           },
           {
             "id": "2",
-            "en": "About half to seven go in, underarm or a soft overarm",
-            "ro": "Cam jumătate până la șapte intră, de jos sau de sus, ușor",
+            "en": "Half to seven go in, underarm or a soft overarm",
+            "ro": "Din 10, între cinci și șapte intră, de jos sau de sus, ușor",
             "value": 1.8
           },
           {
             "id": "3",
-            "en": "Eight or more go in, overarm",
-            "ro": "Opt sau mai multe intră, de sus",
+            "en": "Seven or more go in, overarm",
+            "ro": "Din 10, șapte sau mai multe intră, de sus",
             "value": 3.2
           },
           {
             "id": "4",
             "en": "Nine or more go in, and I can aim at a zone or a player",
-            "ro": "Nouă sau mai multe intră și pot ținti o zonă sau un jucător",
+            "ro": "Din 10, nouă sau mai multe intră și pot ținti o zonă sau un jucător",
             "value": 4.4
           },
           {
             "id": "5",
             "en": "Nearly all go in, aimed, and the other side often cannot pass them well",
             "ro": "Aproape toate intră, țintite, și adversarii de multe ori nu le pot prelua bine",
-            "value": 5.6
+            "value": 5.4
           }
         ]
       },
@@ -1439,13 +1439,15 @@
             "id": "1",
             "en": "It often goes off my arms in any direction",
             "ro": "Îmi sare des de pe brațe în orice direcție",
-            "value": 0.2
+            "value": 0.2,
+            "cap": 2.2
           },
           {
             "id": "2",
             "en": "It stays on our side, but someone has to chase it",
             "ro": "Rămâne la noi, dar cineva trebuie să alerge după ea",
-            "value": 1.8
+            "value": 1.8,
+            "cap": 3.2
           },
           {
             "id": "3",
@@ -1488,9 +1490,15 @@
           },
           {
             "id": "4",
+            "en": "I pass most hard serves to target, and dig hard attacks I can reach",
+            "ro": "Preiau la țintă majoritatea serviciilor puternice și scot atacurile tari la care ajung",
+            "value": 4.7
+          },
+          {
+            "id": "5",
             "en": "I pass even jump serves and hard attacks to target, most of the time",
             "ro": "Preiau la țintă chiar și servicii din săritură și atacuri tari, de cele mai multe ori",
-            "value": 5.6
+            "value": 5.2
           }
         ]
       },
@@ -1506,8 +1514,7 @@
             "everywhere",
             "outside",
             "opp",
-            "setter",
-            "libero"
+            "setter"
           ]
         },
         "answers": [
@@ -1587,7 +1594,7 @@
             "id": "5",
             "en": "I score from imperfect sets and against a block",
             "ro": "Înscriu din ridicări imperfecte și în fața blocajului",
-            "value": 5.6
+            "value": 5.5
           }
         ]
       },
@@ -1624,8 +1631,8 @@
           },
           {
             "id": "5",
-            "en": "I read the other side's attack before contact, and others follow my calls",
-            "ro": "Citesc atacul advers înainte de lovire, iar ceilalți se iau după mine",
+            "en": "I read the other side's attack before contact, and move before the hitter swings",
+            "ro": "Citesc atacul advers înainte de lovire și mă mut înainte ca atacantul să lovească",
             "value": 5.6
           }
         ]
@@ -1634,13 +1641,25 @@
         "id": "recency",
         "scored": true,
         "weight": 0.0,
-        "en": "When did you last play volleyball every week for a few months?",
-        "ro": "Când ai jucat ultima dată volei în fiecare săptămână, câteva luni la rând?",
+        "en": "When did you last play this game (the one you picked first) every week for a few months?",
+        "ro": "Când ai jucat ultima dată acest joc (cel ales la început) în fiecare săptămână, câteva luni la rând?",
         "answers": [
           {
             "id": "now",
             "en": "I still do",
             "ro": "Încă joc în fiecare săptămână"
+          },
+          {
+            "id": "new",
+            "en": "I do now, but I started this game less than a year ago",
+            "ro": "Joc așa acum, dar am început acest joc acum mai puțin de un an",
+            "cap": 4.0,
+            "limit": {
+              "questions": [
+                "highest"
+              ],
+              "max": 3.8
+            }
           },
           {
             "id": "back",
@@ -1678,7 +1697,8 @@
                 "highest"
               ],
               "max": 3.6
-            }
+            },
+            "cap": 4.4
           },
           {
             "id": "never",
@@ -1689,7 +1709,8 @@
                 "highest"
               ],
               "max": 3.0
-            }
+            },
+            "cap": 3.4
           }
         ]
       },
@@ -1709,8 +1730,8 @@
           {
             "id": "course",
             "en": "A weekly group or a course for adults",
-            "ro": "O grupă săptămânală sau un curs pentru adulți",
-            "value": 2.4
+            "ro": "Un grup săptămânal sau un curs pentru adulți",
+            "value": 2.9
           },
           {
             "id": "school",
@@ -1738,11 +1759,17 @@
             "floor": 2.8
           },
           {
+            "id": "beachranked",
+            "en": "Ranked amateur beach tournaments",
+            "ro": "Turnee de amatori pe plajă, cu clasament",
+            "value": 4.2
+          },
+          {
             "id": "beach",
-            "en": "Ranked national beach tournaments",
-            "ro": "Turnee naționale de plajă, cu clasament",
-            "value": 4.8,
-            "floor": 3.0
+            "en": "The national beach championship",
+            "ro": "Campionatul național de volei pe plajă",
+            "value": 5.5,
+            "floor": 3.6
           },
           {
             "id": "juniorfinal",

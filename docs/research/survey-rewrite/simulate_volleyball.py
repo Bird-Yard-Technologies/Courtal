@@ -6,12 +6,13 @@ import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import sim
 
-# Answer positions (1 = weakest) for serve, easy, hard, set, attack and court. The role hides set for middles and
+# Answer positions (1 = weakest) for serve, easy, hard, set, attack and court. Round 3 added a fourth step to the
+# hard ball question, so a top answer (4) given in round 2 is written as 5 below. The role hides set for middles and
 # attack for setters and liberos (round 2); beach players answer "everywhere".
-SET_ROLES = {"everywhere", "outside", "opp", "setter", "libero"}
+SET_ROLES = {"everywhere", "outside", "opp", "setter"}
 ATTACK_ROLES = {"everywhere", "outside", "opp", "middle"}
 P = lambda fmt, role, serve, easy, hard, set_, attack, court, rec, hi: dict(
-    format=fmt, role=role, serve=str(serve), easy=str(easy), hard=str(hard), court=str(court), recency=rec,
+    format=fmt, role=role, serve=str(serve), easy=str(easy), hard=str(5 if hard == 4 else hard), court=str(court), recency=rec,
     highest=hi, **({"set": str(set_)} if role in SET_ROLES else {}),
     **({"attack": str(attack)} if role in ATTACK_ROLES else {}))
 
@@ -37,10 +38,10 @@ panel = [
     ("K2. Quiet regular, best passer in the room, school team (organiser)", 4.0, P("indoor", "everywhere", 3, 3, 3, 3, 2, 3, "now", "school")),
     ("L2. Footballer, 8 months, big hitter, poor passer (organiser)", 2.3, P("indoor", "outside", 4, 3, 2, 2, 3, 3, "now", "friends")),
     ("K3. Ex-junior answering as at 17, two or three times a year (former player)", 3.2, P("indoor", "outside", 4, 4, 3, 4, 4, 4, "older", "cadet")),
-    ("K4. Beach only, three summers, amateur draws (beach)", 4.1, P("beach", "everywhere", 4, 4, 3, 4, 4, 3, "now", "amateur")),
-    ("L4. Former junior finalist, second sand summer (beach)", 3.3, P("beach", "everywhere", 5, 4, 3, 3, 5, 4, "now", "juniorfinal")),
+    ("K4. Beach only, three summers, amateur draws (beach)", 4.1, P("beach", "everywhere", 4, 4, 3, 4, 4, 3, "now", "beachranked")),
+    ("L4. Former junior finalist, second sand summer (beach)", 3.3, P("beach", "everywhere", 5, 4, 3, 3, 5, 4, "new", "juniorfinal")),
     ("K5. Weekly medium group, adult course (adult learner)", 2.9, P("indoor", "everywhere", 2, 3, 2, 3, 2, 2, "now", "course")),
-    ("L5. Footballer, two beach summers, hits hard, passes badly (adult learner)", 2.6, P("beach", "everywhere", 4, 3, 3, 2, 4, 3, "now", "amateur")),
+    ("L5. Footballer, two beach summers, hits hard, passes badly (adult learner)", 2.6, P("beach", "everywhere", 4, 3, 3, 2, 4, 3, "new", "amateur")),
 ]
 
 if __name__ == "__main__":
