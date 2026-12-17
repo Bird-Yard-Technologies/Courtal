@@ -122,6 +122,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `place-not-found` | 404 | A place id that does not exist, or a location outside Romania |
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
+| `not-a-late-leaver` | 409 | Including in the cost split, or leaving out, a player who has a spot |
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
 | `series-not-found` | 404 | A series that does not exist or that the user does not organise |
 | `series-ended` | 409 | Changing a series that was ended |
