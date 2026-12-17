@@ -94,7 +94,7 @@
             "id": "lessons",
             "en": "I only take lessons, and have not played a full set with the score kept",
             "ro": "Iau doar lecții și nu am jucat încă un set întreg, cu scor",
-            "value": 0.0,
+            "value": 0.3,
             "cap": 2.5
           },
           {
@@ -124,7 +124,7 @@
                 "return",
                 "net"
               ],
-              "max": 5.0
+              "max": 4.5
             }
           },
           {
@@ -139,7 +139,7 @@
                 "return",
                 "net"
               ],
-              "max": 5.0
+              "max": 4.5
             }
           },
           {
@@ -193,7 +193,7 @@
             "id": "6",
             "en": "I handle pace and finish points with deep or angled shots",
             "ro": "Fac față mingilor rapide și termin punctele cu lovituri lungi sau în unghi",
-            "value": 6.3
+            "value": 5.8
           }
         ]
       },
@@ -232,7 +232,7 @@
             "id": "5",
             "en": "My serve wins free points against strong players, also under pressure",
             "ro": "Câștig puncte directe din serviciu cu jucători buni, și sub presiune",
-            "value": 6.3
+            "value": 5.8
           }
         ]
       },
@@ -264,14 +264,14 @@
           {
             "id": "4",
             "en": "I return fast serves, and attack a weak second serve",
-            "ro": "Returnez servicii rapide și atac un al doilea serviciu slab",
+            "ro": "Returnez servicii rapide și atac al doilea serviciu când e slab",
             "value": 4.6
           },
           {
             "id": "5",
             "en": "My return puts strong servers under pressure",
             "ro": "Cu returul pun presiune pe jucători buni la serviciu",
-            "value": 6.2
+            "value": 5.8
           }
         ]
       },
@@ -318,7 +318,7 @@
             "id": "6",
             "en": "I finish points at the net with volleys and smashes, even against pace",
             "ro": "Termin punctele la fileu cu voleuri și smash-uri, chiar și la mingi rapide",
-            "value": 6.1
+            "value": 5.8
           }
         ]
       },
@@ -356,8 +356,8 @@
           },
           {
             "id": "4",
-            "en": "I put away easy smashes, and poach at the net when it is on",
-            "ro": "Dau smash la mingile ușoare și intru pe mingea de la fileu când se poate",
+            "en": "I poach at the net when it is on, and we switch sides when we are lobbed",
+            "ro": "Intru pe mingea de la fileu când se poate și schimbăm partea când primim lob",
             "value": 4.6
           },
           {
@@ -378,12 +378,12 @@
           {
             "id": "now",
             "en": "I still do",
-            "ro": "Încă joc așa"
+            "ro": "Încă joc în fiecare săptămână"
           },
           {
             "id": "back",
             "en": "I do again now, after a break of a year or more",
-            "ro": "Joc din nou așa, după o pauză de un an sau mai mult",
+            "ro": "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult",
             "limit": {
               "questions": [
                 "years",
@@ -418,7 +418,7 @@
                 "years",
                 "highest"
               ],
-              "max": 4.2
+              "max": 4.5
             }
           },
           {
@@ -509,14 +509,14 @@
             "en": "Ranked as a junior, or national junior championships",
             "ro": "Cu clasament național la juniori sau la campionatele naționale de juniori",
             "value": 5.3,
-            "floor": 4.0
+            "floor": 4.5
           },
           {
             "id": "senior",
             "en": "Licensed as a senior, in national competitions",
             "ro": "Am avut legitimație la seniori și am jucat în competiții naționale",
             "value": 5.9,
-            "floor": 4.5
+            "floor": 5.0
           },
           {
             "id": "top",

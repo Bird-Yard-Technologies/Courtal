@@ -10,7 +10,7 @@ _t = tempfile.mkdtemp(); os.makedirs(os.path.join(_t, "docs")); sys.argv = ["lev
 spec = importlib.util.spec_from_file_location("ls", f"{repo}/docs/level-survey.py"); ls = importlib.util.module_from_spec(spec)
 with contextlib.redirect_stdout(io.StringIO()):  # hide main()'s own report
     spec.loader.exec_module(ls)
-qs = ls.survey("tennis")
+qs = getattr(ls, "survey_v1", ls.survey)("tennis")  # version 1, as phase 1 ran it
 
 # Answers are indexes, weakest = 0, per question id:
 #   placement: new, beginner, intermediate, advanced, competitive

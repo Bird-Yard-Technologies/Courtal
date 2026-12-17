@@ -276,9 +276,9 @@ def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
     en_s, ro_s = names(sport)
     return q("recency", f"When did you last play {en_s} every week for a few months?",
              f"Când ai jucat ultima dată {ro_s} în fiecare săptămână, câteva luni la rând?", [
-                 a("now", "I still do", "Încă joc așa"),
+                 a("now", "I still do", "Încă joc în fiecare săptămână"),
                  a("back", "I do again now, after a break of a year or more",
-                   "Joc din nou așa, după o pauză de un an sau mai mult", limit=back),
+                   "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult", limit=back),
                  a("year", "Within the last year", "În ultimul an"),
                  a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three),
                  a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older),
@@ -331,15 +331,19 @@ def skill(id, en, ro, answers, values, weight=2.0, note=None, show_if=None):
              weight=weight, note=note, show_if=show_if)
 
 
-def spread(questions, k, centre):
+def spread(questions, k, centre, clip=None, clip_on=()):
     """Moves every answer value away from the centre by a factor k, kept within 0 to 7 and rounded to 0.1. A weighted
     average of several answers lands nearer the middle than the answers themselves, so strong players come out too low
     and weak ones too high; one factor per sport corrects that without retuning each value. Caps, floors and limits
-    are levels, not answer values, and stay as written."""
+    are levels, not answer values, and stay as written. clip: the most a value of the questions in clip_on can be after
+    that, so one over-claimed skill answer cannot lift a player a whole band."""
     for x in questions:
         for y in x["answers"]:
             if "value" in y:
-                y["value"] = round(min(max(centre + k * (y["value"] - centre), 0.0), 7.0) + 1e-9, 1)
+                v = centre + k * (y["value"] - centre)
+                if clip is not None and x["id"] in clip_on:
+                    v = min(v, clip)
+                y["value"] = round(min(max(v, 0.0), 7.0) + 1e-9, 1)
     return questions
 
 
@@ -353,13 +357,13 @@ def tennis(sport):
             a("both", "Both", "Și simplu, și dublu")], scored=False),
         q("now", "What kind of tennis do you play now?", "Ce fel de tenis joci acum?", [
             a("lessons", "I only take lessons, and have not played a full set with the score kept",
-              "Iau doar lecții și nu am jucat încă un set întreg, cu scor", 0.3, cap=2.5),
+              "Iau doar lecții și nu am jucat încă un set întreg, cu scor", 0.8, cap=2.5),
             a("hit", "I hit with friends, but we rarely keep score", "Bat mingea cu prietenii, dar rar ținem scorul",
               1.8, limit=4.5, limit_on=skills),
             a("sets", "I play sets with the score kept, with friends or at a club",
-              "Joc seturi cu scor, cu prietenii sau la un club", 3.3, limit=5.0, limit_on=skills),
+              "Joc seturi cu scor, cu prietenii sau la un club", 3.3, limit=4.5, limit_on=skills),
             a("league", "I play matches in a league or in amateur tournaments",
-              "Joc meciuri în ligi sau în turnee de amatori", 3.6, limit=5.0, limit_on=skills),
+              "Joc meciuri în ligi sau în turnee de amatori", 3.6, limit=4.5, limit_on=skills),
             a("licensed", "I play federation competitions, with a licence (legitimație)",
               "Joc în competiții ale federației (FRT), cu legitimație", 5.0)], weight=1.0),
         skill("rally", "From the back of the court, against a ball at medium pace...",
@@ -394,7 +398,7 @@ def tennis(sport):
             ("I return medium serves deep or cross-court most of the time",
              "De cele mai multe ori returnez serviciile medii lung sau în diagonală"),
             ("I return fast serves, and attack a weak second serve",
-             "Returnez servicii rapide și atac un al doilea serviciu slab"),
+             "Returnez servicii rapide și atac al doilea serviciu când e slab"),
             ("My return puts strong servers under pressure", "Cu returul pun presiune pe jucători buni la serviciu")],
               [0.5, 1.8, 3.0, 4.2, 5.5], weight=1.5),
         skill("net", "When you come to the net, or have to...", "Când urci la fileu sau ești nevoit să urci...", [
@@ -417,12 +421,12 @@ def tennis(sport):
              "Jucăm unul la fileu și unul în spate și cam rămânem așa"),
             ("I move with my partner, and lob over the net player when I am in trouble",
              "Mă mișc împreună cu partenerul și dau lob peste jucătorul de la fileu când sunt în dificultate"),
-            ("I put away easy smashes, and poach at the net when it is on",
-             "Dau smash la mingile ușoare și intru pe mingea de la fileu când se poate"),
+            ("I poach at the net when it is on, and we switch sides when we are lobbed",
+             "Intru pe mingea de la fileu când se poate și schimbăm partea când primim lob"),
             ("We play to a plan: we close the net together and finish points there",
              "Jucăm după un plan: urcăm împreună la fileu și terminăm punctele acolo")],
               [0.8, 2.2, 3.3, 4.2, 5.2], weight=1.5, show_if=("format", ["doubles", "both"])),
-        recency(sport, back=4.8, one_to_three=4.8, older=4.2, never=3.0),
+        recency(sport, back=4.8, one_to_three=4.8, older=4.5, never=3.0),
         years(sport, weight=0.5, under1_cap=2.5),
         highest(sport, [
             ("friends", "Only with friends", "Doar cu prietenii", 2.0),
@@ -431,12 +435,12 @@ def tennis(sport):
             ("junior", "Licensed as a junior, a few federation tournaments",
              "Am avut legitimație la juniori și am jucat câteva turnee ale federației", 3.8, 3.0),
             ("ranked", "Ranked as a junior, or national junior championships",
-             "Cu clasament național la juniori sau la campionatele naționale de juniori", 4.8, 4.0),
+             "Cu clasament național la juniori sau la campionatele naționale de juniori", 4.8, 4.5),
             ("senior", "Licensed as a senior, in national competitions",
-             "Am avut legitimație la seniori și am jucat în competiții naționale", 5.3, 4.5),
+             "Am avut legitimație la seniori și am jucat în competiții naționale", 5.3, 5.0),
             ("top", "A national senior ranking, or international (ITF) tournaments",
              "Cu clasament național la seniori sau în turnee internaționale (ITF)", 6.3, 5.5)], weight=1.5),
-    ], k=1.25, centre=2.8)
+    ], k=1.25, centre=2.8, clip=5.8, clip_on=skills + ["doubles"])
 
 
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.

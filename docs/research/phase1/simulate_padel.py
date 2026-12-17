@@ -9,7 +9,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 repo = sys.argv[1]
 _t = tempfile.mkdtemp(); os.makedirs(os.path.join(_t, "docs")); sys.argv = ["level-survey.py", _t]
 spec = importlib.util.spec_from_file_location("ls", f"{repo}/docs/level-survey.py"); ls = importlib.util.module_from_spec(spec); spec.loader.exec_module(ls)
-qs = ls.survey("padel")
+qs = getattr(ls, "survey_v1", ls.survey)("padel")  # version 1, as phase 1 ran it
 order = [q["id"] for q in qs]
 assert order == ["placement", "volley", "walls", "overhead", "years", "coaching", "frequency", "competition"], order
 
