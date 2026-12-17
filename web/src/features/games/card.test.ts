@@ -10,6 +10,7 @@ import {
   plural,
   type MyGame,
   type OpenGame,
+  signUpCardContent,
 } from "./card";
 
 const en = { ref: homeReference("en"), t: messagesFor("en").gameCard };
@@ -235,5 +236,27 @@ describe("a game you organise without a time", () => {
       venue: "Încă fără teren",
       statusLabel: "3 cereri",
     });
+  });
+});
+
+describe("a game of your group waiting for your answer (COURTAL-162)", () => {
+  it("says until when you can sign up, in Cluj's time", () => {
+    const game = {
+      id: "g",
+      title: "Volleyball 6v6",
+      sportId: "volleyball",
+      venue: { id: "unirea", name: "Baza Sportivă Unirea" },
+      startsAt: "2026-12-17T18:00:00Z",
+      status: "scheduled",
+      myStatus: null,
+      organiserFirstName: "Mircea",
+      filled: 4,
+      total: 12,
+      waitingRequests: 0,
+      myReservePlace: null,
+      signUpClosesAt: "2026-12-16T18:00:00Z",
+    } as const;
+    const card = signUpCardContent(game, en.ref, en.t, "en");
+    expect(card).toMatchObject({ status: "confirm", statusLabel: "Sign up by Wed 20:00" });
   });
 });
