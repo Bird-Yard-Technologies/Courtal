@@ -168,8 +168,11 @@ describe("where and when", () => {
     expect(toGameInput(reference, picked)).toMatchObject({ venueId: "faget", customVenueName: null });
 
     // A name from the search goes into the field as it came, also for a venue the reference data lacks.
-    const named = apply(picked, { type: "venue", venueId: "new-venue", name: "Arena Nouă" });
-    expect(named).toMatchObject({ venueId: "new-venue", venueText: "Arena Nouă" });
+    const arena = { name: "Arena Nouă", cityId: "bv", sportIds: ["football", "tennis"] };
+    const named = apply(picked, { type: "venue", venueId: "new-venue", ...arena });
+    // The search covers the whole country: the game goes to the venue's city (COURTAL-141).
+    expect(named).toMatchObject({ venueId: "new-venue", venueText: "Arena Nouă", cityId: "bv" });
+    expect(toGameInput(reference, named)).toMatchObject({ venueId: "new-venue", cityId: "bv" });
     expect(apply(picked, { type: "venue", venueId: "nowhere" })).toBe(picked);
 
     // Typing again drops the venue that was chosen: what is in the field is the place.
@@ -194,6 +197,16 @@ describe("where and when", () => {
     const other = reference.sports.find((s) => !venue.sports.includes(s.id))!;
     state = apply(state, { type: "sport", sportId: other.id });
     expect(state).toMatchObject({ venueId: null, venueText: "" });
+
+    // The same for a venue outside the seed, from what the search said of it.
+    const brasov = { name: "Arena Nouă", cityId: "bv", sportIds: [first, second] };
+    const there = apply(initialState(reference, first), { type: "venue", venueId: "nou", ...brasov });
+    expect(apply(there, { type: "sport", sportId: second }).venueId).toBe("nou");
+    expect(apply(there, { type: "sport", sportId: other.id }).venueId).toBeNull();
+    expect(apply(there, { type: "city", cityId: "cluj" })).toMatchObject({ venueId: null, venueText: "" });
+    // A venue whose sports are not filled in yet takes any sport (decision D5).
+    const base = apply(there, { type: "venue", venueId: "baza", ...brasov, sportIds: [] });
+    expect(apply(base, { type: "sport", sportId: other.id }).venueId).toBe("baza");
 
     // A typed place is not tied to a sport or a city.
     state = apply(state, { type: "venueText", value: "Parcul Central" }, { type: "sport", sportId: first });

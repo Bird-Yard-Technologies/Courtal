@@ -4,6 +4,7 @@ import { messagesFor } from "@/i18n/messages";
 
 import {
   askLabel,
+  calendarUrl,
   heroDate,
   infoGrid,
   mapsUrl,
@@ -220,6 +221,26 @@ describe("the position picker and the main button", () => {
     });
     expect(validPick(full, "gk", en.ref)).toBeNull();
     expect(validPick(full, "def", en.ref)).toBe("def");
+  });
+});
+
+describe("calendarUrl", () => {
+  const url = `/api/v1/games/${football().id}/calendar.ics`;
+
+  it("is there for the organiser and for players with a spot", () => {
+    expect(calendarUrl(football({ myStatus: "accepted" }))).toBe(url);
+    expect(calendarUrl(football({ myStatus: "organiser" }))).toBe(url);
+  });
+
+  it("is not there without a spot, without a time, or for a game that is off", () => {
+    for (const myStatus of [null, "requested", "reserve", "signed_up", "to_confirm"] as const) {
+      expect(calendarUrl(football({ myStatus })), String(myStatus)).toBeNull();
+    }
+    expect(calendarUrl(football({ myStatus: "accepted", startsAt: null }))).toBeNull();
+    expect(calendarUrl(football({ myStatus: "accepted", status: "cancelled" }))).toBeNull();
+    expect(
+      calendarUrl(football({ myStatus: "organiser", status: "finished" as GameDetail["status"] })),
+    ).toBeNull();
   });
 });
 

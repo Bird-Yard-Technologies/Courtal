@@ -75,7 +75,20 @@ const VENUES: Venue[] = [
   venue("clujana", "Terenuri tenis Clujana", "Clujana", ["tennis"], "online", "Online, card payment"),
 ];
 
-const full = (v: Venue) => ({ cityId: "cluj", location: null, photos: [], ...v });
+const full = (v: Venue) => ({
+  cityId: "cluj",
+  place: null,
+  location: null,
+  locationSource: null,
+  distanceKm: null,
+  photos: [],
+  ...v,
+});
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
 
 type Server = { listQueries: URLSearchParams[]; venues: Venue[]; failList: boolean };
 
@@ -97,7 +110,21 @@ async function setUp(
   await page.route("**/api/v1/venues?*", async (route: Route) => {
     server.listQueries.push(new URL(route.request().url()).searchParams);
     if (server.failList) return route.fulfill({ status: 500, json: { status: 500, title: "Error" } });
-    return route.fulfill({ json: { items: server.venues.map(full) } });
+    const query = server.listQueries.at(-1)!;
+    const sportId = query.get("sportId") ?? "all";
+    const q = fold(query.get("q") ?? "");
+    const found = server.venues
+      .filter((v) => sportId === "all" || v.sportIds.includes(sportId))
+      .filter((v) => fold(v.name).includes(q) || fold(v.shortName).includes(q));
+    const from = Number(query.get("cursor") ?? 0);
+    const to = from + Number(query.get("limit") ?? 20);
+    return route.fulfill({
+      json: {
+        items: found.slice(from, to).map(full),
+        nextCursor: to < found.length ? String(to) : null,
+        total: found.length,
+      },
+    });
   });
   await page.route(/\/api\/v1\/venues\/[^/?]+$/, (route: Route) => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
@@ -150,9 +177,9 @@ test.describe("Courts tab", () => {
     );
     await expect(cards(page).nth(2)).toContainText("Phone only");
 
-    // One request for the whole city; the search and the chips filter what it returned.
+    // By name: this player shared no location.
     expect(server.listQueries).toHaveLength(1);
-    expect(server.listQueries[0].get("cityId")).toBe("cluj");
+    expect(Object.fromEntries(server.listQueries[0])).toMatchObject({ cityId: "cluj", sort: "name" });
 
     await expectLayoutOk(page);
     const results = await new AxeBuilder({ page }).exclude('nav[aria-label="Main"]').analyze();

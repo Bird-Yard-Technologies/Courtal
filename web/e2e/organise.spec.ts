@@ -64,6 +64,9 @@ async function createAndReadBody(page: Page) {
   return (await request).postDataJSON() as Record<string, unknown>;
 }
 
+/** Suggestions as the list shows them: each venue with its city (COURTAL-141). */
+const inCluj = (...names: string[]) => names.map((name) => `${name} Cluj-Napoca`);
+
 test.describe("Organise a game", () => {
   test.beforeEach(async ({ page, baseURL }) => {
     await signIn(page, baseURL);
@@ -193,13 +196,15 @@ test.describe("Organise a game", () => {
     await expect(s.getByText("4 players")).toBeVisible();
     // One letter is enough, and each venue shows its full name. Only venues that host tennis.
     await venueField(page).fill("t");
-    await expect(s.getByRole("listbox", { name: "Venues that match" }).getByRole("option")).toHaveText([
-      "Baza Sportivă Unirea",
-      "Best Tenis Club",
-      "Clubul de Tenis „Enjoy”",
-      "Tenis Club „Ciprian Porumb”",
-      "Terenuri tenis Clujana",
-    ]);
+    await expect(s.getByRole("listbox", { name: "Venues that match" }).getByRole("option")).toHaveText(
+      inCluj(
+        "Baza Sportivă Unirea",
+        "Best Tenis Club",
+        "Clubul de Tenis „Enjoy”",
+        "Tenis Club „Ciprian Porumb”",
+        "Terenuri tenis Clujana",
+      ),
+    );
   });
 
   test("finds a venue whatever the case and accents, by its name or its short name", async ({ page }) => {
@@ -209,10 +214,10 @@ test.describe("Organise a game", () => {
     await expect(venueField(page)).toHaveAttribute("aria-expanded", "false");
 
     await venueField(page).fill("FAG");
-    await expect(options).toHaveText(["Făget Sport Arena"]);
+    await expect(options).toHaveText(inCluj("Făget Sport Arena"));
     await expect(venueField(page)).toHaveAttribute("aria-expanded", "true");
     await venueField(page).fill("cmc");
-    await expect(options).toHaveText(["CMC, teren sintetic"]);
+    await expect(options).toHaveText(inCluj("CMC, teren sintetic"));
     // Football is chosen: a tennis club is not suggested.
     await venueField(page).fill("enjoy");
     await expect(options).toHaveCount(0);
@@ -237,7 +242,9 @@ test.describe("Organise a game", () => {
     const options = s.getByRole("listbox", { name: "Venues that match" }).getByRole("option");
     await venueField(page).focus();
     await page.keyboard.type("e");
-    await expect(options).toHaveText(["Baza Sportivă Unirea", "CMC, teren sintetic", "Făget Sport Arena"]);
+    await expect(options).toHaveText(
+      inCluj("Baza Sportivă Unirea", "CMC, teren sintetic", "Făget Sport Arena"),
+    );
     await expect(options.and(s.locator('[aria-selected="true"]'))).toHaveCount(0);
 
     await page.keyboard.press("ArrowDown");
@@ -255,7 +262,7 @@ test.describe("Organise a game", () => {
 
     // The next letter brings them back.
     await page.keyboard.type("n");
-    await expect(options).toHaveText(["CMC, teren sintetic", "Făget Sport Arena"]);
+    await expect(options).toHaveText(inCluj("CMC, teren sintetic", "Făget Sport Arena"));
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");

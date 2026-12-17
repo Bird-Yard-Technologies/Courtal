@@ -7,6 +7,7 @@ const PATHS = {
   down: "M6 9l6 6 6-6",
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
+  search: "M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5 5",
   plus: "M12 4v16M4 12h16",
   close: "M5 5l14 14M19 5L5 19",
   check: "M4 12.5l5.5 5.5L20 6.5",

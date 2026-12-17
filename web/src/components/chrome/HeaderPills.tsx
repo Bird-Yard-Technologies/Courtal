@@ -1,3 +1,4 @@
+import { Photo } from "../cards/Photo";
 import styles from "./chrome.module.css";
 import { CourtalSymbol } from "./CourtalSymbol";
 
@@ -85,17 +86,20 @@ function BadgeButton({ label, unread, onClick, icon }: BadgeButtonProps & { icon
 export type ProfileButtonProps = {
   /** The user's initial. */
   initial: string;
+  /** The user's photo, over the initial. */
+  photo?: string | null;
   /** "Profile", in the page's language. */
   label: string;
   onClick: () => void;
 };
 
-/** The round glass button on Home with the user's initial, which opens Profile. */
-export function ProfileButton({ initial, label, onClick }: ProfileButtonProps) {
+/** The round glass button on Home with the user's photo or initial, which opens Profile. */
+export function ProfileButton({ initial, photo, label, onClick }: ProfileButtonProps) {
   return (
     <button type="button" className={styles.roundButton} aria-label={label} onClick={onClick}>
       <span className={`${styles.round} ${styles.initial}`} aria-hidden="true">
         {initial}
+        <Photo address={photo} />
       </span>
     </button>
   );

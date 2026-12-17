@@ -33,11 +33,21 @@ const ME = {
 };
 
 type Attendance = "came" | "no_show" | "late_cancel";
-type Payer = { n: number; firstName: string; attendance: Attendance; paid: boolean };
+type Payer = {
+  n: number;
+  firstName: string;
+  attendance: Attendance;
+  paid: boolean;
+  /** Left after the late time (COURTAL-211): out of the split until the organiser includes them. */
+  lateLeaver?: boolean;
+  inSplit?: boolean;
+};
 
 type Server = {
   payers: Payer[];
   calls: string[];
+  /** Answers including a late leaver with an error. */
+  failInclude?: boolean;
   /** "Not paid yet" on the group sheet: member, game and amount. */
   unpaid: { member: string; game: string; title: string; startsAt: string; amount: number }[];
 };
@@ -50,7 +60,7 @@ function fresh(): Server {
     payers: [
       { n: 2, firstName: "Andrei", attendance: "came", paid: false },
       { n: 3, firstName: "Sorin", attendance: "came", paid: true },
-      { n: 4, firstName: "Mara", attendance: "late_cancel", paid: false },
+      { n: 4, firstName: "Mara", attendance: "late_cancel", paid: false, lateLeaver: true, inSplit: false },
     ],
     calls: [],
     unpaid: [
@@ -61,12 +71,15 @@ function fresh(): Server {
   };
 }
 
+/** The organiser, the players with a spot and the late leavers who were included. */
+const sharers = (server: Server) => 1 + server.payers.filter((p) => p.inSplit !== false).length;
+
 const costSplit = (server: Server) => ({
   priceRon: 240,
   method: "revolut",
   paymentDetails: "https://revolut.me/iarina",
-  filledSpots: 3,
-  shareRon: 80,
+  filledSpots: sharers(server),
+  shareRon: Math.ceil(240 / sharers(server)),
   requestsSentAt: "2026-12-12T19:00:00Z",
   players: server.payers.map((p) => ({
     membershipId: membership(p.n),
@@ -75,6 +88,8 @@ const costSplit = (server: Server) => ({
     paid: p.paid,
     requested: true,
     attendance: p.attendance,
+    lateLeaver: p.lateLeaver ?? false,
+    inSplit: p.inSplit ?? true,
   })),
 });
 
@@ -217,6 +232,14 @@ async function setUp(
     payer.attendance = attendance;
     return route.fulfill({ json: costSplit(server) });
   });
+  await page.route(`**/api/v1/games/${GAME_ID}/cost-split/late-leavers/*`, (route: Route) => {
+    const membershipId = new URL(route.request().url()).pathname.split("/").pop()!;
+    const { inSplit } = route.request().postDataJSON() as { inSplit: boolean };
+    server.calls.push(`in split ${membershipId} ${inSplit}`);
+    if (server.failInclude) return route.fulfill({ status: 500, json: { status: 500 } });
+    server.payers.find((p) => membership(p.n) === membershipId)!.inSplit = inSplit;
+    return route.fulfill({ json: costSplit(server) });
+  });
   await page.route("**/api/v1/games/*/cost-split/players/*", (route: Route) => {
     const url = new URL(route.request().url()).pathname;
     const membershipId = url.split("/").pop()!;
@@ -291,6 +314,75 @@ async function openGame(page: Page) {
   await page.goto(`/games?view=list&sheet=game:${GAME_ID}`);
   await expect(sheet(page)).toHaveAttribute("data-state", "open");
 }
+
+test.describe("A player who left late, in the split (COURTAL-211)", () => {
+  const include = (page: Page) => list(page).getByRole("switch", { name: "Include Mara in the split" });
+
+  test("is out of it until the organiser includes them, and everyone's share follows", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    await openGame(page);
+    const mara = list(page).getByRole("listitem").filter({ hasText: "Mara" });
+    await expect(mara).toContainText("Left late");
+    await expect(include(page)).not.toBeChecked();
+    await expect(include(page)).toHaveAccessibleDescription("They get a payment request, not a charge.");
+    // Only for who left late.
+    await expect(list(page).getByRole("switch")).toHaveCount(1);
+    await expect(sheet(page).getByText("Each of 3 players pays")).toBeVisible();
+    await expect(sheet(page).getByText("80 RON")).toBeVisible();
+    await include(page).scrollIntoViewIfNeeded();
+    await expectLayoutOk(page, { within: SHEET });
+    const results = await new AxeBuilder({ page }).include(SHEET).analyze();
+    expect(results.violations).toEqual([]);
+
+    await include(page).click();
+    await expect(include(page)).toBeChecked();
+    await expect(sheet(page).getByText("Each of 4 players pays")).toBeVisible();
+    await expect(sheet(page).getByText("60 RON")).toBeVisible();
+
+    // Left out again, with the keyboard.
+    await include(page).press("Space");
+    await expect(include(page)).not.toBeChecked();
+    await expect(sheet(page).getByText("80 RON")).toBeVisible();
+    expect(server.calls.filter((call) => call.startsWith("in split"))).toEqual([
+      `in split ${membership(4)} true`,
+      `in split ${membership(4)} false`,
+    ]);
+  });
+
+  test("stays out when the choice could not be saved", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.failInclude = true;
+    await openGame(page);
+    await include(page).click();
+    await expect(toast(page, "The cost split could not be saved. Try again.")).toBeVisible();
+    await expect(include(page)).not.toBeChecked();
+    await expect(sheet(page).getByText("Each of 3 players pays")).toBeVisible();
+  });
+
+  test("sees their request on the game sheet, like any player", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, "accepted");
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({
+        json: {
+          ...detail("accepted"),
+          status: "finished",
+          myStatus: null,
+          myAttendance: null,
+          myLeftLate: true,
+        },
+      }),
+    );
+    await openGame(page);
+    const share = sheet(page).getByRole("group", { name: "Your share" });
+    await expect(share).toContainText("80 RON");
+    await expect(share).toContainText("To Iarina by Revolut");
+    await share.scrollIntoViewIfNeeded();
+    await expectLayoutOk(page, { within: SHEET });
+  });
+});
 
 test.describe("Who came and who paid, on the organiser sheet", () => {
   test("lists each player with whether they came and paid, and marks a no-show", async ({

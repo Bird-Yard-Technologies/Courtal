@@ -10,6 +10,7 @@ import { RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
+import { ACCOUNT_SHEET } from "@/features/account/sheet-names";
 import { ConfirmEmailLine } from "@/features/auth/ConfirmEmailLine";
 import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
@@ -35,7 +36,7 @@ import {
 } from "./profile";
 import { deleteAccount, leaveGame, signOut, useProfileData } from "./profile-data";
 import styles from "./profile.module.css";
-import { ADD_SPORT_SHEET, NAME_SHEET, POSITION_SHEET } from "./sheet-names";
+import { ADD_SPORT_SHEET, NAME_SHEET, PHOTO_SHEET, POSITION_SHEET } from "./sheet-names";
 import type { ProfileReference } from "./reference-types";
 
 type GamesTab = "joined" | "organised";
@@ -151,7 +152,28 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
       <h1 className={styles.hidden}>{t.title}</h1>
 
       <div className={styles.top}>
-        <Avatar name={me?.firstName ?? ""} tone="you" size="large" />
+        {/* Your photo (COURTAL-206): a tap adds, changes or removes it. */}
+        <button
+          type="button"
+          className={styles.photoButton}
+          aria-label={me?.avatarUrl ? t.changePhoto : t.addPhoto}
+          disabled={!me}
+          onClick={() => openSheet(PHOTO_SHEET)}
+        >
+          <Avatar name={me?.firstName ?? ""} photo={me?.avatarUrl} tone="you" size="large" />
+          <span className={styles.photoMark} aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24">
+              <path
+                d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM8.8 13.2a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        </button>
         <div className={styles.who}>
           <p className={styles.name}>{me?.firstName}</p>
           {me ? (
@@ -418,6 +440,18 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
       </section>
 
       <section aria-label={t.settings} className={styles.settings}>
+        <button type="button" className={styles.settingsRow} onClick={() => openSheet(ACCOUNT_SHEET)}>
+          <span>{messages.account.title}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
+            <path
+              d="M9 5l7 7-7 7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
         <button type="button" className={styles.settingsRow} onClick={() => openSheet(NOTIFICATIONS_SHEET)}>
           <span>{t.notifications}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>

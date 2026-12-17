@@ -1,3 +1,5 @@
+import { AccountSheets } from "@/features/account/AccountSheets";
+import { LanguageKeeper } from "@/features/account/LanguageKeeper";
 import { SessionKeeper } from "@/features/auth/SessionKeeper";
 import { BugReport } from "@/features/bug/BugReport";
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
@@ -30,6 +32,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <AppShell>
       <SessionKeeper />
+      {/* A language picked by hand, also on another device (COURTAL-196) */}
+      <LanguageKeeper />
       {/* A tap on a push notification opens its game or chat here (COURTAL-80) */}
       <PushLinks />
       {children}
@@ -50,6 +54,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <VenueSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
       <ProfileSheets language={language} />
+      {/* The email, the password and how you sign in, from Profile (COURTAL-201) */}
+      <AccountSheets />
       {/* The notification settings (COURTAL-80) */}
       <NotificationsSheet />
       {/* Your notifications, from the bell on Home (COURTAL-198) */}

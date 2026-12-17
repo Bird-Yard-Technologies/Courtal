@@ -234,6 +234,7 @@ export function OrganiserBody({
                 <Person
                   name={row.name}
                   initial={row.initial}
+                  photo={row.photo}
                   sub={row.sub}
                   tone="player"
                   onOpen={row.userId ? () => onOpenPerson(row.userId, "player") : undefined}
@@ -276,6 +277,7 @@ export function OrganiserBody({
                 <Person
                   name={row.name}
                   initial={row.initial}
+                  photo={row.photo}
                   sub={row.sub}
                   tone={row.tone}
                   onOpen={row.opens === "none" ? undefined : () => onOpenPerson(row.userId, row.opens)}
@@ -459,19 +461,21 @@ export function OrganiserFooter({ game }: { game: GameDetail }) {
 function Person({
   name,
   initial,
+  photo,
   sub,
   tone,
   onOpen,
 }: {
   name: string;
   initial: string;
+  photo: string | null;
   sub: string;
   tone: "player" | "organiser";
   onOpen?: () => void;
 }) {
   const content = (
     <>
-      <Avatar name={initial} tone={tone} />
+      <Avatar name={initial} photo={photo} tone={tone} />
       <span className={styles.playerText}>
         <span className={styles.playerName}>{name}</span>
         {sub ? <span className={styles.playerSub}>{sub}</span> : null}

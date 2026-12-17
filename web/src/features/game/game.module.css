@@ -982,6 +982,42 @@ button.player:focus-visible {
   flex-wrap: wrap;
 }
 
+.payer:has(.include) {
+  flex-wrap: wrap;
+}
+
+.payerLate {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* The organiser's choice to count a late leaver in the split, under their row. */
+.include {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 6px;
+  cursor: pointer;
+}
+
+.includeText {
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.includeNote {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
 /* Came and Paid stay together, and go under the name when the row is narrow. */
 .payerActions {
   display: flex;
