@@ -950,6 +950,7 @@ button.player:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-bottom: 14px;
   padding: 16px;
   border-radius: var(--radius-card);
   background: var(--color-white);
