@@ -100,7 +100,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
 | `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
 | `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |
-| `game-not-found` | 404 | No such game, or the user is not its organiser |
+| `game-not-found` | 404 | No such game, or the user is not its organiser; reporting the notes of a game the user cannot see, or that has none |
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
 | `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
