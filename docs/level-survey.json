@@ -1021,6 +1021,12 @@
             "value": 3.7
           },
           {
+            "id": "youth",
+            "en": "A club's youth squad, at county level",
+            "ro": "Lotul de juniori al unui club, la nivel județean",
+            "value": 4.1
+          },
+          {
             "id": "liga5",
             "en": "Liga 5",
             "ro": "Liga 5",
@@ -1063,14 +1069,14 @@
           },
           {
             "id": "2",
-            "en": "I need two or three touches and some space before I pass",
-            "ro": "Am nevoie de două-trei atingeri și de puțin spațiu înainte să pasez",
+            "en": "I need several touches and some space before I pass",
+            "ro": "Am nevoie de mai multe atingeri și de puțin spațiu înainte să pasez",
             "value": 1.7
           },
           {
             "id": "3",
-            "en": "I control it with one touch and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate",
-            "ro": "O preiau dintr-o atingere și pasez cam 10 metri cu oricare picior; în poartă, o prind și o arunc la un coleg",
+            "en": "I control it with one or two touches and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate",
+            "ro": "O preiau din una sau două atingeri și pasez cam 10 metri cu ambele picioare; în poartă, o prind și o arunc la un coleg",
             "value": 3.2
           },
           {
@@ -1082,7 +1088,7 @@
           {
             "id": "5",
             "en": "In most games, the other team puts two players on me; in goal, I win most one-on-ones",
-            "ro": "În majoritatea meciurilor mă dublează adversarii; în poartă, câștig majoritatea duelurilor unu la unu",
+            "ro": "În majoritatea meciurilor mă dublează adversarii; în poartă, câștig cele mai multe dueluri unu la unu",
             "value": 6.1
           }
         ]
@@ -1232,7 +1238,7 @@
                 "years",
                 "highest"
               ],
-              "max": 4.2
+              "max": 4.6
             }
           },
           {
@@ -1332,7 +1338,7 @@
           {
             "id": "school",
             "en": "School or university teams, or friendly tournaments",
-            "ro": "Echipa școlii sau a facultății sau turnee amicale",
+            "ro": "Echipa școlii sau a facultății, ori turnee amicale",
             "value": 2.8
           },
           {
@@ -1357,7 +1363,7 @@
           {
             "id": "federation",
             "en": "Minifootball or futsal that qualifies for the national stage",
-            "ro": "Minifotbal sau futsal care califică la faza națională",
+            "ro": "Minifotbal sau futsal, într-un campionat cu calificare la faza națională",
             "value": 4.8,
             "floor": 3.2
           },
@@ -1385,7 +1391,7 @@
           {
             "id": "pro",
             "en": "Liga 1 or 2, or professional abroad",
-            "ro": "Liga 1 sau 2 sau profesionist în străinătate",
+            "ro": "Liga 1 sau 2, ori profesionist în străinătate",
             "value": 7.0,
             "floor": 6.0
           }

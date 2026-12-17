@@ -631,6 +631,7 @@ Scored, weight 1.2.
 | Games with friends, colleagues or a group anyone can join | Meciuri între prieteni, colegi sau într-un grup unde poate veni oricine | 2.1 |  |  | ball, reading at most 4.8 |
 | Friendly tournaments, such as cups between companies | Turnee amicale, de exemplu cupe între firme | 3.1 |  |  | ball, reading at most 5.0 |
 | A team in an amateur or company league | O echipă într-o ligă de amatori sau între firme | 3.7 |  |  |  |
+| A club's youth squad, at county level | Lotul de juniori al unui club, la nivel județean | 4.1 |  |  |  |
 | Liga 5 | Liga 5 | 4.6 |  |  |  |
 | A minifootball or futsal championship that qualifies for the national stage | Un campionat de minifotbal sau futsal care califică la faza națională | 4.8 |  |  |  |
 | Liga 4, or a national junior championship (U17, U19) | Liga 4 sau un campionat național de juniori (U17, U19) | 5.3 |  |  |  |
@@ -645,10 +646,10 @@ Line above it: Think of a normal game against players at your level. If you are 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I often lose control of it | Îmi scapă des mingea | 0.4 |  |  |  |
-| I need two or three touches and some space before I pass | Am nevoie de două-trei atingeri și de puțin spațiu înainte să pasez | 1.7 |  |  |  |
-| I control it with one touch and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate | O preiau dintr-o atingere și pasez cam 10 metri cu oricare picior; în poartă, o prind și o arunc la un coleg | 3.2 |  |  |  |
+| I need several touches and some space before I pass | Am nevoie de mai multe atingeri și de puțin spațiu înainte să pasez | 1.7 |  |  |  |
+| I control it with one or two touches and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate | O preiau din una sau două atingeri și pasez cam 10 metri cu ambele picioare; în poartă, o prind și o arunc la un coleg | 3.2 |  |  |  |
 | I keep it under pressure and pass it on, or get past a player when it is on; in goal, I start attacks quickly | O păstrez sub presiune și o pasez mai departe sau driblez când se poate; în poartă, pornesc atacul repede | 4.6 |  |  |  |
-| In most games, the other team puts two players on me; in goal, I win most one-on-ones | În majoritatea meciurilor mă dublează adversarii; în poartă, câștig majoritatea duelurilor unu la unu | 6.1 |  |  |  |
+| In most games, the other team puts two players on me; in goal, I win most one-on-ones | În majoritatea meciurilor mă dublează adversarii; în poartă, câștig cele mai multe dueluri unu la unu | 6.1 |  |  |  |
 
 **4. What would teammates say you do on the pitch?** / *Ce ar spune colegii că faci pe teren?*
 
@@ -694,7 +695,7 @@ Scored with weight 0: it only sets caps and limits.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I still do | Încă joc în fiecare săptămână |  |  |  |  |
-| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.2 |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.6 |
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.2 |
 | More than 3 years ago | Acum mai mult de 3 ani |  | 4.0 |  | years, highest at most 3.4 |
@@ -720,15 +721,15 @@ Scored, weight 0.8.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | Only with friends or in open groups | Doar cu prietenii sau în grupuri deschise | 1.7 |  |  |  |
-| School or university teams, or friendly tournaments | Echipa școlii sau a facultății sau turnee amicale | 2.8 |  |  |  |
+| School or university teams, or friendly tournaments | Echipa școlii sau a facultății, ori turnee amicale | 2.8 |  |  |  |
 | Amateur or company leagues | Ligi de amatori sau între firme | 3.5 |  |  |  |
 | A club's youth squad (juniori), with a licence (legitimație) | Juniori la un club, cu legitimație | 3.9 |  | 2.6 |  |
 | Liga 5 as a senior | Liga 5 la seniori | 4.7 |  |  |  |
-| Minifootball or futsal that qualifies for the national stage | Minifotbal sau futsal care califică la faza națională | 4.8 |  | 3.2 |  |
+| Minifootball or futsal that qualifies for the national stage | Minifotbal sau futsal, într-un campionat cu calificare la faza națională | 4.8 |  | 3.2 |  |
 | A national junior championship (U17, U19) or a professional club's academy | Un campionat național de juniori (U17, U19) sau academia unui club profesionist | 5.0 |  | 3.6 |  |
 | Liga 4 as a senior | Liga 4 la seniori | 5.3 |  | 3.4 |  |
 | Liga 3 | Liga 3 | 6.1 |  | 5.0 |  |
-| Liga 1 or 2, or professional abroad | Liga 1 sau 2 sau profesionist în străinătate | 7.0 |  | 6.0 |  |
+| Liga 1 or 2, or professional abroad | Liga 1 sau 2, ori profesionist în străinătate | 7.0 |  | 6.0 |  |
 
 
 ## Volleyball
