@@ -262,7 +262,16 @@
     "tookSpot": "Ești în joc",
     "offerTaken": "Altcineva a luat locul înaintea ta.",
     "offerExpired": "Oferta s-a încheiat.",
-    "takeFailed": "Locul nu a putut fi luat. Încearcă din nou."
+    "takeFailed": "Locul nu a putut fi luat. Încearcă din nou.",
+    "attendance": {
+      "came": "A venit",
+      "no_show": "Nu a venit",
+      "late_cancel": "A anulat târziu"
+    },
+    "attendanceLabel": "Prezența: {name}",
+    "attendanceList": "Cine a venit și cine a plătit",
+    "costNote": "Courtal trimite cererile și ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
+    "attendanceFailed": "Schimbarea nu a putut fi salvată. Încearcă din nou."
   },
   "gameCard": {
     "join": "Intră",
@@ -1016,7 +1025,17 @@
     },
     "otherGroup": "Care grup",
     "noOtherGroup": "Nu ai alt grup din acest sport.",
-    "subgroupsFailed": "Grupele nu au putut fi salvate. Încearcă din nou."
+    "subgroupsFailed": "Grupele nu au putut fi salvate. Încearcă din nou.",
+    "unpaidTitle": "Încă neplătit",
+    "unpaidTotal": "{amount} RON în total",
+    "unpaidNone": "Toată lumea a plătit.",
+    "unpaidFailed": "Lista nu a putut fi încărcată.",
+    "markPaid": "Marchează plătit",
+    "markPaidLabel": "Marchează plătit: {name}, {game}",
+    "markedPaid": "{name} a plătit pentru {game}",
+    "markPaidFailed": "Nu a putut fi marcat ca plătit. Încearcă din nou.",
+    "unpaidNote": "Courtal ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
+    "unpaidAmount": "{amount} RON"
   },
   "groupInvite": {
     "invited": "{name} te-a invitat",

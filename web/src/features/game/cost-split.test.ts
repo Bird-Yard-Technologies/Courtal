@@ -4,6 +4,7 @@ import en from "@/i18n/en.json";
 import ro from "@/i18n/ro.json";
 
 import {
+  ATTENDANCE,
   differs,
   draftOf,
   inputOf,
@@ -12,6 +13,7 @@ import {
   requestsSentText,
   revolutLink,
   shareOf,
+  showsAttendance,
   splitLine,
   type CostSplit,
   type MyPayment,
@@ -145,5 +147,30 @@ describe("the Revolut link", () => {
   it("is only there for Revolut", () => {
     expect(revolutLink(payment({ method: "transfer" }))).toBeNull();
     expect(revolutLink(payment({ paymentDetails: null }))).toBeNull();
+  });
+});
+
+describe("the attendance list (COURTAL-165)", () => {
+  const player = (attendance: "came" | "no_show" | "late_cancel" | null) => ({
+    membershipId: "m",
+    userId: "u",
+    firstName: "Ana",
+    paid: false,
+    requested: false,
+    attendance,
+  });
+
+  it("is there from the game's start, when players have an attendance", () => {
+    expect(showsAttendance({ players: [player(null)] })).toBe(false);
+    expect(showsAttendance({ players: [] })).toBe(false);
+    expect(showsAttendance({ players: [player("came"), player("late_cancel")] })).toBe(true);
+  });
+
+  it("offers came, did not come and cancelled late, in both languages", () => {
+    expect(ATTENDANCE).toEqual(["came", "no_show", "late_cancel"]);
+    for (const value of ATTENDANCE) {
+      expect(en.gameSheet.attendance[value]).toBeTruthy();
+      expect(ro.gameSheet.attendance[value]).toBeTruthy();
+    }
   });
 });

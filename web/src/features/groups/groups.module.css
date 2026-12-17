@@ -354,3 +354,47 @@ button.person {
   flex-direction: column;
   margin-top: 10px;
 }
+
+/* "Not paid yet", for the organiser (COURTAL-165). */
+.unpaidTotal {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.unpaidMember {
+  padding: 10px 0 4px;
+}
+
+.unpaidMember + .unpaidMember {
+  border-top: 1px solid var(--color-divider);
+}
+
+.unpaidName {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.unpaidGames {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unpaidGame {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.unpaidGameAmount {
+  color: var(--color-ink-2);
+}

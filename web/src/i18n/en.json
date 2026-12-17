@@ -262,7 +262,16 @@
     "tookSpot": "You're in",
     "offerTaken": "Someone took this spot first.",
     "offerExpired": "This offer has ended.",
-    "takeFailed": "The spot could not be taken. Try again."
+    "takeFailed": "The spot could not be taken. Try again.",
+    "attendance": {
+      "came": "Came",
+      "no_show": "Did not come",
+      "late_cancel": "Cancelled late"
+    },
+    "attendanceLabel": "Attendance: {name}",
+    "attendanceList": "Who came and who paid",
+    "costNote": "Courtal sends the requests and keeps this list. The money goes from each player to you, outside Courtal.",
+    "attendanceFailed": "The change could not be saved. Try again."
   },
   "gameCard": {
     "join": "Join",
@@ -1016,7 +1025,17 @@
     },
     "otherGroup": "Which group",
     "noOtherGroup": "You have no other group of this sport.",
-    "subgroupsFailed": "The groups could not be saved. Try again."
+    "subgroupsFailed": "The groups could not be saved. Try again.",
+    "unpaidTitle": "Not paid yet",
+    "unpaidTotal": "{amount} RON in total",
+    "unpaidNone": "Everyone has paid.",
+    "unpaidFailed": "The list could not be loaded.",
+    "markPaid": "Mark as paid",
+    "markPaidLabel": "Mark as paid: {name}, {game}",
+    "markedPaid": "{name} paid for {game}",
+    "markPaidFailed": "It could not be marked as paid. Try again.",
+    "unpaidNote": "Courtal keeps this list. The money goes from each player to you, outside Courtal.",
+    "unpaidAmount": "{amount} RON"
   },
   "groupInvite": {
     "invited": "{name} invited you",
