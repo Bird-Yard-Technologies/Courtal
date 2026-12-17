@@ -1,0 +1,249 @@
+package app.courtal.whatsapp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.courtal.IntegrationTest;
+import app.courtal.management.Availability;
+import app.courtal.management.Availability.Interval;
+import app.courtal.management.CalendarStore;
+import app.courtal.whatsapp.VenueCalendar.NewBooking;
+import app.courtal.whatsapp.VenueCalendar.Outcome;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The bot's calendar is the venue calendar (COURTAL-243, decision D31): every question the bot asks, every reason it
+ * can be told no, two players at the same instant, an admin's booking, and the bot's whole conversation.
+ */
+class InAppCalendarTest extends IntegrationTest {
+
+    @Autowired
+    InAppCalendar calendar;
+
+    @Autowired
+    CalendarStore store;
+
+    private UUID venue;
+    private UUID court;
+    private String slug;
+    private final LocalDate day = LocalDate.now(Availability.ZONE).plusDays(2);
+
+    private Instant at(String time) {
+        return day.atTime(LocalTime.parse(time)).atZone(Availability.ZONE).toInstant();
+    }
+
+    private NewBooking tennis(String time, int minutes, String phone) {
+        return new NewBooking("tennis", at(time), minutes, "Andrei", phone);
+    }
+
+    @BeforeEach
+    void venue() {
+        slug = "v-" + UUID.randomUUID().toString().substring(0, 8);
+        venue = store.createVenue(slug, "Baza Vânătorul", null);
+        court = store.addCourt(venue, "Teren 1", List.of("tennis"), "clay", false, 100);
+        Map<Integer, List<Interval>> hours = new HashMap<>();
+        for (int d = 1; d <= 7; d++) {
+            hours.put(d, List.of(new Interval(8 * 60, 22 * 60)));
+        }
+        store.setOpeningHours(venue, null, hours);
+        store.setWhatsApp(venue, true);
+    }
+
+    @Test
+    void onlyVenuesWithWhatsAppOnExistForTheBot() {
+        assertThat(calendar.venueBySlug(slug)).isPresent();
+        assertThat(calendar.searchVenues("vanatorul"))
+                .extracting(VenueCalendar.Venue::id)
+                .contains(venue);
+        store.setWhatsApp(venue, false);
+        assertThat(calendar.venueBySlug(slug)).isEmpty();
+        assertThat(calendar.venue(venue)).isEmpty();
+        assertThat(calendar.availability(venue, day, "tennis", 60)).isEmpty();
+        assertThat(calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID())
+                        .refusal())
+                .isEqualTo("whatsapp-off");
+    }
+
+    @Test
+    void aBookingAppearsInTheCalendarAtTheCourtsPriceNotPaid() {
+        Outcome o = calendar.book(venue, tennis("19:00", 90, "+40700000001"), UUID.randomUUID());
+        assertThat(o.refusal()).isNull();
+        CalendarStore.Booking saved = store.booking(o.booking().id()).orElseThrow();
+        assertThat(saved.source()).isEqualTo("whatsapp");
+        assertThat(saved.priceRon()).isEqualTo(150);
+        assertThat(saved.paid()).isFalse();
+        assertThat(saved.customerPhone()).isEqualTo("+40700000001");
+        assertThat(calendar.upcoming("+40700000001"))
+                .extracting(VenueCalendar.Booking::id)
+                .contains(saved.id());
+    }
+
+    @Test
+    void everyReasonWhyNot() {
+        UUID key = UUID.randomUUID();
+        assertThat(calendar.book(venue, new NewBooking("padel", at("19:00"), 60, "A", "+40700000001"), key)
+                        .refusal())
+                .isEqualTo("sport-not-offered");
+        assertThat(calendar.book(venue, tennis("19:00", 45, "+40700000001"), key)
+                        .refusal())
+                .isEqualTo("length-not-offered");
+        assertThat(calendar.book(venue, tennis("19:10", 60, "+40700000001"), key)
+                        .refusal())
+                .isEqualTo("not-on-the-grid");
+        assertThat(calendar.book(
+                                venue,
+                                new NewBooking("tennis", Instant.now().plusSeconds(600), 60, "A", "+40700000001"),
+                                key)
+                        .refusal())
+                .isIn("too-soon", "not-on-the-grid");
+        assertThat(calendar.book(
+                                venue,
+                                new NewBooking(
+                                        "tennis",
+                                        LocalDate.now(Availability.ZONE)
+                                                .plusDays(30)
+                                                .atTime(19, 0)
+                                                .atZone(Availability.ZONE)
+                                                .toInstant(),
+                                        60,
+                                        "A",
+                                        "+40700000001"),
+                                key)
+                        .refusal())
+                .isEqualTo("too-far-ahead");
+        assertThat(calendar.book(venue, tennis("22:00", 60, "+40700000001"), key)
+                        .refusal())
+                .isEqualTo("closed");
+
+        Outcome made = calendar.book(venue, tennis("19:00", 60, "+40700000001"), key);
+        assertThat(made.refusal()).isNull();
+        // The same request again: the same booking. Another request with the same key: refused.
+        assertThat(calendar.book(venue, tennis("19:00", 60, "+40700000001"), key)
+                        .booking()
+                        .id())
+                .isEqualTo(made.booking().id());
+        assertThat(calendar.book(venue, tennis("20:00", 60, "+40700000001"), key)
+                        .refusal())
+                .isEqualTo("idempotency-key-reused");
+        assertThat(calendar.book(venue, tennis("19:00", 60, "+40700000002"), UUID.randomUUID())
+                        .refusal())
+                .isEqualTo("slot-taken");
+    }
+
+    @Test
+    void twoPlayersBookingTheLastCourtAtTheSameInstant_oneGetsIt() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<Callable<String>> both = List.of(
+                () -> String.valueOf(calendar.book(venue, tennis("18:00", 60, "+40700000001"), UUID.randomUUID())
+                        .refusal()),
+                () -> String.valueOf(calendar.book(venue, tennis("18:00", 60, "+40700000002"), UUID.randomUUID())
+                        .refusal()));
+        List<String> results = new ArrayList<>();
+        for (Future<String> f : pool.invokeAll(both)) {
+            results.add(f.get());
+        }
+        pool.shutdown();
+        assertThat(results).containsExactlyInAnyOrder("null", "slot-taken");
+    }
+
+    @Test
+    void aTimeBookedOrBlockedByAnAdminIsGoneFromTheNextAnswer() {
+        assertThat(starts()).contains("19:00", "10:00");
+        store.book(new CalendarStore.NewBooking(
+                venue, court, "tennis", at("19:00"), 60, "manual", "Ionescu D.", null, 100, false, null));
+        store.block(venue, court, at("10:00"), 60, "rain");
+        assertThat(starts()).doesNotContain("19:00", "18:30", "10:00", "09:30");
+        // A booking without a phone is never given to the bot.
+        assertThat(calendar.upcoming("+40700000001")).isEmpty();
+    }
+
+    private List<String> starts() {
+        return calendar.availability(venue, day, "tennis", 60).stream()
+                .map(s -> s.startsAt().atZone(Availability.ZONE).toLocalTime().toString())
+                .toList();
+    }
+
+    @Test
+    void cancellingFollowsTheVenuesRule() {
+        Outcome made = calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID());
+        assertThat(calendar.cancel(made.booking().id()).booking().status()).isEqualTo("cancelled");
+        assertThat(calendar.cancel(made.booking().id()).booking().status()).isEqualTo("cancelled");
+
+        // Starting in 3 hours, within the 4 hours for cancelling.
+        Instant soon = Instant.now().plusSeconds(3 * 3600);
+        CalendarStore.Booking close = store.book(new CalendarStore.NewBooking(
+                venue, court, "tennis", soon, 60, "whatsapp", "Andrei", "+40700000001", 100, false, null));
+        assertThat(calendar.cancel(close.id()).refusal()).isEqualTo("too-late-to-cancel");
+        CalendarStore.Booking past = store.book(new CalendarStore.NewBooking(
+                venue,
+                court,
+                "tennis",
+                Instant.now().minusSeconds(7200),
+                60,
+                "whatsapp",
+                "A",
+                "+40700000001",
+                100,
+                false,
+                null));
+        assertThat(calendar.cancel(past.id()).refusal()).isEqualTo("booking-past");
+    }
+
+    @Test
+    void theBotsWholeConversationBooksIntoTheCalendar() {
+        BotTest.RecordingSender sender = new BotTest.RecordingSender();
+        Bot bot = new Bot(
+                new BotTest.MemoryChats(),
+                calendar,
+                sender,
+                new BotTest.SportNames(),
+                java.time.Clock.systemUTC(),
+                new Assistant(
+                        AssistantConfig.OFF,
+                        calendar,
+                        new BotTest.SportNames(),
+                        java.time.Clock.systemUTC(),
+                        JsonMapper.builder().build()),
+                BotTest.NO_VOICE);
+        String phone = "40700000077";
+        java.util.function.BiConsumer<String, String> tap = (choice, title) ->
+                bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, choice));
+
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", "Rezervare " + slug, null));
+        // One sport: straight to the days.
+        assertThat(sender.last().choices()).contains("d:" + day);
+        tap.accept("d:" + day, "Ziua");
+        tap.accept("l:60", "60 min");
+        String seven = "t:" + at("19:00").getEpochSecond();
+        assertThat(sender.last().choices()).contains(seven);
+        tap.accept(seven, "19:00-20:00");
+        tap.accept("n:profile", "Andrei");
+        tap.accept("ok", "Rezervă");
+
+        assertThat(sender.last().body()).startsWith("Gata, ai rezervat: Teren 1");
+        List<VenueCalendar.Booking> mine = calendar.upcoming("+" + phone);
+        assertThat(mine).hasSize(1);
+        assertThat(store.booking(mine.getFirst().id()).orElseThrow().venueId()).isEqualTo(venue);
+    }
+
+    @Test
+    void theDemoVenueIsThereForPitches() {
+        VenueCalendar.Venue demo = calendar.venueBySlug("demo").orElseThrow();
+        assertThat(demo.name()).isEqualTo("Baza demo Courtal");
+        assertThat(demo.sportIds()).containsExactly("tennis", "padel", "football");
+    }
+}
