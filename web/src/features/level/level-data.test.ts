@@ -39,6 +39,8 @@ const level = (sportId: string, value: number, adjustment = 0): PlayerLevel => (
   adjustment,
   band: { from: Math.floor(value), name: "Intermediate", description: "You control most situations." },
   surveyedAt: "2026-12-14T10:00:00Z",
+  surveyVersion: 1,
+  currentSurveyVersion: 1,
 });
 
 const json = (body: unknown, status = 200) =>

@@ -13,21 +13,28 @@ import {
 
 const SURVEY: LevelSurvey = {
   sportId: "tennis",
+  version: 1,
   questions: [
     {
       id: "placement",
       text: "Where would you place yourself in tennis?",
+      scored: true,
+      note: null,
+      showIf: null,
       answers: [
-        { id: "starting", text: "I am just starting" },
-        { id: "intermediate", text: "Intermediate" },
+        { id: "starting", text: "I am just starting", description: null, positionId: null },
+        { id: "intermediate", text: "Intermediate", description: null, positionId: null },
       ],
     },
     {
       id: "rally",
       text: "In a rally from the baseline...",
+      scored: true,
+      note: null,
+      showIf: null,
       answers: [
-        { id: "1", text: "I rarely get the ball back over the net" },
-        { id: "3", text: "I rally steadily" },
+        { id: "1", text: "I rarely get the ball back over the net", description: null, positionId: null },
+        { id: "3", text: "I rally steadily", description: null, positionId: null },
       ],
     },
   ],

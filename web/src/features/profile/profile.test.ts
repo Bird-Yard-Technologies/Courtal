@@ -75,6 +75,8 @@ const TENNIS_LEVEL: PlayerLevel = {
   adjustment: 0,
   band: BAND,
   surveyedAt: "2026-12-14T10:00:00Z",
+  surveyVersion: 1,
+  currentSurveyVersion: 1,
 };
 
 describe("levelRows", () => {
