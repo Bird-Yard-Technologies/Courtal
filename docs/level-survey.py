@@ -575,17 +575,19 @@ def football(sport):
                   ("I still track back every time", "Încă mă întorc în apărare de fiecare dată"),
                   ("I press and sprint until the end", "Presez și sprintez până la final")],
               [1.0, 2.2, 3.6, 4.6], weight=1.0),
-        frequency(sport, weight=0.75), recency(sport), years(sport, weight=0.75),
+        frequency(sport, weight=0.5), recency(sport, back=4.2, one_to_three=4.2, older=3.8, never=3.0),
+        years(sport, weight=0.5),
         highest(sport, [
             ("friends", "Only with friends or in open groups", "Doar cu prietenii sau în grupuri deschise", 2.0),
             ("school", "School or university teams, or friendly tournaments",
              "Echipa școlii sau a facultății sau turnee amicale", 2.8),
             ("amateur", "Amateur leagues: minifootball, futsal or company leagues",
              "Ligi de amatori: minifotbal, futsal sau ligi între firme", 3.6),
-            ("youth", "A club's youth squad (juniori), licensed (legitimat)", "Juniori la un club, legitimat", 4.4),
+            ("youth", "A club's youth squad (juniori), with a licence (legitimație)", "Juniori la un club, cu legitimație",
+             4.4, 3.0),
             ("county", "County leagues (Liga 4 or 5) as a senior", "Ligi județene (Liga 4 sau 5) la seniori", 4.6),
-            ("liga3", "Liga 3, or a top youth academy", "Liga 3 sau o academie de juniori de top", 5.6),
-            ("pro", "Liga 1 or 2, or professional abroad", "Liga 1 sau 2 sau profesionist în străinătate", 6.5)]),
+            ("liga3", "Liga 3, or a top youth academy", "Liga 3 sau o academie de juniori de top", 5.6, 4.2),
+            ("pro", "Liga 1 or 2, or professional abroad", "Liga 1 sau 2 sau profesionist în străinătate", 6.5, 5.0)]),
     ]
 
 

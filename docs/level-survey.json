@@ -1132,7 +1132,7 @@
       {
         "id": "frequency",
         "scored": true,
-        "weight": 0.75,
+        "weight": 0.5,
         "en": "In the last three months, how often have you played football?",
         "ro": "În ultimele trei luni, cât de des ai jucat fotbal?",
         "answers": [
@@ -1183,7 +1183,7 @@
                 "years",
                 "highest"
               ],
-              "max": 3.5
+              "max": 4.2
             }
           },
           {
@@ -1200,7 +1200,7 @@
                 "years",
                 "highest"
               ],
-              "max": 4.5
+              "max": 4.2
             }
           },
           {
@@ -1212,7 +1212,7 @@
                 "years",
                 "highest"
               ],
-              "max": 3.5
+              "max": 3.8
             }
           },
           {
@@ -1224,7 +1224,7 @@
                 "years",
                 "highest"
               ],
-              "max": 2.5
+              "max": 3.0
             }
           }
         ]
@@ -1232,7 +1232,7 @@
       {
         "id": "years",
         "scored": true,
-        "weight": 0.75,
+        "weight": 0.5,
         "en": "How long have you played football, in total?",
         "ro": "De cât timp joci fotbal, în total?",
         "noteEn": "Count only the time you were playing, not the breaks.",
@@ -1293,9 +1293,10 @@
           },
           {
             "id": "youth",
-            "en": "A club's youth squad (juniori), licensed (legitimat)",
-            "ro": "Juniori la un club, legitimat",
-            "value": 4.4
+            "en": "A club's youth squad (juniori), with a licence (legitimație)",
+            "ro": "Juniori la un club, cu legitimație",
+            "value": 4.4,
+            "floor": 3.0
           },
           {
             "id": "county",
@@ -1307,13 +1308,15 @@
             "id": "liga3",
             "en": "Liga 3, or a top youth academy",
             "ro": "Liga 3 sau o academie de juniori de top",
-            "value": 5.6
+            "value": 5.6,
+            "floor": 4.2
           },
           {
             "id": "pro",
             "en": "Liga 1 or 2, or professional abroad",
             "ro": "Liga 1 sau 2 sau profesionist în străinătate",
-            "value": 6.5
+            "value": 6.5,
+            "floor": 5.0
           }
         ]
       }

@@ -673,7 +673,7 @@ Scored, weight 1.
 
 **6. In the last three months, how often have you played football?** / *În ultimele trei luni, cât de des ai jucat fotbal?*
 
-Scored, weight 0.75.
+Scored, weight 0.5.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
@@ -689,15 +689,15 @@ Scored with weight 0: it only sets caps and limits.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I still do | Încă joc în fiecare săptămână |  |  |  |  |
-| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 3.5 |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.2 |
 | Within the last year | În ultimul an |  |  |  |  |
-| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.5 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
-| Never | Niciodată |  |  |  | years, highest at most 2.5 |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.2 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.8 |
+| Never | Niciodată |  |  |  | years, highest at most 3.0 |
 
 **8. How long have you played football, in total?** / *De cât timp joci fotbal, în total?*
 
-Scored, weight 0.75.
+Scored, weight 0.5.
 
 Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
 
@@ -717,10 +717,10 @@ Scored, weight 1.
 | Only with friends or in open groups | Doar cu prietenii sau în grupuri deschise | 2.0 |  |  |  |
 | School or university teams, or friendly tournaments | Echipa școlii sau a facultății sau turnee amicale | 2.8 |  |  |  |
 | Amateur leagues: minifootball, futsal or company leagues | Ligi de amatori: minifotbal, futsal sau ligi între firme | 3.6 |  |  |  |
-| A club's youth squad (juniori), licensed (legitimat) | Juniori la un club, legitimat | 4.4 |  |  |  |
+| A club's youth squad (juniori), with a licence (legitimație) | Juniori la un club, cu legitimație | 4.4 |  | 3.0 |  |
 | County leagues (Liga 4 or 5) as a senior | Ligi județene (Liga 4 sau 5) la seniori | 4.6 |  |  |  |
-| Liga 3, or a top youth academy | Liga 3 sau o academie de juniori de top | 5.6 |  |  |  |
-| Liga 1 or 2, or professional abroad | Liga 1 sau 2 sau profesionist în străinătate | 6.5 |  |  |  |
+| Liga 3, or a top youth academy | Liga 3 sau o academie de juniori de top | 5.6 |  | 4.2 |  |
+| Liga 1 or 2, or professional abroad | Liga 1 sau 2 sau profesionist în străinătate | 6.5 |  | 5.0 |  |
 
 
 ## Volleyball
