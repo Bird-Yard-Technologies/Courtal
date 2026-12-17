@@ -199,6 +199,8 @@ test.describe("Your place", () => {
     await page.goto("/profile");
     const change = page.getByRole("button", { name: "Change your place, now Cluj-Napoca" });
     await expect(change).toContainText("Change");
+    // Everything on Profile is there first: a part that arrives during the check moves what is below it.
+    await page.waitForLoadState("networkidle");
     await expectLayoutOk(page);
     await change.click();
     await expect(sheet(page)).toHaveAttribute("data-state", "open");
