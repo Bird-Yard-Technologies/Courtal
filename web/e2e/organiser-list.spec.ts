@@ -53,6 +53,9 @@ type Server = {
   replacements: { wave: number; nextWaveAt: string | null; status: "running" | "no_taker" }[];
   moves: string[];
   started: unknown[];
+  /** Below the group's minimum at the close (COURTAL-193), and what the organiser answered. */
+  belowMinimum: "waiting" | "playing" | null;
+  cancelled: number;
 };
 
 const membership = (n: number) => `0000000${n}-2222-4222-8222-222222222222`;
@@ -80,6 +83,8 @@ function fresh(): Server {
     replacements: [],
     moves: [],
     started: [],
+    belowMinimum: null,
+    cancelled: 0,
   };
 }
 
@@ -149,7 +154,7 @@ const summary = (e: Entry) => ({
 const core = (server: Server) => ({
   id: GAME_ID,
   code: "V6GRP1",
-  status: "scheduled",
+  status: server.cancelled ? "cancelled" : "scheduled",
   title: "Volleyball 6v6",
   sportId: "volleyball",
   formatId: "6v6",
@@ -181,7 +186,7 @@ const detail = (server: Server) => ({
     prioritySubgroup: "a",
     myPositionId: null,
     myReason: null,
-    belowMinimum: null,
+    belowMinimum: server.belowMinimum,
   },
   mySpotOffers: [],
   myAttendance: null,
@@ -286,6 +291,14 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
     server.open -= 1;
     server.replacements.unshift({ wave: 1, nextWaveAt: "2026-12-16T21:30:00Z", status: "running" });
     return route.fulfill({ json: list(server) });
+  });
+  await page.route(`**/api/v1/games/${GAME_ID}/play-anyway`, (route: Route) => {
+    server.belowMinimum = "playing";
+    return route.fulfill({ json: detail(server) });
+  });
+  await page.route(`**/api/v1/games/${GAME_ID}/cancel`, (route: Route) => {
+    server.cancelled += 1;
+    return route.fulfill({ json: game(server) });
   });
   return server;
 }
@@ -407,6 +420,50 @@ test.describe("The organiser's list", () => {
     await page.keyboard.press("Enter");
     await expect(sheet(page).getByText("Paul")).toBeVisible();
     expect(server.moves).toHaveLength(1);
+  });
+});
+
+test.describe("Not enough players (COURTAL-193)", () => {
+  const short = () => ({
+    state: "decided" as const,
+    playing: fresh().playing.slice(0, 4),
+    reserves: [],
+    belowMinimum: "waiting" as const,
+  });
+
+  test("plays anyway", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, short());
+    await openSheet(page);
+    const question = sheet(page).getByRole("region", { name: "Not enough players" });
+    await expect(question).toContainText("fewer players have a spot than your minimum");
+    await expectLayoutOk(page, { within: SHEET });
+    const results = await new AxeBuilder({ page }).include(SHEET).analyze();
+    expect(results.violations).toEqual([]);
+    await question.getByRole("button", { name: "Play anyway" }).click();
+    await expect(toast(page, "The game goes ahead")).toBeVisible();
+    await expect(sheet(page).getByRole("region", { name: "Not enough players" })).toHaveCount(0);
+    expect(server.belowMinimum).toBe("playing");
+  });
+
+  test("cancels the game, after asking", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, short());
+    await openSheet(page);
+    const question = sheet(page).getByRole("region", { name: "Not enough players" });
+    await question.getByRole("button", { name: "Cancel the game" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "Keep it" }).click();
+    expect(server.cancelled).toBe(0);
+    await question.getByRole("button", { name: "Cancel the game" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel game" }).click();
+    await expect.poll(() => server.cancelled).toBe(1);
+  });
+
+  test("does not ask when the minimum was reached", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, { state: "decided" });
+    await openSheet(page);
+    await expect(sheet(page).getByText("Organised by you")).toBeVisible();
+    await expect(sheet(page).getByRole("region", { name: "Not enough players" })).toHaveCount(0);
   });
 });
 

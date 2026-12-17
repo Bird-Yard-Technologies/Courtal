@@ -24,6 +24,7 @@ const GROUP_TYPES = [
   ["The list for your group's game is decided", "sign_up_result"],
   ["A free spot is offered to you", "spot_offer"],
   ["Someone took a spot you were offered", "spot_filled"],
+  ["Not enough players when the list is decided", "not_enough_players"],
 ] as const;
 
 const settings = (page: Page) => page.locator('dialog[data-sheet="notifications"]');
@@ -128,7 +129,7 @@ test.describe("Group notifications in the settings", () => {
     page,
     baseURL,
   }) => {
-    // Three switches for each of eight kinds, each saved before the next.
+    // Three switches for each of nine kinds, each saved before the next.
     test.setTimeout(120_000);
     const notifications = await openProfile(page, baseURL);
     await page.goto("/profile");
