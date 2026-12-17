@@ -20,9 +20,10 @@ public final class MeMapper {
 
     /**
      * With my levels from the survey by sport id (COURTAL-127) and my place (decision D5), {@code null} until I set
-     * one. The location my place came from is only ever shown here, to me.
+     * one, and the address of my photo, {@code null} without one. The location my place came from is only ever shown
+     * here, to me.
      */
-    public static MeDto toDto(User user, Map<String, BigDecimal> levels, PlaceDto place) {
+    public static MeDto toDto(User user, Map<String, BigDecimal> levels, PlaceDto place, String avatarUrl) {
         MeDto dto = new MeDto(
                 user.getId(),
                 user.getEmail(),
@@ -39,7 +40,7 @@ public final class MeMapper {
                 user.getMainSportId() == null ? ALL_SPORTS : user.getMainSportId(),
                 LanguageDto.fromValue(user.getLanguage().name()),
                 user.isLanguageSetByHand(),
-                null, // avatarUrl: photos are served from COURTAL-205
+                avatarUrl,
                 user.getSports().stream()
                         .map(s -> toDto(s, levels.get(s.getSportId())))
                         .toList(),

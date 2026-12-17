@@ -23,7 +23,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
-/** A Courtal account. Email, last name and avatar are the user's own and are never shown to other players. */
+/** A Courtal account. Email and last name are the user's own and are never shown to other players. */
 @Entity
 @Table(name = "users")
 public class User {
@@ -72,9 +72,6 @@ public class User {
     /** Whether the person picked the language themselves; until then it follows the browser (COURTAL-200). */
     @Column(name = "language_set_by_hand", nullable = false)
     private boolean languageSetByHand;
-
-    @Column(name = "avatar_url")
-    private String avatarUrl;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "notification_settings", nullable = false)
@@ -234,14 +231,6 @@ public class User {
 
     public void setLanguageSetByHand(boolean languageSetByHand) {
         this.languageSetByHand = languageSetByHand;
-    }
-
-    public String getAvatarUrl() {
-        return avatarUrl;
-    }
-
-    public void setAvatarUrl(String avatarUrl) {
-        this.avatarUrl = avatarUrl;
     }
 
     public String getNotificationSettings() {
