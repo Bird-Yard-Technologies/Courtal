@@ -396,6 +396,8 @@ test.describe("Profile tab", () => {
 
     await expect(settings(page).getByRole("button")).toHaveText([
       "Notifications",
+      // The players you blocked (COURTAL-171, safety.spec.ts).
+      "Blocked people",
       "Delete account",
       "Sign out",
     ]);

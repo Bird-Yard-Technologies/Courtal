@@ -816,5 +816,40 @@
     "changesSaved": "Your changes are saved",
     "noShowSaved": "Marked as did not come",
     "cameSaved": "Marked as came"
+  },
+  "safety": {
+    "report": "Report",
+    "block": "Block",
+    "unblock": "Unblock",
+    "reportPlayer": "Report {name}",
+    "reportMessage": "Report a message from {name}",
+    "why": "What is wrong?",
+    "reasons": {
+      "harassment": "Insults, threats or harassment",
+      "offensive": "Hateful, sexual or offensive content",
+      "spam": "Spam, scams or advertising",
+      "other": "Something else"
+    },
+    "details": "What happened (optional)",
+    "detailsOther": "What happened",
+    "pickReason": "Choose what is wrong.",
+    "detailsNeeded": "Say what happened.",
+    "send": "Send report",
+    "sent": "Report sent. The team reads every report, and {name} is not told.",
+    "reportFailed": "The report could not be sent. Try again.",
+    "tooMany": "Too many reports in a short time. Try again later.",
+    "messageGone": "This message is no longer in your chats.",
+    "blockTitle": "Block {name}?",
+    "blockBody": "{name} can no longer ask to join your games, and you no longer see each other's open games or get matched. {name} is not told.",
+    "cancel": "Cancel",
+    "blocked": "{name} blocked",
+    "unblocked": "{name} unblocked",
+    "blockFailed": "That did not work. Try again.",
+    "blockedPeople": "Blocked people",
+    "noBlocked": "You have not blocked anyone.",
+    "blockedFailed": "The list could not be loaded.",
+    "more": "Show more",
+    "unblockLabel": "Unblock {name}",
+    "messageOptions": "Options for the message from {name}"
   }
 }

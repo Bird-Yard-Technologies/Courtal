@@ -21,6 +21,8 @@ import {
   type ChatMessage,
 } from "./messages";
 import { CHAT_SHEET } from "./open-chat";
+import { MessageMenu } from "@/features/safety/MessageMenu";
+
 import styles from "./chat.module.css";
 
 /** Older messages start loading when you scroll this close to the top. */
@@ -425,7 +427,11 @@ function ChatRoom({ chat }: { chat: Chat }) {
             ) : (
               <li key={row.id} className={styles.other}>
                 <p className={styles.name}>{row.name}</p>
-                <p className={styles.bubble}>{row.text}</p>
+                <div className={styles.otherRow}>
+                  <p className={styles.bubble}>{row.text}</p>
+                  {/* Report, from the message's menu (COURTAL-171) */}
+                  <MessageMenu messageId={row.id} name={row.name} text={row.text} />
+                </div>
               </li>
             ),
           )}

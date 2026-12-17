@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/cards";
-import { Sheet, useSheetParam } from "@/components/sheet";
+import { ConfirmDialog, showToast } from "@/components/chrome";
+import { openSheet, Sheet, useSheetParam } from "@/components/sheet";
+import { format } from "@/i18n";
+import { REPORT_SHEET, rememberReported } from "@/features/safety/ReportSheet";
+import { reportParam, setBlocked } from "@/features/safety/safety-api";
 import { LEVEL_BARS, levelBars, levelText } from "@/features/level/level";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
@@ -59,12 +63,40 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
   const { param: key, open } = useSheetParam(PLAYER_SHEET);
   const profile = useProfile(key, open);
   const summary = key ? seen.get(key) : undefined;
+  const userId = key?.split(":")[0];
+
+  // Block and Unblock (COURTAL-171, D29 Q2): what this sheet changed since the profile loaded.
+  const [blockedNow, setBlockedNow] = useState<{ userId: string; blocked: boolean }>();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const blocked =
+    blockedNow && blockedNow.userId === userId ? blockedNow.blocked : (profile?.blockedByMe ?? false);
 
   const name = profile?.firstName ?? summary?.firstName ?? "";
   const initial = profile?.initial ?? summary?.initial ?? "";
   const sportId = profile?.sportId ?? key?.split(":")[1] ?? "";
   // Their level from the sport's survey, or none: what they set before the surveys is not a level (D24).
   const level = profile?.level ?? null;
+
+  async function changeBlock(next: boolean) {
+    if (!userId || busy) return;
+    setBusy(true);
+    const done = await setBlocked(userId, next);
+    setBusy(false);
+    if (done) {
+      setBlockedNow({ userId, blocked: next });
+      showToast(format(next ? messages.safety.blocked : messages.safety.unblocked, { name }));
+    } else {
+      showToast(messages.safety.blockFailed);
+    }
+  }
+
+  function report() {
+    if (!userId) return;
+    const param = reportParam({ kind: "player", userId });
+    rememberReported(param, { name });
+    openSheet(`${REPORT_SHEET}:${param}`);
+  }
 
   return (
     <Sheet
@@ -115,8 +147,35 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
             </div>
             <p className={styles.levelLine}>{positionLine(profile, reference, t, language)}</p>
           </div>
+
+          <div className={styles.safetyButtons}>
+            <button type="button" className={styles.safetyButton} onClick={report}>
+              {messages.safety.report}
+            </button>
+            <button
+              type="button"
+              className={styles.safetyButton}
+              disabled={busy}
+              onClick={() => (blocked ? void changeBlock(false) : setAsking(true))}
+            >
+              {blocked ? messages.safety.unblock : messages.safety.block}
+            </button>
+          </div>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={asking}
+        title={format(messages.safety.blockTitle, { name })}
+        body={format(messages.safety.blockBody, { name })}
+        cancelLabel={messages.safety.cancel}
+        confirmLabel={messages.safety.block}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          void changeBlock(true);
+        }}
+      />
     </Sheet>
   );
 }

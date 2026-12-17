@@ -15,6 +15,7 @@ import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { NOTIFICATIONS_SHEET } from "@/features/notifications/NotificationsSheet";
+import { BLOCKED_SHEET } from "@/features/safety/BlockedSheet";
 import { resetMe, useMe } from "@/lib/me";
 import { forgetSession, navigation } from "@/lib/session";
 import { WELCOME_PATH } from "@/lib/session-paths";
@@ -367,6 +368,19 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
       <section aria-label={t.settings} className={styles.settings}>
         <button type="button" className={styles.settingsRow} onClick={() => openSheet(NOTIFICATIONS_SHEET)}>
           <span>{t.notifications}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
+            <path
+              d="M9 5l7 7-7 7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+        {/* The players you blocked, with Unblock (COURTAL-171) */}
+        <button type="button" className={styles.settingsRow} onClick={() => openSheet(BLOCKED_SHEET)}>
+          <span>{messages.safety.blockedPeople}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
             <path
               d="M9 5l7 7-7 7"
