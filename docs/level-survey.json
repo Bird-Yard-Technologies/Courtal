@@ -1350,11 +1350,13 @@
         "scored": false,
         "en": "What is your main role?",
         "ro": "Care e rolul tău principal?",
+        "noteEn": "On the beach, pick \"I play everywhere\".",
+        "noteRo": "Pe plajă, alege „Joc peste tot”.",
         "answers": [
           {
             "id": "everywhere",
-            "en": "I play everywhere (on the beach, pick this)",
-            "ro": "Joc peste tot (pe plajă, alege asta)"
+            "en": "I play everywhere",
+            "ro": "Joc peste tot"
           },
           {
             "id": "outside",
@@ -1404,20 +1406,20 @@
           },
           {
             "id": "2",
-            "en": "Half to seven go in, underarm or a soft overarm",
-            "ro": "Din 10, între cinci și șapte intră, de jos sau de sus, ușor",
+            "en": "Five or six go in, underarm or a soft overarm",
+            "ro": "Din 10, cinci sau șase intră, de jos sau de sus, ușor",
             "value": 1.8
           },
           {
             "id": "3",
-            "en": "Seven or more go in, overarm",
-            "ro": "Din 10, șapte sau mai multe intră, de sus",
+            "en": "Seven or eight go in, overarm",
+            "ro": "Din 10, șapte sau opt intră, de sus",
             "value": 3.2
           },
           {
             "id": "4",
-            "en": "Nine or more go in, and I can aim at a zone or a player",
-            "ro": "Din 10, nouă sau mai multe intră și pot ținti o zonă sau un jucător",
+            "en": "Nine or ten go in, and I can aim at a zone or a player",
+            "ro": "Din 10, nouă sau zece intră și pot ținti o zonă sau un jucător",
             "value": 4.4
           },
           {
@@ -1474,13 +1476,15 @@
             "id": "1",
             "en": "I rarely keep it in play",
             "ro": "Rar o țin în joc",
-            "value": 0.7
+            "value": 0.7,
+            "cap": 2.6
           },
           {
             "id": "2",
             "en": "I keep it in play on our side",
             "ro": "O țin în joc, pe partea noastră",
-            "value": 2.3
+            "value": 2.3,
+            "cap": 3.4
           },
           {
             "id": "3",
@@ -1626,7 +1630,7 @@
           {
             "id": "4",
             "en": "I move to cover before the ball is hit, and block or defend by the attacker",
-            "ro": "Mă mut să acopăr înainte de lovire și blochez sau apăr după atacant",
+            "ro": "Mă mut să acopăr atacul înainte de lovire și blochez sau apăr după atacant",
             "value": 4.7
           },
           {
@@ -1642,7 +1646,7 @@
         "scored": true,
         "weight": 0.0,
         "en": "When did you last play this game (the one you picked first) every week for a few months?",
-        "ro": "Când ai jucat ultima dată acest joc (cel ales la început) în fiecare săptămână, câteva luni la rând?",
+        "ro": "Când ai jucat ultima dată acest tip de joc (cel ales la început) în fiecare săptămână, câteva luni la rând?",
         "answers": [
           {
             "id": "now",
@@ -1652,13 +1656,13 @@
           {
             "id": "new",
             "en": "I do now, but I started this game less than a year ago",
-            "ro": "Joc așa acum, dar am început acest joc acum mai puțin de un an",
-            "cap": 4.0,
+            "ro": "Da, dar am început acest tip de joc acum mai puțin de un an",
+            "cap": 3.6,
             "limit": {
               "questions": [
                 "highest"
               ],
-              "max": 3.8
+              "max": 3.4
             }
           },
           {
@@ -1730,8 +1734,8 @@
           {
             "id": "course",
             "en": "A weekly group or a course for adults",
-            "ro": "Un grup săptămânal sau un curs pentru adulți",
-            "value": 2.9
+            "ro": "O grupă săptămânală sau un curs pentru adulți",
+            "value": 2.5
           },
           {
             "id": "school",
@@ -1752,6 +1756,12 @@
             "value": 3.7
           },
           {
+            "id": "beachranked",
+            "en": "Beach tournaments with points in the national beach ranking",
+            "ro": "Turnee pe plajă cu puncte în clasamentul național de volei pe plajă",
+            "value": 4.2
+          },
+          {
             "id": "cadet",
             "en": "Licensed with a club, as a cadet or junior",
             "ro": "Legitimație la un club, la cadeți sau juniori",
@@ -1759,23 +1769,17 @@
             "floor": 2.8
           },
           {
-            "id": "beachranked",
-            "en": "Ranked amateur beach tournaments",
-            "ro": "Turnee de amatori pe plajă, cu clasament",
-            "value": 4.2
-          },
-          {
-            "id": "beach",
-            "en": "The national beach championship",
-            "ro": "Campionatul național de volei pe plajă",
-            "value": 5.5,
-            "floor": 3.6
-          },
-          {
             "id": "juniorfinal",
             "en": "A national junior final tournament",
             "ro": "Un turneu final național de juniori",
             "value": 5.4,
+            "floor": 3.6
+          },
+          {
+            "id": "beach",
+            "en": "The national beach championship, open category",
+            "ro": "Campionatul național de volei pe plajă, categoria open",
+            "value": 5.5,
             "floor": 3.6
           },
           {
