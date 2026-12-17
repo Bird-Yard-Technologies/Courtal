@@ -368,6 +368,11 @@ public class GameService {
             }
         }
 
+        String notes = Notes.clean(in.getNotes());
+        if (notes != null && Notes.hasContactDetails(notes)) {
+            throw field("notes", "Leave out phone numbers, email addresses and links.");
+        }
+
         return new Plan(capacity, organiserPosition, named, startsAt, groupId);
     }
 
@@ -437,6 +442,7 @@ public class GameService {
         game.setPublicPositionIds(in.getPublicPositionIds());
         game.setLateCancelHours(
                 in.getLateCancelHours() == null ? null : in.getLateCancelHours().getValue());
+        game.setNotes(Notes.clean(in.getNotes()));
     }
 
     private static void addNamed(Game game, List<Named> named) {
@@ -480,6 +486,7 @@ public class GameService {
         s.put("publicPositions", List.copyOf(g.getPublicPositionIds()));
         s.put("linkJoin", g.getLinkJoin().name());
         s.put("lateCancelHours", g.getLateCancelHours());
+        s.put("notes", g.getNotes());
         return s;
     }
 

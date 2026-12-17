@@ -67,7 +67,8 @@ public class GameSeries {
             Integer priceBani,
             String paymentMethod,
             String paymentDetails,
-            Integer lateCancelHours) {}
+            Integer lateCancelHours,
+            String notes) {}
 
     record Row(
             UUID id,
@@ -133,7 +134,8 @@ public class GameSeries {
                 game.getPriceBani(),
                 game.getPaymentMethod(),
                 details.isEmpty() ? null : details.getFirst(),
-                game.getLateCancelHours());
+                game.getLateCancelHours(),
+                game.getNotes());
     }
 
     // ---------------------------------------------------------------- starting and following edits
@@ -339,6 +341,7 @@ public class GameSeries {
         game.setOpenToEveryone(template.openToEveryone());
         game.setPublicPositionIds(List.copyOf(template.publicPositionIds()));
         game.setLateCancelHours(s.groupId() == null ? template.lateCancelHours() : null);
+        game.setNotes(template.notes());
         game.setPriceBani(template.priceBani());
         game.setPaymentMethod(template.paymentMethod());
 
