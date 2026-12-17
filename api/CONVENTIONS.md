@@ -96,7 +96,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `conflict` | 409 | The state changed, for example the last spot was just taken |
 | `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
 | `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
-| `email-taken` | 409 | Sign-up with an email that already has an account |
+| `email-taken` | 409 | Sign-up with an email that already has an account, or changing my email to one |
 | `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
 | `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
 | `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |

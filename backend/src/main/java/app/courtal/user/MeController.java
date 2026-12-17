@@ -1,8 +1,11 @@
 package app.courtal.user;
 
 import app.courtal.api.MeApi;
+import app.courtal.api.model.ChangeEmailRequestDto;
 import app.courtal.api.model.MeDto;
+import app.courtal.api.model.SessionDto;
 import app.courtal.api.model.SetMySportsRequestDto;
+import app.courtal.api.model.SetPasswordRequestDto;
 import app.courtal.api.model.UpdateMeRequestDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.auth.SessionCookies;
@@ -50,6 +53,16 @@ class MeController implements MeApi {
     @Override
     public ResponseEntity<Void> deleteMyPhoto() {
         throw ApiException.notImplemented("Profile photos (COURTAL-205)");
+    }
+
+    @Override
+    public ResponseEntity<Void> changeMyEmail(ChangeEmailRequestDto body) {
+        throw ApiException.notImplemented("Changing my email (COURTAL-200)");
+    }
+
+    @Override
+    public ResponseEntity<SessionDto> setMyPassword(SetPasswordRequestDto body, String courtalSession) {
+        throw ApiException.notImplemented("Changing my password (COURTAL-200)");
     }
 
     @Override

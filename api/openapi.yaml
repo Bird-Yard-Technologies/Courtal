@@ -457,7 +457,11 @@ paths:
         may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
         notification emails start (`GET /api/v1/me/notification-settings`).
 
-        A link sent to an address the account no longer has is treated as expired.
+        A link from changing the email (`POST /api/v1/me/email`) is confirmed here too: `Me.email` becomes the address
+        the link was sent to.
+
+        A link sent to an address the account no longer has is treated as expired. So is a link to change the email
+        once another one was asked for.
       security: []
       requestBody:
         required: true
@@ -473,16 +477,27 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
-          description: "`confirmation-link-used`: this link was already used. The email it confirmed stays confirmed."
+          description: |
+            - `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed.
+            - `email-taken`: another account started using the new address after the link was sent. The email stays
+              the old one.
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-              example:
-                type: https://courtal.app/problems/confirmation-link-used
-                title: Link already used
-                status: 409
-                detail: This link was already used. Sign in to see whether your email is confirmed.
+              examples:
+                used:
+                  value:
+                    type: https://courtal.app/problems/confirmation-link-used
+                    title: Link already used
+                    status: 409
+                    detail: This link was already used. Sign in to see whether your email is confirmed.
+                taken:
+                  value:
+                    type: https://courtal.app/problems/email-taken
+                    title: Email already used
+                    status: 409
+                    detail: This email is already used. Choose another one.
         "410":
           description: |
             `confirmation-link-expired`: the link is older than 1 hour, or is not one we sent. Send a new one with
@@ -521,7 +536,10 @@ paths:
       operationId: updateMe
       summary: Change name, city, main sport or language
       description: |
-        Send only the fields to change. The website keeps `language` in step with the browser language (decision D4).
+        Send only the fields to change. The website keeps `language` in step with the browser language (decision D4)
+        only while `Me.languageSetByHand` is `false`. When the person picks a language, send `language` together with
+        `languageSetByHand: true`: from then on no client changes `language` from the browser or the phone, on any
+        device. Sending `languageSetByHand: false` goes back to following the browser.
         To clear `lastName`, send an empty string; `null` is not accepted, because it cannot be told apart from a
         field that was left out. The photo has its own endpoints (`PUT` and `DELETE /api/v1/me/photo`).
       requestBody:
@@ -569,6 +587,116 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/email:
+    post:
+      tags: [me]
+      operationId: changeMyEmail
+      summary: Change my email
+      description: |
+        Emails a single-use link to the new address, in the account's language, and tells the old address about it.
+        Nothing changes until the link is opened: the account keeps its old email, for signing in and for
+        notifications. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`, like the link
+        sent after sign-up; that page sends the token to `POST /api/v1/auth/email-confirmation/confirm`. Then
+        `Me.email` is the new address, it counts as confirmed, and signing in with email and password uses it. Signing
+        in with Google keeps working as before.
+
+        Asking again, for the same or another address, stops the earlier link from working. Too many links in a short
+        time get `429`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeEmailRequest"
+            example:
+              email: andrei.nou@example.com
+      responses:
+        "202":
+          description: A link is on its way to the new address.
+        "400":
+          description: The address is not valid, or is already the account's email.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/validation
+                title: Some fields are not valid
+                status: 400
+                detail: Check the fields listed in errors.
+                errors:
+                  - field: email
+                    message: This is already your email.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: |
+            `email-taken`: another account uses this address. The answer says nothing about that account.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/email-taken
+                title: Email already used
+                status: 409
+                detail: This email is already used. Choose another one.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/me/password:
+    put:
+      tags: [me]
+      operationId: setMyPassword
+      summary: Change my password, or set one
+      description: |
+        - An account with a password (`email` in `Me.signInMethods`) sends `currentPassword` too. When it is missing or
+          wrong, the answer is a `400` with `currentPassword` in `errors`.
+        - An account that only signs in with Google has no password yet: it sends `newPassword` alone, and can then
+          also sign in with `Me.email` and the password.
+
+        Every session of the account ends, on every device, and the answer is a new session for this one, delivered
+        like a sign-in (`Courtal-Session`). Too many tries in a short time get `429`.
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPasswordRequest"
+            examples:
+              change:
+                summary: Changing the password
+                value:
+                  currentPassword: correct-horse-battery
+                  newPassword: a-new-long-password
+              set:
+                summary: Setting one for an account that only signs in with Google
+                value:
+                  newPassword: a-new-long-password
+      responses:
+        "200":
+          $ref: "#/components/responses/SessionOk"
+        "400":
+          description: The current password is missing or wrong, or the new one is too short or too easy to guess.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/validation
+                title: Some fields are not valid
+                status: 400
+                detail: Check the fields listed in errors.
+                errors:
+                  - field: currentPassword
+                    message: This is not your current password.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/me/photo:
     put:
@@ -1034,6 +1162,55 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GameNotFound"
+
+  /api/v1/games/{gameId}/calendar.ics:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [games]
+      operationId: getGameCalendar
+      summary: One of my games as a calendar file
+      description: |
+        The same `.ics` file as `getInviteCalendar`, for "Add to calendar" on the game sheet and the organiser sheet:
+        the same event, so adding it from both places keeps one event in the calendar. For the organiser and the
+        players with a spot; to anyone else, someone who asked to join or is on the reserve list included, the game
+        does not exist. Not available for "Find one later" games until the time is set. The title is in the
+        account's language.
+      responses:
+        "200":
+          description: The calendar file.
+          content:
+            text/calendar:
+              schema:
+                type: string
+              example: |
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Courtal//Courtal//EN
+                BEGIN:VEVENT
+                UID:3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a@courtal.app
+                DTSTART;TZID=Europe/Bucharest:20261212T190000
+                DTEND;TZID=Europe/Bucharest:20261212T203000
+                SUMMARY:Football 6v6
+                LOCATION:Făget Sport Arena
+                DESCRIPTION:https://courtal.app/g/7KQ2
+                END:VEVENT
+                END:VCALENDAR
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          description: "`time-not-set`: a \"Find one later\" game whose time is not set yet."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/time-not-set
+                title: Time not set yet
+                status: 409
+                detail: The organiser has not picked the time yet.
 
   /api/v1/games/{gameId}/invite-message:
     parameters:
@@ -7762,6 +7939,11 @@ components:
 
     SignInMethod:
       type: string
+      description: |
+        A way to sign in to an account:
+        - `email`: with the email and a password;
+        - `google`: with Google;
+        - `apple`: with Apple, for the mobile apps later.
       enum: [email, google, apple]
 
     Me:
@@ -7769,7 +7951,7 @@ components:
       description: |
         The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
         appear in any schema.
-      required: [id, email, emailConfirmedAt, firstName, lastName, cityId, place, location, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
+      required: [id, email, emailConfirmedAt, firstName, lastName, cityId, place, location, mainSport, language, languageSetByHand, avatarUrl, sports, signInMethods, createdAt]
       properties:
         id:
           type: string
@@ -7811,6 +7993,12 @@ components:
           description: "`all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise."
         language:
           $ref: "#/components/schemas/Language"
+        languageSetByHand:
+          type: boolean
+          description: |
+            `true` once the person picked `language` themselves: it then wins over the browser's language everywhere,
+            in emails and notifications too. While it is `false`, the website keeps `language` in step with the
+            browser. `false` for new accounts.
         avatarUrl:
           $ref: "#/components/schemas/AvatarUrl"
         sports:
@@ -7820,7 +8008,10 @@ components:
             $ref: "#/components/schemas/MySport"
         signInMethods:
           type: array
-          description: How this account can sign in.
+          description: |
+            How this account can sign in, to show on the Account sheet, each method once. With `email` in the list the
+            account has a password, which can be changed; without it, the person can set one
+            (`PUT /api/v1/me/password`), and `email` is then added.
           items:
             $ref: "#/components/schemas/SignInMethod"
         createdAt:
@@ -7954,6 +8145,30 @@ components:
           minLength: 10
           maxLength: 128
 
+    ChangeEmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: The new address.
+
+    SetPasswordRequest:
+      type: object
+      required: [newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The password the account has now. Needed unless the account only signs in with Google.
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+
     EmailConfirmationRequest:
       type: object
       required: [token]
@@ -7988,6 +8203,9 @@ components:
           description: "`all`, or a sport id."
         language:
           $ref: "#/components/schemas/Language"
+        languageSetByHand:
+          type: boolean
+          description: Send `true` together with `language` when the person picks the language themselves.
 
     SetMySportsRequest:
       type: object
@@ -11901,6 +12119,7 @@ components:
         location: null
         mainSport: football
         language: ro
+        languageSetByHand: false
         avatarUrl: null
         sports:
           - sportId: football
@@ -11921,6 +12140,7 @@ components:
         location: null
         mainSport: football
         language: ro
+        languageSetByHand: false
         avatarUrl: /api/v1/players/3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63/photo?v=8f14e45f
         sports:
           - sportId: football
@@ -11949,6 +12169,7 @@ components:
           lng: 23.500972
         mainSport: football
         language: ro
+        languageSetByHand: false
         avatarUrl: null
         sports:
           - sportId: football
@@ -11970,6 +12191,7 @@ components:
           location: null
           mainSport: football
           language: ro
+          languageSetByHand: false
           avatarUrl: null
           sports:
             - sportId: football
@@ -11993,6 +12215,7 @@ components:
           location: null
           mainSport: all
           language: ro
+          languageSetByHand: false
           avatarUrl: null
           sports: []
           signInMethods: [email]

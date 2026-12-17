@@ -38,6 +38,7 @@ public final class MeMapper {
                         : new PointDto(user.getLocationLat(), user.getLocationLng()),
                 user.getMainSportId() == null ? ALL_SPORTS : user.getMainSportId(),
                 LanguageDto.fromValue(user.getLanguage().name()),
+                false, // languageSetByHand: stored from COURTAL-200
                 null, // avatarUrl: photos are served from COURTAL-205
                 user.getSports().stream()
                         .map(s -> toDto(s, levels.get(s.getSportId())))
