@@ -386,6 +386,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 own={own.game}
                 onSeries={own.setSeries}
                 onSeriesFailed={own.reload}
+                onListChanged={() => void reload()}
                 reference={reference}
                 actions={organiser}
                 onOpenPerson={(userId, opens) => openPerson(userId, opens, game)}

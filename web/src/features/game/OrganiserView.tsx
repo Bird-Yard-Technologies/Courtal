@@ -15,6 +15,7 @@ import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
 
 import { CostSplitBlock } from "./CostSplit";
+import { GroupSignUpList } from "./GroupSignUpList";
 import { closedNote, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
 import {
@@ -139,8 +140,11 @@ export function OrganiserBody({
   onOpenPerson,
   onSeries,
   onSeriesFailed,
+  onListChanged,
 }: {
   game: GameDetail;
+  /** A game of a group: a move on the list changed who plays (COURTAL-163). */
+  onListChanged?: () => void;
   /** The same game as the organiser's API gives it, once loaded: it has the series and who confirmed. */
   own: Game | undefined;
   reference: GameSheetReference;
@@ -217,31 +221,38 @@ export function OrganiserBody({
         </>
       ) : null}
 
-      <h3 className={styles.orgLine}>{t.players}</h3>
-      <ul className={styles.players} aria-label={t.players}>
-        {players.map((row) => (
-          <li key={row.key} className={styles.memberRow}>
-            <Person
-              name={row.name}
-              initial={row.initial}
-              sub={row.sub}
-              tone={row.tone}
-              onOpen={row.opens === "none" ? undefined : () => onOpenPerson(row.userId, row.opens)}
-            />
-            {active && row.canRemove ? (
-              <button
-                type="button"
-                className={styles.memberButton}
-                aria-label={format(t.removeLabel, { name: row.firstName })}
-                disabled={actions.busy}
-                onClick={() => setRemoving(row)}
-              >
-                {t.remove}
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {game.groupId ? (
+        // A game of a group: the organiser's list with Playing, Reserves and the rest (COURTAL-163).
+        <GroupSignUpList game={game} reference={reference} onChanged={() => onListChanged?.()} />
+      ) : (
+        <>
+          <h3 className={styles.orgLine}>{t.players}</h3>
+          <ul className={styles.players} aria-label={t.players}>
+            {players.map((row) => (
+              <li key={row.key} className={styles.memberRow}>
+                <Person
+                  name={row.name}
+                  initial={row.initial}
+                  sub={row.sub}
+                  tone={row.tone}
+                  onOpen={row.opens === "none" ? undefined : () => onOpenPerson(row.userId, row.opens)}
+                />
+                {active && row.canRemove ? (
+                  <button
+                    type="button"
+                    className={styles.memberButton}
+                    aria-label={format(t.removeLabel, { name: row.firstName })}
+                    disabled={actions.busy}
+                    onClick={() => setRemoving(row)}
+                  >
+                    {t.remove}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {series ? <SeriesBlock series={series} onChanged={onSeries} onFailed={onSeriesFailed} /> : null}
 
