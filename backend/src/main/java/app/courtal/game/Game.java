@@ -119,6 +119,10 @@ public class Game {
     @Column(name = "sign_up_late_after")
     private Instant signUpLateAfter;
 
+    /** A game outside a group: leaving less than this many hours before the start is late (COURTAL-189). */
+    @Column(name = "late_cancel_hours")
+    private Integer lateCancelHours;
+
     /** When the members were told sign-up is open, and when the list was decided. */
     @Column(name = "sign_up_opened_at")
     private Instant signUpOpenedAt;
@@ -360,6 +364,21 @@ public class Game {
     }
 
     /** The three times of sign-up, from the group's settings. */
+    public Integer getLateCancelHours() {
+        return lateCancelHours;
+    }
+
+    public void setLateCancelHours(Integer hours) {
+        this.lateCancelHours = hours;
+    }
+
+    /** When leaving starts to be late in a game outside a group, or {@code null} when it never is. */
+    public Instant lateCancelFrom() {
+        return lateCancelHours == null || startsAt == null
+                ? null
+                : startsAt.minus(java.time.Duration.ofHours(lateCancelHours));
+    }
+
     public void setSignUpTimes(Instant opensAt, Instant closesAt, Instant lateAfter) {
         this.signUpOpensAt = opensAt;
         this.signUpClosesAt = closesAt;
