@@ -670,9 +670,7 @@
   "auth": {
     "createAccount": "Creează cont",
     "welcomeBack": "Bine ai revenit",
-    "continueWithApple": "Continuă cu Apple",
     "continueWithGoogle": "Continuă cu Google",
-    "signInWithApple": "Intră în cont cu Apple",
     "signInWithGoogle": "Intră în cont cu Google",
     "or": "sau",
     "email": "Email",
@@ -681,7 +679,6 @@
     "signIn": "Intră în cont",
     "forgot": "Ai uitat parola?",
     "resetSent": "Link de resetare trimis",
-    "appleUnavailable": "Intrarea în cont cu Apple nu este disponibilă încă.",
     "googleUnavailable": "Intrarea în cont cu Google nu este disponibilă acum.",
     "googleFailed": "Intrarea în cont cu Google nu a reușit. Încearcă din nou.",
     "emailMissing": "Scrie adresa ta de email.",
