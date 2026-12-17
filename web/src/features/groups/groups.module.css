@@ -1,0 +1,266 @@
+/* Groups (COURTAL-159): "Your groups" on the Games tab, the group sheet and its form. */
+
+.section {
+  margin-top: 28px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+  color: var(--color-abyss);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupRow:focus-visible,
+.nextGame:focus-visible,
+.person:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.groupText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.groupName {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.groupLine,
+.sub,
+.personLine {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.waiting {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-tile);
+  background: var(--color-fresh);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.note,
+.empty {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.empty {
+  margin-top: 14px;
+}
+
+.sub {
+  margin: 0;
+}
+
+.label {
+  margin: 18px 0 6px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.nextGame {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-info);
+  color: var(--color-abyss);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nextWhen {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.nextVenue {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.list {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-info);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 6px;
+  padding: 6px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-divider);
+}
+
+.person {
+  display: flex;
+  flex: 1 1 7rem;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  text-align: left;
+}
+
+button.person {
+  cursor: pointer;
+}
+
+.personText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.personName {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rowButton {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: var(--color-tag);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accept {
+  background: var(--color-green);
+}
+
+.rowButton:focus-visible,
+.danger:focus-visible {
+  outline: 2px solid var(--color-abyss);
+  outline-offset: 2px;
+}
+
+.rowButton:disabled,
+.danger:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.invitedTag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-status-green);
+}
+
+.danger {
+  display: block;
+  min-height: 44px;
+  margin: 18px auto 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-danger);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footerButton {
+  flex: 1 1 10rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.error {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-danger);
+}
