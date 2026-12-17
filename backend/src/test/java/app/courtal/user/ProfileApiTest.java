@@ -88,21 +88,26 @@ class ProfileApiTest extends IntegrationTest {
                 "PATCH",
                 "/api/v1/me",
                 "{\"firstName\":\" Andrei \",\"lastName\":\"Pop\",\"cityId\":\"buc\",\"mainSport\":\"football\","
-                        + "\"language\":\"ro\",\"avatarUrl\":\"https://cdn.example.com/a.jpg\"}"));
+                        + "\"language\":\"ro\"}"));
         assertThat(me.get("firstName").asString()).isEqualTo("Andrei");
         assertThat(me.get("lastName").asString()).isEqualTo("Pop");
         assertThat(me.get("cityId").asString()).isEqualTo("buc");
         assertThat(me.get("mainSport").asString()).isEqualTo("football");
         assertThat(me.get("language").asString()).isEqualTo("ro");
-        assertThat(me.get("avatarUrl").asString()).isEqualTo("https://cdn.example.com/a.jpg");
 
-        JsonNode cleared =
-                ok(call("PATCH", "/api/v1/me", "{\"lastName\":\"\",\"avatarUrl\":\"\",\"mainSport\":\"all\"}"));
+        JsonNode cleared = ok(call("PATCH", "/api/v1/me", "{\"lastName\":\"\",\"mainSport\":\"all\"}"));
         assertThat(cleared.get("lastName").isNull()).isTrue();
-        assertThat(cleared.get("avatarUrl").isNull()).isTrue();
         assertThat(cleared.get("mainSport").asString()).isEqualTo("all");
         assertThat(cleared.get("firstName").asString()).isEqualTo("Andrei");
         assertThat(cleared.get("cityId").asString()).isEqualTo("buc");
+    }
+
+    /** Photos are uploaded, never loaded from an address someone typed (COURTAL-204). */
+    @Test
+    void anAddressIsNotAcceptedAsPhoto() throws Exception {
+        call("PATCH", "/api/v1/me", "{\"firstName\":\"Andrei\",\"avatarUrl\":\"https://cdn.example.com/a.jpg\"}");
+        assertThat(ok(call("GET", "/api/v1/me", null)).get("avatarUrl").isNull())
+                .isTrue();
     }
 
     @Test
@@ -110,8 +115,6 @@ class ProfileApiTest extends IntegrationTest {
         assertFieldError(call("PATCH", "/api/v1/me", "{\"cityId\":\"paris\"}"), "cityId");
         assertFieldError(call("PATCH", "/api/v1/me", "{\"mainSport\":\"chess\"}"), "mainSport");
         assertFieldError(call("PATCH", "/api/v1/me", "{\"firstName\":\"   \"}"), "firstName");
-        assertFieldError(
-                call("PATCH", "/api/v1/me", "{\"avatarUrl\":\"http://plain.example.com/a.jpg\"}"), "avatarUrl");
         assertThat(call("PATCH", "/api/v1/me", "{\"language\":\"fr\"}").statusCode())
                 .isEqualTo(400);
     }

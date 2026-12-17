@@ -14,6 +14,7 @@ import app.courtal.common.error.ProblemHandler;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /** {@code /api/v1/me}: the signed-in user's own account. */
 @RestController
@@ -42,6 +43,16 @@ class MeController implements MeApi {
     @Override
     public ResponseEntity<MeDto> setMySports(SetMySportsRequestDto body) {
         return ResponseEntity.ok(views.of(profiles.setSports(CurrentUser.id(), body.getSports())));
+    }
+
+    @Override
+    public ResponseEntity<MeDto> setMyPhoto(MultipartFile photo) {
+        throw ApiException.notImplemented("Profile photos (COURTAL-205)");
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteMyPhoto() {
+        throw ApiException.notImplemented("Profile photos (COURTAL-205)");
     }
 
     @Override
