@@ -134,6 +134,25 @@ export function organisedCardContent(
   return { ...content, status: "organiser", statusLabel };
 }
 
+/**
+ * A game of your group waiting for your answer (COURTAL-162): the card says until when you can sign up,
+ * "Sign up by Sat 20:00", in Cluj's time.
+ */
+export function signUpCardContent(
+  game: MyGame & { startsAt: string; signUpClosesAt: string },
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+): CardContent {
+  const closes = bucharestDate(game.signUpClosesAt);
+  const when = `${ref.weekdays[weekdayIndex(closes)]} ${bucharestTime(game.signUpClosesAt)}`;
+  return {
+    ...common(game, undefined, ref, t, language),
+    status: "confirm",
+    statusLabel: format(t.signUpBy, { when }),
+  };
+}
+
 /** "Every Wed", "În fiecare mie": Romanian writes weekdays in lower case inside a phrase. */
 function everyLabel(weekday: string, t: Texts, language: Language): string {
   return format(t.every, { day: language === "ro" ? weekday.toLocaleLowerCase("ro") : weekday });

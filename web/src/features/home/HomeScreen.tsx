@@ -14,6 +14,7 @@ import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 import type { RequestsReference } from "@/features/requests/request";
+import { SignUpCards } from "@/features/groups/SignUpCards";
 import { useMyRequests } from "@/features/requests/requests-data";
 import { ResultsScreen } from "@/features/requests/ResultsScreen";
 import { RequestParam } from "@/features/requests/results-url";
@@ -177,6 +178,14 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
       {listed === null || (listed && listed.length > 0) ? (
         <YourRequests requests={listed} reference={requestsReference} />
       ) : null}
+
+      {/* Games of your groups that wait for your answer (COURTAL-162) */}
+      <SignUpCards
+        reference={reference}
+        enabled={!!me}
+        className={styles.section}
+        listClassName={styles.carousel}
+      />
 
       <section className={styles.section} aria-labelledby="open-games">
         <div className={styles.sectionHead}>

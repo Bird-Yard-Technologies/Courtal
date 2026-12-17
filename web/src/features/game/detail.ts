@@ -93,8 +93,10 @@ export function pickablePositions(
   ref: GameSheetReference,
 ): { positionId: string; label: string; open: number }[] {
   if (!game.positionsEnabled) return [];
+  // In a group's game a member may sign up for a full position too, and waits among its reserves.
+  const group = !!game.signUp;
   return game.openPositions.flatMap(({ positionId, open }) =>
-    positionId && open > 0
+    positionId && (open > 0 || group)
       ? [{ positionId, label: ref.positions[positionId]?.label ?? positionId, open }]
       : [],
   );
@@ -117,7 +119,29 @@ export function closedNote(game: GameDetail, t: Texts): string | null {
  * before you have asked.
  */
 export function showsPicker(game: GameDetail, t: Texts): boolean {
+  // A group's game (COURTAL-162): while sign-up is open or decided, before you answer or after "Not this week".
+  if (game.signUp && game.myStatus !== "organiser") {
+    return (
+      game.positionsEnabled &&
+      game.status === "scheduled" &&
+      game.signUp.state !== "not_open" &&
+      (!game.myStatus || game.myStatus === "declined_week")
+    );
+  }
   return game.positionsEnabled && !game.myStatus && closedNote(game, t) === null;
+}
+
+/** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. */
+export function whenAt(timestamp: string, t: Texts, language: Language): string {
+  return format(t.whenAt, {
+    date: shortDate(bucharestDate(timestamp), language),
+    time: bucharestTime(timestamp),
+  });
+}
+
+/** Whether leaving now counts as a late cancellation: after the group's late time (COURTAL-162). */
+export function leavingIsLate(game: GameDetail, now: number): boolean {
+  return !!game.signUp && Date.parse(game.signUp.lateAfter) <= now;
 }
 
 /** "1 open", "3 open": how many spots a position has left. */

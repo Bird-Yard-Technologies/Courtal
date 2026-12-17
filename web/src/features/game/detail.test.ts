@@ -20,6 +20,7 @@ import {
   type GameDetail,
   type PlayerProfile,
   type PlayerSummary,
+  leavingIsLate,
 } from "./detail";
 import { gameSheetReference } from "./reference";
 
@@ -337,5 +338,49 @@ describe("helpers", () => {
     // Nothing to say: the sheet loads the game again and shows how things are.
     expect(problemMessage("https://courtal.app/problems/already-joined", "x", en.t)).toBeNull();
     expect(problemMessage("https://courtal.app/problems/nothing-to-cancel", "x", en.t)).toBeNull();
+  });
+});
+
+describe("a game of your group (COURTAL-162)", () => {
+  const signUp = {
+    state: "open" as const,
+    opensAt: "2026-12-15T16:00:00Z",
+    closesAt: "2026-12-16T18:00:00Z",
+    lateAfter: "2026-12-16T20:00:00Z",
+    prioritySubgroup: null,
+    myPositionId: null,
+    myReason: null,
+    belowMinimum: null,
+  };
+  const group = (changes: Partial<GameDetail> = {}) =>
+    football({
+      groupId: "6b1f0c2e-8a4d-4f3b-9c7e-2d5a8b1c4e6f",
+      signUp,
+      myStatus: null,
+      openPositions: [
+        { positionId: "gk", open: 0 },
+        { positionId: "def", open: 2 },
+      ],
+      ...changes,
+    });
+
+  it("lets you sign up for a full position too, where you wait among its reserves", () => {
+    expect(pickablePositions(group(), en.ref).map((p) => p.positionId)).toEqual(["gk", "def"]);
+    expect(pickablePositions(football({ openPositions: [{ positionId: "gk", open: 0 }] }), en.ref)).toEqual(
+      [],
+    );
+  });
+
+  it("asks for a position before you answer, or after Not this week, but not before sign-up opens", () => {
+    expect(showsPicker(group(), en.t)).toBe(true);
+    expect(showsPicker(group({ myStatus: "declined_week" }), en.t)).toBe(true);
+    expect(showsPicker(group({ myStatus: "signed_up" }), en.t)).toBe(false);
+    expect(showsPicker(group({ signUp: { ...signUp, state: "not_open" } }), en.t)).toBe(false);
+  });
+
+  it("counts leaving as late after the group's late time", () => {
+    expect(leavingIsLate(group(), Date.parse("2026-12-16T19:59:00Z"))).toBe(false);
+    expect(leavingIsLate(group(), Date.parse("2026-12-16T20:00:00Z"))).toBe(true);
+    expect(leavingIsLate(football(), Date.parse("2026-12-30T20:00:00Z"))).toBe(false);
   });
 });
