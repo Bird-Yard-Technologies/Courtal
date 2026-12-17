@@ -11,6 +11,7 @@ import app.courtal.auth.CurrentUser;
 import app.courtal.auth.SessionCookies;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.photo.ProfilePhotos;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,11 +24,13 @@ class MeController implements MeApi {
     private final ProfileService profiles;
     private final SessionCookies cookies;
     private final MeViews views;
+    private final ProfilePhotos photos;
 
-    MeController(ProfileService profiles, SessionCookies cookies, MeViews views) {
+    MeController(ProfileService profiles, SessionCookies cookies, MeViews views, ProfilePhotos photos) {
         this.profiles = profiles;
         this.cookies = cookies;
         this.views = views;
+        this.photos = photos;
     }
 
     @Override
@@ -47,12 +50,14 @@ class MeController implements MeApi {
 
     @Override
     public ResponseEntity<MeDto> setMyPhoto(MultipartFile photo) {
-        throw ApiException.notImplemented("Profile photos (COURTAL-205)");
+        photos.set(CurrentUser.id(), photo);
+        return getMe();
     }
 
     @Override
     public ResponseEntity<Void> deleteMyPhoto() {
-        throw ApiException.notImplemented("Profile photos (COURTAL-205)");
+        photos.remove(CurrentUser.id());
+        return ResponseEntity.noContent().build();
     }
 
     @Override
