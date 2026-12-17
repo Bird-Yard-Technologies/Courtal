@@ -1,5 +1,5 @@
 import { plural } from "@/features/games/card";
-import { LEVEL_BARS, levelBars, levelText, type PlayerLevel } from "@/features/level/level";
+import { fromOlderSurvey, LEVEL_BARS, levelBars, levelText, type PlayerLevel } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
@@ -44,7 +44,8 @@ export type LevelRow = {
 /**
  * The Level card's rows: every sport you play (from your profile) or have played (from your stats), in the
  * seed's order. A sport whose survey you took shows that level, with the band's name once your levels have
- * loaded. The others show as unleveled: a level set before the surveys is not a 0 to 7 level (D24).
+ * loaded. The others show as unleveled: a level set before the surveys is not a 0 to 7 level (D24). A level
+ * from an older survey than the sport's survey now offers the new one in place of the games played (COURTAL-181).
  */
 export function levelRows(
   sports: readonly MySport[],
@@ -57,6 +58,7 @@ export function levelRows(
   const mine = new Map(sports.map((sport) => [sport.sportId, sport]));
   const played = new Map((stats?.sports ?? []).map((sport) => [sport.sportId, sport]));
   const bands = new Map((levels ?? []).map((level) => [level.sportId, level.band.name]));
+  const older = new Set((levels ?? []).filter(fromOlderSurvey).map((level) => level.sportId));
   return ref.sports
     .filter((sport) => mine.has(sport.id) || played.has(sport.id))
     .map((sport) => {
@@ -71,7 +73,7 @@ export function levelRows(
           bars: LEVEL_BARS,
           filled: levelBars(surveyed),
           surveyed: true,
-          note,
+          note: older.has(sport.id) ? t.newSurvey : note,
         };
       }
       return {
