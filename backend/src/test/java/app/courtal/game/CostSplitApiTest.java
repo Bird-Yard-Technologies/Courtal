@@ -229,7 +229,11 @@ class CostSplitApiTest extends GameTestSupport {
         assertThat(without.get("shareRon").asInt()).isEqualTo(34);
         ok(call(andrei.token(), "POST", reminders(game), null));
         assertThat(notes(mara, "payment_reminder")).as("left out again").isEmpty();
-        assertThat(notes(ion, "payment_reminder")).hasSize(2);
+        // His two unread reminders are one notification, with the share as it is now.
+        assertThat(notes(ion, "payment_reminder"))
+                .singleElement()
+                .satisfies(n ->
+                        assertThat(n.get("text").asString()).isEqualTo("You still owe Andrei 34 RON for Football 6v6"));
     }
 
     @Test
