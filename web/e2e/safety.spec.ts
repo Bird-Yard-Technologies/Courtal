@@ -177,6 +177,8 @@ test.describe("Report and Block", () => {
     server.blocked.add(CRISTI);
     server.blocked.add(ANA);
     await page.goto("/profile");
+    // Profile has loaded you before its settings do anything.
+    await expect(page.getByRole("button", { name: /^Delete account/ })).toBeEnabled();
     await page.getByRole("button", { name: "Blocked people" }).click();
     const sheet = page.locator('dialog[data-sheet="blocked"]');
     await expect(sheet).toHaveAttribute("data-state", "open");
