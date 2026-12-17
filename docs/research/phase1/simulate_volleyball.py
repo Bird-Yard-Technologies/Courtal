@@ -5,7 +5,7 @@ repo = sys.argv[1]
 import os, tempfile
 _t = tempfile.mkdtemp(); os.makedirs(os.path.join(_t, "docs")); sys.argv = ["level-survey.py", _t]  # the module runs main on import: let it write into a temp folder
 spec = importlib.util.spec_from_file_location("ls", f"{repo}/docs/level-survey.py"); ls = importlib.util.module_from_spec(spec); spec.loader.exec_module(ls)
-qs = ls.survey("volleyball")
+qs = getattr(ls, "survey_v1", ls.survey)("volleyball")  # version 1, as phase 1 ran it
 order = [q["id"] for q in qs]
 
 # Answers are indexes, weakest = 0. "true" is the level an experienced organiser would give after watching two games:

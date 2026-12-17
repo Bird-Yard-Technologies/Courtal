@@ -38,6 +38,11 @@ export const test = base.extend<Options>({
       (url) => url.pathname === "/api/v1/me/groups",
       (route) => route.fulfill({ json: [] }),
     );
+    // Nobody owes the group anything unless a test says so (e2e/attendance.spec.ts).
+    await page.route(
+      (url) => /^\/api\/v1\/groups\/[^/]+\/unpaid$/.test(url.pathname),
+      (route) => route.fulfill({ json: { totalRon: 0, members: [] } }),
+    );
     if (signedIn && baseURL) {
       await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL }]);
     }

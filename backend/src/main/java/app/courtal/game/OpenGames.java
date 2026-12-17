@@ -4,6 +4,7 @@ import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.MyGameStatusDto;
 import app.courtal.api.model.OpenGameDto;
 import app.courtal.api.model.OpenGamesPageDto;
+import app.courtal.api.model.PlayersLevelDto;
 import app.courtal.api.model.PublicPositionDto;
 import app.courtal.api.model.VenueDto;
 import app.courtal.common.PageCursor;
@@ -209,6 +210,7 @@ public class OpenGames {
                     mine.put(rs.getObject("game_id", UUID.class), rs.getString("status"));
                 });
 
+        Map<UUID, PlayersLevelDto> spans = spans(ids);
         Map<String, List<FormatPosition>> formats = new HashMap<>();
         List<OpenGameDto> cards = new ArrayList<>();
         for (Row r : page) {
@@ -250,9 +252,38 @@ public class OpenGames {
                     r.organiserFirstName(),
                     status == null ? null : MyGameStatusDto.fromValue(status),
                     null,
-                    null)); // playersLevel: COURTAL-191 computes the span
+                    spans.get(r.id())));
         }
         return cards;
+    }
+
+    /**
+     * The lowest and highest level of a game's players holding a spot, in the game's sport, the organiser included
+     * (COURTAL-191). Players without a level and guests are left out. For a game {@code g}; no row of levels gives
+     * {@code lo} and {@code hi} {@code null}.
+     */
+    public static final String SPAN = """
+            SELECT min(spl.level) AS lo, max(spl.level) AS hi FROM memberships sm
+            JOIN player_levels spl ON spl.user_id = sm.user_id AND spl.sport_id = g.sport_id
+            WHERE sm.game_id = g.id AND sm.status = 'accepted'
+            """;
+
+    /** The span of each game's levels; games where nobody has a level are missing. */
+    private Map<UUID, PlayersLevelDto> spans(List<UUID> ids) {
+        Map<UUID, PlayersLevelDto> spans = new HashMap<>();
+        if (ids.isEmpty()) {
+            return spans;
+        }
+        jdbc.query(
+                "SELECT g.id, span.lo, span.hi FROM games g CROSS JOIN LATERAL (" + SPAN + ") span"
+                        + " WHERE g.id IN (:ids) AND span.lo IS NOT NULL",
+                Map.of("ids", ids),
+                rs -> {
+                    spans.put(
+                            rs.getObject("id", UUID.class),
+                            new PlayersLevelDto(rs.getBigDecimal("lo"), rs.getBigDecimal("hi")));
+                });
+        return spans;
     }
 
     private String ownCity(UUID userId) {

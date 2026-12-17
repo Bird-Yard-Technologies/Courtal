@@ -60,6 +60,21 @@ public class PlayerStats {
         return levels;
     }
 
+    /** The position each person prefers in this sport ({@code MySport.preferredPositionId}); none are missing. */
+    public Map<UUID, String> preferredPositions(Collection<UUID> userIds, String sportId) {
+        Map<UUID, String> positions = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            jdbc.query(
+                    "SELECT user_id, preferred_position_id FROM sport_profiles"
+                            + " WHERE user_id IN (:ids) AND sport_id = :sport AND preferred_position_id IS NOT NULL",
+                    Map.of("ids", userIds, "sport", sportId),
+                    rs -> {
+                        positions.put(rs.getObject("user_id", UUID.class), rs.getString("preferred_position_id"));
+                    });
+        }
+        return positions;
+    }
+
     /** Games of the sport each person played; people with none are missing. */
     public Map<UUID, Integer> gamesPlayed(Collection<UUID> userIds, String sportId) {
         Map<UUID, Integer> played = new HashMap<>();

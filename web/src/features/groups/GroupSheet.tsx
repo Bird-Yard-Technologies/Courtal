@@ -16,6 +16,7 @@ import { GAME_SHEET } from "@/features/game/GameSheet";
 import { PLAYER_SHEET } from "@/features/game/PlayerSheet";
 import { levelText } from "@/features/level/level";
 
+import { GroupUnpaidList } from "./GroupUnpaid";
 import { act, type Group, type GroupMembers } from "./groups-api";
 import styles from "./groups.module.css";
 
@@ -319,6 +320,8 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
           ) : null}
 
           {organiser && onlyMe ? <p className={styles.empty}>{t.empty}</p> : null}
+
+          {organiser && groupId ? <GroupUnpaidList groupId={groupId} /> : null}
 
           {organiser ? (
             <>

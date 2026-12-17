@@ -10,6 +10,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 
 import {
+  ATTENDANCE,
   MAX_DETAILS,
   MAX_PRICE,
   METHODS,
@@ -23,7 +24,9 @@ import {
   requestsSentText,
   revolutLink,
   shareOf,
+  showsAttendance,
   splitLine,
+  type Attendance,
   type CostSplit,
   type Draft,
   type MyPayment,
@@ -158,6 +161,29 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
     }
   }
 
+  /** Came, Did not come or Cancelled late, from the game's start (COURTAL-165, F5). */
+  async function setAttendance(membershipId: string, attendance: Attendance) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/games/{gameId}/attendance/{membershipId}", {
+        params: { path: { gameId: game.id, membershipId } },
+        body: { attendance },
+        headers: await csrfHeaders(api),
+      });
+      if (data) keep(data);
+      else {
+        showToast(t.attendanceFailed);
+        await load();
+      }
+    } catch {
+      showToast(t.attendanceFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send() {
     if (busy) return;
     if (!inputOf(shown)) {
@@ -191,6 +217,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
     }
   }
 
+  const attendance = showsAttendance(current);
   const details = detailsLabel(shown.method, t);
   const detailsKey = shown.method === "cash" ? null : shown.method;
 
@@ -261,20 +288,41 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
           </div>
         ) : null}
         {current.players.length ? (
-          <ul className={styles.payers} aria-label={t.costSplit}>
+          <ul className={styles.payers} aria-label={attendance ? t.attendanceList : t.costSplit}>
             {current.players.map((player) => (
               <li key={player.membershipId} className={styles.payer}>
                 <Avatar name={player.firstName} size="small" />
                 <span className={styles.payerName}>{player.firstName}</span>
-                <button
-                  type="button"
-                  className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
-                  aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, { name: player.firstName })}
-                  disabled={busy}
-                  onClick={() => void togglePaid(player.membershipId, !player.paid)}
-                >
-                  {player.paid ? t.paid : t.notPaid}
-                </button>
+                <span className={styles.payerActions}>
+                  {player.attendance ? (
+                    <select
+                      className={`${styles.attendance} ${player.attendance === "came" ? "" : styles.attendanceOff}`}
+                      aria-label={format(t.attendanceLabel, { name: player.firstName })}
+                      value={player.attendance}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void setAttendance(player.membershipId, event.target.value as Attendance)
+                      }
+                    >
+                      {ATTENDANCE.map((value) => (
+                        <option key={value} value={value}>
+                          {t.attendance[value]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
+                    aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, {
+                      name: player.firstName,
+                    })}
+                    disabled={busy}
+                    onClick={() => void togglePaid(player.membershipId, !player.paid)}
+                  >
+                    {player.paid ? t.paid : t.notPaid}
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
@@ -290,6 +338,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
         >
           {current.requestsSentAt ? t.sendReminder : t.sendRequests}
         </Button>
+        <p className={styles.payDetailsNote}>{t.costNote}</p>
       </div>
     </>
   );

@@ -262,7 +262,16 @@
     "tookSpot": "Ești în joc",
     "offerTaken": "Altcineva a luat locul înaintea ta.",
     "offerExpired": "Oferta s-a încheiat.",
-    "takeFailed": "Locul nu a putut fi luat. Încearcă din nou."
+    "takeFailed": "Locul nu a putut fi luat. Încearcă din nou.",
+    "attendance": {
+      "came": "A venit",
+      "no_show": "Nu a venit",
+      "late_cancel": "A anulat târziu"
+    },
+    "attendanceLabel": "Prezența: {name}",
+    "attendanceList": "Cine a venit și cine a plătit",
+    "costNote": "Courtal trimite cererile și ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
+    "attendanceFailed": "Schimbarea nu a putut fi salvată. Încearcă din nou."
   },
   "gameCard": {
     "join": "Intră",
@@ -295,6 +304,7 @@
     "unleveled": "Fără nivel",
     "setLevel": "Alege-ți nivelul",
     "changeLevel": "Schimbă-ți nivelul",
+    "newSurvey": "Completează noul chestionar",
     "addSport": "Adaugă un sport",
     "noSports": "Adaugă sporturile pe care le joci și alege-ți nivelul.",
     "badges": "Insigne",
@@ -707,7 +717,11 @@
     "move": "Nu e chiar așa? Mută-l cu cel mult {n}.",
     "moveFailed": "Nivelul tău nu a putut fi salvat. Încearcă din nou.",
     "done": "Gata",
-    "again": "Reia chestionarul"
+    "again": "Reia chestionarul",
+    "contextNote": "Nu îți schimbă nivelul.",
+    "surveyChanged": "Întrebările s-au schimbat. Începe din nou cu cele noi.",
+    "newSurvey": "Completează noul chestionar",
+    "newSurveyNote": "Întrebările pentru {sport} s-au schimbat de când ai răspuns."
   },
   "notifications": {
     "title": "Notificări",
@@ -1037,7 +1051,17 @@
     },
     "otherGroup": "Care grup",
     "noOtherGroup": "Nu ai alt grup din acest sport.",
-    "subgroupsFailed": "Grupele nu au putut fi salvate. Încearcă din nou."
+    "subgroupsFailed": "Grupele nu au putut fi salvate. Încearcă din nou.",
+    "unpaidTitle": "Încă neplătit",
+    "unpaidTotal": "{amount} RON în total",
+    "unpaidNone": "Toată lumea a plătit.",
+    "unpaidFailed": "Lista nu a putut fi încărcată.",
+    "markPaid": "Marchează plătit",
+    "markPaidLabel": "Marchează plătit: {name}, {game}",
+    "markedPaid": "{name} a plătit pentru {game}",
+    "markPaidFailed": "Nu a putut fi marcat ca plătit. Încearcă din nou.",
+    "unpaidNote": "Courtal ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
+    "unpaidAmount": "{amount} RON"
   },
   "groupInvite": {
     "invited": "{name} te-a invitat",

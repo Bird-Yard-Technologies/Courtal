@@ -10,7 +10,7 @@ _t = tempfile.mkdtemp(); os.makedirs(os.path.join(_t, "docs")); sys.argv = ["lev
 spec = importlib.util.spec_from_file_location("ls", f"{repo}/docs/level-survey.py"); ls = importlib.util.module_from_spec(spec)
 with contextlib.redirect_stdout(io.StringIO()):  # hide main()'s own worked examples
     spec.loader.exec_module(ls)
-qs = ls.survey("football")
+qs = getattr(ls, "survey_v1", ls.survey)("football")  # version 1, as phase 1 ran it
 assert [q["id"] for q in qs] == ["placement", "ball", "reading", "fitness", "years", "coaching", "frequency", "competition"]
 
 # Answers are indexes, weakest = 0.
