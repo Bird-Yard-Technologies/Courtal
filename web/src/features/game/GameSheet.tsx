@@ -37,6 +37,7 @@ import {
   openCount,
   pickablePositions,
   playerRows,
+  preferredPick,
   problemMessage,
   showsPicker,
   sportImage,
@@ -83,7 +84,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const today = useToday();
   const router = useRouter();
   const meState = useMe();
-  const myId = meState.status === "ready" ? meState.me.id : undefined;
+  const me = meState.status === "ready" ? meState.me : undefined;
+  const myId = me?.id;
 
   const { param: gameId, open } = useSheetParam(GAME_SHEET);
   // Set further down, once the organiser's own game is there: asks for it again while players have yet
@@ -126,7 +128,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     setConfirmLeave(true);
   };
 
-  const picked = detail ? validPick(detail, picks[detail.id] ?? null, reference) : null;
+  // Your own pick, or before it the position you prefer in this sport, when it is open (COURTAL-195).
+  const picked = !detail
+    ? null
+    : picks[detail.id]
+      ? validPick(detail, picks[detail.id], reference)
+      : preferredPick(detail, me?.sports ?? [], reference);
 
   async function ask(game: GameDetail) {
     const { ready } = askLabel(game, picked, reference, t);

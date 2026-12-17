@@ -4,8 +4,10 @@ import app.courtal.api.PaymentsApi;
 import app.courtal.api.model.CostSplitDto;
 import app.courtal.api.model.CostSplitInputDto;
 import app.courtal.api.model.MyPaymentDto;
+import app.courtal.api.model.SetInSplitRequestDto;
 import app.courtal.api.model.SetPaidRequestDto;
 import app.courtal.auth.CurrentUser;
+import app.courtal.common.error.ApiException;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,6 +35,12 @@ class CostSplitController implements PaymentsApi {
     @Override
     public ResponseEntity<CostSplitDto> setPlayerPaid(UUID gameId, UUID membershipId, SetPaidRequestDto body) {
         return ResponseEntity.ok(splits.setPaid(CurrentUser.id(), gameId, membershipId, body.getPaid()));
+    }
+
+    @Override
+    public ResponseEntity<CostSplitDto> setLateLeaverInSplit(
+            UUID gameId, UUID membershipId, SetInSplitRequestDto body) {
+        throw ApiException.notImplemented("Including a late leaver in the cost split (COURTAL-210)");
     }
 
     @Override

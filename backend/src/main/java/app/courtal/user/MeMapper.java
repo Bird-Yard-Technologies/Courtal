@@ -8,7 +8,6 @@ import app.courtal.api.model.PlaceDto;
 import app.courtal.api.model.PointDto;
 import app.courtal.api.model.SignInMethodDto;
 import java.math.BigDecimal;
-import java.net.URI;
 import java.time.ZoneOffset;
 import java.util.Map;
 
@@ -39,7 +38,8 @@ public final class MeMapper {
                         : new PointDto(user.getLocationLat(), user.getLocationLng()),
                 user.getMainSportId() == null ? ALL_SPORTS : user.getMainSportId(),
                 LanguageDto.fromValue(user.getLanguage().name()),
-                user.getAvatarUrl() == null || user.getAvatarUrl().isBlank() ? null : URI.create(user.getAvatarUrl()),
+                false, // languageSetByHand: stored from COURTAL-200
+                null, // avatarUrl: photos are served from COURTAL-205
                 user.getSports().stream()
                         .map(s -> toDto(s, levels.get(s.getSportId())))
                         .toList(),

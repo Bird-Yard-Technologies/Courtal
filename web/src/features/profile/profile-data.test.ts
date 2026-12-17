@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
-import { loadMe, resetMe, type Me } from "@/lib/me";
+import { currentMe, loadMe, resetMe, type Me } from "@/lib/me";
 
-import { leaveGame } from "./profile-data";
+import { withSport } from "./profile";
+import { changeSports, leaveGame } from "./profile-data";
 
 // The browser client, with an address Node can fetch and whatever `fetch` the test stubs.
 vi.mock("@/lib/api/browser", () => {
@@ -22,6 +23,7 @@ const ME: Me = {
   location: null,
   mainSport: "tennis",
   language: "en",
+  languageSetByHand: false,
   avatarUrl: null,
   sports: [
     { sportId: "tennis", levelId: "int", preferredPositionId: null },
@@ -52,6 +54,36 @@ describe("profile data", () => {
 
   const calls = () => fetchMock.mock.calls.map(([input]) => input as Request);
   const requests = () => calls().map((request) => `${request.method} ${new URL(request.url).pathname}`);
+
+  describe("changeSports", () => {
+    it("starts from the sports the backend has now, so a newer position is not sent back as null", async () => {
+      // A survey answer or another device set the position after this page loaded.
+      const now = { ...ME, sports: [ME.sports[0], { ...ME.sports[1], preferredPositionId: "gk" }] };
+      let sent: Me["sports"] = [];
+      fetchMock.mockImplementation(async (input: Request) => {
+        if (input.method === "GET") return json(now);
+        sent = ((await input.json()) as { sports: Me["sports"] }).sports;
+        return json({ ...now, sports: sent });
+      });
+      expect(await changeSports((sports) => withSport(sports, "padel"))).toBe(true);
+      expect(requests()).toEqual(["GET /api/v1/me", "PUT /api/v1/me/sports"]);
+      expect(sent).toEqual([...now.sports, { sportId: "padel", levelId: null, preferredPositionId: null }]);
+      expect(currentMe()?.sports).toEqual(sent);
+    });
+
+    it("sends nothing when the sports cannot be read, and says when they are not saved", async () => {
+      fetchMock.mockImplementation(async () => json({ status: 500 }, 500));
+      expect(await changeSports((sports) => sports)).toBe(false);
+      expect(requests()).toEqual(["GET /api/v1/me"]);
+      fetchMock.mockImplementation(async (input: Request) =>
+        input.method === "GET" ? json(ME) : json({ status: 500 }, 500),
+      );
+      expect(await changeSports((sports) => sports)).toBe(false);
+      fetchMock.mockRejectedValue(new TypeError("offline"));
+      expect(await changeSports((sports) => sports)).toBe(false);
+      expect(currentMe()?.sports).toEqual(ME.sports);
+    });
+  });
 
   describe("leaveGame", () => {
     const answers = (detail: Response | null, spot: Response) =>

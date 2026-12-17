@@ -266,7 +266,11 @@ export interface paths {
          *     may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
          *     notification emails start (`GET /api/v1/me/notification-settings`).
          *
-         *     A link sent to an address the account no longer has is treated as expired.
+         *     A link from changing the email (`POST /api/v1/me/email`) is confirmed here too: `Me.email` becomes the address
+         *     the link was sent to.
+         *
+         *     A link sent to an address the account no longer has is treated as expired. So is a link to change the email
+         *     once another one was asked for.
          */
         post: operations["confirmEmail"];
         delete?: never;
@@ -295,12 +299,99 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change name, city, main sport, language or avatar
-         * @description Send only the fields to change. The website keeps `language` in step with the browser language (decision D4).
-         *     To clear `lastName` or `avatarUrl`, send an empty string; `null` is not accepted, because it cannot be told
-         *     apart from a field that was left out.
+         * Change name, city, main sport or language
+         * @description Send only the fields to change. The website keeps `language` in step with the browser language (decision D4)
+         *     only while `Me.languageSetByHand` is `false`. When the person picks a language, send `language` together with
+         *     `languageSetByHand: true`: from then on no client changes `language` from the browser or the phone, on any
+         *     device. Sending `languageSetByHand: false` goes back to following the browser.
+         *     To clear `lastName`, send an empty string; `null` is not accepted, because it cannot be told apart from a
+         *     field that was left out. The photo has its own endpoints (`PUT` and `DELETE /api/v1/me/photo`).
          */
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change my email
+         * @description Emails a single-use link to the new address, in the account's language, and tells the old address about it.
+         *     Nothing changes until the link is opened: the account keeps its old email, for signing in and for
+         *     notifications. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`, like the link
+         *     sent after sign-up; that page sends the token to `POST /api/v1/auth/email-confirmation/confirm`. Then
+         *     `Me.email` is the new address, it counts as confirmed, and signing in with email and password uses it. Signing
+         *     in with Google keeps working as before.
+         *
+         *     Asking again, for the same or another address, stops the earlier link from working. Too many links in a short
+         *     time get `429`.
+         */
+        post: operations["changeMyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change my password, or set one
+         * @description - An account with a password (`email` in `Me.signInMethods`) sends `currentPassword` too. When it is missing or
+         *       wrong, the answer is a `400` with `currentPassword` in `errors`.
+         *     - An account that only signs in with Google has no password yet: it sends `newPassword` alone, and can then
+         *       also sign in with `Me.email` and the password.
+         *
+         *     Every session of the account ends, on every device, and the answer is a new session for this one, delivered
+         *     like a sign-in (`Courtal-Session`). Too many tries in a short time get `429`.
+         */
+        put: operations["setMyPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add or change my photo
+         * @description A form with one image: JPEG or PNG, at most 5 MB, checked by its content and not only its name. The server
+         *     turns it the right way up, makes it smaller (at most 512 pixels on its longer side) and stores it as a new
+         *     JPEG without anything else the file carried, such as the place where the picture was taken. The photo sent is
+         *     not kept. It replaces the photo I had, whose address stops working.
+         *
+         *     Who sees it is described on `AvatarUrl`. At most 10 photos per person per hour.
+         */
+        put: operations["setMyPhoto"];
+        post?: never;
+        /**
+         * Remove my photo
+         * @description Deletes the photo. Everyone sees my initial again. Also `204` when I had none. Deleting the account deletes
+         *     the photo too.
+         */
+        delete: operations["deleteMyPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/sports": {
@@ -517,6 +608,32 @@ export interface paths {
          * @description The game leaves every list, its invite link says it is cancelled, and its players will be told.
          */
         post: operations["cancelGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One of my games as a calendar file
+         * @description The same `.ics` file as `getInviteCalendar`, for "Add to calendar" on the game sheet and the organiser sheet:
+         *     the same event, so adding it from both places keeps one event in the calendar. For the organiser and the
+         *     players with a spot; to anyone else, someone who asked to join or is on the reserve list included, the game
+         *     does not exist. Not available for "Find one later" games until the time is set. The title is in the
+         *     account's language.
+         */
+        get: operations["getGameCalendar"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -896,10 +1013,34 @@ export interface paths {
         };
         /**
          * A player's public profile
-         * @description The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
-         *     position, and whether I blocked them. Never contact details or the last name.
+         * @description The sheet that opens when you tap a player: photo or initial, first name, level in the sport, games played and
+         *     preferred position, and whether I blocked them. Never contact details or the last name.
          */
         get: operations["getPlayerProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/players/{userId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A player's photo
+         * @description The image behind an `avatarUrl`. Use the address exactly as it was sent, with its `v`: it changes with every
+         *     new photo, so the image can be kept in the browser's private cache. Only for me and the people `AvatarUrl`
+         *     lists; to anyone else the photo does not exist.
+         */
+        get: operations["getPlayerPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1574,7 +1715,8 @@ export interface paths {
          *     a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
          *     player reported is its sender. Nobody can report themselves.
          *
-         *     The report is stored and emailed to the team, with the message's text when it is a message. The reported
+         *     The report is stored and emailed to the team, with the message's text when it is a message, and with the photo
+         *     the player has at that moment, so a photo is reported by reporting its player. The reported
          *     player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
          */
         post: operations["sendReport"];
@@ -1713,9 +1855,10 @@ export interface paths {
         get: operations["getCostSplit"];
         /**
          * Set the court price and the payment method
-         * @description Each share is the price divided by the filled spots (the organiser and friends added by name included), rounded
-         *     up to the whole RON: 200 RON for 7 players is 29 RON each. Requests already sent keep their amount until the
-         *     next reminder. A cancelled game answers 409 `game-cancelled`.
+         * @description Each share is the price divided by the people in the split, rounded up to the whole RON: 200 RON for 7 players
+         *     is 29 RON each. In the split are the organiser, everyone with a spot (friends added by name included) and the
+         *     late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent keep their amount
+         *     until the next reminder. A cancelled game answers 409 `game-cancelled`.
          */
         put: operations["setCostSplit"];
         post?: never;
@@ -1749,6 +1892,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/cost-split/late-leavers/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Include a late leaver in the split, or leave them out
+         * @description When someone leaves late, the others pay more. The organiser may keep that person in the split: it is the
+         *     organiser's choice in each game, and off by default (decision D29, Q6). Only for a player with
+         *     `lateLeaver: true`, who left after the late time of the game (`lateCancelHours`) or of its group (`lateAfter`).
+         *
+         *     Included, they count in the split, so everyone's share goes down, and they get the payment request and the
+         *     reminders like a player. When requests are already out, theirs goes out with the next reminder, and the others
+         *     keep the amount they were asked for until then. Left out again, they get no new request or reminder.
+         *
+         *     It is a request only, never a charge: Courtal takes no money, and the organiser marks who paid by hand (D9).
+         *
+         *     Someone who is not on the cost split list, such as a player who left before the late time, answers 404
+         *     `member-not-found`; a player who has a spot answers 409 `not-a-late-leaver`.
+         */
+        put: operations["setLateLeaverInSplit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/payment-requests": {
         parameters: {
             query?: never;
@@ -1762,7 +1939,8 @@ export interface paths {
         put?: never;
         /**
          * Send payment requests
-         * @description "Send payment requests". Every player with an account who has not paid gets a request with the share and the
+         * @description "Send payment requests". Every player with an account who is in the split (`CostSplitPlayer.inSplit`) and has
+         *     not paid gets a request with the share and the
          *     method, as a `payment_request` notification, and the game's chat gets the `payment_requested` system message.
          *     The organiser and friends added by name get none. Sending again answers 409 `requests-already-sent`: the next
          *     step is a reminder. Without a price, 409 `price-not-set`.
@@ -1787,9 +1965,9 @@ export interface paths {
         put?: never;
         /**
          * Send a reminder
-         * @description "Send a reminder", once requests were sent. Only players with an account who have not paid get it, as a
-         *     `payment_reminder` notification with the current share; someone who joined after the requests gets their
-         *     request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
+         * @description "Send a reminder", once requests were sent. Only players with an account who are in the split and have not paid
+         *     get it, as a `payment_reminder` notification with the current share; someone who joined after the requests,
+         *     or a late leaver included after them, gets their request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
          */
         post: operations["sendPaymentReminder"];
         delete?: never;
@@ -3103,7 +3281,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Who wrote a message. First name only. */
+        /**
+         * Format: uri-reference
+         * @description The address of a person's photo on this API, for example
+         *     `/api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f`. It needs the same sign-in as every
+         *     other call and changes with every new photo. `null` when they have no photo or when I may not see it: show the
+         *     initial.
+         *
+         *     Who sees a photo (decision D29, Q3): the person themselves, people with a spot in the same game (the organiser
+         *     included, and also after the game), and the organiser of a game the person asked to join, while the request
+         *     waits. It is `null` for everyone else, such as someone looking at an open game they are not in.
+         * @example /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
+         */
+        AvatarUrl: string | null;
+        PhotoForm: {
+            /**
+             * Format: binary
+             * @description JPEG or PNG, at most 5 MB.
+             */
+            photo: string;
+        };
+        /** @description Who wrote a message. First name only. In a bug report's `reporter`, `avatarUrl` is always `null`. */
         ChatPerson: {
             /**
              * Format: uuid
@@ -3112,6 +3310,7 @@ export interface components {
             userId: string | null;
             firstName: string;
             initial: string;
+            avatarUrl: components["schemas"]["AvatarUrl"];
         };
         /**
          * @description What a system message says. Clients write the text in the viewer's language, with the prototype's wording:
@@ -3690,6 +3889,10 @@ export interface components {
         SetPaidRequest: {
             paid: boolean;
         };
+        SetInSplitRequest: {
+            /** @description `true` to include the late leaver in the split, `false` to leave them out. */
+            inSplit: boolean;
+        };
         CostSplitPlayer: {
             /** Format: uuid */
             membershipId: string;
@@ -3703,6 +3906,16 @@ export interface components {
             /** @description A request was sent to this player. */
             requested: boolean;
             /**
+             * @description `true` for a player who left after the late time, shown with "Left late", whatever `attendance` says
+             *     now. `false` for everyone with a spot.
+             */
+            lateLeaver: boolean;
+            /**
+             * @description Whether the player counts in the split and gets the request and the reminders. Always `true` with a spot.
+             *     For a late leaver it is the organiser's choice (`setLateLeaverInSplit`), `false` until they make it.
+             */
+            inSplit: boolean;
+            /**
              * @description Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
              *     this list.
              */
@@ -3712,7 +3925,10 @@ export interface components {
             priceRon: number | null;
             method: components["schemas"]["PaymentMethod"] | null;
             paymentDetails: string | null;
-            /** @description Everyone in the game, the organiser included; "Each of {n} players pays". */
+            /**
+             * @description How many people the price is divided by; "Each of {n} players pays". Everyone in the game, the organiser
+             *     included, plus the late leavers with `inSplit: true`.
+             */
             filledSpots: number;
             /** @description The price divided by `filledSpots`, rounded up to the whole RON. */
             shareRon: number | null;
@@ -3723,10 +3939,10 @@ export interface components {
             requestsSentAt: string | null;
             /**
              * @description Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
-             *     late are listed too, after the others, with `attendance: late_cancel`. By default they are out of the
-             *     split (D29 Q6): they are not counted in `filledSpots`, and get no new request or reminder. They keep
-             *     their Paid toggle and `requested`, so a request sent before they left can still be marked Paid. Keeping
-             *     them in the split is the organiser's choice per game, which COURTAL-209 adds.
+             *     late are listed too, after the others, with `lateLeaver: true` and `attendance: late_cancel`. By default
+             *     they are out of the split (D29 Q6, `inSplit: false`): they are not counted in `filledSpots`, and get no
+             *     new request or reminder. They keep their Paid toggle and `requested`, so a request sent before they left
+             *     can still be marked Paid. The organiser may include them with `setLateLeaverInSplit`.
              */
             players: components["schemas"]["CostSplitPlayer"][];
         };
@@ -4109,6 +4325,7 @@ export interface components {
             userId: string | null;
             firstName: string;
             initial: string;
+            avatarUrl: components["schemas"]["AvatarUrl"];
             /**
              * @description The player's level in the game's sport (D24). `null` when they have none, which the sheet shows as
              *     "Unleveled" (D7), and for a guest.
@@ -4259,6 +4476,7 @@ export interface components {
             userId: string;
             firstName: string;
             initial: string;
+            avatarUrl: components["schemas"]["AvatarUrl"];
             sportId: string;
             /** @description The player's level for this sport from the survey (D24), 0 to 7, or `null`. */
             level?: number | null;
@@ -4534,7 +4752,13 @@ export interface components {
          * @enum {string}
          */
         Language: "ro" | "en";
-        /** @enum {string} */
+        /**
+         * @description A way to sign in to an account:
+         *     - `email`: with the email and a password;
+         *     - `google`: with Google;
+         *     - `apple`: with Apple, for the mobile apps later.
+         * @enum {string}
+         */
         SignInMethod: "email" | "google" | "apple";
         /**
          * @description The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
@@ -4571,11 +4795,20 @@ export interface components {
             /** @description `all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise. */
             mainSport: string;
             language: components["schemas"]["Language"];
-            /** Format: uri */
-            avatarUrl: string | null;
+            /**
+             * @description `true` once the person picked `language` themselves: it then wins over the browser's language everywhere,
+             *     in emails and notifications too. While it is `false`, the website keeps `language` in step with the
+             *     browser. `false` for new accounts.
+             */
+            languageSetByHand: boolean;
+            avatarUrl: components["schemas"]["AvatarUrl"];
             /** @description The sports the user plays. Empty until they add one in Profile. */
             sports: components["schemas"]["MySport"][];
-            /** @description How this account can sign in. */
+            /**
+             * @description How this account can sign in, to show on the Account sheet, each method once. With `email` in the list the
+             *     account has a password, which can be changed; without it, the person can set one
+             *     (`PUT /api/v1/me/password`), and `email` is then added.
+             */
             signInMethods: components["schemas"]["SignInMethod"][];
             /** Format: date-time */
             createdAt: string;
@@ -4648,6 +4881,18 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        ChangeEmailRequest: {
+            /**
+             * Format: email
+             * @description The new address.
+             */
+            email: string;
+        };
+        SetPasswordRequest: {
+            /** @description The password the account has now. Needed unless the account only signs in with Google. */
+            currentPassword?: string;
+            newPassword: string;
+        };
         EmailConfirmationRequest: {
             /** @description The token from the emailed link. */
             token: string;
@@ -4666,8 +4911,8 @@ export interface components {
             /** @description `all`, or a sport id. */
             mainSport?: string;
             language?: components["schemas"]["Language"];
-            /** @description An https URL, or an empty string to clear it. */
-            avatarUrl?: string;
+            /** @description Send `true` together with `language` when the person picks the language themselves. */
+            languageSetByHand?: boolean;
         };
         SetMySportsRequest: {
             /** @description The full list. A sport may appear once. */
@@ -6886,20 +7131,16 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["ValidationError"];
-            /** @description `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed. */
+            /**
+             * @description - `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed.
+             *     - `email-taken`: another account started using the new address after the link was sent. The email stays
+             *       the old one.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "type": "https://courtal.app/problems/confirmation-link-used",
-                     *       "title": "Link already used",
-                     *       "status": 409,
-                     *       "detail": "This link was already used. Sign in to see whether your email is confirmed."
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -6999,6 +7240,194 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    changeMyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "andrei.nou@example.com"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChangeEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description A link is on its way to the new address. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The address is not valid, or is already the account's email. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/validation",
+                     *       "title": "Some fields are not valid",
+                     *       "status": 400,
+                     *       "detail": "Check the fields listed in errors.",
+                     *       "errors": [
+                     *         {
+                     *           "field": "email",
+                     *           "message": "This is already your email."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `email-taken`: another account uses this address. The answer says nothing about that account. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/email-taken",
+                     *       "title": "Email already used",
+                     *       "status": 409,
+                     *       "detail": "This email is already used. Choose another one."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setMyPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description How the session comes back.
+                 *     - `cookie` (default, the website): as httpOnly cookies, `courtal_session` (access) and `courtal_refresh`.
+                 *       The response body has no tokens.
+                 *     - `body` (the mobile apps): in the response body, as `accessToken` and `refreshToken`, for the
+                 *       `Authorization: Bearer` header. Apps send `body` on every `/api/v1/auth` call; such calls need no CSRF token,
+                 *       because they carry no cookies.
+                 */
+                "Courtal-Session"?: components["parameters"]["SessionDelivery"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SessionOk"];
+            /** @description The current password is missing or wrong, or the new one is too short or too easy to guess. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/validation",
+                     *       "title": "Some fields are not valid",
+                     *       "status": 400,
+                     *       "detail": "Check the fields listed in errors.",
+                     *       "errors": [
+                     *         {
+                     *           "field": "currentPassword",
+                     *           "message": "This is not your current password."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoForm"];
+            };
+        };
+        responses: {
+            /** @description The updated user, with the new photo's address in `avatarUrl`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description The photo is missing, too large, or not a JPEG or PNG. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/validation",
+                     *       "title": "Some fields are not valid",
+                     *       "status": 400,
+                     *       "detail": "Check the fields listed in errors.",
+                     *       "errors": [
+                     *         {
+                     *           "field": "photo",
+                     *           "message": "Choose a photo of at most 5 MB."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no photo any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
         };
     };
@@ -7308,6 +7737,61 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
+        };
+    };
+    getGameCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example BEGIN:VCALENDAR
+                     *     VERSION:2.0
+                     *     PRODID:-//Courtal//Courtal//EN
+                     *     BEGIN:VEVENT
+                     *     UID:3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a@courtal.app
+                     *     DTSTART;TZID=Europe/Bucharest:20261212T190000
+                     *     DTEND;TZID=Europe/Bucharest:20261212T203000
+                     *     SUMMARY:Football 6v6
+                     *     LOCATION:Făget Sport Arena
+                     *     DESCRIPTION:https://courtal.app/g/7KQ2
+                     *     END:VEVENT
+                     *     END:VCALENDAR
+                     */
+                    "text/calendar": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            /** @description `time-not-set`: a "Find one later" game whose time is not set yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/time-not-set",
+                     *       "title": "Time not set yet",
+                     *       "status": 409,
+                     *       "detail": "The organiser has not picked the time yet."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getInviteMessage: {
@@ -7835,6 +8319,7 @@ export interface operations {
                      *       "userId": "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
                      *       "firstName": "Cristi",
                      *       "initial": "C",
+                     *       "avatarUrl": "/api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f",
                      *       "sportId": "football",
                      *       "levelId": "adv",
                      *       "gamesPlayed": 40,
@@ -7852,6 +8337,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPlayerPhoto: {
+        parameters: {
+            query?: {
+                /** @description Which photo, as it stands in the `avatarUrl`. An older one is `404`. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo. */
+            200: {
+                headers: {
+                    /** @description Always `private`, so no shared cache keeps it. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description `photo-not-found`: no such player, no photo, an older one, or one I may not see. The answer is the same
+             *     for all of them.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/photo-not-found",
+                     *       "title": "Photo not found",
+                     *       "status": 404,
+                     *       "detail": "There is no photo here."
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -8169,7 +8702,8 @@ export interface operations {
                      *       "sender": {
                      *         "userId": "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
                      *         "firstName": "Vlad",
-                     *         "initial": "V"
+                     *         "initial": "V",
+                     *         "avatarUrl": null
                      *       },
                      *       "text": "Eu aduc mingea.",
                      *       "sentAt": "2026-12-10T15:02:00Z"
@@ -9121,6 +9655,80 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
             409: components["responses"]["PaymentConflict"];
+        };
+    };
+    setLateLeaverInSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "inSplit": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetInSplitRequest"];
+            };
+        };
+        responses: {
+            /** @description The cost split, with the new share. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description `game-not-found`: no such game, or it is not mine. `member-not-found`: nobody on the cost split list has
+             *     this membership.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/member-not-found",
+                     *       "title": "Player not found",
+                     *       "status": 404,
+                     *       "detail": "This person is not in this game."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not-a-late-leaver`: the player has a spot, so they are always in the split. `game-cancelled`: there is
+             *     nothing to split.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/not-a-late-leaver",
+                     *       "title": "Not a late leaver",
+                     *       "status": 409,
+                     *       "detail": "This player has a spot in the game, so they are always in the split."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     sendPaymentRequests: {

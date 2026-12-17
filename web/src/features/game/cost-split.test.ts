@@ -158,6 +158,8 @@ describe("the attendance list (COURTAL-165)", () => {
     paid: false,
     requested: false,
     attendance,
+    lateLeaver: attendance === "late_cancel",
+    inSplit: attendance !== "late_cancel",
   });
 
   it("is there from the game's start, when players have an attendance", () => {

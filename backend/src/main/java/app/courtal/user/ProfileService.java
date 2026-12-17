@@ -7,7 +7,6 @@ import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.place.Places;
 import app.courtal.reference.ReferenceData;
-import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The signed-in user's own profile: name, city, main sport, language, avatar, sports. */
+/** The signed-in user's own profile: name, city, main sport, language, sports. */
 @Service
 public class ProfileService {
 
@@ -45,7 +44,7 @@ public class ProfileService {
         return loaded(userId);
     }
 
-    /** Changes only the fields sent. An empty last name or avatar clears it; the name can always change (D3). */
+    /** Changes only the fields sent. An empty last name clears it; the name can always change (D3). */
     @Transactional
     public User update(UUID userId, UpdateMeRequestDto change) {
         User user = loaded(userId);
@@ -81,16 +80,6 @@ public class ProfileService {
         }
         if (change.getLanguage() != null) {
             user.setLanguage(Language.valueOf(change.getLanguage().getValue()));
-        }
-        if (change.getAvatarUrl() != null) {
-            String url = change.getAvatarUrl().trim();
-            if (url.isEmpty()) {
-                user.setAvatarUrl(null);
-            } else if (isHttpsUrl(url)) {
-                user.setAvatarUrl(url);
-            } else {
-                throw ProblemHandler.fieldProblem("avatarUrl", "Use an https link.");
-            }
         }
         return user;
     }
@@ -168,14 +157,5 @@ public class ProfileService {
     /** A valid token for an account that no longer exists. */
     private static ApiException gone() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Unauthorized", "Sign in to continue.");
-    }
-
-    private static boolean isHttpsUrl(String url) {
-        try {
-            URI uri = URI.create(url);
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
     }
 }

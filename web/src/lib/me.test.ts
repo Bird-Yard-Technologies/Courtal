@@ -20,6 +20,7 @@ const ME = {
   location: null,
   mainSport: "football",
   language: "ro",
+  languageSetByHand: false,
   avatarUrl: null,
   sports: [],
   signInMethods: ["email"],

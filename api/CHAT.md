@@ -62,7 +62,7 @@ Every `MESSAGE` frame on a chat's topic has `content-type:application/json` and 
     "chatId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
     "kind": "text",
     "systemKey": null,
-    "sender": { "userId": "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5", "firstName": "Mara", "initial": "M" },
+    "sender": { "userId": "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5", "firstName": "Mara", "initial": "M", "avatarUrl": null },
     "text": "Ajung la 18:20.",
     "sentAt": "2026-12-10T15:05:00Z"
   }

@@ -9,6 +9,7 @@ import app.courtal.api.model.PlayedWithDto;
 import app.courtal.api.model.SeriesDto;
 import app.courtal.api.model.SeriesUpdateDto;
 import app.courtal.auth.CurrentUser;
+import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
@@ -161,5 +162,10 @@ class GameController implements GamesApi {
 
     private Language language(UUID userId) {
         return users.findById(userId).map(u -> u.getLanguage()).orElse(Language.en);
+    }
+
+    @Override
+    public ResponseEntity<String> getGameCalendar(UUID gameId) {
+        throw ApiException.notImplemented("A game's calendar file (COURTAL-202)");
     }
 }
