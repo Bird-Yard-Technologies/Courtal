@@ -196,6 +196,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **The user:** `src/lib/me.ts` loads `GET /api/v1/me` once and shares it: Home's greeting, initial and main sport, and the Organise sheet's preselected sport, all read it with `useMe()`.
 - **The greeting:** good morning, afternoon or evening by the hour in Cluj, turning at 12:00 and 18:00 as in the prototype. It is filled in only in the browser, so a built page never fixes the time.
 - **Main sport:** `SportMenu.tsx`, the button next to the greeting and its menu (All or one sport, with the seed's emoji). A pick shows at once and is saved with `PATCH /api/v1/me`; if saving fails, the sport goes back and a toast says so. It filters the open games and preselects the sport in Organise.
+- **Add a sport (COURTAL-197):** until you have a sport on your profile, one card under the two buttons says why to add one and opens Profile's Add a sport sheet, which saves it and offers its level survey. It is not a sign-up step (decision D3), and it goes as soon as the sport is there.
 - **Open games near you:** `GET /api/v1/open-games` for the city and main sport, as game cards in a carousel that snaps; See all goes to the Games tab. Each game becomes a card through `src/features/games/card.ts`, with dates in Cluj's time.
 - **The chat button:** opens the Chats inbox, and its badge counts the chats with something new (see "Chat").
 - **Your requests:** your open Find a match requests, between the two buttons and the open games (see "Searching, results and Your requests").

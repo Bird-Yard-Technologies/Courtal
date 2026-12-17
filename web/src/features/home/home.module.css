@@ -58,6 +58,28 @@
   font-size: 1.0625rem;
 }
 
+/* The card that asks a new player to add a sport. With large text the button goes under the sentence. */
+.addSport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: var(--shadow-game-card);
+}
+
+.addSportText {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.3333;
+  font-weight: 500;
+}
+
 .sportMenu {
   position: relative;
   flex: none;
