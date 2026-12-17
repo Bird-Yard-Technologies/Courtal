@@ -13,6 +13,7 @@ import {
   closedNote,
   openCount,
   problemMessage,
+  spotOffers,
   showsPicker,
   totalSpots,
   validPick,
@@ -382,5 +383,51 @@ describe("a game of your group (COURTAL-162)", () => {
     expect(leavingIsLate(group(), Date.parse("2026-12-16T19:59:00Z"))).toBe(false);
     expect(leavingIsLate(group(), Date.parse("2026-12-16T20:00:00Z"))).toBe(true);
     expect(leavingIsLate(football(), Date.parse("2026-12-30T20:00:00Z"))).toBe(false);
+  });
+});
+
+describe("spots offered to you (COURTAL-164)", () => {
+  const offer = (id: string) =>
+    ({
+      id,
+      gameId: "g",
+      title: "Volleyball 6v6",
+      sportId: "volleyball",
+      venue: { id: "unirea", name: "Baza Sportivă Unirea" },
+      startsAt: "2026-12-17T18:00:00Z",
+      positionId: null,
+      wave: 1,
+      nextWaveAt: null,
+      expiresAt: "2026-12-17T18:00:00Z",
+    }) as GameDetail["mySpotOffers"][number];
+  const withOffers = (ids: string[]) => ({ mySpotOffers: ids.map(offer) }) as unknown as GameDetail;
+
+  it("shows the offers and that one can be taken", () => {
+    expect(spotOffers(withOffers(["a"]), false, [], [])).toEqual({ offers: [offer("a")], offering: true });
+  });
+
+  it("leaves out an offer someone else took", () => {
+    expect(spotOffers(withOffers(["a", "b"]), false, ["a"], []).offers.map((o) => o.id)).toEqual(["b"]);
+    expect(spotOffers(withOffers(["a"]), false, ["a"], []).offering).toBe(false);
+  });
+
+  it("keeps an offer that ended, without anything to take", () => {
+    expect(spotOffers(withOffers(["a"]), false, [], [offer("a")])).toEqual({
+      offers: [offer("a")],
+      offering: false,
+    });
+    // Also once the game no longer lists it.
+    const gone = { ...offer("a"), gameId: "g" };
+    expect(
+      spotOffers({ id: "g", mySpotOffers: [] } as unknown as GameDetail, false, [], [gone]).offers,
+    ).toEqual([gone]);
+  });
+
+  it("has none in an answer without the field", () => {
+    expect(spotOffers({} as GameDetail, false, [], [])).toEqual({ offers: [], offering: false });
+  });
+
+  it("shows the organiser none", () => {
+    expect(spotOffers(withOffers(["a"]), true, [], []).offers).toEqual([]);
   });
 });
