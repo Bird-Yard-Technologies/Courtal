@@ -90,12 +90,7 @@ courtal:
     # The bot's number as players dial it, for each venue's WhatsApp link (COURTAL-234). Empty: no link yet.
     display-number: ${WHATSAPP_DISPLAY_NUMBER:}
     calendar:
-      # Where bookings go: "demo", a built-in calendar with one demo venue for pitches, or "remote", the venue calendar
-      # at base-url (api/venue-calendar/openapi.yaml). The events secret checks the calendar's events; empty: the
-      # events address answers 404.
-      mode: ${CALENDAR_MODE:demo}
-      base-url: ${CALENDAR_BASE_URL:}
-      api-key: ${CALENDAR_API_KEY:}
+      # The secret the old calendar on another server signed its events with; gone with COURTAL-251.
       events-secret: ${CALENDAR_EVENTS_SECRET:}
     assistant:
       # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.

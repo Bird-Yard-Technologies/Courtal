@@ -2,6 +2,7 @@ package app.courtal.whatsapp;
 
 import app.courtal.whatsapp.VenueCalendar.Booking;
 import java.time.Instant;
+import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -40,7 +41,7 @@ class CalendarEvents {
         if (!first) {
             return;
         }
-        Booking b = RemoteCalendar.booking(event.path("booking"));
+        Booking b = booking(event.path("booking"));
         String phone = b.customerPhone().replaceAll("\\D", "");
         if (phone.isEmpty()) {
             return;
@@ -87,5 +88,19 @@ class CalendarEvents {
         if (text != null) {
             sender.text(phone, text);
         }
+    }
+
+    /** A booking in the event's JSON, as the bot reads it. */
+    private static Booking booking(JsonNode b) {
+        return new Booking(
+                UUID.fromString(b.path("id").asString()),
+                UUID.fromString(b.path("venueId").asString()),
+                b.path("court").path("name").asString(""),
+                b.path("sportId").asString(""),
+                Instant.parse(b.path("startsAt").asString()),
+                Instant.parse(b.path("endsAt").asString()),
+                b.path("status").asString(""),
+                b.path("customer").path("name").asString(""),
+                b.path("customer").path("phone").asString(""));
     }
 }

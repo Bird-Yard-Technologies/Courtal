@@ -66,6 +66,14 @@ class Texts {
         this.jdbc = jdbc;
     }
 
+    /** Lower case, without diacritics: "Bază" and "baza" read the same. */
+    static String fold(String s) {
+        return java.text.Normalizer.normalize(s == null ? "" : s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT)
+                .trim();
+    }
+
     /** The text in the chat's language: {@code ro} or {@code en}. */
     static String t(Chat chat, String en, String ro) {
         return chat.romanian() ? ro : en;
