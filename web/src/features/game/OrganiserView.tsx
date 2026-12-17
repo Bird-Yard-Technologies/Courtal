@@ -235,6 +235,7 @@ export function OrganiserBody({
                   name={row.name}
                   initial={row.initial}
                   sub={row.sub}
+                  lines={row.lines}
                   tone="player"
                   onOpen={row.userId ? () => onOpenPerson(row.userId, "player") : undefined}
                 />
@@ -460,12 +461,15 @@ function Person({
   name,
   initial,
   sub,
+  lines = [],
   tone,
   onOpen,
 }: {
   name: string;
   initial: string;
   sub: string;
+  /** More facts, each on its own line (COURTAL-194). */
+  lines?: string[];
   tone: "player" | "organiser";
   onOpen?: () => void;
 }) {
@@ -475,6 +479,11 @@ function Person({
       <span className={styles.playerText}>
         <span className={styles.playerName}>{name}</span>
         {sub ? <span className={styles.playerSub}>{sub}</span> : null}
+        {lines.map((line) => (
+          <span key={line} className={styles.playerSub}>
+            {line}
+          </span>
+        ))}
       </span>
     </>
   );

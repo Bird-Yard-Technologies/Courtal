@@ -11,6 +11,7 @@ import {
   organiserInfo,
   organiserPlayerRows,
   personOf,
+  bandName,
   requestRows,
   visibilityLabel,
   type JoinRequest,
@@ -184,6 +185,7 @@ describe("Want to join", () => {
         name: "Andrei",
         initial: "A",
         sub: "Goalkeeper, level 3.9",
+        lines: ["Intermediate, from the survey", "27 games played"],
         canAccept: true,
       },
       {
@@ -193,8 +195,44 @@ describe("Want to join", () => {
         initial: "S",
         // No level from the survey: unleveled, whatever they set before it (decisions D7 and D24).
         sub: "Defender, unleveled",
+        lines: ["27 games played"],
         canAccept: true,
       },
+    ]);
+  });
+
+  it("names the band, the games played and the preferred position (COURTAL-194)", () => {
+    const game = mine({
+      requests: [
+        request({ player: { ...request().player, level: 2.4, gamesPlayed: 1, preferredPositionId: "gk" } }),
+      ],
+    });
+    expect(requestRows(game, en.ref, en.t, "en")[0].lines).toEqual([
+      "Improver, from the survey",
+      "1 game played",
+      "Usually plays goalkeeper",
+    ]);
+    const none = mine({ requests: [request({ player: { ...request().player, gamesPlayed: 0 } })] });
+    expect(requestRows(none, en.ref, en.t, "en")[0].lines).toContain("No games played yet");
+    expect(requestRows(game, ro.ref, ro.t, "ro")[0].lines[0]).toBe("În progres, din chestionar");
+  });
+
+  it("adds the organiser's own level in a game for two", () => {
+    const game = mine({ players: [ME], spotsOpen: 1, requests: [request()] });
+    expect(requestRows(game, en.ref, en.t, "en")[0].lines.at(-1)).toMatch(/^You: (level [\d.]+|unleveled)$/);
+  });
+
+  it("names every band from the survey's table", () => {
+    expect([0, 0.9, 1, 2.95, 3, 4.5, 5, 6, 7].map((level) => bandName(level, en.t))).toEqual([
+      "New to the sport",
+      "New to the sport",
+      "Beginner",
+      "Improver",
+      "Intermediate",
+      "Advanced",
+      "Expert",
+      "Elite",
+      "Elite",
     ]);
   });
 

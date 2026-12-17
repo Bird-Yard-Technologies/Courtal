@@ -3,6 +3,8 @@ import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
+import { plural } from "../games/card";
+
 import { dayName, levelLabel, playerLevel, totalSpots, type GameDetail, type PlayerSummary } from "./detail";
 import type { GameSheetReference } from "./reference";
 import { whenRepeating, type Series } from "./series";
@@ -76,9 +78,20 @@ export type RequestRow = {
   initial: string;
   /** "Goalkeeper, intermediate", "Player, beginner", or "No spot left" when the position filled up. */
   sub: string;
+  /**
+   * What helps the organiser decide (COURTAL-194), each on its own line: the level's band from the survey,
+   * the games played, the preferred position, and in a game for two the organiser's own level.
+   */
+  lines: string[];
   /** False when the position is full: the row then offers only Decline. */
   canAccept: boolean;
 };
+
+/** The level bands of docs/level-survey.md, from 0, 1, 2 and so on up to 6: "New to the sport" to "Elite". */
+export function bandName(level: number, t: Texts): string {
+  const from = Math.min(6, Math.max(0, Math.floor(level + 1e-9)));
+  return t.bands[String(from) as keyof Texts["bands"]];
+}
 
 /** "Want to join": the requests waiting, oldest first as the API sends them. */
 export function requestRows(
@@ -92,12 +105,28 @@ export function requestRows(
     const position = positionName(game, request.positionId, ref, t);
     // The prototype writes the level in lower case after the position.
     const level = playerLevel(request.player.level, t, language).toLocaleLowerCase(language);
+    const player = request.player;
+    const preferred = player.preferredPositionId ? ref.positions[player.preferredPositionId] : undefined;
+    const lines = [
+      player.level == null ? null : format(t.requestBand, { band: bandName(player.level, t) }),
+      player.gamesPlayed > 0
+        ? plural(player.gamesPlayed, { one: t.playedOne, other: t.playedOther, many: t.playedMany }, language)
+        : t.playedNone,
+      preferred ? format(t.usuallyPlays, { position: preferred.inSentence }) : null,
+      // In a game for two, the organiser compares with their own level.
+      totalSpots(game) === 2
+        ? format(t.yourLevel, {
+            level: playerLevel(game.organiser.level, t, language).toLocaleLowerCase(language),
+          })
+        : null,
+    ].filter((line): line is string => line !== null);
     return {
       membershipId: request.membershipId,
-      userId: request.player.userId,
-      name: request.player.firstName,
-      initial: request.player.initial,
+      userId: player.userId,
+      name: player.firstName,
+      initial: player.initial,
       sub: full ? t.noSpotLeft : format(t.requestSub, { position, level }),
+      lines: full ? [] : lines,
       canAccept: !full,
     };
   });

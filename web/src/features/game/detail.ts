@@ -47,7 +47,8 @@ export function whenText(game: GameDetail, t: Texts, language: Language, today: 
 
 /** Every spot in the game: the players in it (organiser and friends added by name included) and the free ones. */
 export function totalSpots(game: GameDetail): number {
-  return game.players.length + game.spotsOpen;
+  // Who left after the late time is still listed for the organiser, but holds no spot (COURTAL-192).
+  return game.players.filter((player) => !player.leftLate).length + game.spotsOpen;
 }
 
 /** The four boxes under the hero: When, Format, Level, Spots open. */
