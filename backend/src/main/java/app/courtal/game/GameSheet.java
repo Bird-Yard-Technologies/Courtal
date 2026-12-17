@@ -170,7 +170,7 @@ public class GameSheet {
                         ? List.of()
                         : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer),
-                null); // notes: stored from COURTAL-213
+                game.getNotes());
         if (organiserView) {
             // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
             Map<UUID, String> preferred = stats.preferredPositions(

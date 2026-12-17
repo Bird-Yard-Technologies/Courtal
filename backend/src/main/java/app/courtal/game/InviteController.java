@@ -121,7 +121,7 @@ class InviteController implements InvitesApi {
                 open,
                 players,
                 mine,
-                null)); // notes: stored from COURTAL-213
+                game.getNotes()));
     }
 
     @Override
