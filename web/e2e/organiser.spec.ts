@@ -40,6 +40,8 @@ type Member = {
   positionId: string | null;
   organiser?: boolean;
   guest?: boolean;
+  /** Left after the late time (COURTAL-192): listed for the organiser, holding no spot. */
+  leftLate?: boolean;
 };
 
 const member = (n: number, changes: Omit<Member, "membershipId">): Member => ({
@@ -126,6 +128,7 @@ const summary = (m: Member) => ({
   positionId: m.positionId,
   organiser: m.organiser ?? false,
   guest: m.guest ?? false,
+  leftLate: m.leftLate ?? false,
 });
 
 const POSITIONS = [
@@ -538,6 +541,36 @@ test.describe("Organiser sheet", () => {
     await page.keyboard.press("Escape");
     await expect(share).toHaveCount(0);
     await expect(sheet(page)).toHaveAttribute("data-state", "open");
+  });
+
+  test("marks a player who left late, with no Remove (COURTAL-192)", async ({ page, baseURL }) => {
+    const roster = fresh().players;
+    roster.push(
+      member(6, { userId: SORIN_ID, firstName: "Sorin", levelId: "int", positionId: null, leftLate: true }),
+    );
+    await setUp(page, baseURL, { players: roster });
+    await openSheet(page);
+    const sorin = players(page).getByRole("listitem").filter({ hasText: "Sorin" });
+    await expect(sorin).toContainText("Left late");
+    await expect(sorin.getByRole("button", { name: "Remove Sorin" })).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+
+  test("changes when cancelling is late in Edit game (COURTAL-192)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}`, (route: Route) =>
+      route.request().method() === "PUT"
+        ? route.fallback()
+        : route.fulfill({ json: { ...game(server), lateCancelHours: 6 } }),
+    );
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Edit game" }).click();
+    const late = editSheet(page).getByRole("group", { name: "Cancelling is late" });
+    await expect(late.getByRole("button", { name: "6 h before" })).toHaveAttribute("aria-pressed", "true");
+    await late.getByRole("button", { name: "12 h before" }).click();
+    await editSheet(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Game updated")).toBeVisible();
+    expect(server.saved[0]).toMatchObject({ lateCancelHours: 12 });
   });
 
   test("edits the game in the Organise form, filled in from the game", async ({ page, baseURL }) => {
