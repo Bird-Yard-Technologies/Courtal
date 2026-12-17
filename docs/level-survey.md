@@ -808,7 +808,7 @@ Version 1, from COURTAL-125. To be rewritten in the new shape.
 
 ## Basketball
 
-Version 2, in the new shape. A player sees at most 9 questions.
+Version 2, in the new shape. A player sees at most 10 questions.
 
 **1. Where do you usually play on court?** / *Unde joci de obicei pe teren?*
 
@@ -816,7 +816,7 @@ Context: stored, not scored.
 
 | Answer | Răspuns | Sets position |
 |---|---|---|
-| Guard: I bring the ball up | Fundaș: aduc mingea în terenul advers | guard |
+| Guard: I bring the ball up | Fundaș: duc mingea în jumătatea adversă | guard |
 | Forward: on the wing | Extremă: pe aripă | bfwd |
 | Center: near the basket | Pivot: aproape de coș | center |
 | Anywhere | Oriunde |  |
@@ -827,14 +827,15 @@ Scored, weight 1.25.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I have only played a few times, never a full game | Am jucat doar de câteva ori, niciodată un meci întreg | 0.5 | 1.5 |  |  |
-| Games with friends or colleagues, in a rented hall or at a park | Meciuri cu prieteni sau colegi, într-o sală închiriată sau în parc | 2.0 |  |  |  |
-| Pickup games or streetball with people I don't know | Meciuri deschise sau streetball cu oameni pe care nu îi cunosc | 2.6 |  |  |  |
-| 3x3 or streetball tournaments, or an amateur league | Turnee de 3x3 sau streetball sau o ligă de amatori | 3.4 |  |  |  |
-| A county championship or a club's second team | Campionatul județean sau echipa a doua a unui club | 4.2 |  |  |  |
-| Liga 1 or the Liga Națională | Liga 1 sau Liga Națională | 5.6 |  |  |  |
+| I have only played a few times, never a full game | Am jucat doar de câteva ori, niciodată un meci întreg | 0.0 | 1.5 |  |  |
+| Games with friends, colleagues or a regular pickup run, in a hall or at a park | Meciuri cu prieteni, colegi sau la un grup de pick-up, în sală sau în parc | 2.3 |  |  |  |
+| Open 3x3 or streetball events | Turnee deschise de 3x3 sau streetball | 3.1 |  |  |  |
+| An amateur league | O ligă de amatori | 3.7 |  |  |  |
+| The county championship, a club's second team or a club's youth team | Campionatul județean, echipa a doua sau echipa de juniori a unui club | 4.7 |  |  |  |
+| Liga 1 | Liga 1 | 6.3 |  |  |  |
+| The Liga Națională | Liga Națională | 7.0 |  |  |  |
 
-**3. When you are open...** / *Când ești liber...*
+**3. When nobody is guarding you...** / *Când ești nemarcat...*
 
 Scored, weight 2.
 
@@ -842,62 +843,74 @@ Line above it: Think of a normal game against players at your level. If you are 
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I rarely score, even close to the basket | Înscriu rar, chiar și de aproape de coș | 0.5 |  |  |  |
-| I make open layups with my stronger hand | Reușesc lay-up-uri libere cu mâna mai bună | 1.6 |  |  |  |
-| I make layups with either hand and open shots near the free-throw line | Reușesc lay-up-uri cu ambele mâini și aruncări libere de poziție de lângă linia de aruncări libere | 2.9 |  |  |  |
-| My open threes go in often enough that defenders must close out on me | Aruncările mele libere de trei intră destul de des încât apărătorii trebuie să iasă la mine | 4.1 |  |  |  |
-| I score off the dribble and when closely guarded | Înscriu din dribling și când sunt marcat strâns | 5.3 |  |  |  |
+| I rarely score, even close to the basket | Înscriu rar, chiar și de aproape de coș | 0.0 |  |  |  |
+| I make layups with my stronger hand | Reușesc lay-up-uri cu mâna mai bună | 1.4 |  |  |  |
+| I make layups with either hand and shots from near the free throw line | Reușesc lay-up-uri cu ambele mâini și aruncări de lângă linia de aruncări libere | 3.1 |  |  |  |
+| My threes go in often enough that defenders must close out on me | Aruncările mele de trei puncte intră destul de des încât apărătorii trebuie să iasă la mine | 4.6 |  |  |  |
+| I score off the dribble and when closely guarded | Înscriu din dribling și când sunt marcat strâns | 6.2 |  |  |  |
 
-**4. When a defender comes at you with the ball...** / *Când un apărător vine la tine și ai mingea...*
+**4. Out of 10 free throws in a game...** / *Din 10 aruncări libere într-un meci...*
 
-Scored, weight 1.75.
+Scored, weight 1.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I lose the ball or pick it up | Pierd mingea sau o prind în mâini | 0.5 |  |  |  |
-| I keep it with my stronger hand if I have space | O păstrez cu mâna mai bună dacă am spațiu | 1.6 |  |  |  |
-| I dribble with either hand without looking at the ball | Driblez cu ambele mâini fără să mă uit la minge | 2.9 |  |  |  |
-| I change pace or direction to get past my defender | Schimb ritmul sau direcția ca să trec de apărătorul meu | 4.0 |  |  |  |
-| The other team sends a second defender at me | Echipa adversă trimite un al doilea apărător la mine | 5.4 |  |  |  |
+| Two or fewer go in | Intră cel mult două | 0.1 |  |  |  |
+| Three or four go in | Intră trei sau patru | 1.6 |  |  |  |
+| Five or six go in | Intră cinci sau șase | 3.2 |  |  |  |
+| Seven or eight go in | Intră șapte sau opt | 4.7 |  |  |  |
+| Nine or ten go in | Intră nouă sau zece | 6.2 |  |  |  |
 
-**5. In defence...** / *În apărare...*
+**5. When a defender comes at you with the ball...** / *Când un apărător vine la tine și ai mingea...*
+
+Scored, weight 1.5. Follow-up: shown only after "Guard: I bring the ball up", "Forward: on the wing", "Anywhere" to "Where do you usually play on court?".
+
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I lose the ball or stop dribbling | Pierd mingea sau mă opresc din dribling | 0.0 |  |  |  |
+| I keep it with my stronger hand if I have space | O păstrez cu mâna mai bună dacă am spațiu | 1.4 |  |  |  |
+| I dribble with either hand without looking at the ball | Driblez cu ambele mâini fără să mă uit la minge | 3.1 |  |  |  |
+| I change pace or direction to get past my defender | Schimb ritmul sau direcția ca să trec de apărătorul meu | 4.5 |  |  |  |
+| When they double me, I still find the free teammate | Când mă dublează, tot găsesc coechipierul liber | 5.8 |  |  |  |
+
+**6. In defence...** / *În apărare...*
 
 Scored, weight 2.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I mostly follow the ball | Mai mult urmăresc mingea | 0.5 |  |  |  |
-| I stay with my player when someone reminds me | Rămân cu omul meu când cineva îmi amintește | 1.6 |  |  |  |
-| I stay between my player and the basket, and box out | Stau între omul meu și coș și îl blochez la recuperare | 2.9 |  |  |  |
-| I help when a teammate is beaten, get back to my player, and talk | Ajut când un coleg e depășit, revin la omul meu și comunic | 4.1 |  |  |  |
-| I guard the other team's best player and direct our defence | Îl apăr pe cel mai bun jucător advers și organizez apărarea noastră | 5.3 |  |  |  |
+| I mostly follow the ball | Mai mult urmăresc mingea | 0.0 | 2.8 |  |  |
+| I stay with my player when someone reminds me | Rămân cu omul meu când cineva îmi amintește | 1.4 | 3.6 |  |  |
+| I stay between my player and the basket, and box out | Stau între omul meu și coș și fac blocaj la recuperare | 3.1 | 4.6 |  |  |
+| I help when a teammate is beaten, get back to my player, and talk | Ajut când un coleg e depășit, revin la omul meu și comunic | 4.6 |  |  |  |
+| I guard the other team's best player and direct our defence | Îl apăr pe cel mai bun jucător advers și organizez apărarea noastră | 6.2 |  |  |  |
 
-**6. What would a teammate see you do with the ball?** / *Ce te-ar vedea un coleg făcând cu mingea?*
+**7. How do you play with your teammates?** / *Cum joci cu colegii?*
 
-Scored, weight 1.5.
+Scored, weight 1.25.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I am still learning where to stand | Încă învăț unde să stau | 0.5 |  |  |  |
-| I pass and then mostly stand | Pasez și apoi mai mult stau | 1.6 |  |  |  |
-| I pass and cut, set screens and fill the open spot | Pasez și tai spre coș, pun blocaje și ocup locul liber | 2.9 |  |  |  |
-| Coming off a screen, I find the teammate rolling to the basket or the open shooter | Ieșind din blocaj, îl găsesc pe colegul care pătrunde spre coș sau pe cel liber la aruncare | 4.1 |  |  |  |
-| I decide where the ball goes on most plays | Decid unde merge mingea în majoritatea fazelor | 5.3 |  |  |  |
+| I am still learning where to stand | Încă învăț unde să stau | 0.0 |  |  |  |
+| I pass and then mostly stand | Pasez și apoi mai mult stau | 1.4 |  |  |  |
+| I pass and cut, set screens and fill the open space | Pasez și tai spre coș, pun blocaje și ocup spațiul liber | 3.1 |  |  |  |
+| Coming off a screen, I find the teammate rolling to the basket or the open shooter | După un blocaj, îl găsesc pe colegul care intră spre coș sau pe cel liber la aruncare | 4.5 |  |  |  |
+| I make the extra pass and my team plays better when I am on court | Fac pasa în plus și echipa joacă mai bine când sunt pe teren | 5.7 |  |  |  |
 
-**7. When did you last play basketball every week for a few months?** / *Când ai jucat ultima dată baschet în fiecare săptămână, câteva luni la rând?*
+**8. When did you last play basketball every week for a few months?** / *Când ai jucat ultima dată baschet în fiecare săptămână, câteva luni la rând?*
 
 Scored with weight 0: it only sets caps and limits.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I still do | Încă joc în fiecare săptămână |  |  |  |  |
-| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.0 |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.6 |
 | Within the last year | În ultimul an |  |  |  |  |
-| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.2 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.8 |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.4 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 4.0 |
 | Never | Niciodată |  |  |  | years, highest at most 3.0 |
 
-**8. How long have you played basketball, in total?** / *De cât timp joci baschet, în total?*
+**9. How long have you played basketball, in total?** / *De cât timp joci baschet, în total?*
 
 Scored, weight 0.5.
 
@@ -905,24 +918,26 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |  |
+| Less than a year | Mai puțin de un an | 0.8 | 3.0 |  |  |
 | 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |  |
-| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |  |
-| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.8 |  |  |  |
+| More than 5 years | Mai mult de 5 ani | 5.1 |  |  |  |
 
-**9. What is the highest level of basketball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat baschet?*
+**10. What is the highest level of basketball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat baschet?*
 
 Scored, weight 1.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| Only with friends or in pickup games | Doar cu prietenii sau în meciuri deschise | 1.8 |  |  |  |
-| A school or university team | Echipa școlii sau a facultății | 2.8 |  |  |  |
-| Amateur leagues, 3x3 or streetball tournaments | Ligi de amatori, turnee de 3x3 sau streetball | 3.2 |  |  |  |
-| A club's youth team, with a licence (legitimație) | Juniori la un club, cu legitimație | 4.0 |  |  |  |
-| National junior championships | Campionatele naționale de juniori | 4.6 |  | 3.5 |  |
-| Liga 1 as a senior | Liga 1 la seniori | 5.6 |  | 4.5 |  |
-| The Liga Națională, or professional abroad | Liga Națională sau profesionist în străinătate | 6.5 |  | 5.0 |  |
+| Only with friends or in pickup games | Doar cu prietenii sau la pick-up | 2.1 |  |  |  |
+| A school or university team | Echipa școlii sau a facultății | 2.9 |  |  |  |
+| Open 3x3 or streetball events | Turnee deschise de 3x3 sau streetball | 3.2 |  |  |  |
+| An amateur league | O ligă de amatori | 3.7 |  |  |  |
+| The county championship | Campionatul județean | 4.4 |  | 3.0 |  |
+| A club's youth team, with a licence (legitimație) | Juniori la un club, cu legitimație | 4.5 |  | 2.8 |  |
+| National junior championships (U16, U18) | Campionatele naționale de juniori (U16, U18) | 5.3 |  | 3.4 |  |
+| Liga 1 as a senior | Liga 1 la seniori | 6.6 |  | 4.5 |  |
+| The Liga Națională, or professional abroad | Liga Națională sau profesionist în străinătate | 7.0 |  | 5.4 |  |
 
 ## Still open
 
