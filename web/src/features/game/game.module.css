@@ -982,6 +982,21 @@ button.player:focus-visible {
   flex-wrap: wrap;
 }
 
+/* Came and Paid stay together, and go under the name when the row is narrow. */
+.payerActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.payer:has(.attendance) .payerName {
+  flex: 1 1 6rem;
+}
+
 .attendance {
   min-height: 44px;
   max-width: 100%;

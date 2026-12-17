@@ -293,32 +293,36 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
               <li key={player.membershipId} className={styles.payer}>
                 <Avatar name={player.firstName} size="small" />
                 <span className={styles.payerName}>{player.firstName}</span>
-                {player.attendance ? (
-                  <select
-                    className={`${styles.attendance} ${player.attendance === "came" ? "" : styles.attendanceOff}`}
-                    aria-label={format(t.attendanceLabel, { name: player.firstName })}
-                    value={player.attendance}
+                <span className={styles.payerActions}>
+                  {player.attendance ? (
+                    <select
+                      className={`${styles.attendance} ${player.attendance === "came" ? "" : styles.attendanceOff}`}
+                      aria-label={format(t.attendanceLabel, { name: player.firstName })}
+                      value={player.attendance}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void setAttendance(player.membershipId, event.target.value as Attendance)
+                      }
+                    >
+                      {ATTENDANCE.map((value) => (
+                        <option key={value} value={value}>
+                          {t.attendance[value]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
+                    aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, {
+                      name: player.firstName,
+                    })}
                     disabled={busy}
-                    onChange={(event) =>
-                      void setAttendance(player.membershipId, event.target.value as Attendance)
-                    }
+                    onClick={() => void togglePaid(player.membershipId, !player.paid)}
                   >
-                    {ATTENDANCE.map((value) => (
-                      <option key={value} value={value}>
-                        {t.attendance[value]}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-                <button
-                  type="button"
-                  className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
-                  aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, { name: player.firstName })}
-                  disabled={busy}
-                  onClick={() => void togglePaid(player.membershipId, !player.paid)}
-                >
-                  {player.paid ? t.paid : t.notPaid}
-                </button>
+                    {player.paid ? t.paid : t.notPaid}
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
