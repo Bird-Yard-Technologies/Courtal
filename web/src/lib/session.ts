@@ -1,6 +1,6 @@
 import { createApiClient, type ApiClient } from "./api/client";
 import { csrfHeadersFor, readCookie } from "./api/csrf";
-import { isLanguage } from "./language";
+import { isLanguage, LANGUAGE_COOKIE } from "./language";
 import { needsAccountOn } from "./management-host";
 import { SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "./session-paths";
 
@@ -49,6 +49,10 @@ export const navigation = {
   open(address: string) {
     window.location.assign(address);
   },
+  /** Loads the same page afresh. */
+  reload() {
+    window.location.reload();
+  },
 };
 
 const listeners = new Set<() => void>();
@@ -83,7 +87,7 @@ function writeStamp(stamp: Stamp | null) {
 }
 
 /** The same scope as the server gives the cookie in src/proxy.ts, so the two replace each other. */
-function cookieScope(): string {
+export function cookieScope(): string {
   return `Path=/; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
 }
 
@@ -112,6 +116,8 @@ export function noteSession(expiresAt: string | null | undefined, response?: Res
  */
 export function forgetSession() {
   document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; ${cookieScope()}`;
+  // Signed out, the browser's language decides again (decision D4).
+  document.cookie = `${LANGUAGE_COOKIE}=; Max-Age=0; ${cookieScope()}`;
   writeStamp(null);
 }
 

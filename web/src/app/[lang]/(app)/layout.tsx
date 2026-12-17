@@ -1,4 +1,5 @@
 import { AccountSheets } from "@/features/account/AccountSheets";
+import { LanguageKeeper } from "@/features/account/LanguageKeeper";
 import { SessionKeeper } from "@/features/auth/SessionKeeper";
 import { BugReport } from "@/features/bug/BugReport";
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
@@ -30,6 +31,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <AppShell>
       <SessionKeeper />
+      {/* A language picked by hand, also on another device (COURTAL-196) */}
+      <LanguageKeeper />
       {/* A tap on a push notification opens its game or chat here (COURTAL-80) */}
       <PushLinks />
       {children}

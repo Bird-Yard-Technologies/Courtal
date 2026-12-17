@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isLanguage, pickLanguage } from "@/lib/language";
+import { isLanguage, LANGUAGE_COOKIE, pickLanguage } from "@/lib/language";
 import { isManagementHost, isManagementPage, managementPage, needsAccountOn } from "@/lib/management-host";
 import { SESSION_COOKIE, SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "@/lib/session-paths";
 
@@ -9,7 +9,8 @@ import { SESSION_COOKIE, SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } f
  *
  * Language (decision D4): every page is served in the browser's language while the addresses stay the
  * same in both. /games is rewritten to /ro/games or /en/games from the `Accept-Language` header, so the
- * first page arrives in the right language, and a link sent to a friend opens in theirs.
+ * first page arrives in the right language, and a link sent to a friend opens in theirs. A signed-in person
+ * who picked a language by hand gets that one instead, from the website's own cookie (COURTAL-196).
  *
  * Session (E2-S9): the pages that need an account send signed-out visitors to Welcome, which remembers
  * the page they wanted. A visitor counts as signed in with either cookie:
@@ -29,9 +30,14 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const named = pathname.split("/")[1];
   const language = isLanguage(named) ? named : null;
+  const session = request.cookies.has(SESSION_COOKIE);
+  const signedIn = session || request.cookies.has(SIGNED_IN_COOKIE);
+  const cookie = request.cookies.get(LANGUAGE_COOKIE)?.value;
+  const chosen = signedIn && isLanguage(cookie) ? cookie : null;
   const rewrite = (page: string) => {
     const url = request.nextUrl.clone();
-    url.pathname = `/${language ?? pickLanguage(request.headers.get("accept-language"))}${page}`;
+    const shown = language ?? chosen ?? pickLanguage(request.headers.get("accept-language"));
+    url.pathname = `/${shown}${page}`;
     return NextResponse.rewrite(url);
   };
 
@@ -40,10 +46,9 @@ export function proxy(request: NextRequest) {
   // No page has this address, so it shows the not-found page (src/app/[lang]/[...missing]).
   if (!management && isManagementPage(pathname)) return rewrite("/not-found");
 
-  const session = request.cookies.has(SESSION_COOKIE);
   const closed = needsAccountOn(host, pathname);
 
-  if (closed && !session && !request.cookies.has(SIGNED_IN_COOKIE)) {
+  if (closed && !signedIn) {
     const welcome = welcomeAddress(`${pathname}${search}`, language ? { language } : {});
     return NextResponse.redirect(new URL(welcome, request.url));
   }
@@ -62,12 +67,14 @@ export function proxy(request: NextRequest) {
   // shorten the life of cookies set from scripts. Not on Welcome: a session that just ended there must
   // stay forgotten, even while its access token's cookie is still around.
   if (closed && session) {
-    response.cookies.set(SIGNED_IN_COOKIE, "1", {
+    const scope = {
       path: "/",
       maxAge: SIGNED_IN_MAX_AGE,
       sameSite: "lax",
       secure: (request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol).startsWith("https"),
-    });
+    } as const;
+    response.cookies.set(SIGNED_IN_COOKIE, "1", scope);
+    if (chosen) response.cookies.set(LANGUAGE_COOKIE, chosen, scope);
   }
   return response;
 }
