@@ -672,6 +672,7 @@ export interface paths {
          *     `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, to the
          *     members of its group, to anyone with an open spot offer for it (`listMySpotOffers`), and to anyone signed in
          *     when the game is open to everyone, except a player the organiser blocked who is not in it yet (`blockPlayer`).
+         *     A player who left after the late time still sees it, with `myLeftLate: true`.
          *     To others it does not exist.
          *     In a game of a group, `signUp`, `myReservePlace`, `mySpotOffers` and `myAttendance` carry only my own place.
          */
@@ -728,6 +729,10 @@ export interface paths {
          * Cancel my request, or leave the game
          * @description A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
          *     leave their own game; they cancel it instead. Cancelled and past games keep their roster.
+         *
+         *     In a game outside a group with `lateCancelHours`, a player with a spot who leaves less than that many hours
+         *     before the start gets `attendance: late_cancel`. The organiser sees them on the game sheet with
+         *     `leftLate: true`; the player sees only their own (`GameDetail.myLeftLate`).
          *
          *     In a game of a group, this works as "Not this week" (`declineThisWeek`), from `signed_up`, `reserve` or
          *     `accepted`: my status becomes `declined_week`, I am in the organiser's `left` list, and I am not asked to sign
@@ -1195,8 +1200,7 @@ export interface paths {
         };
         /**
          * The matches for one request
-         * @description The results screen: open games that fit the request now, soonest first. A game fits when all of these hold
-         *     (decision D7):
+         * @description The results screen: open games that fit the request now. A game fits when all of these hold (decision D7):
          *     - the same sport and city;
          *     - my level for the sport is inside the game's level range (`LevelId`). With no level I match Beginner
          *       games only;
@@ -1207,6 +1211,11 @@ export interface paths {
          *
          *     Games the person organises, and games they already asked for or joined, are left out, and so are games
          *     organised by someone they blocked or who blocked them (`blockPlayer`). A cancelled request has no matches.
+         *
+         *     The order does not change which games match. Games come closest level first: by the gap between my level
+         *     in the sport and the middle of the game's `playersLevel` span, then soonest first. Games with no span
+         *     (`playersLevel: null`) come after the others, soonest first. With no level of mine, every game is ordered
+         *     soonest first.
          *
          *     On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
          */
@@ -1884,7 +1893,8 @@ export interface paths {
          *     - `rule: first_come`, `lastAfterLateCancel: false`;
          *     - sign-up opens 2 days before at 18:00, closes the day before at 20:00, and cancelling is late after the
          *       day before at 22:00;
-         *     - `waveMinutes: 60`, `lastWave: nobody`.
+         *     - `waveMinutes: 60`, `lastWave: nobody`;
+         *     - no `minPlayers`.
          */
         post: operations["createGroup"];
         delete?: never;
@@ -2293,6 +2303,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/play-anyway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play anyway, below the minimum
+         * @description The organiser's answer to `not_enough_players`: the game goes ahead with the players it has. The game's
+         *     `signUp.belowMinimum` becomes `playing`, and the question is not asked again. The players are not told,
+         *     because nothing changes for them. The other answer is `cancelGame`.
+         *
+         *     Answering again when it is already `playing` changes nothing and answers 200. Answers 409
+         *     `not-below-minimum` when `signUp.belowMinimum` is `null`. Someone who is not the organiser gets 404, as for
+         *     the organiser's list.
+         */
+        post: operations["playAnyway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/not-this-week": {
         parameters: {
             query?: never;
@@ -2468,7 +2506,8 @@ export interface paths {
          * @description Organiser only; to anyone else the game does not exist. Works for every game, in a group or not, from the
          *     game's start until 30 days after it (409 `attendance-not-open` otherwise). From the start, every player with
          *     a spot is `came` until the organiser changes it. `late_cancel` is set by the backend when a player leaves
-         *     after the group's `lateAfter`; the organiser can change it, for example when the player found their own
+         *     after the group's `lateAfter`, or less than `lateCancelHours` before the start of a game outside a group;
+         *     the organiser can change it, for example when the player found their own
          *     replacement. A membership that is not a player of this game answers 404 `member-not-found`.
          */
         put: operations["setAttendance"];
@@ -3299,7 +3338,10 @@ export interface components {
              */
             distanceKm: number | null;
         };
-        /** @description A match card on the results screen. */
+        /**
+         * @description A match card on the results screen. The span of the players' levels is `game.playersLevel`, the same as on
+         *     the open games list.
+         */
         Match: {
             game: components["schemas"]["OpenGame"];
             facts: components["schemas"]["MatchFacts"];
@@ -3737,17 +3779,25 @@ export interface components {
          *     - `spot_offer`: everyone in the current wave of a replacement, when a free spot is offered to them.
          *     - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
          *       is filled or when every wave passed without a taker.
+         *     - `not_enough_players`: the organiser of a group's game, at `closesAt`, when fewer players have a spot than
+         *       the group's `minPlayers`. Sent once. They play anyway (`playAnyway`) or cancel the game (`cancelGame`);
+         *       the players are told as for any cancelled game. Until they answer, the game sheet has
+         *       `signUp.belowMinimum: waiting`.
+         *     - `sign_up_reminder`: the members of a group who have not answered (not signed up and not said "Not this
+         *       week"), once, 3 hours before sign-up for a game closes (decision D29, Q5). Skipped when sign-up opens later
+         *       than that.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
          *       (`getGroup`); their push `url` is `https://courtal.app/groups/{groupId}`. For `group_invitation`, the sheet
          *       has `myRole: invited`, and the person answers with `acceptGroupInvitation` or `declineGroupInvitation` by
          *       `groupId` (the group's link code is the organiser's only).
-         *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled` carry `gameId` and open the game sheet
-         *       (`getGameDetail`); their push `url` is the game's link, `https://courtal.app/g/{code}`.
+         *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
+         *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
+         *       `https://courtal.app/g/{code}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -3971,7 +4021,7 @@ export interface components {
             positionId: string | null;
             open: number;
         };
-        /** @description A card in "Open games near you" and on the Games tab. */
+        /** @description A card in "Open games near you", on the Games tab and in Find a match results (`Match.game`). */
         OpenGame: {
             /** Format: uuid */
             id: string;
@@ -3993,6 +4043,24 @@ export interface components {
             myStatus: components["schemas"]["MyGameStatus"] | null;
             /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
             myReservePlace: number | null;
+            /**
+             * @description The lowest and highest level of the players holding a spot, in the game's sport, the organiser
+             *     included. No names and no count. Players without a level and guests are left out; `null` when nobody in
+             *     the game has a level.
+             */
+            playersLevel: components["schemas"]["PlayersLevel"] | null;
+        };
+        /**
+         * @description The span of levels of the players in a game (D24), on the 0 to 7 scale in steps of 0.1. It reveals nothing
+         *     new: it is computed only from the same `level` numbers that the game sheet (`getGameDetail`,
+         *     `PlayerSummary.level`) already shows to anyone signed in for a game open to everyone, and open games and
+         *     matches are always open to everyone. D24 leaves open what else other players see of a level, so nothing
+         *     else is used.
+         */
+        PlayersLevel: {
+            min: number;
+            /** @description Equal to `min` when only one player has a level. */
+            max: number;
         };
         OpenGamesPage: {
             items: components["schemas"]["OpenGame"][];
@@ -4023,8 +4091,24 @@ export interface components {
             positionId: string | null;
             organiser: boolean;
             guest: boolean;
+            /**
+             * @description Organiser view of `GameDetail.players` only. `true` for a player who left after the game's late time
+             *     (`lateCancelHours`, or the group's `lateAfter`), whose attendance is `late_cancel`; `false` for everyone
+             *     holding a spot. `null` everywhere else: for other viewers, in `GameDetail.organiser` and in
+             *     `JoinRequest.player`. Other players never see who left late; a player sees their own in
+             *     `GameDetail.myLeftLate`.
+             */
+            leftLate: boolean | null;
+            /**
+             * @description `JoinRequest.player` only, for the organiser: the position the person prefers in the game's sport, from
+             *     their sports (`MySport.preferredPositionId`). `null` when they chose none, and everywhere else.
+             */
+            preferredPositionId: string | null;
         };
-        /** @description Someone waiting for the organiser's answer. */
+        /**
+         * @description Someone waiting for the organiser's answer. `player.preferredPositionId` says where they like to play in the
+         *     game's sport, which may differ from the `positionId` they asked for.
+         */
         JoinRequest: {
             /** Format: uuid */
             membershipId: string;
@@ -4040,7 +4124,10 @@ export interface components {
             /** @description True when the position filled up; the organiser sheet then offers no Accept. */
             positionFull?: boolean;
         };
-        /** @description The game sheet. `requests` and `openToEveryone` are only filled for the organiser. */
+        /**
+         * @description The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
+         *     who left late (`players[].leftLate`).
+         */
         GameDetail: {
             /** Format: uuid */
             id: string;
@@ -4062,9 +4149,25 @@ export interface components {
             spotsOpen: number;
             openPositions: components["schemas"]["OpenPosition"][];
             organiser: components["schemas"]["PlayerSummary"];
-            /** @description Accepted players, organiser included. */
+            /**
+             * @description Accepted players, organiser included. In the organiser's view, players who left after the late time are
+             *     listed too, after the others, with `leftLate: true`. They hold no spot: they are not counted as filled
+             *     spots, and stay listed so the organiser knows and can change their attendance (`setAttendance`). Other
+             *     viewers never see them.
+             */
             players: components["schemas"]["PlayerSummary"][];
             myStatus: components["schemas"]["MyGameStatus"] | null;
+            /**
+             * @description A game outside a group: leaving less than this many hours before the start counts as late, so the sheet
+             *     can say "Cancelling now counts as late". `null` when there is no late time, and for a group's game, whose
+             *     late time is `signUp.lateAfter`.
+             */
+            lateCancelHours: components["schemas"]["LateCancelHours"] | null;
+            /**
+             * @description `true` when I left this game after its late time, so my attendance is `late_cancel`. Only my own; `false`
+             *     otherwise.
+             */
+            myLeftLate: boolean;
             /** @description Organiser view only, for the "Private" or "Open to everyone" label. */
             openToEveryone?: boolean | null;
             /** @description Organiser view only. */
@@ -4151,6 +4254,13 @@ export interface components {
          */
         Repeat: "once" | "weekly" | "biweekly";
         /**
+         * @description For a game outside a group: how many hours before the start leaving counts as a late cancellation. A player
+         *     with a spot who leaves after that gets `attendance: late_cancel`, which only the organiser and the player
+         *     see (D29 Q7). A group's game uses the group's `lateAfter` instead.
+         * @enum {integer}
+         */
+        LateCancelHours: 2 | 6 | 12 | 24 | 48;
+        /**
          * @description How people with the invite link join (D2): `instant` straight away, `approval` after the organiser accepts.
          * @enum {string}
          */
@@ -4224,6 +4334,13 @@ export interface components {
              *     invite people to the group itself, share the group's link (`Group.inviteLink`).
              */
             groupId?: string | null;
+            /**
+             * @description "Cancelling late": leaving less than this many hours before the start counts as late. Only for a game
+             *     outside a group with `court: have`; with a `groupId` or with `court: find_later` it must be `null` or left
+             *     out (a validation error on `lateCancelHours` otherwise), and a group's game uses the group's `lateAfter`.
+             *     `null` or left out: no late time. Editing a game replaces it like the other fields.
+             */
+            lateCancelHours?: components["schemas"]["LateCancelHours"] | null;
         };
         /** @description Someone holding a spot. First name only; never contact details or last names. */
         RosterPlayer: {
@@ -4298,6 +4415,11 @@ export interface components {
              * @description The group the game belongs to; `null` when it is not a group's game.
              */
             groupId: string | null;
+            /**
+             * @description The late time the organiser chose (`GameInput.lateCancelHours`). `null` when there is none, and always for
+             *     a group's game, which uses the group's `lateAfter`.
+             */
+            lateCancelHours: components["schemas"]["LateCancelHours"] | null;
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -4643,6 +4765,14 @@ export interface components {
              * @description With `lastWave: other_group` only, and required with it: another group of mine, of the same sport.
              */
             lastWaveGroupId?: string;
+            /**
+             * @description The minimum to play, optional. Left out: no minimum. At `closesAt`, when fewer players have a spot than
+             *     this, the organiser included, the organiser gets `not_enough_players` and chooses to play anyway
+             *     (`playAnyway`) or to cancel the game (`cancelGame`); the game sheet shows the question while
+             *     `signUp.belowMinimum` is `waiting`. A game with fewer spots than `minPlayers` uses its number of spots as the
+             *     minimum. 14 is the most spots of any format.
+             */
+            minPlayers?: number;
         };
         /** @description The "New group" sheet. */
         GroupInput: {
@@ -4883,6 +5013,18 @@ export interface components {
             myPositionId: string | null;
             /** @description Why I have my place; `null` before the list is decided or when I have not signed up. */
             myReason: components["schemas"]["SignUpReason"] | null;
+            /**
+             * @description The organiser's only; `null` for everyone else. Whether the game closed below the group's `minPlayers`
+             *     and what the organiser answered:
+             *     - `waiting`: at `closesAt` fewer players had a spot than the minimum, and the organiser has not answered.
+             *       The sheet shows "Play anyway" (`playAnyway`) and "Cancel the game" (`cancelGame`).
+             *     - `playing`: the organiser chose "Play anyway". The question is not asked again for this game.
+             *     - `null`: no minimum, the minimum was reached, or sign-up has not closed yet.
+             *
+             *     Cancelling answers it too: the game is then `cancelled`. Players who find a spot later do not change it.
+             * @enum {string|null}
+             */
+            belowMinimum: "waiting" | "playing" | null;
         };
         /** @description A member on the organiser's list. First name, initial and level only. */
         SignUpPerson: {
@@ -5047,7 +5189,8 @@ export interface components {
         };
         /**
          * @description Whether a player came (F5). `came`, `no_show` (did not come) or `late_cancel` (left after the group's
-         *     `lateAfter`). Visible to the organiser only; a player sees their own (D29 Q7).
+         *     `lateAfter`, or less than `lateCancelHours` before the start of a game outside a group). Visible to the
+         *     organiser only; a player sees their own (D29 Q7).
          * @enum {string}
          */
         Attendance: "came" | "no_show" | "late_cancel";
@@ -6092,8 +6235,8 @@ export interface components {
         /**
          * @description Sign-up cannot do this now. `type` says why: `not-a-group-game` (the game is not linked to a group),
          *     `sign-up-not-open` (before `opensAt`), `position-full` or `game-full` (moving to playing with no free spot),
-         *     `no-free-spot` (a replacement for a position with no free spot left to offer), `game-cancelled` or
-         *     `game-past`.
+         *     `no-free-spot` (a replacement for a position with no free spot left to offer), `not-below-minimum`
+         *     ("Play anyway" on a game that did not close below its minimum), `game-cancelled` or `game-past`.
          */
         SignUpConflict: {
             headers: {
@@ -9692,6 +9835,31 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAMember"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
+    playAnyway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game sheet after answering, with `signUp.belowMinimum` `playing`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
             409: components["responses"]["SignUpConflict"];
         };

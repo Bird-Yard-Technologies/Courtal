@@ -689,3 +689,23 @@ test.describe("Reporting a message (COURTAL-171)", () => {
     expect(reports).toEqual([{ messageId: server.messages[1].id, reason: "spam" }]);
   });
 });
+
+test.describe("Who left and who joined (COURTAL-176)", () => {
+  test("shows a player who left and one who joined, in the viewer's language", async ({ page, baseURL }) => {
+    const system = (id: string, systemKey: string, about: typeof VLAD, minutes: number): Message =>
+      ({ ...OPENED, id, systemKey, about, sentAt: at(minutes) }) as Message;
+    const server = await setUp(page, baseURL, {
+      messages: [
+        ...SCREENSHOT(),
+        system("00000000-0000-4000-8000-0000000000a1", "player_left", VLAD, 3),
+        system("00000000-0000-4000-8000-0000000000a2", "player_joined", MARA, 4),
+      ],
+    });
+    await openChat(page, server);
+    await expect(sheet(page).getByText("Vlad left", { exact: true })).toBeVisible();
+    await expect(sheet(page).getByText("Mara joined", { exact: true })).toBeVisible();
+    // A system line has no menu to report it.
+    await expect(sheet(page).getByRole("button", { name: /^Options for the message from/ })).toHaveCount(2);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="chat"]' });
+  });
+});

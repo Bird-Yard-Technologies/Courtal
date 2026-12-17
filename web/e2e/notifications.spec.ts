@@ -27,14 +27,37 @@ const pushSwitch = (page: Page) => device(page).getByRole("switch", { name: "Pus
 const byPush = (page: Page) => sheet(page).getByRole("region", { name: "By push" });
 const byEmail = (page: Page) => sheet(page).getByRole("region", { name: "By email" });
 
+/** Every type the backend lists, in the settings' order (COURTAL-176). */
 const TYPES = [
   "Someone asks to join your game",
   "Your request is accepted",
   "Your request is declined",
+  "Someone joins your game from the link",
+  "A player leaves your game",
+  "You are removed from a game",
   "A game you are in changes",
   "A game you are in is cancelled",
+  "A reminder before each game",
+  "A reminder to confirm your spot",
+  "The next game of a repeating game is added",
+  "A game fits your Find a match request",
+  "You are asked to pay your share",
+  "A reminder to pay your share",
   "New chat messages",
 ];
+
+/** The types COURTAL-176 adds to the settings, by their label and their type. */
+const NEW_TYPES = [
+  ["Someone joins your game from the link", "player_joined"],
+  ["A player leaves your game", "player_left"],
+  ["You are removed from a game", "removed_from_game"],
+  ["A reminder before each game", "game_reminder"],
+  ["A reminder to confirm your spot", "confirm_reminder"],
+  ["The next game of a repeating game is added", "next_occurrence"],
+  ["A game fits your Find a match request", "match_found"],
+  ["You are asked to pay your share", "payment_request"],
+  ["A reminder to pay your share", "payment_reminder"],
+] as const;
 
 async function setUp(
   page: Page,
@@ -67,7 +90,7 @@ test.describe("Notification settings", () => {
     await expect(sheet(page).getByRole("heading", { name: "Notifications" })).toBeVisible();
     await expect(pushSwitch(page)).toHaveAttribute("aria-checked", "false");
 
-    await expect(byPush(page).getByRole("switch")).toHaveCount(6);
+    await expect(byPush(page).getByRole("switch")).toHaveCount(TYPES.length);
     for (const [index, name] of TYPES.entries()) {
       await expect(byPush(page).getByRole("switch").nth(index)).toHaveAccessibleName(name);
       await expect(byPush(page).getByRole("switch", { name })).toHaveAttribute("aria-checked", "true");
@@ -82,6 +105,30 @@ test.describe("Notification settings", () => {
     await expectLayoutOk(page, { within: 'dialog[data-sheet="notifications"]' });
     const results = await new AxeBuilder({ page }).include('dialog[data-sheet="notifications"]').analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("turns each new kind off and on again, by push and by email (COURTAL-176)", async ({
+    page,
+    baseURL,
+  }) => {
+    // Three switches for each of nine kinds, each saved before the next.
+    test.setTimeout(120_000);
+    const { notifications } = await setUp(page, baseURL);
+    await openSettings(page);
+    for (const [name, type] of NEW_TYPES) {
+      const push = byPush(page).getByRole("switch", { name });
+      await push.click();
+      await expect(push).toHaveAttribute("aria-checked", "false");
+      await push.click();
+      await expect(push).toHaveAttribute("aria-checked", "true");
+      const email = byEmail(page).getByRole("switch", { name });
+      await email.click();
+      await expect(email).toHaveAttribute("aria-checked", "false");
+      await expect
+        .poll(() => notifications.writes.at(-1)?.body)
+        .toEqual({ items: [{ type, email: false, push: true }] });
+    }
+    expect(notifications.writes).toHaveLength(NEW_TYPES.length * 3);
   });
 
   test("turns one kind off for one channel and saves only that", async ({ page, baseURL }) => {
@@ -137,7 +184,7 @@ test.describe("Notification settings", () => {
     await expect(sheet(page).getByRole("switch")).toHaveCount(0);
     notifications.failLoad = false;
     await sheet(page).getByRole("button", { name: "Try again" }).click();
-    await expect(byPush(page).getByRole("switch")).toHaveCount(6);
+    await expect(byPush(page).getByRole("switch")).toHaveCount(TYPES.length);
   });
 
   test("turns push on in this browser: asks the browser, then tells the backend", async ({
@@ -207,7 +254,7 @@ test.describe("Notification settings", () => {
       ),
     ).toBeVisible();
     await expect(device(page).getByRole("switch")).toHaveCount(0);
-    await expect(byEmail(page).getByRole("switch")).toHaveCount(6);
+    await expect(byEmail(page).getByRole("switch")).toHaveCount(TYPES.length);
     await page.waitForTimeout(500);
     await expectLayoutOk(page, { within: 'dialog[data-sheet="notifications"]' });
   });
@@ -247,7 +294,7 @@ test.describe("Notification settings", () => {
     ).toBeVisible();
     await expect(device(page).getByRole("switch")).toHaveCount(0);
     // Email still works there.
-    await expect(byEmail(page).getByRole("switch")).toHaveCount(6);
+    await expect(byEmail(page).getByRole("switch")).toHaveCount(TYPES.length);
     await page.waitForTimeout(500);
     await expectLayoutOk(page, { within: 'dialog[data-sheet="notifications"]' });
   });

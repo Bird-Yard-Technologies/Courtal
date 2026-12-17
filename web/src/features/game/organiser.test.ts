@@ -23,6 +23,8 @@ const ro = { ref: gameSheetReference("ro"), t: messagesFor("ro").gameSheet };
 const TODAY = "2026-12-10";
 
 const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
+  leftLate: false,
+  preferredPositionId: null,
   level: 3.9,
   membershipId: "11111111-1111-4111-8111-111111111111",
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
@@ -67,6 +69,8 @@ function mine(changes: Partial<GameDetail> = {}): GameDetail {
     mySpotOffers: [],
     myAttendance: null,
     myReservePlace: null,
+    lateCancelHours: null,
+    myLeftLate: false,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
     status: "scheduled",
