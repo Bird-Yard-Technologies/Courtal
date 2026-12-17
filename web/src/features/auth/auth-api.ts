@@ -169,7 +169,7 @@ export function enterApp({ newUser = false }: { newUser?: boolean } = {}) {
 }
 
 /** How confirming an email went (COURTAL-168). */
-export type ConfirmEmailResult = "confirmed" | "used" | "expired" | "too-many" | "failed";
+export type ConfirmEmailResult = "confirmed" | "used" | "taken" | "expired" | "too-many" | "failed";
 
 /**
  * Confirms the email with the token from the emailed link. It needs no session: the link may be opened in
@@ -180,12 +180,15 @@ export async function confirmEmail(
   api: ApiClient = browserApi(),
 ): Promise<ConfirmEmailResult> {
   try {
-    const { response } = await api.POST("/api/v1/auth/email-confirmation/confirm", {
+    const { error, response } = await api.POST("/api/v1/auth/email-confirmation/confirm", {
       body: { token },
       headers: await csrfHeaders(api),
     });
     if (response.ok) return "confirmed";
-    if (response.status === 409) return "used";
+    if (response.status === 409) {
+      // A link to a new email (COURTAL-201) whose address another account took after it was sent.
+      return (error as Problem | undefined)?.type === `${PROBLEM}email-taken` ? "taken" : "used";
+    }
     // 410: older than an hour, never sent, or sent to an address the account no longer has. 400: no token.
     if (response.status === 410 || response.status === 400) return "expired";
     if (response.status === 429) return "too-many";

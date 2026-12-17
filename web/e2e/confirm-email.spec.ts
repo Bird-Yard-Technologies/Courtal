@@ -17,7 +17,10 @@ const problem = (type: string, status: number) => ({
 
 type Server = { confirmed: string[]; sent: number };
 
-async function setUp(page: Page, answers: { confirm?: number; send?: number } = {}): Promise<Server> {
+async function setUp(
+  page: Page,
+  answers: { confirm?: number; send?: number; taken?: boolean } = {},
+): Promise<Server> {
   const server: Server = { confirmed: [], sent: 0 };
   await page.route("**/api/v1/auth/csrf", (route: Route) => route.fulfill({ status: 204 }));
   await page.route("**/api/v1/auth/email-confirmation/confirm", (route: Route) => {
@@ -25,7 +28,14 @@ async function setUp(page: Page, answers: { confirm?: number; send?: number } = 
     const status = answers.confirm ?? 204;
     if (status === 204) return route.fulfill({ status: 204 });
     return route.fulfill(
-      problem(status === 409 ? "confirmation-link-used" : "confirmation-link-expired", status),
+      problem(
+        answers.taken
+          ? "email-taken"
+          : status === 409
+            ? "confirmation-link-used"
+            : "confirmation-link-expired",
+        status,
+      ),
     );
   });
   await page.route("**/api/v1/auth/email-confirmation", (route: Route) => {
@@ -63,6 +73,16 @@ test.describe("The confirmation link", () => {
     await page.goto("/confirm-email?token=ec_used");
     await expect(status(page).first()).toHaveText("This link was already used.");
     await expect(page.getByRole("link", { name: "Open Courtal" })).toBeVisible();
+  });
+
+  test("says when another account took the new email meanwhile (COURTAL-201)", async ({ page }) => {
+    await setUp(page, { confirm: 409, taken: true });
+    await page.goto("/confirm-email?token=ec_new");
+    await expect(status(page).first()).toHaveText(
+      "Another account uses this email now. Your email has not changed.",
+    );
+    await expect(page.getByRole("link", { name: "Open Courtal" })).toBeVisible();
+    await expectLayoutOk(page);
   });
 
   test("says when the link has expired, and sends it again only once signed in", async ({ page }) => {
@@ -136,6 +156,8 @@ test.describe("Profile, with the email not confirmed", () => {
     await expect(
       page.getByText("Notification emails start once you confirm iarina@example.com."),
     ).toBeVisible();
+    // Everything on Profile is there first: a part that arrives during the check moves what is below it.
+    await page.waitForLoadState("networkidle");
     await expectLayoutOk(page);
     await page.getByRole("button", { name: "Send the link again" }).click();
     await expect(

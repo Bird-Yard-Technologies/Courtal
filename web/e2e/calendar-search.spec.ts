@@ -93,6 +93,13 @@ test("finds a booking by phone with the keyboard, on the day shown", async ({ pa
   await expect(results(page)).toHaveCount(1);
   await page.keyboard.press("ArrowDown");
   await expect(results(page).first()).toHaveAttribute("aria-selected", "true");
+  // The same answer arriving again keeps the row that is marked.
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("4");
+  await page.keyboard.press("ArrowDown");
+  await page.clock.runFor(500);
+  await expect.poll(() => calendar.searched.length).toBeGreaterThan(2);
+  await expect(results(page).first()).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(card(page, "Ionescu D.")).toContainText("180 lei");
   await expect(page).not.toHaveURL(/date=/);
