@@ -598,7 +598,9 @@
     "unreadFew": "Chaturi, {n} necitite",
     "unreadOther": "Chaturi, {n} de necitite",
     "today": "Azi",
-    "tomorrow": "Mâine"
+    "tomorrow": "Mâine",
+    "playerLeft": "{name} a plecat",
+    "playerJoined": "{name} a intrat"
   },
   "comingSoon": {
     "body": "Ecranul acesta e în lucru.",
@@ -686,7 +688,16 @@
       "request_declined": "Cererea ta e refuzată",
       "game_changed": "Un meci în care ești se schimbă",
       "game_cancelled": "Un meci în care ești e anulat",
-      "chat_message": "Mesaje noi în chat"
+      "chat_message": "Mesaje noi în chat",
+      "player_joined": "Cineva intră în meciul tău prin link",
+      "player_left": "Un jucător pleacă din meciul tău",
+      "removed_from_game": "Ești scos dintr-un meci",
+      "game_reminder": "O reamintire înainte de fiecare meci",
+      "confirm_reminder": "O reamintire să-ți confirmi locul",
+      "next_occurrence": "Următorul meci dintr-o serie este adăugat",
+      "match_found": "Un meci se potrivește cererii tale",
+      "payment_request": "Ți se cere partea ta de plată",
+      "payment_reminder": "O reamintire să plătești partea ta"
     },
     "turnedOn": "Notificările sunt pornite",
     "turnedOff": "Notificările sunt oprite pe acest dispozitiv",

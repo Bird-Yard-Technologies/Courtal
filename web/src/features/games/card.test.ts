@@ -19,6 +19,7 @@ const ro = { ref: homeReference("ro"), t: messagesFor("ro").gameCard };
 function tennis(changes: Partial<OpenGame> = {}): OpenGame {
   return {
     myReservePlace: null,
+    playersLevel: null,
     id: "1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d",
     title: "Tennis doubles",
     sportId: "tennis",
@@ -194,6 +195,7 @@ describe("a game you organise without a time", () => {
     total: 12,
     waitingRequests: 0,
     myReservePlace: null,
+    playersLevel: null,
     signUpClosesAt: null,
   } as const;
 

@@ -81,6 +81,21 @@ function isModal(dialog: Element): boolean {
   }
 }
 
+/**
+ * How long the copy waits for any one image or font. Before it starts, the library waits for every image
+ * on the page, and a lazy one below the fold never loads by itself: without a limit the copy would take
+ * 30 seconds, and the report would go without a screenshot.
+ */
+const RESOURCE_WAIT_MS = 1000;
+
+/**
+ * Whether an element goes into the copy. An image that has not loaded shows nothing on screen, so it is
+ * left out rather than fetched again.
+ */
+export function copied(node: Node): boolean {
+  return !(node instanceof HTMLImageElement) || node.complete;
+}
+
 async function copyPage(): Promise<string> {
   const { domToForeignObjectSvg } = await loadCapture();
   const { scrollX, scrollY } = window;
@@ -89,6 +104,8 @@ async function copyPage(): Promise<string> {
     width: window.innerWidth,
     height: window.innerHeight,
     features: { restoreScrollPosition: true },
+    filter: copied,
+    timeout: RESOURCE_WAIT_MS,
     onCloneNode: (cloned) => arrange(cloned as HTMLElement, modal, scrollX, scrollY),
   });
   return (
