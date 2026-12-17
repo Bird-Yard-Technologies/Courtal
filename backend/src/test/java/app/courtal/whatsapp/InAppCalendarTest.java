@@ -228,9 +228,10 @@ class InAppCalendarTest extends IntegrationTest {
         assertThat(sender.last().choices()).contains("d:" + day);
         tap.accept("d:" + day, "Ziua");
         tap.accept("l:60", "60 min");
-        String seven = "t:" + at("19:00").getEpochSecond();
-        assertThat(sender.last().choices()).contains(seven);
-        tap.accept(seven, "19:00-20:00");
+        // The bot lists nine times a page, from the venue's opening; 09:00 is on the first one.
+        String nine = "t:" + at("09:00").getEpochSecond();
+        assertThat(sender.last().choices()).contains(nine);
+        tap.accept(nine, "09:00-10:00");
         tap.accept("n:profile", "Andrei");
         tap.accept("ok", "Rezervă");
 
