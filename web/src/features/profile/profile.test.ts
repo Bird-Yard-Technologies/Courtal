@@ -12,12 +12,15 @@ import {
   joinedRow,
   levelRows,
   organisedRow,
+  positionRows,
   sportsToAdd,
   type Badge,
   type HistoryGame,
   type MyGame,
   type MySport,
   type MyStats,
+  withPosition,
+  withSport,
 } from "./profile";
 import { profileReference } from "./reference";
 
@@ -53,6 +56,49 @@ describe("profile reference", () => {
     expect(en.ref.levels.map((l) => l.label)).toEqual(["Beginner", "Intermediate", "Advanced"]);
     expect(ro.ref.levels.map((l) => l.id)).toEqual(["beg", "int", "adv"]);
     expect(en.ref.cities.cluj).toBe("Cluj-Napoca");
+  });
+});
+
+describe("the preferred position (COURTAL-195)", () => {
+  it("has the positions of each sport that has them, over all its formats", () => {
+    const ids = (sportId: string) => en.ref.positions[sportId]?.map((position) => position.id);
+    expect(ids("tennis")).toBeUndefined();
+    expect(ids("football")).toEqual(["gk", "def", "mid", "fwd"]);
+    expect(ids("volleyball")).toEqual(["setter", "outside", "middle", "opp"]);
+    expect([...ids("padel")].sort()).toEqual(["left", "right"]);
+    expect(ids("basketball")).toEqual(["guard", "bfwd", "center"]);
+    expect(ro.ref.positions.football[0].label).toBe("Portar");
+  });
+
+  it("lists your sports that have positions, with the one you prefer", () => {
+    expect(positionRows(SPORTS, STATS, en.ref, en.t)).toEqual([
+      { sportId: "football", sport: "Football", position: "Defender" },
+      { sportId: "padel", sport: "Padel", position: "No preference" },
+    ]);
+    // A sport you played but did not add is there too, as on the Level card.
+    expect(positionRows([], STATS, en.ref, en.t).map((row) => row.sportId)).toEqual(["football", "padel"]);
+    expect(positionRows([], undefined, en.ref, en.t)).toEqual([]);
+  });
+
+  it("changes one sport and leaves the others as they are", () => {
+    expect(withPosition(SPORTS, "padel", "left")).toEqual([
+      { sportId: "padel", levelId: "beg", preferredPositionId: "left" },
+      SPORTS[1],
+      SPORTS[2],
+    ]);
+    expect(withPosition(SPORTS, "football", null)[2].preferredPositionId).toBeNull();
+    expect(withPosition([], "padel", "left")).toEqual([
+      { sportId: "padel", levelId: null, preferredPositionId: "left" },
+    ]);
+  });
+
+  it("adds a sport once, and never clears the position of one that is there", () => {
+    expect(withSport(SPORTS, "football")).toEqual(SPORTS);
+    expect(withSport(SPORTS, "volleyball").at(-1)).toEqual({
+      sportId: "volleyball",
+      levelId: null,
+      preferredPositionId: null,
+    });
   });
 });
 

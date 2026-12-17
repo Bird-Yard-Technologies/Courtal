@@ -3,17 +3,18 @@
 import { useState, type FormEvent } from "react";
 
 import { showToast } from "@/components/chrome";
-import { Button, TextInput } from "@/components/controls";
-import { closeSheet, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { Button, RadioGroup, TextInput } from "@/components/controls";
+import { closeSheet, replaceSheet, Sheet, topSheet, useSheetParam, useSheetStack } from "@/components/sheet";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { useMessages } from "@/i18n/client";
+import { format } from "@/i18n/messages";
 import { useMe } from "@/lib/me";
 
-import { sportsToAdd } from "./profile";
-import { saveName, saveSports, useMyStats } from "./profile-data";
+import { sportsToAdd, withPosition, withSport } from "./profile";
+import { changeSports, saveName, useMyStats } from "./profile-data";
 import styles from "./profile.module.css";
 import type { ProfileReference } from "./reference-types";
-import { ADD_SPORT_SHEET, NAME_SHEET } from "./sheet-names";
+import { ADD_SPORT_SHEET, NAME_SHEET, POSITION_SHEET } from "./sheet-names";
 
 /** The longest first name the API takes. */
 const NAME_MAX = 100;
@@ -98,7 +99,7 @@ export function AddSportSheet({ reference }: { reference: ProfileReference }) {
   async function add(sportId: string) {
     if (!me || busy) return;
     setBusy(true);
-    const saved = await saveSports([...me.sports, { sportId, levelId: null, preferredPositionId: null }]);
+    const saved = await changeSports((sports) => withSport(sports, sportId));
     setBusy(false);
     if (saved) replaceSheet(`${LEVEL_SHEET}:${sportId}`);
     else showToast(t.sportFailed);
@@ -138,6 +139,89 @@ export function AddSportSheet({ reference }: { reference: ProfileReference }) {
             </button>
           ))}
         </div>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** The choice for no position, as a radio's value. */
+const NO_PREFERENCE = "none";
+/** The form's id, for the Save button in the sheet's footer. */
+const POSITION_FORM = "profile-position-form";
+
+/** The position you like to play in a sport that has positions, or no preference (COURTAL-195). */
+export function PositionSheet({ reference }: { reference: ProfileReference }) {
+  const messages = useMessages();
+  const t = messages.profile;
+  const { param, open } = useSheetParam(POSITION_SHEET);
+  const sport = open ? reference.sports.find((one) => one.id === param) : undefined;
+  const positions = sport ? reference.positions[sport.id] : undefined;
+  const meState = useMe();
+  const me = meState.status === "ready" ? meState.me : undefined;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // The sheet starts again from your saved position each time it opens, and for each sport.
+  const [shown, setShown] = useState(sport?.id);
+  if (shown !== sport?.id) {
+    setShown(sport?.id);
+    setDraft(null);
+  }
+
+  const saved = me?.sports.find((one) => one.sportId === sport?.id)?.preferredPositionId ?? NO_PREFERENCE;
+  const value = draft ?? saved;
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!me || !sport || busy) return;
+    if (value === saved) {
+      closeSheet();
+      return;
+    }
+    setBusy(true);
+    const done = await changeSports((sports) =>
+      withPosition(sports, sport.id, value === NO_PREFERENCE ? null : value),
+    );
+    setBusy(false);
+    showToast(done ? t.positionSaved : t.positionFailed);
+    if (done && topSheet() === `${POSITION_SHEET}:${sport.id}`) closeSheet();
+  }
+
+  return (
+    <Sheet
+      name={POSITION_SHEET}
+      title={t.positionSheet}
+      closeLabel={messages.sheet.close}
+      height={82}
+      desktop="dialog"
+      footer={
+        positions ? (
+          <Button
+            type="submit"
+            form={POSITION_FORM}
+            fullWidth
+            disabled={!me || busy}
+            aria-busy={busy || undefined}
+          >
+            {t.save}
+          </Button>
+        ) : undefined
+      }
+    >
+      {sport && positions ? (
+        <form id={POSITION_FORM} className={styles.sheetForm} onSubmit={save}>
+          <RadioGroup
+            legend={format(t.positionQuestion, { sport: sport.label })}
+            name={`position-${sport.id}`}
+            options={[
+              ...positions.map((position) => ({ value: position.id, label: position.label })),
+              { value: NO_PREFERENCE, label: t.noPreference },
+            ]}
+            value={me ? value : null}
+            onChange={setDraft}
+          />
+          <p className={styles.sheetNote}>{t.positionNote}</p>
+        </form>
       ) : null}
     </Sheet>
   );

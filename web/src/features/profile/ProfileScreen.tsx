@@ -30,11 +30,12 @@ import {
   joinedRow,
   levelRows,
   organisedRow,
+  positionRows,
   type GameRow,
 } from "./profile";
 import { deleteAccount, leaveGame, signOut, useProfileData } from "./profile-data";
 import styles from "./profile.module.css";
-import { ADD_SPORT_SHEET, NAME_SHEET } from "./sheet-names";
+import { ADD_SPORT_SHEET, NAME_SHEET, POSITION_SHEET } from "./sheet-names";
 import type { ProfileReference } from "./reference-types";
 
 type GamesTab = "joined" | "organised";
@@ -72,6 +73,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const openGame = (row: GameRow) => openSheet(`${GAME_SHEET}:${row.id}`);
 
   const rows = me ? levelRows(me.sports, data.stats, levels, reference, t, language) : [];
+  const positions = me ? positionRows(me.sports, data.stats, reference, t) : [];
   const badges = data.badges ?? [];
   const gameRows =
     gamesTab === "joined"
@@ -247,6 +249,39 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           </div>
         ) : null}
       </section>
+
+      {/* The position you like to play, for each of your sports that has positions (COURTAL-195). */}
+      {positions.length ? (
+        <section aria-labelledby="profile-position">
+          <h2 id="profile-position" className={styles.sectionTitle}>
+            {t.position}
+          </h2>
+          <div className={styles.card}>
+            {positions.map((row) => (
+              <button
+                key={row.sportId}
+                type="button"
+                className={styles.positionRow}
+                onClick={() => openSheet(`${POSITION_SHEET}:${row.sportId}`)}
+              >
+                <span className={styles.positionText}>
+                  <span className={styles.levelSport}>{row.sport}</span>{" "}
+                  <span className={styles.positionName}>{row.position}</span>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
+                  <path
+                    d="M9 5l7 7-7 7"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section aria-labelledby="profile-badges">
         <div className={styles.sectionHead}>

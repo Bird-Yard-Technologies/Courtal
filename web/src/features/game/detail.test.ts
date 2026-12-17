@@ -10,6 +10,7 @@ import {
   pickablePositions,
   playerRows,
   positionLine,
+  preferredPick,
   closedNote,
   openCount,
   problemMessage,
@@ -216,6 +217,33 @@ describe("the position picker and the main button", () => {
     });
     expect(validPick(full, "gk", en.ref)).toBeNull();
     expect(validPick(full, "def", en.ref)).toBe("def");
+  });
+});
+
+describe("preferredPick", () => {
+  const sports = (preferredPositionId: string | null) => [
+    { sportId: "padel", levelId: null, preferredPositionId: "left" },
+    { sportId: "football", levelId: null, preferredPositionId },
+  ];
+  const openPositions = [
+    { positionId: "gk", open: 1 },
+    { positionId: "def", open: 0 },
+  ];
+
+  it("is the position you prefer in the game's sport, when it is open", () => {
+    expect(preferredPick(football({ openPositions }), sports("gk"), en.ref)).toBe("gk");
+    expect(preferredPick(football({ openPositions }), sports(null), en.ref)).toBeNull();
+    expect(preferredPick(football({ openPositions }), [], en.ref)).toBeNull();
+  });
+
+  it("is nothing when the position is full or the game has no positions", () => {
+    expect(preferredPick(football({ openPositions }), sports("def"), en.ref)).toBeNull();
+    expect(
+      preferredPick(football({ openPositions, positionsEnabled: false }), sports("gk"), en.ref),
+    ).toBeNull();
+    // A group's game lists full positions too: waiting for one is yours to choose.
+    const signUp = { state: "open" } as GameDetail["signUp"];
+    expect(preferredPick(football({ openPositions, signUp }), sports("def"), en.ref)).toBeNull();
   });
 });
 

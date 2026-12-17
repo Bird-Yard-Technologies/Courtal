@@ -88,6 +88,50 @@ export function levelRows(
     });
 }
 
+/** A row of the Preferred position card: the sport and the position you like to play, or "No preference". */
+export type PositionRow = { sportId: string; sport: string; position: string };
+
+/**
+ * The Preferred position card's rows (COURTAL-195): the Level card's sports that have positions, in the
+ * seed's order. Organisers see the position on your requests, and the game sheet picks it for you.
+ */
+export function positionRows(
+  sports: readonly MySport[],
+  stats: MyStats | null | undefined,
+  ref: ProfileReference,
+  t: Texts,
+): PositionRow[] {
+  const mine = new Map(sports.map((sport) => [sport.sportId, sport.preferredPositionId]));
+  const played = new Set((stats?.sports ?? []).map((sport) => sport.sportId));
+  return ref.sports
+    .filter((sport) => ref.positions[sport.id] && (mine.has(sport.id) || played.has(sport.id)))
+    .map((sport) => ({
+      sportId: sport.id,
+      sport: sport.label,
+      position:
+        ref.positions[sport.id].find((position) => position.id === mine.get(sport.id))?.label ??
+        t.noPreference,
+    }));
+}
+
+/** Your sports with one more, as they are when it is already there: its level and position stay. */
+export function withSport(sports: readonly MySport[], sportId: string): MySport[] {
+  return sports.some((sport) => sport.sportId === sportId)
+    ? [...sports]
+    : [...sports, { sportId, levelId: null, preferredPositionId: null }];
+}
+
+/** Your sports with the position you prefer in one of them; `null` for no preference. */
+export function withPosition(
+  sports: readonly MySport[],
+  sportId: string,
+  preferredPositionId: string | null,
+): MySport[] {
+  return withSport(sports, sportId).map((sport) =>
+    sport.sportId === sportId ? { ...sport, preferredPositionId } : sport,
+  );
+}
+
 /** The sports you can still add: those in the seed not yet on your profile or in your stats, in order. */
 export function sportsToAdd(
   sports: readonly MySport[],
