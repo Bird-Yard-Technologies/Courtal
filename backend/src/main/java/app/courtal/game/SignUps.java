@@ -291,6 +291,20 @@ public class SignUps {
             }
         }
         game.setSignUpDecidedAt(now);
+        // Below the group's minimum (COURTAL-190): the organiser chooses to play anyway or cancel. A game with fewer
+        // spots than the minimum uses its number of spots. Only before the start: after it there is nothing to decide.
+        Integer minimum = groups.minPlayers(game.getGroupId());
+        int need = minimum == null
+                ? 0
+                : Math.min(
+                        minimum, rows.stream().mapToInt(FormatPosition::spots).sum());
+        int playing = (int) game.getMemberships().stream()
+                .filter(m -> m.getStatus() == MembershipStatus.accepted)
+                .count();
+        boolean below = tell && playing < need;
+        if (below) {
+            game.setSignUpBelowMinimum("waiting");
+        }
         games.saveAndFlush(game);
         given.forEach(m -> events.publishEvent(new GameEvents.SpotGiven(game.getId(), m.getId(), m.getUserId())));
         if (!tell) {
@@ -308,6 +322,9 @@ public class SignUps {
             }
         }
         events.publishEvent(new GameEvents.SignUpDecided(game.getId(), results));
+        if (below && game.getOrganiserId() != null) {
+            events.publishEvent(new GameEvents.NotEnoughPlayers(game.getId(), game.getOrganiserId(), playing, need));
+        }
         if (!WhoPlays.givesSpots(rule)) {
             // organiser_picks: the organiser is reminded of the free spots.
             int open = openPositions(game).stream().mapToInt(p -> p.getOpen()).sum();
@@ -895,8 +912,14 @@ public class SignUps {
                 subgroup(game.getSignUpPriority()),
                 placed ? mine.getPositionId() : null,
                 reason,
-                // Below the group's minimum, for the organiser: COURTAL-190.
-                null);
+                // Below the group's minimum: the organiser's only.
+                viewer != null
+                                && viewer.equals(game.getOrganiserId())
+                                && game.getSignUpBelowMinimum() != null
+                                // Cancelling answers the question: the game is then cancelled.
+                                && game.getStatus() != GameStatus.cancelled
+                        ? GameSignUpDto.BelowMinimumEnum.fromValue(game.getSignUpBelowMinimum())
+                        : null);
     }
 
     /** Whether the viewer is a member of the game's group, who sees every position to sign up for. */
@@ -1023,6 +1046,85 @@ public class SignUps {
             throw RosterService.gameNotFound();
         }
         throw notAGroupGame();
+    }
+
+    /** How long before sign-up closes the members who have not answered are reminded (D29 Q5). */
+    static final Duration REMIND_BEFORE = Duration.ofHours(3);
+
+    /**
+     * "Play anyway" (COURTAL-190): the organiser's answer when the game closed below the group's minimum. Answering
+     * again changes nothing.
+     */
+    @Transactional
+    public Game playAnyway(UUID me, UUID gameId) {
+        Game game = games.lockById(gameId)
+                .filter(g -> me.equals(g.getOrganiserId()))
+                .orElseThrow(RosterService::gameNotFound);
+        checkOn(game);
+        if (game.getSignUpBelowMinimum() == null) {
+            throw RosterService.conflict(
+                    "not-below-minimum", "Not below the minimum", "This game did not close below its minimum.");
+        }
+        if (!"playing".equals(game.getSignUpBelowMinimum())) {
+            game.setSignUpBelowMinimum("playing");
+            games.saveAndFlush(game);
+        }
+        return game;
+    }
+
+    /**
+     * Sends the one sign-up reminder of each group game that is due: 3 hours before sign-up closes, to the members who
+     * have not answered. Skipped when sign-up opens later than that. Returns how many games it reminded about.
+     */
+    public int remindDue() {
+        List<UUID> due = jdbc.queryForList("""
+                SELECT id FROM games
+                WHERE group_id IS NOT NULL AND status = 'scheduled' AND sign_up_decided_at IS NULL
+                  AND sign_up_opened_at IS NOT NULL AND sign_up_reminded_at IS NULL
+                  AND sign_up_opens_at <= sign_up_closes_at - interval '3 hours'
+                  AND sign_up_closes_at - interval '3 hours' <= :now AND sign_up_closes_at > :now
+                """, Map.of("now", Timestamp.from(clock.instant())), UUID.class);
+        int reminded = 0;
+        for (UUID id : due) {
+            try {
+                Boolean done =
+                        tx.execute(s -> games.lockById(id).map(this::remind).orElse(false));
+                if (Boolean.TRUE.equals(done)) {
+                    reminded++;
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not send the sign-up reminder of game {}", id, e);
+            }
+        }
+        return reminded;
+    }
+
+    private boolean remind(Game game) {
+        Instant now = clock.instant();
+        if (game.getSignUpRemindedAt() != null
+                || game.getSignUpDecidedAt() != null
+                || game.getSignUpOpenedAt() == null
+                || game.getStatus() != GameStatus.scheduled) {
+            return false;
+        }
+        Instant from = game.getSignUpClosesAt().minus(REMIND_BEFORE);
+        if (now.isBefore(from)
+                || !now.isBefore(game.getSignUpClosesAt())
+                || game.getSignUpOpensAt().isAfter(from)) {
+            return false;
+        }
+        game.setSignUpRemindedAt(now);
+        games.saveAndFlush(game);
+        // Answered: signed up (with a spot, waiting or a reserve), or said "Not this week".
+        Set<UUID> answered = new HashSet<>();
+        game.getMemberships().forEach(m -> answered.add(m.getUserId()));
+        List<UUID> told = groups.members(game.getGroupId()).stream()
+                .filter(u -> !answered.contains(u) && !u.equals(game.getOrganiserId()))
+                .toList();
+        if (!told.isEmpty()) {
+            events.publishEvent(new GameEvents.SignUpReminder(game.getId(), told));
+        }
+        return true;
     }
 
     private void checkOn(Game game) {
