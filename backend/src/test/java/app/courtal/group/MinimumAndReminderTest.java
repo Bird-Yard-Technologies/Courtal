@@ -139,25 +139,25 @@ class MinimumAndReminderTest extends SignUpTestSupport {
         times(game, "-4 hours", "4 hours", "5 hours");
         assertThat(signUps.advanceDue()).isEqualTo(1); // opens
         ok(signUp(mara, game, null));
-        ok(notThisWeek(ioana, game));
+        ok(notThisWeek(radu, game));
         assertThat(signUps.remindDue())
                 .as("too early: more than 3 hours before closing")
                 .isZero();
 
         jdbc.update("UPDATE games SET sign_up_closes_at = now() + interval '2 hours' WHERE id = ?::uuid", id(game));
         assertThat(signUps.remindDue()).isEqualTo(1);
-        assertThat(types(radu)).containsExactly("sign_up_open", "sign_up_reminder");
+        assertThat(types(ioana)).containsExactly("sign_up_open", "sign_up_reminder");
         assertThat(types(elena)).containsExactly("sign_up_open", "sign_up_reminder");
         assertThat(types(mara)).doesNotContain("sign_up_reminder");
-        assertThat(types(ioana)).doesNotContain("sign_up_reminder");
+        assertThat(types(radu)).as("not this week").doesNotContain("sign_up_reminder");
         assertThat(types(andrei)).doesNotContain("sign_up_reminder");
-        assertThat(notifications(radu).getFirst())
+        assertThat(notifications(ioana).getFirst())
                 .startsWith("sign_up_reminder: Înscrierea la Tenis dublu, ")
                 .endsWith(". Înscrie-te sau alege „Nu săptămâna asta”.");
         assertThat(notifications(elena).getFirst()).startsWith("sign_up_reminder: Sign-up for Tennis doubles on ");
 
         assertThat(signUps.remindDue()).as("once").isZero();
-        assertThat(types(radu)).containsExactly("sign_up_open", "sign_up_reminder");
+        assertThat(types(ioana)).containsExactly("sign_up_open", "sign_up_reminder");
     }
 
     @Test
