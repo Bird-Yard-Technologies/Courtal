@@ -113,6 +113,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `member-not-found` | 404 | Accept, decline, remove, attendance or a move on a membership that is not in this game or group |
 | `not-a-request`, `not-a-player` | 409 | Accept or decline on something that is not a waiting request (in a game or a group); remove on someone not in the game |
 | `player-not-found` | 404 | A player profile for someone who does not exist |
+| `photo-not-found` | 404 | A player's photo that does not exist, was replaced, or that the user may not see |
 | `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
 | `chat-closed` | 409 | Sending a message to a read-only chat |
 | `match-request-not-found` | 404 | A match request that does not exist or is someone else's |

@@ -37,7 +37,7 @@ class ChatMessageJsonTest {
         assertThat(opened.get("text").isNull()).isTrue();
 
         UUID vlad = UUID.randomUUID();
-        ChatMessageDto left = message(ChatSystemKeyDto.PLAYER_LEFT).about(new ChatPersonDto(vlad, "Vlad", "V"));
+        ChatMessageDto left = message(ChatSystemKeyDto.PLAYER_LEFT).about(new ChatPersonDto(vlad, "Vlad", "V", null));
         JsonNode about = json.readTree(json.writeValueAsString(left)).get("about");
         assertThat(about.get("userId").asString()).isEqualTo(vlad.toString());
         assertThat(about.get("firstName").asString()).isEqualTo("Vlad");

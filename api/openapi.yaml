@@ -519,11 +519,11 @@ paths:
     patch:
       tags: [me]
       operationId: updateMe
-      summary: Change name, city, main sport, language or avatar
+      summary: Change name, city, main sport or language
       description: |
         Send only the fields to change. The website keeps `language` in step with the browser language (decision D4).
-        To clear `lastName` or `avatarUrl`, send an empty string; `null` is not accepted, because it cannot be told
-        apart from a field that was left out.
+        To clear `lastName`, send an empty string; `null` is not accepted, because it cannot be told apart from a
+        field that was left out. The photo has its own endpoints (`PUT` and `DELETE /api/v1/me/photo`).
       requestBody:
         required: true
         content:
@@ -567,6 +567,68 @@ paths:
           description: The account is deleted and the session cookies are cleared.
         "400":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/photo:
+    put:
+      tags: [me]
+      operationId: setMyPhoto
+      summary: Add or change my photo
+      description: |
+        A form with one image: JPEG or PNG, at most 5 MB, checked by its content and not only its name. The server
+        turns it the right way up, makes it smaller (at most 512 pixels on its longer side) and stores it as a new
+        JPEG without anything else the file carried, such as the place where the picture was taken. The photo sent is
+        not kept. It replaces the photo I had, whose address stops working.
+
+        Who sees it is described on `AvatarUrl`. At most 10 photos per person per hour.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PhotoForm"
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png
+      responses:
+        "200":
+          description: The updated user, with the new photo's address in `avatarUrl`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                me:
+                  $ref: "#/components/examples/MeWithPhoto"
+        "400":
+          description: The photo is missing, too large, or not a JPEG or PNG.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/validation
+                title: Some fields are not valid
+                status: 400
+                detail: Check the fields listed in errors.
+                errors:
+                  - field: photo
+                    message: Choose a photo of at most 5 MB.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags: [me]
+      operationId: deleteMyPhoto
+      summary: Remove my photo
+      description: |
+        Deletes the photo. Everyone sees my initial again. Also `204` when I had none. Deleting the account deletes
+        the photo too.
+      responses:
+        "204":
+          description: There is no photo any more.
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -1531,8 +1593,8 @@ paths:
       operationId: getPlayerProfile
       summary: A player's public profile
       description: |
-        The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
-        position, and whether I blocked them. Never contact details or the last name.
+        The sheet that opens when you tap a player: photo or initial, first name, level in the sport, games played and
+        preferred position, and whether I blocked them. Never contact details or the last name.
       parameters:
         - name: sportId
           in: query
@@ -1550,6 +1612,7 @@ paths:
                 userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
                 firstName: Cristi
                 initial: C
+                avatarUrl: /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
                 sportId: football
                 levelId: adv
                 gamesPlayed: 40
@@ -1563,6 +1626,59 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+
+  /api/v1/players/{userId}/photo:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [open-games]
+      operationId: getPlayerPhoto
+      summary: A player's photo
+      description: |
+        The image behind an `avatarUrl`. Use the address exactly as it was sent, with its `v`: it changes with every
+        new photo, so the image can be kept in the browser's private cache. Only for me and the people `AvatarUrl`
+        lists; to anyone else the photo does not exist.
+      parameters:
+        - name: v
+          in: query
+          required: false
+          description: Which photo, as it stands in the `avatarUrl`. An older one is `404`.
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: The photo.
+          headers:
+            Cache-Control:
+              description: Always `private`, so no shared cache keeps it.
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: |
+            `photo-not-found`: no such player, no photo, an older one, or one I may not see. The answer is the same
+            for all of them.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/photo-not-found
+                title: Photo not found
+                status: 404
+                detail: There is no photo here.
 
   /api/v1/me/notifications:
     get:
@@ -1863,6 +1979,7 @@ paths:
                   userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
                   firstName: Vlad
                   initial: V
+                  avatarUrl: null
                 text: Eu aduc mingea.
                 sentAt: "2026-12-10T15:02:00Z"
         "400":
@@ -2615,7 +2732,8 @@ paths:
         a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
         player reported is its sender. Nobody can report themselves.
 
-        The report is stored and emailed to the team, with the message's text when it is a message. The reported
+        The report is stored and emailed to the team, with the message's text when it is a message, and with the photo
+        the player has at that moment, so a photo is reported by reporting its player. The reported
         player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
       requestBody:
         required: true
@@ -5267,10 +5385,35 @@ components:
         default: 20
 
   schemas:
+    AvatarUrl:
+      type: [string, "null"]
+      format: uri-reference
+      description: |
+        The address of a person's photo on this API, for example
+        `/api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f`. It needs the same sign-in as every
+        other call and changes with every new photo. `null` when they have no photo or when I may not see it: show the
+        initial.
+
+        Who sees a photo (decision D29, Q3): the person themselves, people with a spot in the same game (the organiser
+        included, and also after the game), and the organiser of a game the person asked to join, while the request
+        waits. It is `null` for everyone else, such as someone looking at an open game they are not in.
+      examples:
+        - /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
+
+    PhotoForm:
+      type: object
+      required: [photo]
+      properties:
+        photo:
+          type: string
+          format: binary
+          description: JPEG or PNG, at most 5 MB.
+
     ChatPerson:
       type: object
-      description: Who wrote a message. First name only.
-      required: [userId, firstName, initial]
+      description: |
+        Who wrote a message. First name only. In a bug report's `reporter`, `avatarUrl` is always `null`.
+      required: [userId, firstName, initial, avatarUrl]
       properties:
         userId:
           type: [string, "null"]
@@ -5280,6 +5423,8 @@ components:
           type: string
         initial:
           type: string
+        avatarUrl:
+          $ref: "#/components/schemas/AvatarUrl"
 
     ChatSystemKey:
       type: string
@@ -6904,7 +7049,7 @@ components:
     PlayerSummary:
       type: object
       description: A player on the game sheet. First name only, never contact details.
-      required: [userId, firstName, initial, level, levelId, gamesPlayed, positionId, organiser, guest, leftLate, preferredPositionId]
+      required: [userId, firstName, initial, avatarUrl, level, levelId, gamesPlayed, positionId, organiser, guest, leftLate, preferredPositionId]
       properties:
         membershipId:
           type: [string, "null"]
@@ -6918,6 +7063,8 @@ components:
           type: string
         initial:
           type: string
+        avatarUrl:
+          $ref: "#/components/schemas/AvatarUrl"
         level:
           type: [number, "null"]
           minimum: 0
@@ -7147,7 +7294,7 @@ components:
 
     PlayerProfile:
       type: object
-      required: [userId, firstName, initial, sportId, levelId, gamesPlayed, preferredPositionId, blockedByMe]
+      required: [userId, firstName, initial, avatarUrl, sportId, levelId, gamesPlayed, preferredPositionId, blockedByMe]
       properties:
         userId:
           type: string
@@ -7156,6 +7303,8 @@ components:
           type: string
         initial:
           type: string
+        avatarUrl:
+          $ref: "#/components/schemas/AvatarUrl"
         sportId:
           type: string
         level:
@@ -7663,8 +7812,7 @@ components:
         language:
           $ref: "#/components/schemas/Language"
         avatarUrl:
-          type: [string, "null"]
-          format: uri
+          $ref: "#/components/schemas/AvatarUrl"
         sports:
           type: array
           description: The sports the user plays. Empty until they add one in Profile.
@@ -7840,10 +7988,6 @@ components:
           description: "`all`, or a sport id."
         language:
           $ref: "#/components/schemas/Language"
-        avatarUrl:
-          type: string
-          maxLength: 2048
-          description: An https URL, or an empty string to clear it.
 
     SetMySportsRequest:
       type: object
@@ -10708,6 +10852,7 @@ components:
               userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
               firstName: Vlad
               initial: V
+              avatarUrl: null
             sentAt: "2026-12-10T16:40:00Z"
           - id: 7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e
             chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
@@ -10717,6 +10862,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Mara
               initial: M
+              avatarUrl: /api/v1/players/6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5/photo?v=c9f0f895
             text: Ajung la 18:20.
             sentAt: "2026-12-10T15:05:00Z"
           - id: 6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
@@ -10727,6 +10873,7 @@ components:
               userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
               firstName: Vlad
               initial: V
+              avatarUrl: null
             text: Eu aduc mingea.
             sentAt: "2026-12-10T15:02:00Z"
           - id: 5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c
@@ -10755,6 +10902,7 @@ components:
                 userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
                 firstName: Mara
                 initial: M
+                avatarUrl: /api/v1/players/6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5/photo?v=c9f0f895
               text: Ajung la 18:20.
               sentAt: "2026-12-10T15:05:00Z"
             unread: true
@@ -11186,6 +11334,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Mara
               initial: M
+              avatarUrl: null
             createdAt: "2026-12-10T09:15:00Z"
           - id: 1b3d5f7b-9d1f-4b3d-9f5b-7d9f1b3d5f7b
             area: chat
@@ -11201,6 +11350,7 @@ components:
               userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
               firstName: Vlad
               initial: V
+              avatarUrl: null
             createdAt: "2026-12-09T20:40:00Z"
         nextCursor: null
     CostSplit:
@@ -11332,6 +11482,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          avatarUrl: null
           level: 3.6
           levelId: int
           gamesPlayed: 27
@@ -11345,6 +11496,7 @@ components:
             userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
             firstName: Vlad
             initial: V
+            avatarUrl: null
             level: 3.6
             levelId: int
             gamesPlayed: 27
@@ -11357,6 +11509,7 @@ components:
             userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
             firstName: Cristi
             initial: C
+            avatarUrl: /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
             level: 4.8
             levelId: adv
             gamesPlayed: 40
@@ -11369,6 +11522,7 @@ components:
             userId: null
             firstName: Bogdan
             initial: B
+            avatarUrl: null
             level: null
             levelId: null
             gamesPlayed: 0
@@ -11393,6 +11547,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Ioana
               initial: I
+              avatarUrl: null
               level: null
               levelId: int
               gamesPlayed: 11
@@ -11434,6 +11589,7 @@ components:
           userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
           firstName: Ioana
           initial: I
+          avatarUrl: null
           level: 2.1
           levelId: beg
           gamesPlayed: 6
@@ -11447,6 +11603,7 @@ components:
             userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
             firstName: Ioana
             initial: I
+            avatarUrl: null
             level: 2.1
             levelId: beg
             gamesPlayed: 6
@@ -11459,6 +11616,7 @@ components:
             userId: 2a4c6e8a-0c2e-4a4c-8e6a-0c2e4a6c8e0a
             firstName: Luca
             initial: L
+            avatarUrl: null
             level: 1.6
             levelId: beg
             gamesPlayed: 3
@@ -11471,6 +11629,7 @@ components:
             userId: 3b5d7f9b-1d3f-4b5d-9f7b-1d3f5b7d9f1b
             firstName: Ana
             initial: A
+            avatarUrl: null
             level: 2.4
             levelId: int
             gamesPlayed: 14
@@ -11495,6 +11654,7 @@ components:
               userId: 4c6e8a0c-2e4a-4c6e-8a0c-2e4a6c8e0a2c
               firstName: Dan
               initial: D
+              avatarUrl: null
               level: 1.8
               levelId: beg
               gamesPlayed: 9
@@ -11742,6 +11902,26 @@ components:
         mainSport: football
         language: ro
         avatarUrl: null
+        sports:
+          - sportId: football
+            levelId: int
+            preferredPositionId: def
+        signInMethods: [email]
+        createdAt: "2026-12-08T09:30:00Z"
+    MeWithPhoto:
+      summary: A player with a photo
+      value:
+        id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
+        email: andrei.pop@example.com
+        emailConfirmedAt: "2026-12-08T09:41:00Z"
+        firstName: Andrei
+        lastName: Pop
+        cityId: cluj
+        place: null
+        location: null
+        mainSport: football
+        language: ro
+        avatarUrl: /api/v1/players/3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63/photo?v=8f14e45f
         sports:
           - sportId: football
             levelId: int
@@ -12140,6 +12320,7 @@ components:
           userId: 0189d44c-a2a7-503a-a7c1-839b005938fe
           firstName: Radu
           initial: R
+          avatarUrl: null
           level: 4.2
           levelId: int
           gamesPlayed: 64
@@ -12149,18 +12330,18 @@ components:
           leftLate: null
           preferredPositionId: null
         players:
-          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, avatarUrl: null, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, avatarUrl: null, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, avatarUrl: null, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, avatarUrl: null, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, avatarUrl: null, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, avatarUrl: null, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, avatarUrl: null, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, avatarUrl: null, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: reserve
         myReservePlace: 2
         groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
@@ -12203,6 +12384,7 @@ components:
           userId: 0189d44c-a2a7-503a-a7c1-839b005938fe
           firstName: Radu
           initial: R
+          avatarUrl: null
           level: 4.2
           levelId: int
           gamesPlayed: 64
@@ -12212,18 +12394,18 @@ components:
           leftLate: null
           preferredPositionId: null
         players:
-          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, avatarUrl: null, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, avatarUrl: null, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, avatarUrl: null, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, avatarUrl: null, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, avatarUrl: null, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, avatarUrl: null, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, avatarUrl: null, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, avatarUrl: null, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: declined_week
         myReservePlace: null
         groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
@@ -12333,6 +12515,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          avatarUrl: null
           level: 3.6
           levelId: int
           gamesPlayed: 27
@@ -12342,18 +12525,18 @@ components:
           leftLate: null
           preferredPositionId: null
         players:
-          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, avatarUrl: null, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, avatarUrl: null, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, avatarUrl: null, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, avatarUrl: null, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, avatarUrl: null, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, avatarUrl: null, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, avatarUrl: null, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, avatarUrl: null, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: accepted
         myReservePlace: null
         groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
@@ -12394,6 +12577,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          avatarUrl: null
           level: 3.6
           levelId: int
           gamesPlayed: 27
@@ -12403,15 +12587,15 @@ components:
           leftLate: false
           preferredPositionId: null
         players:
-          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: null, organiser: true, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 27, positionId: null, organiser: true, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, avatarUrl: null, level: 3.9, levelId: int, gamesPlayed: 34, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, avatarUrl: null, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, avatarUrl: null, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 30, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, avatarUrl: null, level: 3.5, levelId: int, gamesPlayed: 21, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 23, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, avatarUrl: null, level: 3.2, levelId: int, gamesPlayed: 19, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 18, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
         myStatus: organiser
         myReservePlace: null
         groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
