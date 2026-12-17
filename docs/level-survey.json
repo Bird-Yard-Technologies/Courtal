@@ -754,12 +754,12 @@
           {
             "id": "now",
             "en": "I still do",
-            "ro": "Încă joc așa"
+            "ro": "Încă joc în fiecare săptămână"
           },
           {
             "id": "back",
             "en": "I do again now, after a break of a year or more",
-            "ro": "Joc din nou așa, după o pauză de un an sau mai mult",
+            "ro": "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult",
             "limit": {
               "questions": [
                 "years",

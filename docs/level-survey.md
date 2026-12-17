@@ -559,8 +559,8 @@ Scored with weight 0: it only sets caps and limits.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I still do | Încă joc așa |  |  |  |  |
-| I do again now, after a break of a year or more | Joc din nou așa, după o pauză de un an sau mai mult |  |  |  | years, highest at most 3.5 |
+| I still do | Încă joc în fiecare săptămână |  |  |  |  |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 3.5 |
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.5 |
 | More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
