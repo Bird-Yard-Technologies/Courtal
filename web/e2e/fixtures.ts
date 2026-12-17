@@ -38,6 +38,12 @@ export const test = base.extend<Options>({
       (url) => url.pathname === "/api/v1/me/groups",
       (route) => route.fulfill({ json: [] }),
     );
+    // No notifications unless a test has some (e2e/notification-list.spec.ts): the mock server's examples would
+    // put a badge on Home's bell in every test.
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/notifications",
+      (route) => route.fulfill({ json: { items: [], nextCursor: null, unreadCount: 0 } }),
+    );
     // Nobody owes the group anything unless a test says so (e2e/attendance.spec.ts).
     await page.route(
       (url) => /^\/api\/v1\/groups\/[^/]+\/unpaid$/.test(url.pathname),
