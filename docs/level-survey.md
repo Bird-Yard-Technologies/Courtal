@@ -906,7 +906,7 @@ Scored with weight 0: it only sets caps and limits.
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.4 |
 | More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 4.0 |
-| Never | Niciodată |  |  |  | years, highest at most 3.0 |
+| I never have | Nu am jucat niciodată regulat |  |  |  | years, highest at most 3.0 |
 
 **8. How long have you played basketball, in total?** / *De cât timp joci baschet, în total?*
 
@@ -921,7 +921,7 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 | 3 to 5 years | Între 3 și 5 ani | 3.7 |  |  |  |
 | More than 5 years | Mai mult de 5 ani | 4.8 |  |  |  |
 
-**9. What is the highest level of basketball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat baschet?*
+**9. What is the highest level of basketball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată baschet?*
 
 Scored, weight 1.
 

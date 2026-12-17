@@ -2020,8 +2020,8 @@
           },
           {
             "id": "never",
-            "en": "Never",
-            "ro": "Niciodată",
+            "en": "I never have",
+            "ro": "Nu am jucat niciodată regulat",
             "limit": {
               "questions": [
                 "years",
@@ -2074,7 +2074,7 @@
         "scored": true,
         "weight": 1.0,
         "en": "What is the highest level of basketball you have ever played?",
-        "ro": "Care este cel mai înalt nivel la care ai jucat baschet?",
+        "ro": "Care este cel mai înalt nivel la care ai jucat vreodată baschet?",
         "answers": [
           {
             "id": "friends",
