@@ -272,7 +272,13 @@
     "attendanceList": "Cine a venit și cine a plătit",
     "costNote": "Courtal trimite cererile și ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
     "attendanceFailed": "Schimbarea nu a putut fi salvată. Încearcă din nou.",
-    "leftLate": "A plecat târziu"
+    "leftLate": "A plecat târziu",
+    "belowMinimumTitle": "Nu sunt destui jucători",
+    "belowMinimumLine": "Lista e decisă și au loc mai puțini jucători decât minimul tău. Joacă oricum sau anulează meciul.",
+    "playAnyway": "Joacă oricum",
+    "cancelTheGame": "Anulează meciul",
+    "playingAnyway": "Meciul are loc",
+    "playAnywayFailed": "Nu a mers. Încearcă din nou."
   },
   "gameCard": {
     "join": "Intră",
@@ -760,7 +766,8 @@
       "sign_up_reminder": "O amintire să te înscrii înainte să se închidă lista",
       "sign_up_result": "Lista pentru meciul grupului tău e decisă",
       "spot_offer": "Ți se oferă un loc liber",
-      "spot_filled": "Cineva a luat un loc care ți-a fost oferit"
+      "spot_filled": "Cineva a luat un loc care ți-a fost oferit",
+      "not_enough_players": "Nu sunt destui jucători când se decide lista"
     },
     "turnedOn": "Notificările sunt pornite",
     "turnedOff": "Notificările sunt oprite pe acest dispozitiv",
@@ -1051,7 +1058,11 @@
     "markedPaid": "{name} a plătit pentru {game}",
     "markPaidFailed": "Nu a putut fi marcat ca plătit. Încearcă din nou.",
     "unpaidNote": "Courtal ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
-    "unpaidAmount": "{amount} RON"
+    "unpaidAmount": "{amount} RON",
+    "minPlayers": "Joacă cu cel puțin",
+    "minPlayersNote": "Dacă au loc mai puțini când se decide lista, alegi să joci oricum sau să anulezi.",
+    "minNone": "Fără minim",
+    "minCount": "{n} jucători"
   },
   "groupInvite": {
     "invited": "{name} te-a invitat",

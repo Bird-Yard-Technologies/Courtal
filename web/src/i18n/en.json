@@ -272,7 +272,13 @@
     "attendanceList": "Who came and who paid",
     "costNote": "Courtal sends the requests and keeps this list. The money goes from each player to you, outside Courtal.",
     "attendanceFailed": "The change could not be saved. Try again.",
-    "leftLate": "Left late"
+    "leftLate": "Left late",
+    "belowMinimumTitle": "Not enough players",
+    "belowMinimumLine": "The list is decided and fewer players have a spot than your minimum. Play anyway, or cancel the game.",
+    "playAnyway": "Play anyway",
+    "cancelTheGame": "Cancel the game",
+    "playingAnyway": "The game goes ahead",
+    "playAnywayFailed": "That did not work. Try again."
   },
   "gameCard": {
     "join": "Join",
@@ -760,7 +766,8 @@
       "sign_up_reminder": "A reminder to sign up before the list closes",
       "sign_up_result": "The list for your group's game is decided",
       "spot_offer": "A free spot is offered to you",
-      "spot_filled": "Someone took a spot you were offered"
+      "spot_filled": "Someone took a spot you were offered",
+      "not_enough_players": "Not enough players when the list is decided"
     },
     "turnedOn": "Notifications are on",
     "turnedOff": "Notifications are off on this device",
@@ -1051,7 +1058,11 @@
     "markedPaid": "{name} paid for {game}",
     "markPaidFailed": "It could not be marked as paid. Try again.",
     "unpaidNote": "Courtal keeps this list. The money goes from each player to you, outside Courtal.",
-    "unpaidAmount": "{amount} RON"
+    "unpaidAmount": "{amount} RON",
+    "minPlayers": "Play with at least",
+    "minPlayersNote": "If fewer have a spot when the list is decided, you choose to play anyway or cancel.",
+    "minNone": "No minimum",
+    "minCount": "{n} players"
   },
   "groupInvite": {
     "invited": "{name} invited you",

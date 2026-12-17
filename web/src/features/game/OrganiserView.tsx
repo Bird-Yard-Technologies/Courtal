@@ -53,6 +53,8 @@ export type OrganiserActions = {
   busy: boolean;
   act: (action: MemberAction, member: Member) => Promise<void>;
   cancelGame: () => Promise<void>;
+  /** "Play anyway" when the list closed below the group's minimum (COURTAL-193). */
+  playAnyway: () => Promise<void>;
 };
 
 /**
@@ -124,7 +126,30 @@ export function useOrganiserActions(
     }
   }
 
-  return { busy, act, cancelGame };
+  async function playAnyway() {
+    if (!game || busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.POST("/api/v1/games/{gameId}/play-anyway", {
+        params: { path: { gameId: game.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        replace(data);
+        showToast(t.playingAnyway);
+      } else {
+        showToast(t.playAnywayFailed);
+        await reload();
+      }
+    } catch {
+      showToast(t.playAnywayFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { busy, act, cancelGame, playAnyway };
 }
 
 /**
@@ -181,6 +206,24 @@ export function OrganiserBody({
         </Button>
         <span className={styles.visibility}>{visibilityLabel(game, t)}</span>
       </div>
+
+      {/* The list closed below the group's minimum (COURTAL-193): the organiser answers here. */}
+      {active && game.signUp?.belowMinimum === "waiting" ? (
+        <section className={styles.belowMinimum} aria-labelledby={`below-${game.id}`}>
+          <h3 id={`below-${game.id}`} className={styles.offerTitle}>
+            {t.belowMinimumTitle}
+          </h3>
+          <p className={styles.offerLine}>{t.belowMinimumLine}</p>
+          <div className={styles.belowMinimumButtons}>
+            <Button variant="white" size="medium" disabled={actions.busy} onClick={() => setCancelling(true)}>
+              {t.cancelTheGame}
+            </Button>
+            <Button size="medium" disabled={actions.busy} onClick={() => void actions.playAnyway()}>
+              {t.playAnyway}
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {requests.length ? (
         <>

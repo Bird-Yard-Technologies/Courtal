@@ -48,6 +48,7 @@ const TYPES = [
   "The list for your group's game is decided",
   "A free spot is offered to you",
   "Someone took a spot you were offered",
+  "Not enough players when the list is decided",
   "A game fits your Find a match request",
   "You are asked to pay your share",
   "A reminder to pay your share",
@@ -93,7 +94,7 @@ test.describe("Notification settings", () => {
     page,
     baseURL,
   }) => {
-    // Three checks for each of 23 kinds.
+    // Three checks for each of 24 kinds.
     test.setTimeout(90_000);
     await setUp(page, baseURL);
     await openSettings(page);

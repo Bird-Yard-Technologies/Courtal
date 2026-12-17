@@ -1023,3 +1023,25 @@ button.player:focus-visible {
 .attendanceOff {
   color: var(--color-danger);
 }
+
+/* Not enough players: the organiser's question at the close (COURTAL-193). */
+.belowMinimum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: 0 0 0 2px var(--color-danger);
+}
+
+.belowMinimumButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.belowMinimumButtons > * {
+  flex: 1 1 9rem;
+}

@@ -12,6 +12,8 @@ import {
   CLOCK,
   DAYS_BEFORE,
   LAST_WAVES,
+  MIN_PLAYERS,
+  withMinPlayers,
   RULES,
   SUBGROUP_COUNTS,
   SUBGROUPS,
@@ -166,6 +168,26 @@ export function SignUpSettingsEditor({
           {t.timesOrder}
         </p>
       )}
+
+      <h3 className={styles.label}>{t.minPlayers}</h3>
+      <label className={styles.otherGroup}>
+        <span className={styles.subLabel}>{t.minPlayersNote}</span>
+        <select
+          className={styles.select}
+          aria-label={t.minPlayers}
+          value={value.minPlayers === undefined ? "" : String(value.minPlayers)}
+          onChange={(event) =>
+            onChange(withMinPlayers(value, event.target.value ? Number(event.target.value) : null))
+          }
+        >
+          <option value="">{t.minNone}</option>
+          {MIN_PLAYERS.map((n) => (
+            <option key={n} value={n}>
+              {format(t.minCount, { n })}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <h3 id={`${id}-waves`} className={styles.label}>
         {t.waves}

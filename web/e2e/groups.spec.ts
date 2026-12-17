@@ -371,6 +371,27 @@ test.describe("Groups", () => {
     await expect(yours(page)).toContainText("A group is for people who play together every week.");
   });
 
+  test("sets a minimum to play, and takes it away again (COURTAL-193)", async ({ page }) => {
+    const server = await setUp(page);
+    await openGroup(page);
+    await sheet(page).getByRole("button", { name: "Edit", exact: true }).click();
+    const f = form(page);
+    const minimum = f.getByRole("combobox", { name: "Play with at least" });
+    await expect(minimum).toHaveValue("");
+    await minimum.selectOption({ label: "10 players" });
+    await expectLayoutOk(page, { within: FORM });
+    await f.getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Group updated")).toBeVisible();
+    expect((server.saved[0] as { signUp: { minPlayers?: number } }).signUp.minPlayers).toBe(10);
+
+    await sheet(page).getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(f.getByRole("combobox", { name: "Play with at least" })).toHaveValue("10");
+    await f.getByRole("combobox", { name: "Play with at least" }).selectOption({ label: "No minimum" });
+    await f.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(() => server.saved.length).toBe(2);
+    expect("minPlayers" in (server.saved[1] as { signUp: object }).signUp).toBe(false);
+  });
+
   test("sets who gets the spots, two groups that take turns, the three times and the waves (COURTAL-161)", async ({
     page,
   }) => {
