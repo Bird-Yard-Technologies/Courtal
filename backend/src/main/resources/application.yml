@@ -28,6 +28,8 @@ spring:
 courtal:
   # The website's address, for links in emails (password reset, later invites).
   web-url: ${COURTAL_WEB_URL:http://localhost:3000}
+  # The venue calendar's address (COURTAL-246, decision D31): the same website, allowed to call the API from it.
+  management-url: ${MANAGEMENT_URL:}
   auth:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
