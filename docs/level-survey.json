@@ -1024,7 +1024,7 @@
             "id": "liga5",
             "en": "Liga 5, or a club's youth squad",
             "ro": "Liga 5 sau lotul de juniori al unui club",
-            "value": 4.5
+            "value": 4.6
           },
           {
             "id": "federation",
@@ -1069,15 +1069,15 @@
           },
           {
             "id": "3",
-            "en": "I control it with one touch and pass about 10 metres with either foot",
-            "ro": "O preiau dintr-o atingere și pasez cam 10 metri cu oricare picior",
+            "en": "I control or catch it cleanly, and pass or throw it about 10 metres to a teammate",
+            "ro": "O preiau sau o prind sigur și o pasez sau o arunc cam 10 metri la un coleg",
             "value": 3.2
           },
           {
             "id": "4",
-            "en": "I keep it under pressure, then pass or get past a player",
-            "ro": "O păstrez sub presiune, apoi pasez sau driblez un adversar",
-            "value": 4.5
+            "en": "I keep it under pressure, then pass or get past a player; in goal, I start attacks quickly",
+            "ro": "O păstrez sub presiune, apoi pasez sau driblez un adversar; în poartă, pornesc atacul repede",
+            "value": 4.6
           },
           {
             "id": "5",
@@ -1138,6 +1138,15 @@
         "weight": 1.0,
         "en": "In the last 10 minutes of a game, when everyone is tired...",
         "ro": "În ultimele 10 minute ale unui meci, când toți sunt obosiți...",
+        "showIf": {
+          "question": "position",
+          "answers": [
+            "def",
+            "mid",
+            "fwd",
+            "any"
+          ]
+        },
         "answers": [
           {
             "id": "1",
@@ -1183,20 +1192,20 @@
             "id": "monthly",
             "en": "About once or twice a month",
             "ro": "Cam o dată sau de două ori pe lună",
-            "value": 2.2,
+            "value": 2.3,
             "cap": 3.6
           },
           {
             "id": "weekly",
             "en": "About once a week",
             "ro": "Cam o dată pe săptămână",
-            "value": 3.3
+            "value": 3.4
           },
           {
             "id": "often",
             "en": "Twice a week or more",
             "ro": "De două ori pe săptămână sau mai des",
-            "value": 4.4
+            "value": 4.5
           }
         ]
       },
@@ -1295,7 +1304,7 @@
             "id": "3to5",
             "en": "3 to 5 years",
             "ro": "Între 3 și 5 ani",
-            "value": 3.3
+            "value": 3.4
           },
           {
             "id": "over5",
@@ -1328,7 +1337,7 @@
             "id": "amateur",
             "en": "Amateur or company leagues",
             "ro": "Ligi de amatori sau între firme",
-            "value": 3.4
+            "value": 3.5
           },
           {
             "id": "youth",

@@ -631,7 +631,7 @@ Scored, weight 1.2.
 | Games with friends, colleagues or a group anyone can join | Meciuri între prieteni, colegi sau într-un grup unde poate veni oricine | 2.5 |  |  | ball, reading at most 4.8 |
 | Friendly tournaments, such as cups between companies | Turnee amicale, de exemplu cupe între firme | 3.1 |  |  | ball, reading at most 5.0 |
 | A team in an amateur or company league | O echipă într-o ligă de amatori sau între firme | 3.7 |  |  |  |
-| Liga 5, or a club's youth squad | Liga 5 sau lotul de juniori al unui club | 4.5 |  |  |  |
+| Liga 5, or a club's youth squad | Liga 5 sau lotul de juniori al unui club | 4.6 |  |  |  |
 | A federation minifootball or futsal championship | Un campionat federal de minifotbal sau futsal | 4.8 |  |  |  |
 | Liga 4, or a national junior championship (U17, U19) | Liga 4 sau un campionat național de juniori (U17, U19) | 5.3 |  |  |  |
 | Liga 3 or higher | Liga 3 sau mai sus | 6.3 |  |  |  |
@@ -646,8 +646,8 @@ Line above it: Think of a normal game against players at your level. If you are 
 |---|---|---|---|---|---|
 | It often bounces off me | Mingea îmi sare des de pe picior | 0.4 |  |  |  |
 | I need two or three touches and some space before I pass | Am nevoie de două-trei atingeri și de puțin spațiu înainte să pasez | 1.7 |  |  |  |
-| I control it with one touch and pass about 10 metres with either foot | O preiau dintr-o atingere și pasez cam 10 metri cu oricare picior | 3.2 |  |  |  |
-| I keep it under pressure, then pass or get past a player | O păstrez sub presiune, apoi pasez sau driblez un adversar | 4.5 |  |  |  |
+| I control or catch it cleanly, and pass or throw it about 10 metres to a teammate | O preiau sau o prind sigur și o pasez sau o arunc cam 10 metri la un coleg | 3.2 |  |  |  |
+| I keep it under pressure, then pass or get past a player; in goal, I start attacks quickly | O păstrez sub presiune, apoi pasez sau driblez un adversar; în poartă, pornesc atacul repede | 4.6 |  |  |  |
 | In most games, the other team puts two players on me | În majoritatea meciurilor mă dublează adversarii | 6.1 |  |  |  |
 
 **4. What would teammates say you do on the pitch?** / *Ce ar spune colegii că faci pe teren?*
@@ -665,7 +665,7 @@ Scored, weight 2.
 
 **5. In the last 10 minutes of a game, when everyone is tired...** / *În ultimele 10 minute ale unui meci, când toți sunt obosiți...*
 
-Scored, weight 1.
+Scored, weight 1. Follow-up: shown only after "At the back", "In midfield", "Up front", "Wherever I am needed" to "Where do you usually play?".
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
@@ -681,9 +681,9 @@ Scored, weight 0.5.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | Once or twice, or not at all | O dată sau de două ori, sau deloc | 0.8 | 3.0 |  |  |
-| About once or twice a month | Cam o dată sau de două ori pe lună | 2.2 | 3.6 |  |  |
-| About once a week | Cam o dată pe săptămână | 3.3 |  |  |  |
-| Twice a week or more | De două ori pe săptămână sau mai des | 4.4 |  |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 | 3.6 |  |  |
+| About once a week | Cam o dată pe săptămână | 3.4 |  |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.5 |  |  |  |
 
 **7. When did you last play football every week for a few months?** / *Când ai jucat ultima dată fotbal în fiecare săptămână, câteva luni la rând?*
 
@@ -708,7 +708,7 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 |---|---|---|---|---|---|
 | Less than a year | Mai puțin de un an | 1.0 | 2.8 |  |  |
 | 1 to 3 years | Între 1 și 3 ani | 2.5 | 3.6 |  |  |
-| 3 to 5 years | Între 3 și 5 ani | 3.3 |  |  |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.4 |  |  |  |
 | More than 5 years | Mai mult de 5 ani | 3.9 |  |  |  |
 
 **9. What is the highest level of football you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată fotbal?*
@@ -719,7 +719,7 @@ Scored, weight 0.8.
 |---|---|---|---|---|---|
 | Only with friends or in open groups | Doar cu prietenii sau în grupuri deschise | 2.1 |  |  |  |
 | School or university teams, or friendly tournaments | Echipa școlii sau a facultății sau turnee amicale | 2.8 |  |  |  |
-| Amateur or company leagues | Ligi de amatori sau între firme | 3.4 |  |  |  |
+| Amateur or company leagues | Ligi de amatori sau între firme | 3.5 |  |  |  |
 | A club's youth squad (juniori), with a licence (legitimație) | Juniori la un club, cu legitimație | 3.9 |  | 2.6 |  |
 | Liga 5 as a senior | Liga 5 la seniori | 4.7 |  |  |  |
 | Federation minifootball or futsal | Minifotbal sau futsal federal | 4.8 |  | 3.6 |  |

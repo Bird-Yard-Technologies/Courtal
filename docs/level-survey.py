@@ -564,10 +564,10 @@ def football(sport):
             ("It often bounces off me", "Mingea îmi sare des de pe picior"),
             ("I need two or three touches and some space before I pass",
              "Am nevoie de două-trei atingeri și de puțin spațiu înainte să pasez"),
-            ("I control it with one touch and pass about 10 metres with either foot",
-             "O preiau dintr-o atingere și pasez cam 10 metri cu oricare picior"),
-            ("I keep it under pressure, then pass or get past a player",
-             "O păstrez sub presiune, apoi pasez sau driblez un adversar"),
+            ("I control or catch it cleanly, and pass or throw it about 10 metres to a teammate",
+             "O preiau sau o prind sigur și o pasez sau o arunc cam 10 metri la un coleg"),
+            ("I keep it under pressure, then pass or get past a player; in goal, I start attacks quickly",
+             "O păstrez sub presiune, apoi pasez sau driblez un adversar; în poartă, pornesc atacul repede"),
             ("In most games, the other team puts two players on me", "În majoritatea meciurilor mă dublează adversarii")],
               [0.6, 1.8, 3.2, 4.4, 5.8], note=anchor(sport)),
         skill("reading", "What would teammates say you do on the pitch?", "Ce ar spune colegii că faci pe teren?", [
@@ -588,7 +588,7 @@ def football(sport):
                   ("I run when the ball is near me", "Alerg când mingea e aproape de mine"),
                   ("I still track back every time", "Încă mă întorc în apărare de fiecare dată"),
                   ("I press and sprint until the end", "Presez și sprintez până la final")],
-              [1.0, 2.2, 3.6, 4.8], weight=1.0),
+              [1.0, 2.2, 3.6, 4.8], weight=1.0, show_if=("position", ["def", "mid", "fwd", "any"])),
         q("frequency", "In the last three months, how often have you played football?",
           "În ultimele trei luni, cât de des ai jucat fotbal?", [
               a("rarely", "Once or twice, or not at all", "O dată sau de două ori, sau deloc", 1.0, cap=3.0),
@@ -618,7 +618,7 @@ def football(sport):
             ("liga3", "Liga 3", "Liga 3", 5.8, 5.0),
             ("pro", "Liga 1 or 2, or professional abroad", "Liga 1 sau 2 sau profesionist în străinătate", 6.6, 6.0)],
             weight=0.8),
-    ], k=1.1, centre=3.0)
+    ], k=1.1, centre=2.8)
 
 
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
