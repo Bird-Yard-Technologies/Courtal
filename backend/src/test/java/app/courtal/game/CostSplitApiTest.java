@@ -171,7 +171,141 @@ class CostSplitApiTest extends GameTestSupport {
         assertProblem(setSplit(andrei, game, 100, "cash", null), 409, "game-cancelled");
     }
 
+    /** Andrei's game with Mara, Ion and Vlad (by name), that Mara left after its late time; it has started. */
+    JsonNode gameMaraLeftLate(Person andrei, Person mara, Person ion) throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false).put("lateCancelHours", 12));
+        ok(joinByLink(mara, game, "mid"));
+        ok(joinByLink(ion, game, "mid"));
+        startsIn(game, "3 hours");
+        ok(leave(mara, game));
+        startsIn(game, "-1 hours"); // still being played, so nothing finishes it meanwhile
+        return game;
+    }
+
+    @Test
+    void theOrganiserMayKeepALateLeaverInTheSplit() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = gameMaraLeftLate(andrei, mara, ion);
+
+        // Off by default: she is listed, and the others carry her part.
+        JsonNode split = ok(setSplit(andrei, game, 100, "cash", null));
+        assertThat(split.get("filledSpots").asInt()).isEqualTo(3);
+        assertThat(split.get("shareRon").asInt()).isEqualTo(34);
+        assertThat(names(split, "lateLeaver")).containsExactly("Mara");
+        assertThat(names(split, "inSplit")).containsExactlyInAnyOrder("Vlad", "Ion");
+        ok(call(andrei.token(), "POST", requests(game), null));
+        assertThat(notes(mara, "payment_request")).isEmpty();
+
+        JsonNode with = ok(include(andrei, game, membership(split, "Mara"), true));
+        assertThat(with.get("filledSpots").asInt()).isEqualTo(4);
+        assertThat(with.get("shareRon").asInt()).isEqualTo(25);
+        assertThat(names(with, "inSplit")).containsExactlyInAnyOrder("Vlad", "Ion", "Mara");
+        assertThat(names(with, "lateLeaver")).containsExactly("Mara");
+
+        // Requests were out already: hers goes with the reminder, and Ion's is for the new share.
+        ok(call(andrei.token(), "POST", reminders(game), null));
+        assertThat(notes(mara, "payment_request")).hasSize(1);
+        assertThat(ok(call(mara.token(), "GET", myPayment(game), null))
+                        .get("amountRon")
+                        .asInt())
+                .isEqualTo(25);
+        assertThat(ok(call(ion.token(), "GET", myPayment(game), null))
+                        .get("amountRon")
+                        .asInt())
+                .isEqualTo(25);
+
+        // Excused later, she still left late: the choice stays the organiser's.
+        ok(call(
+                andrei.token(),
+                "PUT",
+                "/api/v1/games/" + id(game) + "/attendance/" + membership(split, "Mara"),
+                json.createObjectNode().put("attendance", "came")));
+        assertThat(names(ok(call(andrei.token(), "GET", path(game), null)), "inSplit"))
+                .contains("Mara");
+
+        JsonNode without = ok(include(andrei, game, membership(split, "Mara"), false));
+        assertThat(without.get("shareRon").asInt()).isEqualTo(34);
+        ok(call(andrei.token(), "POST", reminders(game), null));
+        assertThat(notes(mara, "payment_reminder")).as("left out again").isEmpty();
+        assertThat(notes(ion, "payment_reminder")).hasSize(2);
+    }
+
+    @Test
+    void anIncludedLateLeaverGetsTheFirstRequestLikeAPlayerAndCanBeMarkedPaid() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = gameMaraLeftLate(andrei, mara, ion);
+        JsonNode split = ok(setSplit(andrei, game, 100, "cash", null));
+        String maras = membership(split, "Mara");
+        ok(include(andrei, game, maras, true));
+
+        JsonNode sent = ok(call(andrei.token(), "POST", requests(game), null));
+        assertThat(names(sent, "requested")).containsExactlyInAnyOrder("Ion", "Mara");
+        ok(call(
+                andrei.token(),
+                "PUT",
+                path(game) + "/players/" + maras,
+                json.createObjectNode().put("paid", true)));
+        ok(call(andrei.token(), "POST", reminders(game), null));
+        assertThat(notes(mara, "payment_reminder")).as("she paid").isEmpty();
+    }
+
+    @Test
+    void onlySomeoneWhoLeftLateCanBeIncluded() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false).put("lateCancelHours", 2));
+        ok(joinByLink(mara, game, "mid"));
+        ok(joinByLink(ion, game, "mid"));
+        JsonNode split = ok(setSplit(andrei, game, 100, "cash", null));
+        startsIn(game, "5 hours");
+        ok(leave(mara, game)); // before the late time
+        startsIn(game, "-1 hours");
+
+        assertProblem(include(andrei, game, membership(split, "Mara"), true), 404, "member-not-found");
+        assertProblem(include(andrei, game, membership(split, "Ion"), true), 409, "not-a-late-leaver");
+        assertProblem(include(ion, game, membership(split, "Ion"), true), 404, "game-not-found");
+        assertProblem(include(andrei, game, java.util.UUID.randomUUID().toString(), true), 404, "member-not-found");
+        assertThat(ok(call(andrei.token(), "GET", path(game), null))
+                        .get("shareRon")
+                        .asInt())
+                .isEqualTo(34);
+    }
+
+    @Test
+    void aLateLeaverWhoComesBackStartsAgainAsAPlayer() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = gameMaraLeftLate(andrei, mara, ion);
+        ok(include(andrei, game, membership(ok(setSplit(andrei, game, 100, "cash", null)), "Mara"), true));
+        startsIn(game, "1 hours");
+        ok(joinByLink(mara, game, "mid"));
+
+        JsonNode split = ok(call(andrei.token(), "GET", path(game), null));
+        assertThat(split.get("filledSpots").asInt()).as("counted once").isEqualTo(4);
+        assertThat(split.get("players")).hasSize(3);
+        assertThat(names(split, "lateLeaver")).isEmpty();
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    void startsIn(JsonNode game, String interval) {
+        jdbc.update("UPDATE games SET starts_at = now() + CAST(? AS interval) WHERE id = ?::uuid", interval, id(game));
+    }
+
+    java.net.http.HttpResponse<String> include(Person who, JsonNode game, String membershipId, boolean inSplit)
+            throws Exception {
+        return call(
+                who.token(),
+                "PUT",
+                path(game) + "/late-leavers/" + membershipId,
+                json.createObjectNode().put("inSplit", inSplit));
+    }
 
     java.net.http.HttpResponse<String> setSplit(Person who, JsonNode game, int price, String method, String details)
             throws Exception {
