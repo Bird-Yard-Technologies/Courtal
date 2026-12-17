@@ -188,6 +188,46 @@ test.describe("Organise a game", () => {
     ]);
   });
 
+  test("adds notes for players, and says when they hold contact details (COURTAL-214)", async ({ page }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    const notes = s.getByRole("textbox", { name: "Notes for players" });
+    // Optional, so they never wait for another part.
+    await expect(notes).toBeEnabled();
+    await expect(notes).toHaveAccessibleDescription(
+      "Optional. Everyone who sees the game can read it. No phone numbers, emails or links.",
+    );
+    await notes.fill("x".repeat(250));
+    await expect(notes).toHaveValue("x".repeat(200));
+    await notes.fill("Call me on 0700 000 124");
+    await fillKitGame(page);
+
+    // The backend refuses a phone number; the form says so in the page's language.
+    await page.route("**/api/v1/games", (route) => {
+      const body = route.request().postDataJSON() as { notes: string | null };
+      if (route.request().method() !== "POST" || !body.notes?.includes("0700")) return route.fallback();
+      return route.fulfill({
+        status: 400,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://courtal.app/problems/validation",
+          status: 400,
+          errors: [{ field: "notes", message: "Leave out phone numbers." }],
+        }),
+      });
+    });
+    await createButton(page).click();
+    await expect(s.getByText("Leave out phone numbers, emails and links.")).toBeVisible();
+    await expect(notes).toHaveAttribute("aria-invalid", "true");
+    await page.waitForTimeout(400);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+
+    await notes.fill("No slide tackles.\nBring a light and a dark shirt. ");
+    await expect(s.getByText("Leave out phone numbers, emails and links.")).toHaveCount(0);
+    const body = await createAndReadBody(page);
+    expect(body.notes).toBe("No slide tackles.\nBring a light and a dark shirt.");
+  });
+
   test("tennis has no positions and suggests the tennis venues", async ({ page }) => {
     await openOrganise(page);
     const s = sheet(page);

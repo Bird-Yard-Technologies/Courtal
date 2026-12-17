@@ -77,6 +77,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   const language = useLanguage();
   const now = useNow();
   const timesHeading = useId();
+  const notesHeading = useId();
 
   const [invite, setInvite] = useState(initial);
   const [gone, setGone] = useState(false);
@@ -212,6 +213,16 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
         {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
         {state === "full" && !place && !organiser ? <p className={styles.notice}>{t.gameFull}</p> : null}
+
+        {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
+        {!closed && invite.notes ? (
+          <section className={styles.section} aria-labelledby={notesHeading}>
+            <h2 id={notesHeading} className={`text-label ${styles.sectionTitle}`}>
+              {t.notes}
+            </h2>
+            <p className={styles.notes}>{invite.notes}</p>
+          </section>
+        ) : null}
 
         {choosing && rows.length > 0 ? (
           <RadioGroup

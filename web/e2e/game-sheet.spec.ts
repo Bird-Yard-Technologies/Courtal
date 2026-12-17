@@ -489,6 +489,41 @@ test.describe("Game sheet", () => {
     await expect(card(page)).toContainText("You're in");
   });
 
+  test("shows the organiser's notes as plain text, and reports them (COURTAL-214)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    // The longest note: lines of its own, an address that must not become a link, and a word with no break.
+    const start = "No slide tackles.\nexample.com is text here.\n";
+    const notes = start + "w".repeat(200 - start.length);
+    await page.route("**/api/v1/games/*/detail", (route: Route) =>
+      route.fulfill({ json: { ...detail(null), notes } }),
+    );
+    const reports: unknown[] = [];
+    await page.route("**/api/v1/reports", (route: Route) => {
+      reports.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: { id: GAME_ID, createdAt: "2026-12-10T13:00:00Z" } });
+    });
+    await openFromHome(page);
+    const shown = sheet(page).getByRole("region", { name: "Notes for players" });
+    await expect(shown.locator("p")).toHaveText(notes, { useInnerText: true });
+    await expect(shown.getByRole("link")).toHaveCount(0);
+    await shown.scrollIntoViewIfNeeded();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="game"]').analyze();
+    expect(results.violations).toEqual([]);
+
+    await shown.getByRole("button", { name: "Report these notes" }).click();
+    const report = page.locator('dialog[data-sheet="report"]');
+    await expect(report.getByRole("heading", { name: "Report these notes" })).toBeVisible();
+    await expect(report.getByRole("blockquote")).toContainText("No slide tackles.");
+    await report.getByRole("radio").nth(1).check();
+    await report.getByRole("button", { name: "Send report" }).click();
+    await expect(toast(page, "Vlad")).toBeVisible();
+    expect(reports).toEqual([{ gameId: GAME_ID, reason: "offensive" }]);
+  });
+
   test("shows the photos the API sends, and the initial for one that does not load", async ({
     page,
     baseURL,

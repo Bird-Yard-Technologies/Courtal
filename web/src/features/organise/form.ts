@@ -55,6 +55,8 @@ export type OrganiseState = {
   groupId: string | null;
   /** "Cancelling is late" (COURTAL-192), for a game outside a group with a court; none by default. */
   lateCancelHours: LateCancelHours | null;
+  /** "Notes for players" (COURTAL-214), in the organiser's own words; empty for none. */
+  notes: string;
 };
 
 /** The organiser's first choices, from the prototype: Intermediate, I have a court, 90 minutes, once. */
@@ -136,6 +138,7 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     linkJoin: DEFAULTS.linkJoin,
     groupId: null,
     lateCancelHours: null,
+    notes: "",
   };
 }
 
@@ -193,7 +196,20 @@ export function freeSpots(reference: OrganiseReference, state: OrganiseState): n
  * The parts of the form that can be incomplete or greyed out (COURTAL-130). Everything above them, from
  * Sport to Court, always has a value.
  */
-export type OrganisePart = "venue" | "day" | "start" | "length" | "repeat" | "days" | "times" | "join";
+export type OrganisePart =
+  | "venue"
+  | "day"
+  | "start"
+  | "length"
+  | "repeat"
+  | "days"
+  | "times"
+  | "join"
+  /** Optional, so never missing: in the list for what the API says about it. */
+  | "notes";
+
+/** The longest note the API takes (decision D29, Q8). */
+export const MAX_NOTES = 200;
 
 /**
  * The parts on screen, in the sheet's order: with a court, the venue, the day, the start, the length and
@@ -201,10 +217,10 @@ export type OrganisePart = "venue" | "day" | "start" | "length" | "repeat" | "da
  * cannot change how it repeats.
  */
 export function partsOf(state: Pick<OrganiseState, "court">, inSeries = false): OrganisePart[] {
-  if (state.court === "find_later") return ["days", "times", "join"];
+  if (state.court === "find_later") return ["days", "times", "join", "notes"];
   return inSeries
-    ? ["venue", "day", "start", "length", "join"]
-    : ["venue", "day", "start", "length", "repeat", "join"];
+    ? ["venue", "day", "start", "length", "join", "notes"]
+    : ["venue", "day", "start", "length", "repeat", "join", "notes"];
 }
 
 /**
@@ -240,6 +256,7 @@ export function partValues(state: OrganiseState): Record<OrganisePart, string> {
     days: state.days.join(),
     times: state.windows.join(),
     join: JSON.stringify([state.openToEveryone, state.closedRows, state.linkJoin]),
+    notes: state.notes,
   };
 }
 
@@ -267,6 +284,8 @@ export function partOfField(field: string, state: Pick<OrganiseState, "court">):
     case "publicPositionIds":
     case "linkJoin":
       return "join";
+    case "notes":
+      return "notes";
     default:
       return null;
   }
@@ -307,6 +326,7 @@ export type Action =
   | { type: "group"; groupId: string | null }
   /** "Cancelling is late", or `null` for none. */
   | { type: "lateCancel"; hours: LateCancelHours | null }
+  | { type: "notes"; value: string }
   | { type: "reset"; state: OrganiseState };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -418,6 +438,8 @@ export function makeReducer(reference: OrganiseReference) {
         return { ...state, groupId: action.groupId };
       case "lateCancel":
         return { ...state, lateCancelHours: action.hours };
+      case "notes":
+        return { ...state, notes: action.value };
       case "day":
         return { ...state, day: action.date };
       case "hour": {
@@ -512,6 +534,8 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     groupId: later ? null : state.groupId,
     // A group's game uses the group's late time, and a game without a time has none (GameInput).
     lateCancelHours: later || state.groupId ? null : state.lateCancelHours,
+    // Always sent: an edit replaces the notes like every other field, so leaving them out would clear them.
+    notes: state.notes.trim() || null,
     organiserPositionId,
     namedPlayers,
   };
