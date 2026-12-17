@@ -271,18 +271,22 @@ def frequency(sport, weight=1.0):
                  a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)], weight=weight)
 
 
-def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
-    """Weight 0: it moves no average, it only limits how much the years and highest level ever can count."""
+def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5, caps=None):
+    """Weight 0: it moves no average, it only limits how much the years and highest level ever can count. caps: a
+    sport may also cap the whole level for some answers, by answer id, when rust matters more than history."""
+    caps = caps or {}
     en_s, ro_s = names(sport)
     return q("recency", f"When did you last play {en_s} every week for a few months?",
              f"Când ai jucat ultima dată {ro_s} în fiecare săptămână, câteva luni la rând?", [
-                 a("now", "I still do", "Încă joc în fiecare săptămână"),
+                 a("now", "I still do", "Încă joc în fiecare săptămână", cap=caps.get("now")),
                  a("back", "I do again now, after a break of a year or more",
-                   "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult", limit=back),
-                 a("year", "Within the last year", "În ultimul an"),
-                 a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three),
-                 a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older),
-                 a("never", "Never", "Niciodată", limit=never)], weight=0.0)
+                   "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult", limit=back,
+                   cap=caps.get("back")),
+                 a("year", "Within the last year", "În ultimul an", cap=caps.get("year")),
+                 a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three, cap=caps.get("1to3")),
+                 a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older, cap=caps.get("older")),
+                 a("never", "I never have", "Nu am jucat niciodată regulat", limit=never, cap=caps.get("never"))],
+             weight=0.0)
 
 
 def years(sport, weight=1.0, under1_cap=3.0):
@@ -314,7 +318,7 @@ def highest(sport, answers=HIGHEST, weight=1.0):
     """answers: (id, en, ro, value) or (id, en, ro, value, floor)."""
     en_s, ro_s = names(sport)
     return q("highest", f"What is the highest level of {en_s} you have ever played?",
-             f"Care este cel mai înalt nivel la care ai jucat {ro_s}?",
+             f"Care este cel mai înalt nivel la care ai jucat vreodată {ro_s}?",
              [a(x[0], x[1], x[2], x[3], floor=x[4] if len(x) > 4 else None) for x in answers], weight=weight)
 
 
@@ -443,8 +447,97 @@ def tennis(sport):
     ], k=1.25, centre=2.8, clip=5.8, clip_on=skills + ["doubles"])
 
 
+def padel(sport):
+    """COURTAL-183. Values near the common 0 to 7 padel scale (D29 Q10), without naming any app. Research, panel
+    reviews and simulations: research/survey-rewrite/padel.md. Padel drops the shared frequency question for a
+    volley question, as tennis did: the panel found frequency measures exposure, not level."""
+    return spread([
+        q("racket", "Have you played tennis, squash or another racket sport regularly?",
+          "Ai jucat regulat tenis, squash sau alt sport cu rachetă?", [
+              a("no", "No", "Nu"), a("fun", "Yes, for fun", "Da, de plăcere"),
+              a("club", "Yes, at a club or in competitions", "Da, la un club sau în competiții")], scored=False),
+        q("now", "How do you play padel now?", "Cum joci padel acum?", [
+            a("classes", "I am learning in classes and have not played a full match yet",
+              "Învăț la cursuri și nu am jucat încă un meci întreg", 0.5, cap=1.5),
+            a("friends", "I play with the same friends or colleagues", "Joc cu aceiași prieteni sau colegi", 1.9,
+              cap=3.0),
+            a("open", "I play open matches with people I don't know, at a club or in an app",
+              "Joc meciuri deschise (open match) cu oameni pe care nu îi cunosc, la un club sau într-o aplicație",
+              2.6),
+            a("club", "I play in club tournaments or a league, with a draw",
+              "Joc în turnee de club sau într-o ligă, cu tablou (grupe și eliminatorii)", 3.2),
+            a("national", "I play national circuit tournaments", "Joc în turnee din circuitul național", 4.0)],
+          weight=1.25),
+        q("glass", "When the ball comes back off the back glass...", "Când mingea revine din geamul din spate...", [
+            a("1", "I try to hit it before it reaches the glass", "Încerc să o lovesc înainte să ajungă la geam", 0.7,
+              cap=2.0),
+            a("2", "I let it come off the glass, but I am often late", "O las să revină din geam, dar ajung des târziu",
+              1.6, cap=2.8),
+            a("3", "I return it, usually with a lob", "O returnez, de obicei cu un lob", 2.5),
+            a("4", "I return balls off the side and back glass, and lob so we can go up to the net",
+              "Returnez mingile din geamul lateral și din spate și dau lob ca să urcăm la fileu", 3.3),
+            a("5", "I handle hard balls and the corner, where the ball comes off both glasses, and sometimes attack",
+              "Mă descurc cu mingile tari și cu colțul, unde mingea revine din ambele geamuri, și uneori atac", 4.1),
+            a("6", "I attack off the glass with fast balls, forehand and backhand",
+              "Atac din geam cu mingi rapide, și cu forehand, și cu backhand", 4.6)],
+          weight=2.5, note=anchor(sport)),
+        skill("overhead", "In padel, when a lob goes over your head at the net...",
+              "În padel, când primești un lob peste cap la fileu...", [
+                  ("I let it go and we lose the net", "O las să treacă și pierdem fileul"),
+                  ("I hit it back any way I can, often with a hard flat smash",
+                   "O trimit înapoi cum pot, de multe ori cu un smash plat și tare"),
+                  ("I let it bounce and play it off the back glass, or try a bandeja that works about half the time",
+                   "O las să sară și o joc după ce revine din geamul din spate sau încerc o bandeja care îmi iese cam o dată din două"),
+                  ("I play a bandeja (a sliced overhead that keeps the net), and it usually works",
+                   "Joc o bandeja (o lovitură de sus, tăiată, care păstrează fileul) și de obicei îmi iese"),
+                  ("I choose between bandeja and víbora (faster, with side spin) by the ball",
+                   "Aleg între bandeja și víbora (mai rapidă, cu efect lateral) după minge"),
+                  ("When the lob is short, I usually win the point with a smash",
+                   "Când lobul e scurt, de obicei câștig punctul cu un smash")],
+              [0.8, 1.8, 2.3, 3.1, 4.0, 4.4]),
+        skill("volley", "In padel, when a medium ball comes at you at the net...",
+              "În padel, când o minge medie vine spre tine la fileu...", [
+                  ("I let it bounce or step back", "O las să sară sau mă retrag"),
+                  ("I punch it flat, and it often goes long or comes back off the glass",
+                   "Dau un voleu plat și de multe ori iese lung sau revine din geam"),
+                  ("I play a controlled volley to their feet or the open side",
+                   "Fac un voleu controlat la picioarele lor sau în partea liberă"),
+                  ("I play low, sliced volleys that keep the net", "Fac voleuri joase, tăiate, care păstrează fileul")],
+              [1.0, 1.8, 3.0, 3.9], weight=1.0),
+        skill("pair", "With your partner...", "Cu partenerul tău...", [
+            ("I mostly stay where I am", "Rămân de obicei unde sunt"),
+            ("We often end up one at the net and one at the back",
+             "Ajungem des unul la fileu și unul în spate"),
+            ("We go to the net and back together", "Urcăm la fileu și ne retragem împreună"),
+            ("After a good lob we go up to the net together and keep it",
+             "După un lob bun urcăm împreună la fileu și îl păstrăm"),
+            ("We adapt our game to the opponents during the match",
+             "Ne adaptăm jocul după adversari, în timpul meciului")],
+              [0.8, 1.7, 2.8, 3.6, 4.3]),
+        recency(sport, back=4.0, one_to_three=4.0, older=3.5, never=2.5, caps={"1to3": 3.8, "older": 3.4}),
+        q("years", "How long have you played padel, in total?", "De cât timp joci padel, în total?", [
+            a("under1", "Less than a year", "Mai puțin de un an", 1.0, cap=2.8),
+            a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.0, cap=4.0),
+            a("3to5", "3 to 5 years", "Între 3 și 5 ani", 3.0),
+            a("over5", "More than 5 years", "Mai mult de 5 ani", 3.6)],
+          weight=0.5, note=("Count only the time you were playing padel, not other racket sports or the breaks.",
+                            "Socotește doar perioadele în care ai jucat padel, fără alte sporturi cu rachetă și fără pauze.")),
+        highest(sport, [
+            ("friends", "Only with friends", "Doar cu prietenii", 1.6),
+            ("open", "Classes or open matches", "Cursuri sau meciuri deschise", 2.4),
+            ("club", "Club tournaments or leagues, with a draw", "Turnee de club sau ligi, cu tablou (grupe și eliminatorii)",
+             3.2),
+            ("national", "National circuit tournaments", "Turnee din circuitul național", 3.8),
+            ("top", "The strongest category of the national circuit", "Cea mai puternică categorie din circuitul național",
+             5.0, 3.5)], weight=0.75),
+        q("side", "Which side do you usually play?", "Pe ce parte joci de obicei?", [
+            a("right", "Right", "Dreapta", position="right"), a("left", "Left", "Stânga", position="left"),
+            a("both", "Both", "Amândouă"), a("unsure", "Not sure yet", "Încă nu știu")], scored=False),
+    ], k=1.1, centre=2.4, clip=4.8, clip_on=["glass", "overhead", "volley", "pair"])
+
+
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
-NEW = {"tennis": tennis}
+NEW = {"tennis": tennis, "padel": padel}
 VERSION_NEW = 2
 
 
