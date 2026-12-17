@@ -7,9 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * What the bot needs from the venue calendar, the one place bookings are kept (decision D30). {@link RemoteCalendar}
- * calls the calendar at {@code management.courtal.ro} ({@code api/venue-calendar/openapi.yaml}); {@link DemoCalendar}
- * is a small one of our own for pitches before that calendar is ready.
+ * What the bot needs from the venue calendar, the one place bookings are kept (decisions D30, D31). {@link InAppCalendar}
+ * is the calendar inside the app; the tests also have a small one in memory.
  */
 interface VenueCalendar {
 

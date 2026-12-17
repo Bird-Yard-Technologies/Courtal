@@ -2551,32 +2551,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/whatsapp/calendar-events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Receive a booking event from the venue calendar
-         * @description The venue calendar tells the bot that the venue confirmed, declined, cancelled or moved a booking made on
-         *     WhatsApp, and the bot writes to the player. The body is a `BookingEvent` and the signature is described under
-         *     `webhooks` in `venue-calendar/openapi.yaml`.
-         *
-         *     - **Signature:** `X-Courtal-Signature` is `sha256=` and the hex HMAC-SHA256 of `<X-Courtal-Timestamp>.<raw
-         *       body>` with `CALENDAR_EVENTS_SECRET`. A wrong signature, or a timestamp more than 5 minutes off, gets `401`.
-         *     - **Repeats:** an event id that was already handled is answered `204` and skipped.
-         */
-        post: operations["receiveCalendarEvent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/management/venue": {
         parameters: {
             query?: never;
@@ -10174,35 +10148,6 @@ export interface operations {
         responses: {
             /** @description Received. What it holds is handled in the background. */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["BadSignature"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    receiveCalendarEvent: {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Courtal-Signature": string;
-                "X-Courtal-Timestamp": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Received. */
-            204: {
                 headers: {
                     [name: string]: unknown;
                 };
