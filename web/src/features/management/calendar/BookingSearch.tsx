@@ -42,7 +42,8 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
   const [putAway, setPutAway] = useState<string | null>(null);
   /** What was found, for which text; `items` is null when it could not be asked. */
   const [found, setFound] = useState<{ query: string; items: CourtBooking[] | null }>();
-  const [marked, setMarked] = useState(-1);
+  /** The row the arrows are on, for the text it was counted in: the same answer again keeps it. */
+  const [mark, setMark] = useState<{ query: string; index: number }>();
   const query = text.trim();
   const searching = query.length >= SHORTEST;
 
@@ -51,9 +52,7 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
     let current = true;
     const timer = setTimeout(() => {
       void findBookings(query).then((items) => {
-        if (!current) return;
-        setFound({ query, items });
-        setMarked(-1);
+        if (current) setFound({ query, items });
       });
     }, TYPING_PAUSE_MS);
     return () => {
@@ -67,6 +66,7 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
   const answered = searching && found?.query === query;
   const open = focused && searching && !!found && putAway !== query;
   const list = open && items?.length ? items : [];
+  const marked = mark && mark.query === found?.query && mark.index < list.length ? mark.index : -1;
   const note = open && answered && !items?.length ? (items ? t.searchNobody : t.actionFailed) : null;
 
   function pick(booking: CourtBooking) {
@@ -79,7 +79,8 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && list.length) {
       event.preventDefault();
       const by = event.key === "ArrowDown" ? 1 : -1;
-      setMarked(marked < 0 ? (by === 1 ? 0 : list.length - 1) : (marked + by + list.length) % list.length);
+      const index = marked < 0 ? (by === 1 ? 0 : list.length - 1) : (marked + by + list.length) % list.length;
+      if (found) setMark({ query: found.query, index });
     } else if (event.key === "Enter" && list.length) {
       event.preventDefault();
       // With one booking found there is nothing to choose from.
