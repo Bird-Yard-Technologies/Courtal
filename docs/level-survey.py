@@ -445,63 +445,90 @@ def tennis(sport):
 
 def padel(sport):
     """COURTAL-183. Values near the common 0 to 7 padel scale (D29 Q10), without naming any app. Research, panel
-    reviews and simulations: research/survey-rewrite/padel.md."""
-    return [
+    reviews and simulations: research/survey-rewrite/padel.md. Padel drops the shared frequency question for a
+    volley question, as tennis did: the panel found frequency measures exposure, not level."""
+    return spread([
         q("racket", "Have you played tennis, squash or another racket sport regularly?",
-          "Ai jucat regulat tenis, squash sau alt sport cu racheta?", [
+          "Ai jucat regulat tenis, squash sau alt sport cu rachetă?", [
               a("no", "No", "Nu"), a("fun", "Yes, for fun", "Da, de plăcere"),
               a("club", "Yes, at a club or in competitions", "Da, la un club sau în competiții")], scored=False),
-        q("now", "What does your padel look like now?", "Cum arată acum padelul tău?", [
+        q("now", "How do you play padel now?", "Cum joci padel acum?", [
             a("classes", "I am learning in classes and have not played a full match yet",
-              "Învăț la cursuri și nu am jucat încă un meci întreg", 0.5, cap=1.2),
-            a("friends", "I play with the same friends or colleagues", "Joc cu aceiași prieteni sau colegi", 2.0),
+              "Învăț la cursuri și nu am jucat încă un meci întreg", 0.5, cap=1.5),
+            a("friends", "I play with the same friends or colleagues", "Joc cu aceiași prieteni sau colegi", 1.9,
+              cap=3.4),
             a("open", "I play open matches with people I don't know, at a club or in an app",
-              "Joc meciuri deschise cu oameni pe care nu îi cunosc, la un club sau într-o aplicație", 2.8),
-            a("club", "I play club tournaments or a league with a draw", "Joc turnee la club sau într-o ligă, cu tablou", 3.6),
-            a("national", "I play national circuit tournaments, with a ranking",
-              "Joc în turnee din circuitul național, cu clasament", 4.6)], weight=1.5),
-        skill("glass", "When the ball comes off the back glass...", "Când mingea iese din geamul din spate...", [
-            ("I try to hit it before it reaches the glass", "Încerc să o lovesc înainte să ajungă la geam"),
-            ("I let it come off the glass, but I am often late", "O las să iasă din geam, dar ajung des prea târziu"),
-            ("I return it, usually with a lob", "O returnez, de obicei cu un lob"),
-            ("I return balls off the side and back glass, and lob to win the net back",
-             "Returnez mingile din geamul lateral și din spate și dau lob ca să recâștigăm fileul"),
-            ("I attack off the glass with fast exits, on both sides",
-             "Atac din geam cu ieșiri rapide, pe ambele părți")],
-              [0.7, 1.6, 2.6, 3.6, 4.8], weight=2.5, note=anchor(sport)),
-        skill("overhead", "When a lob goes over your head at the net...", "Când primești un lob peste cap la fileu...", [
-            ("I let it go and run back", "O las să treacă și fug înapoi"),
-            ("I hit it back any way I can, often with a flat smash",
-             "O trimit înapoi cum pot, des cu un smash plat"),
-            ("I play a bandeja to keep the net, and it usually works",
-             "Joc o bandeja ca să păstrez fileul și de obicei îmi iese"),
-            ("I choose between bandeja and víbora by the ball, and smash only short lobs",
-             "Aleg între bandeja și víbora după minge și dau smash doar la loburile scurte"),
-            ("Most of the time I finish short lobs with a smash out of the court",
-             "De cele mai multe ori închid loburile scurte cu un smash care iese din teren")],
-              [0.8, 1.8, 3.0, 4.0, 5.0]),
+              "Joc meciuri deschise (open match) cu oameni pe care nu îi cunosc, la un club sau într-o aplicație",
+              2.6),
+            a("club", "I play in club tournaments or a league, with a draw",
+              "Joc în turnee de club sau într-o ligă, cu tablou", 3.2),
+            a("national", "I play national circuit tournaments", "Joc în turnee din circuitul național", 4.0)],
+          weight=1.25),
+        skill("glass", "When the ball comes back off the back glass...",
+              "Când mingea revine din geamul din spate...", [
+                  ("I try to hit it before it reaches the glass", "Încerc să o lovesc înainte să ajungă la geam"),
+                  ("I let it come off the glass, but I am often late",
+                   "O las să revină din geam, dar ajung des târziu"),
+                  ("I return it, usually with a lob", "O returnez, de obicei cu un lob"),
+                  ("I return balls off the side and back glass, and lob so we can go up to the net",
+                   "Returnez mingile din geamul lateral și din spate și dau lob ca să urcăm la fileu"),
+                  ("I handle hard balls and the corner (two glasses), and sometimes attack off the glass",
+                   "Mă descurc cu mingile grele și cu colțul (doi pereți) și uneori atac din geam"),
+                  ("I attack off the glass with fast balls, forehand and backhand",
+                   "Atac din geam cu mingi rapide, și cu forehand, și cu backhand")],
+              [0.7, 1.6, 2.5, 3.3, 4.1, 4.6], weight=2.5, note=anchor(sport)),
+        skill("overhead", "When a lob goes over your head at the net, in padel...",
+              "Când primești un lob peste cap la fileu, în padel...", [
+                  ("I let it go and we lose the net", "O las să treacă și pierdem fileul"),
+                  ("I hit it back any way I can, often with a hard flat smash",
+                   "O trimit înapoi cum pot, de multe ori cu un smash plat și tare"),
+                  ("I let it bounce and play it off the back glass, or try a bandeja that works about half the time",
+                   "O las să sară și o joc din geamul din spate sau încerc o bandeja care îmi iese cam jumătate din timp"),
+                  ("I play a bandeja to keep the net, and it usually works",
+                   "Joc o bandeja ca să păstrez fileul și de obicei îmi iese"),
+                  ("I choose between bandeja and víbora (faster, with side spin) by the ball",
+                   "Aleg între bandeja și víbora (mai rapidă, cu efect lateral) după minge"),
+                  ("When the lob is short, I win the point with a smash most of the time",
+                   "Când lobul e scurt, câștig punctul cu un smash de cele mai multe ori")],
+              [0.8, 1.8, 2.3, 3.1, 4.0, 4.4]),
+        skill("volley", "When a medium ball comes at you at the net, in padel...",
+              "Când o minge medie vine spre tine la fileu, în padel...", [
+                  ("I let it bounce or step back", "O las să sară sau mă retrag"),
+                  ("I punch it flat, and it often goes long or comes back off the glass",
+                   "O lovesc plat și de multe ori iese lung sau revine din geam"),
+                  ("I play a controlled volley to their feet or the open side",
+                   "Fac un voleu controlat la picioarele lor sau în partea liberă"),
+                  ("I play low, sliced volleys that keep the net", "Fac voleuri joase, tăiate, care păstrează fileul")],
+              [1.0, 1.8, 3.0, 4.2], weight=1.5),
         skill("pair", "With your partner...", "Cu partenerul tău...", [
             ("I mostly stay where I am", "Rămân de obicei unde sunt"),
             ("We often end up one at the net and one at the back",
              "Ajungem des unul la fileu și unul în spate"),
             ("We go to the net and back together", "Urcăm la fileu și ne retragem împreună"),
-            ("After a good lob we take the net and defend it together",
-             "După un lob bun urcăm la fileu și îl apărăm împreună"),
-            ("We change our plan by the opponents during the match",
-             "Ne schimbăm planul după adversari, în timpul meciului")],
-              [0.8, 1.7, 2.8, 3.7, 4.8]),
-        frequency(sport, weight=0.75), recency(sport), years(sport, weight=0.75),
+            ("After a good lob we go up to the net together and keep it",
+             "După un lob bun urcăm împreună la fileu și îl păstrăm"),
+            ("We adapt our game to the opponents during the match",
+             "Ne adaptăm jocul după adversari, în timpul meciului")],
+              [0.8, 1.7, 2.8, 3.6, 4.3]),
+        recency(sport, back=4.0, one_to_three=4.0, older=3.5, never=2.5),
+        q("years", "How long have you played padel, in total?", "De cât timp joci padel, în total?", [
+            a("under1", "Less than a year", "Mai puțin de un an", 1.0, cap=2.8),
+            a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.0, cap=4.0),
+            a("3to5", "3 to 5 years", "Între 3 și 5 ani", 3.0),
+            a("over5", "More than 5 years", "Mai mult de 5 ani", 3.6)],
+          weight=0.5, note=("Count only the time you were playing padel, not other racket sports or the breaks.",
+                            "Socotește doar perioadele în care ai jucat padel, fără alte sporturi cu rachetă și fără pauze.")),
         highest(sport, [
-            ("friends", "Only with friends", "Doar cu prietenii", 1.8),
-            ("open", "Classes or open matches", "Cursuri sau meciuri deschise", 2.6),
-            ("club", "Club tournaments or leagues", "Turnee la club sau ligi", 3.4),
-            ("national", "National circuit tournaments", "Turnee din circuitul național", 4.4),
-            ("top", "The top national category, or international tournaments",
-             "Categoria de top națională sau turnee internaționale", 5.4)]),
+            ("friends", "Only with friends", "Doar cu prietenii", 1.6),
+            ("open", "Classes or open matches", "Cursuri sau meciuri deschise", 2.4),
+            ("club", "Club tournaments or leagues, with a draw", "Turnee de club sau ligi, cu tablou", 3.2),
+            ("national", "National circuit tournaments", "Turnee din circuitul național", 3.8),
+            ("top", "The highest category of the national circuit", "Cea mai înaltă categorie din circuitul național",
+             5.0, 4.0)], weight=0.75),
         q("side", "Which side do you usually play?", "Pe ce parte joci de obicei?", [
             a("right", "Right", "Dreapta", position="right"), a("left", "Left", "Stânga", position="left"),
             a("both", "Both", "Amândouă"), a("unsure", "Not sure yet", "Încă nu știu")], scored=False),
-    ]
+    ], k=1.1, centre=2.4, clip=4.8, clip_on=["glass", "overhead", "volley", "pair"])
 
 
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
