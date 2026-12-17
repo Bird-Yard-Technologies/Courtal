@@ -25,6 +25,9 @@ courtal:
     series-every: 1h
     # The tests run the sign-up job themselves.
     sign-up-every: 1h
+  management:
+    # The tests hand calendar events to the bot themselves.
+    events-every: 1h
   notifications:
     # The tests send waiting notifications themselves.
     deliver-every: 1h
