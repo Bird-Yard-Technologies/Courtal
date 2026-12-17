@@ -63,8 +63,8 @@
       {
         "id": "format",
         "scored": false,
-        "en": "What do you mostly play?",
-        "ro": "Ce joci de obicei?",
+        "en": "Do you mostly play singles or doubles?",
+        "ro": "Ce joci de obicei, simplu sau dublu?",
         "answers": [
           {
             "id": "singles",
@@ -79,57 +79,74 @@
           {
             "id": "both",
             "en": "Both",
-            "ro": "Amândouă"
+            "ro": "Și simplu, și dublu"
           }
         ]
       },
       {
         "id": "now",
         "scored": true,
-        "weight": 1.5,
-        "en": "What does your tennis look like now?",
-        "ro": "Cum arată acum tenisul tău?",
+        "weight": 1.0,
+        "en": "How do you play tennis now?",
+        "ro": "Cum joci tenis acum?",
         "answers": [
           {
             "id": "lessons",
-            "en": "I take lessons and have not played a full set with the score kept",
-            "ro": "Iau lecții și nu am jucat încă un set întreg cu scorul ținut",
-            "value": 0.5,
-            "cap": 1.5
+            "en": "I only take lessons, and have not played a full set with the score kept",
+            "ro": "Iau doar lecții și nu am jucat încă un set întreg, cu scor",
+            "value": 0.3,
+            "cap": 2.0
           },
           {
             "id": "hit",
             "en": "I hit with friends, but we rarely keep score",
             "ro": "Bat mingea cu prietenii, dar rar ținem scorul",
-            "value": 1.5,
-            "cap": 3.0
+            "value": 1.8,
+            "limit": {
+              "questions": [
+                "rally",
+                "serve",
+                "return",
+                "net"
+              ],
+              "max": 3.5
+            }
           },
           {
             "id": "sets",
             "en": "I play sets with the score kept, with friends or at a club",
-            "ro": "Joc seturi cu scorul ținut, cu prietenii sau la un club",
-            "value": 2.8
+            "ro": "Joc seturi cu scor, cu prietenii sau la un club",
+            "value": 3.0,
+            "limit": {
+              "questions": [
+                "rally",
+                "serve",
+                "return",
+                "net"
+              ],
+              "max": 5.0
+            }
           },
           {
             "id": "league",
-            "en": "I play matches in a league, a ladder or amateur tournaments",
-            "ro": "Joc meciuri într-o ligă, un clasament sau în turnee de amatori",
-            "value": 4.2
+            "en": "I play matches in a league or in amateur tournaments",
+            "ro": "Joc meciuri în ligi sau în turnee de amatori",
+            "value": 3.6
           },
           {
             "id": "licensed",
-            "en": "I play licensed (legitimat) competitions",
-            "ro": "Joc în competiții ca legitimat",
-            "value": 5.6
+            "en": "I play federation competitions, with a licence (legitimație)",
+            "ro": "Joc în competiții ale federației, cu legitimație",
+            "value": 5.0
           }
         ]
       },
       {
         "id": "rally",
         "scored": true,
-        "weight": 2.5,
+        "weight": 3.0,
         "en": "From the back of the court, against a ball at medium pace...",
-        "ro": "De pe linia de fund, la o minge cu viteză medie...",
+        "ro": "De pe linia de fund, la o minge de viteză medie...",
         "noteEn": "Think of a normal match against players at your level. If you are between two answers, pick the one that rates you lower. Answer for tennis only: other sports do not count here.",
         "noteRo": "Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru tenis: alte sporturi nu contează aici.",
         "answers": [
@@ -137,31 +154,31 @@
             "id": "1",
             "en": "I often miss after two or three shots",
             "ro": "Greșesc des după două sau trei lovituri",
-            "value": 0.8
+            "value": 0.5
           },
           {
             "id": "2",
             "en": "I keep a slow rally going, but I cannot choose where the ball goes",
-            "ro": "Țin un schimb lent, dar nu pot alege unde merge mingea",
-            "value": 2.0
+            "ro": "Țin un schimb lent, dar nu pot alege încotro merge mingea",
+            "value": 1.8
           },
           {
             "id": "3",
-            "en": "I keep the rally going and can aim, for example at my opponent's backhand",
-            "ro": "Țin schimbul și pot ținti, de exemplu spre reverul adversarului",
-            "value": 3.3
+            "en": "I keep the rally going and can place the ball, for example to my opponent's backhand",
+            "ro": "Țin schimbul și pot plasa mingea, de exemplu spre reverul adversarului",
+            "value": 3.2
           },
           {
             "id": "4",
-            "en": "I change pace, spin and depth on purpose and rarely miss a medium ball",
-            "ro": "Schimb ritmul, efectul și lungimea intenționat și rar greșesc o minge medie",
-            "value": 4.5
+            "en": "I keep the ball deep and change pace and spin on purpose",
+            "ro": "Țin mingea lungă și schimb ritmul și efectul cu intenție",
+            "value": 4.7
           },
           {
             "id": "5",
             "en": "I handle pace and finish points with deep or angled shots",
-            "ro": "Fac față mingilor rapide și închid punctele cu lovituri lungi sau în unghi",
-            "value": 5.7
+            "ro": "Fac față mingilor rapide și termin punctele cu lovituri lungi sau în unghi",
+            "value": 6.2
           }
         ]
       },
@@ -174,72 +191,117 @@
         "answers": [
           {
             "id": "1",
-            "en": "I often double fault, or I serve underarm",
-            "ro": "Fac des dublă greșeală sau servesc de jos",
-            "value": 0.8
+            "en": "I serve underarm, or most of my serves do not go in",
+            "ro": "Servesc de jos sau majoritatea serviciilor nu intră",
+            "value": 0.5
           },
           {
             "id": "2",
-            "en": "My first serve is soft, and I double fault in most service games",
-            "ro": "Primul serviciu e moale și fac dublă greșeală în majoritatea ghemurilor",
-            "value": 2.0
+            "en": "My serves go in slowly, but I still double fault in some games",
+            "ro": "Serviciile intră încet, dar tot fac duble greșeli în unele ghemuri",
+            "value": 1.8
           },
           {
             "id": "3",
-            "en": "My second serve is reliable; double faults are rare",
-            "ro": "Al doilea serviciu e sigur; dublele greșeli sunt rare",
-            "value": 3.3
+            "en": "My second serve goes in reliably; double faults are rare",
+            "ro": "Al doilea serviciu intră sigur; dublele greșeli sunt rare",
+            "value": 3.2
           },
           {
             "id": "4",
             "en": "I place both serves and put spin on the second",
-            "ro": "Îmi plasez ambele servicii și dau efect celui de-al doilea",
-            "value": 4.5
+            "ro": "Îmi plasez ambele servicii și îi dau efect celui de-al doilea",
+            "value": 4.7
           },
           {
             "id": "5",
             "en": "My serve wins free points against strong players, also under pressure",
-            "ro": "Serviciul îmi aduce puncte directe cu jucători buni, și sub presiune",
-            "value": 5.7
+            "ro": "Câștig puncte directe din serviciu cu jucători buni, și sub presiune",
+            "value": 6.2
+          }
+        ]
+      },
+      {
+        "id": "return",
+        "scored": true,
+        "weight": 1.5,
+        "en": "When you return a serve...",
+        "ro": "Când returnezi un serviciu...",
+        "answers": [
+          {
+            "id": "1",
+            "en": "I miss most returns, even of slow serves",
+            "ro": "Ratez majoritatea retururilor, chiar și la servicii lente",
+            "value": 0.5
+          },
+          {
+            "id": "2",
+            "en": "I get slow serves back, but rarely where I want",
+            "ro": "Trimit înapoi serviciile lente, dar rar unde vreau",
+            "value": 1.8
+          },
+          {
+            "id": "3",
+            "en": "I return medium serves deep or cross-court most of the time",
+            "ro": "De cele mai multe ori returnez serviciile medii lung sau în diagonală",
+            "value": 3.2
+          },
+          {
+            "id": "4",
+            "en": "I return fast serves, and attack weak second serves",
+            "ro": "Returnez servicii rapide și atac al doilea serviciu slab",
+            "value": 4.6
+          },
+          {
+            "id": "5",
+            "en": "My return puts strong servers under pressure",
+            "ro": "Returul meu pune presiune pe jucători buni la serviciu",
+            "value": 6.0
           }
         ]
       },
       {
         "id": "net",
         "scored": true,
-        "weight": 1.5,
-        "en": "When you come to the net, or are drawn in...",
-        "ro": "Când urci la fileu sau ești adus acolo...",
+        "weight": 1.0,
+        "en": "When you come to the net, or have to...",
+        "ro": "Când urci la fileu sau ești nevoit să urci...",
         "answers": [
           {
             "id": "1",
             "en": "I usually miss the volley",
             "ro": "De obicei ratez voleul",
-            "value": 0.8
+            "value": 0.6
           },
           {
             "id": "2",
-            "en": "I can volley a ball hit straight at me, mostly on my forehand",
-            "ro": "Pot face voleu la o minge trimisă direct la mine, mai ales din forehand",
-            "value": 2.0
+            "en": "I can volley a ball hit straight at me",
+            "ro": "Pot face voleu la o minge trimisă direct la mine",
+            "value": 1.8
           },
           {
             "id": "3",
             "en": "I stay back by choice, but I can volley a slow ball on both sides",
             "ro": "Stau în spate din alegere, dar pot face voleu la o minge lentă pe ambele părți",
-            "value": 3.2
+            "value": 3.1
           },
           {
             "id": "4",
             "en": "I volley on both sides with control and put away easy smashes",
-            "ro": "Fac voleu controlat pe ambele părți și închid smash-urile ușoare",
-            "value": 3.8
+            "ro": "Fac voleu controlat pe ambele părți și termin smash-urile ușoare",
+            "value": 3.6
           },
           {
             "id": "5",
+            "en": "I follow a good shot to the net and usually win the point there",
+            "ro": "Urc la fileu după o lovitură bună și de obicei câștig punctul acolo",
+            "value": 4.6
+          },
+          {
+            "id": "6",
             "en": "I finish points at the net with volleys and smashes, even against pace",
-            "ro": "Închid punctele la fileu cu voleuri și smash-uri, chiar și la mingi rapide",
-            "value": 5.3
+            "ro": "Termin punctele la fileu cu voleuri și smash-uri, chiar și la mingi rapide",
+            "value": 5.6
           }
         ]
       },
@@ -259,60 +321,33 @@
         "answers": [
           {
             "id": "1",
-            "en": "I am not sure where to stand",
-            "ro": "Nu știu sigur unde să stau",
-            "value": 1.0
+            "en": "I am often not sure where to stand, or I stay at the back",
+            "ro": "Des nu știu unde să stau sau rămân în spate",
+            "value": 0.8
           },
           {
             "id": "2",
-            "en": "We play one up and one back, and mostly stay there",
+            "en": "We play one up and one back and mostly stay there",
             "ro": "Jucăm unul la fileu și unul în spate și cam rămânem așa",
-            "value": 2.5
+            "value": 2.2
           },
           {
             "id": "3",
-            "en": "I know where to stand when we serve and receive, and I move with my partner",
-            "ro": "Știu unde să stau când servim și când primim și mă mișc odată cu partenerul",
-            "value": 3.6
-          },
-          {
-            "id": "4",
-            "en": "We switch between attacking at the net and defending, and I poach when it is on",
-            "ro": "Trecem de la atac la fileu la apărare și interceptez când se poate",
-            "value": 4.8
-          }
-        ]
-      },
-      {
-        "id": "frequency",
-        "scored": true,
-        "weight": 1.0,
-        "en": "In the last three months, how often have you played tennis?",
-        "ro": "În ultimele trei luni, cât de des ai jucat tenis?",
-        "answers": [
-          {
-            "id": "rarely",
-            "en": "Once or twice, or not at all",
-            "ro": "O dată sau de două ori, sau deloc",
-            "value": 1.0
-          },
-          {
-            "id": "monthly",
-            "en": "About once or twice a month",
-            "ro": "Cam o dată sau de două ori pe lună",
-            "value": 2.3
-          },
-          {
-            "id": "weekly",
-            "en": "About once a week",
-            "ro": "Cam o dată pe săptămână",
+            "en": "I move with my partner, and lob over the net player when I am in trouble",
+            "ro": "Mă mișc împreună cu partenerul și dau lob peste jucătorul de la fileu când sunt în dificultate",
             "value": 3.3
           },
           {
-            "id": "often",
-            "en": "Twice a week or more",
-            "ro": "De două ori pe săptămână sau mai des",
-            "value": 4.3
+            "id": "4",
+            "en": "I finish easy smashes, and poach at the net when it is on",
+            "ro": "Termin smash-urile ușoare și intercept mingea la fileu când se poate",
+            "value": 4.4
+          },
+          {
+            "id": "5",
+            "en": "We play to a plan: we close the net together and finish points there",
+            "ro": "Jucăm după un plan: urcăm împreună la fileu și terminăm punctele acolo",
+            "value": 5.4
           }
         ]
       },
@@ -325,19 +360,19 @@
         "answers": [
           {
             "id": "now",
-            "en": "I do now",
-            "ro": "Joc așa și acum"
+            "en": "I still do",
+            "ro": "Joc în continuare așa"
           },
           {
             "id": "back",
-            "en": "I do now, after a break of a year or more",
-            "ro": "Joc așa și acum, după o pauză de un an sau mai mult",
+            "en": "I do again, after a break of a year or more",
+            "ro": "Joc din nou așa, după o pauză de un an sau mai mult",
             "limit": {
               "questions": [
                 "years",
                 "highest"
               ],
-              "max": 3.5
+              "max": 4.5
             }
           },
           {
@@ -354,7 +389,7 @@
                 "years",
                 "highest"
               ],
-              "max": 4.5
+              "max": 5.0
             }
           },
           {
@@ -366,7 +401,7 @@
                 "years",
                 "highest"
               ],
-              "max": 3.5
+              "max": 4.2
             }
           },
           {
@@ -378,7 +413,7 @@
                 "years",
                 "highest"
               ],
-              "max": 2.5
+              "max": 3.0
             }
           }
         ]
@@ -386,7 +421,7 @@
       {
         "id": "years",
         "scored": true,
-        "weight": 1.0,
+        "weight": 0.5,
         "en": "How long have you played tennis, in total?",
         "ro": "De cât timp joci tenis, în total?",
         "noteEn": "Count only the time you were playing, not the breaks.",
@@ -397,7 +432,7 @@
             "en": "Less than a year",
             "ro": "Mai puțin de un an",
             "value": 1.2,
-            "cap": 3.0
+            "cap": 2.5
           },
           {
             "id": "1to3",
@@ -423,7 +458,7 @@
       {
         "id": "highest",
         "scored": true,
-        "weight": 1.0,
+        "weight": 1.5,
         "en": "What is the highest level of tennis you have ever played?",
         "ro": "Care este cel mai înalt nivel la care ai jucat tenis?",
         "answers": [
@@ -435,32 +470,38 @@
           },
           {
             "id": "group",
-            "en": "Lessons or a club group for adults",
-            "ro": "Lecții sau o grupă de adulți la un club",
-            "value": 2.8
+            "en": "Lessons or a club group, never licensed",
+            "ro": "Lecții sau o grupă la club, fără legitimație",
+            "value": 2.6
           },
           {
             "id": "amateur",
             "en": "Amateur tournaments or leagues",
             "ro": "Turnee sau ligi de amatori",
-            "value": 4.0
+            "value": 3.4
           },
           {
             "id": "junior",
-            "en": "Licensed (legitimat) as a junior, in federation tournaments",
-            "ro": "Legitimat la juniori, în turnee federale",
-            "value": 4.6
+            "en": "Licensed as a junior, a few federation tournaments",
+            "ro": "Legitimație la juniori, câteva turnee ale federației",
+            "value": 3.8
+          },
+          {
+            "id": "ranked",
+            "en": "Ranked as a junior, or national junior championships",
+            "ro": "Clasament național la juniori sau campionate naționale de juniori",
+            "value": 4.8
           },
           {
             "id": "senior",
-            "en": "Licensed (legitimat) as a senior, in national competitions",
-            "ro": "Legitimat la seniori, în competiții naționale",
-            "value": 5.5
+            "en": "Licensed as a senior, in national competitions",
+            "ro": "Legitimație la seniori, în competiții naționale",
+            "value": 5.3
           },
           {
             "id": "top",
             "en": "A national senior ranking, or international (ITF) tournaments",
-            "ro": "Clasat național la seniori sau în turnee internaționale (ITF)",
+            "ro": "Clasament național la seniori sau turnee internaționale (ITF)",
             "value": 6.3
           }
         ]
