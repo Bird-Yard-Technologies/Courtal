@@ -938,299 +938,462 @@
     ],
     "football": [
       {
-        "id": "placement",
-        "weight": 2.0,
-        "en": "Where would you place yourself in football?",
-        "ro": "Unde te-ai situa la fotbal?",
+        "id": "position",
+        "scored": false,
+        "en": "Where do you usually play?",
+        "ro": "Unde joci de obicei?",
         "answers": [
           {
-            "id": "new",
-            "en": "I am just starting",
-            "ro": "Sunt la început",
-            "value": 0.5
+            "id": "gk",
+            "en": "In goal: it is my place",
+            "ro": "În poartă: e locul meu",
+            "positionId": "gk"
           },
           {
-            "id": "beginner",
-            "en": "Beginner",
-            "ro": "Începător",
-            "value": 1.5
+            "id": "def",
+            "en": "At the back",
+            "ro": "În apărare",
+            "positionId": "def"
           },
           {
-            "id": "intermediate",
-            "en": "Intermediate",
-            "ro": "Intermediar",
-            "value": 3.0
+            "id": "mid",
+            "en": "In midfield",
+            "ro": "La mijloc",
+            "positionId": "mid"
           },
           {
-            "id": "advanced",
-            "en": "Advanced",
-            "ro": "Avansat",
-            "value": 4.5
+            "id": "fwd",
+            "en": "Up front",
+            "ro": "În atac",
+            "positionId": "fwd"
           },
           {
-            "id": "competitive",
-            "en": "I compete regularly",
-            "ro": "Concurez în mod regulat",
-            "value": 5.8
+            "id": "any",
+            "en": "Wherever I am needed",
+            "ro": "Pe unde e nevoie"
+          }
+        ]
+      },
+      {
+        "id": "now",
+        "scored": true,
+        "weight": 1.2,
+        "en": "How do you play football now?",
+        "ro": "Cum joci fotbal acum?",
+        "answers": [
+          {
+            "id": "few",
+            "en": "I have only played a few times, never a full game",
+            "ro": "Am jucat doar de câteva ori, niciodată un meci întreg",
+            "value": 0.3,
+            "cap": 1.5
+          },
+          {
+            "id": "friends",
+            "en": "Games with friends, colleagues or a group anyone can join",
+            "ro": "Meciuri între prieteni, colegi sau într-un grup unde poate veni oricine",
+            "value": 2.1,
+            "limit": {
+              "questions": [
+                "ball",
+                "reading"
+              ],
+              "max": 4.8
+            }
+          },
+          {
+            "id": "cups",
+            "en": "Friendly tournaments, such as cups between companies",
+            "ro": "Turnee amicale, de exemplu cupe între firme",
+            "value": 3.1,
+            "limit": {
+              "questions": [
+                "ball",
+                "reading"
+              ],
+              "max": 5.0
+            }
+          },
+          {
+            "id": "league",
+            "en": "A team in an amateur or company league",
+            "ro": "O echipă într-o ligă de amatori sau între firme",
+            "value": 3.7
+          },
+          {
+            "id": "youth",
+            "en": "A club's youth squad, at county level",
+            "ro": "Lotul de juniori al unui club, la nivel județean",
+            "value": 4.1
+          },
+          {
+            "id": "liga5",
+            "en": "Liga 5",
+            "ro": "Liga 5",
+            "value": 4.6
+          },
+          {
+            "id": "federation",
+            "en": "A minifootball or futsal championship that qualifies for the national stage",
+            "ro": "Un campionat de minifotbal sau futsal care califică la faza națională",
+            "value": 4.8
+          },
+          {
+            "id": "liga4",
+            "en": "Liga 4, or a national junior championship (U17, U19)",
+            "ro": "Liga 4 sau un campionat național de juniori (U17, U19)",
+            "value": 5.3
+          },
+          {
+            "id": "higher",
+            "en": "Liga 3 or higher",
+            "ro": "Liga 3 sau mai sus",
+            "value": 6.3
           }
         ]
       },
       {
         "id": "ball",
+        "scored": true,
         "weight": 2.0,
-        "en": "With the ball...",
-        "ro": "Cu mingea...",
+        "en": "When the ball comes to you...",
+        "ro": "Când mingea vine la tine...",
+        "noteEn": "Think of a normal game against players at your level. If you are between two answers, pick the one that rates you lower. Answer for football only: other sports do not count here.",
+        "noteRo": "Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru fotbal: alte sporturi nu contează aici.",
         "answers": [
           {
             "id": "1",
-            "en": "I find it hard to control the ball",
-            "ro": "Îmi e greu să controlez mingea",
-            "value": 0.5
+            "en": "I often lose control of it",
+            "ro": "Îmi scapă des mingea",
+            "value": 0.4
           },
           {
             "id": "2",
-            "en": "I stop and pass the ball when I have time",
-            "ro": "Opresc și pasez mingea când am timp",
-            "value": 2.0
+            "en": "I need several touches and some space before I pass",
+            "ro": "Am nevoie de mai multe atingeri și de puțin spațiu înainte să pasez",
+            "value": 1.7
           },
           {
             "id": "3",
-            "en": "I control the ball and pass well, even under some pressure",
-            "ro": "Controlez mingea și pasez bine, chiar și sub presiune",
-            "value": 3.5
+            "en": "I control it with one or two touches and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate",
+            "ro": "O preiau din una sau două atingeri și pasez cam 10 metri cu ambele picioare; în poartă, o prind și o arunc la un coleg",
+            "value": 3.2
           },
           {
             "id": "4",
-            "en": "I receive in tight spaces and get past a player",
-            "ro": "Primesc mingea în spații mici și trec de un adversar",
-            "value": 4.8
+            "en": "I keep it under pressure and pass it on, or get past a player when it is on; in goal, I start attacks quickly",
+            "ro": "O păstrez sub presiune și o pasez mai departe sau driblez când se poate; în poartă, pornesc atacul repede",
+            "value": 4.6
           },
           {
             "id": "5",
-            "en": "I make the difference with my first touch, dribbling and vision",
-            "ro": "Fac diferența prin preluare, dribling și viziune",
-            "value": 6.2
+            "en": "In most games, the other team puts two players on me; in goal, I win most one-on-ones",
+            "ro": "În majoritatea meciurilor mă dublează adversarii; în poartă, câștig cele mai multe dueluri unu la unu",
+            "value": 6.1
           }
         ]
       },
       {
         "id": "reading",
+        "scored": true,
         "weight": 2.0,
-        "en": "Reading the game...",
-        "ro": "Cum citești jocul...",
+        "en": "What would teammates say you do on the pitch?",
+        "ro": "Ce ar spune colegii că faci pe teren?",
         "answers": [
           {
             "id": "1",
             "en": "I am not sure where to stand",
-            "ro": "Nu știu sigur unde să mă poziționez",
-            "value": 0.5
+            "ro": "Nu prea știu unde să mă pun",
+            "value": 0.4
           },
           {
             "id": "2",
-            "en": "I follow the ball and help where I can",
-            "ro": "Urmăresc mingea și ajut unde pot",
-            "value": 2.0
+            "en": "I run after the ball",
+            "ro": "Alerg după minge",
+            "value": 1.7
           },
           {
             "id": "3",
-            "en": "I keep my position and move to be a passing option",
-            "ro": "Îmi păstrez poziția și mă mișc ca să fiu o opțiune de pasă",
-            "value": 3.5
+            "en": "I move into space to get the ball, and pass to the free player",
+            "ro": "Mă demarc ca să primesc mingea și o pasez jucătorului liber",
+            "value": 3.2
           },
           {
             "id": "4",
-            "en": "I see the play early and organise the players around me",
-            "ro": "Văd faza din timp și îi organizez pe cei din jurul meu",
-            "value": 4.8
+            "en": "I look around before the ball comes, and know my next pass",
+            "ro": "Mă uit în jur înainte să vină mingea și știu deja următoarea pasă",
+            "value": 4.1
           },
           {
             "id": "5",
-            "en": "I read the game ahead and decide it",
-            "ro": "Anticipez jocul și îl decid",
-            "value": 6.2
+            "en": "I cover for teammates and keep our team in shape",
+            "ro": "Îi acopăr pe colegi și țin echipa așezată",
+            "value": 4.8
+          },
+          {
+            "id": "6",
+            "en": "I set the tempo: teammates give me the ball when we need to keep it",
+            "ro": "Eu dau ritmul: colegii îmi dau mingea când trebuie să o păstrăm",
+            "value": 5.3
           }
         ]
       },
       {
         "id": "fitness",
-        "weight": 2.0,
-        "en": "In a game of 60 to 90 minutes...",
-        "ro": "Într-un meci de 60 până la 90 de minute...",
+        "scored": true,
+        "weight": 1.0,
+        "en": "In the last 10 minutes of a game, when everyone is tired...",
+        "ro": "În ultimele 10 minute ale unui meci, când toți sunt obosiți...",
+        "showIf": {
+          "question": "position",
+          "answers": [
+            "def",
+            "mid",
+            "fwd",
+            "any"
+          ]
+        },
         "answers": [
           {
             "id": "1",
-            "en": "I need long breaks",
-            "ro": "Am nevoie de pauze lungi",
-            "value": 0.5
+            "en": "I walk most of it",
+            "ro": "Merg la pas aproape tot timpul",
+            "value": 0.8
           },
           {
             "id": "2",
-            "en": "I keep going at a slow pace",
-            "ro": "Rezist într-un ritm lent",
-            "value": 2.0
+            "en": "I run when the ball is near me",
+            "ro": "Alerg când mingea e aproape de mine",
+            "value": 2.1
           },
           {
             "id": "3",
-            "en": "I keep a steady pace for the whole game",
-            "ro": "Țin un ritm constant tot meciul",
-            "value": 3.5
+            "en": "I still track back every time",
+            "ro": "Încă mă întorc în apărare de fiecare dată",
+            "value": 3.7
           },
           {
             "id": "4",
             "en": "I press and sprint until the end",
             "ro": "Presez și sprintez până la final",
-            "value": 4.8
-          },
-          {
-            "id": "5",
-            "en": "I train for it, at a competitive level",
-            "ro": "Mă antrenez pentru asta, la nivel competitiv",
-            "value": 6.2
-          }
-        ]
-      },
-      {
-        "id": "years",
-        "weight": 1.0,
-        "en": "How long have you been playing football?",
-        "ro": "De cât timp joci fotbal?",
-        "answers": [
-          {
-            "id": "never",
-            "en": "I have never played",
-            "ro": "Nu am jucat niciodată",
-            "value": 0.0,
-            "cap": 1.0
-          },
-          {
-            "id": "under1",
-            "en": "Less than a year",
-            "ro": "Mai puțin de un an",
-            "value": 1.2,
-            "cap": 3.0
-          },
-          {
-            "id": "1to3",
-            "en": "1 to 3 years",
-            "ro": "Între 1 și 3 ani",
-            "value": 2.5,
-            "cap": 4.5
-          },
-          {
-            "id": "3to5",
-            "en": "3 to 5 years",
-            "ro": "Între 3 și 5 ani",
-            "value": 3.5
-          },
-          {
-            "id": "over5",
-            "en": "More than 5 years",
-            "ro": "Mai mult de 5 ani",
-            "value": 4.5
-          }
-        ]
-      },
-      {
-        "id": "coaching",
-        "weight": 1.0,
-        "en": "Have you trained with a coach or at a club?",
-        "ro": "Te-ai antrenat cu un antrenor sau la un club?",
-        "answers": [
-          {
-            "id": "no",
-            "en": "No",
-            "ro": "Nu",
-            "value": 1.5
-          },
-          {
-            "id": "past",
-            "en": "Yes, in the past",
-            "ro": "Da, în trecut",
-            "value": 3.0
-          },
-          {
-            "id": "now",
-            "en": "Yes, I train now",
-            "ro": "Da, mă antrenez acum",
-            "value": 3.5
-          },
-          {
-            "id": "years",
-            "en": "Yes, for years, at a club or academy",
-            "ro": "Da, ani la rând, la un club sau o academie",
             "value": 5.0
           }
         ]
       },
       {
         "id": "frequency",
-        "weight": 1.0,
-        "en": "How often do you play?",
-        "ro": "Cât de des joci?",
+        "scored": true,
+        "weight": 0.5,
+        "en": "In the last three months, how often have you played football?",
+        "ro": "În ultimele trei luni, cât de des ai jucat fotbal?",
+        "noteEn": "If your season is on a break, answer for the last three months you played.",
+        "noteRo": "Dacă sezonul tău e în pauză, răspunde pentru ultimele trei luni în care ai jucat.",
         "answers": [
           {
-            "id": "yearly",
-            "en": "A few times a year",
-            "ro": "De câteva ori pe an",
-            "value": 1.0
+            "id": "rarely",
+            "en": "Once or twice, or not at all",
+            "ro": "O dată sau de două ori, sau deloc",
+            "value": 0.8,
+            "cap": 3.0
           },
           {
             "id": "monthly",
-            "en": "Once or twice a month",
-            "ro": "O dată sau de două ori pe lună",
-            "value": 2.3
+            "en": "About once or twice a month",
+            "ro": "Cam o dată sau de două ori pe lună",
+            "value": 2.3,
+            "cap": 3.2
           },
           {
             "id": "weekly",
-            "en": "Every week",
-            "ro": "În fiecare săptămână",
-            "value": 3.3
+            "en": "About once a week",
+            "ro": "Cam o dată pe săptămână",
+            "value": 3.4
           },
           {
             "id": "often",
-            "en": "Several times a week",
-            "ro": "De mai multe ori pe săptămână",
-            "value": 4.3
+            "en": "Twice a week or more",
+            "ro": "De două ori pe săptămână sau mai des",
+            "value": 4.5
           }
         ]
       },
       {
-        "id": "competition",
-        "weight": 1.5,
-        "en": "What kind of matches do you play?",
-        "ro": "Ce fel de meciuri joci?",
+        "id": "recency",
+        "scored": true,
+        "weight": 0.0,
+        "en": "When did you last play football every week for a few months?",
+        "ro": "Când ai jucat ultima dată fotbal în fiecare săptămână, câteva luni la rând?",
+        "answers": [
+          {
+            "id": "now",
+            "en": "I still do",
+            "ro": "Încă joc în fiecare săptămână"
+          },
+          {
+            "id": "back",
+            "en": "I do again now, after a break of a year or more",
+            "ro": "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult",
+            "limit": {
+              "questions": [
+                "years",
+                "highest"
+              ],
+              "max": 4.6
+            }
+          },
+          {
+            "id": "year",
+            "en": "Within the last year",
+            "ro": "În ultimul an"
+          },
+          {
+            "id": "1to3",
+            "en": "1 to 3 years ago",
+            "ro": "Acum 1 până la 3 ani",
+            "limit": {
+              "questions": [
+                "years",
+                "highest"
+              ],
+              "max": 4.2
+            }
+          },
+          {
+            "id": "older",
+            "en": "More than 3 years ago",
+            "ro": "Acum mai mult de 3 ani",
+            "cap": 4.0,
+            "limit": {
+              "questions": [
+                "years",
+                "highest"
+              ],
+              "max": 3.4
+            }
+          },
+          {
+            "id": "never",
+            "en": "I never have",
+            "ro": "Nu am jucat niciodată regulat",
+            "limit": {
+              "questions": [
+                "years",
+                "highest"
+              ],
+              "max": 3.0
+            }
+          }
+        ]
+      },
+      {
+        "id": "years",
+        "scored": true,
+        "weight": 0.5,
+        "en": "How long have you played football, in total?",
+        "ro": "De cât timp joci fotbal, în total?",
+        "noteEn": "Count only the time you were playing, not the breaks.",
+        "noteRo": "Socotește doar perioadele în care ai jucat, fără pauze.",
+        "answers": [
+          {
+            "id": "under1",
+            "en": "Less than a year",
+            "ro": "Mai puțin de un an",
+            "value": 1.0,
+            "cap": 2.4
+          },
+          {
+            "id": "1to3",
+            "en": "1 to 3 years",
+            "ro": "Între 1 și 3 ani",
+            "value": 2.5,
+            "cap": 3.0
+          },
+          {
+            "id": "3to5",
+            "en": "3 to 5 years",
+            "ro": "Între 3 și 5 ani",
+            "value": 3.4
+          },
+          {
+            "id": "over5",
+            "en": "More than 5 years",
+            "ro": "Mai mult de 5 ani",
+            "value": 3.9
+          }
+        ]
+      },
+      {
+        "id": "highest",
+        "scored": true,
+        "weight": 0.8,
+        "en": "What is the highest level of football you have ever played?",
+        "ro": "Care este cel mai înalt nivel la care ai jucat vreodată fotbal?",
         "answers": [
           {
             "id": "friends",
-            "en": "Only games with friends",
-            "ro": "Doar meciuri cu prietenii",
-            "value": 2.0,
-            "cap": 4.9
+            "en": "Only with friends or in open groups",
+            "ro": "Doar cu prietenii sau în grupuri deschise",
+            "value": 1.7
           },
           {
-            "id": "friendly",
-            "en": "Friendly tournaments",
-            "ro": "Turnee amicale",
-            "value": 3.5,
-            "cap": 5.4
+            "id": "school",
+            "en": "School or university teams, or friendly tournaments",
+            "ro": "Echipa școlii sau a facultății, ori turnee amicale",
+            "value": 2.8
           },
           {
             "id": "amateur",
-            "en": "Amateur leagues",
-            "ro": "Ligi de amatori",
-            "value": 4.5
+            "en": "Amateur or company leagues",
+            "ro": "Ligi de amatori sau între firme",
+            "value": 3.5
+          },
+          {
+            "id": "youth",
+            "en": "A club's youth squad (juniori), with a licence (legitimație)",
+            "ro": "Juniori la un club, cu legitimație",
+            "value": 3.9,
+            "floor": 2.6
+          },
+          {
+            "id": "liga5",
+            "en": "Liga 5 as a senior",
+            "ro": "Liga 5 la seniori",
+            "value": 4.7
           },
           {
             "id": "federation",
-            "en": "Federation competitions",
-            "ro": "Competiții federale",
-            "value": 5.7
+            "en": "Minifootball or futsal that qualifies for the national stage",
+            "ro": "Minifotbal sau futsal, într-un campionat cu calificare la faza națională",
+            "value": 4.8,
+            "floor": 3.2
+          },
+          {
+            "id": "nationaljunior",
+            "en": "A national junior championship (U17, U19) or a professional club's academy",
+            "ro": "Un campionat național de juniori (U17, U19) sau academia unui club profesionist",
+            "value": 5.0,
+            "floor": 3.6
+          },
+          {
+            "id": "liga4",
+            "en": "Liga 4 as a senior",
+            "ro": "Liga 4 la seniori",
+            "value": 5.3,
+            "floor": 3.4
+          },
+          {
+            "id": "liga3",
+            "en": "Liga 3",
+            "ro": "Liga 3",
+            "value": 6.1,
+            "floor": 5.0
           },
           {
             "id": "pro",
-            "en": "Professional or semi-professional",
-            "ro": "Profesionist sau semiprofesionist",
-            "value": 6.7
+            "en": "Liga 1 or 2, or professional abroad",
+            "ro": "Liga 1 sau 2, ori profesionist în străinătate",
+            "value": 7.0,
+            "floor": 6.0
           }
         ]
       }
@@ -1837,7 +2000,7 @@
   "versions": {
     "tennis": 2,
     "padel": 2,
-    "football": 1,
+    "football": 2,
     "volleyball": 1,
     "basketball": 1
   }
