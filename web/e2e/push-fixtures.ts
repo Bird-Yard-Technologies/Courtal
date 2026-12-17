@@ -155,6 +155,15 @@ const TYPES = [
   "removed_from_game",
   "game_reminder",
   "confirm_reminder",
+  // COURTAL-177: groups and their sign-up.
+  "group_join_request",
+  "group_invitation",
+  "group_request_accepted",
+  "sign_up_open",
+  "sign_up_result",
+  "spot_offer",
+  "spot_filled",
+  "sign_up_reminder",
 ] as const;
 
 export type NotificationsServer = {
