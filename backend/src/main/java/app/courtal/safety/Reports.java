@@ -30,10 +30,10 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * "Report" on a player's sheet, on a chat message and on a game's notes. Each report is stored and emailed to the team (the
- * {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are, with the photo the player has at that moment
- * (COURTAL-205). The reported player is not told, and no response ever shows who reported whom: the only answer is the
- * receipt, to the reporter.
+ * "Report" on a player's sheet, on a chat message and on a game's notes (COURTAL-213). Each report is stored and
+ * emailed to the team (the {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are, with the photo the player
+ * has at that moment (COURTAL-205). The reported player is not told, and no response ever shows who reported whom: the
+ * only answer is the receipt, to the reporter.
  */
 @Service
 public class Reports {
