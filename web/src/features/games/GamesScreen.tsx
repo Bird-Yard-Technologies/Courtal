@@ -14,6 +14,7 @@ import type { HomeReference, LevelId } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
 
 import { organisedCardContent, organisedLaterCardContent, type MyGame, type OpenGame } from "./card";
+import { GroupsSection } from "../groups/GroupsSection";
 import styles from "./games.module.css";
 import {
   chosenDay,
@@ -301,6 +302,12 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
           </section>
         </>
       ) : null}
+
+      {/* Your groups (COURTAL-159), under the games in both views */}
+      <GroupsSection
+        sports={Object.fromEntries(reference.sports.map((s) => [s.id, s.label]))}
+        enabled={!!me}
+      />
     </div>
   );
 }

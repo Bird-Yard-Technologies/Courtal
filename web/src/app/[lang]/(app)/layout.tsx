@@ -16,6 +16,8 @@ import { ProfileSheets } from "@/features/profile/ProfileSheets";
 import { NotificationsSheet } from "@/features/notifications/NotificationsSheet";
 import { PushLinks } from "@/features/notifications/PushLinks";
 import { BlockedSheet } from "@/features/safety/BlockedSheet";
+import { GroupFormSheet } from "@/features/groups/GroupFormSheet";
+import { GroupSheet } from "@/features/groups/GroupSheet";
 import { ReportSheet } from "@/features/safety/ReportSheet";
 
 // The four tabs. They need an account: src/proxy.ts sends signed-out visitors to Welcome, and
@@ -51,6 +53,9 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {/* Report a player or a message, and the blocked people (COURTAL-171) */}
       <ReportSheet />
       <BlockedSheet />
+      {/* Groups: the group sheet and New group or Edit group (COURTAL-159) */}
+      <GroupSheet reference={organiseReference(language)} />
+      <GroupFormSheet reference={organiseReference(language)} />
       {/* The bug report (COURTAL-98): the pill in the corner and its form */}
       <BugReport />
     </AppShell>
