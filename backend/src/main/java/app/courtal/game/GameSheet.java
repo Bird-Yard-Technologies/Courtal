@@ -120,6 +120,7 @@ public class GameSheet {
                         "F",
                         null,
                         null,
+                        null,
                         0,
                         null,
                         true,
@@ -227,6 +228,7 @@ public class GameSheet {
                 m.getUserId(),
                 p.getFirstName(),
                 p.getInitial(),
+                null, // avatarUrl: photos are served from COURTAL-205
                 m.getUserId() == null ? null : surveyLevels.get(m.getUserId()),
                 level == null ? null : LevelIdDto.fromValue(level),
                 m.getUserId() == null ? 0 : played.getOrDefault(m.getUserId(), 0),

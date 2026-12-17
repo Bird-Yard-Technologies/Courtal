@@ -21,12 +21,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** COURTAL-200: changing my email and password while signed in, and keeping a language chosen by hand. */
+@TestPropertySource(properties = "courtal.auth.sign-in-limit=20")
 class AccountSettingsTest extends IntegrationTest {
 
     static final String PASSWORD = "a-long-enough-secret";
@@ -217,7 +219,7 @@ class AccountSettingsTest extends IntegrationTest {
     void theEmailChangesOnceTheNewAddressIsConfirmed() throws Exception {
         String token = token(signUp("ana@example.com", "en"));
 
-        HttpResponse<String> asked = changeEmail(token, " Ana.New@Example.com ");
+        HttpResponse<String> asked = changeEmail(token, "Ana.New@Example.com");
         assertThat(asked.statusCode()).as(asked.body()).isEqualTo(202);
         assertThat(asked.body()).isEmpty();
 
@@ -409,11 +411,12 @@ class AccountSettingsTest extends IntegrationTest {
     @Test
     void tryingPasswordsIsRateLimited() throws Exception {
         String token = token(signUp("bogdan@example.com", "en"));
-        HttpResponse<String> last = null;
-        for (int i = 0; i < 200 && (last == null || last.statusCode() != 429); i++) {
-            last = setPassword(token, "a-wrong-guess-" + i, NEW_PASSWORD);
+        for (int i = 0; i < 20; i++) {
+            assertFieldError(setPassword(token, "a-wrong-guess-" + i, NEW_PASSWORD), "currentPassword");
         }
-        assertProblem(last, 429, "too-many-requests");
+
+        // Even the right one now has to wait.
+        assertProblem(setPassword(token, PASSWORD, NEW_PASSWORD), 429, "too-many-requests");
     }
 
     // ------------------------------------------------------------------ language

@@ -222,7 +222,7 @@ public class BugReports {
                     userId == null || first == null
                             ? null
                             : new ChatPersonDto(
-                                    userId, first, first.substring(0, 1).toUpperCase(Locale.ROOT)),
+                                    userId, first, first.substring(0, 1).toUpperCase(Locale.ROOT), null),
                     rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC));
         });
         boolean more = rows.size() > limit;

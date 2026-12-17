@@ -10,11 +10,13 @@ import app.courtal.api.model.MyGamesPageDto;
 import app.courtal.api.model.OpenGamesPageDto;
 import app.courtal.api.model.PlayerProfileDto;
 import app.courtal.auth.CurrentUser;
+import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
 import app.courtal.user.User;
 import app.courtal.user.UserRepository;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -89,6 +91,11 @@ class OpenGamesController implements OpenGamesApi {
     @Override
     public ResponseEntity<PlayerProfileDto> getPlayerProfile(String sportId, UUID userId) {
         return ResponseEntity.ok(profiles.of(CurrentUser.id(), userId, sportId));
+    }
+
+    @Override
+    public ResponseEntity<Resource> getPlayerPhoto(UUID userId, String v) {
+        throw ApiException.notImplemented("Profile photos (COURTAL-205)");
     }
 
     private Language language(UUID userId) {
