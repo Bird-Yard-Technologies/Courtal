@@ -664,9 +664,7 @@
   "auth": {
     "createAccount": "Create account",
     "welcomeBack": "Welcome back",
-    "continueWithApple": "Continue with Apple",
     "continueWithGoogle": "Continue with Google",
-    "signInWithApple": "Sign in with Apple",
     "signInWithGoogle": "Sign in with Google",
     "or": "or",
     "email": "Email",
@@ -675,7 +673,6 @@
     "signIn": "Sign in",
     "forgot": "Forgot password?",
     "resetSent": "Reset link sent",
-    "appleUnavailable": "Sign in with Apple is not available yet.",
     "googleUnavailable": "Sign in with Google is not available right now.",
     "googleFailed": "Signing in with Google did not work. Try again.",
     "emailMissing": "Enter your email.",

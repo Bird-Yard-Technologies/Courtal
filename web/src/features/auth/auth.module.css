@@ -33,7 +33,6 @@
 }
 
 .haveAccount:focus-visible,
-.apple:focus-visible,
 .google:focus-visible,
 .forgot:focus-visible {
   outline: 2px solid var(--color-green);
@@ -48,7 +47,7 @@
   line-height: 1.35;
 }
 
-/* ---------- Apple and Google ---------- */
+/* ---------- Google ---------- */
 .providers {
   display: flex;
   flex-direction: column;
@@ -56,7 +55,7 @@
   margin-top: 22px;
 }
 
-.apple,
+/* The prototype's white button: shown when Google's own button cannot be. */
 .google {
   display: flex;
   align-items: center;
@@ -71,22 +70,12 @@
   line-height: 1.25;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-.apple {
-  background: var(--color-apple);
-  box-shadow: var(--shadow-apple);
-  color: var(--color-white);
-}
-
-/* The prototype's white button: shown when Google's own button cannot be. */
-.google {
   background: var(--color-white);
   box-shadow: var(--shadow-google);
   color: var(--color-abyss);
 }
 
-/* Google's own button, scaled to the height of the Apple button. A white box keeps its place meanwhile. */
+/* Google's own button, scaled to the height of the prototype's buttons (54 px). A white box keeps its place meanwhile. */
 .googleBox {
   display: flex;
   align-items: center;

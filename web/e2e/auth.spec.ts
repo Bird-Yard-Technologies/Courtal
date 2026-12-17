@@ -100,7 +100,7 @@ test.describe("Welcome and sign-in", () => {
   test("Get started opens Create account", async ({ page }) => {
     const s = await openSignUp(page);
     await expect(s.getByRole("heading", { name: "Create account" })).toBeVisible();
-    await expect(s.getByRole("button", { name: "Continue with Apple" })).toBeVisible();
+    await expect(s.getByRole("button", { name: /Apple/ })).toHaveCount(0);
     await expect(s.getByRole("button", { name: "Continue with Google" })).toBeVisible();
     await expect(s.getByRole("textbox", { name: "Email" })).toBeVisible();
     await expect(s.getByRole("textbox", { name: "Password" })).toBeVisible();
@@ -113,14 +113,14 @@ test.describe("Welcome and sign-in", () => {
     expect(results.violations).toEqual([]);
   });
 
-  test("Google's button is as tall as the Apple button and no wider than the sheet", async ({ page }) => {
+  test("Google's button is as tall as the Continue button and no wider than the sheet", async ({ page }) => {
     const s = await openSignUp(page);
     const google = (await s.getByRole("button", { name: "Continue with Google" }).boundingBox())!;
-    const apple = (await s.getByRole("button", { name: "Continue with Apple" }).boundingBox())!;
+    const card = (await s.locator("form").boundingBox())!;
     expect(google.height).toBeGreaterThanOrEqual(44);
-    expect(google.height).toBeLessThanOrEqual(apple.height + 1);
-    expect(google.x).toBeGreaterThanOrEqual(apple.x - 1);
-    expect(google.x + google.width).toBeLessThanOrEqual(apple.x + apple.width + 1);
+    expect(google.height).toBeLessThanOrEqual(54 + 1);
+    expect(google.x).toBeGreaterThanOrEqual(card.x - 1);
+    expect(google.x + google.width).toBeLessThanOrEqual(card.x + card.width + 1);
   });
 
   test("a new person signs up with email and lands on Home", async ({ page }) => {
@@ -191,7 +191,7 @@ test.describe("Welcome and sign-in", () => {
     const sent = await answer(page, "auth/sign-in", { status: 200, body: { ...SESSION, newUser: false } });
     const s = await openSignIn(page);
     await expect(s.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-    await expect(s.getByRole("button", { name: "Sign in with Apple" })).toBeVisible();
+    await expect(s.getByRole("button", { name: /Apple/ })).toHaveCount(0);
     await expect(s.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
     await expect(s.getByRole("button", { name: "Forgot password?" })).toBeVisible();
     await expectLayoutOk(page, { within: "dialog[open]" });
@@ -242,13 +242,6 @@ test.describe("Welcome and sign-in", () => {
     await expect(page.getByRole("status")).toHaveText("Reset link sent");
     expect(sent).toEqual([{ email: "ana.pop@example.com" }]);
     await expect(email).not.toHaveAttribute("aria-invalid", "true");
-  });
-
-  test("the Apple buttons say that Apple sign-in is not available yet", async ({ page }) => {
-    const s = await openSignUp(page);
-    await s.getByRole("button", { name: "Continue with Apple" }).click();
-    await expect(page.getByRole("status")).toHaveText("Sign in with Apple is not available yet.");
-    await expect(page).toHaveURL(/\?sheet=signup$/);
   });
 
   test("a new person signs up with Google and lands on Home", async ({ page }) => {
@@ -345,7 +338,7 @@ test.describe("Welcome and sign-in", () => {
       const s = await openSheet(page, "signup", "Începe");
       await expect(page.getByRole("button", { name: "Am deja cont" })).toBeAttached();
       await expect(s.getByRole("heading", { name: "Creează cont" })).toBeVisible();
-      await expect(s.getByRole("button", { name: "Continuă cu Apple" })).toBeVisible();
+      await expect(s.getByRole("button", { name: /Apple/ })).toHaveCount(0);
       expect(googleScripts).toEqual(["https://accounts.google.com/gsi/client?hl=ro"]);
       await expect(s.locator('[data-locale="ro"]')).toBeVisible();
 
