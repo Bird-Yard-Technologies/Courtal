@@ -73,6 +73,11 @@ public class UserIdentity {
         return subject;
     }
 
+    /** Email only: the account's new email. Google's and Apple's ids never change. */
+    void setSubject(String subject) {
+        this.subject = subject;
+    }
+
     public String getPasswordHash() {
         return passwordHash;
     }
