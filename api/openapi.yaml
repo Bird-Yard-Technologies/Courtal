@@ -6687,12 +6687,14 @@ components:
 
     LevelSurveyAnswers:
       type: object
-      required: [version, answers]
+      required: [answers]
       properties:
         version:
           type: integer
           minimum: 1
-          description: The `LevelSurvey.version` these answers are for.
+          description: |
+            The `LevelSurvey.version` these answers are for. The website always sends it. Left out, the answers are
+            taken as for the current version, so a website from before COURTAL-181 keeps working while both deploy.
         answers:
           type: array
           maxItems: 20
