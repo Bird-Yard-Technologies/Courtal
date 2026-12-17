@@ -42,7 +42,21 @@ class CalendarEvents {
             return;
         }
         Booking b = booking(event.path("booking"));
-        String phone = b.customerPhone().replaceAll("\\D", "");
+        JsonNode before = event.path("previous");
+        tell(
+                event.path("type").asString(""),
+                b,
+                before.isObject() ? before.path("court").path("name").asString("") : null,
+                before.isObject() ? Instant.parse(before.path("startsAt").asString()) : null,
+                before.isObject() ? Instant.parse(before.path("endsAt").asString()) : null);
+    }
+
+    /**
+     * Tells the player of a WhatsApp booking what the venue did: {@code booking_confirmed}, {@code booking_declined},
+     * {@code booking_cancelled} or {@code booking_moved}, with where and when it was before for a move.
+     */
+    void tell(String type, Booking b, String previousCourt, Instant previousStartsAt, Instant previousEndsAt) {
+        String phone = b.customerPhone() == null ? "" : b.customerPhone().replaceAll("\\D", "");
         if (phone.isEmpty()) {
             return;
         }
@@ -52,7 +66,7 @@ class CalendarEvents {
                 calendar.venue(b.venueId()).map(VenueCalendar.Venue::name).orElse("");
         String who = venue.isEmpty() ? Texts.t(chat, "The venue", "Baza") : venue;
         String when = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
-        String text = switch (event.path("type").asString("")) {
+        String text = switch (type) {
             case "booking_confirmed" ->
                 Texts.t(
                         chat,
@@ -70,14 +84,9 @@ class CalendarEvents {
                         who + " cancelled your booking for " + when + ".",
                         who + " a anulat rezervarea pentru " + when + ".");
             case "booking_moved" -> {
-                JsonNode before = event.path("previous");
-                String was = before.isObject()
-                        ? Texts.when(
-                                chat,
-                                before.path("court").path("name").asString(""),
-                                Instant.parse(before.path("startsAt").asString()),
-                                Instant.parse(before.path("endsAt").asString()))
-                        : null;
+                String was = previousStartsAt == null
+                        ? null
+                        : Texts.when(chat, previousCourt, previousStartsAt, previousEndsAt);
                 yield Texts.t(
                         chat,
                         who + " moved your booking to " + when + (was == null ? "." : ". It was " + was + "."),

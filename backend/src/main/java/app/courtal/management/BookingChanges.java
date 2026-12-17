@@ -1,18 +1,55 @@
 package app.courtal.management;
 
 import app.courtal.management.CalendarStore.Booking;
+import java.sql.Timestamp;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Where an admin's change to a booking is announced, so a WhatsApp player can hear it. For now it does nothing;
- * COURTAL-244 saves an event with the change and hands it to the bot.
+ * An admin's change to a WhatsApp booking, saved as an event in the same transaction as the change (COURTAL-244), so
+ * the player hears it on WhatsApp once it is done. Changes to bookings an admin added, or to a name or a payment, make
+ * no event.
  */
 @Component
 public class BookingChanges {
 
+    private final JdbcTemplate jdbc;
+
+    BookingChanges(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
     /** The court, the start or the length of a booking changed. */
-    public void moved(Booking before, Booking after) {}
+    public void moved(Booking before, Booking after) {
+        if (!forThePlayer(after)) {
+            return;
+        }
+        jdbc.update(
+                """
+                INSERT INTO calendar_events (id, booking_id, type, previous_court_name, previous_starts_at,
+                                             previous_ends_at)
+                VALUES (?, ?, 'booking_moved', ?, ?, ?)
+                """,
+                UUID.randomUUID(),
+                after.id(),
+                before.courtName(),
+                Timestamp.from(before.startsAt()),
+                Timestamp.from(before.endsAt()));
+    }
 
     /** The venue cancelled a booking. */
-    public void cancelled(Booking booking) {}
+    public void cancelled(Booking booking) {
+        if (!forThePlayer(booking)) {
+            return;
+        }
+        jdbc.update(
+                "INSERT INTO calendar_events (id, booking_id, type) VALUES (?, ?, 'booking_cancelled')",
+                UUID.randomUUID(),
+                booking.id());
+    }
+
+    private static boolean forThePlayer(Booking b) {
+        return "whatsapp".equals(b.source()) && b.customerPhone() != null;
+    }
 }
