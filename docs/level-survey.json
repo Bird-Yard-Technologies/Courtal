@@ -423,8 +423,8 @@
           },
           {
             "id": "never",
-            "en": "Never",
-            "ro": "Niciodată",
+            "en": "I never have",
+            "ro": "Nu am jucat niciodată regulat",
             "limit": {
               "questions": [
                 "years",
@@ -477,7 +477,7 @@
         "scored": true,
         "weight": 1.5,
         "en": "What is the highest level of tennis you have ever played?",
-        "ro": "Care este cel mai înalt nivel la care ai jucat tenis?",
+        "ro": "Care este cel mai înalt nivel la care ai jucat vreodată tenis?",
         "answers": [
           {
             "id": "friends",
@@ -571,7 +571,7 @@
             "en": "I play with the same friends or colleagues",
             "ro": "Joc cu aceiași prieteni sau colegi",
             "value": 1.9,
-            "cap": 3.4
+            "cap": 3.0
           },
           {
             "id": "open",
@@ -582,7 +582,7 @@
           {
             "id": "club",
             "en": "I play in club tournaments or a league, with a draw",
-            "ro": "Joc în turnee de club sau într-o ligă, cu tablou",
+            "ro": "Joc în turnee de club sau într-o ligă, cu tablou (grupe și eliminatorii)",
             "value": 3.3
           },
           {
@@ -606,13 +606,15 @@
             "id": "1",
             "en": "I try to hit it before it reaches the glass",
             "ro": "Încerc să o lovesc înainte să ajungă la geam",
-            "value": 0.5
+            "value": 0.5,
+            "cap": 2.0
           },
           {
             "id": "2",
             "en": "I let it come off the glass, but I am often late",
             "ro": "O las să revină din geam, dar ajung des târziu",
-            "value": 1.5
+            "value": 1.5,
+            "cap": 2.8
           },
           {
             "id": "3",
@@ -628,8 +630,8 @@
           },
           {
             "id": "5",
-            "en": "I handle hard balls and the corner (two glasses), and sometimes attack off the glass",
-            "ro": "Mă descurc cu mingile grele și cu colțul (doi pereți) și uneori atac din geam",
+            "en": "I handle hard balls and the corner, where the ball comes off both glasses, and sometimes attack",
+            "ro": "Mă descurc cu mingile tari și cu colțul, unde mingea revine din ambele geamuri, și uneori atac",
             "value": 4.3
           },
           {
@@ -644,8 +646,8 @@
         "id": "overhead",
         "scored": true,
         "weight": 2.0,
-        "en": "When a lob goes over your head at the net, in padel...",
-        "ro": "Când primești un lob peste cap la fileu, în padel...",
+        "en": "In padel, when a lob goes over your head at the net...",
+        "ro": "În padel, când primești un lob peste cap la fileu...",
         "answers": [
           {
             "id": "1",
@@ -662,13 +664,13 @@
           {
             "id": "3",
             "en": "I let it bounce and play it off the back glass, or try a bandeja that works about half the time",
-            "ro": "O las să sară și o joc din geamul din spate sau încerc o bandeja care îmi iese cam jumătate din timp",
+            "ro": "O las să sară și o joc după ce revine din geamul din spate sau încerc o bandeja care îmi iese cam o dată din două",
             "value": 2.3
           },
           {
             "id": "4",
-            "en": "I play a bandeja to keep the net, and it usually works",
-            "ro": "Joc o bandeja ca să păstrez fileul și de obicei îmi iese",
+            "en": "I play a bandeja (a sliced overhead that keeps the net), and it usually works",
+            "ro": "Joc o bandeja (o lovitură de sus, tăiată, care păstrează fileul) și de obicei îmi iese",
             "value": 3.2
           },
           {
@@ -679,8 +681,8 @@
           },
           {
             "id": "6",
-            "en": "When the lob is short, I win the point with a smash most of the time",
-            "ro": "Când lobul e scurt, câștig punctul cu un smash de cele mai multe ori",
+            "en": "When the lob is short, I usually win the point with a smash",
+            "ro": "Când lobul e scurt, de obicei câștig punctul cu un smash",
             "value": 4.6
           }
         ]
@@ -688,9 +690,9 @@
       {
         "id": "volley",
         "scored": true,
-        "weight": 1.5,
-        "en": "When a medium ball comes at you at the net, in padel...",
-        "ro": "Când o minge medie vine spre tine la fileu, în padel...",
+        "weight": 1.0,
+        "en": "In padel, when a medium ball comes at you at the net...",
+        "ro": "În padel, când o minge medie vine spre tine la fileu...",
         "answers": [
           {
             "id": "1",
@@ -701,7 +703,7 @@
           {
             "id": "2",
             "en": "I punch it flat, and it often goes long or comes back off the glass",
-            "ro": "O lovesc plat și de multe ori iese lung sau revine din geam",
+            "ro": "Dau un voleu plat și de multe ori iese lung sau revine din geam",
             "value": 1.7
           },
           {
@@ -714,7 +716,7 @@
             "id": "4",
             "en": "I play low, sliced volleys that keep the net",
             "ro": "Fac voleuri joase, tăiate, care păstrează fileul",
-            "value": 4.4
+            "value": 4.1
           }
         ]
       },
@@ -790,6 +792,7 @@
             "id": "1to3",
             "en": "1 to 3 years ago",
             "ro": "Acum 1 până la 3 ani",
+            "cap": 3.8,
             "limit": {
               "questions": [
                 "years",
@@ -802,6 +805,7 @@
             "id": "older",
             "en": "More than 3 years ago",
             "ro": "Acum mai mult de 3 ani",
+            "cap": 3.4,
             "limit": {
               "questions": [
                 "years",
@@ -812,8 +816,8 @@
           },
           {
             "id": "never",
-            "en": "Never",
-            "ro": "Niciodată",
+            "en": "I never have",
+            "ro": "Nu am jucat niciodată regulat",
             "limit": {
               "questions": [
                 "years",
@@ -866,7 +870,7 @@
         "scored": true,
         "weight": 0.75,
         "en": "What is the highest level of padel you have ever played?",
-        "ro": "Care este cel mai înalt nivel la care ai jucat padel?",
+        "ro": "Care este cel mai înalt nivel la care ai jucat vreodată padel?",
         "answers": [
           {
             "id": "friends",
@@ -883,7 +887,7 @@
           {
             "id": "club",
             "en": "Club tournaments or leagues, with a draw",
-            "ro": "Turnee de club sau ligi, cu tablou",
+            "ro": "Turnee de club sau ligi, cu tablou (grupe și eliminatorii)",
             "value": 3.3
           },
           {
@@ -894,10 +898,10 @@
           },
           {
             "id": "top",
-            "en": "The highest category of the national circuit",
-            "ro": "Cea mai înaltă categorie din circuitul național",
+            "en": "The strongest category of the national circuit",
+            "ro": "Cea mai puternică categorie din circuitul național",
             "value": 5.3,
-            "floor": 4.0
+            "floor": 3.5
           }
         ]
       },
