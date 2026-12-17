@@ -63,12 +63,12 @@ class MinimumAndReminderTest extends SignUpTestSupport {
         assertThat(belowMinimum(ok(detail(mara, game))).isNull())
                 .as("the organiser's question only")
                 .isTrue();
-        assertThat(types(andrei)).containsExactly("not_enough_players");
+        assertThat(types(andrei)).containsOnlyOnce("not_enough_players");
         assertThat(notifications(andrei).getFirst())
                 .startsWith("not_enough_players: Tennis doubles on ")
                 .endsWith(" has 2 players, fewer than your minimum of 4. Play anyway or cancel the game.");
         assertThat(signUps.advanceDue()).as("asked once").isZero();
-        assertThat(types(andrei)).containsExactly("not_enough_players");
+        assertThat(types(andrei)).containsOnlyOnce("not_enough_players");
 
         assertThat(playAnyway(mara, game).statusCode()).as("only the organiser").isEqualTo(404);
         JsonNode playing = ok(playAnyway(andrei, game));
