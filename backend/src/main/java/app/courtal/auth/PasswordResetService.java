@@ -44,6 +44,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwords;
     private final PasswordPolicy policy;
     private final RefreshTokenService refreshTokens;
+    private final EmailConfirmationService confirmations;
     private final EmailSender emails;
     private final Clock clock;
     private final String webUrl;
@@ -54,6 +55,7 @@ public class PasswordResetService {
             PasswordEncoder passwords,
             PasswordPolicy policy,
             RefreshTokenService refreshTokens,
+            EmailConfirmationService confirmations,
             EmailSender emails,
             Clock clock,
             @Value("${courtal.web-url}") String webUrl) {
@@ -62,6 +64,7 @@ public class PasswordResetService {
         this.passwords = passwords;
         this.policy = policy;
         this.refreshTokens = refreshTokens;
+        this.confirmations = confirmations;
         this.emails = emails;
         this.clock = clock;
         this.webUrl = webUrl.replaceAll("/+$", "");
@@ -143,12 +146,19 @@ public class PasswordResetService {
         identity.setPasswordHash(passwords.encode(newPassword));
         // The link came to this address, so the person reads it: the email counts as confirmed (COURTAL-167).
         user.confirmEmail(now);
-        // This link and every other open link of the account stop working.
+        // This link and every other open link of the account stop working, one to change the email included.
+        cancelLinks(userId);
+        confirmations.cancelChange(userId);
+        refreshTokens.revokeAll(userId);
+    }
+
+    /** Every open reset link of the account stops working. */
+    @Transactional
+    public void cancelLinks(UUID userId) {
         jdbc.update(
                 "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
-                Timestamp.from(now),
+                Timestamp.from(clock.instant()),
                 userId);
-        refreshTokens.revokeAll(userId);
     }
 
     private static Email message(User user, String link) {

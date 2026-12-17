@@ -12,12 +12,8 @@ import app.courtal.api.model.SignInRequestDto;
 import app.courtal.api.model.SignUpRequestDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
-import app.courtal.user.MeViews;
 import app.courtal.user.User;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -33,21 +29,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class AuthController implements AuthApi {
 
-    static final String BODY = "body";
-
     private final AuthService auth;
     private final GoogleSignIn google;
     private final PasswordResetService passwordReset;
     private final EmailConfirmationService emailConfirmation;
     private final OptionalUser currentUser;
-    private final TokenService tokens;
+    private final SessionResponses sessions;
     private final RefreshTokenService refreshTokens;
     private final SessionCookies cookies;
     private final RateLimiter limiter;
     private final AuthProperties props;
     private final HttpServletRequest request;
-    private final Clock clock;
-    private final MeViews views;
 
     AuthController(
             AuthService auth,
@@ -55,27 +47,23 @@ class AuthController implements AuthApi {
             PasswordResetService passwordReset,
             EmailConfirmationService emailConfirmation,
             OptionalUser currentUser,
-            TokenService tokens,
+            SessionResponses sessions,
             RefreshTokenService refreshTokens,
             SessionCookies cookies,
             RateLimiter limiter,
             AuthProperties props,
-            HttpServletRequest request,
-            Clock clock,
-            MeViews views) {
+            HttpServletRequest request) {
         this.auth = auth;
         this.google = google;
         this.passwordReset = passwordReset;
         this.emailConfirmation = emailConfirmation;
         this.currentUser = currentUser;
-        this.tokens = tokens;
+        this.sessions = sessions;
         this.refreshTokens = refreshTokens;
         this.cookies = cookies;
         this.limiter = limiter;
         this.props = props;
         this.request = request;
-        this.clock = clock;
-        this.views = views;
     }
 
     @Override
@@ -116,7 +104,7 @@ class AuthController implements AuthApi {
             throw invalidToken();
         }
         User user = auth.load(next.userId());
-        return respond(HttpStatus.OK, user, false, delivery, next);
+        return sessions.of(HttpStatus.OK, user, false, delivery, next);
     }
 
     @Override
@@ -126,7 +114,7 @@ class AuthController implements AuthApi {
             refreshTokens.revoke(presented);
         }
         ResponseEntity.HeadersBuilder<?> response = ResponseEntity.noContent();
-        if (!BODY.equals(delivery)) {
+        if (!SessionResponses.BODY.equals(delivery)) {
             response.header(HttpHeaders.SET_COOKIE, cookies.cleared().toArray(String[]::new));
         }
         return response.build();
@@ -184,27 +172,7 @@ class AuthController implements AuthApi {
     }
 
     private ResponseEntity<SessionDto> session(HttpStatus status, User user, boolean newUser, String delivery) {
-        return respond(status, user, newUser, delivery, refreshTokens.issueNew(user.getId()));
-    }
-
-    private ResponseEntity<SessionDto> respond(
-            HttpStatus status, User user, boolean newUser, String delivery, RefreshTokenService.Issued refresh) {
-        Instant now = clock.instant();
-        TokenService.AccessToken access = tokens.issue(user.getId());
-        SessionDto dto =
-                new SessionDto(views.of(user), newUser, access.expiresAt().atOffset(ZoneOffset.UTC));
-        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
-        if (BODY.equals(delivery)) {
-            dto.setAccessToken(access.value());
-            dto.setRefreshToken(refresh.value());
-            dto.setRefreshTokenExpiresAt(refresh.expiresAt().atOffset(ZoneOffset.UTC));
-        } else {
-            response.header(
-                    HttpHeaders.SET_COOKIE,
-                    cookies.session(access.value(), access.expiresAt(), refresh.value(), refresh.expiresAt(), now)
-                            .toArray(String[]::new));
-        }
-        return response.body(dto);
+        return sessions.open(status, user, newUser, delivery);
     }
 
     private String refreshTokenFrom(RefreshRequestDto body, String delivery) {
@@ -213,7 +181,7 @@ class AuthController implements AuthApi {
                 && !body.getRefreshToken().isBlank()) {
             return body.getRefreshToken();
         }
-        return BODY.equals(delivery)
+        return SessionResponses.BODY.equals(delivery)
                 ? null
                 : SessionCookies.read(request, SessionCookies.REFRESH).orElse(null);
     }

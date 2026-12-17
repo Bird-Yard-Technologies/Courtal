@@ -2903,13 +2903,15 @@ paths:
     post:
       tags: [safety]
       operationId: sendReport
-      summary: Report a player or a chat message
+      summary: Report a player, a chat message or a game's notes
       description: |
-        "Report" on a player's sheet and on a chat message. Send `userId` to report a player, or `messageId` to report
-        a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
-        player reported is its sender. Nobody can report themselves.
+        "Report" on a player's sheet, on a chat message and on a game's notes. Send `userId` to report a player,
+        `messageId` to report a chat message, or `gameId` to report the notes of a game; exactly one of the three. A
+        message can be reported only by a member of its chat, and the player reported is its sender. Notes can be
+        reported by anyone who sees the game's sheet, and the player reported is the organiser. Nobody can report
+        themselves.
 
-        The report is stored and emailed to the team, with the message's text when it is a message, and with the photo
+        The report is stored and emailed to the team, with the text of the message or the notes, and with the photo
         the player has at that moment, so a photo is reported by reporting its player. The reported
         player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
       requestBody:
@@ -2930,6 +2932,11 @@ paths:
                 value:
                   messageId: 7c1e3a5b-9d2f-4e6a-8b0c-2d4f6a8c0e1b
                   reason: spam
+              notes:
+                summary: A game's notes
+                value:
+                  gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+                  reason: offensive
       responses:
         "201":
           description: Sent to the team.
@@ -2947,6 +2954,7 @@ paths:
         "404":
           description: |
             `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of.
+            `game-not-found`: no such game, one I cannot see, or one without notes.
           content:
             application/problem+json:
               schema:
@@ -6455,7 +6463,7 @@ components:
 
     ReportInput:
       type: object
-      description: Exactly one of `userId` and `messageId`.
+      description: Exactly one of `userId`, `messageId` and `gameId`.
       required: [reason]
       properties:
         userId:
@@ -6466,6 +6474,10 @@ components:
           type: string
           format: uuid
           description: The chat message reported. Its sender is the player reported.
+        gameId:
+          type: string
+          format: uuid
+          description: The game whose notes are reported. Its organiser is the player reported.
         reason:
           $ref: "#/components/schemas/ReportReason"
         text:
@@ -7403,7 +7415,7 @@ components:
       description: |
         The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
         who left late (`players[].leftLate`).
-      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance, lateCancelHours, myLeftLate]
+      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance, lateCancelHours, myLeftLate, notes]
       properties:
         id:
           type: string
@@ -7504,6 +7516,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Attendance"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          description: |
+            Notes for players, as the organiser wrote them, for everyone who sees this sheet. Show it as plain text
+            with its line breaks, never as links. `null` when there are none. Anyone but the organiser can report it
+            (`sendReport` with `gameId`).
 
     AskToJoinRequest:
       type: object
@@ -7740,6 +7758,15 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LateCancelHours"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          maxLength: 200
+          description: |
+            "Notes for players": the organiser's own words, for example the rules of the game or which shirt to bring.
+            At most 200 characters (decision D29, Q8). Trimmed; line breaks are kept. `null`, left out or empty: no
+            notes. Editing a game replaces it like the other fields, and in a series the next games copy it.
+
+            A phone number, an email address or a link in the text is refused with a validation error on `notes`.
 
     RosterPlayer:
       type: object
@@ -7796,7 +7823,7 @@ components:
     Game:
       type: object
       description: A game as its organiser sees it.
-      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId, lateCancelHours]
+      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId, lateCancelHours, notes]
       properties:
         id:
           type: string
@@ -7876,6 +7903,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LateCancelHours"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          description: Notes for players (`GameInput.notes`). `null` when there are none.
 
     InviteMessage:
       type: object
@@ -7929,7 +7959,7 @@ components:
     PublicInvite:
       type: object
       description: What anyone with the link may see. First names and open spots only.
-      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus]
+      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus, notes]
       properties:
         code:
           type: string
@@ -7982,6 +8012,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MyInviteStatus"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          description: |
+            Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
+            links. `null` when there are none.
 
     JoinInviteRequest:
       type: object
@@ -11921,6 +11956,7 @@ components:
             requestedAt: "2026-12-08T10:15:00Z"
             source: public_list
             positionFull: false
+        notes: "No slide tackles. Bring a light and a dark shirt."
     GameDetailPadel:
       summary: Ioana's Padel doubles, as Ioana sees it; Ana left late and Dan asks to join
       value:
@@ -12028,6 +12064,7 @@ components:
             requestedAt: "2026-12-10T19:40:00Z"
             source: public_list
             positionFull: false
+        notes: null
     MyGamesPage:
       summary: Games I joined
       value:
@@ -12089,6 +12126,7 @@ components:
             name: Vlad
           - positionId: fwd
             userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+        notes: "No slide tackles. Bring a light and a dark shirt."
     Game:
       summary: The organiser's view of that game
       value:
@@ -12151,6 +12189,7 @@ components:
         createdAt: "2026-12-08T09:30:00Z"
         groupId: null
         lateCancelHours: null
+        notes: "No slide tackles. Bring a light and a dark shirt."
     GameInputTennisSingles:
       summary: Tennis singles at Ciprian Porumb, Saturday at 10:00, late from 24 hours before
       value:
@@ -12214,6 +12253,7 @@ components:
         createdAt: "2026-12-15T09:10:00Z"
         groupId: null
         lateCancelHours: 24
+        notes: null
     PublicInvite:
       summary: What a friend sees when they open the link
       value:
@@ -12249,6 +12289,7 @@ components:
           - firstName: Ioana
             positionId: fwd
         myStatus: null
+        notes: "No slide tackles. Bring a light and a dark shirt."
     Me:
       summary: A player who signed up with email and set one sport
       value:
@@ -12724,6 +12765,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     GameDetailGroupDeclined:
       summary: Ovidiu said not this week
       value:
@@ -12788,6 +12830,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     SignUpListFootball:
       summary: "Vlad's Thursday game: Cristi left late, and the defender spot is in wave 2"
       value:
@@ -12919,6 +12962,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     GameDetailGroupPlayingAnyway:
       summary: Vlad plays anyway with 9 of the 10 the group wants
       value:
@@ -12978,6 +13022,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     GameInputGroup:
       summary: Volleyball 6v6 every Wednesday at 19:00, for Radu's group
       value:
