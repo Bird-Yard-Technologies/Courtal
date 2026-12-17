@@ -261,3 +261,17 @@ export function problemMessage(type: string | undefined, fallback: string, t: Te
       return fallback;
   }
 }
+
+/**
+ * The spots offered to you that the game sheet shows (COURTAL-164), without those someone else took, and
+ * whether one can still be taken. The organiser has none.
+ */
+export function spotOffers(
+  game: GameDetail,
+  mine: boolean,
+  lost: readonly string[],
+  ended: readonly string[],
+): { offers: GameDetail["mySpotOffers"]; offering: boolean } {
+  const offers = mine ? [] : game.mySpotOffers.filter((offer) => !lost.includes(offer.id));
+  return { offers, offering: offers.some((offer) => !ended.includes(offer.id)) };
+}
