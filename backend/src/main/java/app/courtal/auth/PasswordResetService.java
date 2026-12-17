@@ -97,6 +97,29 @@ public class PasswordResetService {
         }
     }
 
+    /** A single-use link to choose a password, and when it stops working. */
+    public record Link(String url, Instant expiresAt) {}
+
+    /**
+     * A link to choose a password for an account the Courtal team set up, such as a venue admin's (COURTAL-234). It
+     * works once, for {@code validity}, and is used like a reset link.
+     */
+    @Transactional
+    public Link passwordLink(UUID userId, Duration validity) {
+        String token = "pr_" + random();
+        Instant now = clock.instant();
+        Instant expires = now.plus(validity);
+        jdbc.update(
+                "INSERT INTO password_reset_tokens (id, user_id, token_hash, created_at, expires_at)"
+                        + " VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID(),
+                userId,
+                RefreshTokenService.hash(token),
+                Timestamp.from(now),
+                Timestamp.from(expires));
+        return new Link(webUrl + "/reset-password?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8), expires);
+    }
+
     /** Sets the new password with a link's token. The token works once, within an hour. */
     @Transactional
     public void confirm(String token, String newPassword) {

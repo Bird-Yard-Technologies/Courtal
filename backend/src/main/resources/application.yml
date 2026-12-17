@@ -87,6 +87,8 @@ courtal:
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     graph-url: ${WHATSAPP_GRAPH_URL:https://graph.facebook.com/v23.0}
+    # The bot's number as players dial it, for each venue's WhatsApp link (COURTAL-234). Empty: no link yet.
+    display-number: ${WHATSAPP_DISPLAY_NUMBER:}
     calendar:
       # Where bookings go: "demo", a built-in calendar with one demo venue for pitches, or "remote", the venue calendar
       # at base-url (api/venue-calendar/openapi.yaml). The events secret checks the calendar's events; empty: the
