@@ -11,6 +11,7 @@ import { openSheet } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 import { PLACE_SHEET } from "@/features/place/place";
+import { ADD_SPORT_SHEET } from "@/features/profile/sheet-names";
 import { useCityName } from "@/features/place/place-api";
 import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
@@ -182,6 +183,16 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
           {t.organise}
         </Button>
       </div>
+
+      {/* A new player has no sport, so nothing can match them yet (COURTAL-197). Not a sign-up step (D3). */}
+      {me && me.sports.length === 0 ? (
+        <section className={styles.addSport} aria-label={t.addSport}>
+          <p className={styles.addSportText}>{t.addSportText}</p>
+          <Button variant="fresh" onClick={() => openSheet(ADD_SPORT_SHEET)}>
+            {t.addSport}
+          </Button>
+        </section>
+      ) : null}
 
       {listed === null || (listed && listed.length > 0) ? (
         <YourRequests requests={listed} reference={requestsReference} />

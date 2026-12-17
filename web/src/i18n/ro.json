@@ -15,6 +15,8 @@
   "home": {
     "title": "Găsește-ți meciul.",
     "organise": "Organizează un meci",
+    "addSport": "Adaugă un sport",
+    "addSportText": "Adaugă sporturile pe care le joci ca să vezi meciuri potrivite pentru tine.",
     "find": "Găsește un meci",
     "morning": "Bună dimineața",
     "afternoon": "Bună ziua",
