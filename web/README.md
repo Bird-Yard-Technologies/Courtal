@@ -250,7 +250,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Cancel game** asks first ("Cancel this game?"), calls `POST /api/v1/games/{gameId}/cancel`, closes the sheet and takes the game off your lists. A game that was cancelled or is over can only be read.
 - **Share invite** opens the Share sheet on top. **Group chat** opens the chat. The label beside it says "Private" or "Open to everyone".
 - **Edit game** opens the Organise form filled in from the game, as `?sheet=edit:{gameId}` (see Organise a game).
-- **Not yet:** Split the cost (E10-S4) has its place under Players.
+- **A late leaver in the split (COURTAL-211, decision D29 Q6):** a player who left after the late time is listed with "Left late" and a switch, off until the organiser turns it on for this game (`PUT /cost-split/late-leavers/{membershipId}`). The answer has everyone's new share. Included, they see their request on the game sheet like any player (`myLeftLate`). It is a request, never a charge (D9).
 
 ## Repeating games
 
