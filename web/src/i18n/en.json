@@ -83,7 +83,8 @@
     "noGamesWeek": "No open games this week.",
     "organisedByYou": "Organised by you",
     "playersNeeded": "Players needed",
-    "failed": "Open games could not be loaded."
+    "failed": "Open games could not be loaded.",
+    "signUpTitle": "Sign up"
   },
   "gameSheet": {
     "title": "Game",
@@ -232,7 +233,26 @@
     "payWithRevolut": "Pay with Revolut",
     "ibanTitle": "IBAN",
     "markedPaid": "{name} marked you as paid",
-    "notPaidYet": "Not paid yet"
+    "notPaidYet": "Not paid yet",
+    "signUpOpens": "Sign-up opens {when}",
+    "signUpCloses": "Sign-up closes {when}",
+    "imIn": "I'm in",
+    "imInAs": "I'm in as {position}",
+    "notThisWeek": "Not this week",
+    "saidNo": "You said not this week.",
+    "waitingList": "Waiting for the list",
+    "decidedAt": "The list is decided {when}.",
+    "reserve": "You're a reserve, number {n}",
+    "reserveNote": "You get the next free spot, in this order.",
+    "myReasons": {
+      "cancelled_late_last_time": "Cancelled late last time",
+      "no_subgroup": "Not in a priority group",
+      "signed_up_after_close": "Signed up after the list was decided"
+    },
+    "lateWarning": "Cancelling now counts as late.",
+    "signUpFailed": "Your answer could not be sent. Try again.",
+    "signUpNotOpen": "Sign-up is not open yet.",
+    "whenAt": "{date}, {time}"
   },
   "gameCard": {
     "join": "Join",
@@ -248,7 +268,8 @@
     "confirm": "Confirm",
     "week": "Week",
     "noCourt": "No court yet",
-    "cardLabelLater": "{title}, no court yet, players pick a time"
+    "cardLabelLater": "{title}, no court yet, players pick a time",
+    "signUpBy": "Sign up by {when}"
   },
   "profile": {
     "title": "Profile",
@@ -332,7 +353,11 @@
     "nameFailed": "Your name could not be saved. Try again.",
     "sportSheet": "Add a sport",
     "allSportsAdded": "You have added every sport.",
-    "sportFailed": "Your sports could not be saved. Try again."
+    "sportFailed": "Your sports could not be saved. Try again.",
+    "signUpBy": "Sign up by {when}",
+    "waitingList": "Waiting for the list",
+    "reserve": "Reserve, number {n}",
+    "notThisWeek": "Not this week"
   },
   "organise": {
     "title": "Organise a game",

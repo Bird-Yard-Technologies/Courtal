@@ -32,6 +32,7 @@ import {
   closedNote,
   heroDate,
   infoGrid,
+  leavingIsLate,
   mapsUrl,
   openCount,
   pickablePositions,
@@ -45,6 +46,8 @@ import {
 } from "./detail";
 import { MyPaymentBlock } from "./CostSplit";
 import { noteStatus } from "./my-status";
+import { myGamesChanged } from "./my-games";
+import { SignUpFooter } from "./SignUpFooter";
 import { isMine, organiserInfo, personOf, type OrganiserPlayerRow } from "./organiser";
 import { repeatOf, unconfirmed } from "./series";
 import { useOwnGame } from "./use-own-game";
@@ -114,6 +117,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Whether leaving counted as late when Leave was tapped (a group's late time, COURTAL-162).
+  const [leaveLate, setLeaveLate] = useState(false);
+  const askLeave = (game: GameDetail) => {
+    setLeaveLate(leavingIsLate(game, Date.now()));
+    setConfirmLeave(true);
+  };
 
   const picked = detail ? validPick(detail, picks[detail.id] ?? null, reference) : null;
 
@@ -192,6 +201,37 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     }
   }
 
+  /** "I'm in" or "Not this week" for a game of your group (COURTAL-162). */
+  async function answerSignUp(game: GameDetail, yes: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const params = { path: { gameId: game.id } };
+      const headers = await csrfHeaders(api);
+      const { data, error } = yes
+        ? await api.POST("/api/v1/games/{gameId}/sign-up", {
+            params,
+            body: { positionId: game.positionsEnabled ? picked : null },
+            headers,
+          })
+        : await api.POST("/api/v1/games/{gameId}/not-this-week", { params, headers });
+      if (data) {
+        replace(data);
+        noteStatus(game.id, data.myStatus);
+        myGamesChanged();
+      } else {
+        const type = (error as Problem | undefined)?.type ?? "";
+        showToast(type.endsWith("/sign-up-not-open") ? t.signUpNotOpen : t.signUpFailed);
+        await reload();
+      }
+    } catch {
+      showToast(t.signUpFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Confirms the spot a repeating game kept for you from last time (decision D8). */
   async function confirmSpot(game: GameDetail) {
     if (busy) return;
@@ -249,16 +289,34 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     <>
       {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
       {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
-      <Footer
-        game={game}
-        picked={picked}
-        busy={busy}
-        reference={reference}
-        onAsk={() => ask(game)}
-        onCancel={() => giveUpSpot(game, "cancel")}
-        onLeave={() => setConfirmLeave(true)}
-        onConfirm={() => confirmSpot(game)}
-      />
+      {game.signUp && game.status === "scheduled" ? (
+        <SignUpFooter
+          game={{ ...game, signUp: game.signUp }}
+          picked={picked}
+          busy={busy}
+          reference={reference}
+          onSignUp={() => void answerSignUp(game, true)}
+          onNotThisWeek={() => void answerSignUp(game, false)}
+          onLeave={() => askLeave(game)}
+          chat={
+            <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
+              <ChatIcon />
+              {t.groupChat}
+            </Button>
+          }
+        />
+      ) : (
+        <Footer
+          game={game}
+          picked={picked}
+          busy={busy}
+          reference={reference}
+          onAsk={() => ask(game)}
+          onCancel={() => giveUpSpot(game, "cancel")}
+          onLeave={() => askLeave(game)}
+          onConfirm={() => confirmSpot(game)}
+        />
+      )}
     </>
   );
 
@@ -370,7 +428,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
           <ConfirmDialog
             open={confirmLeave}
             title={t.leaveTitle}
-            body={format(t.leaveBody, { name: game.organiser.firstName })}
+            body={
+              // After a group's late time, leaving counts as a late cancellation (COURTAL-162).
+              leaveLate
+                ? `${format(t.leaveBody, { name: game.organiser.firstName })} ${t.lateWarning}`
+                : format(t.leaveBody, { name: game.organiser.firstName })
+            }
             cancelLabel={t.stay}
             confirmLabel={t.leave}
             onCancel={() => setConfirmLeave(false)}

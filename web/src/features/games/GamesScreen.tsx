@@ -15,6 +15,7 @@ import { useToday } from "@/lib/use-today";
 
 import { organisedCardContent, organisedLaterCardContent, type MyGame, type OpenGame } from "./card";
 import { GroupsSection } from "../groups/GroupsSection";
+import { SignUpCards } from "../groups/SignUpCards";
 import styles from "./games.module.css";
 import {
   chosenDay,
@@ -271,6 +272,8 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
 
       {query.view === "list" ? (
         <>
+          {/* Games of your groups that wait for your answer (COURTAL-162) */}
+          <SignUpCards reference={reference} enabled={!!me} listClassName={styles.cards} />
           {mine.length || later.length ? (
             <section aria-labelledby="organised-by-you">
               <h2 id="organised-by-you" className={`text-section-title ${styles.listTitle}`}>

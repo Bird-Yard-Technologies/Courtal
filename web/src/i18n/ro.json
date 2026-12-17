@@ -83,7 +83,8 @@
     "noGamesWeek": "Niciun meci deschis săptămâna asta.",
     "organisedByYou": "Organizate de tine",
     "playersNeeded": "Se caută jucători",
-    "failed": "Meciurile deschise nu au putut fi încărcate."
+    "failed": "Meciurile deschise nu au putut fi încărcate.",
+    "signUpTitle": "Înscrie-te"
   },
   "gameSheet": {
     "title": "Meci",
@@ -232,7 +233,26 @@
     "payWithRevolut": "Plătește cu Revolut",
     "ibanTitle": "IBAN",
     "markedPaid": "{name} te-a marcat ca plătit",
-    "notPaidYet": "Încă neplătit"
+    "notPaidYet": "Încă neplătit",
+    "signUpOpens": "Înscrierea începe {when}",
+    "signUpCloses": "Înscrierea se închide {when}",
+    "imIn": "Particip",
+    "imInAs": "Particip ca {position}",
+    "notThisWeek": "Nu săptămâna asta",
+    "saidNo": "Ai spus că nu săptămâna asta.",
+    "waitingList": "Aștepți lista",
+    "decidedAt": "Lista se decide {when}.",
+    "reserve": "Ești rezervă, numărul {n}",
+    "reserveNote": "Primești următorul loc liber, în această ordine.",
+    "myReasons": {
+      "cancelled_late_last_time": "Ai anulat târziu data trecută",
+      "no_subgroup": "Nu ești într-o grupă cu prioritate",
+      "signed_up_after_close": "Te-ai înscris după ce s-a decis lista"
+    },
+    "lateWarning": "Dacă anulezi acum, se consideră anulare târzie.",
+    "signUpFailed": "Răspunsul tău nu a putut fi trimis. Încearcă din nou.",
+    "signUpNotOpen": "Înscrierea nu a început încă.",
+    "whenAt": "{date}, {time}"
   },
   "gameCard": {
     "join": "Intră",
@@ -248,7 +268,8 @@
     "confirm": "Confirmă",
     "week": "Săpt",
     "noCourt": "Încă fără teren",
-    "cardLabelLater": "{title}, încă fără teren, jucătorii aleg ora"
+    "cardLabelLater": "{title}, încă fără teren, jucătorii aleg ora",
+    "signUpBy": "Înscrie-te până {when}"
   },
   "profile": {
     "title": "Profil",
@@ -332,7 +353,11 @@
     "nameFailed": "Numele nu a putut fi salvat. Încearcă din nou.",
     "sportSheet": "Adaugă un sport",
     "allSportsAdded": "Ai adăugat toate sporturile.",
-    "sportFailed": "Sporturile nu au putut fi salvate. Încearcă din nou."
+    "sportFailed": "Sporturile nu au putut fi salvate. Încearcă din nou.",
+    "signUpBy": "Înscrie-te până {when}",
+    "waitingList": "Aștepți lista",
+    "reserve": "Rezervă, numărul {n}",
+    "notThisWeek": "Nu săptămâna asta"
   },
   "organise": {
     "title": "Organizează un meci",

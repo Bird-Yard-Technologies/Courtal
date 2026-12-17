@@ -854,3 +854,41 @@ button.player:focus-visible {
   opacity: 0.4;
   cursor: default;
 }
+
+/* Signing up for a group's game (COURTAL-162): when it closes, then Not this week and I'm in. */
+.signUpFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.signUpWhen {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  text-align: center;
+}
+
+.signUpWhen:empty {
+  display: none;
+}
+
+.signUpButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.signUpButtons > * {
+  flex: 1 1 9rem;
+}
+
+.signUpLine {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
