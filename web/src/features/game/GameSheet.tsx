@@ -29,6 +29,7 @@ import { offerPush } from "../notifications/push-offer";
 
 import {
   askLabel,
+  calendarUrl,
   closedNote,
   heroDate,
   infoGrid,
@@ -337,6 +338,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   }
 
   const game = detail ?? undefined;
+  const calendar = game ? calendarUrl(game) : null;
   // A spot offered to you that you can still take: "Take the spot" is the one action, above the game.
   const { offers, offering } = game
     ? spotOffers(game, mine, lostOffers, endedOffers)
@@ -449,6 +451,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               >
                 <PinIcon />
                 {t.maps}
+              </a>
+            ) : null}
+            {calendar ? (
+              <a className={styles.maps} href={calendar} download>
+                <CalendarIcon />
+                {t.addToCalendar}
               </a>
             ) : null}
 
@@ -683,6 +691,21 @@ function PinIcon() {
         strokeWidth="2"
       />
       <circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

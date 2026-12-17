@@ -102,6 +102,7 @@
     "spots": "{open} of {total}",
     "playersPickTime": "Players pick a time",
     "maps": "Open in Google Maps",
+    "addToCalendar": "Add to calendar",
     "pickPosition": "Pick your position",
     "openOne": "1 open",
     "openOther": "{n} open",

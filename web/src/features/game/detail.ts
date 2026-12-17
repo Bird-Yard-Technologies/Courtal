@@ -87,6 +87,19 @@ export function mapsUrl(venueName: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venueName}, Cluj-Napoca`)}`;
 }
 
+/**
+ * The game's calendar file, for Add to calendar (COURTAL-203): for the organiser and the players with a spot,
+ * as on the invite page. Null for anyone else, a game without a time, and one that was cancelled or is over.
+ */
+export function calendarUrl(
+  game: Pick<GameDetail, "id" | "status" | "startsAt" | "myStatus">,
+): string | null {
+  const playing = game.myStatus === "accepted" || game.myStatus === "organiser";
+  return playing && game.startsAt && game.status === "scheduled"
+    ? `/api/v1/games/${game.id}/calendar.ics`
+    : null;
+}
+
 /** The positions you can pick, with how many are open; only those with a free spot. */
 export function pickablePositions(
   game: GameDetail,
