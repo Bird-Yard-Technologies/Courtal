@@ -141,7 +141,12 @@ export function whenAt(timestamp: string, t: Texts, language: Language): string 
 
 /** Whether leaving now counts as a late cancellation: after the group's late time (COURTAL-162). */
 export function leavingIsLate(game: GameDetail, now: number): boolean {
-  return !!game.signUp && Date.parse(game.signUp.lateAfter) <= now;
+  if (game.signUp) return Date.parse(game.signUp.lateAfter) <= now;
+  // A game outside a group: its own late time, so many hours before the start (COURTAL-192).
+  if (game.lateCancelHours && game.startsAt) {
+    return Date.parse(game.startsAt) - game.lateCancelHours * 3_600_000 <= now;
+  }
+  return false;
 }
 
 /** "1 open", "3 open": how many spots a position has left. */

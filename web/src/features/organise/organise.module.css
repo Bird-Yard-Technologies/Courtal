@@ -490,3 +490,8 @@ button.spot {
   margin: 1rem 0 0;
   color: var(--color-ink-2);
 }
+
+/* "Cancelling is late", under the length (COURTAL-192). */
+.lateLabel {
+  margin: 1rem 0 0.25rem;
+}

@@ -115,7 +115,7 @@ export type OrganiserPlayerRow = {
   tone: "player" | "organiser";
   /** The position, or "Player" in a game without positions; then ", not confirmed yet" where it applies. */
   sub: string;
-  /** Everyone but the organiser can be removed. */
+  /** Everyone but the organiser can be removed, except a player who left late and holds no spot. */
   canRemove: boolean;
   /** "player" opens their profile, "you" opens your Profile tab, "none" for a friend added by name. */
   opens: "player" | "you" | "none";
@@ -133,6 +133,8 @@ export function organiserPlayerRows(
 ): OrganiserPlayerRow[] {
   const sub = (player: PlayerSummary) => {
     const position = positionName(game, player.positionId, ref, t);
+    // Who left after the late time stays listed for the organiser only (COURTAL-192).
+    if (player.leftLate) return t.leftLate;
     return player.userId && toConfirm.has(player.userId) ? format(t.notConfirmed, { position }) : position;
   };
   return game.players.map((player, index) => ({
@@ -144,7 +146,7 @@ export function organiserPlayerRows(
     initial: player.initial,
     tone: player.organiser ? "organiser" : "player",
     sub: sub(player),
-    canRemove: !player.organiser && !!player.membershipId,
+    canRemove: !player.organiser && !!player.membershipId && !player.leftLate,
     opens: player.organiser ? "you" : player.userId ? "player" : "none",
   }));
 }
