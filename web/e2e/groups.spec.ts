@@ -23,6 +23,9 @@ type GroupState = {
   myRole: "organiser" | "member";
   members: (Person & { organiser: boolean })[];
   requests: Person[];
+  /** What the Edit sheet saved (COURTAL-161); the defaults of `createGroup` until then. */
+  signUp?: Record<string, unknown>;
+  subgroups?: Record<string, string>;
 };
 
 const person = (n: number, firstName: string, level: number | null): Person => ({
@@ -50,7 +53,13 @@ const ME = {
   createdAt: "2026-11-01T10:00:00Z",
 };
 
-type Server = { groups: GroupState[]; calls: string[]; created: unknown[] };
+type Server = {
+  groups: GroupState[];
+  calls: string[];
+  created: unknown[];
+  saved: unknown[];
+  subgroups: unknown[];
+};
 
 function volleyball(myRole: "organiser" | "member" = "organiser"): GroupState {
   const iarina = { ...person(1, "Iarina", 3.6), userId: ME_ID, organiser: myRole === "organiser" };
@@ -82,7 +91,7 @@ const groupJson = (g: GroupState) => ({
   memberCount: g.members.length,
   myRole: g.myRole,
   linkJoin: "approval",
-  signUp: {
+  signUp: g.signUp ?? {
     rule: "first_come",
     lastAfterLateCancel: false,
     opensAt: { daysBefore: 2, time: "18:00" },
@@ -103,7 +112,7 @@ const groupJson = (g: GroupState) => ({
 });
 
 async function setUp(page: Page, groups: GroupState[] = [volleyball()]): Promise<Server> {
-  const server: Server = { groups, calls: [], created: [] };
+  const server: Server = { groups, calls: [], created: [], saved: [], subgroups: [] };
   const find = (url: string) => server.groups.find((g) => url.includes(g.id));
   await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
   await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: ME }));
@@ -157,7 +166,9 @@ async function setUp(page: Page, groups: GroupState[] = [volleyball()]): Promise
       return route.fulfill({ status: 204 });
     }
     if (route.request().method() === "PATCH") {
-      Object.assign(g, route.request().postDataJSON());
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      server.saved.push(body);
+      Object.assign(g, body);
       server.calls.push("edit");
     }
     return route.fulfill({ json: groupJson(g) });
@@ -166,7 +177,11 @@ async function setUp(page: Page, groups: GroupState[] = [volleyball()]): Promise
     const g = find(route.request().url())!;
     return route.fulfill({
       json: {
-        members: g.members.map((m) => ({ ...m, subgroup: null, joinedAt: "2026-12-01T10:00:00Z" })),
+        members: g.members.map((m) => ({
+          ...m,
+          subgroup: g.subgroups?.[m.memberId] ?? null,
+          joinedAt: "2026-12-01T10:00:00Z",
+        })),
         requests:
           g.myRole === "organiser"
             ? g.requests.map((r) => ({ ...r, requestedAt: "2026-12-09T10:00:00Z" }))
@@ -189,6 +204,13 @@ async function setUp(page: Page, groups: GroupState[] = [volleyball()]): Promise
     g.requests = g.requests.filter((r) => r.memberId !== memberId);
     if (action === "accept" && request) g.members.push({ ...request, organiser: false });
     return route.fulfill({ json: {} });
+  });
+  await page.route("**/api/v1/groups/*/subgroups", (route: Route) => {
+    const g = find(route.request().url())!;
+    const body = route.request().postDataJSON() as { members: { memberId: string; subgroup: string }[] };
+    server.subgroups.push(body);
+    g.subgroups = Object.fromEntries(body.members.map((m) => [m.memberId, m.subgroup]));
+    return route.fulfill({ json: { members: [] } });
   });
   await page.route("**/api/v1/groups/*/my-membership", (route: Route) => {
     server.calls.push("leave");
@@ -347,6 +369,86 @@ test.describe("Groups", () => {
     await expect(toast(page, "Group deleted")).toBeVisible();
     await expect(sheet(page)).toBeHidden();
     await expect(yours(page)).toContainText("A group is for people who play together every week.");
+  });
+
+  test("sets who gets the spots, two groups that take turns, the three times and the waves (COURTAL-161)", async ({
+    page,
+  }) => {
+    const server = await setUp(page);
+    await openGroup(page);
+    await sheet(page).getByRole("button", { name: "Edit", exact: true }).click();
+    const f = form(page);
+    const rules = f.getByRole("group", { name: "Who gets the spots" });
+    await expect(rules.getByRole("radio", { name: /^First to sign up/ })).toBeChecked();
+    // Each rule can be chosen, each with its line.
+    for (const [name, note] of [
+      ["Who sat out last time first", "Who signed up and did not play last time goes first."],
+      ["Most reliable first", "Fewest late cancellations and no-shows in the last 90 days go first."],
+      ["You pick", "Nobody gets a spot until you move them to playing."],
+      ["Take turns by group", "The groups take turns having priority, one game each."],
+    ]) {
+      const radio = rules.getByRole("radio", { name: new RegExp(`^${name}`) });
+      await radio.check();
+      await expect(radio).toBeChecked();
+      await expect(rules).toContainText(note);
+    }
+    // "You pick" leaves out "last on the list"; the others have it.
+    await expect(f.getByRole("switch", { name: /last on the list/ })).toBeVisible();
+
+    // Two groups take turns: Ana in A, Dan in B, Iarina in none.
+    await expect(f.getByRole("radio", { name: "2", exact: true })).toBeChecked();
+    await f.getByRole("combobox", { name: "Ana's group" }).selectOption({ label: "Group A" });
+    await f.getByRole("combobox", { name: "Dan's group" }).selectOption({ label: "Group B" });
+    await expect(f.getByText("Members without a group come last.")).toBeVisible();
+    await f.getByRole("switch", { name: /last on the list/ }).click();
+
+    // Times out of order are refused, and the sheet says why.
+    await f.getByRole("combobox", { name: "Sign-up opens, day" }).selectOption({ label: "The day before" });
+    await f.getByRole("combobox", { name: "Sign-up opens, time" }).selectOption("21:00");
+    await expect(f.getByRole("alert")).toHaveText(
+      "Sign-up has to open before it closes, and close before cancelling counts as late.",
+    );
+    await f.getByRole("button", { name: "Save changes" }).click();
+    expect(server.saved).toEqual([]);
+    await f.getByRole("combobox", { name: "Sign-up opens, time" }).selectOption("12:00");
+    await f
+      .getByRole("combobox", { name: "Cancelling is late after, day" })
+      .selectOption({ label: "On the day" });
+    await f.getByRole("combobox", { name: "Cancelling is late after, time" }).selectOption("10:00");
+    await expect(f.getByRole("alert")).toHaveCount(0);
+
+    // Waves: 2 hours, then open the spot to everyone. With no other volleyball group, that choice is off.
+    await f.getByRole("radio", { name: "2 hours" }).click();
+    await expect(f.getByRole("radio", { name: /^Ask another of your groups/ })).toBeDisabled();
+    await f.getByRole("radio", { name: /^Open the spot to everyone/ }).check();
+    await expectLayoutOk(page, { within: FORM });
+
+    await f.getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Group updated")).toBeVisible();
+    expect(server.saved).toEqual([
+      {
+        name: "Volei de joi",
+        cityId: "cluj",
+        signUp: {
+          rule: "rotation",
+          subgroupCount: 2,
+          lastAfterLateCancel: true,
+          opensAt: { daysBefore: 1, time: "12:00" },
+          closesAt: { daysBefore: 1, time: "20:00" },
+          lateAfter: { daysBefore: 0, time: "10:00" },
+          waveMinutes: 120,
+          lastWave: "everyone",
+        },
+      },
+    ]);
+    expect(server.subgroups).toEqual([
+      {
+        members: [
+          { memberId: person(3, "", null).memberId, subgroup: "a" },
+          { memberId: person(4, "", null).memberId, subgroup: "b" },
+        ],
+      },
+    ]);
   });
 
   test("lets a member leave, after asking, and shows no organiser's tools", async ({ page }) => {

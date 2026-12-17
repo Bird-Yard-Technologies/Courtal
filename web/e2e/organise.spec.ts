@@ -349,6 +349,65 @@ test.describe("Organise a game", () => {
     });
   });
 
+  test("creates a weekly game for a group, whose members sign up each time (COURTAL-161)", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/me/groups", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: "6b1f0c2e-8a4d-4f3b-9c7e-2d5a8b1c4e6f",
+            name: "Fotbal de joi",
+            sportId: "football",
+            cityId: "cluj",
+            memberCount: 14,
+            myRole: "organiser",
+            waitingRequests: 0,
+          },
+          {
+            id: "7c2a1d3f-9b5e-4a4c-8d8f-3e6b9c2d5f7a",
+            name: "Volei de joi",
+            sportId: "volleyball",
+            cityId: "cluj",
+            memberCount: 8,
+            myRole: "organiser",
+            waitingRequests: 0,
+          },
+          {
+            id: "8d3b2e4a-0c6f-4b5d-9e0a-4f7c0d3e6a8b",
+            name: "Tenis cu Vlad",
+            sportId: "football",
+            cityId: "cluj",
+            memberCount: 4,
+            myRole: "member",
+            waitingRequests: 0,
+          },
+        ],
+      }),
+    );
+    await openOrganise(page);
+    await fillKitGame(page);
+    const s = sheet(page);
+    // Only the groups you organise, of the game's sport.
+    const groups = s.getByRole("group", { name: "For a group" });
+    await expect(groups.getByRole("button")).toHaveText(["Fotbal de joi"]);
+    await groups.getByRole("button", { name: "Fotbal de joi" }).click();
+    await expect(groups.getByRole("button", { name: "Fotbal de joi" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await radio(s, "Repeat", "Weekly").click();
+    await expect(s.getByText(/^Every \w+ at 19:00\. Your group signs up each time\.$/)).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+
+    const body = await createAndReadBody(page);
+    expect(body).toMatchObject({
+      groupId: "6b1f0c2e-8a4d-4f3b-9c7e-2d5a8b1c4e6f",
+      repeat: "weekly",
+      court: "have",
+    });
+  });
+
   test("repeats weekly, opens spots to everyone and asks for approval", async ({ page }) => {
     await openOrganise(page);
     await fillKitGame(page);

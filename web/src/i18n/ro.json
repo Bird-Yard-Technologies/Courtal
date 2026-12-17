@@ -416,7 +416,10 @@
     "saved": "Meci actualizat",
     "saveFailed": "Meciul nu a putut fi actualizat. Încearcă din nou.",
     "spotTaken": "Jucătorii care sunt deja în meci își păstrează locurile. Lasă-le loc.",
-    "loadFailed": "Meciul nu a putut fi încărcat."
+    "loadFailed": "Meciul nu a putut fi încărcat.",
+    "forGroup": "Pentru un grup",
+    "repeatWeeklyGroup": "În fiecare {weekday} la {time}. Grupul tău se înscrie de fiecare dată.",
+    "repeatBiweeklyGroup": "O dată la două săptămâni, {weekday} la {time}. Grupul tău se înscrie de fiecare dată."
   },
   "findMatch": {
     "title": "Găsește un meci",
@@ -926,7 +929,59 @@
     "left": "Ai ieșit din grup",
     "actionFailed": "Nu a mers. Încearcă din nou.",
     "failed": "Grupul nu a putut fi încărcat.",
-    "sportCity": "{sport}, {city}"
+    "sportCity": "{sport}, {city}",
+    "signUp": "Înscriere",
+    "rule": "Cine primește locurile",
+    "rules": {
+      "first_come": "Primii înscriși",
+      "rotation": "Pe rând, pe grupe",
+      "sat_out_first": "Întâi cei care au stat data trecută",
+      "reliable_first": "Întâi cei mai de încredere",
+      "organiser_picks": "Alegi tu"
+    },
+    "ruleNotes": {
+      "first_come": "Locurile se dau în ordinea înscrierii.",
+      "rotation": "Grupele au prioritate pe rând, câte un meci fiecare.",
+      "sat_out_first": "Cine s-a înscris și nu a jucat data trecută are prioritate.",
+      "reliable_first": "Cei cu cele mai puține anulări târzii și absențe în ultimele 90 de zile au prioritate.",
+      "organiser_picks": "Nimeni nu primește loc până nu îl muți tu la joacă."
+    },
+    "subgroupCount": "Câte grupe iau pe rând",
+    "subgroupLetter": "Grupa {letter}",
+    "noSubgroup": "Fără grupă",
+    "subgroupOf": "Grupa: {name}",
+    "subgroupNote": "Membrii fără grupă sunt ultimii.",
+    "lastAfterLate": "A anulat târziu sau nu a venit data trecută: ultimul pe listă",
+    "times": "Când",
+    "timeNames": {
+      "opensAt": "Înscrierea începe",
+      "closesAt": "Înscrierea se închide",
+      "lateAfter": "Anularea e târzie după"
+    },
+    "daysBefore": {
+      "2": "Cu 2 zile înainte",
+      "1": "Cu o zi înainte",
+      "0": "În ziua meciului"
+    },
+    "dayOf": "{what}, ziua",
+    "timeOf": "{what}, ora",
+    "timesOrder": "Înscrierea trebuie să înceapă înainte să se închidă și să se închidă înainte ca anularea să fie târzie.",
+    "waves": "Dacă nimeni nu ia un loc liber la timp",
+    "waveWait": "Pauză între valuri",
+    "waveMinutes": {
+      "30": "30 de minute",
+      "60": "1 oră",
+      "120": "2 ore"
+    },
+    "lastWave": "Apoi",
+    "lastWaves": {
+      "nobody": "Te anunțăm",
+      "other_group": "Întrebăm alt grup al tău",
+      "everyone": "Deschidem locul tuturor, cu aprobarea ta"
+    },
+    "otherGroup": "Care grup",
+    "noOtherGroup": "Nu ai alt grup din acest sport.",
+    "subgroupsFailed": "Grupele nu au putut fi salvate. Încearcă din nou."
   },
   "groupInvite": {
     "invited": "{name} te-a invitat",
