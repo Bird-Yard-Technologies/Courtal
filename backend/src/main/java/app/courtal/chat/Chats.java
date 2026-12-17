@@ -339,12 +339,13 @@ public class Chats {
     /** First name only (privacy). A deleted account shows as "Former player", as in games. */
     static ChatPersonDto person(UUID userId, String firstName, Language lang) {
         if (userId == null || firstName == null || firstName.isBlank()) {
-            return new ChatPersonDto(null, lang == Language.ro ? "Fost jucător" : "Former player", "F");
+            return new ChatPersonDto(null, lang == Language.ro ? "Fost jucător" : "Former player", "F", null);
         }
         return new ChatPersonDto(
                 userId,
                 firstName,
-                firstName.substring(0, firstName.offsetByCodePoints(0, 1)).toUpperCase());
+                firstName.substring(0, firstName.offsetByCodePoints(0, 1)).toUpperCase(),
+                null); // avatarUrl: photos are served from COURTAL-205
     }
 
     /**
