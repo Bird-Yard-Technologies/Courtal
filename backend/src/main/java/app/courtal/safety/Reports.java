@@ -27,8 +27,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * "Report" on a player's sheet and on a chat message. Each report is stored and emailed to the team (the
- * {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are, with the photo the player had. The reported player is not told, and no response
- * ever shows who reported whom: the only answer is the receipt, to the reporter.
+ * {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are, with the photo the player has at that moment
+ * (COURTAL-205). The reported player is not told, and no response ever shows who reported whom: the only answer is the
+ * receipt, to the reporter.
  */
 @Service
 public class Reports {
