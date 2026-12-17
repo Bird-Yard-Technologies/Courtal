@@ -98,6 +98,13 @@ const player = (page: Page) => page.locator(PLAYER);
 const report = (page: Page) => page.locator(REPORT);
 const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 
+/** Waits until nothing moves, so sizes are measured after a sheet has finished opening (desktop scales it in). */
+async function settled(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length))
+    .toBe(0);
+}
+
 async function openPlayer(page: Page, userId = CRISTI) {
   await page.goto(`/games?sheet=player:${userId}:football`);
   await expect(player(page)).toHaveAttribute("data-state", "open");
@@ -112,6 +119,7 @@ test.describe("Report and Block", () => {
     await player(page).getByRole("button", { name: "Report" }).click();
     await expect(report(page)).toHaveAttribute("data-state", "open");
     await expect(report(page).getByRole("heading", { name: "Report Cristi" })).toBeVisible();
+    await settled(page);
     await expectLayoutOk(page, { within: REPORT });
     const results = await new AxeBuilder({ page }).include(REPORT).analyze();
     expect(results.violations).toEqual([]);
@@ -204,6 +212,7 @@ test.describe("Report and Block in Romanian", () => {
     await player(page).getByRole("button", { name: "Raportează" }).click();
     await expect(report(page).getByRole("heading", { name: "Raportare: Cristi" })).toBeVisible();
     await expect(report(page).getByRole("radio", { name: "Insulte, amenințări sau hărțuire" })).toBeVisible();
+    await settled(page);
     await expectLayoutOk(page, { within: REPORT });
   });
 });
