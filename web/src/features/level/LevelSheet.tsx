@@ -11,9 +11,12 @@ import { useMe } from "@/lib/me";
 
 import {
   chosenAnswers,
+  fromOlderSurvey,
+  keepShown,
   levelText,
   movedLevel,
   moveRange,
+  shownQuestions,
   sportInText,
   tenths,
   type LevelSurvey,
@@ -27,13 +30,17 @@ export const LEVEL_SHEET = "level";
 /** How long the slider rests before its level is saved. */
 const SAVE_AFTER_MS = 400;
 
-/** Where you are in the sheet: the start, a question by its place in the survey, or your level. */
+/** Where you are in the sheet: the start, a question by its place among those shown, or your level. */
 type Step = "intro" | "result" | number;
 
 /**
  * A sport's level survey and its result (decision D24, COURTAL-128). One question per screen with a
  * progress bar, then your level with its band and a slider to move it by up to 0.5. A sport whose survey
  * you took opens at your level, where you can move it or take the survey again.
+ *
+ * Follow-up questions show only after the answer that shows them, and go away with their answer if you go
+ * back and change it; the progress bar counts only the questions shown. A context question says it does not
+ * change your level (COURTAL-181).
  */
 export function LevelSheet({ sports }: { sports: readonly { id: string; label: string }[] }) {
   const messages = useMessages();
@@ -146,8 +153,9 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
   });
   useEffect(() => () => saveNowRef.current(), [sportId]);
 
-  const total = questions?.questions.length ?? 0;
-  const question = typeof view === "number" ? questions?.questions[view] : undefined;
+  const shownNow = questions ? shownQuestions(questions, picked) : [];
+  const total = shownNow.length;
+  const question = typeof view === "number" ? shownNow[view] : undefined;
   const answer = question ? picked[question.id] : undefined;
   const last = typeof view === "number" && view === total - 1;
 
@@ -160,8 +168,16 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
     const answers = chosenAnswers(questions, picked);
     if (!answers) return;
     setSending(true);
-    const level = await sendSurvey(sportId, answers);
+    const level = await sendSurvey(sportId, questions.version, answers);
     setSending(false);
+    if (level === "changed") {
+      // The sport's questions changed while you answered: load the new ones and start again.
+      showToast(t.surveyChanged);
+      setPicked({});
+      setAttempt((n) => n + 1);
+      go("intro");
+      return;
+    }
     if (!level) {
       showToast(t.sendFailed);
       return;
@@ -231,14 +247,39 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
         >
           <span style={{ width: `${((view + 1) / total) * 100}%` }} />
         </div>
+        {question.note ? <p className={styles.questionNote}>{question.note}</p> : null}
         <RadioGroup
           key={question.id}
           className={styles.question}
-          legend={question.text}
+          legend={
+            question.scored ? (
+              question.text
+            ) : (
+              <>
+                {question.text}
+                <span className={styles.contextNote}>{t.contextNote}</span>
+              </>
+            )
+          }
           name={`level-${sportId}-${question.id}`}
-          options={question.answers.map((one) => ({ value: one.id, label: one.text }))}
+          options={question.answers.map((one) => ({
+            value: one.id,
+            label: one.description ? (
+              <>
+                {one.text}
+                <span className={styles.answerNote}>{one.description}</span>
+              </>
+            ) : (
+              one.text
+            ),
+          }))}
           value={answer ?? null}
-          onChange={(value) => setPicked((before) => ({ ...before, [question.id]: value }))}
+          onChange={(value) =>
+            setPicked((before) => {
+              const next = { ...before, [question.id]: value };
+              return questions ? keepShown(questions, next) : next;
+            })
+          }
         />
       </>
     );
@@ -277,6 +318,11 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
           <p className={styles.band}>{mine.band.name}</p>
           <p className={styles.bandText}>{mine.band.description}</p>
         </div>
+        {fromOlderSurvey(mine) && sport ? (
+          <p className={styles.newSurvey}>
+            {format(t.newSurveyNote, { sport: sportInText(sport.label, language) })}
+          </p>
+        ) : null}
         <div className={styles.move}>
           <label htmlFor="level-move" className={styles.moveLabel}>
             {format(t.move, { n: levelText(0.5, language) })}
@@ -300,7 +346,7 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
           </div>
         </div>
         <button type="button" className={styles.again} onClick={again}>
-          {t.again}
+          {fromOlderSurvey(mine) ? t.newSurvey : t.again}
         </button>
       </>
     );

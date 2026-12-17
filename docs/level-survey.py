@@ -271,18 +271,22 @@ def frequency(sport, weight=1.0):
                  a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)], weight=weight)
 
 
-def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
-    """Weight 0: it moves no average, it only limits how much the years and highest level ever can count."""
+def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5, caps=None):
+    """Weight 0: it moves no average, it only limits how much the years and highest level ever can count. caps: a
+    sport may also cap the whole level for some answers, by answer id, when rust matters more than history."""
+    caps = caps or {}
     en_s, ro_s = names(sport)
     return q("recency", f"When did you last play {en_s} every week for a few months?",
              f"Când ai jucat ultima dată {ro_s} în fiecare săptămână, câteva luni la rând?", [
-                 a("now", "I still do", "Încă joc în fiecare săptămână"),
+                 a("now", "I still do", "Încă joc în fiecare săptămână", cap=caps.get("now")),
                  a("back", "I do again now, after a break of a year or more",
-                   "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult", limit=back),
-                 a("year", "Within the last year", "În ultimul an"),
-                 a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three),
-                 a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older),
-                 a("never", "Never", "Niciodată", limit=never)], weight=0.0)
+                   "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult", limit=back,
+                   cap=caps.get("back")),
+                 a("year", "Within the last year", "În ultimul an", cap=caps.get("year")),
+                 a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three, cap=caps.get("1to3")),
+                 a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older, cap=caps.get("older")),
+                 a("never", "I never have", "Nu am jucat niciodată regulat", limit=never, cap=caps.get("never"))],
+             weight=0.0)
 
 
 def years(sport, weight=1.0, under1_cap=3.0):
@@ -314,7 +318,7 @@ def highest(sport, answers=HIGHEST, weight=1.0):
     """answers: (id, en, ro, value) or (id, en, ro, value, floor)."""
     en_s, ro_s = names(sport)
     return q("highest", f"What is the highest level of {en_s} you have ever played?",
-             f"Care este cel mai înalt nivel la care ai jucat {ro_s}?",
+             f"Care este cel mai înalt nivel la care ai jucat vreodată {ro_s}?",
              [a(x[0], x[1], x[2], x[3], floor=x[4] if len(x) > 4 else None) for x in answers], weight=weight)
 
 
@@ -456,50 +460,50 @@ def padel(sport):
             a("classes", "I am learning in classes and have not played a full match yet",
               "Învăț la cursuri și nu am jucat încă un meci întreg", 0.5, cap=1.5),
             a("friends", "I play with the same friends or colleagues", "Joc cu aceiași prieteni sau colegi", 1.9,
-              cap=3.4),
+              cap=3.0),
             a("open", "I play open matches with people I don't know, at a club or in an app",
               "Joc meciuri deschise (open match) cu oameni pe care nu îi cunosc, la un club sau într-o aplicație",
               2.6),
             a("club", "I play in club tournaments or a league, with a draw",
-              "Joc în turnee de club sau într-o ligă, cu tablou", 3.2),
+              "Joc în turnee de club sau într-o ligă, cu tablou (grupe și eliminatorii)", 3.2),
             a("national", "I play national circuit tournaments", "Joc în turnee din circuitul național", 4.0)],
           weight=1.25),
-        skill("glass", "When the ball comes back off the back glass...",
-              "Când mingea revine din geamul din spate...", [
-                  ("I try to hit it before it reaches the glass", "Încerc să o lovesc înainte să ajungă la geam"),
-                  ("I let it come off the glass, but I am often late",
-                   "O las să revină din geam, dar ajung des târziu"),
-                  ("I return it, usually with a lob", "O returnez, de obicei cu un lob"),
-                  ("I return balls off the side and back glass, and lob so we can go up to the net",
-                   "Returnez mingile din geamul lateral și din spate și dau lob ca să urcăm la fileu"),
-                  ("I handle hard balls and the corner (two glasses), and sometimes attack off the glass",
-                   "Mă descurc cu mingile grele și cu colțul (doi pereți) și uneori atac din geam"),
-                  ("I attack off the glass with fast balls, forehand and backhand",
-                   "Atac din geam cu mingi rapide, și cu forehand, și cu backhand")],
-              [0.7, 1.6, 2.5, 3.3, 4.1, 4.6], weight=2.5, note=anchor(sport)),
-        skill("overhead", "When a lob goes over your head at the net, in padel...",
-              "Când primești un lob peste cap la fileu, în padel...", [
+        q("glass", "When the ball comes back off the back glass...", "Când mingea revine din geamul din spate...", [
+            a("1", "I try to hit it before it reaches the glass", "Încerc să o lovesc înainte să ajungă la geam", 0.7,
+              cap=2.0),
+            a("2", "I let it come off the glass, but I am often late", "O las să revină din geam, dar ajung des târziu",
+              1.6, cap=2.8),
+            a("3", "I return it, usually with a lob", "O returnez, de obicei cu un lob", 2.5),
+            a("4", "I return balls off the side and back glass, and lob so we can go up to the net",
+              "Returnez mingile din geamul lateral și din spate și dau lob ca să urcăm la fileu", 3.3),
+            a("5", "I handle hard balls and the corner, where the ball comes off both glasses, and sometimes attack",
+              "Mă descurc cu mingile tari și cu colțul, unde mingea revine din ambele geamuri, și uneori atac", 4.1),
+            a("6", "I attack off the glass with fast balls, forehand and backhand",
+              "Atac din geam cu mingi rapide, și cu forehand, și cu backhand", 4.6)],
+          weight=2.5, note=anchor(sport)),
+        skill("overhead", "In padel, when a lob goes over your head at the net...",
+              "În padel, când primești un lob peste cap la fileu...", [
                   ("I let it go and we lose the net", "O las să treacă și pierdem fileul"),
                   ("I hit it back any way I can, often with a hard flat smash",
                    "O trimit înapoi cum pot, de multe ori cu un smash plat și tare"),
                   ("I let it bounce and play it off the back glass, or try a bandeja that works about half the time",
-                   "O las să sară și o joc din geamul din spate sau încerc o bandeja care îmi iese cam jumătate din timp"),
-                  ("I play a bandeja to keep the net, and it usually works",
-                   "Joc o bandeja ca să păstrez fileul și de obicei îmi iese"),
+                   "O las să sară și o joc după ce revine din geamul din spate sau încerc o bandeja care îmi iese cam o dată din două"),
+                  ("I play a bandeja (a sliced overhead that keeps the net), and it usually works",
+                   "Joc o bandeja (o lovitură de sus, tăiată, care păstrează fileul) și de obicei îmi iese"),
                   ("I choose between bandeja and víbora (faster, with side spin) by the ball",
                    "Aleg între bandeja și víbora (mai rapidă, cu efect lateral) după minge"),
-                  ("When the lob is short, I win the point with a smash most of the time",
-                   "Când lobul e scurt, câștig punctul cu un smash de cele mai multe ori")],
+                  ("When the lob is short, I usually win the point with a smash",
+                   "Când lobul e scurt, de obicei câștig punctul cu un smash")],
               [0.8, 1.8, 2.3, 3.1, 4.0, 4.4]),
-        skill("volley", "When a medium ball comes at you at the net, in padel...",
-              "Când o minge medie vine spre tine la fileu, în padel...", [
+        skill("volley", "In padel, when a medium ball comes at you at the net...",
+              "În padel, când o minge medie vine spre tine la fileu...", [
                   ("I let it bounce or step back", "O las să sară sau mă retrag"),
                   ("I punch it flat, and it often goes long or comes back off the glass",
-                   "O lovesc plat și de multe ori iese lung sau revine din geam"),
+                   "Dau un voleu plat și de multe ori iese lung sau revine din geam"),
                   ("I play a controlled volley to their feet or the open side",
                    "Fac un voleu controlat la picioarele lor sau în partea liberă"),
                   ("I play low, sliced volleys that keep the net", "Fac voleuri joase, tăiate, care păstrează fileul")],
-              [1.0, 1.8, 3.0, 4.2], weight=1.5),
+              [1.0, 1.8, 3.0, 3.9], weight=1.0),
         skill("pair", "With your partner...", "Cu partenerul tău...", [
             ("I mostly stay where I am", "Rămân de obicei unde sunt"),
             ("We often end up one at the net and one at the back",
@@ -510,7 +514,7 @@ def padel(sport):
             ("We adapt our game to the opponents during the match",
              "Ne adaptăm jocul după adversari, în timpul meciului")],
               [0.8, 1.7, 2.8, 3.6, 4.3]),
-        recency(sport, back=4.0, one_to_three=4.0, older=3.5, never=2.5),
+        recency(sport, back=4.0, one_to_three=4.0, older=3.5, never=2.5, caps={"1to3": 3.8, "older": 3.4}),
         q("years", "How long have you played padel, in total?", "De cât timp joci padel, în total?", [
             a("under1", "Less than a year", "Mai puțin de un an", 1.0, cap=2.8),
             a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.0, cap=4.0),
@@ -521,10 +525,11 @@ def padel(sport):
         highest(sport, [
             ("friends", "Only with friends", "Doar cu prietenii", 1.6),
             ("open", "Classes or open matches", "Cursuri sau meciuri deschise", 2.4),
-            ("club", "Club tournaments or leagues, with a draw", "Turnee de club sau ligi, cu tablou", 3.2),
+            ("club", "Club tournaments or leagues, with a draw", "Turnee de club sau ligi, cu tablou (grupe și eliminatorii)",
+             3.2),
             ("national", "National circuit tournaments", "Turnee din circuitul național", 3.8),
-            ("top", "The highest category of the national circuit", "Cea mai înaltă categorie din circuitul național",
-             5.0, 4.0)], weight=0.75),
+            ("top", "The strongest category of the national circuit", "Cea mai puternică categorie din circuitul național",
+             5.0, 3.5)], weight=0.75),
         q("side", "Which side do you usually play?", "Pe ce parte joci de obicei?", [
             a("right", "Right", "Dreapta", position="right"), a("left", "Left", "Stânga", position="left"),
             a("both", "Both", "Amândouă"), a("unsure", "Not sure yet", "Încă nu știu")], scored=False),
@@ -532,135 +537,172 @@ def padel(sport):
 
 
 def football(sport):
-    """COURTAL-184. Research, panel reviews and simulations: research/survey-rewrite/football.md."""
-    return [
+    """COURTAL-184. Research, panel reviews and simulations: research/survey-rewrite/football.md. The position is
+    context only: D29 Q13 keeps one level per sport and does not make a keeper's level about goalkeeping."""
+    skills = ["ball", "reading"]
+    return spread([
         q("position", "Where do you usually play?", "Unde joci de obicei?", [
-            a("gk", "In goal", "În poartă", position="gk"), a("def", "At the back", "În apărare", position="def"),
+            a("gk", "In goal: it is my place", "În poartă: e locul meu", position="gk"),
+            a("def", "At the back", "În apărare", position="def"),
             a("mid", "In midfield", "La mijloc", position="mid"), a("fwd", "Up front", "În atac", position="fwd"),
-            a("any", "Anywhere", "Oriunde")], scored=False),
-        q("now", "What does your football look like now?", "Cum arată acum fotbalul tău?", [
+            a("any", "Wherever I am needed", "Pe unde e nevoie")], scored=False),
+        q("now", "How do you play football now?", "Cum joci fotbal acum?", [
             a("few", "I have only played a few times, never a full game", "Am jucat doar de câteva ori, niciodată un meci întreg",
-              0.5, cap=1.2),
-            a("friends", "Games with friends, colleagues or an open group", "Meciuri cu prieteni, colegi sau un grup deschis",
-              2.3),
-            a("cups", "Friendly tournaments, such as company cups", "Turnee amicale, de exemplu cupe între firme", 3.2),
-            a("league", "Amateur leagues: minifootball, futsal or company leagues",
-              "Ligi de amatori: minifotbal, futsal sau ligi între firme", 3.8),
-            a("county", "County leagues (Liga 4 or 5), or a club's youth squad",
-              "Ligi județene (Liga 4 sau 5) sau lotul de juniori al unui club", 4.6),
-            a("higher", "Liga 3 or higher", "Liga 3 sau mai sus", 5.6)], weight=1.5),
+              0.5, cap=1.5),
+            a("friends", "Games with friends, colleagues or a group anyone can join",
+              "Meciuri între prieteni, colegi sau într-un grup unde poate veni oricine", 2.2, limit=4.8, limit_on=skills),
+            a("cups", "Friendly tournaments, such as cups between companies",
+              "Turnee amicale, de exemplu cupe între firme", 3.1, limit=5.0, limit_on=skills),
+            a("league", "A team in an amateur or company league", "O echipă într-o ligă de amatori sau între firme", 3.6),
+            a("youth", "A club's youth squad, at county level", "Lotul de juniori al unui club, la nivel județean", 4.0),
+            a("liga5", "Liga 5", "Liga 5", 4.4),
+            a("federation", "A minifootball or futsal championship that qualifies for the national stage",
+              "Un campionat de minifotbal sau futsal care califică la faza națională", 4.6),
+            a("liga4", "Liga 4, or a national junior championship (U17, U19)",
+              "Liga 4 sau un campionat național de juniori (U17, U19)", 5.1),
+            a("higher", "Liga 3 or higher", "Liga 3 sau mai sus", 6.0)], weight=1.2),
         skill("ball", "When the ball comes to you...", "Când mingea vine la tine...", [
-            ("It often bounces off me", "Des îmi sare de pe picior"),
-            ("I need a couple of touches and a free moment before I pass",
-             "Am nevoie de câteva atingeri și de un moment liber până pasez"),
-            ("I control it with one touch and pass to a teammate most of the time",
-             "O controlez dintr-o atingere și de cele mai multe ori o pasez unui coleg"),
-            ("I keep it under pressure and get past a player", "O păstrez sub presiune și trec de un adversar"),
-            ("In most games, opponents put two players on me", "În majoritatea meciurilor, adversarii pun doi jucători pe mine")],
-              [0.6, 1.8, 3.2, 4.4, 5.6], note=anchor(sport)),
-        skill("reading", "What would a teammate see you do?", "Ce te-ar vedea un coleg făcând?", [
-            ("I am not sure where to stand", "Nu știu sigur unde să stau"),
-            ("I follow the ball", "Merg după minge"),
+            ("I often lose control of it", "Îmi scapă des mingea"),
+            ("I need several touches and some space before I pass",
+             "Am nevoie de mai multe atingeri și de puțin spațiu înainte să pasez"),
+            ("I control it with one or two touches and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate",
+             "O preiau din una sau două atingeri și pasez cam 10 metri cu ambele picioare; în poartă, o prind și o arunc la un coleg"),
+            ("I keep it under pressure and pass it on, or get past a player when it is on; in goal, I start attacks quickly",
+             "O păstrez sub presiune și o pasez mai departe sau driblez când se poate; în poartă, pornesc atacul repede"),
+            ("In most games, the other team puts two players on me; in goal, I win most one-on-ones",
+             "În majoritatea meciurilor mă dublează adversarii; în poartă, câștig cele mai multe dueluri unu la unu")],
+              [0.6, 1.8, 3.2, 4.4, 5.8], note=anchor(sport)),
+        skill("reading", "What would teammates say you do on the pitch?", "Ce ar spune colegii că faci pe teren?", [
+            ("I am not sure where to stand", "Nu prea știu unde să mă pun"),
+            ("I run after the ball", "Alerg după minge"),
             ("I move into space to get the ball, and pass to the free player",
              "Mă demarc ca să primesc mingea și o pasez jucătorului liber"),
-            ("I track back when we lose the ball and tell teammates where to go",
-             "Mă întorc când pierdem mingea și le spun colegilor unde să meargă"),
-            ("I see the pass before I get the ball and set up most of our chances",
-             "Văd pasa înainte să primesc mingea și pregătesc majoritatea ocaziilor noastre")],
-              [0.6, 1.8, 3.2, 4.2, 5.4]),
-        skill("fitness", "In the last 10 minutes of an hour-long game on a small pitch...",
-              "În ultimele 10 minute ale unui meci de o oră pe teren mic...", [
+            ("I look around before the ball comes, and know my next pass",
+             "Mă uit în jur înainte să vină mingea și știu deja următoarea pasă"),
+            ("I cover for teammates and keep our team in shape",
+             "Îi acopăr pe colegi și țin echipa așezată"),
+            ("I set the tempo: teammates give me the ball when we need to keep it",
+             "Eu dau ritmul: colegii îmi dau mingea când trebuie să o păstrăm")],
+              [0.6, 1.8, 3.2, 4.0, 4.6, 5.1]),
+        skill("fitness", "In the last 10 minutes of a game, when everyone is tired...",
+              "În ultimele 10 minute ale unui meci, când toți sunt obosiți...", [
                   ("I walk most of it", "Merg la pas aproape tot timpul"),
                   ("I run when the ball is near me", "Alerg când mingea e aproape de mine"),
                   ("I still track back every time", "Încă mă întorc în apărare de fiecare dată"),
                   ("I press and sprint until the end", "Presez și sprintez până la final")],
-              [1.0, 2.2, 3.6, 4.6], weight=1.0),
-        frequency(sport, weight=0.5), recency(sport, back=4.2, one_to_three=4.2, older=3.8, never=3.0),
-        years(sport, weight=0.5),
+              [1.0, 2.2, 3.6, 4.8], weight=1.0, show_if=("position", ["def", "mid", "fwd", "any"])),
+        q("frequency", "In the last three months, how often have you played football?",
+          "În ultimele trei luni, cât de des ai jucat fotbal?", [
+              a("rarely", "Once or twice, or not at all", "O dată sau de două ori, sau deloc", 1.0, cap=3.0),
+              a("monthly", "About once or twice a month", "Cam o dată sau de două ori pe lună", 2.3, cap=3.2),
+              a("weekly", "About once a week", "Cam o dată pe săptămână", 3.3),
+              a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)], weight=0.5,
+          note=("If your season is on a break, answer for the last three months you played.",
+                "Dacă sezonul tău e în pauză, răspunde pentru ultimele trei luni în care ai jucat.")),
+        recency(sport, back=4.6, one_to_three=4.2, older=3.4, never=3.0, caps={"older": 4.0}),
+        q("years", "How long have you played football, in total?", "De cât timp joci fotbal, în total?", [
+            a("under1", "Less than a year", "Mai puțin de un an", 1.2, cap=2.4),
+            a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.5, cap=3.0),
+            a("3to5", "3 to 5 years", "Între 3 și 5 ani", 3.3),
+            a("over5", "More than 5 years", "Mai mult de 5 ani", 3.8)],
+          weight=0.5, note=("Count only the time you were playing, not the breaks.",
+                            "Socotește doar perioadele în care ai jucat, fără pauze.")),
         highest(sport, [
-            ("friends", "Only with friends or in open groups", "Doar cu prietenii sau în grupuri deschise", 2.0),
+            ("friends", "Only with friends or in open groups", "Doar cu prietenii sau în grupuri deschise", 1.8),
             ("school", "School or university teams, or friendly tournaments",
-             "Echipa școlii sau a facultății sau turnee amicale", 2.8),
-            ("amateur", "Amateur leagues: minifootball, futsal or company leagues",
-             "Ligi de amatori: minifotbal, futsal sau ligi între firme", 3.6),
-            ("youth", "A club's youth squad (juniori), with a licence (legitimație)", "Juniori la un club, cu legitimație",
-             4.4, 3.0),
-            ("county", "County leagues (Liga 4 or 5) as a senior", "Ligi județene (Liga 4 sau 5) la seniori", 4.6),
-            ("liga3", "Liga 3, or a top youth academy", "Liga 3 sau o academie de juniori de top", 5.6, 4.2),
-            ("pro", "Liga 1 or 2, or professional abroad", "Liga 1 sau 2 sau profesionist în străinătate", 6.5, 5.0)]),
-    ]
+             "Echipa școlii sau a facultății, ori turnee amicale", 2.8),
+            ("amateur", "Amateur or company leagues", "Ligi de amatori sau între firme", 3.4),
+            ("youth", "A club's youth squad (juniori), with a licence (legitimație)",
+             "Juniori la un club, cu legitimație", 3.8, 2.6),
+            ("liga5", "Liga 5 as a senior", "Liga 5 la seniori", 4.5),
+            ("federation", "Minifootball or futsal that qualifies for the national stage",
+             "Minifotbal sau futsal, într-un campionat cu calificare la faza națională", 4.6, 3.2),
+            ("nationaljunior", "A national junior championship (U17, U19) or a professional club's academy",
+             "Un campionat național de juniori (U17, U19) sau academia unui club profesionist", 4.8, 3.6),
+            ("liga4", "Liga 4 as a senior", "Liga 4 la seniori", 5.1, 3.4),
+            ("liga3", "Liga 3", "Liga 3", 5.8, 5.0),
+            ("pro", "Liga 1 or 2, or professional abroad", "Liga 1 sau 2, ori profesionist în străinătate", 6.6, 6.0)],
+            weight=0.8),
+    ], k=1.1, centre=2.8)
 
 
 def basketball(sport):
-    """COURTAL-185. Skill answers describe actions, not the names of plays. Research, panel reviews and simulations:
-    research/survey-rewrite/basketball.md."""
-    return [
+    """COURTAL-185. Skill answers describe actions, not the names of plays. Weak defence caps the level, centers skip
+    the dribbling question. Research, panel reviews and simulations: research/survey-rewrite/basketball.md."""
+    skills = ["shoot", "dribble", "defence", "team"]
+    return spread([
         q("position", "Where do you usually play on court?", "Unde joci de obicei pe teren?", [
-            a("guard", "Guard: I bring the ball up", "Fundaș: aduc mingea în terenul advers", position="guard"),
+            a("guard", "Guard: I bring the ball up", "Fundaș: duc mingea în jumătatea adversă", position="guard"),
             a("forward", "Forward: on the wing", "Extremă: pe aripă", position="bfwd"),
             a("center", "Center: near the basket", "Pivot: aproape de coș", position="center"),
             a("any", "Anywhere", "Oriunde")], scored=False),
         q("now", "How do you play basketball now?", "Cum joci baschet acum?", [
             a("few", "I have only played a few times, never a full game", "Am jucat doar de câteva ori, niciodată un meci întreg",
               0.5, cap=1.5),
-            a("friends", "Games with friends or colleagues, in a rented hall or at a park",
-              "Meciuri cu prieteni sau colegi, într-o sală închiriată sau în parc", 2.0),
-            a("pickup", "Pickup games or streetball with people I don't know",
-              "Meciuri deschise sau streetball cu oameni pe care nu îi cunosc", 2.6),
-            a("events", "3x3 or streetball tournaments, or an amateur league",
-              "Turnee de 3x3 sau streetball sau o ligă de amatori", 3.4),
-            a("county", "A county championship or a club's second team",
-              "Campionatul județean sau echipa a doua a unui club", 4.2),
-            a("national", "Liga 1 or the Liga Națională", "Liga 1 sau Liga Națională", 5.6)], weight=1.25),
-        skill("shoot", "When you are open...", "Când ești liber...", [
+            a("paused", "I am not playing at the moment", "Acum nu joc", 2.3, limit=4.0, limit_on=skills),
+            a("runs", "Games with friends, colleagues or a regular pickup run, in a hall or at a park",
+              "Meciuri cu prieteni, colegi sau la un grup de pick-up, în sală sau în parc", 2.3),
+            a("events", "Open 3x3 or streetball events", "Turnee deschise de 3x3 sau streetball", 2.9),
+            a("league", "An amateur league", "O ligă de amatori", 3.4),
+            a("county", "The county championship, a club's second team or a club's youth team",
+              "Campionatul județean, echipa a doua sau echipa de juniori a unui club", 4.2),
+            a("liga1", "Liga 1", "Liga 1", 5.4),
+            a("lnb", "The Liga Națională", "Liga Națională", 6.3)], weight=1.25),
+        skill("shoot", "When you shoot in a game...", "Când arunci la coș într-un meci...", [
             ("I rarely score, even close to the basket", "Înscriu rar, chiar și de aproape de coș"),
-            ("I make open layups with my stronger hand", "Reușesc lay-up-uri libere cu mâna mai bună"),
-            ("I make layups with either hand and open shots near the free-throw line",
-             "Reușesc lay-up-uri cu ambele mâini și aruncări libere de poziție de lângă linia de aruncări libere"),
-            ("My open threes go in often enough that defenders must close out on me",
-             "Aruncările mele libere de trei intră destul de des încât apărătorii trebuie să iasă la mine"),
-            ("I score off the dribble and when closely guarded", "Înscriu din dribling și când sunt marcat strâns")],
+            ("I make layups with my stronger hand when nobody is on me",
+             "Reușesc lay-up-uri cu mâna mai bună când nu mă marchează nimeni"),
+            ("I make layups with either hand, and open shots from near the free throw line",
+             "Reușesc lay-up-uri cu ambele mâini și aruncări nemarcate de lângă linia de aruncări libere"),
+            ("My open threes go in often enough that defenders must close out on me, or I finish through contact near the basket",
+             "Aruncările mele de trei, când sunt nemarcat, intră destul de des încât apărătorii trebuie să iasă la mine, sau finalizez sub coș chiar și cu contact"),
+            ("I score when closely guarded: off the dribble, or over taller players near the basket",
+             "Înscriu și când sunt marcat strâns: din dribling sau peste jucători mai înalți, sub coș")],
               [0.5, 1.6, 2.9, 4.1, 5.3], note=anchor(sport)),
         skill("dribble", "When a defender comes at you with the ball...", "Când un apărător vine la tine și ai mingea...", [
-            ("I lose the ball or pick it up", "Pierd mingea sau o prind în mâini"),
+            ("I lose the ball or stop dribbling", "Pierd mingea sau mă opresc din dribling"),
             ("I keep it with my stronger hand if I have space", "O păstrez cu mâna mai bună dacă am spațiu"),
             ("I dribble with either hand without looking at the ball",
              "Driblez cu ambele mâini fără să mă uit la minge"),
-            ("I change pace or direction to get past my defender",
-             "Schimb ritmul sau direcția ca să trec de apărătorul meu"),
-            ("The other team sends a second defender at me", "Echipa adversă trimite un al doilea apărător la mine")],
-              [0.5, 1.6, 2.9, 4.0, 5.4], weight=1.75),
-        skill("defence", "In defence...", "În apărare...", [
-            ("I mostly follow the ball", "Mai mult urmăresc mingea"),
-            ("I stay with my player when someone reminds me", "Rămân cu omul meu când cineva îmi amintește"),
-            ("I stay between my player and the basket, and box out", "Stau între omul meu și coș și îl blochez la recuperare"),
-            ("I help when a teammate is beaten, get back to my player, and talk",
-             "Ajut când un coleg e depășit, revin la omul meu și comunic"),
-            ("I guard the other team's best player and direct our defence",
-             "Îl apăr pe cel mai bun jucător advers și organizez apărarea noastră")],
-              [0.5, 1.6, 2.9, 4.1, 5.3]),
-        skill("team", "What would a teammate see you do with the ball?", "Ce te-ar vedea un coleg făcând cu mingea?", [
+            ("I change pace or direction to get past my defender, even when pressed",
+             "Schimb ritmul sau direcția ca să trec de apărătorul meu, chiar și când sunt presat"),
+            ("I get past pressure from any defender, with either hand",
+             "Trec de presiunea oricărui apărător, cu oricare mână")],
+              [0.5, 1.6, 2.9, 4.0, 5.0], weight=1.5, show_if=("position", ["guard", "forward", "any"])),
+        q("defence", "In defence...", "În apărare...", [
+            a("1", "I mostly follow the ball", "Mai mult urmăresc mingea", 0.5, cap=2.8),
+            a("2", "I stay with my player when someone reminds me", "Rămân cu omul meu când cineva îmi amintește", 1.6,
+              cap=3.6),
+            a("3", "I stay between my player and the basket, and box out",
+              "Stau între omul meu și coș și fac box-out la recuperare", 2.9, cap=4.6),
+            a("4", "I help when a teammate is beaten, and get back to my player in time",
+              "Ajut când un coleg e depășit și revin la timp la omul meu", 4.1),
+            a("5", "I guard the other team's best player and direct our defence",
+              "Îl apăr pe cel mai bun jucător advers și organizez apărarea noastră", 5.3)], weight=2.0),
+        skill("team", "How do you play with your teammates?", "Cum joci cu colegii?", [
             ("I am still learning where to stand", "Încă învăț unde să stau"),
             ("I pass and then mostly stand", "Pasez și apoi mai mult stau"),
-            ("I pass and cut, set screens and fill the open spot",
-             "Pasez și tai spre coș, pun blocaje și ocup locul liber"),
+            ("I pass and cut, set screens and fill the open space",
+             "Pasez și tai spre coș, pun blocaje și ocup spațiul liber"),
             ("Coming off a screen, I find the teammate rolling to the basket or the open shooter",
-             "Ieșind din blocaj, îl găsesc pe colegul care pătrunde spre coș sau pe cel liber la aruncare"),
-            ("I decide where the ball goes on most plays", "Decid unde merge mingea în majoritatea fazelor")],
-              [0.5, 1.6, 2.9, 4.1, 5.3], weight=1.5),
-        recency(sport, back=4.0, one_to_three=4.2, older=3.8, never=3.0),
+             "După un blocaj, îl găsesc pe coechipierul care intră spre coș sau pe cel nemarcat la aruncare"),
+            ("Even when we are pressed, I find the open teammate on most possessions",
+             "Chiar și sub presiune, îl găsesc pe coechipierul nemarcat în majoritatea atacurilor")],
+              [0.5, 1.6, 2.9, 4.0, 4.9], weight=1.25),
+        recency(sport, back=4.6, one_to_three=4.4, older=4.0, never=3.0),
         years(sport, weight=0.5),
         highest(sport, [
-            ("friends", "Only with friends or in pickup games", "Doar cu prietenii sau în meciuri deschise", 1.8),
-            ("school", "A school or university team", "Echipa școlii sau a facultății", 2.8),
-            ("amateur", "Amateur leagues, 3x3 or streetball tournaments", "Ligi de amatori, turnee de 3x3 sau streetball",
-             3.2),
-            ("junior", "A club's youth team, with a licence (legitimație)", "Juniori la un club, cu legitimație", 4.0),
-            ("cn", "National junior championships", "Campionatele naționale de juniori", 4.6, 3.5),
+            ("friends", "Only with friends or in pickup games", "Doar cu prietenii sau la pick-up", 2.2),
+            ("school", "A school or university team", "Echipa școlii sau a facultății", 2.9),
+            ("events", "Open 3x3 or streetball events", "Turnee deschise de 3x3 sau streetball", 2.8),
+            ("amateur", "An amateur league", "O ligă de amatori", 3.4),
+            ("junior", "A club's youth team, with a licence (legitimație)", "Juniori la un club, cu legitimație", 3.8, 2.6),
+            ("county", "The county championship", "Campionatul județean", 4.0, 3.0),
+            ("cn", "National junior championships (U16, U18)", "Campionatele naționale de juniori (U16, U18)", 4.6, 3.7),
             ("liga1", "Liga 1 as a senior", "Liga 1 la seniori", 5.6, 4.5),
             ("lnb", "The Liga Națională, or professional abroad", "Liga Națională sau profesionist în străinătate", 6.5,
-             5.0)]),
-    ]
+             5.4)]),
+    ], k=1.15, centre=2.4, clip=5.4, clip_on=["shoot", "dribble", "defence", "team"])
 
 
 def history_only(question, ids):

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, type Page, type Route } from "@playwright/test";
 
-import { setUpLevels, type Level } from "./level-fixtures";
+import { setUpLevels, type Level, type LevelServer } from "./level-fixtures";
 
 /*
  * The Profile tab's test data (COURTAL-90): the kit's sample profile from the prototype and screenshot
@@ -227,13 +227,18 @@ export type ProfileServer = {
   failWrites: boolean;
   /** Answer the request for a survey's questions with an error. */
   failSurvey: boolean;
+  /** Surveys in the new shape in place of version 1, and a survey that changes while answered (COURTAL-181). */
+  surveys?: LevelServer["surveys"];
+  changeSurvey?: LevelServer["changeSurvey"];
 };
 
 /** Answers every request the Profile tab makes, from the data above, and records the changes. */
 export async function setUpProfile(
   page: Page,
   baseURL: string | undefined,
-  changes: Partial<Pick<ProfileServer, "me" | "joined" | "organised" | "history" | "levels">> & {
+  changes: Partial<
+    Pick<ProfileServer, "me" | "joined" | "organised" | "history" | "levels" | "surveys" | "changeSurvey">
+  > & {
     language?: "en" | "ro";
   } = {},
 ): Promise<ProfileServer> {
@@ -246,6 +251,8 @@ export async function setUpProfile(
     writes: [],
     failWrites: false,
     failSurvey: false,
+    surveys: changes.surveys,
+    changeSurvey: changes.changeSurvey,
   };
   const record = (route: Route) => {
     const request = route.request();
