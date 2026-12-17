@@ -112,25 +112,25 @@ Each sport says what a normal game is for it (for tennis, a match with the score
 
 Scored, weight 1.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |
-| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |
-| About once a week | Cam o dată pe săptămână | 3.3 |  |  |
-| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |  |
+| About once a week | Cam o dată pe săptămână | 3.3 |  |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |  |
 
 **2. When did you last play [sport] every week for a few months?** / *Când ai jucat ultima dată [sport] în fiecare săptămână, câteva luni la rând?*
 
 Scored with weight 0: it only sets caps and limits.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I do now | Joc așa și acum |  |  |  |
-| I do now, after a break of a year or more | Joc așa și acum, după o pauză de un an sau mai mult |  |  | years, highest at most 3.5 |
-| Within the last year | În ultimul an |  |  |  |
-| 1 to 3 years ago | Acum 1 până la 3 ani |  |  | years, highest at most 4.5 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  | years, highest at most 3.5 |
-| Never | Niciodată |  |  | years, highest at most 2.5 |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I still do | Încă joc în fiecare săptămână |  |  |  |  |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 3.5 |
+| Within the last year | În ultimul an |  |  |  |  |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.5 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
+| Never | Niciodată |  |  |  | years, highest at most 2.5 |
 
 **3. How long have you played [sport], in total?** / *De cât timp joci [sport], în total?*
 
@@ -138,25 +138,25 @@ Scored, weight 1.
 
 Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |
-| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |
-| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |
-| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |  |
+| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |  |
 
 **4. What is the highest level of [sport] you have ever played?** / *Care este cel mai înalt nivel la care ai jucat [sport]?*
 
 Scored, weight 1.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| Only with friends or family | Doar cu prieteni sau în familie | 2.0 |  |  |
-| Lessons, a club group, or a school or university team | Lecții, o grupă la un club sau echipa școlii sau a facultății | 3.0 |  |  |
-| Amateur leagues or tournaments | Ligi sau turnee de amatori | 4.0 |  |  |
-| Licensed (legitimat) at a club, as a junior | Legitimat la un club, la juniori | 4.5 |  |  |
-| Licensed (legitimat) as a senior, in national competitions | Legitimat la seniori, în competiții naționale | 5.5 |  |  |
-| The top national league, professional or abroad | Prima ligă națională, profesionist sau în străinătate | 6.5 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Only with friends or family | Doar cu prieteni sau în familie | 2.0 |  |  |  |
+| Lessons, a club group, or a school or university team | Lecții, o grupă la un club sau echipa școlii sau a facultății | 3.0 |  |  |  |
+| Amateur leagues or tournaments | Ligi sau turnee de amatori | 4.0 |  |  |  |
+| Licensed (legitimat) at a club, as a junior | Legitimat la un club, la juniori | 4.5 |  |  |  |
+| Licensed (legitimat) as a senior, in national competitions | Legitimat la seniori, în competiții naționale | 5.5 |  |  |  |
+| The top national league, professional or abroad | Prima ligă națională, profesionist sau în străinătate | 6.5 |  |  |  |
 
 **What you play now** replaces "Where would you place yourself" and "What kind of matches do you play". Each sport writes its own answers, from "I have not played a full [game] yet" to its licensed (legitimat) competitions, with one line of what it looks like under the answers that need it. The first answer caps the level at 1.5: weekly play and lessons must not lift someone who cannot yet play a full game to about 2. Each sport says what its full game is (tennis: a set with the score kept).
 
@@ -168,8 +168,9 @@ Scored, weight 1.
 2. Context questions are stored with the answers and never scored.
 3. **Limits:** an answer can limit the values of other questions. The recency answers limit how long and the highest level ever, so old years and old competitions count for less: back after a break of a year or more, 3.5; 1 to 3 years ago, 4.5; more than 3 years ago, 3.5; never, 2.5.
 4. **Level = the weighted average** of the scored answers' values, after limits, over the questions with a weight above 0.
-5. **Caps:** the lowest cap among the chosen answers is the most the level can be.
-6. Kept within 0 and 7 and rounded to 0.1. On the result screen the player can move it by up to 0.5 (D24).
+5. **Floors:** an answer about past competition can set the least the level can be, as USTA's self-rating guidelines set minimums from past competition (added in COURTAL-182). A limit on its question lowers the floor too, so old competition counts for less.
+6. **Caps:** the lowest cap among the chosen answers is the most the level can be. A cap wins over a floor.
+7. Kept within 0 and 7 and rounded to 0.1. On the result screen the player can move it by up to 0.5 (D24).
 
 ### Illustration
 
@@ -200,13 +201,13 @@ Context: stored, not scored.
 
 Scored, weight 1.5.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I take lessons and have not played a full set yet | Iau lecții și încă nu am jucat un set întreg | 0.5 | 1.5 |  |
-| I play sets with friends<br>*Most points end after a few shots.* | Joc seturi cu prietenii<br>*Majoritatea punctelor se termină după câteva lovituri.* | 2.0 |  |  |
-| I play sets regularly<br>*Most points are rallies of several shots.* | Joc seturi des<br>*Majoritatea punctelor sunt schimburi de mai multe lovituri.* | 3.3 |  |  |
-| I play matches in a club, a league or amateur tournaments | Joc meciuri la un club, într-o ligă sau în turnee de amatori | 4.5 |  |  |
-| I play licensed (legitimat) competitions | Joc în competiții ca legitimat | 5.8 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I take lessons and have not played a full set yet | Iau lecții și încă nu am jucat un set întreg | 0.5 | 1.5 |  |  |
+| I play sets with friends<br>*Most points end after a few shots.* | Joc seturi cu prietenii<br>*Majoritatea punctelor se termină după câteva lovituri.* | 2.0 |  |  |  |
+| I play sets regularly<br>*Most points are rallies of several shots.* | Joc seturi des<br>*Majoritatea punctelor sunt schimburi de mai multe lovituri.* | 3.3 |  |  |  |
+| I play matches in a club, a league or amateur tournaments | Joc meciuri la un club, într-o ligă sau în turnee de amatori | 4.5 |  |  |  |
+| I play licensed (legitimat) competitions | Joc în competiții ca legitimat | 5.8 |  |  |  |
 
 **3. In a rally from the baseline...** / *În schimburile de pe linia de fund...*
 
@@ -214,72 +215,72 @@ Scored, weight 2.
 
 Line above it: Think of a normal match against players at your level. If you are between two answers, pick the one that rates you lower. Answer for tennis only: other sports do not count here. / *Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru tenis: alte sporturi nu contează aici.*
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I rarely get the ball back over the net | Rar trimit mingea înapoi peste fileu | 0.5 |  |  |
-| I keep short rallies going at a slow pace | Țin schimburi scurte într-un ritm lent | 2.0 |  |  |
-| I rally steadily with forehand and backhand, and can aim | Țin schimburi constante cu forehand și backhand și pot ținti | 3.5 |  |  |
-| I change pace and spin, and hold long, fast rallies | Schimb ritmul și efectul și țin schimburi lungi și rapide | 4.8 |  |  |
-| I build points and finish them with heavy, precise shots | Construiesc punctele și le închid cu lovituri puternice și precise | 6.2 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I rarely get the ball back over the net | Rar trimit mingea înapoi peste fileu | 0.5 |  |  |  |
+| I keep short rallies going at a slow pace | Țin schimburi scurte într-un ritm lent | 2.0 |  |  |  |
+| I rally steadily with forehand and backhand, and can aim | Țin schimburi constante cu forehand și backhand și pot ținti | 3.5 |  |  |  |
+| I change pace and spin, and hold long, fast rallies | Schimb ritmul și efectul și țin schimburi lungi și rapide | 4.8 |  |  |  |
+| I build points and finish them with heavy, precise shots | Construiesc punctele și le închid cu lovituri puternice și precise | 6.2 |  |  |  |
 
 **4. On the serve...** / *La serviciu...*
 
 Scored, weight 2.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I serve underarm or often miss | Servesc de jos sau greșesc des | 0.5 |  |  |
-| I get a simple first serve in, without much pace | Pun în teren un prim serviciu simplu, fără multă viteză | 2.0 |  |  |
-| I serve with some pace and have a reliable second serve | Servesc cu ceva viteză și am un al doilea serviciu sigur | 3.5 |  |  |
-| I place my serve and use slice or kick | Îmi plasez serviciul și folosesc slice sau kick | 4.8 |  |  |
-| My serve wins free points, even against good players | Serviciul îmi aduce puncte directe, chiar și cu jucători buni | 6.2 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I serve underarm or often miss | Servesc de jos sau greșesc des | 0.5 |  |  |  |
+| I get a simple first serve in, without much pace | Pun în teren un prim serviciu simplu, fără multă viteză | 2.0 |  |  |  |
+| I serve with some pace and have a reliable second serve | Servesc cu ceva viteză și am un al doilea serviciu sigur | 3.5 |  |  |  |
+| I place my serve and use slice or kick | Îmi plasez serviciul și folosesc slice sau kick | 4.8 |  |  |  |
+| My serve wins free points, even against good players | Serviciul îmi aduce puncte directe, chiar și cu jucători buni | 6.2 |  |  |  |
 
 **5. At the net...** / *La fileu...*
 
 Scored, weight 2.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I hardly ever go to the net | Aproape că nu urc la fileu | 0.5 |  |  |
-| I volley only when the ball comes straight to me | Fac voleu doar când mingea vine direct la mine | 2.0 |  |  |
-| I volley forehand and backhand, with some mistakes | Fac voleu din forehand și backhand, cu unele greșeli | 3.5 |  |  |
-| I come in on purpose and finish with volleys and smashes | Urc intenționat și închid punctul cu voleuri și smash-uri | 4.8 |  |  |
-| I play serve and volley and cover the net with confidence | Joc serviciu-voleu și acopăr fileul cu încredere | 6.2 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I hardly ever go to the net | Aproape că nu urc la fileu | 0.5 |  |  |  |
+| I volley only when the ball comes straight to me | Fac voleu doar când mingea vine direct la mine | 2.0 |  |  |  |
+| I volley forehand and backhand, with some mistakes | Fac voleu din forehand și backhand, cu unele greșeli | 3.5 |  |  |  |
+| I come in on purpose and finish with volleys and smashes | Urc intenționat și închid punctul cu voleuri și smash-uri | 4.8 |  |  |  |
+| I play serve and volley and cover the net with confidence | Joc serviciu-voleu și acopăr fileul cu încredere | 6.2 |  |  |  |
 
 **6. In doubles...** / *La dublu...*
 
 Scored, weight 2. Follow-up: shown only after "Doubles", "Both" to "What do you mostly play?".
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I am not sure where to stand | Nu știu sigur unde să stau | 1.0 |  |  |
-| We play one up and one back | Jucăm unul la fileu și unul în spate | 2.5 |  |  |
-| I know where to stand when we serve and receive, and I move with my partner | Știu unde să stau când servim și când primim și mă mișc odată cu partenerul | 3.5 |  |  |
-| We switch between attacking at the net and defending, and I poach when it is on | Trecem de la atac la fileu la apărare și interceptez când se poate | 4.5 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I am not sure where to stand | Nu știu sigur unde să stau | 1.0 |  |  |  |
+| We play one up and one back | Jucăm unul la fileu și unul în spate | 2.5 |  |  |  |
+| I know where to stand when we serve and receive, and I move with my partner | Știu unde să stau când servim și când primim și mă mișc odată cu partenerul | 3.5 |  |  |  |
+| We switch between attacking at the net and defending, and I poach when it is on | Trecem de la atac la fileu la apărare și interceptez când se poate | 4.5 |  |  |  |
 
 **7. In the last three months, how often have you played tennis?** / *În ultimele trei luni, cât de des ai jucat tenis?*
 
 Scored, weight 1.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |
-| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |
-| About once a week | Cam o dată pe săptămână | 3.3 |  |  |
-| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |  |
+| About once a week | Cam o dată pe săptămână | 3.3 |  |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |  |
 
 **8. When did you last play tennis every week for a few months?** / *Când ai jucat ultima dată tenis în fiecare săptămână, câteva luni la rând?*
 
 Scored with weight 0: it only sets caps and limits.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| I do now | Joc așa și acum |  |  |  |
-| I do now, after a break of a year or more | Joc așa și acum, după o pauză de un an sau mai mult |  |  | years, highest at most 3.5 |
-| Within the last year | În ultimul an |  |  |  |
-| 1 to 3 years ago | Acum 1 până la 3 ani |  |  | years, highest at most 4.5 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  | years, highest at most 3.5 |
-| Never | Niciodată |  |  | years, highest at most 2.5 |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I still do | Încă joc în fiecare săptămână |  |  |  |  |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 3.5 |
+| Within the last year | În ultimul an |  |  |  |  |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.5 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
+| Never | Niciodată |  |  |  | years, highest at most 2.5 |
 
 **9. How long have you played tennis, in total?** / *De cât timp joci tenis, în total?*
 
@@ -287,25 +288,25 @@ Scored, weight 1.
 
 Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |
-| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |
-| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |
-| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |  |
+| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |  |
 
 **10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat tenis?*
 
 Scored, weight 1.
 
-| Answer | Răspuns | Value | Cap | Limit |
-|---|---|---|---|---|
-| Only with friends or family | Doar cu prieteni sau în familie | 2.0 |  |  |
-| Lessons, a club group, or a school or university team | Lecții, o grupă la un club sau echipa școlii sau a facultății | 3.0 |  |  |
-| Amateur leagues or tournaments | Ligi sau turnee de amatori | 4.0 |  |  |
-| Licensed (legitimat) at a club, as a junior | Legitimat la un club, la juniori | 4.5 |  |  |
-| Licensed (legitimat) as a senior, in national competitions | Legitimat la seniori, în competiții naționale | 5.5 |  |  |
-| The top national league, professional or abroad | Prima ligă națională, profesionist sau în străinătate | 6.5 |  |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Only with friends or family | Doar cu prieteni sau în familie | 2.0 |  |  |  |
+| Lessons, a club group, or a school or university team | Lecții, o grupă la un club sau echipa școlii sau a facultății | 3.0 |  |  |  |
+| Amateur leagues or tournaments | Ligi sau turnee de amatori | 4.0 |  |  |  |
+| Licensed (legitimat) at a club, as a junior | Legitimat la un club, la juniori | 4.5 |  |  |  |
+| Licensed (legitimat) as a senior, in national competitions | Legitimat la seniori, în competiții naționale | 5.5 |  |  |  |
+| The top national league, professional or abroad | Prima ligă națională, profesionist sau în străinătate | 6.5 |  |  |  |
 
 </details>
 
@@ -322,6 +323,7 @@ For the contract (COURTAL-179) and the loader (COURTAL-180). A file without them
 | Question | `showIf` | A follow-up: `{"question": id, "answers": [ids]}` |
 | Answer | `value` | Scored questions with a weight above 0 |
 | Answer | `cap` | Optional, the most the level can be |
+| Answer | `floor` | Optional, the least the level can be; a limit on its question lowers it |
 | Answer | `limit` | Optional, `{"questions": [ids], "max": number}` |
 | Answer | `positionId` | Optional, the preferred position it sets |
 | Answer | `descriptionEn`, `descriptionRo` | Optional second line |
@@ -345,85 +347,135 @@ Values and caps here are a starting point: each sport's story tunes them by simu
 
 ## Tennis
 
-Version 1, from COURTAL-125. To be rewritten in the new shape.
+Version 2, in the new shape. A player sees at most 10 questions.
 
-**1. Where would you place yourself in tennis?** / *Unde te-ai situa la tenis?* (weight 2)
+**1. Do you mostly play singles or doubles?** / *Ce joci de obicei, simplu sau dublu?*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I am just starting | Sunt la început | 0.5 |  |
-| Beginner | Începător | 1.5 |  |
-| Intermediate | Intermediar | 3.0 |  |
-| Advanced | Avansat | 4.5 |  |
-| I compete regularly | Concurez în mod regulat | 5.8 |  |
+Context: stored, not scored.
 
-**2. In a rally from the baseline...** / *În schimburile de pe linia de fund...* (weight 2)
+| Answer | Răspuns | Sets position |
+|---|---|---|
+| Singles | Simplu |  |
+| Doubles | Dublu |  |
+| Both | Și simplu, și dublu |  |
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I rarely get the ball back over the net | Rar trimit mingea înapoi peste fileu | 0.5 |  |
-| I keep short rallies going at a slow pace | Țin schimburi scurte într-un ritm lent | 2.0 |  |
-| I rally steadily with forehand and backhand, and can aim | Țin schimburi constante cu forehand și backhand și pot ținti | 3.5 |  |
-| I change pace and spin, and hold long, fast rallies | Schimb ritmul și efectul și țin schimburi lungi și rapide | 4.8 |  |
-| I build points and finish them with heavy, precise shots | Construiesc punctele și le închid cu lovituri puternice și precise | 6.2 |  |
+**2. What kind of tennis do you play now?** / *Ce fel de tenis joci acum?*
 
-**3. On the serve...** / *La serviciu...* (weight 2)
+Scored, weight 1.
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I serve underarm or often miss | Servesc de jos sau greșesc des | 0.5 |  |
-| I get a simple first serve in, without much pace | Pun în teren un prim serviciu simplu, fără multă viteză | 2.0 |  |
-| I serve with some pace and have a reliable second serve | Servesc cu ceva viteză și am un al doilea serviciu sigur | 3.5 |  |
-| I place my serve and use slice or kick | Îmi plasez serviciul și folosesc slice sau kick | 4.8 |  |
-| My serve wins free points, even against good players | Serviciul îmi aduce puncte directe, chiar și cu jucători buni | 6.2 |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I only take lessons, and have not played a full set with the score kept | Iau doar lecții și nu am jucat încă un set întreg, cu scor | 0.3 | 2.5 |  |  |
+| I hit with friends, but we rarely keep score | Bat mingea cu prietenii, dar rar ținem scorul | 1.6 |  |  | rally, serve, return, net at most 4.5 |
+| I play sets with the score kept, with friends or at a club | Joc seturi cu scor, cu prietenii sau la un club | 3.4 |  |  | rally, serve, return, net at most 4.5 |
+| I play matches in a league or in amateur tournaments | Joc meciuri în ligi sau în turnee de amatori | 3.8 |  |  | rally, serve, return, net at most 4.5 |
+| I play federation competitions, with a licence (legitimație) | Joc în competiții ale federației (FRT), cu legitimație | 5.6 |  |  |  |
 
-**4. At the net...** / *La fileu...* (weight 2)
+**3. From the back of the court, against a ball at medium pace...** / *De pe linia de fund, la o minge cu ritm mediu...*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I hardly ever go to the net | Aproape că nu urc la fileu | 0.5 |  |
-| I volley only when the ball comes straight to me | Fac voleu doar când mingea vine direct la mine | 2.0 |  |
-| I volley forehand and backhand, with some mistakes | Fac voleu din forehand și backhand, cu unele greșeli | 3.5 |  |
-| I come in on purpose and finish with volleys and smashes | Urc intenționat și închid punctul cu voleuri și smash-uri | 4.8 |  |
-| I play serve and volley and cover the net with confidence | Joc serviciu-voleu și acopăr fileul cu încredere | 6.2 |  |
+Scored, weight 2.5.
 
-**5. How long have you been playing tennis?** / *De cât timp joci tenis?* (weight 1)
+Line above it: Think of a normal match against players at your level. If you are between two answers, pick the one that rates you lower. Answer for tennis only: other sports do not count here. / *Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru tenis: alte sporturi nu contează aici.*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I have never played | Nu am jucat niciodată | 0.0 | 1.0 |
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |
-| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |
-| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |
-| More than 5 years | Mai mult de 5 ani | 4.5 |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I often miss after two or three shots | Greșesc des după două sau trei lovituri | 0.0 |  |  |  |
+| I keep a slow rally going, but I cannot choose where the ball goes | Țin un schimb lent, dar nu pot alege încotro merge mingea | 1.6 |  |  |  |
+| I keep the rally going and can place the ball, for example to my opponent's backhand | Țin schimbul și pot plasa mingea, de exemplu spre backhandul adversarului | 3.1 |  |  |  |
+| I keep the ball deep in most rallies and rarely miss a medium ball | Țin mingea lungă în majoritatea schimburilor și rar greșesc o minge medie | 4.3 |  |  |  |
+| I change pace and spin on purpose, and handle high balls | Schimb ritmul și efectul intenționat și mă descurc cu mingile înalte | 5.3 |  |  |  |
+| I handle pace and finish points with deep or angled shots | Fac față mingilor rapide și termin punctele cu lovituri lungi sau în unghi | 5.8 |  |  |  |
 
-**6. Have you trained with a coach or at a club?** / *Te-ai antrenat cu un antrenor sau la un club?* (weight 1)
+**4. When you serve in a match...** / *Când servești într-un meci...*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| No | Nu | 1.5 |  |
-| Yes, in the past | Da, în trecut | 3.0 |  |
-| Yes, I train now | Da, mă antrenez acum | 3.5 |  |
-| Yes, for years, at a club or academy | Da, ani la rând, la un club sau o academie | 5.0 |  |
+Scored, weight 2.
 
-**7. How often do you play?** / *Cât de des joci?* (weight 1)
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I serve underarm, or most of my serves do not go in | Servesc de jos sau majoritatea serviciilor nu intră | 0.0 |  |  |  |
+| My serves go in slowly, but I still double fault in some games | Servesc încet și tot fac duble greșeli în unele ghemuri | 1.6 |  |  |  |
+| My second serve goes in reliably; double faults are rare | Al doilea serviciu intră sigur; dublele greșeli sunt rare | 3.1 |  |  |  |
+| I place both serves and put spin on the second | Îmi plasez ambele servicii și îi dau efect celui de-al doilea | 4.6 |  |  |  |
+| My serve wins free points against strong players, also under pressure | Câștig puncte directe din serviciu cu jucători buni, și sub presiune | 5.8 |  |  |  |
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| A few times a year | De câteva ori pe an | 1.0 |  |
-| Once or twice a month | O dată sau de două ori pe lună | 2.3 |  |
-| Every week | În fiecare săptămână | 3.3 |  |
-| Several times a week | De mai multe ori pe săptămână | 4.3 |  |
+**5. When you return a serve...** / *Când returnezi un serviciu...*
 
-**8. What kind of matches do you play?** / *Ce fel de meciuri joci?* (weight 1.5)
+Scored, weight 1.5.
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| Only games with friends | Doar meciuri cu prietenii | 2.0 | 4.9 |
-| Friendly tournaments | Turnee amicale | 3.5 | 5.4 |
-| Amateur leagues | Ligi de amatori | 4.5 |  |
-| Federation competitions | Competiții federale | 5.7 |  |
-| Professional or semi-professional | Profesionist sau semiprofesionist | 6.7 |  |
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I miss most returns, even of slow serves | Ratez majoritatea retururilor, chiar și la servicii lente | 0.0 |  |  |  |
+| I get slow serves back, but rarely where I want | Trimit înapoi serviciile lente, dar rar unde vreau | 1.6 |  |  |  |
+| I return medium serves deep or cross-court most of the time | De cele mai multe ori returnez serviciile medii lung sau în diagonală | 3.1 |  |  |  |
+| I return fast serves, and attack a weak second serve | Returnez servicii rapide și atac al doilea serviciu când e slab | 4.6 |  |  |  |
+| My return puts strong servers under pressure | Cu returul pun presiune pe jucători buni la serviciu | 5.8 |  |  |  |
+
+**6. When you come to the net, or have to...** / *Când urci la fileu sau ești nevoit să urci...*
+
+Scored, weight 1.
+
+Line above it: Volleys in padel do not count here. / *Voleurile din padel nu contează aici.*
+
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I usually miss the volley | De obicei ratez voleul | 0.1 |  |  |  |
+| I can volley a ball hit straight at me | Pot face voleu la o minge trimisă direct la mine | 1.6 |  |  |  |
+| I stay back by choice, but I can volley a slow ball on both sides | Stau în spate din alegere, dar pot face voleu la o minge lentă pe ambele părți | 3.1 |  |  |  |
+| I volley on both sides with control and put away easy smashes | Fac voleu controlat pe ambele părți și dau smash la mingile ușoare | 3.8 |  |  |  |
+| I follow a good shot to the net and usually win the point there | Urc la fileu după o lovitură bună și de obicei câștig punctul acolo | 4.8 |  |  |  |
+| I finish points at the net with volleys and smashes, even against pace | Termin punctele la fileu cu voleuri și smash-uri, chiar și la mingi rapide | 5.8 |  |  |  |
+
+**7. In doubles...** / *La dublu...*
+
+Scored, weight 1.5. Follow-up: shown only after "Doubles", "Both" to "Do you mostly play singles or doubles?".
+
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I am often not sure where to stand, or I stay at the back | Adesea nu știu unde să stau sau rămân în spate | 0.3 |  |  |  |
+| We play one up and one back and mostly stay there | Jucăm unul la fileu și unul în spate și cam rămânem așa | 2.1 |  |  |  |
+| I move with my partner, and lob over the net player when I am in trouble | Mă mișc împreună cu partenerul și dau lob peste jucătorul de la fileu când sunt în dificultate | 3.4 |  |  |  |
+| I poach at the net when it is on, and we switch sides when we are lobbed | Intru pe mingea de la fileu când se poate și schimbăm partea când primim lob | 4.6 |  |  |  |
+| We play to a plan: we close the net together and finish points there | Jucăm după un plan: urcăm împreună la fileu și terminăm punctele acolo | 5.8 |  |  |  |
+
+**8. When did you last play tennis every week for a few months?** / *Când ai jucat ultima dată tenis în fiecare săptămână, câteva luni la rând?*
+
+Scored with weight 0: it only sets caps and limits.
+
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| I still do | Încă joc în fiecare săptămână |  |  |  |  |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.8 |
+| Within the last year | În ultimul an |  |  |  |  |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.8 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 4.5 |
+| Never | Niciodată |  |  |  | years, highest at most 3.0 |
+
+**9. How long have you played tennis, in total?** / *De cât timp joci tenis, în total?*
+
+Scored, weight 0.5.
+
+Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
+
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Less than a year | Mai puțin de un an | 0.8 | 2.5 |  |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.4 | 4.5 |  |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.7 |  |  |  |
+| More than 5 years | Mai mult de 5 ani | 4.9 |  |  |  |
+
+**10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat tenis?*
+
+Scored, weight 1.5.
+
+| Answer | Răspuns | Value | Cap | Floor | Limit |
+|---|---|---|---|---|---|
+| Only with friends | Doar cu prietenii | 1.8 |  |  |  |
+| Lessons or a club group, never licensed | Lecții sau o grupă la club, fără legitimație | 3.1 |  |  |  |
+| Amateur tournaments or leagues | Turnee sau ligi de amatori | 3.6 |  |  |  |
+| Licensed as a junior, a few federation tournaments | Am avut legitimație la juniori și am jucat câteva turnee ale federației | 4.1 |  | 3.0 |  |
+| Ranked as a junior, or national junior championships | Cu clasament național la juniori sau la campionatele naționale de juniori | 5.3 |  | 4.5 |  |
+| Licensed as a senior, in national competitions | Am avut legitimație la seniori și am jucat în competiții naționale | 5.9 |  | 5.0 |  |
+| A national senior ranking, or international (ITF) tournaments | Cu clasament național la seniori sau în turnee internaționale (ITF) | 7.0 |  | 5.5 |  |
 
 
 ## Padel

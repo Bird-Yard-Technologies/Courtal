@@ -4,7 +4,7 @@ repo = sys.argv[1]
 _t = tempfile.mkdtemp(); os.makedirs(os.path.join(_t, "docs")); sys.argv = ["level-survey.py", _t]
 with contextlib.redirect_stdout(io.StringIO()):
     spec = importlib.util.spec_from_file_location("ls", f"{repo}/docs/level-survey.py"); ls = importlib.util.module_from_spec(spec); spec.loader.exec_module(ls)
-qs = ls.survey("padel")
+qs = getattr(ls, "survey_v1", ls.survey)("padel")  # version 1, as phase 1 ran it
 def sc(a): return ls.score(qs, {q["id"]: q["answers"][a[q["id"]]]["id"] for q in qs})
 base = dict(
  A=dict(placement=2, volley=3, walls=1, overhead=4, years=4, coaching=3, frequency=2, competition=2),

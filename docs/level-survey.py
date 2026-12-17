@@ -211,9 +211,11 @@ POSITIONS = {"tennis": set(), "padel": {"right", "left"}, "football": {"gk", "de
 HISTORY = ["years", "highest"]
 
 
-def a(id, en, ro, value=None, cap=None, limit=None, position=None, desc=None):
+def a(id, en, ro, value=None, cap=None, limit=None, position=None, desc=None, limit_on=None, floor=None):
     """An answer. value: the level it points to (scored questions only). cap: the most the level can be. limit: the
-    most the listed questions' values can be. position: the preferred position it sets. desc: (en, ro) second line."""
+    most the values of the questions in limit_on (by default the history: years and highest) can be. position: the
+    preferred position it sets. desc: (en, ro) second line. floor: the least the level can be, from past competition;
+    a limit on its question lowers it too."""
     out = {"id": id, "en": en, "ro": ro}
     if desc:
         out["descriptionEn"], out["descriptionRo"] = desc
@@ -221,8 +223,10 @@ def a(id, en, ro, value=None, cap=None, limit=None, position=None, desc=None):
         out["value"] = value
     if cap is not None:
         out["cap"] = cap
+    if floor is not None:
+        out["floor"] = floor
     if limit is not None:
-        out["limit"] = {"questions": list(HISTORY), "max": limit}
+        out["limit"] = {"questions": list(limit_on or HISTORY), "max": limit}
     if position is not None:
         out["positionId"] = position
     return out
@@ -257,14 +261,14 @@ def anchor(sport):
             f"pe cel care te plasează mai jos. Răspunde doar pentru {ro_s}: alte sporturi nu contează aici.")
 
 
-def frequency(sport):
+def frequency(sport, weight=1.0):
     en_s, ro_s = names(sport)
     return q("frequency", f"In the last three months, how often have you played {en_s}?",
              f"În ultimele trei luni, cât de des ai jucat {ro_s}?", [
                  a("rarely", "Once or twice, or not at all", "O dată sau de două ori, sau deloc", 1.0),
                  a("monthly", "About once or twice a month", "Cam o dată sau de două ori pe lună", 2.3),
                  a("weekly", "About once a week", "Cam o dată pe săptămână", 3.3),
-                 a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)])
+                 a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)], weight=weight)
 
 
 def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
@@ -272,24 +276,24 @@ def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
     en_s, ro_s = names(sport)
     return q("recency", f"When did you last play {en_s} every week for a few months?",
              f"Când ai jucat ultima dată {ro_s} în fiecare săptămână, câteva luni la rând?", [
-                 a("now", "I do now", "Joc așa și acum"),
-                 a("back", "I do now, after a break of a year or more",
-                   "Joc așa și acum, după o pauză de un an sau mai mult", limit=back),
+                 a("now", "I still do", "Încă joc în fiecare săptămână"),
+                 a("back", "I do again now, after a break of a year or more",
+                   "Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult", limit=back),
                  a("year", "Within the last year", "În ultimul an"),
                  a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three),
                  a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older),
                  a("never", "Never", "Niciodată", limit=never)], weight=0.0)
 
 
-def years(sport):
+def years(sport, weight=1.0, under1_cap=3.0):
     en_s, ro_s = names(sport)
     return q("years", f"How long have you played {en_s}, in total?", f"De cât timp joci {ro_s}, în total?", [
-        a("under1", "Less than a year", "Mai puțin de un an", 1.2, cap=3.0),
+        a("under1", "Less than a year", "Mai puțin de un an", 1.2, cap=under1_cap),
         a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.5, cap=4.5),
         a("3to5", "3 to 5 years", "Între 3 și 5 ani", 3.5),
         a("over5", "More than 5 years", "Mai mult de 5 ani", 4.5)],
-        note=("Count only the time you were playing, not the breaks.",
-              "Socotește doar perioadele în care ai jucat, fără pauze."))
+        weight=weight, note=("Count only the time you were playing, not the breaks.",
+                             "Socotește doar perioadele în care ai jucat, fără pauze."))
 
 
 # Highest level ever: separate from today, junior and senior apart, in Romanian terms. Each sport adapts the answers.
@@ -306,11 +310,12 @@ HIGHEST = [
 ]
 
 
-def highest(sport, answers=HIGHEST):
+def highest(sport, answers=HIGHEST, weight=1.0):
+    """answers: (id, en, ro, value) or (id, en, ro, value, floor)."""
     en_s, ro_s = names(sport)
     return q("highest", f"What is the highest level of {en_s} you have ever played?",
              f"Care este cel mai înalt nivel la care ai jucat {ro_s}?",
-             [a(i, en, ro, v) for i, en, ro, v in answers])
+             [a(x[0], x[1], x[2], x[3], floor=x[4] if len(x) > 4 else None) for x in answers], weight=weight)
 
 
 def history(sport):
@@ -318,8 +323,128 @@ def history(sport):
     return [frequency(sport), recency(sport), years(sport), highest(sport)]
 
 
+def skill(id, en, ro, answers, values, weight=2.0, note=None, show_if=None):
+    """A skill question: answers (en, ro) or (en, ro, (desc en, desc ro)) from weakest to strongest, with their values."""
+    assert len(answers) == len(values), id
+    return q(id, en, ro, [a(str(i + 1), x[0], x[1], v, desc=x[2] if len(x) > 2 else None)
+                          for i, (x, v) in enumerate(zip(answers, values))],
+             weight=weight, note=note, show_if=show_if)
+
+
+def spread(questions, k, centre, clip=None, clip_on=()):
+    """Moves every answer value away from the centre by a factor k, kept within 0 to 7 and rounded to 0.1. A weighted
+    average of several answers lands nearer the middle than the answers themselves, so strong players come out too low
+    and weak ones too high; one factor per sport corrects that without retuning each value. Caps, floors and limits
+    are levels, not answer values, and stay as written. clip: the most a value of the questions in clip_on can be after
+    that, so one over-claimed skill answer cannot lift a player a whole band."""
+    for x in questions:
+        for y in x["answers"]:
+            if "value" in y:
+                v = centre + k * (y["value"] - centre)
+                if clip is not None and x["id"] in clip_on:
+                    v = min(v, clip)
+                y["value"] = round(min(max(v, 0.0), 7.0) + 1e-9, 1)
+    return questions
+
+
+def tennis(sport):
+    """COURTAL-182. Research, panel reviews and simulations: research/survey-rewrite/tennis.md. Tennis drops the shared
+    frequency question for a return of serve question: the panel found frequency measures exposure, not level."""
+    skills = ["rally", "serve", "return", "net"]
+    return spread([
+        q("format", "Do you mostly play singles or doubles?", "Ce joci de obicei, simplu sau dublu?", [
+            a("singles", "Singles", "Simplu"), a("doubles", "Doubles", "Dublu"),
+            a("both", "Both", "Și simplu, și dublu")], scored=False),
+        q("now", "What kind of tennis do you play now?", "Ce fel de tenis joci acum?", [
+            a("lessons", "I only take lessons, and have not played a full set with the score kept",
+              "Iau doar lecții și nu am jucat încă un set întreg, cu scor", 0.8, cap=2.5),
+            a("hit", "I hit with friends, but we rarely keep score", "Bat mingea cu prietenii, dar rar ținem scorul",
+              1.8, limit=4.5, limit_on=skills),
+            a("sets", "I play sets with the score kept, with friends or at a club",
+              "Joc seturi cu scor, cu prietenii sau la un club", 3.3, limit=4.5, limit_on=skills),
+            a("league", "I play matches in a league or in amateur tournaments",
+              "Joc meciuri în ligi sau în turnee de amatori", 3.6, limit=4.5, limit_on=skills),
+            a("licensed", "I play federation competitions, with a licence (legitimație)",
+              "Joc în competiții ale federației (FRT), cu legitimație", 5.0)], weight=1.0),
+        skill("rally", "From the back of the court, against a ball at medium pace...",
+              "De pe linia de fund, la o minge cu ritm mediu...", [
+                  ("I often miss after two or three shots", "Greșesc des după două sau trei lovituri"),
+                  ("I keep a slow rally going, but I cannot choose where the ball goes",
+                   "Țin un schimb lent, dar nu pot alege încotro merge mingea"),
+                  ("I keep the rally going and can place the ball, for example to my opponent's backhand",
+                   "Țin schimbul și pot plasa mingea, de exemplu spre backhandul adversarului"),
+                  ("I keep the ball deep in most rallies and rarely miss a medium ball",
+                   "Țin mingea lungă în majoritatea schimburilor și rar greșesc o minge medie"),
+                  ("I change pace and spin on purpose, and handle high balls",
+                   "Schimb ritmul și efectul intenționat și mă descurc cu mingile înalte"),
+                  ("I handle pace and finish points with deep or angled shots",
+                   "Fac față mingilor rapide și termin punctele cu lovituri lungi sau în unghi")],
+              [0.5, 1.8, 3.0, 4.0, 4.8, 5.6], weight=2.5, note=anchor(sport)),
+        skill("serve", "When you serve in a match...", "Când servești într-un meci...", [
+            ("I serve underarm, or most of my serves do not go in",
+             "Servesc de jos sau majoritatea serviciilor nu intră"),
+            ("My serves go in slowly, but I still double fault in some games",
+             "Servesc încet și tot fac duble greșeli în unele ghemuri"),
+            ("My second serve goes in reliably; double faults are rare",
+             "Al doilea serviciu intră sigur; dublele greșeli sunt rare"),
+            ("I place both serves and put spin on the second",
+             "Îmi plasez ambele servicii și îi dau efect celui de-al doilea"),
+            ("My serve wins free points against strong players, also under pressure",
+             "Câștig puncte directe din serviciu cu jucători buni, și sub presiune")],
+              [0.5, 1.8, 3.0, 4.2, 5.6]),
+        skill("return", "When you return a serve...", "Când returnezi un serviciu...", [
+            ("I miss most returns, even of slow serves", "Ratez majoritatea retururilor, chiar și la servicii lente"),
+            ("I get slow serves back, but rarely where I want", "Trimit înapoi serviciile lente, dar rar unde vreau"),
+            ("I return medium serves deep or cross-court most of the time",
+             "De cele mai multe ori returnez serviciile medii lung sau în diagonală"),
+            ("I return fast serves, and attack a weak second serve",
+             "Returnez servicii rapide și atac al doilea serviciu când e slab"),
+            ("My return puts strong servers under pressure", "Cu returul pun presiune pe jucători buni la serviciu")],
+              [0.5, 1.8, 3.0, 4.2, 5.5], weight=1.5),
+        skill("net", "When you come to the net, or have to...", "Când urci la fileu sau ești nevoit să urci...", [
+            ("I usually miss the volley", "De obicei ratez voleul"),
+            ("I can volley a ball hit straight at me", "Pot face voleu la o minge trimisă direct la mine"),
+            ("I stay back by choice, but I can volley a slow ball on both sides",
+             "Stau în spate din alegere, dar pot face voleu la o minge lentă pe ambele părți"),
+            ("I volley on both sides with control and put away easy smashes",
+             "Fac voleu controlat pe ambele părți și dau smash la mingile ușoare"),
+            ("I follow a good shot to the net and usually win the point there",
+             "Urc la fileu după o lovitură bună și de obicei câștig punctul acolo"),
+            ("I finish points at the net with volleys and smashes, even against pace",
+             "Termin punctele la fileu cu voleuri și smash-uri, chiar și la mingi rapide")],
+              [0.6, 1.8, 3.0, 3.6, 4.4, 5.4], weight=1.0,
+              note=("Volleys in padel do not count here.", "Voleurile din padel nu contează aici.")),
+        skill("doubles", "In doubles...", "La dublu...", [
+            ("I am often not sure where to stand, or I stay at the back",
+             "Adesea nu știu unde să stau sau rămân în spate"),
+            ("We play one up and one back and mostly stay there",
+             "Jucăm unul la fileu și unul în spate și cam rămânem așa"),
+            ("I move with my partner, and lob over the net player when I am in trouble",
+             "Mă mișc împreună cu partenerul și dau lob peste jucătorul de la fileu când sunt în dificultate"),
+            ("I poach at the net when it is on, and we switch sides when we are lobbed",
+             "Intru pe mingea de la fileu când se poate și schimbăm partea când primim lob"),
+            ("We play to a plan: we close the net together and finish points there",
+             "Jucăm după un plan: urcăm împreună la fileu și terminăm punctele acolo")],
+              [0.8, 2.2, 3.3, 4.2, 5.2], weight=1.5, show_if=("format", ["doubles", "both"])),
+        recency(sport, back=4.8, one_to_three=4.8, older=4.5, never=3.0),
+        years(sport, weight=0.5, under1_cap=2.5),
+        highest(sport, [
+            ("friends", "Only with friends", "Doar cu prietenii", 2.0),
+            ("group", "Lessons or a club group, never licensed", "Lecții sau o grupă la club, fără legitimație", 3.0),
+            ("amateur", "Amateur tournaments or leagues", "Turnee sau ligi de amatori", 3.4),
+            ("junior", "Licensed as a junior, a few federation tournaments",
+             "Am avut legitimație la juniori și am jucat câteva turnee ale federației", 3.8, 3.0),
+            ("ranked", "Ranked as a junior, or national junior championships",
+             "Cu clasament național la juniori sau la campionatele naționale de juniori", 4.8, 4.5),
+            ("senior", "Licensed as a senior, in national competitions",
+             "Am avut legitimație la seniori și am jucat în competiții naționale", 5.3, 5.0),
+            ("top", "A national senior ranking, or international (ITF) tournaments",
+             "Cu clasament național la seniori sau în turnee internaționale (ITF)", 6.3, 5.5)], weight=1.5),
+    ], k=1.25, centre=2.8, clip=5.8, clip_on=skills + ["doubles"])
+
+
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
-NEW = {}
+NEW = {"tennis": tennis}
 VERSION_NEW = 2
 
 
@@ -361,7 +486,8 @@ def check(sport, questions):
                 for t in y.get("limit", {}).get("questions", []):
                     assert t in ids, f"{sport}.{x['id']}.{y['id']}: limit on unknown question {t}"
             else:
-                assert not {"value", "cap", "limit"} & set(y), f"{sport}.{x['id']}.{y['id']}: context answers are unscored"
+                assert not {"value", "cap", "limit", "floor"} & set(y), \
+                    f"{sport}.{x['id']}.{y['id']}: context answers are unscored"
         seen[x["id"]] = x
     assert any(x["scored"] and x.get("weight", 0) > 0 and not x.get("showIf") for x in questions), \
         f"{sport}: needs a scored question every player sees"
@@ -411,8 +537,8 @@ def score(questions, choice):
     1. Only the questions shown count; every shown question needs an answer, a hidden one must have none.
     2. Context questions (scored false) are stored, never scored.
     3. Limits: a chosen answer's limit lowers the values of the questions it names to at most its max.
-    4. Level = the weighted average of the scored answers' values, at most the lowest cap they set, kept within 0 to 7
-       and rounded to 0.1."""
+    4. Level = the weighted average of the scored answers' values, at least the highest floor they set (each floor at
+       most its question's limit), then at most the lowest cap, kept within 0 to 7 and rounded to 0.1."""
     visible = shown(questions, choice)
     ids = {x["id"] for x in visible}
     assert set(choice) <= {x["id"] for x in questions}, f"unknown questions {set(choice) - {x['id'] for x in questions}}"
@@ -425,7 +551,7 @@ def score(questions, choice):
         lim = chosen[x["id"]].get("limit")
         for t in (lim or {}).get("questions", []):
             limit[t] = min(limit.get(t, 7.0), lim["max"])
-    total = weight = 0.0
+    total = weight = floor = 0.0
     cap = 7.0
     for x in scored:
         y = chosen[x["id"]]
@@ -433,7 +559,8 @@ def score(questions, choice):
             total += x["weight"] * min(y["value"], limit.get(x["id"], 7.0))
             weight += x["weight"]
         cap = min(cap, y.get("cap", 7.0))
-    level = min(total / weight, cap)
+        floor = max(floor, min(y.get("floor", 0.0), limit.get(x["id"], 7.0)))
+    level = min(max(total / weight, floor), cap)
     return round(min(max(level, 0.0), 7.0) + 1e-9, 1)
 
 
@@ -459,7 +586,7 @@ def render(sport, questions):
         if "noteEn" in x:
             md += [f"Line above it: {x['noteEn']} / *{x['noteRo']}*", ""]
         if x["scored"]:
-            md += ["| Answer | Răspuns | Value | Cap | Limit |", "|---|---|---|---|---|"]
+            md += ["| Answer | Răspuns | Value | Cap | Floor | Limit |", "|---|---|---|---|---|---|"]
         else:
             md += ["| Answer | Răspuns | Sets position |", "|---|---|---|"]
         for y in x["answers"]:
@@ -469,9 +596,10 @@ def render(sport, questions):
             if x["scored"]:
                 value = f"{y['value']:.1f}" if "value" in y else ""
                 cap = f"{y['cap']:.1f}" if "cap" in y else ""
+                flo = f"{y['floor']:.1f}" if "floor" in y else ""
                 lim = y.get("limit")
                 lim = f"{', '.join(lim['questions'])} at most {lim['max']:.1f}" if lim else ""
-                md.append(f"| {en} | {ro} | {value} | {cap} | {lim} |")
+                md.append(f"| {en} | {ro} | {value} | {cap} | {flo} | {lim} |")
             else:
                 md.append(f"| {en} | {ro} | {y.get('positionId', '')} |")
         md.append("")
@@ -636,8 +764,11 @@ def new_shape_md():
         "year or more, 3.5; 1 to 3 years ago, 4.5; more than 3 years ago, 3.5; never, 2.5.",
         "4. **Level = the weighted average** of the scored answers' values, after limits, over the questions with a "
         "weight above 0.",
-        "5. **Caps:** the lowest cap among the chosen answers is the most the level can be.",
-        "6. Kept within 0 and 7 and rounded to 0.1. On the result screen the player can move it by up to 0.5 (D24).",
+        "5. **Floors:** an answer about past competition can set the least the level can be, as USTA's self-rating "
+        "guidelines set minimums from past competition (added in COURTAL-182). A limit on its question lowers the "
+        "floor too, so old competition counts for less.",
+        "6. **Caps:** the lowest cap among the chosen answers is the most the level can be. A cap wins over a floor.",
+        "7. Kept within 0 and 7 and rounded to 0.1. On the result screen the player can move it by up to 0.5 (D24).",
         "",
         "### Illustration",
         "",
@@ -676,6 +807,7 @@ def new_shape_md():
         "| Question | `showIf` | A follow-up: `{\"question\": id, \"answers\": [ids]}` |",
         "| Answer | `value` | Scored questions with a weight above 0 |",
         "| Answer | `cap` | Optional, the most the level can be |",
+        "| Answer | `floor` | Optional, the least the level can be; a limit on its question lowers it |",
         "| Answer | `limit` | Optional, `{\"questions\": [ids], \"max\": number}` |",
         "| Answer | `positionId` | Optional, the preferred position it sets |",
         "| Answer | `descriptionEn`, `descriptionRo` | Optional second line |",
