@@ -1,0 +1,362 @@
+package app.courtal.management;
+
+import app.courtal.common.error.ApiException;
+import app.courtal.common.error.ProblemHandler;
+import app.courtal.management.CalendarStore.Booking;
+import app.courtal.management.CalendarStore.Court;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * What the calendar's admins do with bookings and blocked times (COURTAL-236). An admin may go past opening hours,
+ * closed days and the players' booking rules, but never the overlap rule, and never before today. Every change needs
+ * the {@code version} the admin was looking at, so two admins at once never overwrite each other.
+ */
+@Component
+public class CalendarBookings {
+
+    /** What changes on a booking; null fields stay as they are. An empty phone takes the number off. */
+    public record BookingChange(
+            int version,
+            String customerName,
+            String customerPhone,
+            UUID courtId,
+            String sportId,
+            Instant startsAt,
+            Integer lengthMinutes,
+            Boolean paid,
+            Boolean noShow) {}
+
+    public record BlockChange(int version, UUID courtId, String reason, Instant startsAt, Integer lengthMinutes) {}
+
+    private final CalendarStore store;
+    private final JdbcTemplate jdbc;
+    private final Clock clock;
+    private final BookingChanges changes;
+
+    CalendarBookings(CalendarStore store, JdbcTemplate jdbc, Clock clock, BookingChanges changes) {
+        this.store = store;
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.changes = changes;
+    }
+
+    // ---------------------------------------------------------------- bookings
+
+    public Booking add(
+            UUID venueId,
+            String customerName,
+            String customerPhone,
+            UUID courtId,
+            String sportId,
+            Instant startsAt,
+            int lengthMinutes,
+            boolean paid) {
+        Court court = activeCourt(venueId, courtId, "court-not-found");
+        notBeforeToday("startsAt", startsAt);
+        String phone = phone(customerPhone);
+        return orTaken(() -> store.book(new CalendarStore.NewBooking(
+                venueId,
+                court.id(),
+                sport(court, sportId),
+                startsAt,
+                lengthMinutes,
+                "manual",
+                customerName.strip(),
+                phone,
+                price(court, lengthMinutes),
+                paid,
+                null)));
+    }
+
+    @Transactional
+    public Booking change(UUID venueId, UUID bookingId, BookingChange c) {
+        Booking b = own(venueId, bookingId, "booking", "booking-not-found");
+        if ("cancelled".equals(b.status())) {
+            throw conflict("booking-cancelled", "Booking cancelled", "This booking was cancelled. Add a new one.");
+        }
+        if (b.version() != c.version()) {
+            throw changed();
+        }
+        Court court = c.courtId() == null || c.courtId().equals(b.courtId())
+                ? store.court(b.courtId()).orElseThrow()
+                : activeCourt(venueId, c.courtId(), "court-not-found");
+        Instant starts = c.startsAt() == null ? b.startsAt() : c.startsAt();
+        int length = c.lengthMinutes() == null ? b.lengthMinutes() : c.lengthMinutes();
+        boolean moved = !court.id().equals(b.courtId()) || !starts.equals(b.startsAt()) || length != b.lengthMinutes();
+        if (c.startsAt() != null && !starts.equals(b.startsAt())) {
+            notBeforeToday("startsAt", starts);
+        }
+        String sport = b.sportId();
+        if (c.sportId() != null || !court.sportIds().contains(sport)) {
+            sport = sport(
+                    court, c.sportId() != null ? c.sportId() : (court.sportIds().size() == 1 ? null : sport));
+        }
+        int price =
+                !court.id().equals(b.courtId()) || length != b.lengthMinutes() ? price(court, length) : b.priceRon();
+        String name =
+                c.customerName() == null ? b.customerName() : c.customerName().strip();
+        String phone = c.customerPhone() == null ? b.customerPhone() : phone(c.customerPhone());
+        String finalSport = sport;
+        int[] updated = new int[1];
+        orTaken(() -> CalendarStore.insert(() -> updated[0] = jdbc.update(
+                """
+                UPDATE court_bookings
+                SET court_id = ?, starts_at = ?, ends_at = ?, sport_id = ?, customer_name = ?, customer_phone = ?,
+                    price_ron = ?, paid = ?, no_show = ?, version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ? AND status = 'confirmed'
+                """,
+                court.id(),
+                Timestamp.from(starts),
+                Timestamp.from(starts.plusSeconds(length * 60L)),
+                finalSport,
+                name,
+                phone,
+                price,
+                c.paid() == null ? b.paid() : c.paid(),
+                c.noShow() == null ? b.noShow() : c.noShow(),
+                bookingId,
+                c.version())));
+        if (updated[0] == 0) {
+            throw changed();
+        }
+        Booking after = store.booking(bookingId).orElseThrow();
+        if (moved) {
+            changes.moved(b, after);
+        }
+        return after;
+    }
+
+    /** Cancels a booking; one already cancelled is fine, whatever its version. */
+    @Transactional
+    public Booking cancel(UUID venueId, UUID bookingId, int version) {
+        Booking b = own(venueId, bookingId, "booking", "booking-not-found");
+        if ("cancelled".equals(b.status())) {
+            return b;
+        }
+        if (b.version() != version) {
+            throw changed();
+        }
+        int updated = jdbc.update("""
+                UPDATE court_bookings
+                SET status = 'cancelled', cancelled_by = 'venue', version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ? AND status = 'confirmed'
+                """, bookingId, version);
+        if (updated == 0) {
+            throw changed();
+        }
+        Booking after = store.booking(bookingId).orElseThrow();
+        changes.cancelled(after);
+        return after;
+    }
+
+    // ---------------------------------------------------------------- blocks
+
+    public Booking block(UUID venueId, UUID courtId, String reason, Instant startsAt, int lengthMinutes) {
+        Court court = activeCourt(venueId, courtId, "court-not-found");
+        notBeforeToday("startsAt", startsAt);
+        return orTaken(() -> store.block(venueId, court.id(), startsAt, lengthMinutes, reason));
+    }
+
+    @Transactional
+    public Booking changeBlock(UUID venueId, UUID blockId, BlockChange c) {
+        Booking b = own(venueId, blockId, "block", "block-not-found");
+        if (b.version() != c.version()) {
+            throw conflict(
+                    "block-changed", "Changed meanwhile", "Someone changed this blocked time meanwhile. Load again.");
+        }
+        Court court = c.courtId() == null || c.courtId().equals(b.courtId())
+                ? store.court(b.courtId()).orElseThrow()
+                : activeCourt(venueId, c.courtId(), "court-not-found");
+        Instant starts = c.startsAt() == null ? b.startsAt() : c.startsAt();
+        if (c.startsAt() != null && !starts.equals(b.startsAt())) {
+            notBeforeToday("startsAt", starts);
+        }
+        int length = c.lengthMinutes() == null ? b.lengthMinutes() : c.lengthMinutes();
+        int[] updated = new int[1];
+        orTaken(() -> CalendarStore.insert(() -> updated[0] = jdbc.update(
+                """
+                UPDATE court_bookings
+                SET court_id = ?, starts_at = ?, ends_at = ?, block_reason = ?, version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ?
+                """,
+                court.id(),
+                Timestamp.from(starts),
+                Timestamp.from(starts.plusSeconds(length * 60L)),
+                c.reason() == null ? b.blockReason() : c.reason(),
+                blockId,
+                c.version())));
+        if (updated[0] == 0) {
+            throw conflict(
+                    "block-changed", "Changed meanwhile", "Someone changed this blocked time meanwhile. Load again.");
+        }
+        return store.booking(blockId).orElseThrow();
+    }
+
+    /** Opens a blocked time again. */
+    public void unblock(UUID venueId, UUID blockId) {
+        own(venueId, blockId, "block", "block-not-found");
+        jdbc.update("DELETE FROM court_bookings WHERE id = ? AND kind = 'block'", blockId);
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    /** Confirmed bookings and blocks starting between two instants, at a venue or on one court, soonest first. */
+    public List<Booking> between(UUID venueId, UUID courtId, Instant from, Instant to) {
+        List<Object> args = new ArrayList<>(List.of(venueId, Timestamp.from(from), Timestamp.from(to)));
+        String court = "";
+        if (courtId != null) {
+            court = " AND b.court_id = ?";
+            args.add(courtId);
+        }
+        return jdbc.query(
+                "SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,"
+                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show,"
+                        + " b.cancelled_by, b.block_reason, b.version"
+                        + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
+                        + " WHERE b.venue_id = ? AND b.status = 'confirmed' AND b.starts_at >= ? AND b.starts_at < ?"
+                        + court
+                        + " ORDER BY b.starts_at, c.sort_order",
+                CalendarStore.BOOKING,
+                args.toArray());
+    }
+
+    /**
+     * Bookings whose name has the text, with or without diacritics and capitals, or whose phone has its digits.
+     * Coming ones first, soonest first, then past ones, newest first. Cancelled ones are left out.
+     */
+    public List<Booking> search(UUID venueId, String text, int offset, int limit) {
+        String name = "%" + fold(text) + "%";
+        String digits = text.replaceAll("[^0-9]", "");
+        if (digits.startsWith("00")) {
+            digits = digits.substring(2);
+        } else if (digits.startsWith("0")) {
+            digits = digits.substring(1);
+        }
+        String phone = digits.length() >= 3 ? "%" + digits + "%" : null;
+        return jdbc.query(
+                """
+                SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,
+                       b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show,
+                       b.cancelled_by, b.block_reason, b.version
+                FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
+                WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'
+                  AND (lower(translate(coalesce(b.customer_name, ''), 'ăâîșşțţĂÂÎȘŞȚŢ', 'aaissttaaisstt')) LIKE ?
+                       OR (?::text IS NOT NULL AND regexp_replace(coalesce(b.customer_phone, ''), '[^0-9]', '', 'g')
+                                                   LIKE ?::text))
+                ORDER BY (b.ends_at > ?) DESC,
+                         CASE WHEN b.ends_at > ? THEN extract(epoch FROM b.starts_at)
+                              ELSE -extract(epoch FROM b.starts_at) END,
+                         b.id
+                LIMIT ? OFFSET ?
+                """,
+                CalendarStore.BOOKING,
+                venueId,
+                name,
+                phone,
+                phone,
+                Timestamp.from(clock.instant()),
+                Timestamp.from(clock.instant()),
+                limit,
+                offset);
+    }
+
+    static String fold(String s) {
+        return java.text.Normalizer.normalize(s.strip(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT);
+    }
+
+    // ---------------------------------------------------------------- checks
+
+    private Booking own(UUID venueId, UUID id, String kind, String notFound) {
+        Optional<Booking> b = store.booking(id);
+        if (b.isEmpty()
+                || !b.get().venueId().equals(venueId)
+                || !kind.equals(b.get().kind())) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    notFound,
+                    kind.equals("block") ? "Blocked time not found" : "Booking not found",
+                    kind.equals("block") ? "This blocked time does not exist." : "This booking does not exist.");
+        }
+        return b.get();
+    }
+
+    Court activeCourt(UUID venueId, UUID courtId, String type) {
+        return store.court(courtId)
+                .filter(c -> c.venueId().equals(venueId) && c.active())
+                .orElseThrow(() ->
+                        new ApiException(HttpStatus.NOT_FOUND, type, "Court not found", "This court does not exist."));
+    }
+
+    private void notBeforeToday(String field, Instant startsAt) {
+        LocalDate today = LocalDate.now(clock.withZone(Availability.ZONE));
+        if (startsAt.atZone(Availability.ZONE).toLocalDate().isBefore(today)) {
+            throw ProblemHandler.fieldProblem(field, "A booking cannot start on a day that has passed.");
+        }
+    }
+
+    private static String sport(Court court, String sportId) {
+        if (sportId == null) {
+            if (court.sportIds().size() == 1) {
+                return court.sportIds().getFirst();
+            }
+            throw ProblemHandler.fieldProblem("sportId", "Choose the sport: this court has several.");
+        }
+        if (!court.sportIds().contains(sportId)) {
+            throw ProblemHandler.fieldProblem("sportId", "This court does not have this sport.");
+        }
+        return sportId;
+    }
+
+    /** The court's price per hour times the length, rounded up to the whole leu. */
+    static int price(Court court, int lengthMinutes) {
+        return (court.pricePerHourRon() * lengthMinutes + 59) / 60;
+    }
+
+    private static String phone(String typed) {
+        if (typed == null || typed.isBlank()) {
+            return null;
+        }
+        return Phones.normalize(typed)
+                .orElseThrow(() -> ProblemHandler.fieldProblem("customerPhone", "This is not a phone number."));
+    }
+
+    /** The database's overlap refusal, as the calendar's {@code 409 slot-taken}. */
+    private static <T> T orTaken(java.util.function.Supplier<T> write) {
+        try {
+            return write.get();
+        } catch (CalendarStore.SlotTaken e) {
+            throw conflict("slot-taken", "Time taken", "The court has a booking or a blocked time then.");
+        }
+    }
+
+    private static void orTaken(Runnable write) {
+        orTaken(() -> {
+            write.run();
+            return null;
+        });
+    }
+
+    private static ApiException changed() {
+        return conflict(
+                "booking-changed",
+                "Changed meanwhile",
+                "Someone changed this booking meanwhile. Load the calendar again.");
+    }
+
+    private static ApiException conflict(String type, String title, String detail) {
+        return new ApiException(HttpStatus.CONFLICT, type, title, detail);
+    }
+}
