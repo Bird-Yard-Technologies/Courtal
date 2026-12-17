@@ -149,6 +149,12 @@ const TYPES = [
   "payment_request",
   "payment_reminder",
   "next_occurrence",
+  // COURTAL-173: who comes and goes, and the reminders.
+  "player_left",
+  "player_joined",
+  "removed_from_game",
+  "game_reminder",
+  "confirm_reminder",
 ] as const;
 
 export type NotificationsServer = {
