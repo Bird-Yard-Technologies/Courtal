@@ -5,6 +5,7 @@ import app.courtal.api.model.PlayerProfileDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.level.Levels;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.reference.ReferenceData;
 import app.courtal.safety.Blocks;
 import java.util.List;
@@ -17,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The sheet that opens when you tap a player: first name, initial, level in the sport, games played and preferred
- * position, and whether I blocked them. Never the last name, email or phone number, and never whether they blocked me.
+ * position, whether I blocked them, and their photo when I may see it. Never the last name, email or phone number, and never whether they blocked me.
  */
 @Service
 public class PlayerProfiles {
@@ -27,11 +28,18 @@ public class PlayerProfiles {
     private final PlayerStats stats;
     private final Levels levels;
     private final Blocks blocks;
+    private final ProfilePhotos photos;
 
     PlayerProfiles(
-            NamedParameterJdbcTemplate jdbc, ReferenceData reference, PlayerStats stats, Levels levels, Blocks blocks) {
+            NamedParameterJdbcTemplate jdbc,
+            ReferenceData reference,
+            PlayerStats stats,
+            Levels levels,
+            Blocks blocks,
+            ProfilePhotos photos) {
         this.levels = levels;
         this.blocks = blocks;
+        this.photos = photos;
         this.jdbc = jdbc;
         this.reference = reference;
         this.stats = stats;
@@ -58,7 +66,7 @@ public class PlayerProfiles {
                         userId,
                         firstName,
                         firstName.substring(0, 1).toUpperCase(),
-                        null, // avatarUrl: photos are served from COURTAL-205
+                        photos.address(viewer, userId),
                         sportId,
                         level == null ? null : LevelIdDto.fromValue(level),
                         stats.gamesPlayed(List.of(userId), sportId).getOrDefault(userId, 0),

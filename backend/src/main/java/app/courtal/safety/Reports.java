@@ -7,6 +7,7 @@ import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.common.mail.Email;
 import app.courtal.common.mail.EmailSender;
+import app.courtal.photo.ProfilePhotos;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,8 +27,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * "Report" on a player's sheet and on a chat message. Each report is stored and emailed to the team (the
- * {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are. The reported player is not told, and no response
- * ever shows who reported whom: the only answer is the receipt, to the reporter.
+ * {@code TEAM_EMAILS} setting), the way "Blocks me" bug reports are, with the photo the player has at that moment
+ * (COURTAL-205). The reported player is not told, and no response ever shows who reported whom: the only answer is the
+ * receipt, to the reporter.
  */
 @Service
 public class Reports {
@@ -41,13 +43,21 @@ public class Reports {
     private final RateLimiter limiter;
     private final Team team;
     private final Clock clock;
+    private final ProfilePhotos photos;
 
-    Reports(NamedParameterJdbcTemplate jdbc, EmailSender mail, RateLimiter limiter, Team team, Clock clock) {
+    Reports(
+            NamedParameterJdbcTemplate jdbc,
+            EmailSender mail,
+            RateLimiter limiter,
+            Team team,
+            Clock clock,
+            ProfilePhotos photos) {
         this.jdbc = jdbc;
         this.mail = mail;
         this.limiter = limiter;
         this.team = team;
         this.clock = clock;
+        this.photos = photos;
     }
 
     /** The chat message reported: its sender and text. */
@@ -84,10 +94,11 @@ public class Reports {
 
         UUID id = UUID.randomUUID();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        ProfilePhotos.Reported photo = photos.copyForReport(id, reported).orElse(null);
         jdbc.update(
                 """
-                INSERT INTO reports (id, reporter_id, reported_id, message_id, message_text, reason, text, created_at)
-                VALUES (:id, :me, :reported, :message, :messageText, :reason, :text, :now)
+                INSERT INTO reports (id, reporter_id, reported_id, message_id, message_text, photo_key, reason, text, created_at)
+                VALUES (:id, :me, :reported, :message, :messageText, :photo, :reason, :text, :now)
                 """,
                 new MapSqlParameterSource()
                         .addValue("id", id)
@@ -95,10 +106,11 @@ public class Reports {
                         .addValue("reported", reported)
                         .addValue("message", input.getMessageId())
                         .addValue("messageText", message == null ? null : message.text())
+                        .addValue("photo", photo == null ? null : photo.key())
                         .addValue("reason", input.getReason().getValue())
                         .addValue("text", text)
                         .addValue("now", Timestamp.from(now)));
-        tellTheTeam(id, me, reported, input, message, text);
+        tellTheTeam(id, me, reported, input, message, text, photo);
         return new ReportReceiptDto(id, now.atOffset(ZoneOffset.UTC));
     }
 
@@ -132,7 +144,14 @@ public class Reports {
     }
 
     /** Emails each team member. A failure is logged: the report is already saved. */
-    private void tellTheTeam(UUID id, UUID me, UUID reported, ReportInputDto input, Message message, String text) {
+    private void tellTheTeam(
+            UUID id,
+            UUID me,
+            UUID reported,
+            ReportInputDto input,
+            Message message,
+            String text,
+            ProfilePhotos.Reported photo) {
         String reason = input.getReason().getValue();
         List<String> lines = new ArrayList<>();
         lines.add(message == null ? "A report about a player." : "A report about a chat message.");
@@ -144,13 +163,16 @@ public class Reports {
             lines.add("Message id: " + input.getMessageId());
         }
         lines.add("Reported: " + firstName(reported) + " (" + reported + ")");
+        lines.add("Photo: " + (photo == null ? "none" : "attached"));
         lines.add("From: " + firstName(me) + " (" + me + ")");
         lines.add("Report: " + id);
         String body = String.join("\n", lines);
         String subject = (message == null ? "Report, player: " : "Report, chat message: ") + reason;
+        Email.Attachment attachment =
+                photo == null ? null : new Email.Attachment("photo.jpg", "image/jpeg", photo.photo());
         for (String to : team.emails()) {
             try {
-                mail.send(new Email(to, subject, body));
+                mail.send(new Email(to, subject, body, attachment));
             } catch (RuntimeException ex) {
                 log.error("Could not email {} about report {}", to, id, ex);
             }

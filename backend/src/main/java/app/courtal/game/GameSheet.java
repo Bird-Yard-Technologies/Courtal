@@ -10,6 +10,7 @@ import app.courtal.api.model.MyGameStatusDto;
 import app.courtal.api.model.OpenPositionDto;
 import app.courtal.api.model.PlayerSummaryDto;
 import app.courtal.api.model.VenueDto;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
@@ -35,6 +36,7 @@ public class GameSheet {
     private final Attendances attendances;
     private final SignUps signUps;
     private final Replacements replacements;
+    private final ProfilePhotos profilePhotos;
 
     GameSheet(
             ReferenceData reference,
@@ -42,13 +44,15 @@ public class GameSheet {
             PlayerStats stats,
             Attendances attendances,
             SignUps signUps,
-            Replacements replacements) {
+            Replacements replacements,
+            ProfilePhotos profilePhotos) {
         this.reference = reference;
         this.mapper = mapper;
         this.stats = stats;
         this.attendances = attendances;
         this.signUps = signUps;
         this.replacements = replacements;
+        this.profilePhotos = profilePhotos;
     }
 
     /** Call inside the transaction that loaded the game: it reads the memberships. */
@@ -82,6 +86,7 @@ public class GameSheet {
                 .distinct()
                 .toList();
         Map<UUID, String> names = mapper.firstNames(shown);
+        Map<UUID, String> photos = profilePhotos.addresses(viewer, people); // only those the viewer may see (D29, Q3)
         Map<UUID, String> levels = stats.levels(people, game.getSportId());
         Map<UUID, BigDecimal> surveyLevels = stats.surveyLevels(people, game.getSportId());
         Map<UUID, Integer> played = stats.gamesPlayed(people, game.getSportId());
@@ -104,16 +109,16 @@ public class GameSheet {
         }
 
         List<PlayerSummaryDto> players = new ArrayList<>(accepted.stream()
-                .map(m -> summary(m, names, surveyLevels, levels, played, ro, organiserView))
+                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, organiserView))
                 .toList());
         for (Membership m : leftLate) {
-            players.add(
-                    summary(m, names, surveyLevels, levels, played, ro, true).leftLate(true));
+            players.add(summary(m, names, photos, surveyLevels, levels, played, ro, true)
+                    .leftLate(true));
         }
         PlayerSummaryDto organiser = accepted.stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
                 .findFirst()
-                .map(m -> summary(m, names, surveyLevels, levels, played, ro, false))
+                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, false))
                 .orElseGet(() -> new PlayerSummaryDto(
                         null,
                         ro ? "Fost jucător" : "Former player",
@@ -178,7 +183,7 @@ public class GameSheet {
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),
-                                    summary(m, names, surveyLevels, levels, played, ro, false)
+                                    summary(m, names, photos, surveyLevels, levels, played, ro, false)
                                             .preferredPositionId(
                                                     m.getUserId() == null ? null : preferred.get(m.getUserId())),
                                     m.getPositionId(),
@@ -218,6 +223,7 @@ public class GameSheet {
     private static PlayerSummaryDto summary(
             Membership m,
             Map<UUID, String> names,
+            Map<UUID, String> photos,
             Map<UUID, BigDecimal> surveyLevels,
             Map<UUID, String> levels,
             Map<UUID, Integer> played,
@@ -229,7 +235,7 @@ public class GameSheet {
                 m.getUserId(),
                 p.getFirstName(),
                 p.getInitial(),
-                null, // avatarUrl: photos are served from COURTAL-205
+                m.getUserId() == null ? null : photos.get(m.getUserId()),
                 m.getUserId() == null ? null : surveyLevels.get(m.getUserId()),
                 level == null ? null : LevelIdDto.fromValue(level),
                 m.getUserId() == null ? 0 : played.getOrDefault(m.getUserId(), 0),
