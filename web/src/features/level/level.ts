@@ -47,21 +47,60 @@ export function levelBars(level: number): number {
   return Math.min(LEVEL_BARS, Math.floor(tenths(level) / 10) + 1);
 }
 
+export type LevelSurveyQuestion = LevelSurvey["questions"][number];
+
 /**
- * The answers to send, in the survey's order, or null while a question has none. An answer that is not one
- * of its question's (from an older copy of the survey) counts as none.
+ * The questions to show for the answers so far, in the survey's order (COURTAL-181). A follow-up shows once
+ * its question is shown and was answered with one of the answers in its `showIf`; a follow-up of a hidden
+ * question is hidden too, however deep. A question's `showIf` always points to an earlier one.
+ */
+export function shownQuestions(
+  survey: LevelSurvey,
+  picked: Readonly<Record<string, string>>,
+): LevelSurveyQuestion[] {
+  const shown = new Set<string>();
+  return survey.questions.filter((question) => {
+    const rule = question.showIf;
+    const show =
+      !rule || (shown.has(rule.questionId) && rule.answerIds.includes(picked[rule.questionId] ?? ""));
+    if (show) shown.add(question.id);
+    return show;
+  });
+}
+
+/** The answers without those to questions that are no longer shown, so going back and changing one drops them. */
+export function keepShown(
+  survey: LevelSurvey,
+  picked: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const kept: Record<string, string> = {};
+  for (const question of shownQuestions(survey, picked)) {
+    if (picked[question.id] !== undefined) kept[question.id] = picked[question.id];
+  }
+  return kept;
+}
+
+/**
+ * The answers to send, in the survey's order, one for each question shown and none for a hidden one, or null
+ * while a shown question has none. An answer that is not one of its question's (from an older copy of the
+ * survey) counts as none.
  */
 export function chosenAnswers(
   survey: LevelSurvey,
   picked: Readonly<Record<string, string>>,
 ): LevelChoice[] | null {
   const choices: LevelChoice[] = [];
-  for (const question of survey.questions) {
+  for (const question of shownQuestions(survey, picked)) {
     const answerId = picked[question.id];
     if (!question.answers.some((answer) => answer.id === answerId)) return null;
     choices.push({ questionId: question.id, answerId });
   }
   return choices;
+}
+
+/** Whether a level came from an older survey than the sport's survey now, so the new one can be offered. */
+export function fromOlderSurvey(level: Pick<PlayerLevel, "surveyVersion" | "currentSurveyVersion">): boolean {
+  return level.currentSurveyVersion > level.surveyVersion;
 }
 
 /** A sport's name inside a sentence: "tennis" in "Your tennis level". */

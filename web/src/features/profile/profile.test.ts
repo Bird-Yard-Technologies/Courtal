@@ -75,6 +75,8 @@ const TENNIS_LEVEL: PlayerLevel = {
   adjustment: 0,
   band: BAND,
   surveyedAt: "2026-12-14T10:00:00Z",
+  surveyVersion: 1,
+  currentSurveyVersion: 1,
 };
 
 describe("levelRows", () => {
@@ -127,6 +129,12 @@ describe("levelRows", () => {
       expect(rows[0]).toMatchObject({ level: "3.4 Intermediate", bars: 7, filled: 4, surveyed: true });
       // The sports without a survey stay unleveled.
       expect(rows[1]).toMatchObject({ level: "Unleveled", bars: 7, filled: 0, surveyed: false });
+    });
+
+    it("offers the new survey in place of the games played when the level came from an older one", () => {
+      const older = { ...TENNIS_LEVEL, surveyVersion: 1, currentSurveyVersion: 2 };
+      expect(levelRows(surveyed, STATS, [older], en.ref, en.t, "en")[0].note).toBe("Take the new survey");
+      expect(levelRows(surveyed, STATS, [TENNIS_LEVEL], en.ref, en.t, "en")[0].note).toBe("3 games played");
     });
 
     it("shows the number alone until the bands have loaded, or when they could not be", () => {
