@@ -252,7 +252,17 @@
     "lateWarning": "Dacă anulezi acum, se consideră anulare târzie.",
     "signUpFailed": "Răspunsul tău nu a putut fi trimis. Încearcă din nou.",
     "signUpNotOpen": "Înscrierea nu a început încă.",
-    "whenAt": "{date}, {time}"
+    "whenAt": "{date}, {time}",
+    "offerTitle": "E un loc liber pentru tine",
+    "offerOver": "Oferta s-a încheiat",
+    "offerGame": "{title}, {when}",
+    "offerPosition": "Poziția: {position}",
+    "takeSpot": "Ia locul",
+    "offerEnds": "Oferta se încheie {when}. Primul care îl ia primește locul.",
+    "tookSpot": "Ești în joc",
+    "offerTaken": "Altcineva a luat locul înaintea ta.",
+    "offerExpired": "Oferta s-a încheiat.",
+    "takeFailed": "Locul nu a putut fi luat. Încearcă din nou."
   },
   "gameCard": {
     "join": "Intră",
@@ -285,6 +295,7 @@
     "unleveled": "Fără nivel",
     "setLevel": "Alege-ți nivelul",
     "changeLevel": "Schimbă-ți nivelul",
+    "newSurvey": "Completează noul chestionar",
     "addSport": "Adaugă un sport",
     "noSports": "Adaugă sporturile pe care le joci și alege-ți nivelul.",
     "badges": "Insigne",
@@ -697,7 +708,11 @@
     "move": "Nu e chiar așa? Mută-l cu cel mult {n}.",
     "moveFailed": "Nivelul tău nu a putut fi salvat. Încearcă din nou.",
     "done": "Gata",
-    "again": "Reia chestionarul"
+    "again": "Reia chestionarul",
+    "contextNote": "Nu îți schimbă nivelul.",
+    "surveyChanged": "Întrebările s-au schimbat. Începe din nou cu cele noi.",
+    "newSurvey": "Completează noul chestionar",
+    "newSurveyNote": "Întrebările pentru {sport} s-au schimbat de când ai răspuns."
   },
   "notifications": {
     "title": "Notificări",

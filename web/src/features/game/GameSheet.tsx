@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
@@ -40,6 +40,7 @@ import {
   problemMessage,
   showsPicker,
   sportImage,
+  spotOffers,
   validPick,
   type GameDetail,
   type PlayerRow,
@@ -48,6 +49,7 @@ import { MyPaymentBlock } from "./CostSplit";
 import { noteStatus } from "./my-status";
 import { myGamesChanged } from "./my-games";
 import { SignUpFooter } from "./SignUpFooter";
+import { SpotOfferCard, type SpotOffer } from "./SpotOfferCard";
 import { isMine, organiserInfo, personOf, type OrganiserPlayerRow } from "./organiser";
 import { repeatOf, unconfirmed } from "./series";
 import { useOwnGame } from "./use-own-game";
@@ -201,6 +203,51 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     }
   }
 
+  // Offers that someone else took, or that ended (COURTAL-164): gone, or a plain line, until the game is
+  // loaded again without them.
+  const [lostOffers, setLostOffers] = useState<string[]>([]);
+  const [endedOffers, setEndedOffers] = useState<SpotOffer[]>([]);
+  const offerEnded = useCallback(
+    (offer: SpotOffer) =>
+      setEndedOffers((all) => (all.some((o) => o.id === offer.id) ? all : [...all, offer])),
+    [],
+  );
+
+  /** "Take the spot": the first to take it gets it, and lands in the game's chat (COURTAL-164). */
+  async function takeSpot(game: GameDetail, offer: SpotOffer) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error } = await api.POST("/api/v1/games/{gameId}/spot-offers/{offerId}/take", {
+        params: { path: { gameId: game.id, offerId: offer.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        noteStatus(game.id, data.myStatus);
+        replace(data);
+        myGamesChanged();
+        showToast(t.tookSpot);
+        openChat(game.id);
+        return;
+      }
+      const type = (error as Problem | undefined)?.type ?? "";
+      if (type.endsWith("/offer-expired")) {
+        offerEnded(offer);
+        showToast(t.offerExpired);
+      } else {
+        // Someone was faster, or the offer is no longer there.
+        setLostOffers((all) => [...all, offer.id]);
+        showToast(type.endsWith("/offer-taken") ? t.offerTaken : t.takeFailed);
+      }
+      await reload();
+    } catch {
+      showToast(t.takeFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** "I'm in" or "Not this week" for a game of your group (COURTAL-162). */
   async function answerSignUp(game: GameDetail, yes: boolean) {
     if (busy) return;
@@ -283,42 +330,48 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   }
 
   const game = detail ?? undefined;
-  const footer = !game ? undefined : mine ? (
-    <OrganiserFooter game={game} />
-  ) : (
-    <>
-      {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
-      {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
-      {game.signUp && game.status === "scheduled" ? (
-        <SignUpFooter
-          game={{ ...game, signUp: game.signUp }}
-          picked={picked}
-          busy={busy}
-          reference={reference}
-          onSignUp={() => void answerSignUp(game, true)}
-          onNotThisWeek={() => void answerSignUp(game, false)}
-          onLeave={() => askLeave(game)}
-          chat={
-            <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
-              <ChatIcon />
-              {t.groupChat}
-            </Button>
-          }
-        />
-      ) : (
-        <Footer
-          game={game}
-          picked={picked}
-          busy={busy}
-          reference={reference}
-          onAsk={() => ask(game)}
-          onCancel={() => giveUpSpot(game, "cancel")}
-          onLeave={() => askLeave(game)}
-          onConfirm={() => confirmSpot(game)}
-        />
-      )}
-    </>
-  );
+  // A spot offered to you that you can still take: "Take the spot" is the one action, above the game.
+  const { offers, offering } = game
+    ? spotOffers(game, mine, lostOffers, endedOffers)
+    : { offers: [], offering: false };
+  const keepsFooter = !offering || game?.myStatus === "reserve" || game?.myStatus === "signed_up";
+  const footer =
+    !game || !keepsFooter ? undefined : mine ? (
+      <OrganiserFooter game={game} />
+    ) : (
+      <>
+        {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
+        {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
+        {game.signUp && game.status === "scheduled" ? (
+          <SignUpFooter
+            game={{ ...game, signUp: game.signUp }}
+            picked={picked}
+            busy={busy}
+            reference={reference}
+            onSignUp={() => void answerSignUp(game, true)}
+            onNotThisWeek={() => void answerSignUp(game, false)}
+            onLeave={() => askLeave(game)}
+            chat={
+              <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
+                <ChatIcon />
+                {t.groupChat}
+              </Button>
+            }
+          />
+        ) : (
+          <Footer
+            game={game}
+            picked={picked}
+            busy={busy}
+            reference={reference}
+            onAsk={() => ask(game)}
+            onCancel={() => giveUpSpot(game, "cancel")}
+            onLeave={() => askLeave(game)}
+            onConfirm={() => confirmSpot(game)}
+          />
+        )}
+      </>
+    );
 
   return (
     <Sheet
@@ -332,6 +385,18 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       {detail === null ? <p className={styles.failed}>{t.failed}</p> : null}
       {game ? (
         <>
+          {offers.map((offer) => (
+            <SpotOfferCard
+              key={offer.id}
+              game={game}
+              offer={offer}
+              expired={endedOffers.some((o) => o.id === offer.id)}
+              busy={busy}
+              reference={reference}
+              onTake={() => void takeSpot(game, offer)}
+              onExpired={offerEnded}
+            />
+          ))}
           <div className={styles.hero}>
             <Image
               src={SPORT_IMAGES[sportImage(game.sportId)]}
@@ -393,7 +458,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               />
             ) : null}
 
-            {!mine && showsPicker(game, t) ? (
+            {!mine && !offering && showsPicker(game, t) ? (
               <RadioGroup
                 className={styles.picker}
                 legend={<span className={styles.sectionTitle}>{t.pickPosition}</span>}

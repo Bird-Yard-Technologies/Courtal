@@ -252,7 +252,17 @@
     "lateWarning": "Cancelling now counts as late.",
     "signUpFailed": "Your answer could not be sent. Try again.",
     "signUpNotOpen": "Sign-up is not open yet.",
-    "whenAt": "{date}, {time}"
+    "whenAt": "{date}, {time}",
+    "offerTitle": "A spot is free for you",
+    "offerOver": "This offer has ended",
+    "offerGame": "{title}, {when}",
+    "offerPosition": "Position: {position}",
+    "takeSpot": "Take the spot",
+    "offerEnds": "The offer ends {when}. The first to take it gets the spot.",
+    "tookSpot": "You're in",
+    "offerTaken": "Someone took this spot first.",
+    "offerExpired": "This offer has ended.",
+    "takeFailed": "The spot could not be taken. Try again."
   },
   "gameCard": {
     "join": "Join",
@@ -285,6 +295,7 @@
     "unleveled": "Unleveled",
     "setLevel": "Set your level",
     "changeLevel": "Change your level",
+    "newSurvey": "Take the new survey",
     "addSport": "Add a sport",
     "noSports": "Add the sports you play and set your level.",
     "badges": "Badges",
@@ -697,7 +708,11 @@
     "move": "Not quite right? Move it by up to {n}.",
     "moveFailed": "Your level could not be saved. Try again.",
     "done": "Done",
-    "again": "Take the survey again"
+    "again": "Take the survey again",
+    "contextNote": "This does not change your level.",
+    "surveyChanged": "The questions have changed. Start again with the new ones.",
+    "newSurvey": "Take the new survey",
+    "newSurveyNote": "The {sport} questions have changed since you answered them."
   },
   "notifications": {
     "title": "Notifications",
