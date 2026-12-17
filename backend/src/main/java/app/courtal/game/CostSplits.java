@@ -32,7 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>From the game's start the cost split is also the attendance list (F5, COURTAL-155): each player's attendance sits
  * next to Paid. Players who cancelled late are listed too, after the others: they are out of the split (not counted
  * in the filled spots, no new request or reminder) but keep their Paid toggle, so a request sent before they left can
- * still be marked Paid.
+ * still be marked Paid. The organiser may put one back in the split (decision D29 Q6, COURTAL-210): then they count
+ * and are asked like a player. It is still only a request, never a charge.
  */
 @Service
 public class CostSplits {
@@ -59,7 +60,13 @@ public class CostSplits {
                 AND EXISTS (SELECT 1 FROM attendance_records a WHERE a.membership_id = m.id)))
             """;
 
-    /** The share of one filled spot: the price divided by the spots, rounded up to the whole RON. */
+    /** In the split: everyone with a spot, and the late leavers the organiser included. With the membership as {@code m}. */
+    private static final String IN_THE_SPLIT = """
+            (m.status = 'accepted' OR (m.status = 'left'
+                AND EXISTS (SELECT 1 FROM attendance_records a WHERE a.membership_id = m.id AND a.in_split)))
+            """;
+
+    /** The share of one person in the split: the price divided by their number, rounded up to the whole RON. */
     static int share(int priceRon, int filledSpots) {
         return (priceRon + filledSpots - 1) / Math.max(filledSpots, 1);
     }
@@ -113,6 +120,36 @@ public class CostSplits {
         if (updated == 0) {
             throw memberNotFound();
         }
+        return split(gameId, me);
+    }
+
+    /**
+     * Includes a late leaver in the split, or leaves them out again (D29 Q6). Only for someone on the list who left
+     * after the late time: a player who left earlier is not on it.
+     */
+    @Transactional
+    public CostSplitDto setLateLeaverInSplit(UUID me, UUID gameId, UUID membershipId, boolean inSplit) {
+        Owned game = own(me, gameId, true);
+        requireNotCancelled(game);
+        List<String> status = jdbc.queryForList(
+                "SELECT m.status FROM memberships m WHERE m.id = :membership AND m.game_id = :game AND " + ON_THE_LIST,
+                Map.of("membership", membershipId, "game", gameId),
+                String.class);
+        if (status.isEmpty()) {
+            throw memberNotFound();
+        }
+        if (MembershipStatus.accepted.name().equals(status.getFirst())) {
+            throw conflict(
+                    "not-a-late-leaver",
+                    "Not a late leaver",
+                    "This player has a spot in the game, so they are always in the split.");
+        }
+        if (!Attendances.started(GameStatus.valueOf(game.status()), game.startsAt(), clock.instant())) {
+            throw memberNotFound(); // late leavers join the list from the game's start
+        }
+        jdbc.update(
+                "UPDATE attendance_records SET in_split = :in WHERE membership_id = :membership",
+                Map.of("in", inSplit, "membership", membershipId));
         return split(gameId, me);
     }
 
@@ -252,9 +289,8 @@ public class CostSplits {
                 """
                 SELECT m.id, m.user_id, r.membership_id IS NOT NULL AS requested
                 FROM memberships m LEFT JOIN payment_requests r ON r.membership_id = m.id
-                WHERE m.game_id = :game AND m.role = 'player' AND m.status = 'accepted'
-                  AND m.user_id IS NOT NULL AND NOT m.paid
-                """,
+                WHERE m.game_id = :game AND m.role = 'player' AND m.user_id IS NOT NULL AND NOT m.paid AND
+                """ + IN_THE_SPLIT,
                 Map.of("game", game.id()),
                 (rs, i) -> new Target(
                         rs.getObject("id", UUID.class),
@@ -311,13 +347,14 @@ public class CostSplits {
         List<CostSplitPlayerDto> players = jdbc.query(
                 """
                 SELECT m.id, m.user_id, m.paid, m.status = 'left' AS late_leaver, r.membership_id IS NOT NULL AS requested,
-                       coalesce(u.first_name, m.guest_name) AS name, a.attendance
+                       coalesce(u.first_name, m.guest_name) AS name, a.attendance, coalesce(a.in_split, false) AS included
                 FROM memberships m
                 LEFT JOIN users u ON u.id = m.user_id
                 LEFT JOIN payment_requests r ON r.membership_id = m.id
                 LEFT JOIN attendance_records a ON a.membership_id = m.id
                 WHERE m.game_id = :game AND m.role = 'player'
-                  AND (m.status = 'accepted' OR (CAST(:started AS boolean) AND m.status = 'left' AND a.membership_id IS NOT NULL))
+                  AND (m.status = 'accepted' OR (m.status = 'left' AND a.membership_id IS NOT NULL
+                       AND (CAST(:started AS boolean) OR a.in_split)))
                 ORDER BY m.status <> 'accepted', m.created_at, m.id
                 """, new MapSqlParameterSource().addValue("game", gameId).addValue("started", started), (rs, i) -> {
                     String name = rs.getString("name");
@@ -330,7 +367,7 @@ public class CostSplits {
                             rs.getBoolean("paid"),
                             rs.getBoolean("requested"),
                             lateLeaver,
-                            !lateLeaver, // inSplit: the organiser can include a late leaver from COURTAL-210
+                            !lateLeaver || rs.getBoolean("included"),
                             !started
                                     ? null
                                     : attendance == null ? AttendanceDto.CAME : AttendanceDto.fromValue(attendance));
@@ -347,9 +384,10 @@ public class CostSplits {
                 players);
     }
 
+    /** How many people the price is divided by. */
     private int filledSpots(UUID gameId) {
         Integer n = jdbc.queryForObject(
-                "SELECT count(*) FROM memberships WHERE game_id = :game AND status = 'accepted'",
+                "SELECT count(*) FROM memberships m WHERE m.game_id = :game AND " + IN_THE_SPLIT,
                 Map.of("game", gameId),
                 Integer.class);
         return n == null ? 0 : n;
