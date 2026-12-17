@@ -363,11 +363,11 @@ Scored, weight 1.5.
 
 | Answer | Răspuns | Value | Cap | Limit |
 |---|---|---|---|---|
-| I take lessons and have not played a full set with the score kept | Iau lecții și nu am jucat încă un set întreg cu scorul ținut | 0.5 | 1.5 |  |
-| I hit with friends, but we rarely keep score | Bat mingea cu prietenii, dar rar ținem scorul | 1.5 | 3.0 |  |
+| I take lessons and have not played a full set with the score kept | Iau lecții și nu am jucat încă un set întreg cu scorul ținut | 0.5 | 1.2 |  |
+| I hit with friends, but we rarely keep score | Bat mingea cu prietenii, dar rar ținem scorul | 1.5 | 2.6 |  |
 | I play sets with the score kept, with friends or at a club | Joc seturi cu scorul ținut, cu prietenii sau la un club | 2.8 |  |  |
 | I play matches in a league, a ladder or amateur tournaments | Joc meciuri într-o ligă, un clasament sau în turnee de amatori | 4.2 |  |  |
-| I play licensed (legitimat) competitions | Joc în competiții ca legitimat | 5.6 |  |  |
+| I play licensed (legitimat) competitions | Joc în competiții ca legitimat | 5.8 |  |  |
 
 **3. From the back of the court, against a ball at medium pace...** / *De pe linia de fund, la o minge cu viteză medie...*
 
@@ -381,7 +381,7 @@ Line above it: Think of a normal match against players at your level. If you are
 | I keep a slow rally going, but I cannot choose where the ball goes | Țin un schimb lent, dar nu pot alege unde merge mingea | 2.0 |  |  |
 | I keep the rally going and can aim, for example at my opponent's backhand | Țin schimbul și pot ținti, de exemplu spre reverul adversarului | 3.3 |  |  |
 | I change pace, spin and depth on purpose and rarely miss a medium ball | Schimb ritmul, efectul și lungimea intenționat și rar greșesc o minge medie | 4.5 |  |  |
-| I handle pace and finish points with deep or angled shots | Fac față mingilor rapide și închid punctele cu lovituri lungi sau în unghi | 5.7 |  |  |
+| I handle pace and finish points with deep or angled shots | Fac față mingilor rapide și închid punctele cu lovituri lungi sau în unghi | 6.0 |  |  |
 
 **4. When you serve in a match...** / *Când servești într-un meci...*
 
@@ -393,7 +393,7 @@ Scored, weight 2.
 | My first serve is soft, and I double fault in most service games | Primul serviciu e moale și fac dublă greșeală în majoritatea ghemurilor | 2.0 |  |  |
 | My second serve is reliable; double faults are rare | Al doilea serviciu e sigur; dublele greșeli sunt rare | 3.3 |  |  |
 | I place both serves and put spin on the second | Îmi plasez ambele servicii și dau efect celui de-al doilea | 4.5 |  |  |
-| My serve wins free points against strong players, also under pressure | Serviciul îmi aduce puncte directe cu jucători buni, și sub presiune | 5.7 |  |  |
+| My serve wins free points against strong players, also under pressure | Serviciul îmi aduce puncte directe cu jucători buni, și sub presiune | 6.0 |  |  |
 
 **5. When you come to the net, or are drawn in...** / *Când urci la fileu sau ești adus acolo...*
 
@@ -420,7 +420,7 @@ Scored, weight 1.5. Follow-up: shown only after "Doubles", "Both" to "What do yo
 
 **7. In the last three months, how often have you played tennis?** / *În ultimele trei luni, cât de des ai jucat tenis?*
 
-Scored, weight 1.
+Scored, weight 0.5.
 
 | Answer | Răspuns | Value | Cap | Limit |
 |---|---|---|---|---|
@@ -444,13 +444,13 @@ Scored with weight 0: it only sets caps and limits.
 
 **9. How long have you played tennis, in total?** / *De cât timp joci tenis, în total?*
 
-Scored, weight 1.
+Scored, weight 0.5.
 
 Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
 
 | Answer | Răspuns | Value | Cap | Limit |
 |---|---|---|---|---|
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |
+| Less than a year | Mai puțin de un an | 1.2 | 2.5 |  |
 | 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |
 | 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |
 | More than 5 years | Mai mult de 5 ani | 4.5 |  |  |
@@ -471,85 +471,127 @@ Scored, weight 1.
 
 ## Padel
 
-Version 1, from COURTAL-125. To be rewritten in the new shape.
+Version 2, in the new shape. A player sees at most 10 questions.
 
-**1. Where would you place yourself in padel?** / *Unde te-ai situa la padel?* (weight 2)
+**1. Have you played tennis, squash or another racket sport regularly?** / *Ai jucat regulat tenis, squash sau alt sport cu racheta?*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I am just starting | Sunt la început | 0.5 |  |
-| Beginner | Începător | 1.5 |  |
-| Intermediate | Intermediar | 3.0 |  |
-| Advanced | Avansat | 4.5 |  |
-| I compete regularly | Concurez în mod regulat | 5.8 |  |
+Context: stored, not scored.
 
-**2. At the net...** / *La fileu...* (weight 2)
+| Answer | Răspuns | Sets position |
+|---|---|---|
+| No | Nu |  |
+| Yes, for fun | Da, de plăcere |  |
+| Yes, at a club or in competitions | Da, la un club sau în competiții |  |
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I prefer to stay at the back | Prefer să stau în spate | 0.5 |  |
-| I get the ball back, but often lose the point | Returnez mingea, dar pierd des punctul | 2.0 |  |
-| I volley forehand and backhand and keep the ball low | Fac voleu din forehand și backhand și țin mingea joasă | 3.5 |  |
-| I hold the net and choose where each volley goes | Țin fileul și aleg unde merge fiecare voleu | 4.8 |  |
-| I control the net with deep, fast volleys that win points | Controlez fileul cu voleuri adânci și rapide care câștigă puncte | 6.2 |  |
+**2. What does your padel look like now?** / *Cum arată acum padelul tău?*
 
-**3. With the walls...** / *Cu pereții...* (weight 2)
+Scored, weight 1.5.
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I hit the ball before it reaches the wall | Lovesc mingea înainte să ajungă la perete | 0.5 |  |
-| I let it come off the back wall, often too late | O las să iasă din peretele din spate, de multe ori prea târziu | 2.0 |  |
-| I return balls off the back wall; two walls are still hard | Returnez mingile din peretele din spate; cele din doi pereți îmi sunt încă grele | 3.5 |  |
-| I read balls off two walls and return them under pressure | Citesc mingile din doi pereți și le returnez sub presiune | 4.8 |  |
-| I attack off the walls with fast exits, forehand and backhand | Atac din pereți cu ieșiri rapide, din forehand și backhand | 6.2 |  |
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I am learning in classes and have not played a full match yet | Învăț la cursuri și nu am jucat încă un meci întreg | 0.5 | 1.2 |  |
+| I play with the same friends or colleagues | Joc cu aceiași prieteni sau colegi | 2.0 |  |  |
+| I play open matches with people I don't know, at a club or in an app | Joc meciuri deschise cu oameni pe care nu îi cunosc, la un club sau într-o aplicație | 2.8 |  |  |
+| I play club tournaments or a league with a draw | Joc turnee la club sau într-o ligă, cu tablou | 3.6 |  |  |
+| I play national circuit tournaments, with a ranking | Joc în turnee din circuitul național, cu clasament | 4.6 |  |  |
 
-**4. With high balls...** / *La mingile înalte...* (weight 2)
+**3. When the ball comes off the back glass...** / *Când mingea iese din geamul din spate...*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I let them go or hit them any way I can | Le las sau le lovesc cum pot | 0.5 |  |
-| I play a simple overhead to stay in the point | Dau o lovitură simplă de deasupra capului ca să rămân în punct | 2.0 |  |
-| I play a controlled bandeja to keep the net | Joc o bandeja controlată ca să păstrez fileul | 3.5 |  |
-| I choose between bandeja, víbora and smash | Aleg între bandeja, víbora și smash | 4.8 |  |
-| I win points with smashes that bounce out of the court | Câștig puncte cu smash-uri care ies din teren | 6.2 |  |
+Scored, weight 2.5.
 
-**5. How long have you been playing padel or another racket sport?** / *De cât timp joci padel sau alt sport cu racheta?* (weight 1)
+Line above it: Think of a normal match against players at your level. If you are between two answers, pick the one that rates you lower. Answer for padel only: other sports do not count here. / *Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru padel: alte sporturi nu contează aici.*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| I have never played | Nu am jucat niciodată | 0.0 | 1.0 |
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |
-| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |
-| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |
-| More than 5 years | Mai mult de 5 ani | 4.5 |  |
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I try to hit it before it reaches the glass | Încerc să o lovesc înainte să ajungă la geam | 0.7 |  |  |
+| I let it come off the glass, but I am often late | O las să iasă din geam, dar ajung des prea târziu | 1.6 |  |  |
+| I return it, usually with a lob | O returnez, de obicei cu un lob | 2.6 |  |  |
+| I return balls off the side and back glass, and lob to win the net back | Returnez mingile din geamul lateral și din spate și dau lob ca să recâștigăm fileul | 3.6 |  |  |
+| I attack off the glass with fast exits, on both sides | Atac din geam cu ieșiri rapide, pe ambele părți | 4.8 |  |  |
 
-**6. Have you trained with a coach or at a club?** / *Te-ai antrenat cu un antrenor sau la un club?* (weight 1)
+**4. When a lob goes over your head at the net...** / *Când primești un lob peste cap la fileu...*
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| No | Nu | 1.5 |  |
-| Yes, in the past | Da, în trecut | 3.0 |  |
-| Yes, I train now | Da, mă antrenez acum | 3.5 |  |
-| Yes, for years, at a club or academy | Da, ani la rând, la un club sau o academie | 5.0 |  |
+Scored, weight 2.
 
-**7. How often do you play?** / *Cât de des joci?* (weight 1)
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I let it go and run back | O las să treacă și fug înapoi | 0.8 |  |  |
+| I hit it back any way I can, often with a flat smash | O trimit înapoi cum pot, des cu un smash plat | 1.8 |  |  |
+| I play a bandeja to keep the net, and it usually works | Joc o bandeja ca să păstrez fileul și de obicei îmi iese | 3.0 |  |  |
+| I choose between bandeja and víbora by the ball, and smash only short lobs | Aleg între bandeja și víbora după minge și dau smash doar la loburile scurte | 4.0 |  |  |
+| Most of the time I finish short lobs with a smash out of the court | De cele mai multe ori închid loburile scurte cu un smash care iese din teren | 5.0 |  |  |
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| A few times a year | De câteva ori pe an | 1.0 |  |
-| Once or twice a month | O dată sau de două ori pe lună | 2.3 |  |
-| Every week | În fiecare săptămână | 3.3 |  |
-| Several times a week | De mai multe ori pe săptămână | 4.3 |  |
+**5. With your partner...** / *Cu partenerul tău...*
 
-**8. What kind of matches do you play?** / *Ce fel de meciuri joci?* (weight 1.5)
+Scored, weight 2.
 
-| Answer | Răspuns | Value | Cap |
-|---|---|---|---|
-| Only games with friends | Doar meciuri cu prietenii | 2.0 | 4.9 |
-| Friendly tournaments | Turnee amicale | 3.5 | 5.4 |
-| Amateur leagues | Ligi de amatori | 4.5 |  |
-| Federation competitions | Competiții federale | 5.7 |  |
-| Professional or semi-professional | Profesionist sau semiprofesionist | 6.7 |  |
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I mostly stay where I am | Rămân de obicei unde sunt | 0.8 |  |  |
+| We often end up one at the net and one at the back | Ajungem des unul la fileu și unul în spate | 1.7 |  |  |
+| We go to the net and back together | Urcăm la fileu și ne retragem împreună | 2.8 |  |  |
+| After a good lob we take the net and defend it together | După un lob bun urcăm la fileu și îl apărăm împreună | 3.7 |  |  |
+| We change our plan by the opponents during the match | Ne schimbăm planul după adversari, în timpul meciului | 4.8 |  |  |
+
+**6. In the last three months, how often have you played padel?** / *În ultimele trei luni, cât de des ai jucat padel?*
+
+Scored, weight 0.75.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |
+| About once a week | Cam o dată pe săptămână | 3.3 |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |
+
+**7. When did you last play padel every week for a few months?** / *Când ai jucat ultima dată padel în fiecare săptămână, câteva luni la rând?*
+
+Scored with weight 0: it only sets caps and limits.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I do now | Joc așa și acum |  |  |  |
+| I do now, after a break of a year or more | Joc așa și acum, după o pauză de un an sau mai mult |  |  | years, highest at most 3.5 |
+| Within the last year | În ultimul an |  |  |  |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  | years, highest at most 4.5 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  | years, highest at most 3.5 |
+| Never | Niciodată |  |  | years, highest at most 2.5 |
+
+**8. How long have you played padel, in total?** / *De cât timp joci padel, în total?*
+
+Scored, weight 0.75.
+
+Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |
+| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |
+
+**9. What is the highest level of padel you have ever played?** / *Care este cel mai înalt nivel la care ai jucat padel?*
+
+Scored, weight 1.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Only with friends | Doar cu prietenii | 1.8 |  |  |
+| Classes or open matches | Cursuri sau meciuri deschise | 2.6 |  |  |
+| Club tournaments or leagues | Turnee la club sau ligi | 3.4 |  |  |
+| National circuit tournaments | Turnee din circuitul național | 4.4 |  |  |
+| The top national category, or international tournaments | Categoria de top națională sau turnee internaționale | 5.4 |  |  |
+
+**10. Which side do you usually play?** / *Pe ce parte joci de obicei?*
+
+Context: stored, not scored.
+
+| Answer | Răspuns | Sets position |
+|---|---|---|
+| Right | Dreapta | right |
+| Left | Stânga | left |
+| Both | Amândouă |  |
+| Not sure yet | Încă nu știu |  |
 
 
 ## Football
