@@ -10,6 +10,7 @@ import { RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
+import { ACCOUNT_SHEET } from "@/features/account/sheet-names";
 import { ConfirmEmailLine } from "@/features/auth/ConfirmEmailLine";
 import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
@@ -418,6 +419,18 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
       </section>
 
       <section aria-label={t.settings} className={styles.settings}>
+        <button type="button" className={styles.settingsRow} onClick={() => openSheet(ACCOUNT_SHEET)}>
+          <span>{messages.account.title}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
+            <path
+              d="M9 5l7 7-7 7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
         <button type="button" className={styles.settingsRow} onClick={() => openSheet(NOTIFICATIONS_SHEET)}>
           <span>{t.notifications}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>

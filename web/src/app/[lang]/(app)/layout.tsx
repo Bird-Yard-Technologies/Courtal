@@ -1,3 +1,4 @@
+import { AccountSheets } from "@/features/account/AccountSheets";
 import { SessionKeeper } from "@/features/auth/SessionKeeper";
 import { BugReport } from "@/features/bug/BugReport";
 import { OrganiseSheet } from "@/features/organise/OrganiseSheet";
@@ -49,6 +50,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <VenueSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
       <ProfileSheets language={language} />
+      {/* The email, the password and how you sign in, from Profile (COURTAL-201) */}
+      <AccountSheets />
       {/* The notification settings (COURTAL-80) */}
       <NotificationsSheet />
       {/* Your place, from the location or a search (COURTAL-140) */}

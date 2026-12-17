@@ -1,0 +1,117 @@
+/* The Account sheet and its forms, in the rows of the Add a sport sheet. */
+.account {
+  padding-bottom: 8px;
+}
+
+.group {
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-group);
+  background: var(--color-white);
+  box-shadow: var(--shadow-control);
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 0;
+  background: var(--color-white);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-abyss);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.row + .row,
+.method + .method {
+  border-top: 1px solid var(--color-divider);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.value {
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-chevron);
+}
+
+.heading {
+  margin: 22px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.method {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 16px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note,
+.error {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.sent {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
