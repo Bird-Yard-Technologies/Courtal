@@ -203,6 +203,8 @@ export type PlayerRow = {
   userId: string | null;
   name: string;
   initial: string;
+  /** Their photo, when you may see it (decision D29, Q3). */
+  photo: string | null;
   tone: "player" | "you" | "organiser";
   /** "Intermediate, 27 games", or "27 games" when the player has not set a level (D3). Empty for a guest. */
   sub: string;
@@ -241,6 +243,7 @@ export function playerRows(
           ? format(t.organiser, { name: player.firstName })
           : player.firstName,
       initial: player.initial,
+      photo: player.avatarUrl,
       tone: isMe ? "you" : player.organiser ? "organiser" : "player",
       // A friend added by name has no account, so no level or games to show.
       sub: player.guest ? "" : format(t.levelGames, { level: playerLevel(player.level, t, language), games }),

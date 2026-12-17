@@ -1,6 +1,7 @@
 import { LevelSheet } from "@/features/level/LevelSheet";
 import type { Language } from "@/lib/language";
 
+import { PhotoSheet } from "./PhotoSheet";
 import { AddSportSheet, NameSheet, PositionSheet } from "./ProfileSheetsClient";
 import { profileReference } from "./reference";
 
@@ -10,6 +11,7 @@ export function ProfileSheets({ language }: { language: Language }) {
   return (
     <>
       <NameSheet />
+      <PhotoSheet />
       <AddSportSheet reference={reference} />
       <PositionSheet reference={reference} />
       <LevelSheet sports={reference.sports} />

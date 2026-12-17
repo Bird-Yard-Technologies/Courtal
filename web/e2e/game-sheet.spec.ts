@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
+import { png } from "./photo-fixtures";
 import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION, type FakePush } from "./push-fixtures";
 
 /*
@@ -486,6 +487,35 @@ test.describe("Game sheet", () => {
     await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
     await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
     await expect(card(page)).toContainText("You're in");
+  });
+
+  test("shows the photos the API sends, and the initial for one that does not load", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL, "accepted");
+    const photo = (userId: string) => `/api/v1/players/${userId}/photo?v=1`;
+    // Vlad's and Cristi's photos are sent, Ana's is not. Cristi's was replaced meanwhile: 404.
+    await page.route("**/api/v1/games/*/detail", (route: Route) => {
+      const game = detail("accepted");
+      const players = game.players.map((player) => ({
+        ...player,
+        avatarUrl: player.userId === VLAD_ID || player.userId === CRISTI_ID ? photo(player.userId) : null,
+      }));
+      return route.fulfill({ json: { ...game, players } });
+    });
+    await page.route("**/api/v1/players/*/photo?*", (route: Route) =>
+      route.request().url().includes(VLAD_ID)
+        ? route.fulfill({ contentType: "image/png", body: png(40, 40, [17, 120, 213]) })
+        : route.fulfill({ status: 404, json: { status: 404 } }),
+    );
+    await openFromHome(page);
+    const players = sheet(page).getByRole("list", { name: "Players" }).getByRole("listitem");
+    await expect(players.nth(0).locator("img")).toHaveAttribute("src", photo(VLAD_ID));
+    await expect(players.nth(1)).toContainText("Cristi");
+    await expect(players.nth(1).locator("img")).toHaveCount(0);
+    await expect(players.nth(2).locator("img")).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
   });
 
   test("adds the game to the calendar once you have a spot", async ({ page, baseURL }) => {

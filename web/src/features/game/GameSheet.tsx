@@ -655,7 +655,7 @@ function Footer({
 function PlayerRowView({ row, onOpen }: { row: PlayerRow; onOpen: () => void }) {
   const content = (
     <>
-      <Avatar name={row.initial} tone={row.tone} />
+      <Avatar name={row.initial} photo={row.photo} tone={row.tone} />
       <span className={styles.playerText}>
         <span className={styles.playerName}>{row.name}</span>
         {row.sub ? <span className={styles.playerSub}>{row.sub}</span> : null}
