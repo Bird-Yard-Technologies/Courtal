@@ -251,6 +251,13 @@ describe("Players", () => {
     expect(organiserPlayerRows(mine(), ro.ref, ro.t, toConfirm)[1].sub).toBe("Fundaș, încă neconfirmat");
   });
 
+  it("marks a player who left late, for the organiser, with no Remove (COURTAL-192)", () => {
+    const game = mine({ players: [ME, player({ leftLate: true })] });
+    const row = organiserPlayerRows(game, en.ref, en.t)[1];
+    expect([row.sub, row.canRemove]).toEqual(["Left late", false]);
+    expect(organiserPlayerRows(game, ro.ref, ro.t)[1].sub).toBe("A plecat târziu");
+  });
+
   it("offers no Remove without the id the API removes by", () => {
     const game = mine({ players: [ME, player({ membershipId: null })] });
     expect(organiserPlayerRows(game, en.ref, en.t)[1].canRemove).toBe(false);

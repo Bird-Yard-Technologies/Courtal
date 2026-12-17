@@ -398,6 +398,8 @@ test.describe("Organise a game", () => {
     );
     await radio(s, "Repeat", "Weekly").click();
     await expect(s.getByText(/^Every \w+ at 19:00\. Your group signs up each time\.$/)).toBeVisible();
+    // A group's game uses the group's late time (COURTAL-192).
+    await expect(s.getByRole("group", { name: "Cancelling is late" })).toHaveCount(0);
     await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
 
     const body = await createAndReadBody(page);
@@ -406,6 +408,30 @@ test.describe("Organise a game", () => {
       repeat: "weekly",
       court: "have",
     });
+  });
+
+  test("sets when cancelling is late, none by default (COURTAL-192)", async ({ page }) => {
+    await openOrganise(page);
+    await fillKitGame(page);
+    const s = sheet(page);
+    const late = s.getByRole("group", { name: "Cancelling is late" });
+    await expect(late.getByRole("button", { name: "No late time" })).toHaveAttribute("aria-pressed", "true");
+    await expect(s.getByText("Players can leave any time without it counting as late.")).toBeVisible();
+    await late.getByRole("button", { name: "24 h before" }).click();
+    await expect(late.getByRole("button", { name: "24 h before" })).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      s.getByText("Players who leave less than 24 hours before the start show as Left late, to you only."),
+    ).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+    const body = await createAndReadBody(page);
+    expect(body).toMatchObject({ lateCancelHours: 24 });
+  });
+
+  test("sends no late time when none is picked", async ({ page }) => {
+    await openOrganise(page);
+    await fillKitGame(page);
+    const body = await createAndReadBody(page);
+    expect(body.lateCancelHours).toBeNull();
   });
 
   test("repeats weekly, opens spots to everyone and asks for approval", async ({ page }) => {

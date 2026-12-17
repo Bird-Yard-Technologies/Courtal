@@ -481,6 +481,40 @@ test.describe("Game sheet", () => {
     expect(server.spotDeleted).toBe(1);
   });
 
+  test("leaving before the game's late time says nothing about it (COURTAL-192)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL, "accepted");
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ json: { ...detail("accepted"), lateCancelHours: 24 } }),
+    );
+    await page.goto(`/?sheet=game:${GAME_ID}`);
+    await sheet(page).getByRole("button", { name: "Leave this game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(confirm).toContainText("Vlad gets a message and your spot opens up.");
+    await expect(confirm).not.toContainText("Cancelling now counts as late.");
+  });
+
+  test("leaving after the game's late time warns that it counts as late (COURTAL-192)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    // The game starts on 17 December at 20:30 in Cluj; 24 hours before has passed.
+    await page.clock.setFixedTime(new Date("2026-12-17T10:00:00Z"));
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ json: { ...detail("accepted"), lateCancelHours: 24 } }),
+    );
+    await page.goto(`/?sheet=game:${GAME_ID}`);
+    await sheet(page).getByRole("button", { name: "Leave this game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(confirm).toContainText("Cancelling now counts as late.");
+    await expectLayoutOk(page, { within: '[role="alertdialog"]' });
+    await confirm.getByRole("button", { name: "Leave" }).click();
+    await expect.poll(() => server.spotDeleted).toBe(1);
+  });
+
   test("keeps the game on the sheet when a refresh fails, and goes on asking", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL, "requested");
     await openFromHome(page);

@@ -47,6 +47,7 @@ import {
   hasPositionChoice,
   HOURS,
   initialState,
+  LATE_HOURS,
   LENGTHS,
   makeReducer,
   missingIn,
@@ -609,6 +610,30 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               value={String(state.lengthMinutes)}
               onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
             />
+            {/* A group's game uses the group's late time (COURTAL-192). */}
+            {state.groupId ? null : (
+              <>
+                <p id={`${id}-late`} className={`${styles.hintLabel} ${styles.lateLabel}`}>
+                  {t.lateCancel}
+                </p>
+                <div className={styles.lateChips} role="group" aria-labelledby={`${id}-late`}>
+                  {[null, ...LATE_HOURS].map((hours) => (
+                    <Chip
+                      key={hours ?? "none"}
+                      pressed={state.lateCancelHours === hours}
+                      onClick={() => act({ type: "lateCancel", hours })}
+                    >
+                      {hours === null ? t.lateNone : format(t.lateHours, { hours })}
+                    </Chip>
+                  ))}
+                </div>
+                <p className={styles.repeatLine}>
+                  {state.lateCancelHours === null
+                    ? t.lateNoneLine
+                    : format(t.lateLine, { hours: state.lateCancelHours })}
+                </p>
+              </>
+            )}
           </FormPart>
 
           {noRepeat ? null : (

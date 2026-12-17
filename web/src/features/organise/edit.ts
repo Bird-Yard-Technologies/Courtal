@@ -113,5 +113,6 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     closedRows,
     linkJoin: game.linkJoin,
     groupId: game.groupId ?? null,
+    lateCancelHours: game.lateCancelHours ?? null,
   };
 }
