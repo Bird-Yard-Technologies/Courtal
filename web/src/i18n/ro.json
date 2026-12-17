@@ -927,5 +927,31 @@
     "actionFailed": "Nu a mers. Încearcă din nou.",
     "failed": "Grupul nu a putut fi încărcat.",
     "sportCity": "{sport}, {city}"
+  },
+  "groupInvite": {
+    "invited": "{name} te-a invitat",
+    "sportCity": "{sport}, {city}",
+    "ask": "Cere să intri",
+    "join": "Intră în grup",
+    "approvalNote": "{name} acceptă întâi membrii noi.",
+    "invitedNote": "{name} te-a adăugat în acest grup. Intri?",
+    "accept": "Acceptă",
+    "decline": "Refuză",
+    "asked": "Cerere trimisă",
+    "waiting": "Aștepți ca {name} să te accepte",
+    "youreIn": "Ești în grup.",
+    "yours": "Acesta este grupul tău.",
+    "inLine": "Meciurile lui apar în fila Meciuri.",
+    "openGroup": "Deschide grupul",
+    "declined": "Nu poți intra în acest grup prin acest link.",
+    "invitationDeclined": "Invitație refuzată.",
+    "notFoundTitle": "Grupul nu a fost găsit",
+    "notFound": "Linkul acesta nu duce la un grup. Verifică-l cu persoana care ți l-a trimis.",
+    "loadFailedTitle": "Grupul nu a putut fi încărcat",
+    "loadFailed": "Încearcă din nou peste puțin timp.",
+    "tooMany": "Prea multe încercări. Așteaptă un minut și încearcă din nou.",
+    "failed": "Nu a mers. Încearcă din nou.",
+    "previewTitle": "{name} te-a invitat în {group}",
+    "previewDescription": "{sport} în {city}, pe Courtal"
   }
 }
