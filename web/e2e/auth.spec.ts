@@ -113,12 +113,13 @@ test.describe("Welcome and sign-in", () => {
     expect(results.violations).toEqual([]);
   });
 
-  test("Google's button is as tall as the Continue button and no wider than the sheet", async ({ page }) => {
+  test("Google's button is no taller than Continue and no wider than the sheet", async ({ page }) => {
     const s = await openSignUp(page);
     const google = (await s.getByRole("button", { name: "Continue with Google" }).boundingBox())!;
+    const submit = (await s.getByRole("button", { name: "Continue", exact: true }).boundingBox())!;
     const card = (await s.locator("form").boundingBox())!;
     expect(google.height).toBeGreaterThanOrEqual(44);
-    expect(google.height).toBeLessThanOrEqual(54 + 1);
+    expect(google.height).toBeLessThanOrEqual(submit.height + 1);
     expect(google.x).toBeGreaterThanOrEqual(card.x - 1);
     expect(google.x + google.width).toBeLessThanOrEqual(card.x + card.width + 1);
   });
