@@ -749,7 +749,15 @@
       "next_occurrence": "The next game of a repeating game is added",
       "match_found": "A game fits your Find a match request",
       "payment_request": "You are asked to pay your share",
-      "payment_reminder": "A reminder to pay your share"
+      "payment_reminder": "A reminder to pay your share",
+      "group_join_request": "Someone asks to join your group",
+      "group_invitation": "You are invited to a group",
+      "group_request_accepted": "Your request to join a group is accepted",
+      "sign_up_open": "Sign-up opens for your group's game",
+      "sign_up_reminder": "A reminder to sign up before the list closes",
+      "sign_up_result": "The list for your group's game is decided",
+      "spot_offer": "A free spot is offered to you",
+      "spot_filled": "Someone took a spot you were offered"
     },
     "turnedOn": "Notifications are on",
     "turnedOff": "Notifications are off on this device",

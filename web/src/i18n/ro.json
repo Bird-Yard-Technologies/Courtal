@@ -749,7 +749,15 @@
       "next_occurrence": "Următorul meci dintr-o serie este adăugat",
       "match_found": "Un meci se potrivește cererii tale",
       "payment_request": "Ți se cere partea ta de plată",
-      "payment_reminder": "O reamintire să plătești partea ta"
+      "payment_reminder": "O reamintire să plătești partea ta",
+      "group_join_request": "Cineva cere să intre în grupul tău",
+      "group_invitation": "Ești invitat într-un grup",
+      "group_request_accepted": "Cererea ta de a intra într-un grup e acceptată",
+      "sign_up_open": "Se deschide înscrierea la meciul grupului tău",
+      "sign_up_reminder": "O amintire să te înscrii înainte să se închidă lista",
+      "sign_up_result": "Lista pentru meciul grupului tău e decisă",
+      "spot_offer": "Ți se oferă un loc liber",
+      "spot_filled": "Cineva a luat un loc care ți-a fost oferit"
     },
     "turnedOn": "Notificările sunt pornite",
     "turnedOff": "Notificările sunt oprite pe acest dispozitiv",
