@@ -395,6 +395,8 @@ test.describe("Profile tab", () => {
     await openProfile(page);
 
     await expect(settings(page).getByRole("button")).toHaveText([
+      // The email and the password (COURTAL-201, account.spec.ts).
+      "Account",
       "Notifications",
       // The players you blocked (COURTAL-171, safety.spec.ts).
       "Blocked people",
