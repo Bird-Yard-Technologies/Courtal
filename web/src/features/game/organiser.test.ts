@@ -30,6 +30,7 @@ const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Vlad",
   initial: "V",
+  avatarUrl: null,
   levelId: "int",
   gamesPlayed: 27,
   positionId: "def",

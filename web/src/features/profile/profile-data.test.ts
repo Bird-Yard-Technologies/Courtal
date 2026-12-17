@@ -23,6 +23,7 @@ const ME: Me = {
   location: null,
   mainSport: "tennis",
   language: "en",
+  languageSetByHand: false,
   avatarUrl: null,
   sports: [
     { sportId: "tennis", levelId: "int", preferredPositionId: null },
