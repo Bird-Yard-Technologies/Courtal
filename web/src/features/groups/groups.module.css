@@ -264,3 +264,93 @@ button.person {
   font-weight: 500;
   color: var(--color-danger);
 }
+
+/* Sign-up settings in the group's Edit sheet (COURTAL-161). */
+.signUp {
+  margin-top: 26px;
+}
+
+.signUpTitle {
+  margin: 0 0 10px;
+}
+
+.subgroups {
+  margin-top: 4px;
+}
+
+.subgroupName {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-track);
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 0;
+}
+
+.select[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-danger);
+}
+
+.switchRow {
+  margin-top: 14px;
+}
+
+.times {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.timeName {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.timeFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.subLabel {
+  display: block;
+  margin: 4px 0 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.lastWave {
+  margin-top: 14px;
+}
+
+.otherGroup {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}

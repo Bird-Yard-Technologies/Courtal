@@ -14,7 +14,7 @@ import {
   TimeTile,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
-import { format } from "@/i18n";
+import { format, type Messages } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -26,6 +26,7 @@ import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
 import { offerPush } from "@/features/notifications/push-offer";
+import { useMyGroups } from "@/features/groups/groups-api";
 import { rememberGame } from "@/features/share/game-cache";
 
 import {
@@ -141,6 +142,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const me = meState.status === "ready" ? meState.me : undefined;
   const firstName = me?.firstName ?? null;
   const mainSport = me?.mainSport;
+  // "For a group" (COURTAL-161): the groups I organise, for a game of their sport.
+  const myGroups = useMyGroups(open && !!me);
   const homeCity = me?.cityId;
   useEffect(() => {
     if (edit || !open || !mainSport || touched.current) return;
@@ -188,6 +191,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const scoped = asksScope(edited);
   const noRepeat = hidesRepeat(edited, scope);
   const later = state.court === "find_later";
+  const groupsForSport = (myGroups ?? []).filter(
+    (group) => group.myRole === "organiser" && group.sportId === state.sportId,
+  );
 
   const needs = missingIn(state);
   const missing: Missing<OrganisePart> = {};
@@ -422,6 +428,25 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         onChange={(court) => act({ type: "court", court })}
       />
 
+      {!later && groupsForSport.length ? (
+        <div role="group" aria-labelledby={`${id}-group`}>
+          <h3 id={`${id}-group`} className={styles.label}>
+            {t.forGroup}
+          </h3>
+          <div className={styles.chipScroller}>
+            {groupsForSport.map((group) => (
+              <Chip
+                key={group.id}
+                pressed={state.groupId === group.id}
+                onClick={() => act({ type: "group", groupId: state.groupId === group.id ? null : group.id })}
+              >
+                {group.name}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {later ? (
         <>
           <p className={styles.hint}>{t.laterHint}</p>
@@ -608,7 +633,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               {state.repeat !== "once" && (
                 <p className={styles.repeatLine}>
                   {state.day && state.time
-                    ? format(state.repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly, {
+                    ? format(repeatLine(state.repeat, state.groupId !== null, t), {
                         weekday: weekdayOf(state.day, language),
                         time: state.time,
                       })
@@ -885,4 +910,14 @@ function StartTimes({ time, act }: { time: string | null; act: Act }) {
       })}
     </div>
   );
+}
+
+/** The line under Repeats: a group's members sign up each time (COURTAL-161), others get the invite (D8). */
+function repeatLine(
+  repeat: "weekly" | "biweekly" | string,
+  forGroup: boolean,
+  t: Messages["organise"],
+): string {
+  if (forGroup) return repeat === "weekly" ? t.repeatWeeklyGroup : t.repeatBiweeklyGroup;
+  return repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly;
 }
