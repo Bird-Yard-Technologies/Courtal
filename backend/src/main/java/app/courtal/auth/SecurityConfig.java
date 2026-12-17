@@ -159,7 +159,7 @@ class SecurityConfig {
                 && request.getRequestURI().startsWith("/api/")
                 && !request.getRequestURI().startsWith("/api/v1/whatsapp/")
                 && request.getHeader(HttpHeaders.AUTHORIZATION) == null
-                && !AuthController.BODY.equals(request.getHeader("Courtal-Session"));
+                && !SessionResponses.BODY.equals(request.getHeader("Courtal-Session"));
     }
 
     private static void problem(

@@ -69,6 +69,10 @@ public class User {
     @Column(nullable = false)
     private Language language;
 
+    /** Whether the person picked the language themselves; until then it follows the browser (COURTAL-200). */
+    @Column(name = "language_set_by_hand", nullable = false)
+    private boolean languageSetByHand;
+
     @Column(name = "avatar_url")
     private String avatarUrl;
 
@@ -133,8 +137,14 @@ public class User {
         return email;
     }
 
-    public void setEmail(String email) {
+    /**
+     * Makes a new address the account's email (COURTAL-200). The person just proved they read it, so it is confirmed;
+     * signing in with email and password uses it from now on.
+     */
+    public void changeEmail(String email, Instant now) {
         this.email = normalizeEmail(email);
+        this.emailConfirmedAt = now;
+        identity(SignInProvider.email).ifPresent(i -> i.setSubject(this.email));
     }
 
     public Instant getEmailConfirmedAt() {
@@ -216,6 +226,14 @@ public class User {
 
     public void setLanguage(Language language) {
         this.language = language;
+    }
+
+    public boolean isLanguageSetByHand() {
+        return languageSetByHand;
+    }
+
+    public void setLanguageSetByHand(boolean languageSetByHand) {
+        this.languageSetByHand = languageSetByHand;
     }
 
     public String getAvatarUrl() {

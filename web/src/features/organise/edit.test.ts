@@ -39,6 +39,7 @@ function football(changes: Partial<Game> = {}): Game {
     lateCancelHours: null,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
+    notes: null,
     inviteLink: "https://courtal.ro/g/7KQ2WD",
     status: "scheduled",
     title: "Football 6v6",

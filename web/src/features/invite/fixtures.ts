@@ -4,6 +4,7 @@ import type { Invite } from "./invite";
 export function footballInvite(changes: Partial<Invite> = {}): Invite {
   return {
     code: "7KQ2",
+    notes: null,
     status: "scheduled",
     title: "Football 6v6",
     sportId: "football",

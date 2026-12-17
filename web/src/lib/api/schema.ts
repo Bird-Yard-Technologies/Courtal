@@ -1710,12 +1710,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Report a player or a chat message
-         * @description "Report" on a player's sheet and on a chat message. Send `userId` to report a player, or `messageId` to report
-         *     a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
-         *     player reported is its sender. Nobody can report themselves.
+         * Report a player, a chat message or a game's notes
+         * @description "Report" on a player's sheet, on a chat message and on a game's notes. Send `userId` to report a player,
+         *     `messageId` to report a chat message, or `gameId` to report the notes of a game; exactly one of the three. A
+         *     message can be reported only by a member of its chat, and the player reported is its sender. Notes can be
+         *     reported by anyone who sees the game's sheet, and the player reported is the organiser. Nobody can report
+         *     themselves.
          *
-         *     The report is stored and emailed to the team, with the message's text when it is a message, and with the photo
+         *     The report is stored and emailed to the team, with the text of the message or the notes, and with the photo
          *     the player has at that moment, so a photo is reported by reporting its player. The reported
          *     player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
          */
@@ -3774,7 +3776,7 @@ export interface components {
          * @enum {string}
          */
         ReportReason: "harassment" | "offensive" | "spam" | "other";
-        /** @description Exactly one of `userId` and `messageId`. */
+        /** @description Exactly one of `userId`, `messageId` and `gameId`. */
         ReportInput: {
             /**
              * Format: uuid
@@ -3786,6 +3788,11 @@ export interface components {
              * @description The chat message reported. Its sender is the player reported.
              */
             messageId?: string;
+            /**
+             * Format: uuid
+             * @description The game whose notes are reported. Its organiser is the player reported.
+             */
+            gameId?: string;
             reason: components["schemas"]["ReportReason"];
             /** @description Optional, what happened in the reporter's words. */
             text?: string;
@@ -4437,6 +4444,12 @@ export interface components {
              *     the start.
              */
             myAttendance: components["schemas"]["Attendance"] | null;
+            /**
+             * @description Notes for players, as the organiser wrote them, for everyone who sees this sheet. Show it as plain text
+             *     with its line breaks, never as links. `null` when there are none. Anyone but the organiser can report it
+             *     (`sendReport` with `gameId`).
+             */
+            notes: string | null;
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
@@ -4588,6 +4601,14 @@ export interface components {
              *     `null` or left out: no late time. Editing a game replaces it like the other fields.
              */
             lateCancelHours?: components["schemas"]["LateCancelHours"] | null;
+            /**
+             * @description "Notes for players": the organiser's own words, for example the rules of the game or which shirt to bring.
+             *     At most 200 characters (decision D29, Q8). Trimmed; line breaks are kept. `null`, left out or empty: no
+             *     notes. Editing a game replaces it like the other fields, and in a series the next games copy it.
+             *
+             *     A phone number, an email address or a link in the text is refused with a validation error on `notes`.
+             */
+            notes?: string | null;
         };
         /** @description Someone holding a spot. First name only; never contact details or last names. */
         RosterPlayer: {
@@ -4667,6 +4688,8 @@ export interface components {
              *     a group's game, which uses the group's `lateAfter`.
              */
             lateCancelHours: components["schemas"]["LateCancelHours"] | null;
+            /** @description Notes for players (`GameInput.notes`). `null` when there are none. */
+            notes: string | null;
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -4719,6 +4742,11 @@ export interface components {
             players: components["schemas"]["InvitePlayer"][];
             /** @description `null` when signed out or not in the game. */
             myStatus: components["schemas"]["MyInviteStatus"] | null;
+            /**
+             * @description Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
+             *     links. `null` when there are none.
+             */
+            notes: string | null;
         };
         JoinInviteRequest: {
             /** @description The spot's position. `null` when positions are off or for "Find one later" games. */
@@ -9341,7 +9369,10 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            /** @description `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of. */
+            /**
+             * @description `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of.
+             *     `game-not-found`: no such game, one I cannot see, or one without notes.
+             */
             404: {
                 headers: {
                     [name: string]: unknown;

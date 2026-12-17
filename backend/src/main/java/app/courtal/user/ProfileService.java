@@ -81,6 +81,9 @@ public class ProfileService {
         if (change.getLanguage() != null) {
             user.setLanguage(Language.valueOf(change.getLanguage().getValue()));
         }
+        if (change.getLanguageSetByHand() != null) {
+            user.setLanguageSetByHand(change.getLanguageSetByHand());
+        }
         return user;
     }
 
