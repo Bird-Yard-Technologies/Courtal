@@ -945,8 +945,8 @@
         "answers": [
           {
             "id": "gk",
-            "en": "In goal, by choice",
-            "ro": "În poartă, din preferință",
+            "en": "In goal: it is my place",
+            "ro": "În poartă: e locul meu",
             "positionId": "gk"
           },
           {
@@ -992,7 +992,7 @@
             "id": "friends",
             "en": "Games with friends, colleagues or a group anyone can join",
             "ro": "Meciuri între prieteni, colegi sau într-un grup unde poate veni oricine",
-            "value": 2.5,
+            "value": 2.1,
             "limit": {
               "questions": [
                 "ball",
@@ -1022,14 +1022,14 @@
           },
           {
             "id": "liga5",
-            "en": "Liga 5, or a club's youth squad",
-            "ro": "Liga 5 sau lotul de juniori al unui club",
+            "en": "Liga 5",
+            "ro": "Liga 5",
             "value": 4.6
           },
           {
             "id": "federation",
-            "en": "A federation minifootball or futsal championship",
-            "ro": "Un campionat federal de minifotbal sau futsal",
+            "en": "A minifootball or futsal championship that qualifies for the national stage",
+            "ro": "Un campionat de minifotbal sau futsal care califică la faza națională",
             "value": 4.8
           },
           {
@@ -1057,8 +1057,8 @@
         "answers": [
           {
             "id": "1",
-            "en": "It often bounces off me",
-            "ro": "Mingea îmi sare des de pe picior",
+            "en": "I often lose control of it",
+            "ro": "Îmi scapă des mingea",
             "value": 0.4
           },
           {
@@ -1069,20 +1069,20 @@
           },
           {
             "id": "3",
-            "en": "I control or catch it cleanly, and pass or throw it about 10 metres to a teammate",
-            "ro": "O preiau sau o prind sigur și o pasez sau o arunc cam 10 metri la un coleg",
+            "en": "I control it with one touch and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate",
+            "ro": "O preiau dintr-o atingere și pasez cam 10 metri cu oricare picior; în poartă, o prind și o arunc la un coleg",
             "value": 3.2
           },
           {
             "id": "4",
-            "en": "I keep it under pressure, then pass or get past a player; in goal, I start attacks quickly",
-            "ro": "O păstrez sub presiune, apoi pasez sau driblez un adversar; în poartă, pornesc atacul repede",
+            "en": "I keep it under pressure and pass it on, or get past a player when it is on; in goal, I start attacks quickly",
+            "ro": "O păstrez sub presiune și o pasez mai departe sau driblez când se poate; în poartă, pornesc atacul repede",
             "value": 4.6
           },
           {
             "id": "5",
-            "en": "In most games, the other team puts two players on me",
-            "ro": "În majoritatea meciurilor mă dublează adversarii",
+            "en": "In most games, the other team puts two players on me; in goal, I win most one-on-ones",
+            "ro": "În majoritatea meciurilor mă dublează adversarii; în poartă, câștig majoritatea duelurilor unu la unu",
             "value": 6.1
           }
         ]
@@ -1120,15 +1120,15 @@
           },
           {
             "id": "5",
-            "en": "I cover for teammates and organise the players around me",
-            "ro": "Îi acopăr pe colegi și le dau indicații celor din jurul meu",
-            "value": 4.9
+            "en": "I cover for teammates and keep our team in shape",
+            "ro": "Îi acopăr pe colegi și țin echipa așezată",
+            "value": 4.8
           },
           {
             "id": "6",
-            "en": "Teammates look for me whenever we need to keep the ball or make a chance",
-            "ro": "Colegii mă caută de fiecare dată când trebuie să păstrăm mingea sau să creăm o ocazie",
-            "value": 6.1
+            "en": "I set the tempo: teammates give me the ball when we need to keep it",
+            "ro": "Eu dau ritmul: colegii îmi dau mingea când trebuie să o păstrăm",
+            "value": 5.3
           }
         ]
       },
@@ -1180,6 +1180,8 @@
         "weight": 0.5,
         "en": "In the last three months, how often have you played football?",
         "ro": "În ultimele trei luni, cât de des ai jucat fotbal?",
+        "noteEn": "If your season is on a break, answer for the last three months you played.",
+        "noteRo": "Dacă sezonul tău e în pauză, răspunde pentru ultimele trei luni în care ai jucat.",
         "answers": [
           {
             "id": "rarely",
@@ -1193,7 +1195,7 @@
             "en": "About once or twice a month",
             "ro": "Cam o dată sau de două ori pe lună",
             "value": 2.3,
-            "cap": 3.6
+            "cap": 3.2
           },
           {
             "id": "weekly",
@@ -1291,14 +1293,14 @@
             "en": "Less than a year",
             "ro": "Mai puțin de un an",
             "value": 1.0,
-            "cap": 2.8
+            "cap": 2.4
           },
           {
             "id": "1to3",
             "en": "1 to 3 years",
             "ro": "Între 1 și 3 ani",
             "value": 2.5,
-            "cap": 3.6
+            "cap": 3.0
           },
           {
             "id": "3to5",
@@ -1325,7 +1327,7 @@
             "id": "friends",
             "en": "Only with friends or in open groups",
             "ro": "Doar cu prietenii sau în grupuri deschise",
-            "value": 2.1
+            "value": 1.7
           },
           {
             "id": "school",
@@ -1354,15 +1356,15 @@
           },
           {
             "id": "federation",
-            "en": "Federation minifootball or futsal",
-            "ro": "Minifotbal sau futsal federal",
+            "en": "Minifootball or futsal that qualifies for the national stage",
+            "ro": "Minifotbal sau futsal care califică la faza națională",
             "value": 4.8,
-            "floor": 3.6
+            "floor": 3.2
           },
           {
             "id": "nationaljunior",
-            "en": "A national junior championship (U17, U19) or an academy",
-            "ro": "Un campionat național de juniori (U17, U19) sau o academie",
+            "en": "A national junior championship (U17, U19) or a professional club's academy",
+            "ro": "Un campionat național de juniori (U17, U19) sau academia unui club profesionist",
             "value": 5.0,
             "floor": 3.6
           },
