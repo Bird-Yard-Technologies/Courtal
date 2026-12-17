@@ -54,6 +54,7 @@ export function DayGrid({
   busy,
   spot: { step, length },
   opened,
+  chosen,
   onOpen,
   onSpot,
 }: {
@@ -67,6 +68,8 @@ export function DayGrid({
   /** Empty spots start every `step` minutes and are `length` long where there is room. */
   spot: { step: number; length: number };
   opened: Opened | null;
+  /** The time the side panel is choosing, with `taken` when the court has something else then. */
+  chosen?: Spot & { taken: boolean };
   onOpen: (item: Opened, anchor: HTMLElement) => void;
   onSpot?: (spot: Spot) => void;
 }) {
@@ -199,6 +202,15 @@ export function DayGrid({
               {closedIn(shown, openOn(schedule, court.id, date)).map((span) => (
                 <div key={span.from} className={styles.closed} style={placed(shown, span)} />
               ))}
+              {chosen?.courtId === court.id && (
+                <div
+                  className={styles.chosen}
+                  data-taken={chosen.taken || undefined}
+                  style={placed(shown, chosen)}
+                >
+                  {timeOf(chosen.from)}-{timeOf(chosen.to)}
+                </div>
+              )}
               {onSpot && hovered?.courtId === court.id && (
                 <div className={styles.spot} style={placed(shown, hovered)}>
                   <Icon name="plus" size={16} weight={2.5} />

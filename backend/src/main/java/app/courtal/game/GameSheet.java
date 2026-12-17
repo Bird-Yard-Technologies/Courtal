@@ -32,12 +32,22 @@ public class GameSheet {
     private final GameMapper mapper;
     private final PlayerStats stats;
     private final Attendances attendances;
+    private final SignUps signUps;
+    private final Replacements replacements;
 
-    GameSheet(ReferenceData reference, GameMapper mapper, PlayerStats stats, Attendances attendances) {
+    GameSheet(
+            ReferenceData reference,
+            GameMapper mapper,
+            PlayerStats stats,
+            Attendances attendances,
+            SignUps signUps,
+            Replacements replacements) {
         this.reference = reference;
         this.mapper = mapper;
         this.stats = stats;
         this.attendances = attendances;
+        this.signUps = signUps;
+        this.replacements = replacements;
     }
 
     /** Call inside the transaction that loaded the game: it reads the memberships. */
@@ -66,7 +76,8 @@ public class GameSheet {
 
         // Spots: everyone in the game sees every position; strangers only the ones the organiser opened.
         boolean insider = organiserView
-                || game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()));
+                || game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()))
+                || signUps.isMember(game, viewer);
         List<FormatPosition> rows = reference.formatPositions(game.getSportId(), game.getFormatId());
         int total = rows.stream().mapToInt(FormatPosition::spots).sum();
         List<OpenPositionDto> open = new ArrayList<>();
@@ -103,7 +114,7 @@ public class GameSheet {
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
                 : new VenueDto(game.getCustomVenueName());
-        MyGameStatusDto mine = InviteService.statusOf(game, viewer)
+        MyGameStatusDto mine = InviteService.sheetStatusOf(game, viewer)
                 .map(MyGameStatusDto::fromValue)
                 .orElse(null);
 
@@ -129,9 +140,11 @@ public class GameSheet {
                 null, // lateCancelHours: COURTAL-189 stores and returns it
                 false, // myLeftLate: COURTAL-189 records leaving late
                 game.getGroupId(),
-                null,
-                null,
-                List.of(),
+                SignUps.myReservePlace(game, viewer),
+                signUps.sheet(game, viewer),
+                game.getGroupId() == null || viewer == null
+                        ? List.of()
+                        : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer));
         if (organiserView) {
             dto.openToEveryone(game.isOpenToEveryone());

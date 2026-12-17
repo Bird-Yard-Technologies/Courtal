@@ -1,0 +1,517 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+
+import { format } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { addDays, bucharestDate, bucharestTime } from "@/lib/dates";
+
+import { Button, ChoiceRow, Icon, ListField, SidePanel, TextField, type IconName } from "../ui";
+import { useVenue } from "../venue-context";
+import { CancelQuestion } from "./cards";
+import {
+  dayTitle,
+  instantOf,
+  phoneText,
+  priceOf,
+  spotTitle,
+  startOptions,
+  takenOn,
+  timeOf,
+  type CourtBlock,
+  type CourtBooking,
+  type Schedule,
+  type Span,
+} from "./day";
+import styles from "./panel.module.css";
+import {
+  addBlock,
+  addBooking,
+  cancelBooking,
+  changeBlock,
+  changeBooking,
+  removeBlock,
+  type BlockPatch,
+  type BookingPatch,
+  type Outcome,
+} from "./schedule";
+
+/** What the panel is open for. */
+export type PanelFor =
+  | { mode: "new"; courtId: string; date: string; from: number; length: number }
+  | { mode: "booking"; booking: CourtBooking }
+  | { mode: "block"; block: CourtBlock };
+
+/** The time the panel is choosing, for the calendar to show while it changes. */
+export type Chosen = Span & { courtId: string; date: string; taken: boolean };
+
+/** How far ahead the date can go. The API takes bookings up to 90 days ahead. */
+const DAYS_AHEAD = 90;
+/** More choices than this go in a list, so they still fit in the panel. */
+const IN_A_ROW = 4;
+
+type Reason = CourtBlock["reason"];
+type Draft = {
+  kind: "booking" | "block";
+  name: string;
+  phone: string;
+  courtId: string;
+  date: string;
+  from: number;
+  length: number;
+  paid: boolean;
+  reason: Reason;
+};
+
+function draftOf(open: PanelFor, firstLength: number): Draft {
+  const blank = { name: "", phone: "", paid: false, reason: "maintenance" as Reason };
+  if (open.mode === "new") return { kind: "booking", ...blank, ...open };
+  const item = open.mode === "booking" ? open.booking : open.block;
+  const at = {
+    courtId: item.courtId,
+    date: bucharestDate(item.startsAt),
+    from: (([h, m]) => h * 60 + m)(bucharestTime(item.startsAt).split(":").map(Number)),
+    length: item.lengthMinutes || firstLength,
+  };
+  if (open.mode === "block") return { kind: "block", ...blank, ...at, reason: open.block.reason };
+  const { customerName, customerPhone, paid } = open.booking;
+  return {
+    kind: "booking",
+    ...blank,
+    ...at,
+    name: customerName ?? "",
+    phone: customerPhone ? phoneText(customerPhone) : "",
+    paid,
+  };
+}
+
+/** Only what changed, for a PATCH. */
+function changes<T extends object>(before: T, after: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(after).filter(([key, value]) => before[key as keyof T] !== value),
+  ) as Partial<T>;
+}
+
+/** Choices shown as tiles, such as "Neplătit" and "Plătit": radio buttons, so arrows move between them. */
+function Tiles<T extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+  big,
+}: {
+  legend: string;
+  options: { value: T; label: string; icon?: IconName; tone?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  big?: boolean;
+}) {
+  const name = useId();
+  return (
+    <fieldset className={styles.tiles}>
+      <legend>{legend}</legend>
+      <div className={big ? styles.big : styles.small}>
+        {options.map((option) => (
+          <label key={option.value} data-tone={option.tone}>
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+            />
+            {option.icon && <Icon name={option.icon} size={24} weight={2.2} />}
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * The side panel (designs 2, 6 and 7): a new booking, a booking or a blocked time to change, and a new
+ * blocked time with the "Blocare" switch at the top.
+ *
+ * @param schedule the day the calendar shows, which follows the date chosen here. Used to say when the time
+ *   is taken before saving.
+ * @param latest the booking or blocked time as the calendar has it now, for its `version`.
+ */
+export function BookingPanel({
+  open,
+  latest,
+  schedule,
+  today,
+  onChoose,
+  onSaved,
+  onRemoved,
+  onStale,
+  onClose,
+}: {
+  open: PanelFor;
+  latest?: CourtBooking | CourtBlock;
+  schedule?: { date: string; day: Schedule };
+  today: string;
+  onChoose: (chosen: Chosen) => void;
+  onSaved: (saved: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
+  onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
+  onStale: () => void;
+  onClose: () => void;
+}) {
+  const t = useMessages().management;
+  const language = useLanguage();
+  const venue = useVenue();
+  const { slotStepMinutes, lengthsMinutes } = venue.bookingRules;
+  const [draft, setDraft] = useState(() => draftOf(open, lengthsMinutes[0]));
+  const [initial] = useState(draft);
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; time?: string; all?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const timeField = useRef<HTMLSelectElement>(null);
+  const timeError = useId();
+
+  const isNew = open.mode === "new";
+  const editing = open.mode === "booking" ? open.booking : open.mode === "block" ? open.block : undefined;
+  const set = (change: Partial<Draft>) => {
+    setDraft((before) => ({ ...before, ...change }));
+    if ("courtId" in change || "date" in change || "from" in change || "length" in change) {
+      setErrors((before) => ({ ...before, time: undefined }));
+    }
+  };
+
+  const span = { courtId: draft.courtId, from: draft.from, to: draft.from + draft.length };
+  const known = schedule?.date === draft.date ? schedule.day : undefined;
+  const taken = known ? takenOn(known, draft.date, span, editing?.id) : false;
+  const court = venue.courts.find(({ id }) => id === draft.courtId);
+  const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
+  const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
+
+  // The calendar follows the date and shows the time being chosen.
+  const report = useRef(onChoose);
+  useEffect(() => {
+    report.current = onChoose;
+  });
+  useEffect(() => {
+    report.current({ ...span, date: draft.date, taken: Boolean(timeProblem) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `span` is made from these.
+  }, [draft.courtId, draft.date, draft.from, draft.length, timeProblem]);
+
+  // When someone else changed it meanwhile, the panel shows their version once it arrives.
+  const [waiting, setWaiting] = useState(false);
+  if (waiting && latest && editing && latest.version !== editing.version) {
+    setWaiting(false);
+    setDraft(
+      draftOf(
+        open.mode === "booking"
+          ? { mode: "booking", booking: latest as CourtBooking }
+          : { mode: "block", block: latest as CourtBlock },
+        lengthsMinutes[0],
+      ),
+    );
+  }
+
+  const price =
+    open.mode === "booking" && draft.courtId === initial.courtId && draft.length === initial.length
+      ? open.booking.priceRon
+      : priceOf(court?.pricePerHourRon ?? 0, draft.length);
+
+  async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void) {
+    if (busy) return;
+    setBusy(true);
+    setErrors({});
+    const outcome = await call();
+    setBusy(false);
+    switch (outcome.status) {
+      case "done":
+        return done(outcome.value);
+      case "taken":
+        setErrors({ time: format(t.taken, { court: courtName }) });
+        timeField.current?.focus();
+        return onStale();
+      case "invalid":
+        if (outcome.fields.includes("customerPhone")) {
+          setErrors({ phone: t.phoneInvalid });
+          return;
+        }
+        return setErrors({ all: t.actionFailed });
+      case "changed":
+        setWaiting(true);
+        setErrors({ all: t.changedMeanwhile });
+        return onStale();
+      default:
+        setErrors({ all: t.actionFailed });
+    }
+  }
+
+  function save() {
+    if (draft.kind === "booking" && !draft.name.trim()) {
+      setErrors({ name: t.nameMissing });
+      nameField.current?.focus();
+      return;
+    }
+    if (timeProblem) {
+      timeField.current?.focus();
+      return;
+    }
+    const where = {
+      courtId: draft.courtId,
+      startsAt: instantOf(draft.date, draft.from),
+      lengthMinutes: draft.length,
+    };
+    const before = {
+      courtId: initial.courtId,
+      startsAt: instantOf(initial.date, initial.from),
+      lengthMinutes: initial.length,
+    };
+
+    if (draft.kind === "block") {
+      if (open.mode === "block") {
+        const body = changes({ ...before, reason: initial.reason }, { ...where, reason: draft.reason });
+        if (Object.keys(body).length === 0) return onClose();
+        const patch: BlockPatch = { version: (latest ?? open.block).version, ...body };
+        return void run(
+          () => changeBlock(open.block.id, patch),
+          (block) => onSaved({ block }, t.changesSaved),
+        );
+      }
+      return void run(
+        () => addBlock({ ...where, reason: draft.reason }),
+        (block) => onSaved({ block }, t.blockSaved),
+      );
+    }
+
+    const who = { customerName: draft.name.trim(), customerPhone: draft.phone.trim(), paid: draft.paid };
+    if (open.mode === "booking") {
+      const body = changes(
+        { ...before, customerName: initial.name, customerPhone: initial.phone, paid: initial.paid },
+        { ...where, ...who },
+      );
+      if (Object.keys(body).length === 0) return onClose();
+      const patch: BookingPatch = { version: (latest ?? open.booking).version, ...body };
+      return void run(
+        () => changeBooking(open.booking.id, patch),
+        (booking) => onSaved({ booking }, t.changesSaved),
+      );
+    }
+    void run(
+      () => addBooking({ ...where, ...who, customerPhone: who.customerPhone || undefined }),
+      (booking) => onSaved({ booking }, t.bookingSaved),
+    );
+  }
+
+  // The choices. A booking's own court, date, time and length are kept, even when they are not offered now.
+  const courts = venue.courts.map(({ id, name }) => ({ value: id, label: name }));
+  if (editing && !courts.some(({ value }) => value === initial.courtId)) {
+    courts.push({ value: initial.courtId, label: courtName });
+  }
+  const firstDay = initial.date < today ? initial.date : today;
+  const days = Array.from({ length: DAYS_AHEAD + 1 + (today > firstDay ? 1 : 0) }, (_, i) =>
+    addDays(firstDay, i),
+  )
+    .filter((date) => date >= today || date === initial.date)
+    .map((date) => ({ value: date, label: dayTitle(date, language) }));
+  const starts = startOptions(slotStepMinutes, [initial.from]).map((from) => ({
+    value: String(from),
+    label: timeOf(from),
+  }));
+  const lengths = [...new Set([...lengthsMinutes, initial.length])]
+    .sort((a, b) => a - b)
+    .map((length) => ({ value: String(length), label: format(t.minutes, { n: length }) }));
+
+  const courtField =
+    courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10) ? (
+      <ChoiceRow
+        label={t.court}
+        options={courts}
+        value={draft.courtId}
+        onChange={(courtId) => set({ courtId })}
+      />
+    ) : (
+      <ListField
+        label={t.court}
+        options={courts}
+        value={draft.courtId}
+        onChange={(event) => set({ courtId: event.target.value })}
+      />
+    );
+  const lengthField =
+    lengths.length <= IN_A_ROW ? (
+      <ChoiceRow
+        label={t.length}
+        options={lengths}
+        value={String(draft.length)}
+        onChange={(length) => set({ length: Number(length) })}
+      />
+    ) : (
+      <ListField
+        label={t.length}
+        options={lengths}
+        value={String(draft.length)}
+        onChange={(event) => set({ length: Number(event.target.value) })}
+      />
+    );
+
+  const title = isNew ? spotTitle(draft.date, draft.from, language) : t.edit;
+  const footer = (
+    <>
+      <p role="alert" className={styles.problem}>
+        {errors.all}
+      </p>
+      <Button
+        variant="primary"
+        size="large"
+        fullWidth
+        icon={draft.kind === "block" && isNew ? "lock" : undefined}
+        aria-busy={busy || undefined}
+        onClick={save}
+      >
+        {draft.kind === "block" && isNew ? t.blockNow : t.save}
+      </Button>
+      {open.mode === "booking" && (
+        <div className={styles.pair}>
+          <Button
+            aria-pressed={(latest as CourtBooking | undefined)?.noShow ?? open.booking.noShow}
+            icon={((latest as CourtBooking | undefined)?.noShow ?? open.booking.noShow) ? "check" : undefined}
+            onClick={() => {
+              const booking = (latest as CourtBooking | undefined) ?? open.booking;
+              void run(
+                () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
+                (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
+              );
+            }}
+          >
+            {t.noShow}
+          </Button>
+          <Button variant="danger" onClick={() => setAsking(true)}>
+            {t.cancel}
+          </Button>
+          <CancelQuestion
+            booking={open.booking}
+            open={asking}
+            onKeep={() => setAsking(false)}
+            onConfirm={() => {
+              setAsking(false);
+              const booking = (latest as CourtBooking | undefined) ?? open.booking;
+              void run(
+                () => cancelBooking(booking),
+                () => onRemoved({ booking }, t.cancelled),
+              );
+            }}
+          />
+        </div>
+      )}
+      {open.mode === "block" && (
+        <Button
+          fullWidth
+          onClick={() =>
+            void run(
+              () => removeBlock(open.block),
+              () => onRemoved({ block: open.block }, t.unblocked),
+            )
+          }
+        >
+          {t.unblock}
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <SidePanel title={title} onClose={onClose} footer={footer}>
+      {isNew && (
+        <ChoiceRow
+          label={t.kind}
+          hideLabel
+          fit={false}
+          options={[
+            { value: "booking", label: t.booking },
+            { value: "block", label: t.block },
+          ]}
+          value={draft.kind}
+          onChange={(kind) => set({ kind })}
+        />
+      )}
+      {draft.kind === "booking" ? (
+        <>
+          <TextField
+            ref={nameField}
+            label={t.name}
+            placeholder={t.namePlaceholder}
+            value={draft.name}
+            maxLength={60}
+            autoComplete="off"
+            autoFocus={isNew}
+            error={errors.name}
+            onChange={(event) => {
+              set({ name: event.target.value });
+              setErrors((before) => ({ ...before, name: undefined }));
+            }}
+          />
+          <TextField
+            label={t.phone}
+            type="tel"
+            placeholder={t.optional}
+            value={draft.phone}
+            maxLength={24}
+            autoComplete="off"
+            error={errors.phone}
+            onChange={(event) => {
+              set({ phone: event.target.value });
+              setErrors((before) => ({ ...before, phone: undefined }));
+            }}
+          />
+        </>
+      ) : (
+        <Tiles
+          legend={t.reason}
+          options={(["maintenance", "rain", "other"] as const).map((reason) => ({
+            value: reason,
+            label: t[reason],
+          }))}
+          value={draft.reason}
+          onChange={(reason) => set({ reason })}
+        />
+      )}
+      {courtField}
+      <div className={styles.when}>
+        <div className={styles.pair}>
+          <ListField
+            label={t.date}
+            options={days}
+            value={draft.date}
+            aria-describedby={timeProblem ? timeError : undefined}
+            onChange={(event) => set({ date: event.target.value })}
+          />
+          <ListField
+            ref={timeField}
+            label={t.time}
+            options={starts}
+            value={String(draft.from)}
+            aria-invalid={timeProblem ? true : undefined}
+            aria-describedby={timeProblem ? timeError : undefined}
+            onChange={(event) => set({ from: Number(event.target.value) })}
+          />
+        </div>
+        {timeProblem && (
+          <p id={timeError} role="alert" className={styles.problem}>
+            {timeProblem}
+          </p>
+        )}
+      </div>
+      {lengthField}
+      {draft.kind === "booking" && (
+        <Tiles
+          big
+          legend={format(t.payment, { sum: format(t.lei, { n: price }) })}
+          options={[
+            { value: "due", label: t.unpaid, icon: "cash", tone: "due" },
+            { value: "paid", label: t.paid, icon: "check", tone: "paid" },
+          ]}
+          value={draft.paid ? "paid" : "due"}
+          onChange={(paid) => set({ paid: paid === "paid" })}
+        />
+      )}
+    </SidePanel>
+  );
+}

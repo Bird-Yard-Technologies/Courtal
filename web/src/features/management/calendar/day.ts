@@ -149,3 +149,67 @@ export function phoneText(phone: string): string {
   const local = /^\+40(\d{3})(\d{3})(\d{3})$/.exec(phone);
   return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
 }
+
+/** The moment a time of the day in Bucharest is, for the API: "2026-12-18T17:00:00Z". */
+export function instantOf(date: string, minutes: number): string {
+  const wall = Date.parse(`${date}T00:00:00Z`) + minutes * 60_000;
+  // Bucharest is two or three hours ahead. Ask what time the guess is there, and correct it, twice for the
+  // nights the clocks change.
+  let guess = wall - 2 * 3_600_000;
+  for (let i = 0; i < 2; i += 1) {
+    const at = new Date(guess).toISOString();
+    guess += wall - Date.parse(`${bucharestDate(at)}T${bucharestTime(at)}:00Z`);
+  }
+  return new Date(guess).toISOString().replace(".000Z", "Z");
+}
+
+/** What a booking costs: the court's price per hour for its length, rounded up to the whole leu, as the API does. */
+export function priceOf(pricePerHourRon: number, lengthMinutes: number): number {
+  return Math.ceil((pricePerHourRon * lengthMinutes) / 60);
+}
+
+/** Whether a court has a booking or a blocked time in a span of a day, apart from the one being changed. */
+export function takenOn(
+  schedule: Schedule,
+  date: string,
+  { courtId, from, to }: Span & { courtId: string },
+  except?: string,
+): boolean {
+  return [...schedule.bookings, ...schedule.blocks].some((item) => {
+    if (item.courtId !== courtId || item.id === except) return false;
+    const span = spanOn(date, item);
+    return span !== null && span.from < to && from < span.to;
+  });
+}
+
+/**
+ * The next time a booking of `length` fits, from `after` on: the first start on the grid when a court is open
+ * and free for all of it, on the first such court in the venue's order. `null` when there is none that day.
+ */
+export function nextFree(
+  schedule: Schedule,
+  date: string,
+  { after, step, length }: { after: number; step: number; length: number },
+): (Span & { courtId: string }) | null {
+  const shown = shownHours(schedule, date);
+  const courts = schedule.courts.filter((court) => court.active);
+  for (let from = Math.ceil(Math.max(after, shown.from) / step) * step; from + length <= DAY; from += step) {
+    for (const court of courts) {
+      const spot = { courtId: court.id, from, to: from + length };
+      const open = openOn(schedule, court.id, date).some((span) => span.from <= from && spot.to <= span.to);
+      if (open && !takenOn(schedule, date, spot)) return spot;
+    }
+  }
+  return null;
+}
+
+/** The starts to choose from: the whole day on the grid, and the ones given, such as a booking's own. */
+export function startOptions(step: number, keep: number[]): number[] {
+  const grid = Array.from({ length: DAY / step }, (_, i) => i * step);
+  return [...new Set([...grid, ...keep])].sort((a, b) => a - b);
+}
+
+/** A new booking's title: "Joi, 15:00". */
+export function spotTitle(date: string, from: number, language: Language): string {
+  return `${dayTitle(date, language).split(",")[0]}, ${timeOf(from)}`;
+}
