@@ -119,6 +119,14 @@ public class Game {
     @Column(name = "sign_up_late_after")
     private Instant signUpLateAfter;
 
+    /** Closed below the group's minimum: {@code waiting} for the organiser's answer, or {@code playing} (COURTAL-190). */
+    @Column(name = "sign_up_below_minimum")
+    private String signUpBelowMinimum;
+
+    /** When the members who had not answered were reminded, 3 hours before sign-up closes (COURTAL-190). */
+    @Column(name = "sign_up_reminded_at")
+    private Instant signUpRemindedAt;
+
     /** A game outside a group: leaving less than this many hours before the start is late (COURTAL-189). */
     @Column(name = "late_cancel_hours")
     private Integer lateCancelHours;
@@ -363,7 +371,22 @@ public class Game {
         return signUpLateAfter;
     }
 
-    /** The three times of sign-up, from the group's settings. */
+    public String getSignUpBelowMinimum() {
+        return signUpBelowMinimum;
+    }
+
+    public void setSignUpBelowMinimum(String value) {
+        this.signUpBelowMinimum = value;
+    }
+
+    public Instant getSignUpRemindedAt() {
+        return signUpRemindedAt;
+    }
+
+    public void setSignUpRemindedAt(Instant at) {
+        this.signUpRemindedAt = at;
+    }
+
     public Integer getLateCancelHours() {
         return lateCancelHours;
     }
@@ -379,6 +402,7 @@ public class Game {
                 : startsAt.minus(java.time.Duration.ofHours(lateCancelHours));
     }
 
+    /** The three times of sign-up, from the group's settings. */
     public void setSignUpTimes(Instant opensAt, Instant closesAt, Instant lateAfter) {
         this.signUpOpensAt = opensAt;
         this.signUpClosesAt = closesAt;
