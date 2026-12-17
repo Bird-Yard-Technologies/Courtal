@@ -384,6 +384,14 @@ describe("a game of your group (COURTAL-162)", () => {
     expect(leavingIsLate(group(), Date.parse("2026-12-16T20:00:00Z"))).toBe(true);
     expect(leavingIsLate(football(), Date.parse("2026-12-30T20:00:00Z"))).toBe(false);
   });
+
+  it("counts leaving as late within a game's own late time, outside a group (COURTAL-192)", () => {
+    const game = football({ lateCancelHours: 6 });
+    const start = Date.parse(game.startsAt!);
+    expect(leavingIsLate(game, start - 6 * 3_600_000 - 60_000)).toBe(false);
+    expect(leavingIsLate(game, start - 6 * 3_600_000)).toBe(true);
+    expect(leavingIsLate(football({ lateCancelHours: null }), start)).toBe(false);
+  });
 });
 
 describe("spots offered to you (COURTAL-164)", () => {

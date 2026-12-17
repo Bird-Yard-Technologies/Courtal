@@ -7,6 +7,7 @@ import {
   filledCount,
   freeSpots,
   initialState,
+  LATE_HOURS,
   makeReducer,
   missingIn,
   partOfField,
@@ -308,6 +309,7 @@ describe("the game sent to the API", () => {
       publicPositionIds: [],
       linkJoin: "instant",
       groupId: null,
+      lateCancelHours: null,
       organiserPositionId: "gk",
       namedPlayers: [
         { positionId: "def", name: "Vlad" },
@@ -363,5 +365,38 @@ describe("the game sent to the API", () => {
       candidateDays: ["2026-12-11"],
       timeWindowIds: ["evening"],
     });
+  });
+});
+
+describe("Cancelling is late (COURTAL-192)", () => {
+  const ready = (changes: Partial<OrganiseState> = {}): OrganiseState => ({
+    ...initialState(reference),
+    venueId: "faget",
+    venueText: "Făget Sport Arena",
+    day: "2026-12-12",
+    time: "19:00",
+    ...changes,
+  });
+
+  it("has no late time by default", () => {
+    expect(initialState(reference).lateCancelHours).toBeNull();
+    expect(toGameInput(reference, ready()).lateCancelHours).toBeNull();
+  });
+
+  it("sends the hours picked", () => {
+    const state = makeReducer(reference)(ready(), { type: "lateCancel", hours: 24 });
+    expect(toGameInput(reference, state).lateCancelHours).toBe(24);
+    expect(LATE_HOURS).toEqual([2, 6, 12, 24, 48]);
+  });
+
+  it("sends none for a group's game, or for a game without a time", () => {
+    expect(toGameInput(reference, ready({ lateCancelHours: 6, groupId: "g" })).lateCancelHours).toBeNull();
+    expect(
+      toGameInput(reference, ready({ lateCancelHours: 6, court: "find_later" })).lateCancelHours,
+    ).toBeNull();
+  });
+
+  it("puts a refusal of the late time on the Length part", () => {
+    expect(partOfField("lateCancelHours", { court: "have" })).toBe("length");
   });
 });

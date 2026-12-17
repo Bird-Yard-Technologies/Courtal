@@ -271,7 +271,8 @@
     "attendanceLabel": "Prezența: {name}",
     "attendanceList": "Cine a venit și cine a plătit",
     "costNote": "Courtal trimite cererile și ține lista. Banii merg de la fiecare jucător la tine, în afara Courtal.",
-    "attendanceFailed": "Schimbarea nu a putut fi salvată. Încearcă din nou."
+    "attendanceFailed": "Schimbarea nu a putut fi salvată. Încearcă din nou.",
+    "leftLate": "A plecat târziu"
   },
   "gameCard": {
     "join": "Intră",
@@ -464,7 +465,12 @@
     "loadFailed": "Meciul nu a putut fi încărcat.",
     "forGroup": "Pentru un grup",
     "repeatWeeklyGroup": "În fiecare {weekday} la {time}. Grupul tău se înscrie de fiecare dată.",
-    "repeatBiweeklyGroup": "O dată la două săptămâni, {weekday} la {time}. Grupul tău se înscrie de fiecare dată."
+    "repeatBiweeklyGroup": "O dată la două săptămâni, {weekday} la {time}. Grupul tău se înscrie de fiecare dată.",
+    "lateCancel": "Anularea e târzie",
+    "lateNone": "Fără oră limită",
+    "lateHours": "Cu {hours} h înainte",
+    "lateLine": "Jucătorii care pleacă cu mai puțin de {hours} ore înainte de start apar ca A plecat târziu, doar pentru tine.",
+    "lateNoneLine": "Jucătorii pot pleca oricând fără ca asta să conteze ca târziu."
   },
   "findMatch": {
     "title": "Găsește un meci",

@@ -7,6 +7,10 @@ export type CourtStatus = components["schemas"]["CourtStatus"];
 export type Repeat = components["schemas"]["Repeat"];
 export type LinkJoin = components["schemas"]["LinkJoin"];
 export type LengthMinutes = GameInput["lengthMinutes"];
+export type LateCancelHours = components["schemas"]["LateCancelHours"];
+
+/** "Cancelling is late" (COURTAL-192): how many hours before the start leaving counts as late. */
+export const LATE_HOURS: readonly LateCancelHours[] = [2, 6, 12, 24, 48];
 
 /** Someone in a spot: the organiser, a friend added by name, or someone from "people you played with". */
 export type Spot =
@@ -47,6 +51,8 @@ export type OrganiseState = {
   linkJoin: LinkJoin;
   /** "For a group" (COURTAL-161): one of my groups of the game's sport, whose members sign up. */
   groupId: string | null;
+  /** "Cancelling is late" (COURTAL-192), for a game outside a group with a court; none by default. */
+  lateCancelHours: LateCancelHours | null;
 };
 
 /** The organiser's first choices, from the prototype: Intermediate, I have a court, 90 minutes, once. */
@@ -126,6 +132,7 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     closedRows: [],
     linkJoin: DEFAULTS.linkJoin,
     groupId: null,
+    lateCancelHours: null,
   };
 }
 
@@ -211,7 +218,7 @@ export function partValues(state: OrganiseState): Record<OrganisePart, string> {
     venue: `${state.venueId ?? ""}:${state.venueText.trim()}`,
     day: state.day ?? "",
     start: state.time ?? "",
-    length: String(state.lengthMinutes),
+    length: `${state.lengthMinutes}:${state.lateCancelHours ?? ""}`,
     repeat: state.repeat,
     days: state.days.join(),
     times: state.windows.join(),
@@ -231,6 +238,7 @@ export function partOfField(field: string, state: Pick<OrganiseState, "court">):
     case "startTime":
       return later ? null : "start";
     case "lengthMinutes":
+    case "lateCancelHours":
       return later ? null : "length";
     case "repeat":
       return later ? null : "repeat";
@@ -277,6 +285,8 @@ export type Action =
   | { type: "linkJoin"; linkJoin: LinkJoin }
   /** "For a group", or `null` for none. */
   | { type: "group"; groupId: string | null }
+  /** "Cancelling is late", or `null` for none. */
+  | { type: "lateCancel"; hours: LateCancelHours | null }
   | { type: "reset"; state: OrganiseState };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -377,6 +387,8 @@ export function makeReducer(reference: OrganiseReference) {
         return { ...state, court: action.court, groupId: action.court === "have" ? state.groupId : null };
       case "group":
         return { ...state, groupId: action.groupId };
+      case "lateCancel":
+        return { ...state, lateCancelHours: action.hours };
       case "day":
         return { ...state, day: action.date };
       case "hour": {
@@ -469,6 +481,8 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     linkJoin: state.linkJoin,
     // Always sent, so that an edit keeps the game's group, or none.
     groupId: later ? null : state.groupId,
+    // A group's game uses the group's late time, and a game without a time has none (GameInput).
+    lateCancelHours: later || state.groupId ? null : state.lateCancelHours,
     organiserPositionId,
     namedPlayers,
   };

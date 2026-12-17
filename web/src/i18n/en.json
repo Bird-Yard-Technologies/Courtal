@@ -271,7 +271,8 @@
     "attendanceLabel": "Attendance: {name}",
     "attendanceList": "Who came and who paid",
     "costNote": "Courtal sends the requests and keeps this list. The money goes from each player to you, outside Courtal.",
-    "attendanceFailed": "The change could not be saved. Try again."
+    "attendanceFailed": "The change could not be saved. Try again.",
+    "leftLate": "Left late"
   },
   "gameCard": {
     "join": "Join",
@@ -464,7 +465,12 @@
     "loadFailed": "This game could not be loaded.",
     "forGroup": "For a group",
     "repeatWeeklyGroup": "Every {weekday} at {time}. Your group signs up each time.",
-    "repeatBiweeklyGroup": "Every other {weekday} at {time}. Your group signs up each time."
+    "repeatBiweeklyGroup": "Every other {weekday} at {time}. Your group signs up each time.",
+    "lateCancel": "Cancelling is late",
+    "lateNone": "No late time",
+    "lateHours": "{hours} h before",
+    "lateLine": "Players who leave less than {hours} hours before the start show as Left late, to you only.",
+    "lateNoneLine": "Players can leave any time without it counting as late."
   },
   "findMatch": {
     "title": "Find a match",
