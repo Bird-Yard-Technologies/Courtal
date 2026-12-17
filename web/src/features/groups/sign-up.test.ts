@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 import en from "@/i18n/en.json";
 import ro from "@/i18n/ro.json";
 
-import { CLOCK, RULES, settingsToSave, subgroupsToSave, timesInOrder, type SignUpSettings } from "./sign-up";
+import {
+  CLOCK,
+  RULES,
+  settingsToSave,
+  subgroupsToSave,
+  timesInOrder,
+  type SignUpSettings,
+  MIN_PLAYERS,
+  withMinPlayers,
+} from "./sign-up";
 
 /** The defaults of `createGroup`. */
 const settings = (changes: Partial<SignUpSettings> = {}): SignUpSettings => ({
@@ -73,5 +82,28 @@ describe("the rules' texts", () => {
         expect(t.ruleNotes[rule], rule).toBeTruthy();
       }
     }
+  });
+});
+
+describe("the minimum to play (COURTAL-193)", () => {
+  const base = settingsToSave({
+    rule: "first_come",
+    lastAfterLateCancel: false,
+    opensAt: { daysBefore: 2, time: "18:00" },
+    closesAt: { daysBefore: 1, time: "20:00" },
+    lateAfter: { daysBefore: 1, time: "22:00" },
+    waveMinutes: 60,
+    lastWave: "nobody",
+  });
+
+  it("offers 2 to 14 players", () => {
+    expect(MIN_PLAYERS[0]).toBe(2);
+    expect(MIN_PLAYERS.at(-1)).toBe(14);
+  });
+
+  it("sends the minimum when set, and leaves it out for none", () => {
+    expect(settingsToSave(withMinPlayers(base, 10)).minPlayers).toBe(10);
+    const none = settingsToSave(withMinPlayers(withMinPlayers(base, 10), null));
+    expect("minPlayers" in none).toBe(false);
   });
 });

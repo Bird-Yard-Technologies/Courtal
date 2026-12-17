@@ -146,6 +146,7 @@ describe("settings", () => {
       "sign_up_result",
       "spot_offer",
       "spot_filled",
+      "not_enough_players",
       "match_found",
       "payment_request",
       "payment_reminder",
