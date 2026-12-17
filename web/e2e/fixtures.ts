@@ -33,6 +33,11 @@ export const test = base.extend<Options>({
       (url) => url.pathname === "/api/v1/feed" || url.pathname === "/api/v1/feed/games",
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
+    // Your groups on the Games tab are empty unless a test fills them (e2e/groups.spec.ts), as above.
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/groups",
+      (route) => route.fulfill({ json: [] }),
+    );
     if (signedIn && baseURL) {
       await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL }]);
     }
