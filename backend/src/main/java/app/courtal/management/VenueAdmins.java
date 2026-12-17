@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,10 +42,17 @@ public class VenueAdmins {
     private final UserRepository users;
     private final PasswordResetService passwords;
     private final EmailSender emails;
+    private final PasswordEncoder encoder;
     private final Clock clock;
 
     VenueAdmins(
-            JdbcTemplate jdbc, UserRepository users, PasswordResetService passwords, EmailSender emails, Clock clock) {
+            JdbcTemplate jdbc,
+            UserRepository users,
+            PasswordResetService passwords,
+            EmailSender emails,
+            PasswordEncoder encoder,
+            Clock clock) {
+        this.encoder = encoder;
         this.jdbc = jdbc;
         this.users = users;
         this.passwords = passwords;
@@ -70,8 +78,11 @@ public class VenueAdmins {
         return jdbc.query(
                 """
                 SELECT a.id, a.user_id, u.first_name, u.email,
-                       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = u.id
-                               AND (i.provider <> 'email' OR i.password_hash IS NOT NULL)) AS active,
+                       (NOT a.created_account
+                        OR EXISTS (SELECT 1 FROM password_reset_tokens t WHERE t.user_id = u.id AND t.used_at IS NOT NULL
+                                   AND t.used_at >= a.created_at)
+                        OR EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = u.id AND i.last_used_at IS NOT NULL))
+                           AS active,
                        (SELECT max(t.expires_at) FROM password_reset_tokens t
                         WHERE t.user_id = u.id AND t.used_at IS NULL) AS expires
                 FROM venue_admins a JOIN users u ON u.id = a.user_id
@@ -106,7 +117,9 @@ public class VenueAdmins {
         Optional<User> existing = users.findByEmail(normalized);
         User user = existing.orElseGet(() -> {
             User created = new User(normalized, firstName.strip(), language == null ? Language.ro : language);
-            created.addIdentity(SignInProvider.email, normalized);
+            // A random password nobody knows, replaced when they choose theirs with the invitation.
+            created.addIdentity(SignInProvider.email, normalized)
+                    .setPasswordHash(encoder.encode(UUID.randomUUID() + "-" + UUID.randomUUID()));
             return users.saveAndFlush(created);
         });
         // One venue per account: the calendar opens on that venue.
@@ -120,7 +133,12 @@ public class VenueAdmins {
                     "This person already manages a venue.");
         }
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO venue_admins (id, venue_id, user_id) VALUES (?, ?, ?)", id, venueId, user.getId());
+        jdbc.update(
+                "INSERT INTO venue_admins (id, venue_id, user_id, created_account) VALUES (?, ?, ?, ?)",
+                id,
+                venueId,
+                user.getId(),
+                existing.isEmpty());
         Admin admin = admins(venueId).stream()
                 .filter(a -> a.id().equals(id))
                 .findFirst()

@@ -5,6 +5,9 @@ CREATE TABLE venue_admins (
     id         UUID PRIMARY KEY,
     venue_id   UUID        NOT NULL REFERENCES managed_venues (id) ON DELETE CASCADE,
     user_id    UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- True when Courtal made the account for them: it has a random password nobody knows until they choose one
+    -- with the invitation, and they count as invited until then.
+    created_account BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT venue_admins_once UNIQUE (venue_id, user_id)
 );
