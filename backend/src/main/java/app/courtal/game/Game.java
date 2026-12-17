@@ -131,6 +131,10 @@ public class Game {
     @Column(name = "late_cancel_hours")
     private Integer lateCancelHours;
 
+    /** Notes for players, in the organiser's words (COURTAL-213); {@code null} when there are none. */
+    @Column
+    private String notes;
+
     /** When the members were told sign-up is open, and when the list was decided. */
     @Column(name = "sign_up_opened_at")
     private Instant signUpOpenedAt;
@@ -385,6 +389,14 @@ public class Game {
 
     public void setSignUpRemindedAt(Instant at) {
         this.signUpRemindedAt = at;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public Integer getLateCancelHours() {

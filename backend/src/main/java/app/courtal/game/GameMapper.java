@@ -106,7 +106,7 @@ public class GameMapper {
                         game.getLateCancelHours() == null
                                 ? null
                                 : LateCancelHoursDto.fromValue(game.getLateCancelHours()),
-                        null) // notes: stored from COURTAL-213
+                        game.getNotes())
                 .series(series.dto(game.getSeriesId()));
     }
 

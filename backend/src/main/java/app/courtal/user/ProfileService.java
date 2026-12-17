@@ -5,6 +5,7 @@ import app.courtal.api.model.UpdateMeRequestDto;
 import app.courtal.auth.RefreshTokenService;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.place.Places;
 import app.courtal.reference.ReferenceData;
 import java.util.HashSet;
@@ -25,18 +26,21 @@ public class ProfileService {
     private final RefreshTokenService refreshTokens;
     private final JdbcTemplate jdbc;
     private final Places places;
+    private final ProfilePhotos photos;
 
     ProfileService(
             UserRepository users,
             ReferenceData reference,
             RefreshTokenService refreshTokens,
             JdbcTemplate jdbc,
-            Places places) {
+            Places places,
+            ProfilePhotos photos) {
         this.users = users;
         this.reference = reference;
         this.refreshTokens = refreshTokens;
         this.jdbc = jdbc;
         this.places = places;
+        this.photos = photos;
     }
 
     @Transactional(readOnly = true)
@@ -142,12 +146,14 @@ public class ProfileService {
      * ways and the reports they made (the foreign keys cascade, V25). Reports about them stay, without the link to the
      * account, until E11-S6's retention rules say how long. Their spots in games stay, marked as a former player and
      * shown as "Former player" (decision D15 settles the details); their attendance records go with the account (V29).
+     * Their photo's file goes too, with the copies kept in reports.
      */
     @Transactional
     public void delete(UUID userId) {
         User user = users.findById(userId).orElseThrow(ProfileService::gone);
         refreshTokens.revokeAll(userId);
         jdbc.update("UPDATE memberships SET former_player = true WHERE user_id = ?", userId);
+        photos.deleteFilesOf(userId);
         users.delete(user);
     }
 

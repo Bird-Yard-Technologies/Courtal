@@ -9,7 +9,6 @@ import app.courtal.api.model.PlayedWithDto;
 import app.courtal.api.model.SeriesDto;
 import app.courtal.api.model.SeriesUpdateDto;
 import app.courtal.auth.CurrentUser;
-import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
@@ -38,6 +37,7 @@ class GameController implements GamesApi {
     private final Clock clock;
     private final PlayedWith playedWith;
     private final GameSeries series;
+    private final GameCalendars calendars;
 
     GameController(
             GameService service,
@@ -47,7 +47,8 @@ class GameController implements GamesApi {
             ReferenceData reference,
             Clock clock,
             PlayedWith playedWith,
-            GameSeries series) {
+            GameSeries series,
+            GameCalendars calendars) {
         this.service = service;
         this.mapper = mapper;
         this.users = users;
@@ -56,6 +57,7 @@ class GameController implements GamesApi {
         this.clock = clock;
         this.playedWith = playedWith;
         this.series = series;
+        this.calendars = calendars;
     }
 
     @Override
@@ -166,6 +168,7 @@ class GameController implements GamesApi {
 
     @Override
     public ResponseEntity<String> getGameCalendar(UUID gameId) {
-        throw ApiException.notImplemented("A game's calendar file (COURTAL-202)");
+        UUID me = CurrentUser.id();
+        return calendars.file(calendars.mine(me, gameId), language(me) == Language.ro);
     }
 }
