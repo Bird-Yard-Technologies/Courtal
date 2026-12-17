@@ -598,7 +598,9 @@
     "unreadFew": "Chats, {n} unread",
     "unreadOther": "Chats, {n} unread",
     "today": "Today",
-    "tomorrow": "Tomorrow"
+    "tomorrow": "Tomorrow",
+    "playerLeft": "{name} left",
+    "playerJoined": "{name} joined"
   },
   "comingSoon": {
     "body": "This screen is being built.",
@@ -686,7 +688,16 @@
       "request_declined": "Your request is declined",
       "game_changed": "A game you are in changes",
       "game_cancelled": "A game you are in is cancelled",
-      "chat_message": "New chat messages"
+      "chat_message": "New chat messages",
+      "player_joined": "Someone joins your game from the link",
+      "player_left": "A player leaves your game",
+      "removed_from_game": "You are removed from a game",
+      "game_reminder": "A reminder before each game",
+      "confirm_reminder": "A reminder to confirm your spot",
+      "next_occurrence": "The next game of a repeating game is added",
+      "match_found": "A game fits your Find a match request",
+      "payment_request": "You are asked to pay your share",
+      "payment_reminder": "A reminder to pay your share"
     },
     "turnedOn": "Notifications are on",
     "turnedOff": "Notifications are off on this device",

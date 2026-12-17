@@ -67,7 +67,7 @@ export function lastLine(
   if (!message) return "";
   if (message.kind === "system") {
     if (message.systemKey === "chat_opened" && organiser === undefined) return "";
-    return systemText(message.systemKey, organiser ?? false, t) ?? "";
+    return systemText(message.systemKey, organiser ?? false, t, message.about) ?? "";
   }
   const mine = !!myId && message.sender?.userId === myId;
   const name = mine ? t.you : (message.sender?.firstName ?? "");
