@@ -42,6 +42,8 @@ type Member = {
   guest?: boolean;
   /** Left after the late time (COURTAL-192): listed for the organiser, holding no spot. */
   leftLate?: boolean;
+  /** The position they prefer in the sport (COURTAL-194), shown on their request. */
+  preferred?: string;
 };
 
 const member = (n: number, changes: Omit<Member, "membershipId">): Member => ({
@@ -80,7 +82,14 @@ function fresh(): Server {
       member(3, { userId: null, firstName: "Mara", levelId: null, positionId: "fwd", guest: true }),
     ],
     requests: [
-      member(4, { userId: ANDREI_ID, firstName: "Andrei", level: 3.9, levelId: "int", positionId: "gk" }),
+      member(4, {
+        userId: ANDREI_ID,
+        firstName: "Andrei",
+        level: 3.9,
+        levelId: "int",
+        positionId: "gk",
+        preferred: "gk",
+      }),
       member(5, { userId: SORIN_ID, firstName: "Sorin", levelId: "beg", positionId: "def" }),
     ],
     status: "scheduled",
@@ -129,6 +138,7 @@ const summary = (m: Member) => ({
   organiser: m.organiser ?? false,
   guest: m.guest ?? false,
   leftLate: m.leftLate ?? false,
+  preferredPositionId: m.preferred ?? null,
 });
 
 const POSITIONS = [
@@ -541,6 +551,23 @@ test.describe("Organiser sheet", () => {
     await page.keyboard.press("Escape");
     await expect(share).toHaveCount(0);
     await expect(sheet(page)).toHaveAttribute("data-state", "open");
+  });
+
+  test("shows what helps you decide on each request (COURTAL-194)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openSheet(page);
+    const andrei = requests(page).getByRole("listitem").filter({ hasText: "Andrei" });
+    await expect(andrei).toContainText("Goalkeeper, level 3.9");
+    await expect(andrei).toContainText("Intermediate, from the survey");
+    await expect(andrei).toContainText("12 games played");
+    await expect(andrei).toContainText("Usually plays goalkeeper");
+    const sorin = requests(page).getByRole("listitem").filter({ hasText: "Sorin" });
+    await expect(sorin).toContainText("Defender, unleveled");
+    await expect(sorin).not.toContainText("from the survey");
+    // Never a middle dot between the facts.
+    await expect(requests(page)).not.toContainText("\u00b7");
+    await requests(page).scrollIntoViewIfNeeded();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
   });
 
   test("marks a player who left late, with no Remove (COURTAL-192)", async ({ page, baseURL }) => {

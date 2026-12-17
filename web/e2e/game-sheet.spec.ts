@@ -515,6 +515,25 @@ test.describe("Game sheet", () => {
     await expect.poll(() => server.spotDeleted).toBe(1);
   });
 
+  test("shows the span of the players' levels on the card, when anyone has a level (COURTAL-194)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    let span: { min: number; max: number } | null = { min: 2.8, max: 3.4 };
+    await page.route("**/api/v1/open-games?*", (route: Route) =>
+      route.fulfill({ json: { items: [{ ...openGame(null), playersLevel: span }], nextCursor: null } }),
+    );
+    await page.goto("/");
+    await expect(card(page)).toContainText("Intermediate, players 2.8 to 3.4");
+    await expectLayoutOk(page);
+
+    span = null;
+    await page.reload();
+    await expect(card(page)).toContainText("Intermediate");
+    await expect(card(page)).not.toContainText("players");
+  });
+
   test("keeps the game on the sheet when a refresh fails, and goes on asking", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL, "requested");
     await openFromHome(page);
