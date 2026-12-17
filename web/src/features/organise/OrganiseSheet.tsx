@@ -42,6 +42,7 @@ import {
   type Game,
 } from "./edit";
 import {
+  factsOf,
   filledCount,
   firstFreeRow,
   formatOf,
@@ -62,9 +63,11 @@ import {
   toGameInput,
   type OrganisePart,
   type OrganiseState,
+  type VenueFacts,
 } from "./form";
 import styles from "./organise.module.css";
 import { parsePreset, presetActions } from "./preset";
+import { knownVenue, loadVenue } from "@/features/courts/use-venues";
 import { VenueMap } from "./VenueMap";
 import { VenueSearch } from "./VenueSearch";
 
@@ -165,10 +168,19 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     const preset = parsePreset(presetParam);
     if (!preset || appliedPreset.current === presetParam) return;
     appliedPreset.current = presetParam;
-    const venueCity = reference.venues.find((v) => v.id === preset.venueId)?.cityId ?? homeCity ?? "cluj";
     touched.current = true;
-    for (const action of presetActions(preset, venueCity)) dispatch(action);
-  }, [open, presetParam, reference, homeCity]);
+    const { venueId } = preset;
+    const known = venueId ? (knownVenue(venueId) ?? factsOf(reference, venueId)) : null;
+    for (const action of presetActions(preset, known && venueFacts(known))) dispatch(action);
+    // A venue the page has not seen yet, as after a reload: picked once the API gives it.
+    if (venueId && !known) {
+      void loadVenue(venueId).then((venue) => {
+        if (venue && appliedPreset.current === presetParam) {
+          dispatch({ type: "venue", venueId, ...venueFacts(venue) });
+        }
+      });
+    }
+  }, [open, presetParam, reference]);
 
   // The people they played with, once the sheet opens.
   const loaded = useRef(false);
@@ -181,6 +193,10 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       .catch(() => {});
   }, [open]);
 
+  const cityNames = useMemo(
+    () => Object.fromEntries(reference.cities.map((city) => [city.id, city.label])),
+    [reference],
+  );
   const week = today ? daysFrom(today, 7, language) : [];
 
   const sport = reference.sports.find((s) => s.id === state.sportId) ?? reference.sports[0];
@@ -520,17 +536,18 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               cityId={state.cityId}
               sportId={state.sportId}
               chosenId={state.venueId}
-              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
             <VenueSearch
               cityId={state.cityId}
+              cities={cityNames}
               sportId={state.sportId}
               text={state.venueText}
               venueId={state.venueId}
               invalid={steps.error("venue") !== null}
               describedBy={steps.error("venue") ? `${id}-venue-line` : undefined}
               onType={(value) => act({ type: "venueText", value })}
-              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
           </FormPart>
 
@@ -831,6 +848,9 @@ function PlayerRow({
     </div>
   );
 }
+
+/** What the form keeps of a venue that was picked. */
+const venueFacts = ({ name, cityId, sportIds }: VenueFacts): VenueFacts => ({ name, cityId, sportIds });
 
 /**
  * "Where": the city, which opens the place search (decision D5, COURTAL-140) in place of the prototype's

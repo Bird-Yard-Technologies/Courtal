@@ -3,24 +3,45 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { TextInput } from "@/components/controls";
+import { withVenues, type Venue } from "@/features/courts/courts";
+import { rememberVenues } from "@/features/courts/use-venues";
+import { useCityName } from "@/features/place/place-api";
 import { useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
 
 import styles from "./organise.module.css";
 
-/** A venue the search suggests: its id and its full name. */
-export type VenueChoice = { id: string; name: string };
-
 /** How long typing must pause before the venues are asked for. */
 const TYPING_PAUSE_MS = 150;
 /** The longest text the API searches for (`q` of GET /api/v1/venues). */
 const MAX_QUERY = 60;
+/** How many venues are suggested from the game's city, and how many from the whole country. */
+const FROM_CITY = 10;
+const FROM_COUNTRY = 20;
+
+/**
+ * The venues that match a text, in the whole country (decision D5): those of the game's city first, then the
+ * rest. Only venues that host the sport; one whose sports are not filled in yet is in no sport's list.
+ */
+async function findVenues(cityId: string, sportId: string, q: string): Promise<Venue[] | null> {
+  const api = browserApi();
+  const ask = (where: string, limit: number) =>
+    api
+      .GET("/api/v1/venues", { params: { query: { cityId: where, sportId, q, limit } } })
+      .then(({ data }) => data?.items ?? null)
+      .catch(() => null);
+  const [city, country] = await Promise.all([ask(cityId, FROM_CITY), ask("all", FROM_COUNTRY)]);
+  if (!city && !country) return null;
+  const venues = withVenues(city ?? [], country ?? []);
+  rememberVenues(venues);
+  return venues;
+}
 
 /**
  * The venue of a game with a court (COURTAL-130): a search field that suggests venues from the first
- * letter typed. Only venues that host the sport in the city are suggested, each with its full name, from
- * `GET /api/v1/venues?cityId=&sportId=&q=`, which ignores case and accents. A place that is not in the
- * list stays as typed.
+ * letter typed. Venues that host the sport anywhere in the country are suggested, the game's city first, each
+ * with its full name and its city (COURTAL-141), from `GET /api/v1/venues?cityId=&sportId=&q=`, which ignores
+ * case and accents. A place that is not in the list stays as typed.
  *
  * It is a combobox with a listbox: the arrow keys move through the suggestions, Enter chooses one and
  * Escape puts them away. The suggestions are part of the page, under the field, so the phone's keyboard
@@ -28,6 +49,7 @@ const MAX_QUERY = 60;
  */
 export function VenueSearch({
   cityId,
+  cities,
   sportId,
   text,
   venueId,
@@ -37,6 +59,8 @@ export function VenueSearch({
   onPick,
 }: {
   cityId: string;
+  /** City names by id, from the reference data. */
+  cities: Record<string, string>;
   sportId: string;
   /** What the field holds: the chosen venue's name, or what was typed. */
   text: string;
@@ -46,7 +70,7 @@ export function VenueSearch({
   /** The id of the line that says what is missing. */
   describedBy?: string;
   onType(text: string): void;
-  onPick(venue: VenueChoice): void;
+  onPick(venue: Venue): void;
 }) {
   const t = useMessages().organise;
   const id = useId();
@@ -55,18 +79,14 @@ export function VenueSearch({
   const scope = `${cityId}|${sportId}`;
 
   // The venues found for the text.
-  const [found, setFound] = useState<{ scope: string; query: string; items: VenueChoice[] }>();
+  const [found, setFound] = useState<{ scope: string; query: string; items: Venue[] }>();
   useEffect(() => {
     if (!searching) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      browserApi()
-        .GET("/api/v1/venues", { params: { query: { cityId, sportId, q: query } } })
-        .then(({ data }) => {
-          if (!current || !data) return;
-          setFound({ scope, query, items: data.items.map((venue) => ({ id: venue.id, name: venue.name })) });
-        })
-        .catch(() => {});
+      void findVenues(cityId, sportId, query).then((items) => {
+        if (current && items) setFound({ scope, query, items });
+      });
     }, TYPING_PAUSE_MS);
     return () => {
       current = false;
@@ -166,11 +186,17 @@ export function VenueSearch({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onPick(venue)}
             >
-              {venue.name}
+              <span>{venue.name}</span> <VenueCity venue={venue} cities={cities} />
             </li>
           ))}
         </ul>
       ) : null}
     </div>
   );
+}
+
+/** The city under a suggestion, so venues with the same name in two cities can be told apart. */
+function VenueCity({ venue, cities }: { venue: Venue; cities: Record<string, string> }) {
+  const looked = useCityName(venue.place ? undefined : venue.cityId, cities);
+  return <span className={styles.suggestionCity}>{venue.place?.cityName ?? looked}</span>;
 }

@@ -31,7 +31,13 @@ export type GoogleMap = {
   setZoom(zoom: number): void;
   getZoom(): number | undefined;
   fitBounds(bounds: GoogleBounds, padding?: number): void;
+  /** The area on screen; undefined until the map has drawn once. */
+  getBounds(): { toJSON(): MapArea } | undefined;
+  /** `idle`: the map has stopped moving. */
+  addListener(event: "idle", handler: () => void): { remove(): void };
 };
+/** An area of the map, by its edges in degrees. */
+export type MapArea = { south: number; west: number; north: number; east: number };
 export type GoogleMarker = {
   setMap(map: GoogleMap | null): void;
   addListener(event: "click", handler: () => void): unknown;
@@ -117,8 +123,8 @@ export type SharedMap = {
   element: HTMLDivElement;
   map: GoogleMap;
   maps: GoogleMaps;
-  /** The pins on the map now, to take off when the venues change. */
-  markers: GoogleMarker[];
+  /** The pins on the map now, by venue, to take off when the venues change. */
+  markers: Map<string, GoogleMarker>;
 };
 
 /** `limit`: today's map loads are used up. `failed`: Google or the backend could not be reached. */
@@ -163,7 +169,7 @@ async function makeMap(language: string, centre: LatLng): Promise<MapAnswer> {
     // One finger scrolls the sheet, two move the map.
     gestureHandling: "cooperative",
   });
-  return { element, map, maps, markers: [] };
+  return { element, map, maps, markers: new Map() };
 }
 
 /**
@@ -186,26 +192,42 @@ export function sharedMap(language: string, centre: LatLng): Promise<MapAnswer> 
 const ZOOM_ON_ONE_PIN = 14;
 
 /**
- * Puts a pin on the map for each place, in place of the pins it had, and brings them all into view. A
- * tap on a pin calls `onPick` with its place.
+ * Puts a pin on the map for each place. Pins already there stay, so nothing flickers while the map moves; the
+ * others go. A tap on a pin calls `onPick` with its place.
  */
-export function showPins<P extends { name: string; location: LatLng }>(
+export function showPins<P extends { id: string; name: string; location: LatLng }>(
   shared: SharedMap,
   pins: readonly P[],
   onPick: (pin: P) => void,
 ) {
-  for (const marker of shared.markers) marker.setMap(null);
-  shared.markers = pins.map((pin) => {
+  const wanted = new Set(pins.map((pin) => pin.id));
+  for (const [id, marker] of shared.markers) {
+    if (wanted.has(id)) continue;
+    marker.setMap(null);
+    shared.markers.delete(id);
+  }
+  for (const pin of pins) {
+    if (shared.markers.has(pin.id)) continue;
     const marker = new shared.maps.Marker({ map: shared.map, position: pin.location, title: pin.name });
     marker.addListener("click", () => onPick(pin));
-    return marker;
-  });
-  if (pins.length === 1) {
-    shared.map.setCenter(pins[0].location);
+    shared.markers.set(pin.id, marker);
+  }
+}
+
+/** Takes every pin off the map, as when it moves to another sheet, whose pins answer to that sheet. */
+export function clearPins(shared: SharedMap) {
+  for (const marker of shared.markers.values()) marker.setMap(null);
+  shared.markers.clear();
+}
+
+/** Moves the map so that every place is in view. */
+export function fitTo(shared: SharedMap, points: readonly LatLng[]) {
+  if (points.length === 1) {
+    shared.map.setCenter(points[0]);
     shared.map.setZoom(ZOOM_ON_ONE_PIN);
-  } else if (pins.length > 1) {
+  } else if (points.length > 1) {
     const bounds = new shared.maps.LatLngBounds();
-    for (const pin of pins) bounds.extend(pin.location);
+    for (const point of points) bounds.extend(point);
     shared.map.fitBounds(bounds, 28);
   }
 }

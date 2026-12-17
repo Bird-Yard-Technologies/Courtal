@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readSeed, organiseReference } from "@/lib/reference/seed";
 
-import { initialState, makeReducer, venueName } from "./form";
+import { factsOf, initialState, makeReducer, venueName } from "./form";
 import { organiseEntry, parsePreset, presetActions } from "./preset";
 
 describe("the Organise preset in the sheet's address", () => {
@@ -12,8 +12,9 @@ describe("the Organise preset in the sheet's address", () => {
     );
     expect(organiseEntry({ court: "find_later", sportId: "football" })).toBe("organise:find_later:football");
     expect(organiseEntry({ court: "find_later" })).toBe("organise:find_later");
-    // A venue needs its sport.
-    expect(organiseEntry({ court: "have", venueId: "clujana" })).toBe("organise:have");
+    // A venue whose sports are not filled in yet comes without one (decision D5).
+    expect(organiseEntry({ court: "have", venueId: "baza" })).toBe("organise:have::baza");
+    expect(parsePreset("have::baza")).toEqual({ court: "have", venueId: "baza" });
   });
 
   it("reads them back", () => {
@@ -54,24 +55,22 @@ describe("the Organise preset in the sheet's address", () => {
     const reference = organiseReference("en", readSeed());
     const reduce = makeReducer(reference);
     const start = { ...initialState(reference, "football", "cluj"), days: ["2026-12-10"] };
-    const state = presetActions(
-      {
-        court: "find_later",
-        sportId: "tennis",
-        days: ["2026-12-14", "2026-12-12", "2026-12-12"],
-        windows: ["evening", "morning"],
-      },
-      "cluj",
-    ).reduce(reduce, start);
+    const state = presetActions({
+      court: "find_later",
+      sportId: "tennis",
+      days: ["2026-12-14", "2026-12-12", "2026-12-12"],
+      windows: ["evening", "morning"],
+    }).reduce(reduce, start);
     expect(state.sportId).toBe("tennis");
     expect(state.court).toBe("find_later");
     expect(state.days).toEqual(["2026-12-12", "2026-12-14"]);
     expect(state.windows).toEqual(["evening", "morning"]);
     // Anytime stands alone, as when it is picked by hand.
-    const anytime = presetActions(
-      { court: "find_later", days: ["2026-12-12"], windows: ["evening", "anytime"] },
-      "cluj",
-    ).reduce(reduce, start);
+    const anytime = presetActions({
+      court: "find_later",
+      days: ["2026-12-12"],
+      windows: ["evening", "anytime"],
+    }).reduce(reduce, start);
     expect(anytime.windows).toEqual(["anytime"]);
   });
 
@@ -80,10 +79,10 @@ describe("the Organise preset in the sheet's address", () => {
     const reduce = makeReducer(reference);
     const start = initialState(reference, "football", "buc");
     expect(start.cityId).toBe("buc");
-    const state = presetActions({ court: "have", sportId: "tennis", venueId: "unirea" }, "cluj").reduce(
-      reduce,
-      { ...start, court: "find_later" },
-    );
+    const state = presetActions(
+      { court: "have", sportId: "tennis", venueId: "unirea" },
+      factsOf(reference, "unirea"),
+    ).reduce(reduce, { ...start, court: "find_later" });
     expect(state.sportId).toBe("tennis");
     expect(state.formatId).toBe(reference.sports.find((s) => s.id === "tennis")!.defaultFormatId);
     expect(state.cityId).toBe("cluj");
@@ -93,7 +92,7 @@ describe("the Organise preset in the sheet's address", () => {
 
   it("switches to Find one later and keeps the venue empty", () => {
     const reference = organiseReference("en", readSeed());
-    const state = presetActions({ court: "find_later", sportId: "padel" }, "cluj").reduce(
+    const state = presetActions({ court: "find_later", sportId: "padel" }).reduce(
       makeReducer(reference),
       initialState(reference),
     );

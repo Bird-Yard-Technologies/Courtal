@@ -33,6 +33,8 @@ export type OrganiseState = {
   cityId: string;
   /** The venue chosen from the search, or null for a place that was typed. */
   venueId: string | null;
+  /** The chosen venue's city and sports, when known: it stays only while the form fits them. */
+  venueFacts: VenueFacts | null;
   /** What the venue search field holds: the chosen venue's full name, or what was typed. */
   venueText: string;
   court: CourtStatus;
@@ -120,6 +122,7 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     // Any city of the places list (decision D5), not only the six of the seed.
     cityId: cityId || DEFAULTS.cityId,
     venueId: null,
+    venueFacts: null,
     venueText: "",
     court: "have",
     day: null,
@@ -149,12 +152,26 @@ function venueAfter(
   reference: OrganiseReference,
   state: OrganiseState,
   next: Pick<OrganiseState, "sportId" | "cityId">,
-): Pick<OrganiseState, "venueId" | "venueText"> {
-  if (state.venueId === null) return { venueId: null, venueText: state.venueText };
-  const venue = reference.venues.find((v) => v.id === state.venueId);
-  return venue && venue.cityId === next.cityId && venue.sports.includes(next.sportId)
-    ? { venueId: state.venueId, venueText: state.venueText }
-    : { venueId: null, venueText: "" };
+): Pick<OrganiseState, "venueId" | "venueFacts" | "venueText"> {
+  if (state.venueId === null) return { venueId: null, venueFacts: null, venueText: state.venueText };
+  const venue = state.venueFacts ?? factsOf(reference, state.venueId);
+  return venue && venue.cityId === next.cityId && hosts(venue, next.sportId)
+    ? { venueId: state.venueId, venueFacts: state.venueFacts, venueText: state.venueText }
+    : { venueId: null, venueFacts: null, venueText: "" };
+}
+
+/** What the form must know of a venue that is not in the seed: one from the search or the Courts tab (D5). */
+export type VenueFacts = { name: string; cityId: string; sportIds: readonly string[] };
+
+/** A venue of the seed, which the website has without asking. */
+export function factsOf(reference: OrganiseReference, venueId: string): VenueFacts | null {
+  const venue = reference.venues.find((v) => v.id === venueId);
+  return venue ? { name: venue.name, cityId: venue.cityId, sportIds: venue.sports } : null;
+}
+
+/** Whether a game of the sport can be there. A venue whose sports are not filled in yet takes any. */
+function hosts(venue: VenueFacts, sportId: string): boolean {
+  return !venue.sportIds.length || venue.sportIds.includes(sportId);
 }
 
 export function filledCount(state: OrganiseState): number {
@@ -266,8 +283,11 @@ export type Action =
   | { type: "remove"; row: number; index: number }
   | { type: "invite"; userId: string; firstName: string }
   | { type: "city"; cityId: string }
-  /** A venue chosen from the search. Without `name`, the name is the reference data's. */
-  | { type: "venue"; venueId: string; name?: string }
+  /**
+   * A venue chosen from the search, the map or the Courts tab. Its city becomes the game's: the search covers
+   * the whole country (COURTAL-141). With the id alone, the rest is the reference data's.
+   */
+  | ({ type: "venue"; venueId: string } & Partial<VenueFacts>)
   /** Typing in the venue search: what was chosen before no longer holds. */
   | { type: "venueText"; value: string }
   | { type: "court"; court: CourtStatus }
@@ -377,11 +397,20 @@ export function makeReducer(reference: OrganiseReference) {
           ...venueAfter(reference, state, { sportId: state.sportId, cityId: action.cityId }),
         };
       case "venue": {
-        const name = action.name ?? reference.venues.find((v) => v.id === action.venueId)?.name;
-        return name ? { ...state, venueId: action.venueId, venueText: name } : state;
+        const { name, cityId, sportIds } = action;
+        const facts =
+          name && cityId ? { name, cityId, sportIds: sportIds ?? [] } : factsOf(reference, action.venueId);
+        if (!facts) return state;
+        return {
+          ...state,
+          cityId: facts.cityId,
+          venueId: action.venueId,
+          venueFacts: facts,
+          venueText: facts.name,
+        };
       }
       case "venueText":
-        return { ...state, venueId: null, venueText: action.value };
+        return { ...state, venueId: null, venueFacts: null, venueText: action.value };
       case "court":
         // A group's game needs its court (GameInput.groupId).
         return { ...state, court: action.court, groupId: action.court === "have" ? state.groupId : null };
