@@ -211,6 +211,13 @@
             "en": "Answer senior",
             "ro": "Răspuns senior",
             "value": 5.5
+          },
+          {
+            "id": "pro",
+            "en": "Answer pro",
+            "ro": "Răspuns pro",
+            "value": 6.0,
+            "floor": 5.0
           }
         ]
       }

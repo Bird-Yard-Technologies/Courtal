@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>It reads both shapes (COURTAL-180): version 1, where every question is scored and asked once, and the new shape
  * from COURTAL-178, with context questions ({@code scored: false}), follow-ups ({@code showIf}), limits on older
- * history, notes, answer descriptions and answers that set the preferred position. A file without the new keys reads
+ * history, floors from past competition, notes, answer descriptions and answers that set the preferred position. A file without the new keys reads
  * as version 1 throughout and scores as before.
  */
 @Component
@@ -50,6 +50,7 @@ public class LevelSurveys {
             String descriptionRo,
             double value,
             Double cap,
+            Double floor,
             Limit limit,
             String positionId) {}
 
@@ -117,6 +118,7 @@ public class LevelSurveys {
                             text(a, "descriptionRo"),
                             a.has("value") ? a.get("value").asDouble() : 0,
                             a.has("cap") ? a.get("cap").asDouble() : null,
+                            a.has("floor") ? a.get("floor").asDouble() : null,
                             limit,
                             text(a, "positionId")));
                 }
@@ -211,9 +213,9 @@ public class LevelSurveys {
 
     /**
      * The level for these answers ({@code questionId -> answerId}): every shown question answered once and no hidden
-     * one. Only the shown scored questions count; a chosen answer's limit lowers the named questions' values; then the
-     * weighted average, at most the lowest cap, kept within 0 to 7 and rounded to 0.1. Also the preferred position the
-     * last shown answer with one sets.
+     * one. Only the shown scored questions count; a chosen answer's limit lowers the named questions' values and
+     * floors; then the weighted average, at least the highest floor, at most the lowest cap, kept within 0 to 7 and
+     * rounded to 0.1. Also the preferred position the last shown answer with one sets.
      */
     Result score(String sportId, Map<String, String> choice) {
         List<Question> questions = sports.get(sportId);
@@ -257,6 +259,7 @@ public class LevelSurveys {
         }
         double total = 0;
         double weight = 0;
+        double floor = MIN.doubleValue();
         double cap = MAX.doubleValue();
         for (Map.Entry<Question, Answer> e : chosen.entrySet()) {
             Question q = e.getKey();
@@ -271,10 +274,13 @@ public class LevelSurveys {
             if (a.cap() != null) {
                 cap = Math.min(cap, a.cap());
             }
+            if (a.floor() != null) {
+                floor = Math.max(floor, Math.min(a.floor(), limits.getOrDefault(q.id(), MAX.doubleValue())));
+            }
         }
-        BigDecimal level = weight == 0
-                ? MIN
-                : BigDecimal.valueOf(Math.min(total / weight, cap)).setScale(1, RoundingMode.HALF_UP);
+        double average = weight == 0 ? MIN.doubleValue() : total / weight;
+        BigDecimal level =
+                BigDecimal.valueOf(Math.min(Math.max(average, floor), cap)).setScale(1, RoundingMode.HALF_UP);
         return new Result(clamp(level), positionId);
     }
 

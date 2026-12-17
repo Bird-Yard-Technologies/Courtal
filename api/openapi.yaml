@@ -746,7 +746,8 @@ paths:
 
         The level is scored as docs/level-survey.md says: only the shown scored questions count, context questions
         (`scored: false`) are stored and never scored, an answer's limit lowers the values of older history, then
-        the weighted average with the caps, rounded to 0.1. It replaces any earlier result for this sport, resets
+        the weighted average, at least the highest floor from past competition, at most the lowest cap, rounded to
+        0.1. It replaces any earlier result for this sport, resets
         the adjustment to 0 and records the survey's current version (`surveyVersion`). The sport is added to my
         sports if it was not there.
 

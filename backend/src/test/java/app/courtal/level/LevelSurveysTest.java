@@ -74,6 +74,19 @@ class LevelSurveysTest {
     }
 
     @Test
+    void aFloorFromPastCompetitionHoldsTheLevelUpUnlessRecencyOrACapLowersIt() {
+        // Answers today average 3.1, but the professional past sets a floor of 5.0.
+        assertThat(level(choice("position", "def", "ball", "1", "now", "league", "recency", "now", "highest", "pro")))
+                .isEqualTo("5.0");
+        // More than 3 years ago: the limit on "highest" (3.5) lowers its floor too.
+        assertThat(level(choice("position", "def", "ball", "1", "now", "league", "recency", "older", "highest", "pro")))
+                .isEqualTo("3.5");
+        // A cap wins over a floor.
+        assertThat(level(choice("position", "def", "ball", "1", "now", "first", "recency", "now", "highest", "pro")))
+                .isEqualTo("1.5");
+    }
+
+    @Test
     void everyShownQuestionOnceAndNoHiddenOne() {
         Map<String, String> good =
                 choice("position", "def", "ball", "2", "now", "league", "recency", "now", "highest", "senior");
