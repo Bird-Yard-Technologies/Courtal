@@ -1,0 +1,236 @@
+package app.courtal.management;
+
+import app.courtal.api.ManagementBookingsApi;
+import app.courtal.api.model.CourtBlockDto;
+import app.courtal.api.model.CourtBlockInputDto;
+import app.courtal.api.model.CourtBlockPatchDto;
+import app.courtal.api.model.CourtBlockReasonDto;
+import app.courtal.api.model.CourtBookingCancelDto;
+import app.courtal.api.model.CourtBookingDto;
+import app.courtal.api.model.CourtBookingInputDto;
+import app.courtal.api.model.CourtBookingPatchDto;
+import app.courtal.api.model.CourtBookingSearchDto;
+import app.courtal.api.model.CourtBookingsPageDto;
+import app.courtal.api.model.ScheduleCourtDayDto;
+import app.courtal.api.model.ScheduleCourtDto;
+import app.courtal.api.model.ScheduleDto;
+import app.courtal.auth.CurrentUser;
+import app.courtal.common.error.ProblemHandler;
+import app.courtal.management.CalendarStore.Booking;
+import app.courtal.management.CalendarStore.Court;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * {@code /api/v1/management/schedule}, {@code /bookings} and {@code /blocks}: the calendar's day and week, and what
+ * its admins do with bookings and blocked times (COURTAL-236). Every call is for the signed-in admin's own venue.
+ */
+@RestController
+class BookingsController implements ManagementBookingsApi {
+
+    private final VenueAdmins admins;
+    private final CalendarStore store;
+    private final CalendarBookings bookings;
+    private final JdbcTemplate jdbc;
+
+    BookingsController(VenueAdmins admins, CalendarStore store, CalendarBookings bookings, JdbcTemplate jdbc) {
+        this.admins = admins;
+        this.store = store;
+        this.bookings = bookings;
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public ResponseEntity<ScheduleDto> getSchedule(LocalDate from, LocalDate to, UUID courtId) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        if (to.isBefore(from) || to.isAfter(from.plusDays(6))) {
+            throw ProblemHandler.fieldProblem("to", "Ask for one day, or at most 7 days from the first.");
+        }
+        Instant start = from.atStartOfDay(Availability.ZONE).toInstant();
+        Instant end = to.plusDays(1).atStartOfDay(Availability.ZONE).toInstant();
+        List<Court> all = store.courts(venue, false);
+        if (courtId != null) {
+            Court one = all.stream()
+                    .filter(c -> c.id().equals(courtId))
+                    .findFirst()
+                    .orElseThrow(() -> new app.courtal.common.error.ApiException(
+                            HttpStatus.NOT_FOUND, "court-not-found", "Court not found", "This court does not exist."));
+            all = List.of(one);
+        }
+        List<Booking> items = bookings.between(venue, courtId, start, end);
+        Set<UUID> withBookings = items.stream().map(Booking::courtId).collect(Collectors.toSet());
+        List<Court> columns = all.stream()
+                .filter(c -> c.active() || withBookings.contains(c.id()) || courtId != null)
+                .toList();
+        List<ScheduleCourtDayDto> days = new ArrayList<>();
+        for (Court c : columns) {
+            for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+                List<String> reasons = jdbc.queryForList(
+                        "SELECT coalesce(reason, '') FROM closed_days WHERE venue_id = ? AND day = ?"
+                                + " AND (court_id IS NULL OR court_id = ?) ORDER BY court_id NULLS FIRST",
+                        String.class,
+                        venue,
+                        d,
+                        c.id());
+                days.add(new ScheduleCourtDayDto(
+                        c.id(),
+                        d,
+                        store.hoursOn(c, d).stream()
+                                .map(ManagementViews::interval)
+                                .toList(),
+                        reasons.isEmpty() || reasons.getFirst().isEmpty() ? null : reasons.getFirst()));
+            }
+        }
+        return ResponseEntity.ok(new ScheduleDto(
+                columns.stream()
+                        .map(c -> new ScheduleCourtDto(c.id(), c.name(), c.active()))
+                        .toList(),
+                days,
+                items.stream()
+                        .filter(b -> b.kind().equals("booking"))
+                        .map(BookingsController::booking)
+                        .toList(),
+                items.stream()
+                        .filter(b -> b.kind().equals("block"))
+                        .map(BookingsController::block)
+                        .toList()));
+    }
+
+    @Override
+    public ResponseEntity<CourtBookingDto> createCourtBooking(CourtBookingInputDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        Booking b = bookings.add(
+                venue,
+                in.getCustomerName(),
+                in.getCustomerPhone(),
+                in.getCourtId(),
+                in.getSportId(),
+                in.getStartsAt().toInstant(),
+                in.getLengthMinutes(),
+                Boolean.TRUE.equals(in.getPaid()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(booking(b));
+    }
+
+    @Override
+    public ResponseEntity<CourtBookingDto> updateCourtBooking(UUID bookingId, CourtBookingPatchDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        Booking b = bookings.change(
+                venue,
+                bookingId,
+                new CalendarBookings.BookingChange(
+                        in.getVersion(),
+                        in.getCustomerName(),
+                        in.getCustomerPhone(),
+                        in.getCourtId(),
+                        in.getSportId(),
+                        in.getStartsAt() == null ? null : in.getStartsAt().toInstant(),
+                        in.getLengthMinutes(),
+                        in.getPaid(),
+                        in.getNoShow()));
+        return ResponseEntity.ok(booking(b));
+    }
+
+    @Override
+    public ResponseEntity<CourtBookingDto> cancelCourtBooking(UUID bookingId, CourtBookingCancelDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        return ResponseEntity.ok(booking(bookings.cancel(venue, bookingId, in.getVersion())));
+    }
+
+    @Override
+    public ResponseEntity<CourtBookingsPageDto> searchCourtBookings(
+            CourtBookingSearchDto in, String cursor, Integer limit) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        int max = limit == null ? 20 : limit;
+        int offset = 0;
+        if (cursor != null) {
+            try {
+                offset = Integer.parseInt(cursor);
+            } catch (NumberFormatException e) {
+                throw ProblemHandler.fieldProblem("cursor", "This cursor is not valid.");
+            }
+        }
+        List<Booking> found = bookings.search(venue, in.getText(), offset, max + 1);
+        return ResponseEntity.ok(new CourtBookingsPageDto(
+                found.stream().limit(max).map(BookingsController::booking).toList(),
+                found.size() > max ? String.valueOf(offset + max) : null));
+    }
+
+    @Override
+    public ResponseEntity<CourtBlockDto> createCourtBlock(CourtBlockInputDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        Booking b = bookings.block(
+                venue,
+                in.getCourtId(),
+                in.getReason().getValue(),
+                in.getStartsAt().toInstant(),
+                in.getLengthMinutes());
+        return ResponseEntity.status(HttpStatus.CREATED).body(block(b));
+    }
+
+    @Override
+    public ResponseEntity<CourtBlockDto> updateCourtBlock(UUID blockId, CourtBlockPatchDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        Booking b = bookings.changeBlock(
+                venue,
+                blockId,
+                new CalendarBookings.BlockChange(
+                        in.getVersion(),
+                        in.getCourtId(),
+                        in.getReason() == null ? null : in.getReason().getValue(),
+                        in.getStartsAt() == null ? null : in.getStartsAt().toInstant(),
+                        in.getLengthMinutes()));
+        return ResponseEntity.ok(block(b));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteCourtBlock(UUID blockId) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        bookings.unblock(venue, blockId);
+        return ResponseEntity.noContent().build();
+    }
+
+    static CourtBookingDto booking(Booking b) {
+        return new CourtBookingDto(
+                b.id(),
+                b.courtId(),
+                b.courtName(),
+                b.sportId(),
+                utc(b.startsAt()),
+                utc(b.endsAt()),
+                b.lengthMinutes(),
+                b.customerName(),
+                b.customerPhone(),
+                b.priceRon(),
+                b.paid(),
+                b.noShow(),
+                CourtBookingDto.StatusEnum.fromValue(b.status()),
+                CourtBookingDto.SourceEnum.fromValue(b.source()),
+                b.version());
+    }
+
+    static CourtBlockDto block(Booking b) {
+        return new CourtBlockDto(
+                b.id(),
+                b.courtId(),
+                CourtBlockReasonDto.fromValue(b.blockReason()),
+                utc(b.startsAt()),
+                utc(b.endsAt()),
+                b.lengthMinutes(),
+                b.version());
+    }
+
+    static OffsetDateTime utc(Instant i) {
+        return i.atOffset(ZoneOffset.UTC);
+    }
+}
