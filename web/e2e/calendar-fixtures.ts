@@ -1,0 +1,245 @@
+import type { Page } from "@playwright/test";
+
+import type { components } from "../src/lib/api/schema";
+
+type Schemas = components["schemas"];
+type Booking = Schemas["CourtBooking"];
+type Block = Schemas["CourtBlock"];
+type Schedule = Schemas["Schedule"];
+
+/*
+ * Stands in for the venue calendar's backend, with the approved design's day: the same made-up people at
+ * the same times, on Thursday 17 December 2026, and 14:30 on the clock. It keeps what is changed, so the
+ * calendar can ask again.
+ */
+
+export const TODAY = "2026-12-17";
+const NOW = "2026-12-17T12:30:00Z";
+
+const at = (time: string) => new Date(`${TODAY}T${time}:00+02:00`).toISOString().replace(".000", "");
+
+export function booking(
+  court: number,
+  from: string,
+  to: string,
+  customerName: string,
+  more: Partial<Booking> = {},
+): Booking {
+  const lengthMinutes = (Date.parse(at(to)) - Date.parse(at(from))) / 60_000;
+  return {
+    id: `b-${court}-${from}`,
+    courtId: `court-${court}`,
+    courtName: `Teren ${court}`,
+    sportId: "tennis",
+    startsAt: at(from),
+    endsAt: at(to),
+    lengthMinutes,
+    customerName,
+    customerPhone: "+40700000120",
+    priceRon: 2 * lengthMinutes,
+    paid: true,
+    noShow: false,
+    status: "confirmed",
+    source: "manual",
+    version: 1,
+    ...more,
+  };
+}
+
+const OPEN = [{ opensAt: "07:00", closesAt: "23:00" }];
+
+export type Calendar = {
+  schedule: Schedule;
+  /** The changes the website asked for, such as "PATCH b-2-19:00" with its body. */
+  changes: { call: string; body: unknown }[];
+  /** The days that were asked for. */
+  asked: string[];
+  /** Answers the next changes this way, instead of saving them. */
+  refuse?: number;
+  /** While true, the schedule gets no answer. */
+  down?: boolean;
+};
+
+const courtsOf = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ id: `court-${i + 1}`, name: `Teren ${i + 1}` }));
+
+export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
+  const calendar: Calendar = {
+    schedule: {
+      courts: courtsOf(courts).map((court) => ({ ...court, active: true })),
+      days: [],
+      bookings: [
+        booking(1, "08:00", "09:00", "Popescu A."),
+        booking(1, "17:00", "18:00", "Club juniori"),
+        booking(1, "19:00", "20:00", "Iarina", { customerPhone: "+40700000131" }),
+        booking(1, "21:00", "22:00", "Andrei M."),
+        booking(2, "18:00", "19:00", "David B."),
+        booking(2, "19:00", "20:30", "Ionescu D.", {
+          customerPhone: "+40700000124",
+          paid: false,
+          source: "whatsapp",
+        }),
+        booking(3, "07:00", "08:30", "Radu P."),
+        booking(3, "12:00", "13:00", "Elena S."),
+        booking(3, "17:00", "19:00", "Fam. Mureșan"),
+        booking(3, "20:00", "21:00", "Vlad T."),
+      ],
+      blocks: [
+        {
+          id: "block-1",
+          courtId: "court-2",
+          reason: "maintenance",
+          startsAt: at("09:00"),
+          endsAt: at("11:00"),
+          lengthMinutes: 120,
+          version: 1,
+        },
+      ],
+    },
+    changes: [],
+    asked: [],
+  };
+
+  await page.clock.install({ time: new Date(NOW) });
+  const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+  const venue: Schemas["ManagedVenue"] = {
+    id: "0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10",
+    slug: "demo",
+    name: "Baza demo Courtal",
+    courts: courtsOf(courts).map((court) => ({
+      ...court,
+      sportIds: ["tennis"],
+      surface: "clay",
+      indoor: false,
+      pricePerHourRon: 120,
+      openingHours: null,
+    })),
+    openingHours: { days: weekdays.map((weekday) => ({ weekday, hours: OPEN })) },
+    closedDays: [],
+    bookingRules: {
+      slotStepMinutes: 30,
+      lengthsMinutes: [60, 90, 120],
+      minNoticeMinutes: 60,
+      maxDaysAhead: 14,
+      cancelNoticeMinutes: 240,
+    },
+    whatsapp: { enabled: true, link: null },
+  };
+  await page.route("**/api/v1/management/venue", (route) => route.fulfill({ json: venue }));
+  await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/v1/management/schedule?*", (route) => {
+    const date = new URL(route.request().url()).searchParams.get("from")!;
+    calendar.asked.push(date);
+    if (calendar.down) return route.abort();
+    const { courts: columns, bookings, blocks } = calendar.schedule;
+    const days = columns.map(({ id }) => ({ courtId: id, date, hours: OPEN, closedReason: null }));
+    const empty = date !== TODAY;
+    return route.fulfill({
+      json: { courts: columns, days, bookings: empty ? [] : bookings, blocks: empty ? [] : blocks },
+    });
+  });
+
+  const problem = (status: number, type: string, more: object = {}) => ({
+    status,
+    contentType: "application/problem+json",
+    body: JSON.stringify({ type: `https://courtal.app/problems/${type}`, title: type, status, ...more }),
+  });
+  let added = 0;
+
+  /** Like the backend: one booking or block at a time on a court, and the price from the court and the length. */
+  await page.route(/\/api\/v1\/management\/(bookings|blocks)(\/|$)/, async (route) => {
+    const request = route.request();
+    const [, , , , kind, id, action] = new URL(request.url()).pathname.split("/").map(decodeURIComponent);
+    const body = request.postDataJSON() as (Partial<Booking> & Partial<Block>) | null;
+    calendar.changes.push({ call: [request.method(), id, action].filter(Boolean).join(" "), body });
+    if (calendar.refuse) return route.fulfill(problem(calendar.refuse, "booking-changed"));
+    const { schedule } = calendar;
+    const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
+    const before = list.find((one) => one.id === id);
+    if (id && !before) return route.fulfill(problem(404, "booking-not-found"));
+    if (before && body && "version" in body && body.version !== before.version) {
+      return route.fulfill(problem(409, kind === "blocks" ? "block-changed" : "booking-changed"));
+    }
+    const save = (item: Booking | Block) => {
+      if (kind === "blocks")
+        schedule.blocks = [...schedule.blocks.filter((one) => one.id !== item.id), item as Block];
+      else schedule.bookings = [...schedule.bookings.filter((one) => one.id !== item.id), item as Booking];
+    };
+
+    if (request.method() === "DELETE") {
+      schedule.blocks = schedule.blocks.filter((one) => one.id !== id);
+      return route.fulfill({ status: 204 });
+    }
+    if (action === "cancel") {
+      schedule.bookings = schedule.bookings.filter((one) => one.id !== id);
+      return route.fulfill({ json: { ...before, status: "cancelled" } });
+    }
+
+    const { customerPhone, ...rest } = body ?? {};
+    delete rest.version;
+    if (customerPhone && /[^\d +]/.test(customerPhone)) {
+      return route.fulfill(
+        problem(400, "validation", { errors: [{ field: "customerPhone", message: "x" }] }),
+      );
+    }
+    added += 1;
+    const merged = {
+      ...(before ?? {
+        id: `${kind}-new-${added}`,
+        paid: false,
+        noShow: false,
+        status: "confirmed",
+        source: "manual",
+        sportId: "tennis",
+        customerPhone: null,
+      }),
+      ...rest,
+      ...(customerPhone !== undefined && {
+        customerPhone: customerPhone ? `+40${customerPhone.replace(/\D/g, "").replace(/^0/, "")}` : null,
+      }),
+      version: (before?.version ?? 0) + 1,
+    } as Booking & Block;
+    merged.endsAt = new Date(Date.parse(merged.startsAt) + merged.lengthMinutes * 60_000)
+      .toISOString()
+      .replace(".000", "");
+    const court = schedule.courts.find((one) => one.id === merged.courtId)!;
+    if (kind === "bookings") {
+      merged.courtName = court.name;
+      if (!before || body?.courtId || body?.lengthMinutes)
+        merged.priceRon = Math.ceil((120 * merged.lengthMinutes) / 60);
+    }
+    const clash = [...schedule.bookings, ...schedule.blocks].some(
+      (one) =>
+        one.id !== merged.id &&
+        one.courtId === merged.courtId &&
+        Date.parse(one.startsAt) < Date.parse(merged.endsAt) &&
+        Date.parse(merged.startsAt) < Date.parse(one.endsAt),
+    );
+    if (clash) return route.fulfill(problem(409, "slot-taken"));
+    save(merged);
+    return route.fulfill({ status: before ? 200 : 201, json: merged });
+  });
+  return calendar;
+}
+
+/** A booking or a blocked time on the calendar, by the start of what screen readers say for it. */
+export const tile = (page: Page, name: RegExp | string) =>
+  page
+    .getByRole("region")
+    .getByRole("button", { name: typeof name === "string" ? new RegExp(`^${name}`) : name });
+
+/** The middle of a time on a court, on the screen, scrolled into view. The day shown is 07:00-23:00. */
+export async function spotAt(page: Page, court: number, time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return page.evaluate(
+    ({ court, hour }) => {
+      const column = document.querySelectorAll<HTMLElement>("[class*='spots']")[court - 1];
+      const scroller = document.querySelector<HTMLElement>("[role='region']")!;
+      const top = () => column.getBoundingClientRect().top + ((hour - 7) / 16) * column.clientHeight;
+      scroller.scrollTop += top() - window.innerHeight / 2;
+      column.scrollIntoView({ inline: "nearest", block: "nearest" });
+      return { x: column.getBoundingClientRect().left + 40, y: top() };
+    },
+    { court, hour: h + m / 60 },
+  );
+}

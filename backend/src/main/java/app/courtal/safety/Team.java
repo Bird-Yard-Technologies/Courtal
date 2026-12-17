@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** The Courtal team, from the {@code TEAM_EMAILS} setting, as for bug reports: who gets reports and may suspend. */
 @Component
-class Team {
+public class Team {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Set<String> emails;
@@ -28,12 +28,12 @@ class Team {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    Set<String> emails() {
+    public Set<String> emails() {
         return emails;
     }
 
     /** 403 unless the signed-in user's email is one of the team's. */
-    void require(UUID me, String detail) {
+    public void require(UUID me, String detail) {
         List<String> email =
                 jdbc.queryForList("SELECT email FROM users WHERE id = :id", Map.of("id", me), String.class);
         if (email.isEmpty() || !emails.contains(email.getFirst())) {

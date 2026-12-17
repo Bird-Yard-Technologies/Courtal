@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import { proxy } from "./proxy";
 
-type Options = { language?: string; cookies?: string; https?: boolean };
+type Options = { language?: string; cookies?: string; https?: boolean; host?: string };
 
-function ask(path: string, { language, cookies, https }: Options = {}) {
-  const headers: Record<string, string> = {};
+function ask(path: string, { language, cookies, https, host = "localhost" }: Options = {}) {
+  const headers: Record<string, string> = { host };
   if (language) headers["accept-language"] = language;
   if (cookies) headers.cookie = cookies;
   if (https) headers["x-forwarded-proto"] = "https";
-  return proxy(new NextRequest(`http://localhost${path}`, { headers }));
+  return proxy(new NextRequest(`http://${host}${path}`, { headers }));
 }
 
 const SIGNED_IN = "courtal_session=token";
@@ -121,5 +121,68 @@ describe("the website's own cookie", () => {
   it("is not set for a visitor without a session", () => {
     expect(setCookie("/welcome", {})).toBeNull();
     expect(setCookie("/games", { cookies: "courtal_signed_in=1" })).toBeNull();
+  });
+});
+
+describe("the venue calendar's address", () => {
+  const pageOf = (path: string, host: string, options: Options = {}) => {
+    const response = ask(path, { host, language: "ro", cookies: SIGNED_IN, ...options });
+    expect(response.headers.get("location"), path).toBeNull();
+    const rewrite = response.headers.get("x-middleware-rewrite");
+    return rewrite ? new URL(rewrite).pathname + new URL(rewrite).search : null;
+  };
+
+  it("shows the management pages, in the browser's language", () => {
+    for (const host of ["management.courtal.ro", "management.localhost:3000", "Management.Courtal.ro"]) {
+      expect(pageOf("/", host), host).toBe("/ro/management");
+    }
+    expect(pageOf("/settings?court=2", "management.courtal.ro")).toBe("/ro/management/settings?court=2");
+    expect(pageOf("/settings", "management.courtal.ro", { language: "de" })).toBe("/en/management/settings");
+    expect(pageOf("/en/settings", "management.courtal.ro")).toBe("/en/management/settings");
+    expect(pageOf("/ro", "management.courtal.ro")).toBe("/ro/management");
+  });
+
+  it("never shows the Courtal app", () => {
+    for (const page of ["/games", "/ro/games", "/welcome", "/g/abc", "/management"]) {
+      const shown = pageOf(page, "management.courtal.ro");
+      expect(shown, page).toBe(`/ro/management${page.replace("/ro", "")}`);
+    }
+  });
+
+  it("sends a signed-out visitor to its own Welcome from every page but the open ones", () => {
+    const host = "management.courtal.ro";
+    expect(redirectOf("/", { host })).toBe("/welcome");
+    expect(redirectOf("/settings?court=2", { host })).toBe("/welcome?next=%2Fsettings%3Fcourt%3D2");
+    expect(redirectOf("/en/settings", { host })).toBe("/en/welcome?next=%2Fen%2Fsettings");
+    expect(redirectOf("/no-such-page", { host })).toBe("/welcome?next=%2Fno-such-page");
+    expect(ask("/", { host }).headers.get("location")).toBe("http://management.courtal.ro/welcome");
+    for (const page of ["/welcome?sheet=signin", "/reset-password?token=abc"]) {
+      expect(pageOf(page, host, { cookies: "" }), page).toBe(`/ro/management${page}`);
+    }
+  });
+
+  it("remembers that the browser is signed in, as Courtal does", () => {
+    const setCookie = (path: string) =>
+      ask(path, { host: "management.courtal.ro", cookies: SIGNED_IN }).headers.get("set-cookie");
+    expect(setCookie("/settings")).toContain("courtal_signed_in=1");
+    // Without a domain, the cookie belongs to this address only.
+    expect(setCookie("/")?.toLowerCase()).not.toContain("domain");
+    expect(setCookie("/welcome")).toBeNull();
+  });
+
+  it("is the only one that shows the management pages", () => {
+    for (const host of ["courtal.ro", "localhost:3000", "courtal.ro.management.example"]) {
+      for (const page of [
+        "/management",
+        "/management/settings",
+        "/ro/management",
+        "//management",
+        "/%6Danagement",
+      ]) {
+        expect(pageOf(page, host), `${host}${page}`).toBe("/ro/not-found");
+      }
+    }
+    // Only the folder itself, not addresses that start the same way.
+    expect(pageOf("/managements", "courtal.ro")).toBe("/ro/managements");
   });
 });

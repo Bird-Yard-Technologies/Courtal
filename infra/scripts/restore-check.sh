@@ -27,5 +27,8 @@ docker exec "$name" psql -h 127.0.0.1 -U postgres -d courtal -tA -c "
 	SELECT 'migrations: ' || max(version::int) FROM flyway_schema_history WHERE success;
 	SELECT 'users: ' || count(*) FROM users;
 	SELECT 'games: ' || count(*) FROM games;
-	SELECT 'chat messages: ' || count(*) FROM chat_messages;"
+	SELECT 'chat messages: ' || count(*) FROM chat_messages;
+	SELECT 'calendar venues: ' || count(*) FROM managed_venues;
+	SELECT 'calendar courts: ' || count(*) FROM managed_courts;
+	SELECT 'calendar bookings: ' || count(*) FROM court_bookings;"
 echo "Restore OK"

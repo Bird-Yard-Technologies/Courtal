@@ -7,11 +7,11 @@
 # itself; ports 80 and 443 must reach this machine. "http://localhost" serves plain HTTP for a local try.
 # OLD_SITE_ADDRESS is an address that only sends visitors on to COURTAL_WEB_URL (staging.courtal.ro, since staging was
 # folded into production on 2026-12-11).
+# MANAGEMENT_ADDRESS is the venue calendar's address (management.courtal.ro), served by the same website and backend.
 
-{$SITE_ADDRESS:http://localhost} {
-	encode zstd gzip
-
-	# Security headers for every response (COURTAL-103). "?" keeps a header the backend already set on API answers.
+# Security headers for every response of every address (COURTAL-103).
+(security) {
+	# "?" keeps a header the backend already set on API answers.
 	# The script and style rules of the Content-Security-Policy belong to the website, which needs nonces for them.
 	header {
 		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -23,6 +23,12 @@
 		-Server
 		-X-Powered-By
 	}
+}
+
+{$SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	import security
 
 	# Until the public launch, search engines are told not to index Courtal; the database is reset at launch (D14).
 	# There is no robots.txt block on purpose: WhatsApp and other link preview crawlers must still read invite pages.
@@ -40,6 +46,26 @@
 	@backend path /api/* /ws /ws/*
 	handle @backend {
 		# One id per call, in the backend's logs and sent back as X-Request-Id (COURTAL-102).
+		reverse_proxy backend:8080 {
+			header_up X-Request-Id {http.request.uuid}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# The venue calendar (COURTAL-246, decision D31), part of the same website and backend: the API and the live
+# connection to the backend, everything else to the website, which shows the calendar's pages on this address.
+# Always hidden from search engines: it is only for venues' admins. Its sign-in cookies belong to this address.
+{$MANAGEMENT_ADDRESS:http://management.localhost} {
+	encode zstd gzip
+	import security
+	header X-Robots-Tag "noindex, nofollow"
+
+	@backend path /api/* /ws /ws/*
+	handle @backend {
 		reverse_proxy backend:8080 {
 			header_up X-Request-Id {http.request.uuid}
 		}

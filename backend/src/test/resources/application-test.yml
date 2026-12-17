@@ -23,6 +23,8 @@ courtal:
     finish-every: 1h
     # The tests run the series job themselves.
     series-every: 1h
+    # The tests run the sign-up job themselves.
+    sign-up-every: 1h
   notifications:
     # The tests send waiting notifications themselves.
     deliver-every: 1h
@@ -34,6 +36,21 @@ courtal:
     allow-http: true
   mail:
     from: Courtal <test@courtal.local>
+  whatsapp:
+    # WhatsAppApiTest runs a Meta of its own on localhost (graph-url) and handles messages in the request.
+    access-token: test-access-token
+    app-secret: test-app-secret
+    verify-token: test-verify-token
+    phone-number-id: "1553182047874589"
+    graph-url: http://localhost:1
+    in-background: false
+    calendar:
+      mode: demo
+      events-secret: test-events-secret
+    assistant:
+      # Never the real model in tests, even when the machine has OPENAI_API_KEY set; AssistantLiveTest is the one
+      # test that calls it, on purpose.
+      api-key: ""
   storage:
     endpoint: http://localhost:1
     region: eu-central-1

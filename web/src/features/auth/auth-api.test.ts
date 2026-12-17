@@ -87,7 +87,7 @@ describe("sign-in calls", () => {
   it("asks for a reset link and sets the new password", async () => {
     document.cookie = "XSRF-TOKEN=token-1; path=/";
     const asked = backend(202);
-    expect(await requestPasswordReset(" ana@example.com", asked.api)).toEqual({ ok: true });
+    expect(await requestPasswordReset(" ana@example.com", undefined, asked.api)).toEqual({ ok: true });
     expect(asked.calls[0]).toMatchObject({
       path: "/api/v1/auth/password-reset",
       body: { email: "ana@example.com" },
@@ -210,7 +210,7 @@ describe("a new session", () => {
 
   it("is not noted when signing in did not work, or for a reset link", async () => {
     await signIn("ana@example.com", "wrong-password", backend(401, problem("invalid-credentials", 401)).api);
-    await requestPasswordReset("ana@example.com", backend(202).api);
+    await requestPasswordReset("ana@example.com", undefined, backend(202).api);
     expect(signedInHint()).toBe(false);
   });
 

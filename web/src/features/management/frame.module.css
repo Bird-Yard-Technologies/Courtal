@@ -1,0 +1,140 @@
+/* The calendar fills the window, and each part scrolls by itself. */
+.frame {
+  display: flex;
+  height: 100dvh;
+}
+
+.sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(12.25rem, 30vw);
+  padding: 18px 0;
+  overflow-y: auto;
+  background: var(--m-sidebar);
+}
+
+.sidebar > svg {
+  flex: none;
+  margin-left: 12px;
+}
+
+.venue {
+  padding: 16px 20px 18px;
+  overflow-wrap: anywhere;
+}
+
+.venue b {
+  display: block;
+  font-weight: 600;
+}
+
+.venue span {
+  color: var(--m-muted);
+  font-size: 0.875rem;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 4px;
+  padding: 0 10px;
+}
+
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: var(--m-radius);
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.sidebar nav a:hover {
+  background: var(--m-track);
+}
+
+.sidebar nav a[aria-current] {
+  background: var(--m-paid);
+  font-weight: 600;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  margin: auto 10px 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person:hover {
+  background: var(--m-track);
+}
+
+.error {
+  margin: 0;
+  color: var(--m-danger);
+  font-size: 0.9375rem;
+}
+
+/* Instead of the calendar: one sentence and what can be done. */
+.alone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+
+.alone h1,
+.alone p {
+  margin: 0;
+}
+
+.alone h1 {
+  line-height: 0;
+}
+
+.alone > p:first-of-type {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.page {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 32px;
+  overflow: auto;
+}
+
+.page h1 {
+  margin: 0 0 16px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.page a {
+  color: inherit;
+}

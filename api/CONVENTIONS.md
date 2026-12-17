@@ -10,6 +10,7 @@ Every endpoint in `openapi.yaml` follows these rules. The contract is written fi
   - One item is the collection plus its id, for example `/api/v1/games/{gameId}`.
 - **Actions that are not create, read, update or delete** are a verb under the item, sent with `POST`. For example, `POST /api/v1/games/{gameId}/cancel`.
 - **The signed-in user** is `/api/v1/me`, for example `/api/v1/me/games`.
+- **The venue calendar** (decision D31) is `/api/v1/management`. `/api/v1/management/venue` is the signed-in admin's own venue; `/api/v1/management/venues` is the Courtal team's list.
 - **Public pages** (no account) live under `/api/v1/public`, for example `/api/v1/public/invites/{code}`.
 
 ## Methods and status codes
@@ -41,7 +42,7 @@ Every endpoint in `openapi.yaml` follows these rules. The contract is written fi
   - A time of day without a date is a `HH:mm` string, for example `19:00`.
 - **Durations:** whole minutes, in a property ending in `Minutes`, for example `lengthMinutes: 90`.
 - **Money:** an integer number of bani (1/100 RON) in a property ending in `Bani`, with the currency alongside if more than RON is ever needed.
-  - **For now, payments use whole RON.** The cost split and payment requests (and the group's unpaid list) carry whole RON in properties ending in `Ron` (`priceRon`, `shareRon`, `amountRon`, `totalRon`), as the first payment schemas did. This overrides the bani rule for payments until the team decides otherwise.
+  - **For now, payments use whole RON.** The cost split and payment requests (and the group's unpaid list) carry whole RON in properties ending in `Ron` (`priceRon`, `shareRon`, `amountRon`, `totalRon`), as the first payment schemas did. This overrides the bani rule for payments until the team decides otherwise. The venue calendar's prices are whole RON too (`pricePerHourRon`, `priceRon`).
 
 ## Optional and empty values
 
@@ -83,7 +84,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 
 - **`type`** identifies the kind of problem. Clients branch on `type` and `status`, never on `title` or `detail`.
 - **`errors`** appears only for validation problems, with one entry per invalid field. `message` is ready to show next to the field.
-- **Privacy:** an error never contains another player's email, phone number or last name (`AGENTS.md` section 4).
+- **Privacy:** an error never contains another player's email, phone number or last name (`AGENTS.md` section 4), or a venue customer's name or phone.
 
 | `type` (after `https://courtal.app/problems/`) | Status | When |
 |---|---|---|
@@ -136,12 +137,24 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `not-a-group-game` | 409 | Sign-up, the organiser's list or a replacement on a game that is not linked to a group |
 | `sign-up-not-open` | 409 | Signing up or saying "Not this week" before the group's sign-up opens |
 | `no-free-spot` | 409 | Starting a replacement for a position with no free spot left to offer |
+| `not-below-minimum` | 409 | "Play anyway" on a game of a group that did not close below its minimum |
 | `offer-not-found` | 404 | Taking a spot offer that was never made to the user |
 | `offer-taken` | 409 | Taking an offered spot that someone else took first |
 | `offer-expired` | 409 | Taking an offered spot after the game started (an offer lasts until then) |
 | `attendance-not-open` | 409 | Marking attendance before the game starts or more than 30 days after it |
 | `map-limit-reached` | 429 | Today's map loads for this person are used up (70 a day by default); `Retry-After` says when the next day starts |
 | `too-many-requests` | 429 | Rate limit reached |
+| `not-a-venue-admin` | 403 | A venue calendar call from an account that manages no venue, or no longer does |
+| `court-not-found`, `booking-not-found`, `block-not-found`, `closed-day-not-found` | 404 | Nothing with this id at the admin's own venue; another venue's id is answered the same |
+| `slot-taken` | 409 | A booking or a blocked time on a court that already has one then |
+| `booking-changed`, `block-changed` | 409 | Saving over a change someone else made since the `version` that was sent |
+| `booking-cancelled` | 409 | Changing a cancelled booking |
+| `court-has-bookings` | 409 | Taking out a court with bookings that have not ended; `bookingCount` says how many |
+| `slug-taken` | 409 | Adding a venue with the link name of another one |
+| `already-venue-admin` | 409 | Adding someone who manages a venue already |
+| `already-active` | 409 | Inviting again an admin who already has a password |
+| `admin-not-found` | 404 | An admin who is not at this venue |
+| `bad-signature` | 401 | A call from Meta or the venue calendar whose signature is missing or wrong |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
 More specific types are added as features need them, for example `game-full`, and listed here.
@@ -158,7 +171,7 @@ There are two schemes, both declared on every endpoint unless it says `security:
   - the same tokens, returned in the sign-in response body;
   - they are sent as `Authorization: Bearer ...`.
 
-Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
+Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. So do the addresses that other services call (Meta's WhatsApp webhook and the venue calendar's events, tag `whatsapp`): instead of a sign-in, each checks a signature over the raw body and answers `401 bad-signature` when it does not match. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
 
 **How the session comes back.** The sign-in endpoints take a `Courtal-Session` header:
 - `cookie` (the default, the website) sets the `courtal_session` and `courtal_refresh` cookies;

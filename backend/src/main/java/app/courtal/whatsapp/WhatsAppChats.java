@@ -1,0 +1,125 @@
+package app.courtal.whatsapp;
+
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Keeps each player's chat in {@code whatsapp_chats}. One message per player is handled at a time, so two quick taps
+ * cannot book twice. WhatsAppChats are deleted 30 days after the player's last message.
+ */
+@Component
+class WhatsAppChats {
+
+    static final Duration FORGET_AFTER = Duration.ofDays(30);
+
+    private final JdbcTemplate jdbc;
+    private final JsonMapper json;
+    private final Clock clock;
+    private final ReentrantLock[] locks = new ReentrantLock[64];
+
+    WhatsAppChats(JdbcTemplate jdbc, JsonMapper json, Clock clock) {
+        this.jdbc = jdbc;
+        this.json = json;
+        this.clock = clock;
+        for (int i = 0; i < locks.length; i++) {
+            locks[i] = new ReentrantLock();
+        }
+    }
+
+    /** Loads the player's chat (a new one if there is none), lets {@code work} change it, and saves it. */
+    void with(String phone, String defaultLanguage, Consumer<Chat> work) {
+        ReentrantLock lock = locks[Math.floorMod(phone.hashCode(), locks.length)];
+        lock.lock();
+        try {
+            Chat chat = load(phone).orElseGet(() -> new Chat(phone, defaultLanguage, true));
+            work.accept(chat);
+            save(chat);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** The language a player chose, or {@code null} for someone who never wrote. */
+    String languageOf(String phone) {
+        List<String> l = jdbc.queryForList("SELECT language FROM whatsapp_chats WHERE phone = ?", String.class, phone);
+        return l.isEmpty() ? null : l.getFirst();
+    }
+
+    private java.util.Optional<Chat> load(String phone) {
+        List<Chat> found = jdbc.query(
+                "SELECT * FROM whatsapp_chats WHERE phone = ?",
+                (rs, i) -> {
+                    Chat c = new Chat(rs.getString("phone"), rs.getString("language"), false);
+                    c.name = rs.getString("name");
+                    c.step = Chat.Step.valueOf(rs.getString("step"));
+                    c.venueId = rs.getObject("venue_id", UUID.class);
+                    c.sportId = rs.getString("sport_id");
+                    Date day = rs.getDate("day");
+                    c.day = day == null ? null : day.toLocalDate();
+                    c.lengthMinutes = (Integer) rs.getObject("length_minutes");
+                    Timestamp starts = rs.getTimestamp("starts_at");
+                    c.startsAt = starts == null ? null : starts.toInstant();
+                    c.page = rs.getInt("page");
+                    c.bookingKey = rs.getObject("booking_key", UUID.class);
+                    c.pendingCancel = rs.getObject("pending_cancel", UUID.class);
+                    for (JsonNode turn : json.readTree(rs.getString("history"))) {
+                        c.history.add(new LanguageModel.Turn(
+                                turn.path("player").asBoolean(),
+                                turn.path("text").asString("")));
+                    }
+                    return c;
+                },
+                phone);
+        return found.stream().findFirst();
+    }
+
+    private void save(Chat c) {
+        jdbc.update(
+                """
+                INSERT INTO whatsapp_chats
+                  (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
+                   last_message_at, history, pending_cancel)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)
+                ON CONFLICT (phone) DO UPDATE SET
+                  language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
+                  venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
+                  length_minutes = EXCLUDED.length_minutes, starts_at = EXCLUDED.starts_at, page = EXCLUDED.page,
+                  booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at,
+                  history = EXCLUDED.history, pending_cancel = EXCLUDED.pending_cancel
+                """,
+                c.phone,
+                c.language,
+                c.name,
+                c.step.name(),
+                c.venueId,
+                c.sportId,
+                c.day == null ? null : Date.valueOf(c.day),
+                c.lengthMinutes,
+                c.startsAt == null ? null : Timestamp.from(c.startsAt),
+                c.page,
+                c.bookingKey,
+                Timestamp.from(clock.instant()),
+                json.writeValueAsString(c.history.stream()
+                        .map(t -> java.util.Map.of("player", t.fromPlayer(), "text", t.text()))
+                        .toList()),
+                c.pendingCancel);
+    }
+
+    @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")
+    void forgetIdleChats() {
+        jdbc.update(
+                "DELETE FROM whatsapp_chats WHERE last_message_at < ?",
+                Timestamp.from(clock.instant().minus(FORGET_AFTER)));
+    }
+}

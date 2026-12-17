@@ -51,12 +51,15 @@ public class Attendances {
     }
 
     /**
-     * A player with a spot just left (in the leaving transaction): if it is after the group's {@code lateAfter},
+     * A player with a spot just left (in the leaving transaction): if it is after the game's {@code lateAfter},
      * records a late cancel. Returns whether it did.
      */
     boolean recordLeave(Game game, Membership left) {
-        if (left.getRole() != MembershipRole.player
-                || !lateCancels.isLate(game.getGroupId(), game.getStartsAt(), clock.instant())) {
+        Instant now = clock.instant();
+        boolean late = game.getSignUpLateAfter() != null
+                ? !now.isBefore(game.getSignUpLateAfter())
+                : lateCancels.isLate(game.getGroupId(), game.getStartsAt(), now);
+        if (left.getRole() != MembershipRole.player || game.getGroupId() == null || !late) {
             return false;
         }
         set(game.getId(), left.getId(), left.getUserId(), AttendanceDto.LATE_CANCEL);
@@ -120,6 +123,11 @@ public class Attendances {
 
     @EventListener
     void on(GameEvents.RequestAccepted e) {
+        forgetLateLeave(e.gameId(), e.userId());
+    }
+
+    @EventListener
+    void on(GameEvents.SpotGiven e) {
         forgetLateLeave(e.gameId(), e.userId());
     }
 

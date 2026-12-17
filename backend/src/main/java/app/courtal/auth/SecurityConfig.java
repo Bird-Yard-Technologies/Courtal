@@ -55,19 +55,21 @@ class SecurityConfig {
             JsonMapper json,
             TokenService tokens,
             AuthProperties props,
-            @Value("${courtal.web-url}") String webUrl)
+            @Value("${courtal.web-url}") String webUrl,
+            @Value("${courtal.management-url:}") String managementUrl)
             throws Exception {
         CookieCsrfTokenRepository csrfCookie = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfCookie.setCookieCustomizer(
                 c -> c.sameSite("Lax").secure(props.cookieSecure()).path("/"));
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // COURTAL-103: the website and the API share one address, so only that origin may call cross-origin.
-                .cors(c -> c.configurationSource(cors(webUrl)))
+                .cors(c -> c.configurationSource(cors(webUrl, managementUrl)))
                 // API answers are data, never pages: nothing may run, load or frame them.
                 .headers(h -> h.contentSecurityPolicy(
                                 p -> p.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
-                .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/**", "/api/v1/version", "/api/v1/public/**")
+                .authorizeHttpRequests(a -> a.requestMatchers(
+                                "/api/v1/auth/**", "/api/v1/version", "/api/v1/public/**", "/api/v1/whatsapp/**")
                         .permitAll()
                         .requestMatchers("/api/**")
                         .authenticated()
@@ -102,9 +104,13 @@ class SecurityConfig {
     }
 
     /** Only the website's own origin, with its cookies; the apps send no Origin and are not affected. */
-    static CorsConfigurationSource cors(String webUrl) {
+    static CorsConfigurationSource cors(String webUrl, String managementUrl) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(webUrl.replaceAll("/+$", "")));
+        // The website, and the venue calendar's address of the same website (COURTAL-246, decision D31).
+        config.setAllowedOrigins(java.util.stream.Stream.of(webUrl, managementUrl)
+                .map(u -> u == null ? "" : u.trim().replaceAll("/+$", ""))
+                .filter(u -> !u.isEmpty())
+                .toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         config.setAllowedHeaders(
                 List.of("Content-Type", "Authorization", "X-XSRF-TOKEN", "Courtal-Session", "Accept-Language"));
@@ -133,6 +139,7 @@ class SecurityConfig {
             if (path.startsWith("/api/v1/auth/")
                     || path.startsWith("/api/v1/public/")
                     || path.equals("/api/v1/version")
+                    || path.startsWith("/api/v1/whatsapp/")
                     || !path.startsWith("/api/")) {
                 return null;
             }
@@ -143,9 +150,14 @@ class SecurityConfig {
         };
     }
 
+    /**
+     * Requests that change data from a browser with cookies. Meta and the venue calendar call {@code /api/v1/whatsapp}
+     * without cookies and sign each request instead (decision D30), so those need no CSRF token.
+     */
     static RequestMatcher csrfRequired() {
         return request -> !SAFE_METHODS.contains(request.getMethod())
                 && request.getRequestURI().startsWith("/api/")
+                && !request.getRequestURI().startsWith("/api/v1/whatsapp/")
                 && request.getHeader(HttpHeaders.AUTHORIZATION) == null
                 && !AuthController.BODY.equals(request.getHeader("Courtal-Session"));
     }

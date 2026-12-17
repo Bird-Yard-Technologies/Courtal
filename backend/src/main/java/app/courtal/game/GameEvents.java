@@ -56,4 +56,34 @@ public final class GameEvents {
 
     /** The organiser removed a player. {@code userId} is {@code null} for a friend added by name. */
     public record PlayerRemoved(UUID gameId, UUID membershipId, UUID userId, UUID by) {}
+
+    /** Sign-up opened for a game of a group (COURTAL-156): {@code members} are told, the ones who have not answered. */
+    public record SignUpOpened(UUID gameId, List<UUID> members) {}
+
+    /** Where one member stands once the list is decided: in, or a reserve at {@code reservePlace}. */
+    public record SignUpResult(UUID userId, boolean in, Integer reservePlace) {}
+
+    /** The list of a group's game was decided at its {@code closesAt}: everyone who signed up hears where they stand. */
+    public record SignUpDecided(UUID gameId, List<SignUpResult> results) {}
+
+    /** organiser_picks: the list was decided with {@code free} spots left for the organiser to give (COURTAL-157). */
+    public record OrganiserToPick(UUID gameId, UUID organiserId, int free, int waiting) {}
+
+    /** The organiser moved a player from their spot to the reserves: they leave the game's chat. */
+    public record MovedToReserves(UUID gameId, UUID membershipId, UUID userId) {}
+
+    /** A free spot was offered to these people, in a wave of a replacement (COURTAL-158). */
+    public record SpotOffered(UUID gameId, UUID replacementId, String positionId, List<UUID> userIds) {}
+
+    /**
+     * Someone took an offered spot ({@code takerId}), or it was filled another way ({@code takerId} null): {@code others}
+     * were offered it too, and the organiser hears who took it.
+     */
+    public record SpotFilled(UUID gameId, UUID replacementId, UUID takerId, List<UUID> others, UUID organiserId) {}
+
+    /** Every wave of a replacement passed and nobody took the spot: the organiser is told. */
+    public record SpotNotFilled(UUID gameId, UUID replacementId, UUID organiserId) {}
+
+    /** A member got a spot through sign-up: they join the game's chat. */
+    public record SpotGiven(UUID gameId, UUID membershipId, UUID userId) {}
 }

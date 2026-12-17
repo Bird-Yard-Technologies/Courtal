@@ -1,0 +1,139 @@
+/* ---------- Side panel ---------- */
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(23.25rem, 45vw);
+  height: 100%;
+  overflow-y: auto;
+  border-left: 1px solid var(--m-border);
+  background: #fff;
+}
+
+.panel.panel:focus,
+.card.card:focus {
+  outline: none;
+}
+
+.panelHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 74px;
+  padding: 0 13px 0 24px;
+}
+
+.panelHead h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.panelBody {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 15px;
+  padding: 0 24px 15px;
+}
+
+.panelFoot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 24px 22px;
+}
+
+/* ---------- Small card ---------- */
+.card {
+  position: fixed;
+  z-index: 20;
+  width: min(20.125rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  border-radius: var(--m-radius-card);
+  background: #fff;
+  box-shadow: var(--m-card-shadow);
+}
+
+.band {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 2px 5px 2px 18px;
+  background: var(--m-blocked);
+}
+
+.band[data-tone="due"] {
+  background: var(--m-due);
+}
+
+.band[data-tone="paid"] {
+  background: var(--m-paid);
+}
+
+.bandText {
+  flex: 1;
+}
+
+.bandText b {
+  margin-right: 8px;
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 18px;
+}
+
+/* ---------- Message ---------- */
+.notice {
+  position: absolute;
+  bottom: 28px;
+  left: 32px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 64px);
+  min-height: 54px;
+  padding: 5px 8px 5px 20px;
+  border-radius: 10px;
+  background: var(--m-ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.notice > svg {
+  color: var(--m-green);
+}
+
+.notice button {
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: none;
+  color: var(--m-green);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notice button:hover {
+  text-decoration: underline;
+}
+
+.notice.notice button:focus-visible {
+  outline-color: var(--m-green);
+  outline-offset: -2px;
+}

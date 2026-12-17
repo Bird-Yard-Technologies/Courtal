@@ -16,6 +16,8 @@ import { ProfileSheets } from "@/features/profile/ProfileSheets";
 import { NotificationsSheet } from "@/features/notifications/NotificationsSheet";
 import { PushLinks } from "@/features/notifications/PushLinks";
 import { PlaceSheet } from "@/features/place/PlaceSheet";
+import { BlockedSheet } from "@/features/safety/BlockedSheet";
+import { ReportSheet } from "@/features/safety/ReportSheet";
 
 // The four tabs. They need an account: src/proxy.ts sends signed-out visitors to Welcome, and
 // SessionKeeper keeps the session going while a tab is open.
@@ -49,6 +51,9 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <NotificationsSheet />
       {/* Your place, from the location or a search (COURTAL-140) */}
       <PlaceSheet />
+      {/* Report a player or a message, and the blocked people (COURTAL-171) */}
+      <ReportSheet />
+      <BlockedSheet />
       {/* The bug report (COURTAL-98): the pill in the corner and its form */}
       <BugReport />
     </AppShell>

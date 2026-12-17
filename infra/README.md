@@ -56,7 +56,7 @@ docker compose -f infra/docker-compose.prod.yml up -d
 
 ## courtal.ro
 
-https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). There is no separate staging: every commit on main goes straight to courtal.ro once CI has passed on it, and the database is reset at the public launch. `staging.courtal.ro`, the former staging address, sends visitors on to courtal.ro.
+https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in Helsinki, named `courtal-1` (decision D14). There is no separate staging: every commit on main goes straight to courtal.ro once CI has passed on it, and the database is reset at the public launch, except the venue calendar's data (D32). `staging.courtal.ro`, the former staging address, sends visitors on to courtal.ro.
 
 - **Email:** real email, through the Google Workspace relay from `noreply@courtal.ro` (D13). The relay knows the server by its IP addresses, so `MAIL_AUTH=false`.
 - **Search engines:** the Caddyfile sends `X-Robots-Tag: noindex` until the public launch. There is no `robots.txt` block, because WhatsApp and other link preview crawlers must still read invite pages.
@@ -66,6 +66,22 @@ https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in He
 - **Deploys:** the [Deploy workflow](../.github/workflows/deploy.yml) deploys each commit on main once CI has passed on it. It connects as the `deploy` user, whose key may only run `courtal-deploy` ([`scripts/deploy-receive.sh`](scripts/deploy-receive.sh)). That command takes the image tag and a tar of the stack's files and the images, loads the images, then runs [`scripts/deploy.sh`](scripts/deploy.sh), which waits until every service is healthy, reloads Caddy and keeps the newest 3 versions of the images. To go back to an earlier version, revert the change on main: the revert deploys like any other commit. One of the last 3 versions can also be started by hand: `/opt/courtal/infra/scripts/deploy.sh sha-<commit>`.
 - **Backups:** every night at 03:30 Cluj time, [`scripts/backup.sh`](scripts/backup.sh) saves the database to `/opt/courtal/backups`, kept 30 days (a systemd timer, `courtal-backup.timer`). [`scripts/restore-check.sh`](scripts/restore-check.sh) loads a backup into a throwaway database to prove it restores. The copies are on the same server: off-server copies are still to choose (D14). Restoring production is in [`docs/production.md`](../docs/production.md).
 - **Demo games:** `DEMO_PASSWORD=... python infra/scripts/demo-games.py https://courtal.ro` creates the seed's sample open games, from today, with demo organisers.
+
+### management.courtal.ro
+
+The venue calendar (decision D31, COURTAL-246) is the same website and backend on an address of its own. Caddy sends its API and live connection to the backend and everything else to the website, which shows the calendar's pages on that address. It is always hidden from search engines, and its sign-in cookies belong to it.
+
+1. **DNS:** in Cloudflare, an `A` record for `management` pointing to `courtal-1`'s address, **DNS only** (no proxy), so Caddy can get the certificate.
+2. **Settings:** in `/opt/courtal/infra/.env`:
+   ```
+   MANAGEMENT_ADDRESS=management.courtal.ro
+   MANAGEMENT_URL=https://management.courtal.ro
+   ```
+   Then `docker compose -f docker-compose.prod.yml up -d proxy backend`.
+3. **Check:** https://management.courtal.ro shows the calendar's sign-in page with a valid certificate.
+4. **Venues and admins:** the team adds them with `python infra/scripts/add-venue.py` (COURTAL-234). The demo venue for pitches (slug `demo`) is made at start; `scripts/reset-demo.sh` on the server puts it back as new after a pitch.
+
+The calendar's tables are in the same database, so the nightly backup holds them; `scripts/restore-check.sh` lists them when it restores.
 
 ### Setting up a new server
 

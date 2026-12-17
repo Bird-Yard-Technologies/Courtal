@@ -249,7 +249,8 @@ public class OpenGames {
                     open,
                     r.organiserFirstName(),
                     status == null ? null : MyGameStatusDto.fromValue(status),
-                    null));
+                    null,
+                    null)); // playersLevel: COURTAL-191 computes the span
         }
         return cards;
     }
