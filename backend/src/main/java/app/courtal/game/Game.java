@@ -126,6 +126,9 @@ public class Game {
     /** When the members who had not answered were reminded, 3 hours before sign-up closes (COURTAL-190). */
     @Column(name = "sign_up_reminded_at")
     private Instant signUpRemindedAt;
+    /** A game outside a group: leaving less than this many hours before the start is late (COURTAL-189). */
+    @Column(name = "late_cancel_hours")
+    private Integer lateCancelHours;
 
     /** When the members were told sign-up is open, and when the list was decided. */
     @Column(name = "sign_up_opened_at")
@@ -382,6 +385,19 @@ public class Game {
 
     public void setSignUpRemindedAt(Instant at) {
         this.signUpRemindedAt = at;
+    public Integer getLateCancelHours() {
+        return lateCancelHours;
+    }
+
+    public void setLateCancelHours(Integer hours) {
+        this.lateCancelHours = hours;
+    }
+
+    /** When leaving starts to be late in a game outside a group, or {@code null} when it never is. */
+    public Instant lateCancelFrom() {
+        return lateCancelHours == null || startsAt == null
+                ? null
+                : startsAt.minus(java.time.Duration.ofHours(lateCancelHours));
     }
 
     public void setSignUpTimes(Instant opensAt, Instant closesAt, Instant lateAfter) {

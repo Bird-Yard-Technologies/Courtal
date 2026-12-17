@@ -54,7 +54,298 @@ With every weakest answer the survey gives 0.8; with every strongest, 5.8. So th
 | 5.0 | Expert | Expert | You compete in leagues or tournaments and adapt your game to the opponent. | Joci în ligi sau turnee și îți adaptezi jocul după adversar. |
 | 6.0 | Elite | Elită | You compete at a high level, in federation competitions or semi-professionally. | Joci la nivel înalt, în competiții federale sau semiprofesionist. |
 
+## The new shape
+
+Proposed in COURTAL-178 from decision D29 (questions Q9 to Q11) and the phase 1 research in [`research/phase1/`](research/phase1/README.md). Written by an agent at David Biris's request (17 December 2026). Each sport moves to it when its own questions are rewritten (COURTAL-182 to COURTAL-186) and keeps version 1, further down, until then. The contract (COURTAL-179), the backend (COURTAL-180) and the screens (COURTAL-181) come first, so a sport's new questions go live only when the app can show them. **The Romanian needs a Romanian speaker's review (D4).**
+
+### Why it changes
+
+Phase 1 ran ten invented players per sport through version 1 and placed too many too high: within 0.3 of the assumed level were 3 of 10 in tennis and padel and 5 of 10 in football and basketball. The same causes showed in every sport:
+
+- nothing asks when, so a player who stopped years ago answers from their past;
+- another sport counts as this one (handball years as football coaching, tennis years as padel years);
+- answers are not anchored to a normal game, so over-confident players pick the top ones;
+- "What kind of matches do you play?" mixes now and the past, and "Beginner, Intermediate, Advanced" invites over-rating;
+- weekly play lifts beginners who cannot yet play a full game to about 2.
+
+### Question types
+
+| Type | Scored | What it is | Examples |
+|---|---|---|---|
+| Skill | Yes, weight 2 by default | What happens in a normal game, from weakest to strongest | Rally, serve, passing |
+| What you play now | Yes, weight 1.5 by default | The sport's own answers for the games the player plays today. The first is always "not yet a full game", with a cap below 2 | Lessons only, sets with friends, league matches |
+| History | Yes, weight 1; recency weight 0 | The four shared questions below | How often, when, how long, highest level |
+| Context | No | Asked and stored with the answers, never changes the level. The screen says so in one line | Singles or doubles, indoor or beach, position, other sports |
+| Follow-up | Either | Shown only after given answers to an earlier question. Changing that answer hides it again and drops its answer | Tennis doubles, football keeper |
+
+Rules for every sport:
+
+- **At most 10 questions for any one player** (D29 Q9), follow-ups included. A sport may hold more in total when follow-ups take each other's place (a keeper question in place of the ball question). `level-survey.py` checks every path through the follow-ups.
+- **One level per sport** (D24, D29 Q11). The format (tennis singles or doubles, volleyball indoor or beach) and the position are context questions, never a second level.
+- **Another sport never counts** (D29 Q9). The anchor line says so; a sport may ask about other sports only as a context question.
+- **An answer can set the preferred position** for the sport (a position from the seed), unless the player already chose one by hand.
+- **An answer can have a second line** that says what it looks like in a game. Questions that place the player use it.
+- **A question can have a line above it.** The first skill question carries the anchor line.
+- **A follow-up's question comes earlier.** It may itself be a follow-up.
+- **Scored answers have values;** a question of weight 0 only carries caps and limits. Context answers have no value, cap or limit.
+- **No age, gender or other personal questions** (D15, D29 Q14).
+
+### Order of the screens
+
+1. Context questions the sport uses: format, position, other sports.
+2. What you play now.
+3. The skill questions, the first with the anchor line, each follow-up after its question.
+4. History: how often in the last three months, when you last played every week, how long in total, the highest level ever.
+
+### Shared wording
+
+Every sport uses these with its own name; [sport] and [game] stand for it. A sport's story may adapt the answers (the highest level above all, with the sport's own leagues) and tune the values.
+
+**Anchor line,** above the first skill question:
+
+- Think of a normal [game] against players at your level. If you are between two answers, pick the one that rates you lower. Answer for [sport] only: other sports do not count here.
+- *Gândește-te la un [meci] obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru [sport]: alte sporturi nu contează aici.*
+
+Each sport says what a normal game is for it (for tennis, a match with the score kept).
+
+**1. In the last three months, how often have you played [sport]?** / *În ultimele trei luni, cât de des ai jucat [sport]?*
+
+Scored, weight 1.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |
+| About once a week | Cam o dată pe săptămână | 3.3 |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |
+
+**2. When did you last play [sport] every week for a few months?** / *Când ai jucat ultima dată [sport] în fiecare săptămână, câteva luni la rând?*
+
+Scored with weight 0: it only sets caps and limits.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I do now | Joc așa și acum |  |  |  |
+| I do now, after a break of a year or more | Joc așa și acum, după o pauză de un an sau mai mult |  |  | years, highest at most 3.5 |
+| Within the last year | În ultimul an |  |  |  |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  | years, highest at most 4.5 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  | years, highest at most 3.5 |
+| Never | Niciodată |  |  | years, highest at most 2.5 |
+
+**3. How long have you played [sport], in total?** / *De cât timp joci [sport], în total?*
+
+Scored, weight 1.
+
+Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |
+| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |
+
+**4. What is the highest level of [sport] you have ever played?** / *Care este cel mai înalt nivel la care ai jucat [sport]?*
+
+Scored, weight 1.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Only with friends or family | Doar cu prieteni sau în familie | 2.0 |  |  |
+| Lessons, a club group, or a school or university team | Lecții, o grupă la un club sau echipa școlii sau a facultății | 3.0 |  |  |
+| Amateur leagues or tournaments | Ligi sau turnee de amatori | 4.0 |  |  |
+| Licensed (legitimat) at a club, as a junior | Legitimat la un club, la juniori | 4.5 |  |  |
+| Licensed (legitimat) as a senior, in national competitions | Legitimat la seniori, în competiții naționale | 5.5 |  |  |
+| The top national league, professional or abroad | Prima ligă națională, profesionist sau în străinătate | 6.5 |  |  |
+
+**What you play now** replaces "Where would you place yourself" and "What kind of matches do you play". Each sport writes its own answers, from "I have not played a full [game] yet" to its licensed (legitimat) competitions, with one line of what it looks like under the answers that need it. The first answer caps the level at 1.5: weekly play and lessons must not lift someone who cannot yet play a full game to about 2. Each sport says what its full game is (tennis: a set with the score kept).
+
+**Coaching** is no longer a shared question. Lessons, club groups and junior club years are answers of the highest level ever, and recency limits them like the rest of the history. A sport that needs a coaching question asks it within its 10 and names the sport in it.
+
+### Scoring
+
+1. Only the questions shown count. Every shown question is answered once; a hidden one has no answer.
+2. Context questions are stored with the answers and never scored.
+3. **Limits:** an answer can limit the values of other questions. The recency answers limit how long and the highest level ever, so old years and old competitions count for less: back after a break of a year or more, 3.5; 1 to 3 years ago, 4.5; more than 3 years ago, 3.5; never, 2.5.
+4. **Level = the weighted average** of the scored answers' values, after limits, over the questions with a weight above 0.
+5. **Caps:** the lowest cap among the chosen answers is the most the level can be.
+6. Kept within 0 and 7 and rounded to 0.1. On the result screen the player can move it by up to 0.5 (D24).
+
+### Illustration
+
+The rules at work on a made-up survey that borrows tennis's version 1 skill questions. **It is not tennis's survey;** that comes in COURTAL-182. A player sees at most 10 of its questions.
+
+| Player | Questions seen | Level | Band |
+|---|---|---|---|
+| Adult beginner, six lessons, has never played a set | 9 | 1.4 | Beginner |
+| Coached at a club as a junior, 15 years off, back two months | 9 | 3.0 | Intermediate |
+| Weekly doubles player for years, friendly club tournaments | 10 | 3.8 | Intermediate |
+| Former licensed senior, stopped five years ago, plays now and then | 10 | 3.6 | Intermediate |
+
+The beginner cannot go above 1.5, the cap on the first answer of "what you play now", whatever the lessons and weekly play. The returner's junior years and the former senior's licensed years count for at most 3.5. The singles players never see the doubles question.
+
+<details><summary>The illustration's questions</summary>
+
+**1. What do you mostly play?** / *Ce joci de obicei?*
+
+Context: stored, not scored.
+
+| Answer | Răspuns | Sets position |
+|---|---|---|
+| Singles | Simplu |  |
+| Doubles | Dublu |  |
+| Both | Amândouă |  |
+
+**2. What do your tennis matches look like now?** / *Cum arată acum meciurile tale de tenis?*
+
+Scored, weight 1.5.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I take lessons and have not played a full set yet | Iau lecții și încă nu am jucat un set întreg | 0.5 | 1.5 |  |
+| I play sets with friends<br>*Most points end after a few shots.* | Joc seturi cu prietenii<br>*Majoritatea punctelor se termină după câteva lovituri.* | 2.0 |  |  |
+| I play sets regularly<br>*Most points are rallies of several shots.* | Joc seturi des<br>*Majoritatea punctelor sunt schimburi de mai multe lovituri.* | 3.3 |  |  |
+| I play matches in a club, a league or amateur tournaments | Joc meciuri la un club, într-o ligă sau în turnee de amatori | 4.5 |  |  |
+| I play licensed (legitimat) competitions | Joc în competiții ca legitimat | 5.8 |  |  |
+
+**3. In a rally from the baseline...** / *În schimburile de pe linia de fund...*
+
+Scored, weight 2.
+
+Line above it: Think of a normal match against players at your level. If you are between two answers, pick the one that rates you lower. Answer for tennis only: other sports do not count here. / *Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru tenis: alte sporturi nu contează aici.*
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I rarely get the ball back over the net | Rar trimit mingea înapoi peste fileu | 0.5 |  |  |
+| I keep short rallies going at a slow pace | Țin schimburi scurte într-un ritm lent | 2.0 |  |  |
+| I rally steadily with forehand and backhand, and can aim | Țin schimburi constante cu forehand și backhand și pot ținti | 3.5 |  |  |
+| I change pace and spin, and hold long, fast rallies | Schimb ritmul și efectul și țin schimburi lungi și rapide | 4.8 |  |  |
+| I build points and finish them with heavy, precise shots | Construiesc punctele și le închid cu lovituri puternice și precise | 6.2 |  |  |
+
+**4. On the serve...** / *La serviciu...*
+
+Scored, weight 2.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I serve underarm or often miss | Servesc de jos sau greșesc des | 0.5 |  |  |
+| I get a simple first serve in, without much pace | Pun în teren un prim serviciu simplu, fără multă viteză | 2.0 |  |  |
+| I serve with some pace and have a reliable second serve | Servesc cu ceva viteză și am un al doilea serviciu sigur | 3.5 |  |  |
+| I place my serve and use slice or kick | Îmi plasez serviciul și folosesc slice sau kick | 4.8 |  |  |
+| My serve wins free points, even against good players | Serviciul îmi aduce puncte directe, chiar și cu jucători buni | 6.2 |  |  |
+
+**5. At the net...** / *La fileu...*
+
+Scored, weight 2.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I hardly ever go to the net | Aproape că nu urc la fileu | 0.5 |  |  |
+| I volley only when the ball comes straight to me | Fac voleu doar când mingea vine direct la mine | 2.0 |  |  |
+| I volley forehand and backhand, with some mistakes | Fac voleu din forehand și backhand, cu unele greșeli | 3.5 |  |  |
+| I come in on purpose and finish with volleys and smashes | Urc intenționat și închid punctul cu voleuri și smash-uri | 4.8 |  |  |
+| I play serve and volley and cover the net with confidence | Joc serviciu-voleu și acopăr fileul cu încredere | 6.2 |  |  |
+
+**6. In doubles...** / *La dublu...*
+
+Scored, weight 2. Follow-up: shown only after "Doubles", "Both" to "What do you mostly play?".
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I am not sure where to stand | Nu știu sigur unde să stau | 1.0 |  |  |
+| We play one up and one back | Jucăm unul la fileu și unul în spate | 2.5 |  |  |
+| I know where to stand when we serve and receive, and I move with my partner | Știu unde să stau când servim și când primim și mă mișc odată cu partenerul | 3.5 |  |  |
+| We switch between attacking at the net and defending, and I poach when it is on | Trecem de la atac la fileu la apărare și interceptez când se poate | 4.5 |  |  |
+
+**7. In the last three months, how often have you played tennis?** / *În ultimele trei luni, cât de des ai jucat tenis?*
+
+Scored, weight 1.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |
+| About once a week | Cam o dată pe săptămână | 3.3 |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |
+
+**8. When did you last play tennis every week for a few months?** / *Când ai jucat ultima dată tenis în fiecare săptămână, câteva luni la rând?*
+
+Scored with weight 0: it only sets caps and limits.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| I do now | Joc așa și acum |  |  |  |
+| I do now, after a break of a year or more | Joc așa și acum, după o pauză de un an sau mai mult |  |  | years, highest at most 3.5 |
+| Within the last year | În ultimul an |  |  |  |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  |  | years, highest at most 4.5 |
+| More than 3 years ago | Acum mai mult de 3 ani |  |  | years, highest at most 3.5 |
+| Never | Niciodată |  |  | years, highest at most 2.5 |
+
+**9. How long have you played tennis, in total?** / *De cât timp joci tenis, în total?*
+
+Scored, weight 1.
+
+Line above it: Count only the time you were playing, not the breaks. / *Socotește doar perioadele în care ai jucat, fără pauze.*
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |
+| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |
+
+**10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat tenis?*
+
+Scored, weight 1.
+
+| Answer | Răspuns | Value | Cap | Limit |
+|---|---|---|---|---|
+| Only with friends or family | Doar cu prieteni sau în familie | 2.0 |  |  |
+| Lessons, a club group, or a school or university team | Lecții, o grupă la un club sau echipa școlii sau a facultății | 3.0 |  |  |
+| Amateur leagues or tournaments | Ligi sau turnee de amatori | 4.0 |  |  |
+| Licensed (legitimat) at a club, as a junior | Legitimat la un club, la juniori | 4.5 |  |  |
+| Licensed (legitimat) as a senior, in national competitions | Legitimat la seniori, în competiții naționale | 5.5 |  |  |
+| The top national league, professional or abroad | Prima ligă națională, profesionist sau în străinătate | 6.5 |  |  |
+
+</details>
+
+### Keys in level-survey.json
+
+For the contract (COURTAL-179) and the loader (COURTAL-180). A file without them, like today's, is version 1 throughout and scores as before.
+
+| Where | Key | Meaning |
+|---|---|---|
+| Root | `versions` | Sport id to survey version. Missing means 1 |
+| Question | `scored` | False for a context question. Missing means true |
+| Question | `weight` | Scored questions only; 0 allowed |
+| Question | `noteEn`, `noteRo` | Optional line above the question |
+| Question | `showIf` | A follow-up: `{"question": id, "answers": [ids]}` |
+| Answer | `value` | Scored questions with a weight above 0 |
+| Answer | `cap` | Optional, the most the level can be |
+| Answer | `limit` | Optional, `{"questions": [ids], "max": number}` |
+| Answer | `positionId` | Optional, the preferred position it sets |
+| Answer | `descriptionEn`, `descriptionRo` | Optional second line |
+
+The API serves the text in the player's language as today, plus whether a question is scored, its follow-up rule, its line above, and an answer's second line and position. Values, caps and limits stay on the server.
+
+### Results from version 1
+
+- They keep their level and their stored answers (`player_levels.answers`), marked as version 1.
+- When a sport moves to version 2, its level row offers to take the new survey (COURTAL-181). Nothing is rescored automatically: version 1 answers do not map one to one onto the new questions.
+- Taking the new survey gives a new level, as taking the survey again does today.
+
+### Where this differs from the story
+
+- The anchor line says "pick the one that rates you lower" rather than "pick the lower one": the answers are listed from weakest to strongest, so the lower answer on the screen is the stronger one.
+- Recency has "I do now, after a break of a year or more": the returner in phase 1 (tennis F) plays every week again, so "I do now" alone would not catch them.
+- Coaching is folded into the highest level ever, to leave room for each sport's own questions within 10.
+- Each sport's "what you play now" replaces "Where would you place yourself".
+
+Values and caps here are a starting point: each sport's story tunes them by simulation, and COURTAL-187 checks them against real players.
+
 ## Tennis
+
+Version 1, from COURTAL-125. To be rewritten in the new shape.
 
 **1. Where would you place yourself in tennis?** / *Unde te-ai situa la tenis?* (weight 2)
 
@@ -137,6 +428,8 @@ With every weakest answer the survey gives 0.8; with every strongest, 5.8. So th
 
 ## Padel
 
+Version 1, from COURTAL-125. To be rewritten in the new shape.
+
 **1. Where would you place yourself in padel?** / *Unde te-ai situa la padel?* (weight 2)
 
 | Answer | Răspuns | Value | Cap |
@@ -217,6 +510,8 @@ With every weakest answer the survey gives 0.8; with every strongest, 5.8. So th
 
 
 ## Football
+
+Version 1, from COURTAL-125. To be rewritten in the new shape.
 
 **1. Where would you place yourself in football?** / *Unde te-ai situa la fotbal?* (weight 2)
 
@@ -299,6 +594,8 @@ With every weakest answer the survey gives 0.8; with every strongest, 5.8. So th
 
 ## Volleyball
 
+Version 1, from COURTAL-125. To be rewritten in the new shape.
+
 **1. Where would you place yourself in volleyball?** / *Unde te-ai situa la volei?* (weight 2)
 
 | Answer | Răspuns | Value | Cap |
@@ -379,6 +676,8 @@ With every weakest answer the survey gives 0.8; with every strongest, 5.8. So th
 
 
 ## Basketball
+
+Version 1, from COURTAL-125. To be rewritten in the new shape.
 
 **1. Where would you place yourself in basketball?** / *Unde te-ai situa la baschet?* (weight 2)
 

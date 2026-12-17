@@ -192,7 +192,203 @@ OVERRIDES = {("padel", "years"): ("How long have you been playing padel or anoth
                                   "De cât timp joci padel sau alt sport cu racheta?")}
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# The new shape (COURTAL-178, decision D29 questions Q9 to Q11). A sport moves to it when its own questions are
+# written (COURTAL-182 to COURTAL-186): put its definition in NEW and it gets survey version 2. Until then it keeps the
+# survey above (version 1). See "The new shape" in level-survey.md for the rules this code follows.
+
+MAX_SHOWN = 10  # D29 Q9: no player answers more than 10 questions in one sport
+
+# What one full game is called in each sport (en, ro), for the shared wording.
+GAME = {"_": ("[game]", "[meci]"), "tennis": ("match", "meci"), "padel": ("match", "meci"), "football": ("game", "meci"),
+        "volleyball": ("match", "meci"), "basketball": ("game", "meci")}
+
+# Preferred positions an answer may set (kit/data/seed.json POSITIONS, by the formats of each sport).
+POSITIONS = {"tennis": set(), "padel": {"right", "left"}, "football": {"gk", "def", "mid", "fwd"},
+             "volleyball": {"setter", "outside", "middle", "opp"}, "basketball": {"guard", "bfwd", "center"}}
+
+# Questions a "limit" on the recency answers applies to: old history counts for less (D29 Q9).
+HISTORY = ["years", "highest"]
+
+
+def a(id, en, ro, value=None, cap=None, limit=None, position=None, desc=None):
+    """An answer. value: the level it points to (scored questions only). cap: the most the level can be. limit: the
+    most the listed questions' values can be. position: the preferred position it sets. desc: (en, ro) second line."""
+    out = {"id": id, "en": en, "ro": ro}
+    if desc:
+        out["descriptionEn"], out["descriptionRo"] = desc
+    if value is not None:
+        out["value"] = value
+    if cap is not None:
+        out["cap"] = cap
+    if limit is not None:
+        out["limit"] = {"questions": list(HISTORY), "max": limit}
+    if position is not None:
+        out["positionId"] = position
+    return out
+
+
+def q(id, en, ro, answers, weight=1.0, scored=True, show_if=None, note=None):
+    """A question. scored=False makes it a context question: stored, never scored. show_if=(question id, [answer ids])
+    makes it a follow-up, shown only after one of those answers. note=(en, ro): a line shown above the question."""
+    out = {"id": id, "scored": scored}
+    if scored:
+        out["weight"] = weight
+    out["en"], out["ro"] = en, ro
+    if note:
+        out["noteEn"], out["noteRo"] = note
+    if show_if:
+        out["showIf"] = {"question": show_if[0], "answers": list(show_if[1])}
+    out["answers"] = answers
+    return out
+
+
+def names(sport):
+    """The sport's name (en, ro); "_" stands for any sport in the shared wording."""
+    return ("[sport]", "[sport]") if sport == "_" else SPORTS[sport]
+
+
+def anchor(sport):
+    """The line above the first skill question, in every sport."""
+    (en_s, ro_s), (en_g, ro_g) = names(sport), GAME[sport]
+    return (f"Think of a normal {en_g} against players at your level. If you are between two answers, pick the one "
+            f"that rates you lower. Answer for {en_s} only: other sports do not count here.",
+            f"Gândește-te la un {ro_g} obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l "
+            f"pe cel care te plasează mai jos. Răspunde doar pentru {ro_s}: alte sporturi nu contează aici.")
+
+
+def frequency(sport):
+    en_s, ro_s = names(sport)
+    return q("frequency", f"In the last three months, how often have you played {en_s}?",
+             f"În ultimele trei luni, cât de des ai jucat {ro_s}?", [
+                 a("rarely", "Once or twice, or not at all", "O dată sau de două ori, sau deloc", 1.0),
+                 a("monthly", "About once or twice a month", "Cam o dată sau de două ori pe lună", 2.3),
+                 a("weekly", "About once a week", "Cam o dată pe săptămână", 3.3),
+                 a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)])
+
+
+def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
+    """Weight 0: it moves no average, it only limits how much the years and highest level ever can count."""
+    en_s, ro_s = names(sport)
+    return q("recency", f"When did you last play {en_s} every week for a few months?",
+             f"Când ai jucat ultima dată {ro_s} în fiecare săptămână, câteva luni la rând?", [
+                 a("now", "I do now", "Joc așa și acum"),
+                 a("back", "I do now, after a break of a year or more",
+                   "Joc așa și acum, după o pauză de un an sau mai mult", limit=back),
+                 a("year", "Within the last year", "În ultimul an"),
+                 a("1to3", "1 to 3 years ago", "Acum 1 până la 3 ani", limit=one_to_three),
+                 a("older", "More than 3 years ago", "Acum mai mult de 3 ani", limit=older),
+                 a("never", "Never", "Niciodată", limit=never)], weight=0.0)
+
+
+def years(sport):
+    en_s, ro_s = names(sport)
+    return q("years", f"How long have you played {en_s}, in total?", f"De cât timp joci {ro_s}, în total?", [
+        a("under1", "Less than a year", "Mai puțin de un an", 1.2, cap=3.0),
+        a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.5, cap=4.5),
+        a("3to5", "3 to 5 years", "Între 3 și 5 ani", 3.5),
+        a("over5", "More than 5 years", "Mai mult de 5 ani", 4.5)],
+        note=("Count only the time you were playing, not the breaks.",
+              "Socotește doar perioadele în care ai jucat, fără pauze."))
+
+
+# Highest level ever: separate from today, junior and senior apart, in Romanian terms. Each sport adapts the answers.
+HIGHEST = [
+    ("friends", "Only with friends or family", "Doar cu prieteni sau în familie", 2.0),
+    ("group", "Lessons, a club group, or a school or university team",
+     "Lecții, o grupă la un club sau echipa școlii sau a facultății", 3.0),
+    ("amateur", "Amateur leagues or tournaments", "Ligi sau turnee de amatori", 4.0),
+    ("junior", "Licensed (legitimat) at a club, as a junior", "Legitimat la un club, la juniori", 4.5),
+    ("senior", "Licensed (legitimat) as a senior, in national competitions",
+     "Legitimat la seniori, în competiții naționale", 5.5),
+    ("top", "The top national league, professional or abroad",
+     "Prima ligă națională, profesionist sau în străinătate", 6.5),
+]
+
+
+def highest(sport, answers=HIGHEST):
+    en_s, ro_s = names(sport)
+    return q("highest", f"What is the highest level of {en_s} you have ever played?",
+             f"Care este cel mai înalt nivel la care ai jucat {ro_s}?",
+             [a(i, en, ro, v) for i, en, ro, v in answers])
+
+
+def history(sport):
+    """The four shared history questions, in the order they are asked, last in every sport."""
+    return [frequency(sport), recency(sport), years(sport), highest(sport)]
+
+
+# Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
+NEW = {}
+VERSION_NEW = 2
+
+
+def is_shown(question, choice, by_id):
+    """A follow-up is shown when its parent is shown and was answered with one of the listed answers."""
+    cond = question.get("showIf")
+    if not cond:
+        return True
+    parent = by_id[cond["question"]]
+    return is_shown(parent, choice, by_id) and choice.get(parent["id"]) in cond["answers"]
+
+
+def shown(questions, choice):
+    by_id = {x["id"]: x for x in questions}
+    return [x for x in questions if is_shown(x, choice, by_id)]
+
+
+def check(sport, questions):
+    """The rules of the new shape, checked on every run (see "The new shape" in level-survey.md)."""
+    ids = [x["id"] for x in questions]
+    assert len(ids) == len(set(ids)), f"{sport}: question ids repeat"
+    seen = {}
+    for x in questions:
+        for k in ("en", "ro"):
+            assert x[k].strip(), f"{sport}.{x['id']}: missing {k}"
+        aids = [y["id"] for y in x["answers"]]
+        assert len(aids) == len(set(aids)) and len(aids) >= 2, f"{sport}.{x['id']}: answer ids"
+        cond = x.get("showIf")
+        if cond:
+            assert cond["question"] in seen, f"{sport}.{x['id']}: follow-up of a later or unknown question"
+            parent = seen[cond["question"]]
+            assert set(cond["answers"]) <= {y["id"] for y in parent["answers"]}, f"{sport}.{x['id']}: unknown answer"
+        for y in x["answers"]:
+            if "positionId" in y:
+                assert y["positionId"] in POSITIONS[sport], f"{sport}.{x['id']}.{y['id']}: unknown position"
+            if x["scored"]:
+                assert x["weight"] >= 0, f"{sport}.{x['id']}: negative weight"
+                assert x["weight"] == 0 or "value" in y, f"{sport}.{x['id']}.{y['id']}: scored answer needs a value"
+                for t in y.get("limit", {}).get("questions", []):
+                    assert t in ids, f"{sport}.{x['id']}.{y['id']}: limit on unknown question {t}"
+            else:
+                assert not {"value", "cap", "limit"} & set(y), f"{sport}.{x['id']}.{y['id']}: context answers are unscored"
+        seen[x["id"]] = x
+    assert any(x["scored"] and x.get("weight", 0) > 0 and not x.get("showIf") for x in questions), \
+        f"{sport}: needs a scored question every player sees"
+    # Every path through the follow-ups: try each answer of each question that some follow-up depends on.
+    parents = [x for x in questions if any(y.get("showIf", {}).get("question") == x["id"] for y in questions)]
+    paths = [{}]
+    for p in parents:
+        paths = [dict(c, **{p["id"]: ans["id"]}) for c in paths for ans in p["answers"]]
+    most = max(len(shown(questions, c)) for c in paths)
+    assert most <= MAX_SHOWN, f"{sport}: a player can see {most} questions, more than {MAX_SHOWN}"
+    return most
+
+
 def survey(sport):
+    """The survey a sport serves now: the new shape when it has been rewritten, otherwise version 1."""
+    if sport in NEW:
+        questions = NEW[sport](sport)
+        check(sport, questions)
+        return questions
+    return survey_v1(sport)
+
+
+def version(sport):
+    return VERSION_NEW if sport in NEW else 1
+
+
+def survey_v1(sport):
     en_name, ro_name = SPORTS[sport]
     questions = []
     for q in COMMON:
@@ -210,20 +406,304 @@ def survey(sport):
 
 
 def score(questions, choice):
-    """Weighted average of the chosen answers' values, then the lowest cap any answer sets, rounded to 0.1."""
+    """The level for these answers ({question id: answer id}), for both shapes (level-survey.md, "Scoring" and "The
+    new shape"):
+    1. Only the questions shown count; every shown question needs an answer, a hidden one must have none.
+    2. Context questions (scored false) are stored, never scored.
+    3. Limits: a chosen answer's limit lowers the values of the questions it names to at most its max.
+    4. Level = the weighted average of the scored answers' values, at most the lowest cap they set, kept within 0 to 7
+       and rounded to 0.1."""
+    visible = shown(questions, choice)
+    ids = {x["id"] for x in visible}
+    assert set(choice) <= {x["id"] for x in questions}, f"unknown questions {set(choice) - {x['id'] for x in questions}}"
+    assert ids <= set(choice), f"unanswered: {ids - set(choice)}"
+    assert set(choice) <= ids, f"answered but hidden: {set(choice) - ids}"
+    chosen = {x["id"]: next(y for y in x["answers"] if y["id"] == choice[x["id"]]) for x in visible}
+    scored = [x for x in visible if x.get("scored", True)]
+    limit = {}
+    for x in scored:
+        lim = chosen[x["id"]].get("limit")
+        for t in (lim or {}).get("questions", []):
+            limit[t] = min(limit.get(t, 7.0), lim["max"])
     total = weight = 0.0
     cap = 7.0
-    for q in questions:
-        a = next(a for a in q["answers"] if a["id"] == choice[q["id"]])
-        total += q["weight"] * a["value"]
-        weight += q["weight"]
-        cap = min(cap, a.get("cap", 7.0))
+    for x in scored:
+        y = chosen[x["id"]]
+        if x["weight"] > 0:
+            total += x["weight"] * min(y["value"], limit.get(x["id"], 7.0))
+            weight += x["weight"]
+        cap = min(cap, y.get("cap", 7.0))
     level = min(total / weight, cap)
     return round(min(max(level, 0.0), 7.0) + 1e-9, 1)
 
 
 def band(level):
     return [b for b in BANDS if level >= b[0]][-1]
+
+
+def render(sport, questions):
+    """A sport's questions in the new shape, as markdown."""
+    by_id = {x["id"]: x for x in questions}
+    md = []
+    for n, x in enumerate(questions, 1):
+        md += [f"**{n}. {x['en']}** / *{x['ro']}*", ""]
+        kind = f"Scored, weight {x['weight']:g}." if x["scored"] else "Context: stored, not scored."
+        if x["scored"] and x["weight"] == 0:
+            kind = "Scored with weight 0: it only sets caps and limits."
+        cond = x.get("showIf")
+        if cond:
+            parent = by_id[cond["question"]]
+            names = ", ".join(f'"{y["en"]}"' for y in parent["answers"] if y["id"] in cond["answers"])
+            kind += f" Follow-up: shown only after {names} to \"{parent['en']}\"."
+        md += [kind, ""]
+        if "noteEn" in x:
+            md += [f"Line above it: {x['noteEn']} / *{x['noteRo']}*", ""]
+        if x["scored"]:
+            md += ["| Answer | Răspuns | Value | Cap | Limit |", "|---|---|---|---|---|"]
+        else:
+            md += ["| Answer | Răspuns | Sets position |", "|---|---|---|"]
+        for y in x["answers"]:
+            en, ro = y["en"], y["ro"]
+            if "descriptionEn" in y:
+                en, ro = f"{en}<br>*{y['descriptionEn']}*", f"{ro}<br>*{y['descriptionRo']}*"
+            if x["scored"]:
+                value = f"{y['value']:.1f}" if "value" in y else ""
+                cap = f"{y['cap']:.1f}" if "cap" in y else ""
+                lim = y.get("limit")
+                lim = f"{', '.join(lim['questions'])} at most {lim['max']:.1f}" if lim else ""
+                md.append(f"| {en} | {ro} | {value} | {cap} | {lim} |")
+            else:
+                md.append(f"| {en} | {ro} | {y.get('positionId', '')} |")
+        md.append("")
+    return md
+
+
+def illustration(sport="tennis"):
+    """A made-up survey that shows every rule of the new shape, using tennis's version 1 skill questions. It is not
+    tennis's survey: that is written in COURTAL-182."""
+    skills = []
+    for i, (qid, en, ro, answers) in enumerate(SKILLS[sport]):
+        skills.append(q(qid, en, ro, [a(str(k + 1), e, r, SKILL_VALUES[k]) for k, (e, r) in enumerate(answers)],
+                        weight=2.0, note=anchor(sport) if i == 0 else None))
+    return [
+        q("format", "What do you mostly play?", "Ce joci de obicei?", [
+            a("singles", "Singles", "Simplu"), a("doubles", "Doubles", "Dublu"), a("both", "Both", "Amândouă")],
+          scored=False),
+        q("now", "What do your tennis matches look like now?", "Cum arată acum meciurile tale de tenis?", [
+            a("lessons", "I take lessons and have not played a full set yet",
+              "Iau lecții și încă nu am jucat un set întreg", 0.5, cap=1.5),
+            a("friends", "I play sets with friends", "Joc seturi cu prietenii", 2.0,
+              desc=("Most points end after a few shots.", "Majoritatea punctelor se termină după câteva lovituri.")),
+            a("rallies", "I play sets regularly", "Joc seturi des", 3.3,
+              desc=("Most points are rallies of several shots.",
+                    "Majoritatea punctelor sunt schimburi de mai multe lovituri.")),
+            a("club", "I play matches in a club, a league or amateur tournaments",
+              "Joc meciuri la un club, într-o ligă sau în turnee de amatori", 4.5),
+            a("licensed", "I play licensed (legitimat) competitions", "Joc în competiții ca legitimat", 5.8)],
+          weight=1.5),
+        *skills,
+        q("doubles", "In doubles...", "La dublu...", [
+            a("1", "I am not sure where to stand", "Nu știu sigur unde să stau", 1.0),
+            a("2", "We play one up and one back", "Jucăm unul la fileu și unul în spate", 2.5),
+            a("3", "I know where to stand when we serve and receive, and I move with my partner",
+              "Știu unde să stau când servim și când primim și mă mișc odată cu partenerul", 3.5),
+            a("4", "We switch between attacking at the net and defending, and I poach when it is on",
+              "Trecem de la atac la fileu la apărare și interceptez când se poate", 4.5)],
+          weight=2.0, show_if=("format", ["doubles", "both"])),
+        *history(sport),
+    ]
+
+
+# Players for the illustration: (label, answers by question id).
+ILLUSTRATED = [
+    ("Adult beginner, six lessons, has never played a set", dict(
+        format="singles", now="lessons", rally="2", serve="1", net="1", frequency="weekly", recency="now",
+        years="under1", highest="group")),
+    ("Coached at a club as a junior, 15 years off, back two months", dict(
+        format="singles", now="friends", rally="3", serve="3", net="2", frequency="weekly", recency="back",
+        years="over5", highest="junior")),
+    ("Weekly doubles player for years, friendly club tournaments", dict(
+        format="doubles", now="club", rally="2", serve="3", net="4", doubles="3", frequency="often",
+        recency="now", years="over5", highest="amateur")),
+    ("Former licensed senior, stopped five years ago, plays now and then", dict(
+        format="both", now="friends", rally="4", serve="4", net="3", doubles="3", frequency="monthly",
+        recency="older", years="over5", highest="senior")),
+]
+
+
+def new_shape_md():
+    """The section of level-survey.md that proposes the new shape (COURTAL-178)."""
+    template = history("_")
+    shown_most = check("illustration", illustration())
+    md = [
+        "",
+        "## The new shape",
+        "",
+        "Proposed in COURTAL-178 from decision D29 (questions Q9 to Q11) and the phase 1 research in "
+        "[`research/phase1/`](research/phase1/README.md). Written by an agent at David Biris's request "
+        "(17 December 2026). Each sport moves to it when its own questions are rewritten (COURTAL-182 to "
+        "COURTAL-186) and keeps version 1, further down, until then. The contract (COURTAL-179), the backend "
+        "(COURTAL-180) and the screens (COURTAL-181) come first, so a sport's new questions go live only when the "
+        "app can show them. **The Romanian needs a Romanian speaker's review (D4).**",
+        "",
+        "### Why it changes",
+        "",
+        "Phase 1 ran ten invented players per sport through version 1 and placed too many too high: within 0.3 of "
+        "the assumed level were 3 of 10 in tennis and padel and 5 of 10 in football and basketball. The same causes "
+        "showed in every sport:",
+        "",
+        "- nothing asks when, so a player who stopped years ago answers from their past;",
+        "- another sport counts as this one (handball years as football coaching, tennis years as padel years);",
+        "- answers are not anchored to a normal game, so over-confident players pick the top ones;",
+        "- \"What kind of matches do you play?\" mixes now and the past, and \"Beginner, Intermediate, Advanced\" "
+        "invites over-rating;",
+        "- weekly play lifts beginners who cannot yet play a full game to about 2.",
+        "",
+        "### Question types",
+        "",
+        "| Type | Scored | What it is | Examples |",
+        "|---|---|---|---|",
+        "| Skill | Yes, weight 2 by default | What happens in a normal game, from weakest to strongest | Rally, "
+        "serve, passing |",
+        "| What you play now | Yes, weight 1.5 by default | The sport's own answers for the games the player "
+        "plays today. The first is always \"not yet a full game\", with a cap below 2 | Lessons only, sets with "
+        "friends, league matches |",
+        "| History | Yes, weight 1; recency weight 0 | The four shared questions below | How often, when, how "
+        "long, highest level |",
+        "| Context | No | Asked and stored with the answers, never changes the level. The screen says so in one line "
+        "| Singles or doubles, indoor or beach, position, other sports |",
+        "| Follow-up | Either | Shown only after given answers to an earlier question. Changing that answer hides "
+        "it again and drops its answer | Tennis doubles, football keeper |",
+        "",
+        "Rules for every sport:",
+        "",
+        f"- **At most {MAX_SHOWN} questions for any one player** (D29 Q9), follow-ups included. A sport may hold "
+        "more in total when follow-ups take each other's place (a keeper question in place of the ball question). "
+        "`level-survey.py` checks every path through the follow-ups.",
+        "- **One level per sport** (D24, D29 Q11). The format (tennis singles or doubles, volleyball indoor or "
+        "beach) and the position are context questions, never a second level.",
+        "- **Another sport never counts** (D29 Q9). The anchor line says so; a sport may ask about other sports "
+        "only as a context question.",
+        "- **An answer can set the preferred position** for the sport (a position from the seed), unless the player "
+        "already chose one by hand.",
+        "- **An answer can have a second line** that says what it looks like in a game. Questions that place the "
+        "player use it.",
+        "- **A question can have a line above it.** The first skill question carries the anchor line.",
+        "- **A follow-up's question comes earlier.** It may itself be a follow-up.",
+        "- **Scored answers have values;** a question of weight 0 only carries caps and limits. Context answers "
+        "have no value, cap or limit.",
+        "- **No age, gender or other personal questions** (D15, D29 Q14).",
+        "",
+        "### Order of the screens",
+        "",
+        "1. Context questions the sport uses: format, position, other sports.",
+        "2. What you play now.",
+        "3. The skill questions, the first with the anchor line, each follow-up after its question.",
+        "4. History: how often in the last three months, when you last played every week, how long in total, the "
+        "highest level ever.",
+        "",
+        "### Shared wording",
+        "",
+        "Every sport uses these with its own name; [sport] and [game] stand for it. A sport's story may adapt "
+        "the answers (the highest level above all, with the sport's own leagues) and tune the values.",
+        "",
+        "**Anchor line,** above the first skill question:",
+        "",
+        f"- {anchor('_')[0]}",
+        f"- *{anchor('_')[1]}*",
+        "",
+        "Each sport says what a normal game is for it (for tennis, a match with the score kept).",
+        "",
+    ]
+    md += render("_", template)
+    md += [
+        "**What you play now** replaces \"Where would you place yourself\" and \"What kind of matches do you play\". "
+        "Each sport writes its own answers, from \"I have not played a full [game] yet\" to its licensed "
+        "(legitimat) competitions, with one line of what it looks like under the answers that need it. The first "
+        "answer caps the level at 1.5: weekly play and lessons must not lift someone who cannot yet play a full "
+        "game to about 2. Each sport says what its full game is (tennis: a set with the score kept).",
+        "",
+        "**Coaching** is no longer a shared question. Lessons, club groups and junior club years are answers of "
+        "the highest level ever, and recency limits them like the rest of the history. A sport that needs a "
+        "coaching question asks it within its 10 and names the sport in it.",
+        "",
+        "### Scoring",
+        "",
+        "1. Only the questions shown count. Every shown question is answered once; a hidden one has no answer.",
+        "2. Context questions are stored with the answers and never scored.",
+        "3. **Limits:** an answer can limit the values of other questions. The recency answers limit how long "
+        "and the highest level ever, so old years and old competitions count for less: back after a break of a "
+        "year or more, 3.5; 1 to 3 years ago, 4.5; more than 3 years ago, 3.5; never, 2.5.",
+        "4. **Level = the weighted average** of the scored answers' values, after limits, over the questions with a "
+        "weight above 0.",
+        "5. **Caps:** the lowest cap among the chosen answers is the most the level can be.",
+        "6. Kept within 0 and 7 and rounded to 0.1. On the result screen the player can move it by up to 0.5 (D24).",
+        "",
+        "### Illustration",
+        "",
+        "The rules at work on a made-up survey that borrows tennis's version 1 skill questions. **It is not "
+        f"tennis's survey;** that comes in COURTAL-182. A player sees at most {shown_most} of its questions.",
+        "",
+        "| Player | Questions seen | Level | Band |",
+        "|---|---|---|---|",
+    ]
+    ill = illustration()
+    for label, choice in ILLUSTRATED:
+        lvl = score(ill, choice)
+        md.append(f"| {label} | {len(shown(ill, choice))} | {lvl:.1f} | {band(lvl)[1]} |")
+    md += [
+        "",
+        "The beginner cannot go above 1.5, the cap on the first answer of \"what you play now\", whatever the lessons and weekly play. The returner's junior years and "
+        "the former senior's licensed years count for at most 3.5. The singles players never see the doubles "
+        "question.",
+        "",
+        "<details><summary>The illustration's questions</summary>",
+        "",
+        *render("tennis", ill),
+        "</details>",
+        "",
+        "### Keys in level-survey.json",
+        "",
+        "For the contract (COURTAL-179) and the loader (COURTAL-180). A file without them, like today's, is "
+        "version 1 throughout and scores as before.",
+        "",
+        "| Where | Key | Meaning |",
+        "|---|---|---|",
+        "| Root | `versions` | Sport id to survey version. Missing means 1 |",
+        "| Question | `scored` | False for a context question. Missing means true |",
+        "| Question | `weight` | Scored questions only; 0 allowed |",
+        "| Question | `noteEn`, `noteRo` | Optional line above the question |",
+        "| Question | `showIf` | A follow-up: `{\"question\": id, \"answers\": [ids]}` |",
+        "| Answer | `value` | Scored questions with a weight above 0 |",
+        "| Answer | `cap` | Optional, the most the level can be |",
+        "| Answer | `limit` | Optional, `{\"questions\": [ids], \"max\": number}` |",
+        "| Answer | `positionId` | Optional, the preferred position it sets |",
+        "| Answer | `descriptionEn`, `descriptionRo` | Optional second line |",
+        "",
+        "The API serves the text in the player's language as today, plus whether a question is scored, its "
+        "follow-up rule, its line above, and an answer's second line and position. Values, caps and limits stay on "
+        "the server.",
+        "",
+        "### Results from version 1",
+        "",
+        "- They keep their level and their stored answers (`player_levels.answers`), marked as version 1.",
+        "- When a sport moves to version 2, its level row offers to take the new survey (COURTAL-181). Nothing is "
+        "rescored automatically: version 1 answers do not map one to one onto the new questions.",
+        "- Taking the new survey gives a new level, as taking the survey again does today.",
+        "",
+        "### Where this differs from the story",
+        "",
+        "- The anchor line says \"pick the one that rates you lower\" rather than \"pick the lower one\": the "
+        "answers are listed from weakest to strongest, so the lower answer on the screen is the stronger one.",
+        "- Recency has \"I do now, after a break of a year or more\": the returner in phase 1 (tennis F) plays every "
+        "week again, so \"I do now\" alone would not catch them.",
+        "- Coaching is folded into the highest level ever, to leave room for each sport's own questions within 10.",
+        "- Each sport's \"what you play now\" replaces \"Where would you place yourself\".",
+        "",
+        "Values and caps here are a starting point: each sport's story tunes them by simulation, and COURTAL-187 "
+        "checks them against real players.",
+    ]
+    return md
 
 
 def main(repo):
@@ -237,6 +717,12 @@ def main(repo):
                   for f, en, ro, de, dr in BANDS],
         "sports": {s: survey(s) for s in SPORTS},
     }
+    if NEW:  # the file stays exactly as it was until the first sport is rewritten (COURTAL-178)
+        data["scoring"] = ("only the questions shown count; context questions (scored false) never do; a chosen "
+                           "answer's limit lowers the named questions' values to at most its max; level = "
+                           "min(sum(weight * value) / sum(weight), lowest cap of the chosen answers), kept between 0 "
+                           "and 7, rounded to 0.1")
+        data["versions"] = {s: version(s) for s in SPORTS}
     path = pathlib.Path(repo) / "docs" / "level-survey.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
@@ -295,7 +781,7 @@ def main(repo):
         "| Player | Level | Band |",
         "|---|---|---|",
     ]
-    tennis = survey("tennis")
+    tennis = survey_v1("tennis")
     for label, picks in examples:
         assert len(picks) == len(tennis)
         choice = {q["id"]: q["answers"][p]["id"] for q, p in zip(tennis, picks)}
@@ -309,8 +795,15 @@ def main(repo):
     md += ["", "## Bands", "", "| From | English | Romanian | Description (EN) | Descriere (RO) |", "|---|---|---|---|---|"]
     for f, en, ro, de, dr in BANDS:
         md.append(f"| {f:.1f} | {en} | {ro} | {de} | {dr} |")
+    md += new_shape_md()
     for s in SPORTS:
         md += ["", f"## {SPORTS[s][0].capitalize()}", ""]
+        if s in NEW:
+            md += [f"Version {version(s)}, in the new shape. A player sees at most {check(s, survey(s))} questions.",
+                   ""]
+            md += render(s, survey(s))
+            continue
+        md += ["Version 1, from COURTAL-125. To be rewritten in the new shape.", ""]
         for n, q in enumerate(survey(s), 1):
             md += [f"**{n}. {q['en']}** / *{q['ro']}* (weight {q['weight']:g})", "",
                    "| Answer | Răspuns | Value | Cap |", "|---|---|---|---|"]
@@ -330,7 +823,7 @@ def main(repo):
     print(f"wrote {path} and level-survey.md")
     for label, picks in examples:
         for s in SPORTS:
-            qs = survey(s)
+            qs = survey_v1(s)
             choice = {q["id"]: q["answers"][p]["id"] for q, p in zip(qs, picks)}
             print(f"{s:10s} {score(qs, choice):.1f}  {label}")
 
