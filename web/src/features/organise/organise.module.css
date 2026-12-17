@@ -495,3 +495,10 @@ button.spot {
 .lateLabel {
   margin: 1rem 0 0.25rem;
 }
+
+/* The late time's chips wrap instead of scrolling: there is no scroll area to reach while the part waits. */
+.lateChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

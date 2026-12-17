@@ -616,7 +616,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
                 <p id={`${id}-late`} className={`${styles.hintLabel} ${styles.lateLabel}`}>
                   {t.lateCancel}
                 </p>
-                <div className={styles.chipScroller} role="group" aria-labelledby={`${id}-late`}>
+                <div className={styles.lateChips} role="group" aria-labelledby={`${id}-late`}>
                   {[null, ...LATE_HOURS].map((hours) => (
                     <Chip
                       key={hours ?? "none"}
