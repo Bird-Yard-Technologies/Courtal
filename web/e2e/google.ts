@@ -45,6 +45,10 @@ export const GOOGLE_MAPS_STAND_IN = `
       constructor(element, options) {
         this.element = element;
         this.zoom = options.zoom;
+        this.idle = [];
+        this.bounds = null;
+        // For a test that drags the map: an area of the country comes on screen.
+        log.move = (area) => this.show(area);
         element.dataset.fakeMap = "";
         log.maps += 1;
         log.calls.push(["new", options]);
@@ -53,7 +57,23 @@ export const GOOGLE_MAPS_STAND_IN = `
       panTo(point) { log.calls.push(["panTo", point]); }
       setZoom(zoom) { this.zoom = zoom; log.calls.push(["setZoom", zoom]); }
       getZoom() { return this.zoom; }
-      fitBounds(bounds) { log.calls.push(["fitBounds", bounds.points]); }
+      fitBounds(bounds) {
+        log.calls.push(["fitBounds", bounds.points]);
+        const lat = bounds.points.map((p) => p.lat);
+        const lng = bounds.points.map((p) => p.lng);
+        this.show({ south: Math.min(...lat) - 0.02, west: Math.min(...lng) - 0.02,
+          north: Math.max(...lat) + 0.02, east: Math.max(...lng) + 0.02 });
+      }
+      /** The area on screen, then "idle", as Google's map says once it has stopped moving. */
+      show(area) {
+        this.bounds = area;
+        setTimeout(() => this.idle.forEach((handler) => handler()), 0);
+      }
+      getBounds() { return this.bounds ? { toJSON: () => this.bounds } : undefined; }
+      addListener(event, handler) {
+        if (event === "idle") this.idle.push(handler);
+        return { remove: () => { this.idle = this.idle.filter((h) => h !== handler); } };
+      }
     }
     class Marker {
       constructor(options) {
