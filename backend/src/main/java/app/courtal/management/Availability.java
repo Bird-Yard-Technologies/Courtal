@@ -15,16 +15,16 @@ import java.util.UUID;
  * The free times on a day (section 4 of the venue calendar guide, COURTAL-233): every start on the venue's grid at
  * which a court is open and free for the whole length. Pure, so it is tested on its own, clock changes included.
  */
-final class Availability {
+public final class Availability {
 
-    static final ZoneId ZONE = ZoneId.of("Europe/Bucharest");
+    public static final ZoneId ZONE = ZoneId.of("Europe/Bucharest");
 
     private Availability() {}
 
     /** Opening hours of one interval, in minutes from local midnight; {@code closes} may be 1440. */
-    record Interval(int opens, int closes) {
+    public record Interval(int opens, int closes) {
 
-        Interval {
+        public Interval {
             if (opens < 0 || closes > 1440 || closes <= opens) {
                 throw new IllegalArgumentException("Opening hours must open before they close, within the day");
             }
@@ -32,13 +32,13 @@ final class Availability {
     }
 
     /** A time a court is taken, by a booking or a block. */
-    record Taken(Instant startsAt, Instant endsAt) {}
+    public record Taken(Instant startsAt, Instant endsAt) {}
 
     /** One court on that day: its hours with closed days already taken out, and what is taken. */
-    record CourtDay(UUID courtId, List<Interval> hours, List<Taken> taken) {}
+    public record CourtDay(UUID courtId, List<Interval> hours, List<Taken> taken) {}
 
     /** A free start, with every court free for the whole length, in the order the courts were given. */
-    record FreeStart(Instant startsAt, Instant endsAt, List<UUID> courtIds) {}
+    public record FreeStart(Instant startsAt, Instant endsAt, List<UUID> courtIds) {}
 
     /**
      * The free starts on {@code day}, soonest first.
@@ -79,7 +79,7 @@ final class Availability {
      * The instant of a local time on a day, or {@code null} for a time the clocks skip (03:00 to 04:00 on the last
      * Sunday of March). On the day the clocks go back, the earlier of the two 03:00 to 04:00 is used.
      */
-    static Instant at(LocalDate day, int minuteOfDay) {
+    public static Instant at(LocalDate day, int minuteOfDay) {
         LocalDateTime local = day.atStartOfDay().plusMinutes(minuteOfDay);
         ZonedDateTime zoned = local.atZone(ZONE);
         if (!zoned.toLocalDateTime().equals(local)) {

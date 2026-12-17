@@ -17,9 +17,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A venue calendar of our own with one demo venue (slug {@code demo}), for pitching the bot before the real calendar at
- * {@code management.courtal.ro} is ready (decision D30). Bookings live in memory and are gone after a restart. It
- * follows the same rules as the real one: opening hours, the slot grid, notice, days ahead and no overlaps.
+ * A venue calendar in memory with one demo venue (slug {@code demo}), for testing the bot's conversation without a
+ * database. It follows the same rules as the real one ({@code InAppCalendar}): opening hours, the slot grid, notice,
+ * days ahead and no overlaps.
  */
 class DemoCalendar implements VenueCalendar {
 

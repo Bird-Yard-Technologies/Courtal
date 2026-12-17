@@ -68,6 +68,7 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
         problem.setType(ex.type());
         problem.setTitle(ex.title());
         problem.setDetail(ex.getMessage());
+        ex.properties().forEach(problem::setProperty);
         ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.status());
         if (ex.retryAfterSeconds() != null) {
             response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));

@@ -16,10 +16,6 @@ class WhatsAppSettings {
     private final String phoneNumberId;
     private final String graphUrl;
     private final boolean inBackground;
-    private final String calendarMode;
-    private final String calendarBaseUrl;
-    private final String calendarApiKey;
-    private final String calendarEventsSecret;
     private final String openaiApiKey;
     private final String openaiModel;
     private final String openaiReasoningEffort;
@@ -32,10 +28,6 @@ class WhatsAppSettings {
             @Value("${courtal.whatsapp.phone-number-id:}") String phoneNumberId,
             @Value("${courtal.whatsapp.graph-url:https://graph.facebook.com/v23.0}") String graphUrl,
             @Value("${courtal.whatsapp.in-background:true}") boolean inBackground,
-            @Value("${courtal.whatsapp.calendar.mode:demo}") String calendarMode,
-            @Value("${courtal.whatsapp.calendar.base-url:}") String calendarBaseUrl,
-            @Value("${courtal.whatsapp.calendar.api-key:}") String calendarApiKey,
-            @Value("${courtal.whatsapp.calendar.events-secret:}") String calendarEventsSecret,
             @Value("${courtal.whatsapp.assistant.api-key:}") String openaiApiKey,
             @Value("${courtal.whatsapp.assistant.model:gpt-6-luna}") String openaiModel,
             @Value("${courtal.whatsapp.assistant.reasoning-effort:none}") String openaiReasoningEffort,
@@ -46,10 +38,6 @@ class WhatsAppSettings {
         this.phoneNumberId = phoneNumberId.trim();
         this.graphUrl = graphUrl.trim().replaceAll("/+$", "");
         this.inBackground = inBackground;
-        this.calendarMode = calendarMode.trim().toLowerCase(java.util.Locale.ROOT);
-        this.calendarBaseUrl = calendarBaseUrl.trim();
-        this.calendarApiKey = calendarApiKey.trim();
-        this.calendarEventsSecret = calendarEventsSecret.trim();
         this.openaiApiKey = openaiApiKey.trim();
         this.openaiModel = openaiModel.trim().isEmpty() ? "gpt-6-luna" : openaiModel.trim();
         this.openaiReasoningEffort = openaiReasoningEffort.trim();
@@ -96,24 +84,6 @@ class WhatsAppSettings {
 
     String graphUrl() {
         return graphUrl;
-    }
-
-    /** {@code remote}: the venue calendar at {@code calendarBaseUrl}. Anything else: the built-in demo calendar. */
-    boolean remoteCalendar() {
-        return "remote".equals(calendarMode);
-    }
-
-    String calendarBaseUrl() {
-        return calendarBaseUrl;
-    }
-
-    String calendarApiKey() {
-        return calendarApiKey;
-    }
-
-    /** The secret the venue calendar signs its events with. Empty: the events address answers 404. */
-    String calendarEventsSecret() {
-        return calendarEventsSecret;
     }
 
     /** Messages are handled in the background, so Meta gets its answer at once. Tests handle them in the request. */

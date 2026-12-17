@@ -154,7 +154,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `already-venue-admin` | 409 | Adding someone who manages a venue already |
 | `already-active` | 409 | Inviting again an admin who already has a password |
 | `admin-not-found` | 404 | An admin who is not at this venue |
-| `bad-signature` | 401 | A call from Meta or the venue calendar whose signature is missing or wrong |
+| `bad-signature` | 401 | A call from Meta whose signature is missing or wrong |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
 More specific types are added as features need them, for example `game-full`, and listed here.
@@ -171,7 +171,7 @@ There are two schemes, both declared on every endpoint unless it says `security:
   - the same tokens, returned in the sign-in response body;
   - they are sent as `Authorization: Bearer ...`.
 
-Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. So do the addresses that other services call (Meta's WhatsApp webhook and the venue calendar's events, tag `whatsapp`): instead of a sign-in, each checks a signature over the raw body and answers `401 bad-signature` when it does not match. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
+Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. So does Meta's WhatsApp webhook (tag `whatsapp`): instead of a sign-in, it checks Meta's signature over the raw body and answers `401 bad-signature` when it does not match. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
 
 **How the session comes back.** The sign-in endpoints take a `Courtal-Session` header:
 - `cookie` (the default, the website) sets the `courtal_session` and `courtal_refresh` cookies;

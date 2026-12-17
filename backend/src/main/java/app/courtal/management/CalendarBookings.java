@@ -321,7 +321,7 @@ public class CalendarBookings {
     }
 
     /** The court's price per hour times the length, rounded up to the whole leu. */
-    static int price(Court court, int lengthMinutes) {
+    public static int price(Court court, int lengthMinutes) {
         return (court.pricePerHourRon() * lengthMinutes + 59) / 60;
     }
 

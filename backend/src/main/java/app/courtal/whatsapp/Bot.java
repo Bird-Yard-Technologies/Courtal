@@ -129,7 +129,7 @@ class Bot implements MessageHandler {
     }
 
     private void answer(Chat chat, IncomingMessage m) {
-        String said = DemoCalendar.fold(m.text())
+        String said = Texts.fold(m.text())
                 .replaceAll("[^a-z0-9 -]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();

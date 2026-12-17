@@ -8,5 +8,5 @@ rules:
   info-license: off
   # Shared parameters and error responses are defined once for the stories that come next.
   no-unused-components: off
-  # The servers are the local ones and, for the venue calendar, its future address on purpose.
+  # The servers are the local backend and the local mock on purpose.
   no-server-example.com: off

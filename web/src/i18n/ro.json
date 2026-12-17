@@ -252,7 +252,17 @@
     "lateWarning": "Dacă anulezi acum, se consideră anulare târzie.",
     "signUpFailed": "Răspunsul tău nu a putut fi trimis. Încearcă din nou.",
     "signUpNotOpen": "Înscrierea nu a început încă.",
-    "whenAt": "{date}, {time}"
+    "whenAt": "{date}, {time}",
+    "offerTitle": "E un loc liber pentru tine",
+    "offerOver": "Oferta s-a încheiat",
+    "offerGame": "{title}, {when}",
+    "offerPosition": "Poziția: {position}",
+    "takeSpot": "Ia locul",
+    "offerEnds": "Oferta se încheie {when}. Primul care îl ia primește locul.",
+    "tookSpot": "Ești în joc",
+    "offerTaken": "Altcineva a luat locul înaintea ta.",
+    "offerExpired": "Oferta s-a încheiat.",
+    "takeFailed": "Locul nu a putut fi luat. Încearcă din nou."
   },
   "gameCard": {
     "join": "Intră",

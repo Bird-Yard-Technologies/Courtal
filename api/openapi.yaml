@@ -99,12 +99,13 @@ tags:
   - name: whatsapp
     description: |
       The WhatsApp booking bot (decision D30). Players book a court by writing to Courtal's WhatsApp number; the bot
-      writes the booking into the venue calendar at `management.courtal.ro` (`venue-calendar/openapi.yaml`).
-      - **Not for the website or the apps.** Only Meta and the venue calendar call these addresses.
-      - **No sign-in** (`security: []`): each address checks its own signature over the raw body instead, and answers
+      books into the venue calendar inside the app (`/api/v1/management`, decision D31), and tells the player when the
+      venue changes a booking.
+      - **Not for the website or the apps.** Only Meta calls these addresses.
+      - **No sign-in** (`security: []`): the webhook checks Meta's signature over the raw body instead, and answers
         `401` when it does not match.
       - **Off until set up.** Without the WhatsApp settings on the server, every address answers `404`.
-      - **The bodies are other people's formats,** Meta's and the calendar's, so they are described by reference.
+      - **The body is Meta's format,** so it is described by reference.
   - name: management
     description: |
       The venue calendar at `management.courtal.ro`, where a venue's admins keep its courts and bookings (decisions D30
@@ -4017,49 +4018,6 @@ paths:
       responses:
         "200":
           description: Received. What it holds is handled in the background.
-        "401":
-          $ref: "#/components/responses/BadSignature"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /api/v1/whatsapp/calendar-events:
-    post:
-      tags: [whatsapp]
-      operationId: receiveCalendarEvent
-      summary: Receive a booking event from the venue calendar
-      description: |
-        The venue calendar tells the bot that the venue confirmed, declined, cancelled or moved a booking made on
-        WhatsApp, and the bot writes to the player. The body is a `BookingEvent` and the signature is described under
-        `webhooks` in `venue-calendar/openapi.yaml`.
-
-        - **Signature:** `X-Courtal-Signature` is `sha256=` and the hex HMAC-SHA256 of `<X-Courtal-Timestamp>.<raw
-          body>` with `CALENDAR_EVENTS_SECRET`. A wrong signature, or a timestamp more than 5 minutes off, gets `401`.
-        - **Repeats:** an event id that was already handled is answered `204` and skipped.
-      security: []
-      parameters:
-        - name: X-Courtal-Signature
-          in: header
-          required: true
-          schema:
-            type: string
-            pattern: "^sha256=[0-9a-f]{64}$"
-        - name: X-Courtal-Timestamp
-          in: header
-          required: true
-          schema:
-            type: string
-            pattern: "^[0-9]{10}$"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: A `BookingEvent` from `venue-calendar/openapi.yaml`.
-              additionalProperties: true
-      responses:
-        "204":
-          description: Received.
         "401":
           $ref: "#/components/responses/BadSignature"
         "404":

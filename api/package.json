@@ -1,12 +1,11 @@
 {
   "name": "courtal-api",
   "private": true,
-  "description": "Tools for the API contracts: mock servers and a linter. The Courtal API is openapi.yaml; the venue calendar's API for the WhatsApp bot is venue-calendar/openapi.yaml.",
+  "description": "Tools for the API contract: a mock server and a linter. The contract itself is openapi.yaml.",
   "scripts": {
     "mock": "prism mock openapi.yaml --host 0.0.0.0 --port 4010",
     "mock:dynamic": "prism mock openapi.yaml --host 0.0.0.0 --port 4010 --dynamic",
-    "lint": "redocly lint openapi.yaml venue-calendar/openapi.yaml",
-    "mock:calendar": "prism mock venue-calendar/openapi.yaml --host 0.0.0.0 --port 4020"
+    "lint": "redocly lint openapi.yaml"
   },
   "devDependencies": {
     "@redocly/cli": "2.91.0",
