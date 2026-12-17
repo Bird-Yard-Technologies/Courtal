@@ -51,8 +51,8 @@ function useProfile(key: string | undefined, open: boolean): PlayerProfile | nul
 }
 
 /**
- * A player's profile (the prototype's player sheet), on top of the game sheet: their initial and first
- * name, how many games they played, and their level in the game's sport with where they usually play.
+ * A player's profile (the prototype's player sheet), on top of the game sheet: their photo or initial
+ * and first name, how many games they played, and their level in the game's sport with where they usually play.
  * Never contact details or the last name. Closing it uncovers the game.
  */
 export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
@@ -74,6 +74,7 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
 
   const name = profile?.firstName ?? summary?.firstName ?? "";
   const initial = profile?.initial ?? summary?.initial ?? "";
+  const photo = profile ? profile.avatarUrl : summary?.avatarUrl;
   const sportId = profile?.sportId ?? key?.split(":")[1] ?? "";
   // Their level from the sport's survey, or none: what they set before the surveys is not a level (D24).
   const level = profile?.level ?? null;
@@ -108,7 +109,7 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
     >
       <div className={styles.profileHead}>
         {initial ? (
-          <Avatar name={initial} tone="you" size="large" />
+          <Avatar name={initial} photo={photo} tone="you" size="large" />
         ) : (
           <span className={styles.avatarSpace} />
         )}

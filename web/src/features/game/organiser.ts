@@ -74,6 +74,7 @@ export type RequestRow = {
   userId: string | null;
   name: string;
   initial: string;
+  photo: string | null;
   /** "Goalkeeper, intermediate", "Player, beginner", or "No spot left" when the position filled up. */
   sub: string;
   /** False when the position is full: the row then offers only Decline. */
@@ -97,6 +98,7 @@ export function requestRows(
       userId: request.player.userId,
       name: request.player.firstName,
       initial: request.player.initial,
+      photo: request.player.avatarUrl,
       sub: full ? t.noSpotLeft : format(t.requestSub, { position, level }),
       canAccept: !full,
     };
@@ -112,6 +114,7 @@ export type OrganiserPlayerRow = {
   /** The first name, for the toast and the question. */
   firstName: string;
   initial: string;
+  photo: string | null;
   tone: "player" | "organiser";
   /** The position, or "Player" in a game without positions; then ", not confirmed yet" where it applies. */
   sub: string;
@@ -144,6 +147,7 @@ export function organiserPlayerRows(
     name: player.organiser ? t.youOrganiser : player.firstName,
     firstName: player.firstName,
     initial: player.initial,
+    photo: player.avatarUrl,
     tone: player.organiser ? "organiser" : "player",
     sub: sub(player),
     canRemove: !player.organiser && !!player.membershipId && !player.leftLate,

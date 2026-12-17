@@ -91,6 +91,7 @@ function HomeHeader({ cities }: { cities: Record<string, string> }) {
         <InboxButton />
         <ProfileButton
           initial={me ? initialOf(me.firstName) : ""}
+          photo={me?.avatarUrl}
           label={messages.tabs.profile}
           onClick={() => router.push("/profile")}
         />

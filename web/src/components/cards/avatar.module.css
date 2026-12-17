@@ -1,6 +1,7 @@
 /* The prototype's initial avatars (avSt and the Profile header). Sizes in rem, so they grow with the text. */
 
 .avatar {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -31,6 +32,24 @@
   height: 4.25rem;
   box-shadow: var(--shadow-avatar-large);
   font-size: 1.6875rem;
+}
+
+/* 120 px: your own photo, on its sheet */
+.huge {
+  width: 7.5rem;
+  height: 7.5rem;
+  box-shadow: var(--shadow-avatar-large);
+  font-size: 2.75rem;
+}
+
+/* Over the initial, in the same circle. */
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .player {
