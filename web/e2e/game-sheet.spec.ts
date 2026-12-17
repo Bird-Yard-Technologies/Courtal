@@ -488,6 +488,31 @@ test.describe("Game sheet", () => {
     await expect(card(page)).toContainText("You're in");
   });
 
+  test("adds the game to the calendar once you have a spot", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}/calendar.ics`, (route: Route) =>
+      route.fulfill({
+        contentType: "text/calendar",
+        headers: { "Content-Disposition": 'attachment; filename="courtal.ics"' },
+        body: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
+      }),
+    );
+    await openFromHome(page);
+    const add = sheet(page).getByRole("link", { name: "Add to calendar" });
+    await expect(add).toHaveCount(0);
+
+    server.status = "accepted";
+    await page.reload();
+    await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
+    await expect(add).toHaveAttribute("href", `/api/v1/games/${GAME_ID}/calendar.ics`);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    const download = page.waitForEvent("download");
+    await add.click();
+    expect((await download).url()).toContain(`/api/v1/games/${GAME_ID}/calendar.ics`);
+    // The sheet stays open.
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+  });
+
   test("shows You're in with Leave, which asks first, and Group chat", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL, "accepted");
     await openFromHome(page);
