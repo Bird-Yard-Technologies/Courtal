@@ -69,6 +69,12 @@ public final class GameEvents {
     /** organiser_picks: the list was decided with {@code free} spots left for the organiser to give (COURTAL-157). */
     public record OrganiserToPick(UUID gameId, UUID organiserId, int free, int waiting) {}
 
+    /** A group's game closed with fewer players holding a spot than the group's minimum (COURTAL-190). */
+    public record NotEnoughPlayers(UUID gameId, UUID organiserId, int players, int minimum) {}
+
+    /** 3 hours before sign-up closes: the members who have not answered yet (COURTAL-190). */
+    public record SignUpReminder(UUID gameId, List<UUID> members) {}
+
     /** The organiser moved a player from their spot to the reserves: they leave the game's chat. */
     public record MovedToReserves(UUID gameId, UUID membershipId, UUID userId) {}
 

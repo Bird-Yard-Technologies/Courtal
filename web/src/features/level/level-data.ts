@@ -100,15 +100,23 @@ export async function loadSurvey(sportId: string): Promise<LevelSurvey | null> {
   }
 }
 
-/** Sends your answers and gets your level. Null when that did not work. */
-export async function sendSurvey(sportId: string, answers: LevelChoice[]): Promise<PlayerLevel | null> {
+/**
+ * Sends your answers for a version of the survey and gets your level. "changed" when the survey changed since
+ * it was loaded (409 `survey-changed`), so the questions must be loaded again. Null when that did not work.
+ */
+export async function sendSurvey(
+  sportId: string,
+  version: number,
+  answers: LevelChoice[],
+): Promise<PlayerLevel | "changed" | null> {
   try {
     const api = browserApi();
-    const { data } = await api.POST("/api/v1/me/levels/{sportId}/survey", {
+    const { data, response } = await api.POST("/api/v1/me/levels/{sportId}/survey", {
       params: { path: { sportId } },
-      body: { answers },
+      body: { version, answers },
       headers: await csrfHeaders(api),
     });
+    if (response.status === 409) return "changed";
     return data ?? null;
   } catch {
     return null;

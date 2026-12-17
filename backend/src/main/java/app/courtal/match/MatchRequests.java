@@ -196,11 +196,44 @@ public class MatchRequests {
                 page.stream().map(r -> dto(r, counts.getOrDefault(r.id(), 0))).toList(), next);
     }
 
-    /** The games that fit the request and can be joined now, soonest first. A cancelled request has none. */
+    /**
+     * The cursor of the match results: the last item's gap to my level, its start and its id, so new matches do not
+     * shift later pages.
+     */
+    record MatchCursor(BigDecimal gap, Instant at, UUID id) {
+
+        String encode() {
+            String raw = gap.toPlainString() + "|" + at + "|" + id;
+            return java.util.Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+
+        /** {@code null} for the first page; a cursor that does not parse is a 400 on the {@code cursor} field. */
+        static MatchCursor decode(String cursor) {
+            if (cursor == null || cursor.isBlank()) {
+                return null;
+            }
+            try {
+                String[] parts = new String(
+                                java.util.Base64.getUrlDecoder().decode(cursor.trim()),
+                                java.nio.charset.StandardCharsets.UTF_8)
+                        .split("\\|", 3);
+                return new MatchCursor(new BigDecimal(parts[0]), Instant.parse(parts[1]), UUID.fromString(parts[2]));
+            } catch (RuntimeException e) {
+                throw ProblemHandler.fieldProblem("cursor", "Start again from the first page.");
+            }
+        }
+    }
+
+    /**
+     * The games that fit the request and can be joined now, closest level first, then soonest (COURTAL-191). A
+     * cancelled request has none.
+     */
     @Transactional(readOnly = true)
     public MatchesPageDto matches(UUID me, UUID requestId, String cursor, int limit) {
         Row request = mine(me, requestId);
-        PageCursor after = PageCursor.decode(cursor);
+        MatchCursor after = MatchCursor.decode(cursor);
         MatchRequestStatusDto status = MatchRequestStatusDto.fromValue(request.status());
         if (!request.open()) {
             return new MatchesPageDto(List.of(), null, status);
@@ -209,26 +242,41 @@ public class MatchRequests {
                 .addValue("id", requestId)
                 .addValue("now", Timestamp.from(clock.instant()))
                 .addValue("limit", limit + 1);
-        String sql = "SELECT x.game_id, x.distance_km, g.starts_at FROM match_request_matches x"
+        // Closest level first (COURTAL-191): the gap between my level and the middle of the players' span, then soonest
+        // first. Games with no span come after the others; with no level of mine, every game is soonest first. The gap
+        // is at most 7, so 99 puts the games with no span last. Who matches does not change (D7).
+        p.addValue("mine", request.level());
+        String gap = "CASE WHEN CAST(:mine AS numeric) IS NULL THEN 0 WHEN span.lo IS NULL THEN 99"
+                + " ELSE abs(CAST(:mine AS numeric) - (span.lo + span.hi) / 2) END";
+        String sql = "SELECT x.game_id, x.distance_km, g.starts_at, " + gap + " AS gap FROM match_request_matches x"
                 + " JOIN match_requests r ON r.id = x.request_id JOIN games g ON g.id = x.game_id"
+                + " LEFT JOIN LATERAL (" + OpenGames.SPAN + ") span ON true"
                 + " WHERE x.request_id = :id AND "
                 + Matching.AVAILABLE;
         if (after != null) {
-            sql += " AND (g.starts_at, g.id) > (:afterAt, :afterId)";
-            p.addValue("afterAt", Timestamp.from(after.at())).addValue("afterId", after.id());
+            sql += " AND (" + gap + ", g.starts_at, g.id) > (:afterGap, :afterAt, :afterId)";
+            p.addValue("afterGap", after.gap())
+                    .addValue("afterAt", Timestamp.from(after.at()))
+                    .addValue("afterId", after.id());
         }
-        record Found(UUID gameId, BigDecimal distanceKm, Instant startsAt) {}
+        record Found(UUID gameId, BigDecimal distanceKm, Instant startsAt, BigDecimal gap) {}
         List<Found> found = jdbc.query(
-                sql + " ORDER BY g.starts_at, g.id LIMIT :limit",
+                sql + " ORDER BY gap, g.starts_at, g.id LIMIT :limit",
                 p,
                 (rs, i) -> new Found(
                         rs.getObject("game_id", UUID.class),
                         rs.getBigDecimal("distance_km"),
-                        rs.getTimestamp("starts_at").toInstant()));
+                        rs.getTimestamp("starts_at").toInstant(),
+                        rs.getBigDecimal("gap")));
         boolean more = found.size() > limit;
         List<Found> page = more ? found.subList(0, limit) : found;
-        String next =
-                more ? new PageCursor(page.getLast().startsAt(), page.getLast().gameId()).encode() : null;
+        String next = more
+                ? new MatchCursor(
+                                page.getLast().gap(),
+                                page.getLast().startsAt(),
+                                page.getLast().gameId())
+                        .encode()
+                : null;
 
         Map<UUID, OpenGameDto> cards = new HashMap<>();
         openGames.cardsOf(page.stream().map(Found::gameId).toList(), me).forEach(c -> cards.put(c.getId(), c));

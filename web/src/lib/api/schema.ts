@@ -315,6 +315,8 @@ export interface paths {
          * Set the sports I play, with my level and position
          * @description Replaces the whole list. Level and position are optional (decision D3): the player assesses their own level in
          *     Profile, whenever they want. Sport, level and position ids come from the reference data (`kit/data/seed.json`).
+         *     A position changed here counts as chosen by hand: a level survey answer never replaces it
+         *     (`submitLevelSurvey`). Sending a sport's position unchanged keeps where it came from.
          */
         put: operations["setMySports"];
         post?: never;
@@ -337,7 +339,13 @@ export interface paths {
         /**
          * A sport's level survey
          * @description The questions and answers to show, one question per screen, in this order and in the signed-in user's
-         *     language. How answers are scored is not part of it.
+         *     language. How answers are scored is not part of it (docs/level-survey.md).
+         *
+         *     A question with `showIf` is a follow-up: show it only after the player chose one of `showIf.answerIds` for
+         *     `showIf.questionId`, and hide it again, dropping its answer, if they go back and change that answer. A question
+         *     whose `showIf.questionId` is hidden is hidden too, at any depth, and so is its answer. A question with
+         *     `scored: false` is a context question: it is stored but never changes the level, and the screen says so.
+         *     A sport has at most 10 questions on any one path (D29 Q9).
          */
         get: operations["getLevelSurvey"];
         put?: never;
@@ -382,9 +390,23 @@ export interface paths {
         put?: never;
         /**
          * Send my survey answers and get my level
-         * @description Every question answered once. The level is the answers' weighted average with the caps from
-         *     docs/level-survey.md, rounded to 0.1. It replaces any earlier result for this sport and resets the adjustment
-         *     to 0. The sport is added to my sports if it was not there.
+         * @description Every question that is shown answered once, and no hidden one: a follow-up is shown only when its
+         *     `showIf` answer was chosen and its `showIf` question is itself shown (`getLevelSurvey`). Otherwise the answers
+         *     are refused with 400.
+         *
+         *     `version` is the `LevelSurvey.version` the answers are for. When the sport's survey has changed since it was
+         *     loaded, the answers are refused with 409 `survey-changed`, so the screen can say the questions changed and
+         *     load the new survey.
+         *
+         *     The level is scored as docs/level-survey.md says: only the shown scored questions count, context questions
+         *     (`scored: false`) are stored and never scored, an answer's limit lowers the values of older history, then
+         *     the weighted average, at least the highest floor from past competition, at most the lowest cap, rounded to
+         *     0.1. It replaces any earlier result for this sport, resets
+         *     the adjustment to 0 and records the survey's current version (`surveyVersion`). The sport is added to my
+         *     sports if it was not there.
+         *
+         *     An answer with a `positionId` sets my preferred position for the sport (`MySport.preferredPositionId`),
+         *     unless I chose one by hand; a position an earlier survey set is replaced.
          */
         post: operations["submitLevelSurvey"];
         delete?: never;
@@ -3919,18 +3941,44 @@ export interface components {
         };
         LevelSurvey: {
             sportId: string;
+            /**
+             * @description The survey's version for this sport: 1 for the first survey (COURTAL-125), 2 once the sport is rewritten
+             *     in the new shape (COURTAL-182 to COURTAL-186). Compare with `PlayerLevel.surveyVersion`.
+             */
+            version: number;
             questions: components["schemas"]["LevelSurveyQuestion"][];
         };
         LevelSurveyQuestion: {
             id: string;
             text: string;
+            /** @description False for a context question, which is stored but never changes the level. */
+            scored: boolean;
+            /** @description A line to show above the question, for example the line on the first skill question. */
+            note: string | null;
+            /** @description For a follow-up, which earlier answers show it. `null` when it is always shown. */
+            showIf: components["schemas"]["LevelSurveyShowIf"] | null;
             answers: components["schemas"]["LevelSurveyAnswer"][];
+        };
+        LevelSurveyShowIf: {
+            /** @description An earlier question of the same survey. */
+            questionId: string;
+            /** @description The question is shown when one of these answers was chosen. */
+            answerIds: string[];
         };
         LevelSurveyAnswer: {
             id: string;
             text: string;
+            /** @description A second line, saying what the answer looks like in a game. */
+            description: string | null;
+            /** @description A position id from the reference data. Choosing this answer sets my preferred position. */
+            positionId: string | null;
         };
         LevelSurveyAnswers: {
+            /**
+             * @description The `LevelSurvey.version` these answers are for. The website always sends it. Left out, the answers are
+             *     taken as for the current version, so a website from before COURTAL-181 keeps working while both deploy.
+             */
+            version?: number;
             answers: components["schemas"]["LevelSurveyChoice"][];
         };
         LevelSurveyChoice: {
@@ -3960,6 +4008,13 @@ export interface components {
             band: components["schemas"]["LevelBand"];
             /** Format: date-time */
             surveyedAt: string;
+            /** @description The version of the survey this level came from. Results from before COURTAL-180 are 1. */
+            surveyVersion: number;
+            /**
+             * @description The sport's survey version now (`LevelSurvey.version`). When it is higher than `surveyVersion`, the
+             *     level came from an older survey and the sport's level row offers the new one.
+             */
+            currentSurveyVersion: number;
         };
         MapLoadAllowance: {
             /** @description Map loads allowed per person per day. */
@@ -7049,6 +7104,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
+                 *       "version": 1,
                  *       "answers": [
                  *         {
                  *           "questionId": "placement",
@@ -7082,7 +7138,9 @@ export interface operations {
                      *         "name": "Intermediate",
                      *         "description": "You control most situations at a steady pace and start to play with a plan."
                      *       },
-                     *       "surveyedAt": "2026-12-14T10:00:00Z"
+                     *       "surveyedAt": "2026-12-14T10:00:00Z",
+                     *       "surveyVersion": 1,
+                     *       "currentSurveyVersion": 1
                      *     }
                      */
                     "application/json": components["schemas"]["PlayerLevel"];
@@ -7091,6 +7149,15 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["SportNotFound"];
+            /** @description `survey-changed`: the sport's survey is no longer the `version` these answers are for. Load it again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     adjustMyLevel: {

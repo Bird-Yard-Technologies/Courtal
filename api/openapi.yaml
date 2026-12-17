@@ -578,6 +578,8 @@ paths:
       description: |
         Replaces the whole list. Level and position are optional (decision D3): the player assesses their own level in
         Profile, whenever they want. Sport, level and position ids come from the reference data (`kit/data/seed.json`).
+        A position changed here counts as chosen by hand: a level survey answer never replaces it
+        (`submitLevelSurvey`). Sending a sport's position unchanged keeps where it came from.
       requestBody:
         required: true
         content:
@@ -616,7 +618,13 @@ paths:
       summary: A sport's level survey
       description: |
         The questions and answers to show, one question per screen, in this order and in the signed-in user's
-        language. How answers are scored is not part of it.
+        language. How answers are scored is not part of it (docs/level-survey.md).
+
+        A question with `showIf` is a follow-up: show it only after the player chose one of `showIf.answerIds` for
+        `showIf.questionId`, and hide it again, dropping its answer, if they go back and change that answer. A question
+        whose `showIf.questionId` is hidden is hidden too, at any depth, and so is its answer. A question with
+        `scored: false` is a context question: it is stored but never changes the level, and the screen says so.
+        A sport has at most 10 questions on any one path (D29 Q9).
       responses:
         "200":
           description: The survey.
@@ -624,6 +632,79 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LevelSurvey"
+              examples:
+                football:
+                  summary: Football, with the keeper follow-up
+                  value:
+                    sportId: football
+                    version: 2
+                    questions:
+                      - id: position
+                        text: Where do you usually play?
+                        scored: false
+                        note: null
+                        showIf: null
+                        answers:
+                          - { id: gk, text: In goal, description: null, positionId: gk }
+                          - { id: def, text: At the back, description: null, positionId: def }
+                          - { id: mid, text: In midfield, description: null, positionId: mid }
+                          - { id: fwd, text: Up front, description: null, positionId: fwd }
+                          - { id: any, text: Anywhere, description: null, positionId: null }
+                      - id: keeper
+                        text: In goal...
+                        scored: true
+                        note: null
+                        showIf: { questionId: position, answerIds: [gk] }
+                        answers:
+                          - { id: "1", text: I go in goal only when it is my turn, description: null, positionId: null }
+                          - { id: "2", text: I have played in goal for a club, description: null, positionId: null }
+                      - id: ball
+                        text: With the ball...
+                        scored: true
+                        note: Think of a normal game against players at your level. If you are between two answers, pick the one that rates you lower. Answer for football only, other sports do not count here.
+                        showIf: { questionId: position, answerIds: [def, mid, fwd, any] }
+                        answers:
+                          - { id: "1", text: I often lose the ball when someone comes at me, description: null, positionId: null }
+                          - { id: "2", text: I keep the ball under pressure and find a teammate, description: null, positionId: null }
+                      - id: recency
+                        text: When did you last play football every week for a few months?
+                        scored: true
+                        note: null
+                        showIf: null
+                        answers:
+                          - { id: now, text: I do now, description: null, positionId: null }
+                          - { id: older, text: More than 3 years ago, description: null, positionId: null }
+                tennis:
+                  summary: Tennis, with the doubles follow-up
+                  value:
+                    sportId: tennis
+                    version: 2
+                    questions:
+                      - id: format
+                        text: What do you mostly play?
+                        scored: false
+                        note: null
+                        showIf: null
+                        answers:
+                          - { id: singles, text: Singles, description: null, positionId: null }
+                          - { id: doubles, text: Doubles, description: null, positionId: null }
+                          - { id: both, text: Both, description: null, positionId: null }
+                      - id: now
+                        text: What do your tennis matches look like now?
+                        scored: true
+                        note: null
+                        showIf: null
+                        answers:
+                          - { id: lessons, text: I take lessons and have not played a full set yet, description: null, positionId: null }
+                          - { id: friends, text: I play sets with friends, description: Most points end after a few shots., positionId: null }
+                      - id: doubles
+                        text: In doubles...
+                        scored: true
+                        note: null
+                        showIf: { questionId: format, answerIds: [doubles, both] }
+                        answers:
+                          - { id: "1", text: I am not sure where to stand, description: null, positionId: null }
+                          - { id: "2", text: We play one up and one back, description: null, positionId: null }
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -655,9 +736,23 @@ paths:
       operationId: submitLevelSurvey
       summary: Send my survey answers and get my level
       description: |
-        Every question answered once. The level is the answers' weighted average with the caps from
-        docs/level-survey.md, rounded to 0.1. It replaces any earlier result for this sport and resets the adjustment
-        to 0. The sport is added to my sports if it was not there.
+        Every question that is shown answered once, and no hidden one: a follow-up is shown only when its
+        `showIf` answer was chosen and its `showIf` question is itself shown (`getLevelSurvey`). Otherwise the answers
+        are refused with 400.
+
+        `version` is the `LevelSurvey.version` the answers are for. When the sport's survey has changed since it was
+        loaded, the answers are refused with 409 `survey-changed`, so the screen can say the questions changed and
+        load the new survey.
+
+        The level is scored as docs/level-survey.md says: only the shown scored questions count, context questions
+        (`scored: false`) are stored and never scored, an answer's limit lowers the values of older history, then
+        the weighted average, at least the highest floor from past competition, at most the lowest cap, rounded to
+        0.1. It replaces any earlier result for this sport, resets
+        the adjustment to 0 and records the survey's current version (`surveyVersion`). The sport is added to my
+        sports if it was not there.
+
+        An answer with a `positionId` sets my preferred position for the sport (`MySport.preferredPositionId`),
+        unless I chose one by hand; a position an earlier survey set is replaced.
       requestBody:
         required: true
         content:
@@ -665,6 +760,7 @@ paths:
             schema:
               $ref: "#/components/schemas/LevelSurveyAnswers"
             example:
+              version: 1
               answers:
                 - { questionId: placement, answerId: intermediate }
                 - { questionId: volley, answerId: "3" }
@@ -682,12 +778,20 @@ paths:
                 adjustment: 0
                 band: { from: 3.0, name: Intermediate, description: You control most situations at a steady pace and start to play with a plan. }
                 surveyedAt: "2026-12-14T10:00:00Z"
+                surveyVersion: 1
+                currentSurveyVersion: 1
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/SportNotFound"
+        "409":
+          description: "`survey-changed`: the sport's survey is no longer the `version` these answers are for. Load it again."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/v1/me/levels/{sportId}:
     parameters:
@@ -6514,10 +6618,16 @@ components:
 
     LevelSurvey:
       type: object
-      required: [sportId, questions]
+      required: [sportId, version, questions]
       properties:
         sportId:
           type: string
+        version:
+          type: integer
+          minimum: 1
+          description: |
+            The survey's version for this sport: 1 for the first survey (COURTAL-125), 2 once the sport is rewritten
+            in the new shape (COURTAL-182 to COURTAL-186). Compare with `PlayerLevel.surveyVersion`.
         questions:
           type: array
           items:
@@ -6525,30 +6635,67 @@ components:
 
     LevelSurveyQuestion:
       type: object
-      required: [id, text, answers]
+      required: [id, text, scored, note, showIf, answers]
       properties:
         id:
           type: string
         text:
           type: string
+        scored:
+          type: boolean
+          description: False for a context question, which is stored but never changes the level.
+        note:
+          type: [string, "null"]
+          description: A line to show above the question, for example the line on the first skill question.
+        showIf:
+          description: For a follow-up, which earlier answers show it. `null` when it is always shown.
+          oneOf:
+            - $ref: "#/components/schemas/LevelSurveyShowIf"
+            - type: "null"
         answers:
           type: array
           items:
             $ref: "#/components/schemas/LevelSurveyAnswer"
 
+    LevelSurveyShowIf:
+      type: object
+      required: [questionId, answerIds]
+      properties:
+        questionId:
+          type: string
+          description: An earlier question of the same survey.
+        answerIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: The question is shown when one of these answers was chosen.
+
     LevelSurveyAnswer:
       type: object
-      required: [id, text]
+      required: [id, text, description, positionId]
       properties:
         id:
           type: string
         text:
           type: string
+        description:
+          type: [string, "null"]
+          description: A second line, saying what the answer looks like in a game.
+        positionId:
+          type: [string, "null"]
+          description: A position id from the reference data. Choosing this answer sets my preferred position.
 
     LevelSurveyAnswers:
       type: object
       required: [answers]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: |
+            The `LevelSurvey.version` these answers are for. The website always sends it. Left out, the answers are
+            taken as for the current version, so a website from before COURTAL-181 keeps working while both deploy.
         answers:
           type: array
           maxItems: 20
@@ -6592,7 +6739,7 @@ components:
     PlayerLevel:
       type: object
       description: A player's level for one sport (D24).
-      required: [sportId, level, surveyLevel, adjustment, band, surveyedAt]
+      required: [sportId, level, surveyLevel, adjustment, band, surveyedAt, surveyVersion, currentSurveyVersion]
       properties:
         sportId:
           type: string
@@ -6612,6 +6759,16 @@ components:
         surveyedAt:
           type: string
           format: date-time
+        surveyVersion:
+          type: integer
+          minimum: 1
+          description: The version of the survey this level came from. Results from before COURTAL-180 are 1.
+        currentSurveyVersion:
+          type: integer
+          minimum: 1
+          description: |
+            The sport's survey version now (`LevelSurvey.version`). When it is higher than `surveyVersion`, the
+            level came from an older survey and the sport's level row offers the new one.
 
     MapLoadAllowance:
       type: object
