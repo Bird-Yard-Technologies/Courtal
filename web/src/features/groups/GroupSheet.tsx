@@ -267,6 +267,12 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
             })}
           </p>
 
+          {group.myRole === "invited" ? (
+            <p className={styles.note}>
+              {format(messages.groupInvite.invitedNote, { name: group.organiserFirstName })}
+            </p>
+          ) : null}
+
           <h3 className={styles.label}>{t.nextGame}</h3>
           {group.nextGame ? (
             <button
@@ -319,12 +325,6 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
                 ))}
               </ul>
             </>
-          ) : null}
-
-          {group.myRole === "invited" ? (
-            <p className={styles.note}>
-              {format(messages.groupInvite.invitedNote, { name: group.organiserFirstName })}
-            </p>
           ) : null}
 
           {group.myRole === "invited" ? null : <h3 className={styles.label}>{t.members}</h3>}
