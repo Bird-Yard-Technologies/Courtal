@@ -1069,6 +1069,8 @@ public class SignUps {
             game.setSignUpBelowMinimum("playing");
             games.saveAndFlush(game);
         }
+        // The game sheet reads the memberships after this transaction: load them now.
+        game.getMemberships().size();
         return game;
     }
 
