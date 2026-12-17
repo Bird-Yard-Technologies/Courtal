@@ -278,6 +278,20 @@ test.describe("The invite page, signed out", () => {
 });
 
 test.describe("The invite page, signed in", () => {
+  test("shows the organiser's notes before you join, wrapped at any width (COURTAL-214)", async ({
+    page,
+  }) => {
+    const notes = `No slide tackles.\nBring a light and a dark shirt. ${"w".repeat(150)}`;
+    await answerInvite(page, () => ({ notes }) as Partial<Invite>);
+    await openInvite(page);
+    const shown = page.getByRole("region", { name: "Notes for players" });
+    await expect(shown.locator("p")).toHaveText(notes, { useInnerText: true });
+    await expect(shown.getByRole("link")).toHaveCount(0);
+    await expectLayoutOk(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test.beforeEach(async ({ page, baseURL }) => {
     await signedIn(page, baseURL);
   });

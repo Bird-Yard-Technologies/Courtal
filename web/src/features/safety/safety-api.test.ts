@@ -14,6 +14,8 @@ describe("the report sheet's address", () => {
     expect(reportParam(player)).toBe("player:5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4");
     expect(parseReportParam(reportParam(player))).toEqual(player);
     expect(parseReportParam(reportParam(message))).toEqual(message);
+    const notes = { kind: "notes", gameId: "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c" } as const;
+    expect(parseReportParam(reportParam(notes))).toEqual(notes);
   });
 
   it("ignores anything else", () => {

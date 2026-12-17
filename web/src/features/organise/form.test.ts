@@ -217,9 +217,19 @@ describe("where and when", () => {
 describe("one part at a time", () => {
   it("lists the parts in the sheet's order, without Repeat for a game of a series", () => {
     const have = initialState(reference, "football");
-    expect(partsOf(have)).toEqual(["venue", "day", "start", "length", "repeat", "join"]);
-    expect(partsOf(have, true)).toEqual(["venue", "day", "start", "length", "join"]);
-    expect(partsOf({ court: "find_later" })).toEqual(["days", "times", "join"]);
+    expect(partsOf(have)).toEqual(["venue", "day", "start", "length", "repeat", "join", "notes"]);
+    expect(partsOf(have, true)).toEqual(["venue", "day", "start", "length", "join", "notes"]);
+    expect(partsOf({ court: "find_later" })).toEqual(["days", "times", "join", "notes"]);
+  });
+
+  it("sends the notes for players as typed, or none (COURTAL-214)", () => {
+    const notes = (value: string) => toGameInput(reference, apply(kitGame(), { type: "notes", value })).notes;
+    expect(notes("  No slide tackles.\nBring two shirts.  ")).toBe("No slide tackles.\nBring two shirts.");
+    expect(notes("   ")).toBeNull();
+    // Optional: never missing, and what the API says about it has a place.
+    expect(missingIn(apply(kitGame(), { type: "notes", value: "" })).notes).toBeUndefined();
+    expect(partOfField("notes", { court: "have" })).toBe("notes");
+    expect(partOfField("notes", { court: "find_later" })).toBe("notes");
   });
 
   it("says what is missing: a venue, a day and a start, or days and times for Find one later", () => {
@@ -323,6 +333,7 @@ describe("the game sent to the API", () => {
       linkJoin: "instant",
       groupId: null,
       lateCancelHours: null,
+      notes: null,
       organiserPositionId: "gk",
       namedPlayers: [
         { positionId: "def", name: "Vlad" },

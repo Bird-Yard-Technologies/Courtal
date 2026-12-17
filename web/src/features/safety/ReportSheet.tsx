@@ -11,7 +11,7 @@ import { useMessages } from "@/i18n/client";
 import { MAX_REPORT_TEXT, parseReportParam, REASONS, sendReport, type ReportReason } from "./safety-api";
 import styles from "./safety.module.css";
 
-/** The sheet's name in the URL: `?sheet=report:player:{userId}` or `?sheet=report:message:{messageId}`. */
+/** The sheet's name in the URL: `?sheet=report:player:{userId}`, `report:message:{messageId}` or `report:notes:{gameId}`. */
 export const REPORT_SHEET = "report";
 
 /** Who and what is reported, as last seen on the screen that opened the sheet, for its title. */
@@ -22,7 +22,7 @@ export function rememberReported(param: string, about: { name: string; text?: st
 }
 
 /**
- * Report a player or a chat message (COURTAL-171, decision D29 Q2): what is wrong, what happened in a few
+ * Report a player, a chat message or a game's notes (COURTAL-171 and 214, decision D29 Q2 and Q8): what is wrong, what happened in a few
  * words (needed for "Something else"), and Send. It goes to the team; the player is never told, and no
  * screen shows who reported whom. The sheet then closes with a plain confirmation.
  */
@@ -62,12 +62,17 @@ export function ReportSheet() {
       closeSheet();
       showToast(format(t.sent, { name }));
     } else {
-      showToast(result === "gone" ? t.messageGone : result === "too-many" ? t.tooMany : t.reportFailed);
+      const gone = reported.kind === "notes" ? t.notesGone : t.messageGone;
+      showToast(result === "gone" ? gone : result === "too-many" ? t.tooMany : t.reportFailed);
     }
   }
 
   const title =
-    reported?.kind === "message" ? format(t.reportMessage, { name }) : format(t.reportPlayer, { name });
+    reported?.kind === "message"
+      ? format(t.reportMessage, { name })
+      : reported?.kind === "notes"
+        ? t.reportNotes
+        : format(t.reportPlayer, { name });
 
   return (
     <Sheet name={REPORT_SHEET} title={title} closeLabel={messages.sheet.close} height={85} desktop="dialog">
