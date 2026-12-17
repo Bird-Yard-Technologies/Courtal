@@ -99,6 +99,11 @@
   align-self: center;
 }
 
+/* Open, it sits above the messages after it. */
+.messageMenu[data-open] {
+  z-index: 3;
+}
+
 .dots {
   display: flex;
   align-items: center;
@@ -126,11 +131,9 @@
   min-width: 9rem;
   padding: 4px;
   border-radius: var(--radius-chip);
-  border: var(--glass-border);
-  background: var(--glass-background);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-shadow);
+  /* Solid, so the messages under it do not show through its text. */
+  background: var(--color-white);
+  box-shadow: var(--shadow-card-strong);
 }
 
 .menuItem {

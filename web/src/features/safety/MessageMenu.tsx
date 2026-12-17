@@ -50,7 +50,7 @@ export function MessageMenu({ messageId, name, text }: { messageId: string; name
   }
 
   return (
-    <div ref={root} className={styles.messageMenu} onKeyDown={onKeyDown}>
+    <div ref={root} className={styles.messageMenu} data-open={open || undefined} onKeyDown={onKeyDown}>
       <button
         ref={button}
         type="button"
