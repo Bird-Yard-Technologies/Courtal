@@ -393,6 +393,21 @@ test.describe("Organiser sheet", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("adds your own game to the calendar", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}/calendar.ics`, (route: Route) =>
+      route.fulfill({
+        contentType: "text/calendar",
+        headers: { "Content-Disposition": 'attachment; filename="courtal.ics"' },
+        body: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
+      }),
+    );
+    await openSheet(page);
+    const download = page.waitForEvent("download");
+    await sheet(page).getByRole("link", { name: "Add to calendar" }).click();
+    expect((await download).url()).toContain(`/api/v1/games/${GAME_ID}/calendar.ics`);
+  });
+
   test("says Open to everyone for a game strangers can ask to join", async ({ page, baseURL }) => {
     await setUp(page, baseURL, { openToEveryone: true });
     await openSheet(page);
