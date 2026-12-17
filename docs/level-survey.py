@@ -591,8 +591,80 @@ def football(sport):
     ]
 
 
+def basketball(sport):
+    """COURTAL-185. Skill answers describe actions, not the names of plays. Research, panel reviews and simulations:
+    research/survey-rewrite/basketball.md."""
+    return [
+        q("position", "Where do you usually play on court?", "Unde joci de obicei pe teren?", [
+            a("guard", "Guard: I bring the ball up", "Fundaș: aduc mingea în terenul advers", position="guard"),
+            a("forward", "Forward: on the wing", "Extremă: pe aripă", position="bfwd"),
+            a("center", "Center: near the basket", "Pivot: aproape de coș", position="center"),
+            a("any", "Anywhere", "Oriunde")], scored=False),
+        q("now", "How do you play basketball now?", "Cum joci baschet acum?", [
+            a("few", "I have only played a few times, never a full game", "Am jucat doar de câteva ori, niciodată un meci întreg",
+              0.5, cap=1.5),
+            a("friends", "Games with friends or colleagues, in a rented hall or at a park",
+              "Meciuri cu prieteni sau colegi, într-o sală închiriată sau în parc", 2.0),
+            a("pickup", "Pickup games or streetball with people I don't know",
+              "Meciuri deschise sau streetball cu oameni pe care nu îi cunosc", 2.6),
+            a("events", "3x3 or streetball tournaments, or an amateur league",
+              "Turnee de 3x3 sau streetball sau o ligă de amatori", 3.4),
+            a("county", "A county championship or a club's second team",
+              "Campionatul județean sau echipa a doua a unui club", 4.2),
+            a("national", "Liga 1 or the Liga Națională", "Liga 1 sau Liga Națională", 5.6)], weight=1.25),
+        skill("shoot", "When you are open...", "Când ești liber...", [
+            ("I rarely score, even close to the basket", "Înscriu rar, chiar și de aproape de coș"),
+            ("I make open layups with my stronger hand", "Reușesc lay-up-uri libere cu mâna mai bună"),
+            ("I make layups with either hand and open shots near the free-throw line",
+             "Reușesc lay-up-uri cu ambele mâini și aruncări libere de poziție de lângă linia de aruncări libere"),
+            ("My open threes go in often enough that defenders must close out on me",
+             "Aruncările mele libere de trei intră destul de des încât apărătorii trebuie să iasă la mine"),
+            ("I score off the dribble and when closely guarded", "Înscriu din dribling și când sunt marcat strâns")],
+              [0.5, 1.6, 2.9, 4.1, 5.3], note=anchor(sport)),
+        skill("dribble", "When a defender comes at you with the ball...", "Când un apărător vine la tine și ai mingea...", [
+            ("I lose the ball or pick it up", "Pierd mingea sau o prind în mâini"),
+            ("I keep it with my stronger hand if I have space", "O păstrez cu mâna mai bună dacă am spațiu"),
+            ("I dribble with either hand without looking at the ball",
+             "Driblez cu ambele mâini fără să mă uit la minge"),
+            ("I change pace or direction to get past my defender",
+             "Schimb ritmul sau direcția ca să trec de apărătorul meu"),
+            ("The other team sends a second defender at me", "Echipa adversă trimite un al doilea apărător la mine")],
+              [0.5, 1.6, 2.9, 4.0, 5.4], weight=1.75),
+        skill("defence", "In defence...", "În apărare...", [
+            ("I mostly follow the ball", "Mai mult urmăresc mingea"),
+            ("I stay with my player when someone reminds me", "Rămân cu omul meu când cineva îmi amintește"),
+            ("I stay between my player and the basket, and box out", "Stau între omul meu și coș și îl blochez la recuperare"),
+            ("I help when a teammate is beaten, get back to my player, and talk",
+             "Ajut când un coleg e depășit, revin la omul meu și comunic"),
+            ("I guard the other team's best player and direct our defence",
+             "Îl apăr pe cel mai bun jucător advers și organizez apărarea noastră")],
+              [0.5, 1.6, 2.9, 4.1, 5.3]),
+        skill("team", "What would a teammate see you do with the ball?", "Ce te-ar vedea un coleg făcând cu mingea?", [
+            ("I am still learning where to stand", "Încă învăț unde să stau"),
+            ("I pass and then mostly stand", "Pasez și apoi mai mult stau"),
+            ("I pass and cut, set screens and fill the open spot",
+             "Pasez și tai spre coș, pun blocaje și ocup locul liber"),
+            ("Coming off a screen, I find the teammate rolling to the basket or the open shooter",
+             "Ieșind din blocaj, îl găsesc pe colegul care pătrunde spre coș sau pe cel liber la aruncare"),
+            ("I decide where the ball goes on most plays", "Decid unde merge mingea în majoritatea fazelor")],
+              [0.5, 1.6, 2.9, 4.1, 5.3], weight=1.5),
+        recency(sport, back=4.0, one_to_three=4.2, older=3.8, never=3.0),
+        years(sport, weight=0.5),
+        highest(sport, [
+            ("friends", "Only with friends or in pickup games", "Doar cu prietenii sau în meciuri deschise", 1.8),
+            ("school", "A school or university team", "Echipa școlii sau a facultății", 2.8),
+            ("amateur", "Amateur leagues, 3x3 or streetball tournaments", "Ligi de amatori, turnee de 3x3 sau streetball",
+             3.2),
+            ("junior", "A club's youth team, with a licence (legitimație)", "Juniori la un club, cu legitimație", 4.0),
+            ("cn", "National junior championships", "Campionatele naționale de juniori", 4.6, 3.5),
+            ("liga1", "Liga 1 as a senior", "Liga 1 la seniori", 5.6, 4.5),
+            ("lnb", "The Liga Națională, or professional abroad", "Liga Națională sau profesionist în străinătate", 6.5,
+             5.0)]),
+    ]
+
+
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
-NEW = {"tennis": tennis, "padel": padel, "football": football}
+NEW = {"tennis": tennis, "padel": padel, "football": football, "basketball": basketball}
 VERSION_NEW = 2
 
 
