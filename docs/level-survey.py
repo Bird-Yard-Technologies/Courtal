@@ -705,8 +705,134 @@ def basketball(sport):
     ], k=1.15, centre=2.4, clip=5.4, clip_on=["shoot", "dribble", "defence", "team"])
 
 
+def history_only(question, ids):
+    """The recency question with its limits on these questions only, for a sport that does not ask them all."""
+    for y in question["answers"]:
+        if "limit" in y:
+            y["limit"]["questions"] = list(ids)
+    return question
+
+
+def volleyball_recency(sport):
+    """Recency for the game picked first (indoor, beach or 4 a side): a long break caps the whole level, and a player
+    new to this game though not to volleyball says so (Diana's first-sand-season players)."""
+    question = history_only(recency(sport, back=4.6, one_to_three=4.4, older=3.6, never=3.0), ["highest"])
+    question["en"] = "When did you last play this game (the one you picked first) every week for a few months?"
+    question["ro"] = ("Când ai jucat ultima dată acest tip de joc (cel ales la început) în fiecare săptămână, câteva luni "
+                      "la rând?")
+    by_id = {y["id"]: y for y in question["answers"]}
+    by_id["older"]["cap"] = 4.4
+    by_id["never"]["cap"] = 3.4
+    question["answers"].insert(1, a("new", "I do now, but I started this game less than a year ago",
+                                    "Da, dar am început acest tip de joc acum mai puțin de un an", limit=3.4,
+                                    limit_on=["highest"], cap=3.6))
+    return question
+
+
+def volleyball(sport):
+    """COURTAL-186. Within 10 questions: the format and the role are context. The role, still unscored, hides the
+    skill a player's role does not use (a libero is not asked about attacking, a middle about setting), as football's
+    keepers skip fitness. Recency and the highest level stay (D29 Q9); years and "what you play now" are left out.
+    Research, panel reviews and simulations: research/survey-rewrite/volleyball.md."""
+    en_a, ro_a = anchor(sport)
+    return spread([
+        q("format", "Which game do you mostly play?", "Ce joci de obicei?", [
+            a("indoor", "Indoor, 6 a side", "În sală, 6 la 6"), a("beach", "Beach, 2 a side", "Pe plajă, 2 la 2"),
+            a("four", "4 a side, anywhere", "4 la 4, oriunde")], scored=False),
+        q("role", "What is your main role?", "Care e rolul tău principal?", [
+            a("everywhere", "I play everywhere", "Joc peste tot"),
+            a("outside", "Mostly attacker on the side", "Mai ales atacant pe extremă", position="outside"),
+            a("opp", "Opposite", "Universal", position="opp"),
+            a("middle", "Middle or blocker", "Centru sau blocaj", position="middle"),
+            a("setter", "Mostly setter", "Mai ales ridicător", position="setter"),
+            a("libero", "Mostly defence or libero", "Mai ales apărare sau libero")], scored=False,
+          note=("On the beach, pick \"I play everywhere\".", "Pe plajă, alege „Joc peste tot”.")),
+        skill("serve", "Out of 10 serves in a normal game...", "Din 10 servicii într-un meci obișnuit...", [
+            ("Fewer than half go over and in", "Mai puțin de jumătate trec și intră în teren"),
+            ("Five or six go in, underarm or a soft overarm", "Din 10, cinci sau șase intră, de jos sau de sus, ușor"),
+            ("Seven or eight go in, overarm", "Din 10, șapte sau opt intră, de sus"),
+            ("Nine or ten go in, and I can aim at a zone or a player",
+             "Din 10, nouă sau zece intră și pot ținti o zonă sau un jucător"),
+            ("Nearly all go in, aimed, and the other side often cannot pass them well",
+             "Aproape toate intră, țintite, și adversarii de multe ori nu le pot prelua bine")],
+              [0.6, 1.9, 3.0, 4.0, 4.8], weight=1.5,
+              note=(en_a + " On the beach, think of a normal day with some wind.",
+                    ro_a + " Pe plajă, gândește-te la o zi obișnuită, cu puțin vânt.")),
+        q("easy", "When an easy ball comes over the net, or an easy serve...",
+          "Când primești o minge ușoară peste fileu sau un serviciu ușor...", [
+              a("1", "It often goes off my arms in any direction", "Îmi sare des de pe brațe în orice direcție", 0.6,
+                cap=2.2),
+              a("2", "It stays on our side, but someone has to chase it",
+                "Rămâne la noi, dar cineva trebuie să alerge după ea", 1.9, cap=3.2),
+              a("3", "Most land where a teammate can set them without moving far",
+                "Majoritatea ajung unde un coleg le poate ridica fără să se miște mult", 3.1),
+              a("4", "Almost every one lands on the spot we want, easy to set",
+                "Aproape fiecare ajunge unde vrem, ușor de ridicat", 4.2)], weight=1.5),
+        q("hard", "When a hard serve or a hard attack comes to you...",
+          "Când primești un serviciu puternic sau un atac tare...", [
+              a("1", "I rarely keep it in play", "Rar o țin în joc", 1.0, cap=2.6),
+              a("2", "I keep it in play on our side", "O țin în joc, pe partea noastră", 2.3, cap=3.4),
+              a("3", "I usually pass it to where it can be set", "De obicei o preiau unde poate fi ridicată", 3.6),
+              a("4", "I pass most hard serves to target, and dig hard attacks I can reach",
+                "Preiau la țintă majoritatea serviciilor puternice și scot atacurile tari la care ajung", 4.2),
+              a("5", "I pass even jump serves and hard attacks to target, most of the time",
+                "Preiau la țintă chiar și servicii din săritură și atacuri tari, de cele mai multe ori", 4.6)],
+          weight=2.0),
+        skill("set", "When you make the second touch...", "Când faci a doua atingere...", [
+            ("I just send it up or over", "Doar o trimit în sus sau peste fileu"),
+            ("I bump set, but it is often hard to hit", "O ridic din antebrațe, dar de multe ori e greu de atacat"),
+            ("I set with my hands, or bump accurately, on good passes",
+             "Ridic cu degetele sau precis din antebrațe la pasele bune"),
+            ("I set every attacker indoors, or put any pass where my partner wants it on the beach",
+             "Ridic la orice atacant în sală sau pun orice pasă unde o vrea partenerul pe plajă"),
+            ("I make hittable sets from bad passes, and change their height and speed",
+             "Fac ridicări bune de atacat din pase proaste și le schimb înălțimea și viteza")],
+              [0.8, 1.9, 3.1, 4.2, 5.3], weight=1.25,
+              show_if=("role", ["everywhere", "outside", "opp", "setter"])),
+        skill("attack", "When you attack...", "Când ataci...", [
+            ("I push or tip the ball over", "Împing sau plasez mingea peste fileu"),
+            ("I swing at good sets; about half land in", "Lovesc la ridicările bune; cam jumătate intră"),
+            ("I use a run-up and hit most good sets into the court",
+             "Îmi iau elan și lovesc în teren majoritatea ridicărilor bune"),
+            ("I hit where I choose, line, angle or tip, on good sets",
+             "Lovesc unde aleg, pe linie, în diagonală sau plasat, la ridicările bune"),
+            ("I score from imperfect sets and against a block", "Înscriu din ridicări imperfecte și în fața blocajului")],
+              [0.8, 1.9, 3.1, 4.2, 4.9], weight=1.25,
+              show_if=("role", ["everywhere", "outside", "opp", "middle"])),
+        skill("court", "When you do not have the ball...", "Când nu ai mingea...", [
+            ("I am often not sure where to stand; we sometimes run into each other",
+             "Adesea nu știu unde să stau; uneori ne ciocnim"),
+            ("We get three touches in most rallies, and I go where I am needed",
+             "Facem trei atingeri în majoritatea fazelor și merg unde e nevoie"),
+            ("I know where to stand when we receive and defend, and I call the ball",
+             "Știu unde să stau la preluare și în apărare și strig mingea"),
+            ("I move to cover before the ball is hit, and block or defend by the attacker",
+             "Mă mut să acopăr atacul înainte de lovire și blochez sau apăr după atacant"),
+            ("I read the other side's attack before contact, and move before the hitter swings",
+             "Citesc atacul advers înainte de lovire și mă mut înainte ca atacantul să lovească")],
+              [0.6, 1.9, 3.2, 4.2, 5.2], weight=1.25),
+        volleyball_recency(sport),
+        highest(sport, [
+            ("friends", "Only with friends or at open sessions", "Doar cu prietenii sau la sesiuni deschise", 2.0),
+            ("course", "A weekly group or a course for adults", "O grupă săptămânală sau un curs pentru adulți", 2.5),
+            ("school", "A school team", "Echipa școlii", 2.6),
+            ("university", "A university team", "Echipa facultății", 3.0),
+            ("amateur", "Amateur leagues or tournaments", "Ligi sau turnee de amatori", 3.4),
+            ("beachranked", "Beach tournaments with points in the national beach ranking",
+             "Turnee pe plajă cu puncte în clasamentul național de volei pe plajă", 3.8),
+            ("cadet", "Licensed with a club, as a cadet or junior", "Legitimație la un club, la cadeți sau juniori", 3.9,
+             2.8),
+            ("juniorfinal", "A national junior final tournament", "Un turneu final național de juniori", 4.8, 3.6),
+            ("beach", "The national beach championship, open category",
+             "Campionatul național de volei pe plajă, categoria open", 4.9, 3.6),
+            ("a2", "Licensed as a senior, in Divizia A2", "Legitimație la seniori, în Divizia A2", 5.3, 4.2),
+            ("a1", "Divizia A1, or abroad at a similar level", "Divizia A1 sau în străinătate la un nivel similar", 6.3,
+             5.5)]),
+    ], k=1.25, centre=2.4, clip=5.6, clip_on=["serve", "easy", "hard", "set", "attack", "court"])
+
+
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
-NEW = {"tennis": tennis, "padel": padel, "football": football, "basketball": basketball}
+NEW = {"tennis": tennis, "padel": padel, "football": football, "basketball": basketball, "volleyball": volleyball}
 VERSION_NEW = 2
 
 
