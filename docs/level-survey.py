@@ -257,14 +257,14 @@ def anchor(sport):
             f"pe cel care te plasează mai jos. Răspunde doar pentru {ro_s}: alte sporturi nu contează aici.")
 
 
-def frequency(sport):
+def frequency(sport, weight=1.0):
     en_s, ro_s = names(sport)
     return q("frequency", f"In the last three months, how often have you played {en_s}?",
              f"În ultimele trei luni, cât de des ai jucat {ro_s}?", [
                  a("rarely", "Once or twice, or not at all", "O dată sau de două ori, sau deloc", 1.0),
                  a("monthly", "About once or twice a month", "Cam o dată sau de două ori pe lună", 2.3),
                  a("weekly", "About once a week", "Cam o dată pe săptămână", 3.3),
-                 a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)])
+                 a("often", "Twice a week or more", "De două ori pe săptămână sau mai des", 4.3)], weight=weight)
 
 
 def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
@@ -281,15 +281,15 @@ def recency(sport, back=3.5, one_to_three=4.5, older=3.5, never=2.5):
                  a("never", "Never", "Niciodată", limit=never)], weight=0.0)
 
 
-def years(sport):
+def years(sport, weight=1.0, under1_cap=3.0):
     en_s, ro_s = names(sport)
     return q("years", f"How long have you played {en_s}, in total?", f"De cât timp joci {ro_s}, în total?", [
-        a("under1", "Less than a year", "Mai puțin de un an", 1.2, cap=3.0),
+        a("under1", "Less than a year", "Mai puțin de un an", 1.2, cap=under1_cap),
         a("1to3", "1 to 3 years", "Între 1 și 3 ani", 2.5, cap=4.5),
         a("3to5", "3 to 5 years", "Între 3 și 5 ani", 3.5),
         a("over5", "More than 5 years", "Mai mult de 5 ani", 4.5)],
-        note=("Count only the time you were playing, not the breaks.",
-              "Socotește doar perioadele în care ai jucat, fără pauze."))
+        weight=weight, note=("Count only the time you were playing, not the breaks.",
+                             "Socotește doar perioadele în care ai jucat, fără pauze."))
 
 
 # Highest level ever: separate from today, junior and senior apart, in Romanian terms. Each sport adapts the answers.
@@ -318,8 +318,90 @@ def history(sport):
     return [frequency(sport), recency(sport), years(sport), highest(sport)]
 
 
+def skill(id, en, ro, answers, values, weight=2.0, note=None, show_if=None):
+    """A skill question: answers (en, ro) or (en, ro, (desc en, desc ro)) from weakest to strongest, with their values."""
+    assert len(answers) == len(values), id
+    return q(id, en, ro, [a(str(i + 1), x[0], x[1], v, desc=x[2] if len(x) > 2 else None)
+                          for i, (x, v) in enumerate(zip(answers, values))],
+             weight=weight, note=note, show_if=show_if)
+
+
+def tennis(sport):
+    """COURTAL-182. Research, panel reviews and simulations: research/survey-rewrite/tennis.md."""
+    return [
+        q("format", "What do you mostly play?", "Ce joci de obicei?", [
+            a("singles", "Singles", "Simplu"), a("doubles", "Doubles", "Dublu"), a("both", "Both", "Amândouă")],
+          scored=False),
+        q("now", "What does your tennis look like now?", "Cum arată acum tenisul tău?", [
+            a("lessons", "I take lessons and have not played a full set with the score kept",
+              "Iau lecții și nu am jucat încă un set întreg cu scorul ținut", 0.5, cap=1.2),
+            a("hit", "I hit with friends, but we rarely keep score",
+              "Bat mingea cu prietenii, dar rar ținem scorul", 1.5, cap=2.6),
+            a("sets", "I play sets with the score kept, with friends or at a club",
+              "Joc seturi cu scorul ținut, cu prietenii sau la un club", 2.8),
+            a("league", "I play matches in a league, a ladder or amateur tournaments",
+              "Joc meciuri într-o ligă, un clasament sau în turnee de amatori", 4.2),
+            a("licensed", "I play licensed (legitimat) competitions", "Joc în competiții ca legitimat", 5.8)],
+          weight=1.5),
+        skill("rally", "From the back of the court, against a ball at medium pace...",
+              "De pe linia de fund, la o minge cu viteză medie...", [
+                  ("I often miss after two or three shots", "Greșesc des după două sau trei lovituri"),
+                  ("I keep a slow rally going, but I cannot choose where the ball goes",
+                   "Țin un schimb lent, dar nu pot alege unde merge mingea"),
+                  ("I keep the rally going and can aim, for example at my opponent's backhand",
+                   "Țin schimbul și pot ținti, de exemplu spre reverul adversarului"),
+                  ("I change pace, spin and depth on purpose and rarely miss a medium ball",
+                   "Schimb ritmul, efectul și lungimea intenționat și rar greșesc o minge medie"),
+                  ("I handle pace and finish points with deep or angled shots",
+                   "Fac față mingilor rapide și închid punctele cu lovituri lungi sau în unghi")],
+              [0.8, 2.0, 3.3, 4.5, 6.0], weight=2.5, note=anchor(sport)),
+        skill("serve", "When you serve in a match...", "Când servești într-un meci...", [
+            ("I often double fault, or I serve underarm", "Fac des dublă greșeală sau servesc de jos"),
+            ("My first serve is soft, and I double fault in most service games",
+             "Primul serviciu e moale și fac dublă greșeală în majoritatea ghemurilor"),
+            ("My second serve is reliable; double faults are rare",
+             "Al doilea serviciu e sigur; dublele greșeli sunt rare"),
+            ("I place both serves and put spin on the second",
+             "Îmi plasez ambele servicii și dau efect celui de-al doilea"),
+            ("My serve wins free points against strong players, also under pressure",
+             "Serviciul îmi aduce puncte directe cu jucători buni, și sub presiune")],
+              [0.8, 2.0, 3.3, 4.5, 6.0]),
+        skill("net", "When you come to the net, or are drawn in...", "Când urci la fileu sau ești adus acolo...", [
+            ("I usually miss the volley", "De obicei ratez voleul"),
+            ("I can volley a ball hit straight at me, mostly on my forehand",
+             "Pot face voleu la o minge trimisă direct la mine, mai ales din forehand"),
+            ("I stay back by choice, but I can volley a slow ball on both sides",
+             "Stau în spate din alegere, dar pot face voleu la o minge lentă pe ambele părți"),
+            ("I volley on both sides with control and put away easy smashes",
+             "Fac voleu controlat pe ambele părți și închid smash-urile ușoare"),
+            ("I finish points at the net with volleys and smashes, even against pace",
+             "Închid punctele la fileu cu voleuri și smash-uri, chiar și la mingi rapide")],
+              [0.8, 2.0, 3.2, 3.8, 5.3], weight=1.5),
+        skill("doubles", "In doubles...", "La dublu...", [
+            ("I am not sure where to stand", "Nu știu sigur unde să stau"),
+            ("We play one up and one back, and mostly stay there",
+             "Jucăm unul la fileu și unul în spate și cam rămânem așa"),
+            ("I know where to stand when we serve and receive, and I move with my partner",
+             "Știu unde să stau când servim și când primim și mă mișc odată cu partenerul"),
+            ("We switch between attacking at the net and defending, and I poach when it is on",
+             "Trecem de la atac la fileu la apărare și interceptez când se poate")],
+              [1.0, 2.5, 3.6, 4.8], weight=1.5, show_if=("format", ["doubles", "both"])),
+        frequency(sport, weight=0.5), recency(sport), years(sport, weight=0.5, under1_cap=2.5),
+        highest(sport, [
+            ("friends", "Only with friends", "Doar cu prietenii", 2.0),
+            ("group", "Lessons or a club group for adults", "Lecții sau o grupă de adulți la un club", 2.8),
+            ("amateur", "Amateur tournaments or leagues", "Turnee sau ligi de amatori", 4.0),
+            ("junior", "Licensed (legitimat) as a junior, in federation tournaments",
+             "Legitimat la juniori, în turnee federale", 4.6),
+            ("senior", "Licensed (legitimat) as a senior, in national competitions",
+             "Legitimat la seniori, în competiții naționale", 5.5),
+            ("top", "A national senior ranking, or international (ITF) tournaments",
+             "Clasat național la seniori sau în turnee internaționale (ITF)", 6.3)]),
+    ]
+
+
 # Each rewritten sport: a function returning its questions in the order they are asked. Filled by COURTAL-182 to 186.
-NEW = {}
+NEW = {"tennis": tennis}
 VERSION_NEW = 2
 
 
