@@ -165,11 +165,20 @@ public class GameSheet {
                         : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer));
         if (organiserView) {
+            // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
+            Map<UUID, String> preferred = stats.preferredPositions(
+                    requested.stream()
+                            .map(Membership::getUserId)
+                            .filter(Objects::nonNull)
+                            .toList(),
+                    game.getSportId());
             dto.openToEveryone(game.isOpenToEveryone());
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),
-                                    summary(m, names, surveyLevels, levels, played, ro, false),
+                                    summary(m, names, surveyLevels, levels, played, ro, false)
+                                            .preferredPositionId(
+                                                    m.getUserId() == null ? null : preferred.get(m.getUserId())),
                                     m.getPositionId(),
                                     GameMapper.utc(m.getCreatedAt()),
                                     JoinRequestDto.SourceEnum.fromValue(
@@ -226,7 +235,7 @@ public class GameSheet {
                 p.getGuest(),
                 // leftLate: the organiser's view only; late leavers are set to true by the caller.
                 withMembership ? Boolean.FALSE : null,
-                null); // preferredPositionId: COURTAL-191 fills it for join requests
+                null); // preferredPositionId: only for join requests, set by the caller
         if (withMembership) {
             dto.membershipId(m.getId());
         }
