@@ -894,7 +894,9 @@ public class SignUps {
                 GameMapper.utc(game.getSignUpLateAfter()),
                 subgroup(game.getSignUpPriority()),
                 placed ? mine.getPositionId() : null,
-                reason);
+                reason,
+                // Below the group's minimum, for the organiser: COURTAL-190.
+                null);
     }
 
     /** Whether the viewer is a member of the game's group, who sees every position to sign up for. */
