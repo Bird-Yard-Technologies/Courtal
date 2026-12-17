@@ -2873,9 +2873,10 @@ paths:
       operationId: setCostSplit
       summary: Set the court price and the payment method
       description: |
-        Each share is the price divided by the filled spots (the organiser and friends added by name included), rounded
-        up to the whole RON: 200 RON for 7 players is 29 RON each. Requests already sent keep their amount until the
-        next reminder. A cancelled game answers 409 `game-cancelled`.
+        Each share is the price divided by the people in the split, rounded up to the whole RON: 200 RON for 7 players
+        is 29 RON each. In the split are the organiser, everyone with a spot (friends added by name included) and the
+        late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent keep their amount
+        until the next reminder. A cancelled game answers 409 `game-cancelled`.
       requestBody:
         required: true
         content:
@@ -2948,6 +2949,81 @@ paths:
         "409":
           $ref: "#/components/responses/PaymentConflict"
 
+  /api/v1/games/{gameId}/cost-split/late-leavers/{membershipId}:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [payments]
+      operationId: setLateLeaverInSplit
+      summary: Include a late leaver in the split, or leave them out
+      description: |
+        When someone leaves late, the others pay more. The organiser may keep that person in the split: it is the
+        organiser's choice in each game, and off by default (decision D29, Q6). Only for a player with
+        `lateLeaver: true`, who left after the late time of the game (`lateCancelHours`) or of its group (`lateAfter`).
+
+        Included, they count in the split, so everyone's share goes down, and they get the payment request and the
+        reminders like a player. When requests are already out, theirs goes out with the next reminder, and the others
+        keep the amount they were asked for until then. Left out again, they get no new request or reminder.
+
+        It is a request only, never a charge: Courtal takes no money, and the organiser marks who paid by hand (D9).
+
+        Someone who is not on the cost split list, such as a player who left before the late time, answers 404
+        `member-not-found`; a player who has a spot answers 409 `not-a-late-leaver`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInSplitRequest"
+            example:
+              inSplit: true
+      responses:
+        "200":
+          description: The cost split, with the new share.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                lateLeaverIncluded:
+                  $ref: "#/components/examples/CostSplitLateLeaver"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: |
+            `game-not-found`: no such game, or it is not mine. `member-not-found`: nobody on the cost split list has
+            this membership.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/member-not-found
+                title: Player not found
+                status: 404
+                detail: This person is not in this game.
+        "409":
+          description: |
+            `not-a-late-leaver`: the player has a spot, so they are always in the split. `game-cancelled`: there is
+            nothing to split.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/not-a-late-leaver
+                title: Not a late leaver
+                status: 409
+                detail: This player has a spot in the game, so they are always in the split.
+
   /api/v1/games/{gameId}/payment-requests:
     parameters:
       - $ref: "#/components/parameters/GameId"
@@ -2956,7 +3032,8 @@ paths:
       operationId: sendPaymentRequests
       summary: Send payment requests
       description: |
-        "Send payment requests". Every player with an account who has not paid gets a request with the share and the
+        "Send payment requests". Every player with an account who is in the split (`CostSplitPlayer.inSplit`) and has
+        not paid gets a request with the share and the
         method, as a `payment_request` notification, and the game's chat gets the `payment_requested` system message.
         The organiser and friends added by name get none. Sending again answers 409 `requests-already-sent`: the next
         step is a reminder. Without a price, 409 `price-not-set`.
@@ -2985,9 +3062,9 @@ paths:
       operationId: sendPaymentReminder
       summary: Send a reminder
       description: |
-        "Send a reminder", once requests were sent. Only players with an account who have not paid get it, as a
-        `payment_reminder` notification with the current share; someone who joined after the requests gets their
-        request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
+        "Send a reminder", once requests were sent. Only players with an account who are in the split and have not paid
+        get it, as a `payment_reminder` notification with the current share; someone who joined after the requests,
+        or a late leaver included after them, gets their request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
       responses:
         "200":
           description: The cost split.
@@ -6263,9 +6340,17 @@ components:
         paid:
           type: boolean
 
+    SetInSplitRequest:
+      type: object
+      required: [inSplit]
+      properties:
+        inSplit:
+          type: boolean
+          description: "`true` to include the late leaver in the split, `false` to leave them out."
+
     CostSplitPlayer:
       type: object
-      required: [membershipId, userId, firstName, paid, requested, attendance]
+      required: [membershipId, userId, firstName, paid, requested, attendance, lateLeaver, inSplit]
       properties:
         membershipId:
           type: string
@@ -6281,6 +6366,16 @@ components:
         requested:
           type: boolean
           description: A request was sent to this player.
+        lateLeaver:
+          type: boolean
+          description: |
+            `true` for a player who left after the late time, shown with "Left late", whatever `attendance` says
+            now. `false` for everyone with a spot.
+        inSplit:
+          type: boolean
+          description: |
+            Whether the player counts in the split and gets the request and the reminders. Always `true` with a spot.
+            For a late leaver it is the organiser's choice (`setLateLeaverInSplit`), `false` until they make it.
         attendance:
           description: |
             Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
@@ -6303,7 +6398,9 @@ components:
           type: [string, "null"]
         filledSpots:
           type: integer
-          description: Everyone in the game, the organiser included; "Each of {n} players pays".
+          description: |
+            How many people the price is divided by; "Each of {n} players pays". Everyone in the game, the organiser
+            included, plus the late leavers with `inSplit: true`.
         shareRon:
           type: [integer, "null"]
           description: The price divided by `filledSpots`, rounded up to the whole RON.
@@ -6315,10 +6412,10 @@ components:
           type: array
           description: |
             Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
-            late are listed too, after the others, with `attendance: late_cancel`. By default they are out of the
-            split (D29 Q6): they are not counted in `filledSpots`, and get no new request or reminder. They keep
-            their Paid toggle and `requested`, so a request sent before they left can still be marked Paid. Keeping
-            them in the split is the organiser's choice per game, which COURTAL-209 adds.
+            late are listed too, after the others, with `lateLeaver: true` and `attendance: late_cancel`. By default
+            they are out of the split (D29 Q6, `inSplit: false`): they are not counted in `filledSpots`, and get no
+            new request or reminder. They keep their Paid toggle and `requested`, so a request sent before they left
+            can still be marked Paid. The organiser may include them with `setLateLeaverInSplit`.
           items:
             $ref: "#/components/schemas/CostSplitPlayer"
 
@@ -11204,7 +11301,7 @@ components:
             createdAt: "2026-12-09T20:40:00Z"
         nextCursor: null
     CostSplit:
-      summary: 200 RON for 7 players, requests sent, one player paid, one did not come
+      summary: 200 RON for 7 players, requests sent, one player paid, one did not come, one left late
       value:
         priceRon: 200
         method: revolut
@@ -11219,12 +11316,58 @@ components:
             paid: true
             requested: true
             attendance: came
+            lateLeaver: false
+            inSplit: true
           - membershipId: 3b5d7f9b-1d3f-4b5d-9f7b-9d1f3b5d7f9b
             userId: null
             firstName: Vlad
             paid: false
             requested: false
             attendance: no_show
+            lateLeaver: false
+            inSplit: true
+          - membershipId: 4c6e8a0c-2e4a-4c6e-8a0c-0e2a4c6e8a0c
+            userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+            firstName: Cristi
+            paid: false
+            requested: false
+            attendance: late_cancel
+            lateLeaver: true
+            inSplit: false
+    CostSplitLateLeaver:
+      summary: The same game with a late leaver included, so 200 RON is split by 8
+      value:
+        priceRon: 200
+        method: revolut
+        paymentDetails: https://revolut.me/andreipop
+        filledSpots: 8
+        shareRon: 25
+        requestsSentAt: "2026-12-10T21:00:00Z"
+        players:
+          - membershipId: 2a4c6e8a-0c2e-4a4c-8e6a-8c0e2a4c6e8a
+            userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+            firstName: Mara
+            paid: true
+            requested: true
+            attendance: came
+            lateLeaver: false
+            inSplit: true
+          - membershipId: 3b5d7f9b-1d3f-4b5d-9f7b-9d1f3b5d7f9b
+            userId: null
+            firstName: Vlad
+            paid: false
+            requested: false
+            attendance: no_show
+            lateLeaver: false
+            inSplit: true
+          - membershipId: 4c6e8a0c-2e4a-4c6e-8a0c-0e2a4c6e8a0c
+            userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+            firstName: Cristi
+            paid: false
+            requested: false
+            attendance: late_cancel
+            lateLeaver: true
+            inSplit: true
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:

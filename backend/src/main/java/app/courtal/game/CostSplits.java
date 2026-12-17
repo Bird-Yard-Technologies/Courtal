@@ -310,7 +310,7 @@ public class CostSplits {
                 clock.instant());
         List<CostSplitPlayerDto> players = jdbc.query(
                 """
-                SELECT m.id, m.user_id, m.paid, r.membership_id IS NOT NULL AS requested,
+                SELECT m.id, m.user_id, m.paid, m.status = 'left' AS late_leaver, r.membership_id IS NOT NULL AS requested,
                        coalesce(u.first_name, m.guest_name) AS name, a.attendance
                 FROM memberships m
                 LEFT JOIN users u ON u.id = m.user_id
@@ -322,12 +322,15 @@ public class CostSplits {
                 """, new MapSqlParameterSource().addValue("game", gameId).addValue("started", started), (rs, i) -> {
                     String name = rs.getString("name");
                     String attendance = rs.getString("attendance");
+                    boolean lateLeaver = rs.getBoolean("late_leaver");
                     return new CostSplitPlayerDto(
                             rs.getObject("id", UUID.class),
                             rs.getObject("user_id", UUID.class),
                             name != null ? name : lang == Language.ro ? "Fost jucător" : "Former player",
                             rs.getBoolean("paid"),
                             rs.getBoolean("requested"),
+                            lateLeaver,
+                            !lateLeaver, // inSplit: the organiser can include a late leaver from COURTAL-210
                             !started
                                     ? null
                                     : attendance == null ? AttendanceDto.CAME : AttendanceDto.fromValue(attendance));
