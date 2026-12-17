@@ -87,6 +87,41 @@ public final class NotificationTexts {
     }
 
     /**
+     * To the organiser when sign-up closed below the group's minimum (COURTAL-190): "Football 6v6 on Thursday 17
+     * December at 19:00 has 5 players, fewer than your minimum of 8. Play anyway or cancel the game."
+     */
+    public static String notEnoughPlayers(Language lang, String title, ZonedDateTime start, int players, int minimum) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            String who = players == 1 ? "un jucător" : ro(players, "jucători");
+            return title + ", " + day + ", la " + time + ", are " + who + ", mai puțini decât minimul tău de " + minimum
+                    + ". Joacă oricum sau anulează meciul.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String who = players == 1 ? "1 player" : players + " players";
+        return title + " on " + day + " at " + time + " has " + who + ", fewer than your minimum of " + minimum
+                + ". Play anyway or cancel the game.";
+    }
+
+    /**
+     * To a group's members who have not answered, 3 hours before sign-up closes (COURTAL-190): "Sign-up for Football
+     * 6v6 on Thursday 17 December at 19:00 closes at 20:00. Sign up, or choose Not this week."
+     */
+    public static String signUpReminder(Language lang, String title, ZonedDateTime start, ZonedDateTime closes) {
+        String time = time(start);
+        String closesAt = time(closes);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            return "Înscrierea la " + title + ", " + day + ", la " + time + ", se închide la " + closesAt
+                    + ". Înscrie-te sau alege „Nu săptămâna asta”.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        return "Sign-up for " + title + " on " + day + " at " + time + " closes at " + closesAt
+                + ". Sign up, or choose Not this week.";
+    }
+
+    /**
      * The list of a group's game was decided: "You're in for Football 6v6 on Thursday 17 December at 19:00", or
      * "You're a reserve, number 2, for Football 6v6 on Thursday 17 December at 19:00".
      */

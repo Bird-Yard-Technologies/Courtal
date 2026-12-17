@@ -944,3 +944,35 @@ button.player:focus-visible {
   outline-offset: 2px;
   border-radius: var(--radius-row-button);
 }
+
+/* A free spot offered to you, at the top of the game sheet (COURTAL-164). */
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: 0 0 0 2px var(--color-green);
+}
+
+.offerTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.offerLine,
+.offerEnds {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.offerEnds {
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+}

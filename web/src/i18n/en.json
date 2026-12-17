@@ -252,7 +252,17 @@
     "lateWarning": "Cancelling now counts as late.",
     "signUpFailed": "Your answer could not be sent. Try again.",
     "signUpNotOpen": "Sign-up is not open yet.",
-    "whenAt": "{date}, {time}"
+    "whenAt": "{date}, {time}",
+    "offerTitle": "A spot is free for you",
+    "offerOver": "This offer has ended",
+    "offerGame": "{title}, {when}",
+    "offerPosition": "Position: {position}",
+    "takeSpot": "Take the spot",
+    "offerEnds": "The offer ends {when}. The first to take it gets the spot.",
+    "tookSpot": "You're in",
+    "offerTaken": "Someone took this spot first.",
+    "offerExpired": "This offer has ended.",
+    "takeFailed": "The spot could not be taken. Try again."
   },
   "gameCard": {
     "join": "Join",
