@@ -1663,8 +1663,22 @@
             "id": "few",
             "en": "I have only played a few times, never a full game",
             "ro": "Am jucat doar de câteva ori, niciodată un meci întreg",
-            "value": 0.0,
+            "value": 0.2,
             "cap": 1.5
+          },
+          {
+            "id": "paused",
+            "en": "I am not playing at the moment",
+            "ro": "Nu joc în perioada asta",
+            "value": 1.9,
+            "limit": {
+              "questions": [
+                "shoot",
+                "dribble",
+                "team"
+              ],
+              "max": 4.0
+            }
           },
           {
             "id": "runs",
@@ -1676,31 +1690,31 @@
             "id": "events",
             "en": "Open 3x3 or streetball events",
             "ro": "Turnee deschise de 3x3 sau streetball",
-            "value": 3.1
+            "value": 3.0
           },
           {
             "id": "league",
             "en": "An amateur league",
             "ro": "O ligă de amatori",
-            "value": 3.7
+            "value": 3.6
           },
           {
             "id": "county",
             "en": "The county championship, a club's second team or a club's youth team",
             "ro": "Campionatul județean, echipa a doua sau echipa de juniori a unui club",
-            "value": 4.7
+            "value": 4.5
           },
           {
             "id": "liga1",
             "en": "Liga 1",
             "ro": "Liga 1",
-            "value": 6.3
+            "value": 5.9
           },
           {
             "id": "lnb",
             "en": "The Liga Națională",
             "ro": "Liga Națională",
-            "value": 7.0
+            "value": 6.9
           }
         ]
       },
@@ -1708,8 +1722,8 @@
         "id": "shoot",
         "scored": true,
         "weight": 2.0,
-        "en": "When nobody is guarding you...",
-        "ro": "Când ești nemarcat...",
+        "en": "When you shoot in a game...",
+        "ro": "Când arunci la coș într-un meci...",
         "noteEn": "Think of a normal game against players at your level. If you are between two answers, pick the one that rates you lower. Answer for basketball only: other sports do not count here.",
         "noteRo": "Gândește-te la un meci obișnuit cu jucători de nivelul tău. Dacă ești între două răspunsuri, alege-l pe cel care te plasează mai jos. Răspunde doar pentru baschet: alte sporturi nu contează aici.",
         "answers": [
@@ -1717,70 +1731,31 @@
             "id": "1",
             "en": "I rarely score, even close to the basket",
             "ro": "Înscriu rar, chiar și de aproape de coș",
-            "value": 0.0
+            "value": 0.2
           },
           {
             "id": "2",
-            "en": "I make layups with my stronger hand",
-            "ro": "Reușesc lay-up-uri cu mâna mai bună",
-            "value": 1.4
+            "en": "I make layups with my stronger hand when nobody is on me",
+            "ro": "Reușesc lay-up-uri cu mâna mai bună când nu mă marchează nimeni",
+            "value": 1.5
           },
           {
             "id": "3",
-            "en": "I make layups with either hand and shots from near the free throw line",
-            "ro": "Reușesc lay-up-uri cu ambele mâini și aruncări de lângă linia de aruncări libere",
-            "value": 3.1
+            "en": "I make layups with either hand, and open shots from near the free throw line",
+            "ro": "Reușesc lay-up-uri cu ambele mâini și aruncări nemarcate de lângă linia de aruncări libere",
+            "value": 3.0
           },
           {
             "id": "4",
-            "en": "My threes go in often enough that defenders must close out on me",
-            "ro": "Aruncările mele de trei puncte intră destul de des încât apărătorii trebuie să iasă la mine",
-            "value": 4.6
+            "en": "My open threes go in often enough that defenders must close out on me, or I finish through contact near the basket",
+            "ro": "Aruncările mele de trei, când sunt nemarcat, intră destul de des încât apărătorii trebuie să iasă la mine, sau termin sub coș și cu contact",
+            "value": 4.4
           },
           {
             "id": "5",
-            "en": "I score off the dribble and when closely guarded",
-            "ro": "Înscriu din dribling și când sunt marcat strâns",
-            "value": 6.2
-          }
-        ]
-      },
-      {
-        "id": "freethrows",
-        "scored": true,
-        "weight": 1.0,
-        "en": "Out of 10 free throws in a game...",
-        "ro": "Din 10 aruncări libere într-un meci...",
-        "answers": [
-          {
-            "id": "1",
-            "en": "Two or fewer go in",
-            "ro": "Intră cel mult două",
-            "value": 0.1
-          },
-          {
-            "id": "2",
-            "en": "Three or four go in",
-            "ro": "Intră trei sau patru",
-            "value": 1.6
-          },
-          {
-            "id": "3",
-            "en": "Five or six go in",
-            "ro": "Intră cinci sau șase",
-            "value": 3.2
-          },
-          {
-            "id": "4",
-            "en": "Seven or eight go in",
-            "ro": "Intră șapte sau opt",
-            "value": 4.7
-          },
-          {
-            "id": "5",
-            "en": "Nine or ten go in",
-            "ro": "Intră nouă sau zece",
-            "value": 6.2
+            "en": "I score when closely guarded: off the dribble, or over taller players near the basket",
+            "ro": "Înscriu și când sunt marcat strâns: din dribling sau peste jucători mai înalți, sub coș",
+            "value": 5.4
           }
         ]
       },
@@ -1803,31 +1778,31 @@
             "id": "1",
             "en": "I lose the ball or stop dribbling",
             "ro": "Pierd mingea sau mă opresc din dribling",
-            "value": 0.0
+            "value": 0.2
           },
           {
             "id": "2",
             "en": "I keep it with my stronger hand if I have space",
             "ro": "O păstrez cu mâna mai bună dacă am spațiu",
-            "value": 1.4
+            "value": 1.5
           },
           {
             "id": "3",
             "en": "I dribble with either hand without looking at the ball",
             "ro": "Driblez cu ambele mâini fără să mă uit la minge",
-            "value": 3.1
+            "value": 3.0
           },
           {
             "id": "4",
             "en": "I change pace or direction to get past my defender",
             "ro": "Schimb ritmul sau direcția ca să trec de apărătorul meu",
-            "value": 4.5
+            "value": 4.2
           },
           {
             "id": "5",
             "en": "When they double me, I still find the free teammate",
             "ro": "Când mă dublează, tot găsesc coechipierul liber",
-            "value": 5.8
+            "value": 5.4
           }
         ]
       },
@@ -1842,34 +1817,34 @@
             "id": "1",
             "en": "I mostly follow the ball",
             "ro": "Mai mult urmăresc mingea",
-            "value": 0.0,
+            "value": 0.2,
             "cap": 2.8
           },
           {
             "id": "2",
             "en": "I stay with my player when someone reminds me",
             "ro": "Rămân cu omul meu când cineva îmi amintește",
-            "value": 1.4,
+            "value": 1.5,
             "cap": 3.6
           },
           {
             "id": "3",
             "en": "I stay between my player and the basket, and box out",
             "ro": "Stau între omul meu și coș și fac blocaj la recuperare",
-            "value": 3.1,
+            "value": 3.0,
             "cap": 4.6
           },
           {
             "id": "4",
-            "en": "I help when a teammate is beaten, get back to my player, and talk",
-            "ro": "Ajut când un coleg e depășit, revin la omul meu și comunic",
-            "value": 4.6
+            "en": "I help when a teammate is beaten, and get back to my player in time",
+            "ro": "Ajut când un coleg e depășit și revin la timp la omul meu",
+            "value": 4.4
           },
           {
             "id": "5",
             "en": "I guard the other team's best player and direct our defence",
             "ro": "Îl apăr pe cel mai bun jucător advers și organizez apărarea noastră",
-            "value": 6.2
+            "value": 5.4
           }
         ]
       },
@@ -1884,31 +1859,31 @@
             "id": "1",
             "en": "I am still learning where to stand",
             "ro": "Încă învăț unde să stau",
-            "value": 0.0
+            "value": 0.2
           },
           {
             "id": "2",
             "en": "I pass and then mostly stand",
             "ro": "Pasez și apoi mai mult stau",
-            "value": 1.4
+            "value": 1.5
           },
           {
             "id": "3",
             "en": "I pass and cut, set screens and fill the open space",
             "ro": "Pasez și tai spre coș, pun blocaje și ocup spațiul liber",
-            "value": 3.1
+            "value": 3.0
           },
           {
             "id": "4",
             "en": "Coming off a screen, I find the teammate rolling to the basket or the open shooter",
             "ro": "După un blocaj, îl găsesc pe colegul care intră spre coș sau pe cel liber la aruncare",
-            "value": 4.5
+            "value": 4.2
           },
           {
             "id": "5",
-            "en": "I make the extra pass and my team plays better when I am on court",
-            "ro": "Fac pasa în plus și echipa joacă mai bine când sunt pe teren",
-            "value": 5.7
+            "en": "Even when we are pressed, I find the open teammate on most possessions",
+            "ro": "Chiar și sub presiune, îl găsesc pe colegul liber în majoritatea atacurilor",
+            "value": 5.3
           }
         ]
       },
@@ -1992,7 +1967,7 @@
             "id": "under1",
             "en": "Less than a year",
             "ro": "Mai puțin de un an",
-            "value": 0.8,
+            "value": 1.0,
             "cap": 3.0
           },
           {
@@ -2006,13 +1981,13 @@
             "id": "3to5",
             "en": "3 to 5 years",
             "ro": "Între 3 și 5 ani",
-            "value": 3.8
+            "value": 3.7
           },
           {
             "id": "over5",
             "en": "More than 5 years",
             "ro": "Mai mult de 5 ani",
-            "value": 5.1
+            "value": 4.8
           }
         ]
       },
@@ -2027,52 +2002,52 @@
             "id": "friends",
             "en": "Only with friends or in pickup games",
             "ro": "Doar cu prietenii sau la pick-up",
-            "value": 2.1
+            "value": 2.2
           },
           {
             "id": "school",
             "en": "A school or university team",
             "ro": "Echipa școlii sau a facultății",
-            "value": 2.9
+            "value": 3.0
           },
           {
             "id": "events",
             "en": "Open 3x3 or streetball events",
             "ro": "Turnee deschise de 3x3 sau streetball",
-            "value": 3.2
+            "value": 2.9
           },
           {
             "id": "amateur",
             "en": "An amateur league",
             "ro": "O ligă de amatori",
-            "value": 3.7
-          },
-          {
-            "id": "county",
-            "en": "The county championship",
-            "ro": "Campionatul județean",
-            "value": 4.4,
-            "floor": 3.0
+            "value": 3.6
           },
           {
             "id": "junior",
             "en": "A club's youth team, with a licence (legitimație)",
             "ro": "Juniori la un club, cu legitimație",
-            "value": 4.5,
-            "floor": 2.8
+            "value": 4.0,
+            "floor": 2.6
+          },
+          {
+            "id": "county",
+            "en": "The county championship",
+            "ro": "Campionatul județean",
+            "value": 4.2,
+            "floor": 3.0
           },
           {
             "id": "cn",
             "en": "National junior championships (U16, U18)",
             "ro": "Campionatele naționale de juniori (U16, U18)",
-            "value": 5.3,
+            "value": 4.9,
             "floor": 3.4
           },
           {
             "id": "liga1",
             "en": "Liga 1 as a senior",
             "ro": "Liga 1 la seniori",
-            "value": 6.6,
+            "value": 6.1,
             "floor": 4.5
           },
           {

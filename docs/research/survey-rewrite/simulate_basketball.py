@@ -6,9 +6,10 @@ import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import sim
 
-# Answer positions (1 = weakest) for shoot, freethrows, dribble, defence and team. Centers skip dribbling.
+# Answer positions (1 = weakest) for shoot, dribble, defence and team. Centers skip dribbling. The free throw count
+# of round 2 was dropped in round 3; its position stays in each line below and is ignored.
 P = lambda pos, now, shoot, ft, dribble, defence, team, rec, yrs, hi: dict(
-    position=pos, now=now, shoot=str(shoot), freethrows=str(ft), defence=str(defence), team=str(team),
+    position=pos, now=now, shoot=str(shoot), defence=str(defence), team=str(team),
     recency=rec, years=yrs, highest=hi, **({} if pos == "center" else {"dribble": str(dribble)}))
 
 players = [
