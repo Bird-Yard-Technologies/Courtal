@@ -845,6 +845,8 @@
     "methodEmail": "Email and password",
     "methodGoogle": "Google",
     "methodApple": "Apple",
+    "language": "Language",
+    "languageFailed": "Your language could not be saved. Try again.",
     "newEmail": "New email",
     "emailNote": "We send a link to the new address. You keep {old} until you open it.",
     "sendLink": "Send the link",

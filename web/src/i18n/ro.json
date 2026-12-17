@@ -845,6 +845,8 @@
     "methodEmail": "Email și parolă",
     "methodGoogle": "Google",
     "methodApple": "Apple",
+    "language": "Limba",
+    "languageFailed": "Limba nu a putut fi salvată. Încearcă din nou.",
     "newEmail": "Email nou",
     "emailNote": "Trimitem un link la adresa nouă. Rămâi cu {old} până îl deschizi.",
     "sendLink": "Trimite linkul",

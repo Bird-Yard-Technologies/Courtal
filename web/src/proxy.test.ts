@@ -40,6 +40,22 @@ describe("the language", () => {
     expect(rewriteOf("/courts")).toBe("/en/courts");
   });
 
+  it("serves the language picked by hand while signed in, whatever the browser's (COURTAL-196)", () => {
+    expect(rewriteOf("/games", "en-GB", `${SIGNED_IN}; courtal_language=ro`)).toBe("/ro/games");
+    expect(rewriteOf("/", "ro", "courtal_signed_in=1; courtal_language=en")).toBe("/en");
+    // Public pages too.
+    expect(rewriteOf("/g/7KQ2", "en-GB", `${SIGNED_IN}; courtal_language=ro`)).toBe("/ro/g/7KQ2");
+    // Signed out, the browser decides, and so it does for a cookie that names no language.
+    expect(rewriteOf("/welcome", "en-GB", "courtal_language=ro")).toBe("/en/welcome");
+    expect(rewriteOf("/games", "en-GB", `${SIGNED_IN}; courtal_language=hu`)).toBe("/en/games");
+  });
+
+  it("keeps the choice for as long as the person comes back", () => {
+    const cookies = (value: string) => ask("/games", { cookies: value }).headers.get("set-cookie") ?? "";
+    expect(cookies(`${SIGNED_IN}; courtal_language=ro`)).toContain("courtal_language=ro");
+    expect(cookies(SIGNED_IN)).not.toContain("courtal_language");
+  });
+
   it("leaves addresses that already name a language alone", () => {
     expect(rewriteOf("/en/games", "ro")).toBeNull();
     expect(rewriteOf("/ro", "en")).toBeNull();

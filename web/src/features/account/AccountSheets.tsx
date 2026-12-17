@@ -3,11 +3,13 @@
 import { useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type RefObject } from "react";
 
 import { showToast } from "@/components/chrome";
-import { Button, TextInput } from "@/components/controls";
+import { Button, SegmentedControl, TextInput } from "@/components/controls";
 import { closeSheet, openSheet, Sheet } from "@/components/sheet";
 import { checkEmail, checkPassword, EMAIL_MAX, PASSWORD_MAX, PASSWORD_MIN } from "@/features/auth/validate";
 import { format } from "@/i18n";
-import { useMessages } from "@/i18n/client";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { chooseLanguage } from "@/lib/chosen-language";
+import type { Language } from "@/lib/language";
 import { useMe, type Me } from "@/lib/me";
 
 import { changeEmail, setPassword } from "./account-api";
@@ -23,7 +25,8 @@ function useReadyMe(): Me | undefined {
 }
 
 /**
- * The Account sheet (COURTAL-201), from Profile's settings: the email, the password and how you sign in.
+ * The Account sheet (COURTAL-201), from Profile's settings: the email, the password, how you sign in and the
+ * language.
  * Changing the email or the password opens on top of it.
  */
 export function AccountSheets() {
@@ -79,7 +82,49 @@ function Account({ me }: { me: Me }) {
           </li>
         ))}
       </ul>
+      <LanguageRow byHand={me.languageSetByHand} />
     </div>
+  );
+}
+
+/** Each language in its own words, so it is found in a page one cannot read. */
+const LANGUAGE_NAMES: { value: Language; label: string }[] = [
+  { value: "ro", label: "Română" },
+  { value: "en", label: "English" },
+];
+
+/**
+ * The language, picked by hand (COURTAL-196). The page loads again in it, with this sheet still open. From
+ * then on it wins over the browser's, on every device and in emails and notifications.
+ */
+function LanguageRow({ byHand }: { byHand: boolean }) {
+  const t = useMessages().account;
+  const shown = useLanguage();
+  const id = useId();
+  const [picked, setPicked] = useState<Language | null>(null);
+
+  async function pick(language: Language) {
+    // The language on screen can be picked too, so that it stays when the browser's changes.
+    if (picked || (byHand && language === shown)) return;
+    setPicked(language);
+    if (await chooseLanguage(language)) return;
+    setPicked(null);
+    showToast(t.languageFailed);
+  }
+
+  return (
+    <>
+      <h3 id={id} className={styles.heading}>
+        {t.language}
+      </h3>
+      <SegmentedControl<Language>
+        labelledBy={id}
+        className={styles.languages}
+        options={LANGUAGE_NAMES}
+        value={picked ?? shown}
+        onChange={(language) => void pick(language)}
+      />
+    </>
   );
 }
 

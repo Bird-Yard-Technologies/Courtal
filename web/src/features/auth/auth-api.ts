@@ -2,6 +2,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { Language } from "@/lib/language";
+import { keepLanguage } from "@/lib/chosen-language";
 import { navigation, noteSession } from "@/lib/session";
 import { NEXT_PARAM, safeNext } from "@/lib/session-paths";
 import { PLACE_SHEET } from "@/features/place/place";
@@ -84,6 +85,8 @@ async function open(
       if (answer.response.ok) {
         const session = answer.data as components["schemas"]["Session"] | undefined;
         noteSession(session?.accessTokenExpiresAt, answer.response);
+        // A language picked by hand, perhaps on another device: the first page opens in it.
+        if (session?.user) keepLanguage(session.user);
         newUser = session?.newUser === true;
       }
       return answer;

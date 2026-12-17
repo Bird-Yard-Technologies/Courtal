@@ -63,6 +63,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
   - **1024 px and wider (decision D1, the COURTAL-39 mock-ups):** a 640 px column in the middle with the side rail on the left. When a side panel opens, the column moves left to stay clear of it.
 - **Languages (decision D4):**
   - **Same addresses in both languages:** `src/proxy.ts` rewrites `/games` to `/ro/games` or `/en/games` from the `Accept-Language` header: Romanian when the browser's first language is Romanian, otherwise English. Both are built ahead.
+  - **Picked by hand (COURTAL-196):** a signed-in person can pick the language on the Account sheet. It is saved with the account (`Me.language` with `languageSetByHand`) and kept in the website's own cookie, `courtal_language`, which the proxy reads before the browser's language. `LanguageKeeper` brings a choice made on another device here. Without a choice it tells the account the browser's language, so emails and notifications match the website. Signing out removes the cookie: signed out, the browser decides.
   - **Texts:** every text is in `src/i18n/en.json` and `src/i18n/ro.json`. The English file has the prototype's wording.
     - Server Components read them with `getMessages()` from `@/i18n/server`.
     - Client Components read them with `useMessages()` from `@/i18n/client`.
