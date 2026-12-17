@@ -416,7 +416,10 @@
     "saved": "Game updated",
     "saveFailed": "The game could not be updated. Try again.",
     "spotTaken": "Players already in keep their spots. Leave room for them.",
-    "loadFailed": "This game could not be loaded."
+    "loadFailed": "This game could not be loaded.",
+    "forGroup": "For a group",
+    "repeatWeeklyGroup": "Every {weekday} at {time}. Your group signs up each time.",
+    "repeatBiweeklyGroup": "Every other {weekday} at {time}. Your group signs up each time."
   },
   "findMatch": {
     "title": "Find a match",
@@ -947,7 +950,59 @@
     "left": "You left the group",
     "actionFailed": "That did not work. Try again.",
     "failed": "This group could not be loaded.",
-    "sportCity": "{sport}, {city}"
+    "sportCity": "{sport}, {city}",
+    "signUp": "Sign-up",
+    "rule": "Who gets the spots",
+    "rules": {
+      "first_come": "First to sign up",
+      "rotation": "Take turns by group",
+      "sat_out_first": "Who sat out last time first",
+      "reliable_first": "Most reliable first",
+      "organiser_picks": "You pick"
+    },
+    "ruleNotes": {
+      "first_come": "Spots go in sign-up order.",
+      "rotation": "The groups take turns having priority, one game each.",
+      "sat_out_first": "Who signed up and did not play last time goes first.",
+      "reliable_first": "Fewest late cancellations and no-shows in the last 90 days go first.",
+      "organiser_picks": "Nobody gets a spot until you move them to playing."
+    },
+    "subgroupCount": "How many groups take turns",
+    "subgroupLetter": "Group {letter}",
+    "noSubgroup": "No group",
+    "subgroupOf": "{name}'s group",
+    "subgroupNote": "Members without a group come last.",
+    "lastAfterLate": "Cancelled late or did not come last time: last on the list",
+    "times": "When",
+    "timeNames": {
+      "opensAt": "Sign-up opens",
+      "closesAt": "Sign-up closes",
+      "lateAfter": "Cancelling is late after"
+    },
+    "daysBefore": {
+      "2": "2 days before",
+      "1": "The day before",
+      "0": "On the day"
+    },
+    "dayOf": "{what}, day",
+    "timeOf": "{what}, time",
+    "timesOrder": "Sign-up has to open before it closes, and close before cancelling counts as late.",
+    "waves": "If nobody takes a free spot in time",
+    "waveWait": "Wait between waves",
+    "waveMinutes": {
+      "30": "30 minutes",
+      "60": "1 hour",
+      "120": "2 hours"
+    },
+    "lastWave": "Then",
+    "lastWaves": {
+      "nobody": "Tell you",
+      "other_group": "Ask another of your groups",
+      "everyone": "Open the spot to everyone, with your approval"
+    },
+    "otherGroup": "Which group",
+    "noOtherGroup": "You have no other group of this sport.",
+    "subgroupsFailed": "The groups could not be saved. Try again."
   },
   "groupInvite": {
     "invited": "{name} invited you",

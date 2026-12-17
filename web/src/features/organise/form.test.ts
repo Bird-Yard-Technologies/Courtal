@@ -280,6 +280,14 @@ describe("one part at a time", () => {
 });
 
 describe("the game sent to the API", () => {
+  it("is for a group when one is chosen, and stops being one with Find one later or another sport", () => {
+    let state = apply(kitGame(), { type: "group", groupId: "g1" });
+    expect(toGameInput(reference, state).groupId).toBe("g1");
+    expect(toGameInput(reference, apply(state, { type: "court", court: "find_later" })).groupId).toBeNull();
+    state = apply(state, { type: "sport", sportId: "tennis" });
+    expect(state.groupId).toBeNull();
+  });
+
   it("matches the screenshot's game", () => {
     expect(toGameInput(reference, kitGame())).toEqual({
       sportId: "football",
@@ -299,6 +307,7 @@ describe("the game sent to the API", () => {
       openToEveryone: false,
       publicPositionIds: [],
       linkJoin: "instant",
+      groupId: null,
       organiserPositionId: "gk",
       namedPlayers: [
         { positionId: "def", name: "Vlad" },

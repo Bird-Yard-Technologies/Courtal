@@ -45,6 +45,8 @@ export type OrganiseState = {
   closedRows: number[];
   /** How people with the invite link join (D2). Starts on "join straight away" (team answer, 2026-12-09). */
   linkJoin: LinkJoin;
+  /** "For a group" (COURTAL-161): one of my groups of the game's sport, whose members sign up. */
+  groupId: string | null;
 };
 
 /** The organiser's first choices, from the prototype: Intermediate, I have a court, 90 minutes, once. */
@@ -123,6 +125,7 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     openToEveryone: false,
     closedRows: [],
     linkJoin: DEFAULTS.linkJoin,
+    groupId: null,
   };
 }
 
@@ -272,6 +275,8 @@ export type Action =
   | { type: "openToEveryone"; on: boolean }
   | { type: "toggleOpenRow"; row: number }
   | { type: "linkJoin"; linkJoin: LinkJoin }
+  /** "For a group", or `null` for none. */
+  | { type: "group"; groupId: string | null }
   | { type: "reset"; state: OrganiseState };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -299,6 +304,8 @@ export function makeReducer(reference: OrganiseReference) {
           formatId: sport.defaultFormatId,
           ...venueAfter(reference, state, { sportId: sport.id, cityId: state.cityId }),
           adding: null,
+          // A group is of one sport.
+          groupId: sport.id === state.sportId ? state.groupId : null,
         };
         return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
       }
@@ -366,7 +373,10 @@ export function makeReducer(reference: OrganiseReference) {
       case "venueText":
         return { ...state, venueId: null, venueText: action.value };
       case "court":
-        return { ...state, court: action.court };
+        // A group's game needs its court (GameInput.groupId).
+        return { ...state, court: action.court, groupId: action.court === "have" ? state.groupId : null };
+      case "group":
+        return { ...state, groupId: action.groupId };
       case "day":
         return { ...state, day: action.date };
       case "hour": {
@@ -457,6 +467,8 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     // Without positions, an empty list opens every spot (GameInput.publicPositionIds).
     publicPositionIds: openToEveryone && withPositions ? openRows.map((i) => rows[i].positionId!) : [],
     linkJoin: state.linkJoin,
+    // Always sent, so that an edit keeps the game's group, or none.
+    groupId: later ? null : state.groupId,
     organiserPositionId,
     namedPlayers,
   };
