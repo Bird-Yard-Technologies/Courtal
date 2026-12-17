@@ -171,6 +171,45 @@ class SignUpNotifications {
                         (lang, n) -> NotificationTexts.spotNotFilled(lang, g.title(lang), g.start())));
     }
 
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.NotEnoughPlayers e) {
+        GameInfo g = game(e.gameId());
+        if (g == null) {
+            return;
+        }
+        safely(
+                e,
+                () -> notifications.notify(
+                        e.organiserId(),
+                        NotificationType.not_enough_players,
+                        e.gameId(),
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.notEnoughPlayers(
+                                lang, g.title(lang), g.start(), e.players(), e.minimum())));
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.SignUpReminder e) {
+        GameInfo g = game(e.gameId());
+        if (g == null) {
+            return;
+        }
+        for (UUID member : e.members()) {
+            safely(
+                    e,
+                    () -> notifications.notify(
+                            member,
+                            NotificationType.sign_up_reminder,
+                            e.gameId(),
+                            null,
+                            e.gameId().toString(),
+                            (lang, n) -> NotificationTexts.signUpReminder(lang, g.title(lang), g.start(), g.closes())));
+        }
+    }
+
     /** A position by its singular name; none with positions off or for a generic spot. */
     private record Position(String en, String ro) {
         String in(Language lang) {

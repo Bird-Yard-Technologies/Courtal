@@ -47,7 +47,8 @@ final class SignUpRules {
             Time lateAfter,
             int waveMinutes,
             String lastWave,
-            UUID lastWaveGroupId) {
+            UUID lastWaveGroupId,
+            Integer minPlayers) {
 
         boolean rotation() {
             return "rotation".equals(rule);
@@ -64,6 +65,7 @@ final class SignUpRules {
                     LastWaveDto.fromValue(lastWave));
             dto.setSubgroupCount(subgroupCount);
             dto.setLastWaveGroupId(lastWaveGroupId);
+            dto.setMinPlayers(minPlayers);
             return dto;
         }
     }
@@ -82,6 +84,7 @@ final class SignUpRules {
                 new Time(1, LocalTime.of(22, 0)),
                 60,
                 "nobody",
+                null,
                 null);
     }
 
@@ -130,6 +133,10 @@ final class SignUpRules {
         if (!"other_group".equals(lastWave) && otherGroup != null) {
             throw field("lastWaveGroupId", "Choose a group only when the last wave is another group.");
         }
+        Integer min = in.getMinPlayers();
+        if (min != null && (min < 2 || min > 14)) {
+            throw field("minPlayers", "Choose a minimum of 2 to 14 players.");
+        }
         return new Settings(
                 rule,
                 Boolean.TRUE.equals(in.getLastAfterLateCancel()),
@@ -139,7 +146,8 @@ final class SignUpRules {
                 late,
                 in.getWaveMinutes().getValue(),
                 lastWave,
-                otherGroup);
+                otherGroup,
+                min);
     }
 
     /** Whether cancelling becomes late before a game that starts at {@code start} on its day. */

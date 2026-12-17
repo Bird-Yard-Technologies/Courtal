@@ -20,8 +20,9 @@ import org.springframework.stereotype.Service;
 /**
  * Attendance (F5, COURTAL-155): whether each player came. From the game's start every player with a spot is
  * {@code came} until the organiser changes it, so only the changes are stored ({@code attendance_records}). A player
- * with a spot who leaves a group's game after the group's {@code lateAfter} gets {@code late_cancel}, and stays on the
- * organiser's list as a late leaver. The organiser sets attendance from the start until 30 days after it
+ * with a spot who leaves a group's game after the group's {@code lateAfter}, or a game outside a group less than its
+ * {@code lateCancelHours} before the start (COURTAL-189), gets {@code late_cancel}, and stays on the organiser's list
+ * as a late leaver. The organiser sets attendance from the start until 30 days after it
  * ({@link CostSplits#setAttendance}); a player sees only their own, in the game sheet.
  */
 @Service
@@ -56,10 +57,17 @@ public class Attendances {
      */
     boolean recordLeave(Game game, Membership left) {
         Instant now = clock.instant();
-        boolean late = game.getSignUpLateAfter() != null
-                ? !now.isBefore(game.getSignUpLateAfter())
-                : lateCancels.isLate(game.getGroupId(), game.getStartsAt(), now);
-        if (left.getRole() != MembershipRole.player || game.getGroupId() == null || !late) {
+        boolean late;
+        if (game.getGroupId() == null) {
+            // Outside a group: the organiser's own late time, if any (COURTAL-189).
+            Instant from = game.lateCancelFrom();
+            late = from != null && !now.isBefore(from);
+        } else {
+            late = game.getSignUpLateAfter() != null
+                    ? !now.isBefore(game.getSignUpLateAfter())
+                    : lateCancels.isLate(game.getGroupId(), game.getStartsAt(), now);
+        }
+        if (left.getRole() != MembershipRole.player || !late) {
             return false;
         }
         set(game.getId(), left.getId(), left.getUserId(), AttendanceDto.LATE_CANCEL);
@@ -113,6 +121,36 @@ public class Attendances {
                 .map(AttendanceDto::fromValue)
                 .findFirst()
                 .orElse(null);
+    }
+
+    /**
+     * The late leavers of a game: memberships that left after the late time and have no spot now, whose attendance is
+     * still {@code late_cancel}: one the organiser excused is no longer late. Only the organiser and the player see them.
+     */
+    java.util.Set<UUID> lateLeavers(Game game) {
+        List<UUID> left = game.getMemberships().stream()
+                .filter(m -> m.getRole() == MembershipRole.player && m.getStatus() == MembershipStatus.left)
+                .map(Membership::getId)
+                .toList();
+        if (left.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(jdbc.queryForList(
+                "SELECT membership_id FROM attendance_records WHERE game_id = :game AND membership_id IN (:ids)"
+                        + " AND attendance = 'late_cancel'",
+                new MapSqlParameterSource().addValue("game", game.getId()).addValue("ids", left),
+                UUID.class));
+    }
+
+    /** Whether I left this game late and have no spot in it now ({@code GameDetail.myLeftLate}). */
+    boolean leftLate(Game game, UUID viewer, java.util.Set<UUID> lateLeavers) {
+        if (viewer == null || lateLeavers.isEmpty()) {
+            return false;
+        }
+        boolean inNow = game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()));
+        return !inNow
+                && game.getMemberships().stream()
+                        .anyMatch(m -> lateLeavers.contains(m.getId()) && viewer.equals(m.getUserId()));
     }
 
     /** Someone who left late and is back in the same game did not cancel after all. */
