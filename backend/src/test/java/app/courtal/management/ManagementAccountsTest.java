@@ -56,8 +56,10 @@ class ManagementAccountsTest extends GameTestSupport {
     }
 
     private HttpResponse<String> choosePassword(String token) throws Exception {
+        // As the apps call it: no cookies, so no CSRF token.
         return send(HttpRequest.newBuilder(url("/api/v1/auth/password-reset/confirm"))
                 .header("Content-Type", "application/json")
+                .header("Courtal-Session", "body")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(
                         json.createObjectNode().put("token", token).put("newPassword", "the-venue-password-1"))))
                 .build());
