@@ -1,0 +1,219 @@
+{
+  "description": "Test fixture for COURTAL-180: the new shape of docs/level-survey.md.",
+  "scale": {
+    "min": 0.0,
+    "max": 7.0,
+    "step": 0.1,
+    "selfAdjust": 0.5
+  },
+  "bands": [
+    {
+      "from": 0.0,
+      "en": "New to the sport",
+      "ro": "Nou în acest sport",
+      "descriptionEn": "You are just starting, or have only tried it a few times.",
+      "descriptionRo": "Abia începi sau ai încercat doar de câteva ori."
+    },
+    {
+      "from": 1.0,
+      "en": "Beginner",
+      "ro": "Începător",
+      "descriptionEn": "You know the rules and the basic moves, and you can take part in an easy game.",
+      "descriptionRo": "Știi regulile și mișcările de bază și poți juca într-un meci ușor."
+    },
+    {
+      "from": 2.0,
+      "en": "Improver",
+      "ro": "În progres",
+      "descriptionEn": "You play regularly and hold your own in relaxed games, with plenty of mistakes.",
+      "descriptionRo": "Joci des și te descurci în meciuri relaxate, cu destule greșeli."
+    },
+    {
+      "from": 3.0,
+      "en": "Intermediate",
+      "ro": "Intermediar",
+      "descriptionEn": "You control most situations at a steady pace and start to play with a plan.",
+      "descriptionRo": "Controlezi majoritatea situațiilor într-un ritm constant și începi să joci cu un plan."
+    },
+    {
+      "from": 4.0,
+      "en": "Advanced",
+      "ro": "Avansat",
+      "descriptionEn": "You have every skill of the game, keep a high pace and make few unforced mistakes.",
+      "descriptionRo": "Ai toate abilitățile jocului, ții un ritm ridicat și faci puține greșeli neforțate."
+    },
+    {
+      "from": 5.0,
+      "en": "Expert",
+      "ro": "Expert",
+      "descriptionEn": "You compete in leagues or tournaments and adapt your game to the opponent.",
+      "descriptionRo": "Joci în ligi sau turnee și îți adaptezi jocul după adversar."
+    },
+    {
+      "from": 6.0,
+      "en": "Elite",
+      "ro": "Elită",
+      "descriptionEn": "You compete at a high level, in federation competitions or semi-professionally.",
+      "descriptionRo": "Joci la nivel înalt, în competiții federale sau semiprofesionist."
+    }
+  ],
+  "versions": {
+    "football": 2
+  },
+  "sports": {
+    "football": [
+      {
+        "id": "position",
+        "scored": false,
+        "en": "Where do you usually play?",
+        "ro": "Unde joci de obicei?",
+        "answers": [
+          {
+            "id": "gk",
+            "en": "Answer gk",
+            "ro": "Răspuns gk",
+            "positionId": "gk"
+          },
+          {
+            "id": "def",
+            "en": "Answer def",
+            "ro": "Răspuns def",
+            "positionId": "def"
+          },
+          {
+            "id": "any",
+            "en": "Answer any",
+            "ro": "Răspuns any"
+          }
+        ]
+      },
+      {
+        "id": "keeper",
+        "scored": true,
+        "weight": 2.0,
+        "en": "In goal...",
+        "ro": "În poartă...",
+        "showIf": {
+          "question": "position",
+          "answers": [
+            "gk"
+          ]
+        },
+        "answers": [
+          {
+            "id": "1",
+            "en": "Answer 1",
+            "ro": "Răspuns 1",
+            "value": 1.0
+          },
+          {
+            "id": "2",
+            "en": "Answer 2",
+            "ro": "Răspuns 2",
+            "value": 4.0
+          }
+        ]
+      },
+      {
+        "id": "ball",
+        "scored": true,
+        "weight": 2.0,
+        "en": "With the ball...",
+        "ro": "Cu mingea...",
+        "noteEn": "Think of a normal game.",
+        "noteRo": "Gândește-te la un meci obișnuit.",
+        "showIf": {
+          "question": "position",
+          "answers": [
+            "any",
+            "def"
+          ]
+        },
+        "answers": [
+          {
+            "id": "1",
+            "en": "Answer 1",
+            "ro": "Răspuns 1",
+            "value": 1.0
+          },
+          {
+            "id": "2",
+            "en": "Answer 2",
+            "ro": "Răspuns 2",
+            "value": 4.0
+          }
+        ]
+      },
+      {
+        "id": "now",
+        "scored": true,
+        "weight": 1.5,
+        "en": "What do you play now?",
+        "ro": "Ce joci acum?",
+        "answers": [
+          {
+            "id": "first",
+            "en": "Answer first",
+            "ro": "Răspuns first",
+            "value": 0.5,
+            "cap": 1.5,
+            "descriptionEn": "Not a full game yet.",
+            "descriptionRo": "Încă nu un meci întreg."
+          },
+          {
+            "id": "league",
+            "en": "Answer league",
+            "ro": "Răspuns league",
+            "value": 4.0
+          }
+        ]
+      },
+      {
+        "id": "recency",
+        "scored": true,
+        "weight": 0.0,
+        "en": "When did you last play every week?",
+        "ro": "Când ai jucat ultima dată în fiecare săptămână?",
+        "answers": [
+          {
+            "id": "now",
+            "en": "Answer now",
+            "ro": "Răspuns now"
+          },
+          {
+            "id": "older",
+            "en": "Answer older",
+            "ro": "Răspuns older",
+            "limit": {
+              "questions": [
+                "highest"
+              ],
+              "max": 3.5
+            }
+          }
+        ]
+      },
+      {
+        "id": "highest",
+        "scored": true,
+        "weight": 1.0,
+        "en": "Highest level ever?",
+        "ro": "Cel mai înalt nivel?",
+        "answers": [
+          {
+            "id": "friends",
+            "en": "Answer friends",
+            "ro": "Răspuns friends",
+            "value": 2.0
+          },
+          {
+            "id": "senior",
+            "en": "Answer senior",
+            "ro": "Răspuns senior",
+            "value": 5.5
+          }
+        ]
+      }
+    ]
+  }
+}
