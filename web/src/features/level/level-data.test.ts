@@ -84,8 +84,11 @@ describe("level data", () => {
   it("sends the answers and gets the level", async () => {
     fetchMock.mockResolvedValueOnce(json(level("tennis", 3.4)));
     const answers = [{ questionId: "placement", answerId: "intermediate" }];
-    expect(await sendSurvey("tennis", answers)).toMatchObject({ sportId: "tennis", level: 3.4 });
-    expect(await sent()).toEqual({ call: "POST /api/v1/me/levels/tennis/survey", body: { answers } });
+    expect(await sendSurvey("tennis", 2, answers)).toMatchObject({ sportId: "tennis", level: 3.4 });
+    expect(await sent()).toEqual({
+      call: "POST /api/v1/me/levels/tennis/survey",
+      body: { version: 2, answers },
+    });
   });
 
   it("moves the level by an adjustment", async () => {
@@ -94,9 +97,15 @@ describe("level data", () => {
     expect(await sent()).toEqual({ call: "PATCH /api/v1/me/levels/tennis", body: { adjustment: 0.3 } });
   });
 
+  it("says when the survey changed since it was loaded", async () => {
+    fetchMock.mockResolvedValueOnce(json({ type: "survey-changed", status: 409 }, 409));
+    expect(await sendSurvey("tennis", 1, [])).toBe("changed");
+  });
+
   it("gives nothing when sending or moving fails", async () => {
+    fetchMock.mockResolvedValue(json({ status: 500 }, 500));
+    expect(await sendSurvey("tennis", 1, [])).toBeNull();
     fetchMock.mockResolvedValue(json({ status: 409 }, 409));
-    expect(await sendSurvey("tennis", [])).toBeNull();
     expect(await moveLevel("tennis", 0.3)).toBeNull();
   });
 

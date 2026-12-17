@@ -304,6 +304,7 @@
     "unleveled": "Unleveled",
     "setLevel": "Set your level",
     "changeLevel": "Change your level",
+    "newSurvey": "Take the new survey",
     "addSport": "Add a sport",
     "noSports": "Add the sports you play and set your level.",
     "badges": "Badges",
@@ -716,7 +717,11 @@
     "move": "Not quite right? Move it by up to {n}.",
     "moveFailed": "Your level could not be saved. Try again.",
     "done": "Done",
-    "again": "Take the survey again"
+    "again": "Take the survey again",
+    "contextNote": "This does not change your level.",
+    "surveyChanged": "The questions have changed. Start again with the new ones.",
+    "newSurvey": "Take the new survey",
+    "newSurveyNote": "The {sport} questions have changed since you answered them."
   },
   "notifications": {
     "title": "Notifications",

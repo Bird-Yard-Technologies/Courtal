@@ -131,6 +131,12 @@ describe("levelRows", () => {
       expect(rows[1]).toMatchObject({ level: "Unleveled", bars: 7, filled: 0, surveyed: false });
     });
 
+    it("offers the new survey in place of the games played when the level came from an older one", () => {
+      const older = { ...TENNIS_LEVEL, surveyVersion: 1, currentSurveyVersion: 2 };
+      expect(levelRows(surveyed, STATS, [older], en.ref, en.t, "en")[0].note).toBe("Take the new survey");
+      expect(levelRows(surveyed, STATS, [TENNIS_LEVEL], en.ref, en.t, "en")[0].note).toBe("3 games played");
+    });
+
     it("shows the number alone until the bands have loaded, or when they could not be", () => {
       expect(levelRows(surveyed, STATS, undefined, en.ref, en.t, "en")[0].level).toBe("3.4");
       expect(levelRows(surveyed, STATS, null, en.ref, en.t, "en")[0].level).toBe("3.4");
