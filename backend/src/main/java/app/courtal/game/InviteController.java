@@ -120,7 +120,8 @@ class InviteController implements InvitesApi {
                 LinkJoinDto.fromValue(game.getLinkJoin().name()),
                 open,
                 players,
-                mine));
+                mine,
+                null)); // notes: stored from COURTAL-213
     }
 
     @Override

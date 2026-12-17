@@ -100,7 +100,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
 | `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
 | `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |
-| `game-not-found` | 404 | No such game, or the user is not its organiser |
+| `game-not-found` | 404 | No such game, or the user is not its organiser; reporting the notes of a game the user cannot see, or that has none |
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
 | `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
@@ -122,6 +122,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `place-not-found` | 404 | A place id that does not exist, or a location outside Romania |
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
+| `not-a-late-leaver` | 409 | Including in the cost split, or leaving out, a player who has a spot |
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
 | `series-not-found` | 404 | A series that does not exist or that the user does not organise |
 | `series-ended` | 409 | Changing a series that was ended |
