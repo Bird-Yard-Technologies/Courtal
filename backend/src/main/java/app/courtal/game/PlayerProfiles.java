@@ -58,6 +58,7 @@ public class PlayerProfiles {
                         userId,
                         firstName,
                         firstName.substring(0, 1).toUpperCase(),
+                        null, // avatarUrl: photos are served from COURTAL-205
                         sportId,
                         level == null ? null : LevelIdDto.fromValue(level),
                         stats.gamesPlayed(List.of(userId), sportId).getOrDefault(userId, 0),
