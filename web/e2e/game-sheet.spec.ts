@@ -164,11 +164,19 @@ type Server = {
   payment: object | null;
 };
 
-async function setUp(page: Page, baseURL: string | undefined, status: Status = null) {
+/** `prefers` is the position you set for football in Profile (COURTAL-195). */
+async function setUp(page: Page, baseURL: string | undefined, status: Status = null, prefers?: string) {
   const server: Server = { status, asked: [], spotDeleted: 0, profilesAsked: [], payment: null };
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
   await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
-  await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: ME }));
+  await page.route("**/api/v1/me", (route: Route) =>
+    route.fulfill({
+      json: {
+        ...ME,
+        sports: prefers ? [{ sportId: "football", levelId: null, preferredPositionId: prefers }] : [],
+      },
+    }),
+  );
   await page.route("**/api/v1/auth/csrf", (route: Route) => route.fulfill({ status: 204 }));
   // The list keeps what it said when the page loaded, as a real list would until it is loaded again.
   const listed = status;
@@ -304,6 +312,30 @@ test.describe("Game sheet", () => {
     await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
     const results = await new AxeBuilder({ page }).include('dialog[data-sheet="game"]').analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("picks the position you prefer when it is open, and lets you pick another", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, null, "gk");
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByRole("radio", { name: /Goalkeeper/ })).toBeChecked();
+    await expect(s.getByRole("button", { name: "Ask to join as goalkeeper" })).toBeEnabled();
+    await s.getByRole("radio", { name: /Forward/ }).click();
+    await s.getByRole("button", { name: "Ask to join as forward" }).click();
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    expect(server.asked).toEqual([{ positionId: "fwd" }]);
+  });
+
+  test("picks nothing for you when the position you prefer is full", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, null, "mid");
+    await openFromHome(page);
+    const picker = sheet(page).getByRole("group", { name: "Pick your position" });
+    await expect(picker.getByRole("radio")).toHaveCount(3);
+    await expect(picker.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(sheet(page).getByRole("button", { name: "Pick a position first" })).toBeDisabled();
   });
 
   test("asks to join as the position picked, waits for the organiser, and cancels", async ({

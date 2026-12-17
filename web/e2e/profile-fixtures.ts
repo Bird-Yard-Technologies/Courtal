@@ -227,6 +227,8 @@ export type ProfileServer = {
   failWrites: boolean;
   /** Answer the request for a survey's questions with an error. */
   failSurvey: boolean;
+  /** The sports whose position was chosen by hand, as the backend keeps it (COURTAL-195). */
+  positionsByHand: string[];
   /** Surveys in the new shape in place of version 1, and a survey that changes while answered (COURTAL-181). */
   surveys?: LevelServer["surveys"];
   changeSurvey?: LevelServer["changeSurvey"];
@@ -251,6 +253,7 @@ export async function setUpProfile(
     writes: [],
     failWrites: false,
     failSurvey: false,
+    positionsByHand: [],
     surveys: changes.surveys,
     changeSurvey: changes.changeSurvey,
   };
@@ -281,7 +284,14 @@ export async function setUpProfile(
   await page.route("**/api/v1/me/sports", async (route) => {
     record(route);
     if (server.failWrites) return route.fulfill(problem);
-    server.me = { ...server.me, sports: route.request().postDataJSON().sports };
+    const { sports } = route.request().postDataJSON() as { sports: Sport[] };
+    for (const sport of sports) {
+      const before = server.me.sports.find((one) => one.sportId === sport.sportId);
+      if ((before?.preferredPositionId ?? null) !== sport.preferredPositionId) {
+        server.positionsByHand.push(sport.sportId);
+      }
+    }
+    server.me = { ...server.me, sports };
     return route.fulfill({ json: server.me });
   });
   await setUpLevels(page, server, record, changes.language);
