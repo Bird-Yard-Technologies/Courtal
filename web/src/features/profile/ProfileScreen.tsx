@@ -15,6 +15,8 @@ import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { NOTIFICATIONS_SHEET } from "@/features/notifications/NotificationsSheet";
+import { PLACE_SHEET } from "@/features/place/place";
+import { useCityName } from "@/features/place/place-api";
 import { BLOCKED_SHEET } from "@/features/safety/BlockedSheet";
 import { resetMe, useMe } from "@/lib/me";
 import { forgetSession, navigation } from "@/lib/session";
@@ -50,6 +52,8 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const today = useToday();
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
+  const cityName = useCityName(me?.cityId, reference.cities);
+  const placeName = me?.place?.name ?? cityName;
   const data = useProfileData(!!me);
   const levels = useMyLevels(me?.id);
 
@@ -148,7 +152,20 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
         <Avatar name={me?.firstName ?? ""} tone="you" size="large" />
         <div className={styles.who}>
           <p className={styles.name}>{me?.firstName}</p>
-          <p className={styles.city}>{me ? (reference.cities[me.cityId] ?? "") : ""}</p>
+          {me ? (
+            // Your place (COURTAL-140), with Change. Before you set one, your city.
+            <p className={styles.city}>
+              <span className={styles.cityName}>{placeName}</span>
+              <button
+                type="button"
+                className={styles.cityChange}
+                aria-label={format(messages.place.changeLabel, { name: placeName })}
+                onClick={() => openSheet(PLACE_SHEET)}
+              >
+                {messages.place.change}
+              </button>
+            </p>
+          ) : null}
         </div>
         {me ? (
           <button

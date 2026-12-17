@@ -28,6 +28,8 @@ import { myGamesChanged } from "@/features/game/my-games";
 import { offerPush } from "@/features/notifications/push-offer";
 import { useMyGroups } from "@/features/groups/groups-api";
 import { rememberGame } from "@/features/share/game-cache";
+import { PlaceSearch } from "@/features/place/PlaceSearch";
+import { useCityName } from "@/features/place/place-api";
 
 import {
   asksScope,
@@ -187,7 +189,6 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const free = freeSpots(reference, state);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const withPositions = positionsEnabled(reference, state);
-  const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
   // How a series repeats changes with "This and the next ones", never for one game of it (COURTAL-92).
   const scoped = asksScope(edited);
   const noRepeat = hidesRepeat(edited, scope);
@@ -411,8 +412,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       <CityPicker
         labelledBy={`${id}-where`}
         cities={reference.cities}
-        cityId={city.id}
-        sub={city.id === "cluj" ? t.nearYou : t.otherCity}
+        cityId={state.cityId}
+        sub={state.cityId === (homeCity ?? "cluj") ? t.nearYou : t.otherCity}
         onPick={(cityId) => act({ type: "city", cityId })}
       />
 
@@ -831,7 +832,11 @@ function PlayerRow({
   );
 }
 
-/** "Where": the city, which opens a list of cities to pick from. The Find a match sheet uses it too. */
+/**
+ * "Where": the city, which opens the place search (decision D5, COURTAL-140) in place of the prototype's
+ * list of six cities. "Use my location" sets the player's place and picks its city; a town or commune
+ * found in the search picks its city for this form only. The Find a match sheet uses it too.
+ */
 export function CityPicker({
   labelledBy,
   cities,
@@ -846,15 +851,16 @@ export function CityPicker({
   onPick: (cityId: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const listId = useId();
-  const current = cities.find((c) => c.id === cityId) ?? cities[0];
+  const panelId = useId();
+  const seed = useMemo(() => Object.fromEntries(cities.map((c) => [c.id, c.label])), [cities]);
+  const label = useCityName(cityId, seed);
   return (
     <div className={styles.card}>
       <button
         type="button"
         className={styles.cityButton}
         aria-expanded={expanded}
-        aria-controls={listId}
+        aria-controls={panelId}
         aria-describedby={labelledBy}
         onClick={() => setExpanded(!expanded)}
       >
@@ -870,7 +876,7 @@ export function CityPicker({
           </svg>
         </span>
         <span className={styles.cityText}>
-          <span className={styles.cityName}>{current.label}</span>
+          <span className={styles.cityName}>{label}</span>
           <span className={styles.citySub}>{sub}</span>
         </span>
         <svg
@@ -892,23 +898,15 @@ export function CityPicker({
         </svg>
       </button>
       {expanded && (
-        <div id={listId} role="radiogroup" aria-labelledby={labelledBy}>
-          {cities.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="radio"
-              aria-checked={c.id === current.id}
-              className={styles.cityOption}
-              onClick={() => {
-                onPick(c.id);
-                setExpanded(false);
-              }}
-            >
-              <span className={styles.cityOptionLabel}>{c.label}</span>
-              <span className={styles.radio} aria-hidden="true" />
-            </button>
-          ))}
+        <div id={panelId} className={styles.cityPanel}>
+          <PlaceSearch
+            mode="choose"
+            autoFocus
+            onPicked={(place) => {
+              onPick(place.cityId);
+              setExpanded(false);
+            }}
+          />
         </div>
       )}
     </div>

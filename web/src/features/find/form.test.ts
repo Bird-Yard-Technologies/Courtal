@@ -87,11 +87,15 @@ describe("a new request", () => {
     expect(startFrom(reference, undefined)).toEqual({ sportId: "tennis", cityId: undefined });
   });
 
-  it("falls back to the first sport and Cluj-Napoca for unknown values", () => {
-    expect(initialState(reference, { sportId: "chess", cityId: "paris" })).toMatchObject({
+  it("falls back to the first sport for an unknown one, and to Cluj-Napoca with no city", () => {
+    expect(initialState(reference, { sportId: "chess" })).toMatchObject({
       sportId: "tennis",
       cityId: "cluj",
     });
+  });
+
+  it("starts in any city of the places list, not only the six of the seed (decision D5)", () => {
+    expect(initialState(reference, { cityId: "sibiu" }).cityId).toBe("sibiu");
   });
 
   it("cannot be sent until it has days and a time", () => {

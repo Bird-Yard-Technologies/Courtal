@@ -34,11 +34,40 @@
   overflow-wrap: anywhere;
 }
 
+/* Your place, then Change, a text button 44 px high that keeps the line's height. */
 .city {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 500;
   color: var(--color-ink-2);
+}
+
+.cityName {
+  overflow-wrap: anywhere;
+}
+
+.cityChange {
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cityChange:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
 }
 
 /* Change your name: a quiet pencil, 44 px to tap. */

@@ -15,6 +15,7 @@ import { organiseReference, shareReference } from "@/lib/reference/seed";
 import { ProfileSheets } from "@/features/profile/ProfileSheets";
 import { NotificationsSheet } from "@/features/notifications/NotificationsSheet";
 import { PushLinks } from "@/features/notifications/PushLinks";
+import { PlaceSheet } from "@/features/place/PlaceSheet";
 import { BlockedSheet } from "@/features/safety/BlockedSheet";
 import { GroupFormSheet } from "@/features/groups/GroupFormSheet";
 import { GroupSheet } from "@/features/groups/GroupSheet";
@@ -50,6 +51,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <ProfileSheets language={language} />
       {/* The notification settings (COURTAL-80) */}
       <NotificationsSheet />
+      {/* Your place, from the location or a search (COURTAL-140) */}
+      <PlaceSheet />
       {/* Report a player or a message, and the blocked people (COURTAL-171) */}
       <ReportSheet />
       <BlockedSheet />

@@ -8,7 +8,10 @@ import { initialOf } from "@/components/cards";
 import { CityPill, ProfileButton, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
+import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
+import { PLACE_SHEET } from "@/features/place/place";
+import { useCityName } from "@/features/place/place-api";
 import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
@@ -75,9 +78,14 @@ function HomeHeader({ cities }: { cities: Record<string, string> }) {
   const router = useRouter();
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
+  const city = useCityName(me?.cityId ?? "cluj", cities);
   return (
     <header className={styles.header}>
-      <CityPill city={cities[me?.cityId ?? "cluj"] ?? cities.cluj} />
+      <CityPill
+        city={city}
+        label={format(messages.place.cityLabel, { city })}
+        onClick={me ? () => openSheet(PLACE_SHEET) : undefined}
+      />
       <div className={styles.headerButtons}>
         <InboxButton />
         <ProfileButton

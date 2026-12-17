@@ -9,6 +9,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 import { organiseEntry } from "@/features/organise/preset";
+import { useCityName } from "@/features/place/place-api";
 
 import styles from "./courts.module.css";
 import {
@@ -41,7 +42,8 @@ export function CourtsScreen({ reference }: { reference: HomeReference }) {
   const sport = chosenSport ?? me?.mainSport ?? "all";
 
   const labels = Object.fromEntries(reference.sports.map((s) => [s.id, s.label]));
-  const city = me ? (reference.cities[me.cityId] ?? me.cityId) : "";
+  const cityName = useCityName(me?.cityId, reference.cities);
+  const city = me ? cityName : "";
   const shown = venues ? filterVenues(venues, query, sport) : [];
 
   return (

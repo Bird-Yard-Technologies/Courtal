@@ -66,11 +66,15 @@ describe("a new form", () => {
     expect(state.slots).toEqual([[{ kind: "you" }], [], [], []]);
   });
 
-  it("starts on the first sport when the user has no main sport, and in Cluj-Napoca for an unknown city", () => {
-    const state = initialState(reference, undefined, "nowhere");
+  it("starts on the first sport when the user has no main sport, and in Cluj-Napoca with no city", () => {
+    const state = initialState(reference);
     expect(state.sportId).toBe("tennis");
     expect(state.formatId).toBe("doubles");
     expect(state.cityId).toBe("cluj");
+  });
+
+  it("starts in any city of the places list, not only the six of the seed (decision D5)", () => {
+    expect(initialState(reference, undefined, "sibiu").cityId).toBe("sibiu");
   });
 });
 
