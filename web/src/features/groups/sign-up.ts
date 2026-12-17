@@ -17,6 +17,8 @@ export const RULES: readonly SignUpRule[] = [
 export const SUBGROUP_COUNTS = [2, 3, 4] as const;
 export const SUBGROUPS: readonly Subgroup[] = ["a", "b", "c", "d"];
 export const WAVES = [30, 60, 120] as const;
+/** "Play with at least" (COURTAL-193): from 2 to 14 players, or no minimum. */
+export const MIN_PLAYERS: readonly number[] = Array.from({ length: 13 }, (_, i) => i + 2);
 export const LAST_WAVES: readonly LastWave[] = ["nobody", "other_group", "everyone"];
 /** The three times, in the order they must come (SignUpSettings). */
 export const TIMES = ["opensAt", "closesAt", "lateAfter"] as const;
@@ -48,12 +50,21 @@ export function timesInOrder(settings: Pick<SignUpSettings, TimeKey>): boolean {
  * only when the last wave goes to one, and the minimum to play as it was.
  */
 export function settingsToSave(settings: SignUpSettings): SignUpSettings {
-  const { subgroupCount, lastWaveGroupId, ...rest } = settings;
+  const { subgroupCount, lastWaveGroupId, minPlayers, ...rest } = settings;
   return {
     ...rest,
+    // Left out, there is no minimum: the settings are replaced as a whole (GroupUpdate).
+    ...(typeof minPlayers === "number" ? { minPlayers } : {}),
     ...(settings.rule === "rotation" ? { subgroupCount: subgroupCount ?? 2 } : {}),
     ...(settings.lastWave === "other_group" && lastWaveGroupId ? { lastWaveGroupId } : {}),
   };
+}
+
+/** The settings with "Play with at least" set to `n`, or with no minimum for `null`. */
+export function withMinPlayers(settings: SignUpSettings, n: number | null): SignUpSettings {
+  const next = { ...settings };
+  delete next.minPlayers;
+  return n === null ? next : { ...next, minPlayers: n };
 }
 
 /** Subgroups beyond the count no longer exist: their members have none. */

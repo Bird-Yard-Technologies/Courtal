@@ -164,6 +164,8 @@ const TYPES = [
   "spot_offer",
   "spot_filled",
   "sign_up_reminder",
+  // COURTAL-193: the minimum to play.
+  "not_enough_players",
 ] as const;
 
 export type NotificationsServer = {
