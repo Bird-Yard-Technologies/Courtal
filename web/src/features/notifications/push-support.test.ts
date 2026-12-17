@@ -125,7 +125,7 @@ describe("settings", () => {
     expect(settings.items[1].push).toBe(true);
   });
 
-  it("lists every type of what the website has, in order (COURTAL-176)", () => {
+  it("lists every type of what the website has, in order (COURTAL-176, COURTAL-177)", () => {
     expect(SHOWN_TYPES).toEqual([
       "join_request",
       "request_accepted",
@@ -138,6 +138,14 @@ describe("settings", () => {
       "game_reminder",
       "confirm_reminder",
       "next_occurrence",
+      "group_join_request",
+      "group_invitation",
+      "group_request_accepted",
+      "sign_up_open",
+      "sign_up_reminder",
+      "sign_up_result",
+      "spot_offer",
+      "spot_filled",
       "match_found",
       "payment_request",
       "payment_reminder",

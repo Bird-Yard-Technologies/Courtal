@@ -6,9 +6,8 @@ export type NotificationSettings = components["schemas"]["NotificationSettings"]
 
 /**
  * The notification types the settings list, in order: requests and who comes and goes, the game itself,
- * repeating games, Find a match, payments and the chat (COURTAL-176). The group types join with their
- * screens (COURTAL-177), and the minimum to play with COURTAL-193. A type the server does not list yet is
- * left out.
+ * repeating games, groups and their sign-up (COURTAL-177), Find a match, payments and the chat
+ * (COURTAL-176). The minimum to play joins with COURTAL-193. A type the server does not list yet is left out.
  */
 export const SHOWN_TYPES = [
   "join_request",
@@ -22,6 +21,14 @@ export const SHOWN_TYPES = [
   "game_reminder",
   "confirm_reminder",
   "next_occurrence",
+  "group_join_request",
+  "group_invitation",
+  "group_request_accepted",
+  "sign_up_open",
+  "sign_up_reminder",
+  "sign_up_result",
+  "spot_offer",
+  "spot_filled",
   "match_found",
   "payment_request",
   "payment_reminder",

@@ -16,8 +16,10 @@ import { GAME_SHEET } from "@/features/game/GameSheet";
 import { PLAYER_SHEET } from "@/features/game/PlayerSheet";
 import { levelText } from "@/features/level/level";
 
+import { answerInvitation } from "@/features/group-invite/group-invite-api";
+
 import { GroupUnpaidList } from "./GroupUnpaid";
-import { act, type Group, type GroupMembers } from "./groups-api";
+import { act, groupsChanged, type Group, type GroupMembers } from "./groups-api";
 import styles from "./groups.module.css";
 
 /** The sheet's name in the URL: `?sheet=group:{groupId}`. */
@@ -35,6 +37,8 @@ type Asking = { kind: "remove"; person: Person } | { kind: "delete" } | { kind: 
  * - The organiser also sees "Want to join" with Accept and Decline, Remove on each member, Share invite
  *   for the group's link, "Add from people you played with", Edit and Delete group.
  * - A member can leave the group.
+ * - Someone the organiser invited, who opens it from the `group_invitation` notification, gets Accept and
+ *   Decline instead of the members (COURTAL-177).
  * Each change that removes someone asks first.
  */
 export function GroupSheet({ reference }: { reference: OrganiseReference }) {
@@ -96,6 +100,26 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
     showToast(ok ? done : t.actionFailed);
     if (ok && after) after();
     else load(groupId);
+  }
+
+  /** Accept or Decline the organiser's invitation (`myRole: invited`). */
+  async function answerMine(accept: boolean) {
+    if (busy || !groupId) return;
+    setBusy(true);
+    const answer = await answerInvitation(browserApi(), groupId, accept);
+    setBusy(false);
+    if (answer.kind === "member") {
+      showToast(messages.groupInvite.youreIn);
+      groupsChanged();
+      load(groupId);
+    } else if (answer.kind === "declined") {
+      showToast(messages.groupInvite.invitationDeclined);
+      groupsChanged();
+      closeSheet();
+    } else {
+      showToast(messages.groupInvite.failed);
+      load(groupId);
+    }
   }
 
   function answer(person: Person, accept: boolean) {
@@ -216,6 +240,20 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
               {t.edit}
             </Button>
           </div>
+        ) : group?.myRole === "invited" ? (
+          <div className={styles.footer}>
+            <Button
+              variant="white"
+              className={styles.footerButton}
+              disabled={busy}
+              onClick={() => void answerMine(false)}
+            >
+              {messages.groupInvite.decline}
+            </Button>
+            <Button className={styles.footerButton} disabled={busy} onClick={() => void answerMine(true)}>
+              {messages.groupInvite.accept}
+            </Button>
+          </div>
         ) : undefined
       }
     >
@@ -283,8 +321,14 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
             </>
           ) : null}
 
-          <h3 className={styles.label}>{t.members}</h3>
-          {members ? (
+          {group.myRole === "invited" ? (
+            <p className={styles.note}>
+              {format(messages.groupInvite.invitedNote, { name: group.organiserFirstName })}
+            </p>
+          ) : null}
+
+          {group.myRole === "invited" ? null : <h3 className={styles.label}>{t.members}</h3>}
+          {group.myRole === "invited" ? null : members ? (
             <ul className={styles.list} aria-label={t.members}>
               {members.members.map((person) => {
                 const me = person.userId === myId;
