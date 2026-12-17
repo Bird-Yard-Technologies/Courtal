@@ -24,6 +24,8 @@ import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 
 import { openChat } from "../chat/open-chat";
+import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
+import { reportParam } from "../safety/safety-api";
 import { PushAsk } from "../notifications/PushAsk";
 import { offerPush } from "../notifications/push-offer";
 
@@ -326,6 +328,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     openSheet(`${PLAYER_SHEET}:${row.userId}:${game.sportId}`);
   }
 
+  function reportNotes(game: GameDetail) {
+    const param = reportParam({ kind: "notes", gameId: game.id });
+    rememberReported(param, { name: game.organiser.firstName, text: game.notes ?? undefined });
+    openSheet(`${REPORT_SHEET}:${param}`);
+  }
+
   function openPerson(userId: string | null, opens: OrganiserPlayerRow["opens"], game: GameDetail) {
     if (opens === "you") {
       closeSheetsThen(() => router.push("/profile"));
@@ -458,6 +466,27 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 <CalendarIcon />
                 {t.addToCalendar}
               </a>
+            ) : null}
+            {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
+            {game.notes ? (
+              <section className={styles.notes} aria-labelledby={`notes-${game.id}`}>
+                <div className={styles.notesHead}>
+                  <h3 id={`notes-${game.id}`} className={styles.sectionTitle}>
+                    {t.notes}
+                  </h3>
+                  {mine ? null : (
+                    <button
+                      type="button"
+                      className={styles.notesReport}
+                      aria-label={messages.safety.reportNotes}
+                      onClick={() => reportNotes(game)}
+                    >
+                      {messages.safety.report}
+                    </button>
+                  )}
+                </div>
+                <p className={styles.notesText}>{game.notes}</p>
+              </section>
             ) : null}
 
             {mine ? (

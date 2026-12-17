@@ -10,12 +10,19 @@ export const REASONS: readonly ReportReason[] = ["harassment", "offensive", "spa
 /** The longest text a report takes. */
 export const MAX_REPORT_TEXT = 500;
 
-/** What is reported: a player, or a chat message (its sender is the player reported). */
-export type Reported = { kind: "player"; userId: string } | { kind: "message"; messageId: string };
+/**
+ * What is reported: a player, a chat message (its sender is the player reported), or a game's notes (its
+ * organiser is, COURTAL-214).
+ */
+export type Reported =
+  | { kind: "player"; userId: string }
+  | { kind: "message"; messageId: string }
+  | { kind: "notes"; gameId: string };
 
-/** The report sheet's parameter in the URL: `player:{userId}` or `message:{messageId}`. */
+/** The report sheet's parameter in the URL: `player:{userId}`, `message:{messageId}` or `notes:{gameId}`. */
 export function reportParam(reported: Reported): string {
-  return reported.kind === "player" ? `player:${reported.userId}` : `message:${reported.messageId}`;
+  if (reported.kind === "player") return `player:${reported.userId}`;
+  return reported.kind === "message" ? `message:${reported.messageId}` : `notes:${reported.gameId}`;
 }
 
 export function parseReportParam(param: string | undefined): Reported | null {
@@ -23,6 +30,7 @@ export function parseReportParam(param: string | undefined): Reported | null {
   if (!id) return null;
   if (kind === "player") return { kind, userId: id };
   if (kind === "message") return { kind, messageId: id };
+  if (kind === "notes") return { kind, gameId: id };
   return null;
 }
 
@@ -36,7 +44,13 @@ export async function sendReport(
 ): Promise<ReportResult> {
   try {
     const api = browserApi();
-    const what = reported.kind === "player" ? { userId: reported.userId } : { messageId: reported.messageId };
+    // Exactly one of userId, messageId and gameId.
+    const what =
+      reported.kind === "player"
+        ? { userId: reported.userId }
+        : reported.kind === "message"
+          ? { messageId: reported.messageId }
+          : { gameId: reported.gameId };
     const trimmed = text.trim();
     const { response } = await api.POST("/api/v1/reports", {
       body: { ...what, reason, ...(trimmed ? { text: trimmed } : {}) },

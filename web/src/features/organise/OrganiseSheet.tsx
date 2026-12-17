@@ -12,6 +12,7 @@ import {
   SegmentedControl,
   SwitchRow,
   TimeTile,
+  TextArea,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { format, type Messages } from "@/i18n";
@@ -53,6 +54,7 @@ import {
   LATE_HOURS,
   LENGTHS,
   makeReducer,
+  MAX_NOTES,
   missingIn,
   partOfField,
   partsOf,
@@ -227,8 +229,12 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     active: open && (!edit || !!(edited && editable(edited))),
   });
   /** A 400 that names fields marks their parts, each with the API's message. */
-  const refused = (problem: unknown) =>
-    steps.refuse(fieldErrors(problem, (field) => partOfField(field, state)));
+  const refused = (problem: unknown) => {
+    const errors = fieldErrors(problem, (field) => partOfField(field, state));
+    // The form keeps the notes short, so what is refused in them is a phone number, an email or a link.
+    if (errors.notes) errors.notes = t.notesContact;
+    return steps.refuse(errors);
+  };
   const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
@@ -735,6 +741,34 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
             onChange={(on) => act({ type: "linkJoin", linkJoin: on ? "instant" : "approval" })}
           />
         </div>
+      </FormPart>
+
+      {/* Optional, and never greyed out: it does not wait for anything (COURTAL-214). */}
+      <FormPart
+        ref={steps.ref("notes")}
+        labelledBy={`${id}-notes`}
+        error={steps.error("notes")}
+        lineId={`${id}-notes-line`}
+        head={
+          <h3 id={`${id}-notes`} className={styles.label}>
+            {t.notes}
+          </h3>
+        }
+      >
+        <TextArea
+          label={t.notes}
+          hideLabel
+          rows={3}
+          maxLength={MAX_NOTES}
+          placeholder={t.notesExample}
+          aria-invalid={steps.error("notes") ? true : undefined}
+          aria-describedby={`${steps.error("notes") ? `${id}-notes-line ` : ""}${id}-notes-hint`}
+          value={state.notes}
+          onChange={(event) => act({ type: "notes", value: event.target.value })}
+        />
+        <p id={`${id}-notes-hint`} className={styles.notesHint}>
+          {t.notesHint}
+        </p>
       </FormPart>
     </Sheet>
   );
