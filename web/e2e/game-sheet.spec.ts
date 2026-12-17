@@ -12,6 +12,11 @@ import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION, type FakePush } f
  * 15:00 in Cluj. Until sign-in exists on the website (COURTAL-54 and 55), the tests set the session cookie.
  */
 
+/** The tests' time: Thursday 10 December 2026, 15:00 in Cluj. */
+const NOW = new Date("2026-12-10T13:00:00Z");
+/** How often an open sheet asks again while you wait (POLL_MS in use-game-detail.ts). */
+const POLL_MS = 5_000;
+
 const ME_ID = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
 const ME = {
   id: ME_ID,
@@ -164,11 +169,19 @@ type Server = {
   payment: object | null;
 };
 
-async function setUp(page: Page, baseURL: string | undefined, status: Status = null) {
+/** `prefers` is the position you set for football in Profile (COURTAL-195). */
+async function setUp(page: Page, baseURL: string | undefined, status: Status = null, prefers?: string) {
   const server: Server = { status, asked: [], spotDeleted: 0, profilesAsked: [], payment: null };
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
-  await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
-  await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: ME }));
+  await page.clock.setFixedTime(NOW);
+  await page.route("**/api/v1/me", (route: Route) =>
+    route.fulfill({
+      json: {
+        ...ME,
+        sports: prefers ? [{ sportId: "football", levelId: null, preferredPositionId: prefers }] : [],
+      },
+    }),
+  );
   await page.route("**/api/v1/auth/csrf", (route: Route) => route.fulfill({ status: 204 }));
   // The list keeps what it said when the page loaded, as a real list would until it is loaded again.
   const listed = status;
@@ -306,6 +319,30 @@ test.describe("Game sheet", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("picks the position you prefer when it is open, and lets you pick another", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, null, "gk");
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByRole("radio", { name: /Goalkeeper/ })).toBeChecked();
+    await expect(s.getByRole("button", { name: "Ask to join as goalkeeper" })).toBeEnabled();
+    await s.getByRole("radio", { name: /Forward/ }).click();
+    await s.getByRole("button", { name: "Ask to join as forward" }).click();
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    expect(server.asked).toEqual([{ positionId: "fwd" }]);
+  });
+
+  test("picks nothing for you when the position you prefer is full", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, null, "mid");
+    await openFromHome(page);
+    const picker = sheet(page).getByRole("group", { name: "Pick your position" });
+    await expect(picker.getByRole("radio")).toHaveCount(3);
+    await expect(picker.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(sheet(page).getByRole("button", { name: "Pick a position first" })).toBeDisabled();
+  });
+
   test("asks to join as the position picked, waits for the organiser, and cancels", async ({
     page,
     baseURL,
@@ -421,13 +458,15 @@ test.describe("Game sheet", () => {
   }
 
   test("shows the accept without a reload while the sheet is open", async ({ page, baseURL }) => {
+    await page.clock.install({ time: NOW });
     const server = await setUp(page, baseURL, "requested");
     await openFromHome(page);
     await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
 
-    // Vlad accepts in his browser.
+    // Vlad accepts in his browser; the sheet asks again every few seconds.
     server.status = "accepted";
-    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible({ timeout: 12_000 });
+    await page.clock.runFor(POLL_MS);
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
     await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
   });
 
@@ -516,6 +555,7 @@ test.describe("Game sheet", () => {
   });
 
   test("keeps the game on the sheet when a refresh fails, and goes on asking", async ({ page, baseURL }) => {
+    await page.clock.install({ time: NOW });
     const server = await setUp(page, baseURL, "requested");
     await openFromHome(page);
     const s = sheet(page);
@@ -529,14 +569,16 @@ test.describe("Game sheet", () => {
       failed += 1;
       return route.fulfill({ status: 500, contentType: "application/problem+json", json: { status: 500 } });
     });
-    await expect.poll(() => failed, { timeout: 12_000 }).toBeGreaterThan(0);
+    await page.clock.runFor(POLL_MS);
+    await expect.poll(() => failed).toBeGreaterThan(0);
     await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
     await expect(s.getByText("This game could not be loaded.")).toHaveCount(0);
 
     // The server answers again, and Vlad has accepted in the meantime.
     server.status = "accepted";
     failing = false;
-    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible({ timeout: 12_000 });
+    await page.clock.runFor(POLL_MS);
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
     await expect(s.getByText("You're in", { exact: true })).toBeVisible();
   });
 

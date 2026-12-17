@@ -10,6 +10,7 @@ import {
   pickablePositions,
   playerRows,
   positionLine,
+  preferredPick,
   closedNote,
   openCount,
   problemMessage,
@@ -39,6 +40,7 @@ const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Cristi",
   initial: "C",
+  avatarUrl: null,
   levelId: "adv",
   gamesPlayed: 40,
   positionId: "def",
@@ -51,6 +53,7 @@ const VLAD = player({
   userId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   firstName: "Vlad",
   initial: "V",
+  avatarUrl: null,
   level: 3.9,
   levelId: "int",
   gamesPlayed: 27,
@@ -77,6 +80,7 @@ function football(changes: Partial<GameDetail> = {}): GameDetail {
     lateCancelHours: null,
     myLeftLate: false,
     code: "7KQ2WD",
+    notes: null,
     status: "scheduled",
     title: "Football 6v6",
     sportId: "football",
@@ -219,6 +223,33 @@ describe("the position picker and the main button", () => {
   });
 });
 
+describe("preferredPick", () => {
+  const sports = (preferredPositionId: string | null) => [
+    { sportId: "padel", levelId: null, preferredPositionId: "left" },
+    { sportId: "football", levelId: null, preferredPositionId },
+  ];
+  const openPositions = [
+    { positionId: "gk", open: 1 },
+    { positionId: "def", open: 0 },
+  ];
+
+  it("is the position you prefer in the game's sport, when it is open", () => {
+    expect(preferredPick(football({ openPositions }), sports("gk"), en.ref)).toBe("gk");
+    expect(preferredPick(football({ openPositions }), sports(null), en.ref)).toBeNull();
+    expect(preferredPick(football({ openPositions }), [], en.ref)).toBeNull();
+  });
+
+  it("is nothing when the position is full or the game has no positions", () => {
+    expect(preferredPick(football({ openPositions }), sports("def"), en.ref)).toBeNull();
+    expect(
+      preferredPick(football({ openPositions, positionsEnabled: false }), sports("gk"), en.ref),
+    ).toBeNull();
+    // A group's game lists full positions too: waiting for one is yours to choose.
+    const signUp = { state: "open" } as GameDetail["signUp"];
+    expect(preferredPick(football({ openPositions, signUp }), sports("def"), en.ref)).toBeNull();
+  });
+});
+
 describe("playerRows", () => {
   it("shows the organiser, then the players with level, games and position", () => {
     const [vlad, cristi] = playerRows(football(), ME, en.ref, en.t, "en");
@@ -298,6 +329,7 @@ describe("the player sheet", () => {
     userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
     firstName: "Cristi",
     initial: "C",
+    avatarUrl: null,
     sportId: "football",
     levelId: "adv",
     gamesPlayed: 40,

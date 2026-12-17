@@ -4,7 +4,7 @@ import { createApiClient } from "@/lib/api/client";
 import { currentMe, loadMe, resetMe, type Me } from "@/lib/me";
 
 import type { PlayerLevel } from "./level";
-import { loadSurvey, moveLevel, sendSurvey, setMyLevel } from "./level-data";
+import { loadSurvey, moveLevel, refreshPositions, sendSurvey, setMyLevel } from "./level-data";
 
 // The browser client, with an address Node can fetch and whatever `fetch` the test stubs.
 vi.mock("@/lib/api/browser", () => {
@@ -23,6 +23,7 @@ const ME: Me = {
   location: null,
   mainSport: "tennis",
   language: "en",
+  languageSetByHand: false,
   avatarUrl: null,
   sports: [
     { sportId: "tennis", levelId: "int", preferredPositionId: null },
@@ -133,6 +134,27 @@ describe("level data", () => {
       setMyLevel(level("tennis", 3.9, 0.5));
       expect(currentMe()?.sports[0]).toMatchObject({ sportId: "tennis", level: 3.9 });
       expect(currentMe()?.sports).toHaveLength(2);
+    });
+  });
+
+  describe("refreshPositions", () => {
+    it("takes the position a survey answer set, and keeps the levels that are here", async () => {
+      setMyLevel(level("tennis", 3.4));
+      const sports = [ME.sports[0], { ...ME.sports[1], preferredPositionId: "gk" }];
+      fetchMock.mockResolvedValueOnce(json({ ...ME, sports }));
+      await refreshPositions();
+      expect(currentMe()?.sports).toEqual([
+        { sportId: "tennis", levelId: "int", level: 3.4, preferredPositionId: null },
+        { sportId: "football", levelId: "beg", preferredPositionId: "gk" },
+      ]);
+    });
+
+    it("changes nothing when the profile cannot be loaded", async () => {
+      fetchMock.mockResolvedValueOnce(json({ status: 500 }, 500));
+      await refreshPositions();
+      fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+      await refreshPositions();
+      expect(currentMe()).toEqual(ME);
     });
   });
 });

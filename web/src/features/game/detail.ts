@@ -171,6 +171,20 @@ export function validPick(game: GameDetail, picked: string | null, ref: GameShee
   return picked && pickablePositions(game, ref).some((p) => p.positionId === picked) ? picked : null;
 }
 
+/**
+ * The position picked for you before you pick one (COURTAL-195): the one you prefer in the game's sport,
+ * when it has a free spot. A full one of a group's game is left for you to choose.
+ */
+export function preferredPick(
+  game: GameDetail,
+  mySports: readonly components["schemas"]["MySport"][],
+  ref: GameSheetReference,
+): string | null {
+  const preferred = mySports.find((sport) => sport.sportId === game.sportId)?.preferredPositionId;
+  const open = pickablePositions(game, ref).some((p) => p.positionId === preferred && p.open > 0);
+  return preferred && open ? preferred : null;
+}
+
 export type PlayerRow = {
   key: string;
   userId: string | null;

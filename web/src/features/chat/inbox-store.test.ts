@@ -50,7 +50,7 @@ const message = (chatId: string, id: string, userId = MARA): ChatMessage => ({
   chatId,
   kind: "text",
   systemKey: null,
-  sender: { userId, firstName: userId === ME ? "Iarina" : "Mara", initial: "M" },
+  sender: { userId, firstName: userId === ME ? "Iarina" : "Mara", initial: "M", avatarUrl: null },
   text: `Text ${id}`,
   sentAt: `2026-12-10T15:${id.slice(1).padStart(2, "0")}:00Z`,
 });

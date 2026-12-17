@@ -88,6 +88,28 @@ export function setMyLevel(level: PlayerLevel) {
   emit();
 }
 
+/**
+ * Takes over the positions your profile has now: a survey answer may have set one ("I play in goal"), which
+ * only the backend knows (COURTAL-180). The levels stay as they are here. Does nothing when it fails.
+ */
+export async function refreshPositions(): Promise<void> {
+  try {
+    const { data } = await browserApi().GET("/api/v1/me");
+    const me = currentMe();
+    if (!data || me?.id !== data.id) return;
+    const positions = new Map(data.sports.map((sport) => [sport.sportId, sport.preferredPositionId]));
+    setMe({
+      ...me,
+      sports: me.sports.map((sport) => ({
+        ...sport,
+        preferredPositionId: positions.get(sport.sportId) ?? null,
+      })),
+    });
+  } catch {
+    // Profile shows the position from before until the page loads again; nothing is lost.
+  }
+}
+
 /** A sport's survey, in your language. Null when it could not be loaded. */
 export async function loadSurvey(sportId: string): Promise<LevelSurvey | null> {
   try {
