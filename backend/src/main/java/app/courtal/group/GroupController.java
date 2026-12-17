@@ -23,6 +23,7 @@ import app.courtal.auth.AuthProperties;
 import app.courtal.auth.CurrentUser;
 import app.courtal.auth.OptionalUser;
 import app.courtal.auth.RateLimiter;
+import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.game.CostSplits;
 import app.courtal.game.Game;
@@ -195,6 +196,12 @@ class GroupController implements GroupsApi {
     public ResponseEntity<GameDetailDto> declineThisWeek(UUID gameId) {
         UUID me = CurrentUser.id();
         return ResponseEntity.ok(sheet.of(signUps.declineThisWeek(me, gameId), me, language(me)));
+    }
+
+    /** "Play anyway" below the group's minimum is COURTAL-190. */
+    @Override
+    public ResponseEntity<GameDetailDto> playAnyway(UUID gameId) {
+        throw ApiException.notImplemented("Play anyway");
     }
 
     @Override

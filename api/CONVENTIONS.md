@@ -137,6 +137,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `not-a-group-game` | 409 | Sign-up, the organiser's list or a replacement on a game that is not linked to a group |
 | `sign-up-not-open` | 409 | Signing up or saying "Not this week" before the group's sign-up opens |
 | `no-free-spot` | 409 | Starting a replacement for a position with no free spot left to offer |
+| `not-below-minimum` | 409 | "Play anyway" on a game of a group that did not close below its minimum |
 | `offer-not-found` | 404 | Taking a spot offer that was never made to the user |
 | `offer-taken` | 409 | Taking an offered spot that someone else took first |
 | `offer-expired` | 409 | Taking an offered spot after the game started (an offer lasts until then) |

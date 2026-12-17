@@ -751,6 +751,8 @@ paths:
                 $ref: "#/components/examples/GameInput"
               volleyballGroup:
                 $ref: "#/components/examples/GameInputGroup"
+              tennisSingles:
+                $ref: "#/components/examples/GameInputTennisSingles"
       responses:
         "201":
           description: The game, as its organiser sees it.
@@ -761,6 +763,8 @@ paths:
               examples:
                 game:
                   $ref: "#/components/examples/Game"
+                tennisSingles:
+                  $ref: "#/components/examples/GameTennisSingles"
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
@@ -784,6 +788,8 @@ paths:
               examples:
                 game:
                   $ref: "#/components/examples/Game"
+                tennisSingles:
+                  $ref: "#/components/examples/GameTennisSingles"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1115,6 +1121,7 @@ paths:
         `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, to the
         members of its group, to anyone with an open spot offer for it (`listMySpotOffers`), and to anyone signed in
         when the game is open to everyone, except a player the organiser blocked who is not in it yet (`blockPlayer`).
+        A player who left after the late time still sees it, with `myLeftLate: true`.
         To others it does not exist.
         In a game of a group, `signUp`, `myReservePlace`, `mySpotOffers` and `myAttendance` carry only my own place.
       responses:
@@ -1127,6 +1134,8 @@ paths:
               examples:
                 football:
                   $ref: "#/components/examples/GameDetail"
+                padel:
+                  $ref: "#/components/examples/GameDetailPadel"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1185,6 +1194,10 @@ paths:
       description: |
         A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
         leave their own game; they cancel it instead. Cancelled and past games keep their roster.
+
+        In a game outside a group with `lateCancelHours`, a player with a spot who leaves less than that many hours
+        before the start gets `attendance: late_cancel`. The organiser sees them on the game sheet with
+        `leftLate: true`; the player sees only their own (`GameDetail.myLeftLate`).
 
         In a game of a group, this works as "Not this week" (`declineThisWeek`), from `signed_up`, `reserve` or
         `accepted`: my status becomes `declined_week`, I am in the organiser's `left` list, and I am not asked to sign
@@ -1931,8 +1944,7 @@ paths:
       operationId: listMatches
       summary: The matches for one request
       description: |
-        The results screen: open games that fit the request now, soonest first. A game fits when all of these hold
-        (decision D7):
+        The results screen: open games that fit the request now. A game fits when all of these hold (decision D7):
         - the same sport and city;
         - my level for the sport is inside the game's level range (`LevelId`). With no level I match Beginner
           games only;
@@ -1943,6 +1955,11 @@ paths:
 
         Games the person organises, and games they already asked for or joined, are left out, and so are games
         organised by someone they blocked or who blocked them (`blockPlayer`). A cancelled request has no matches.
+
+        The order does not change which games match. Games come closest level first: by the gap between my level
+        in the sport and the middle of the game's `playersLevel` span, then soonest first. Games with no span
+        (`playersLevel: null`) come after the others, soonest first. With no level of mine, every game is ordered
+        soonest first.
 
         On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
       parameters:
@@ -3052,7 +3069,8 @@ paths:
         - `rule: first_come`, `lastAfterLateCancel: false`;
         - sign-up opens 2 days before at 18:00, closes the day before at 20:00, and cancelling is late after the
           day before at 22:00;
-        - `waveMinutes: 60`, `lastWave: nobody`.
+        - `waveMinutes: 60`, `lastWave: nobody`;
+        - no `minPlayers`.
       requestBody:
         required: true
         content:
@@ -3601,6 +3619,38 @@ paths:
         "409":
           $ref: "#/components/responses/SignUpConflict"
 
+  /api/v1/games/{gameId}/play-anyway:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [groups]
+      operationId: playAnyway
+      summary: Play anyway, below the minimum
+      description: |
+        The organiser's answer to `not_enough_players`: the game goes ahead with the players it has. The game's
+        `signUp.belowMinimum` becomes `playing`, and the question is not asked again. The players are not told,
+        because nothing changes for them. The other answer is `cancelGame`.
+
+        Answering again when it is already `playing` changes nothing and answers 200. Answers 409
+        `not-below-minimum` when `signUp.belowMinimum` is `null`. Someone who is not the organiser gets 404, as for
+        the organiser's list.
+      responses:
+        "200":
+          description: The game sheet after answering, with `signUp.belowMinimum` `playing`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameDetail"
+              examples:
+                playing:
+                  $ref: "#/components/examples/GameDetailGroupPlayingAnyway"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/SignUpConflict"
+
   /api/v1/games/{gameId}/not-this-week:
     parameters:
       - $ref: "#/components/parameters/GameId"
@@ -3834,7 +3884,8 @@ paths:
         Organiser only; to anyone else the game does not exist. Works for every game, in a group or not, from the
         game's start until 30 days after it (409 `attendance-not-open` otherwise). From the start, every player with
         a spot is `came` until the organiser changes it. `late_cancel` is set by the backend when a player leaves
-        after the group's `lateAfter`; the organiser can change it, for example when the player found their own
+        after the group's `lateAfter`, or less than `lateCancelHours` before the start of a game outside a group;
+        the organiser can change it, for example when the player found their own
         replacement. A membership that is not a player of this game answers 404 `member-not-found`.
       requestBody:
         required: true
@@ -5534,7 +5585,9 @@ components:
 
     Match:
       type: object
-      description: A match card on the results screen.
+      description: |
+        A match card on the results screen. The span of the players' levels is `game.playersLevel`, the same as on
+        the open games list.
       required: [game, facts]
       properties:
         game:
@@ -6265,15 +6318,23 @@ components:
         - `spot_offer`: everyone in the current wave of a replacement, when a free spot is offered to them.
         - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
           is filled or when every wave passed without a taker.
+        - `not_enough_players`: the organiser of a group's game, at `closesAt`, when fewer players have a spot than
+          the group's `minPlayers`. Sent once. They play anyway (`playAnyway`) or cancel the game (`cancelGame`);
+          the players are told as for any cancelled game. Until they answer, the game sheet has
+          `signUp.belowMinimum: waiting`.
+        - `sign_up_reminder`: the members of a group who have not answered (not signed up and not said "Not this
+          week"), once, 3 hours before sign-up for a game closes (decision D29, Q5). Skipped when sign-up opens later
+          than that.
 
         Where they open:
         - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
           (`getGroup`); their push `url` is `https://courtal.app/groups/{groupId}`. For `group_invitation`, the sheet
           has `myRole: invited`, and the person answers with `acceptGroupInvitation` or `declineGroupInvitation` by
           `groupId` (the group's link code is the organiser's only).
-        - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled` carry `gameId` and open the game sheet
-          (`getGameDetail`); their push `url` is the game's link, `https://courtal.app/g/{code}`.
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled]
+        - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
+          `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
+          `https://courtal.app/g/{code}`.
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder]
 
     Notification:
       type: object
@@ -6643,8 +6704,8 @@ components:
 
     OpenGame:
       type: object
-      description: A card in "Open games near you" and on the Games tab.
-      required: [id, title, sportId, formatId, venue, startsAt, lengthMinutes, levelId, filled, total, publicPositions, organiserFirstName, myStatus, myReservePlace]
+      description: A card in "Open games near you", on the Games tab and in Find a match results (`Match.game`).
+      required: [id, title, sportId, formatId, venue, startsAt, lengthMinutes, levelId, filled, total, publicPositions, organiserFirstName, myStatus, myReservePlace, playersLevel]
       properties:
         id:
           type: string
@@ -6685,6 +6746,34 @@ components:
           type: [integer, "null"]
           minimum: 1
           description: My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`.
+        playersLevel:
+          description: |
+            The lowest and highest level of the players holding a spot, in the game's sport, the organiser
+            included. No names and no count. Players without a level and guests are left out; `null` when nobody in
+            the game has a level.
+          oneOf:
+            - $ref: "#/components/schemas/PlayersLevel"
+            - type: "null"
+
+    PlayersLevel:
+      type: object
+      description: |
+        The span of levels of the players in a game (D24), on the 0 to 7 scale in steps of 0.1. It reveals nothing
+        new: it is computed only from the same `level` numbers that the game sheet (`getGameDetail`,
+        `PlayerSummary.level`) already shows to anyone signed in for a game open to everyone, and open games and
+        matches are always open to everyone. D24 leaves open what else other players see of a level, so nothing
+        else is used.
+      required: [min, max]
+      properties:
+        min:
+          type: number
+          minimum: 0
+          maximum: 7
+        max:
+          type: number
+          minimum: 0
+          maximum: 7
+          description: Equal to `min` when only one player has a level.
 
     OpenGamesPage:
       type: object
@@ -6700,7 +6789,7 @@ components:
     PlayerSummary:
       type: object
       description: A player on the game sheet. First name only, never contact details.
-      required: [userId, firstName, initial, level, levelId, gamesPlayed, positionId, organiser, guest]
+      required: [userId, firstName, initial, level, levelId, gamesPlayed, positionId, organiser, guest, leftLate, preferredPositionId]
       properties:
         membershipId:
           type: [string, "null"]
@@ -6734,10 +6823,25 @@ components:
           type: boolean
         guest:
           type: boolean
+        leftLate:
+          type: [boolean, "null"]
+          description: |
+            Organiser view of `GameDetail.players` only. `true` for a player who left after the game's late time
+            (`lateCancelHours`, or the group's `lateAfter`), whose attendance is `late_cancel`; `false` for everyone
+            holding a spot. `null` everywhere else: for other viewers, in `GameDetail.organiser` and in
+            `JoinRequest.player`. Other players never see who left late; a player sees their own in
+            `GameDetail.myLeftLate`.
+        preferredPositionId:
+          type: [string, "null"]
+          description: |
+            `JoinRequest.player` only, for the organiser: the position the person prefers in the game's sport, from
+            their sports (`MySport.preferredPositionId`). `null` when they chose none, and everywhere else.
 
     JoinRequest:
       type: object
-      description: Someone waiting for the organiser's answer.
+      description: |
+        Someone waiting for the organiser's answer. `player.preferredPositionId` says where they like to play in the
+        game's sport, which may differ from the `positionId` they asked for.
       required: [membershipId, player, positionId, requestedAt, source]
       properties:
         membershipId:
@@ -6760,8 +6864,10 @@ components:
 
     GameDetail:
       type: object
-      description: The game sheet. `requests` and `openToEveryone` are only filled for the organiser.
-      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance]
+      description: |
+        The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
+        who left late (`players[].leftLate`).
+      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance, lateCancelHours, myLeftLate]
       properties:
         id:
           type: string
@@ -6803,13 +6909,30 @@ components:
           $ref: "#/components/schemas/PlayerSummary"
         players:
           type: array
-          description: Accepted players, organiser included.
+          description: |
+            Accepted players, organiser included. In the organiser's view, players who left after the late time are
+            listed too, after the others, with `leftLate: true`. They hold no spot: they are not counted as filled
+            spots, and stay listed so the organiser knows and can change their attendance (`setAttendance`). Other
+            viewers never see them.
           items:
             $ref: "#/components/schemas/PlayerSummary"
         myStatus:
           oneOf:
             - $ref: "#/components/schemas/MyGameStatus"
             - type: "null"
+        lateCancelHours:
+          description: |
+            A game outside a group: leaving less than this many hours before the start counts as late, so the sheet
+            can say "Cancelling now counts as late". `null` when there is no late time, and for a group's game, whose
+            late time is `signUp.lateAfter`.
+          oneOf:
+            - $ref: "#/components/schemas/LateCancelHours"
+            - type: "null"
+        myLeftLate:
+          type: boolean
+          description: |
+            `true` when I left this game after its late time, so my attendance is `late_cancel`. Only my own; `false`
+            otherwise.
         openToEveryone:
           type: [boolean, "null"]
           description: Organiser view only, for the "Private" or "Open to everyone" label.
@@ -6950,6 +7073,14 @@ components:
         is created for the group, whose members sign up instead (D29 Q25).
       enum: [once, weekly, biweekly]
 
+    LateCancelHours:
+      type: integer
+      description: |
+        For a game outside a group: how many hours before the start leaving counts as a late cancellation. A player
+        with a spot who leaves after that gets `attendance: late_cancel`, which only the organiser and the player
+        see (D29 Q7). A group's game uses the group's `lateAfter` instead.
+      enum: [2, 6, 12, 24, 48]
+
     LinkJoin:
       type: string
       description: "How people with the invite link join (D2): `instant` straight away, `approval` after the organiser accepts."
@@ -7062,6 +7193,15 @@ components:
             any game, and only take a spot that is free when they come in (reason `joined_from_link` on the list).
             A member who uses the game's link or the open list gets 409 `already-member` and signs up instead. To
             invite people to the group itself, share the group's link (`Group.inviteLink`).
+        lateCancelHours:
+          description: |
+            "Cancelling late": leaving less than this many hours before the start counts as late. Only for a game
+            outside a group with `court: have`; with a `groupId` or with `court: find_later` it must be `null` or left
+            out (a validation error on `lateCancelHours` otherwise), and a group's game uses the group's `lateAfter`.
+            `null` or left out: no late time. Editing a game replaces it like the other fields.
+          oneOf:
+            - $ref: "#/components/schemas/LateCancelHours"
+            - type: "null"
 
     RosterPlayer:
       type: object
@@ -7118,7 +7258,7 @@ components:
     Game:
       type: object
       description: A game as its organiser sees it.
-      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId]
+      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId, lateCancelHours]
       properties:
         id:
           type: string
@@ -7191,6 +7331,13 @@ components:
           type: [string, "null"]
           format: uuid
           description: The group the game belongs to; `null` when it is not a group's game.
+        lateCancelHours:
+          description: |
+            The late time the organiser chose (`GameInput.lateCancelHours`). `null` when there is none, and always for
+            a group's game, which uses the group's `lateAfter`.
+          oneOf:
+            - $ref: "#/components/schemas/LateCancelHours"
+            - type: "null"
 
     InviteMessage:
       type: object
@@ -7749,6 +7896,16 @@ components:
           format: uuid
           description: |
             With `lastWave: other_group` only, and required with it: another group of mine, of the same sport.
+        minPlayers:
+          type: integer
+          minimum: 2
+          maximum: 14
+          description: |
+            The minimum to play, optional. Left out: no minimum. At `closesAt`, when fewer players have a spot than
+            this, the organiser included, the organiser gets `not_enough_players` and chooses to play anyway
+            (`playAnyway`) or to cancel the game (`cancelGame`); the game sheet shows the question while
+            `signUp.belowMinimum` is `waiting`. A game with fewer spots than `minPlayers` uses its number of spots as the
+            minimum. 14 is the most spots of any format.
 
     GroupInput:
       type: object
@@ -8114,7 +8271,7 @@ components:
       description: |
         Sign-up for a game of a group, as I see it on the game sheet. Only my own place and reason, never anyone
         else's.
-      required: [state, opensAt, closesAt, lateAfter, prioritySubgroup, myPositionId, myReason]
+      required: [state, opensAt, closesAt, lateAfter, prioritySubgroup, myPositionId, myReason, belowMinimum]
       properties:
         state:
           $ref: "#/components/schemas/SignUpState"
@@ -8141,6 +8298,18 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SignUpReason"
             - type: "null"
+        belowMinimum:
+          type: [string, "null"]
+          enum: [waiting, playing, null]
+          description: |
+            The organiser's only; `null` for everyone else. Whether the game closed below the group's `minPlayers`
+            and what the organiser answered:
+            - `waiting`: at `closesAt` fewer players had a spot than the minimum, and the organiser has not answered.
+              The sheet shows "Play anyway" (`playAnyway`) and "Cancel the game" (`cancelGame`).
+            - `playing`: the organiser chose "Play anyway". The question is not asked again for this game.
+            - `null`: no minimum, the minimum was reached, or sign-up has not closed yet.
+
+            Cancelling answers it too: the game is then `cancelled`. Players who find a spot later do not change it.
 
     SignUpPerson:
       type: object
@@ -8407,7 +8576,8 @@ components:
       type: string
       description: |
         Whether a player came (F5). `came`, `no_show` (did not come) or `late_cancel` (left after the group's
-        `lateAfter`). Visible to the organiser only; a player sees their own (D29 Q7).
+        `lateAfter`, or less than `lateCancelHours` before the start of a game outside a group). Visible to the
+        organiser only; a player sees their own (D29 Q7).
       enum: [came, no_show, late_cancel]
 
     SetAttendanceRequest:
@@ -9670,8 +9840,8 @@ components:
       description: |
         Sign-up cannot do this now. `type` says why: `not-a-group-game` (the game is not linked to a group),
         `sign-up-not-open` (before `opensAt`), `position-full` or `game-full` (moving to playing with no free spot),
-        `no-free-spot` (a replacement for a position with no free spot left to offer), `game-cancelled` or
-        `game-past`.
+        `no-free-spot` (a replacement for a position with no free spot left to offer), `not-below-minimum`
+        ("Play anyway" on a game that did not close below its minimum), `game-cancelled` or `game-past`.
       content:
         application/problem+json:
           schema:
@@ -10523,6 +10693,8 @@ components:
           - { type: sign_up_result, email: true, push: true }
           - { type: spot_offer, email: true, push: true }
           - { type: spot_filled, email: true, push: true }
+          - { type: not_enough_players, email: true, push: true }
+          - { type: sign_up_reminder, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:
@@ -10655,34 +10827,11 @@ components:
             updatedAt: "2026-12-08T08:00:00Z"
         nextCursor: null
     MatchesPage:
-      summary: Two matches for the tennis request
+      summary: |
+        Two matches for the tennis request of a player at level 2.6. Ioana's singles comes first although it is
+        later: her 2.4 is closer to 2.6 than the middle of the doubles' 2.9 to 4.4.
       value:
         items:
-          -
-            game:
-              id: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
-              title: Tennis doubles
-              sportId: tennis
-              formatId: doubles
-              venue:
-                id: clujana
-                name: Terenuri tenis Clujana
-              startsAt: "2026-12-09T17:00:00Z"
-              lengthMinutes: 90
-              levelId: int
-              filled: 3
-              total: 4
-              publicPositions:
-                - positionId: null
-                  open: 1
-              organiserFirstName: Mara
-              myStatus: null
-              myReservePlace: null
-            facts:
-              day: "2026-12-09"
-              startHour: 19
-              timeWindowId: evening
-              distanceKm: 2.4
           -
             game:
               id: 4b6d8f0a-2c4e-4a6b-8d0f-1a3c5e7a9b1d
@@ -10703,11 +10852,42 @@ components:
               organiserFirstName: Ioana
               myStatus: null
               myReservePlace: null
+              playersLevel:
+                min: 2.4
+                max: 2.4
             facts:
               day: "2026-12-11"
               startHour: 20
               timeWindowId: evening
               distanceKm: null
+          -
+            game:
+              id: 1f3a5b7c-9d1e-4f2a-b4c6-8e0f2a4b6c8d
+              title: Tennis doubles
+              sportId: tennis
+              formatId: doubles
+              venue:
+                id: clujana
+                name: Terenuri tenis Clujana
+              startsAt: "2026-12-09T17:00:00Z"
+              lengthMinutes: 90
+              levelId: int
+              filled: 3
+              total: 4
+              publicPositions:
+                - positionId: null
+                  open: 1
+              organiserFirstName: Mara
+              myStatus: null
+              myReservePlace: null
+              playersLevel:
+                min: 2.9
+                max: 4.4
+            facts:
+              day: "2026-12-09"
+              startHour: 19
+              timeWindowId: evening
+              distanceKm: 2.4
         nextCursor: null
         requestStatus: open
     MatchesPageEmpty:
@@ -10952,6 +11132,9 @@ components:
             organiserFirstName: Mara
             myStatus: null
             myReservePlace: null
+            playersLevel:
+              min: 2.9
+              max: 4.4
           - id: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
             title: Football 6v6
             sportId: football
@@ -10974,6 +11157,32 @@ components:
             organiserFirstName: Vlad
             myStatus: requested
             myReservePlace: null
+            playersLevel:
+              min: 1.9
+              max: 4.8
+          - id: 5d7f9b1c-3e5a-4c7e-9a1b-2c4d6e8f0a1b
+            title: Padel doubles
+            sportId: padel
+            formatId: doubles
+            venue:
+              id: casapadel
+              name: Casa de Padel
+            startsAt: "2026-12-11T16:00:00Z"
+            lengthMinutes: 90
+            levelId: beg
+            filled: 2
+            total: 4
+            publicPositions:
+              - positionId: right
+                open: 1
+              - positionId: left
+                open: 1
+            organiserFirstName: Ioana
+            myStatus: null
+            myReservePlace: null
+            playersLevel:
+              min: 1.6
+              max: 2.1
         nextCursor: null
     GameDetail:
       summary: Vlad's Football 6v6, as Vlad sees it with one request waiting
@@ -11014,6 +11223,8 @@ components:
           positionId: mid
           organiser: true
           guest: false
+          leftLate: null
+          preferredPositionId: null
         players:
           - membershipId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
             userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
@@ -11025,6 +11236,8 @@ components:
             positionId: mid
             organiser: true
             guest: false
+            leftLate: false
+            preferredPositionId: null
           - membershipId: 1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e
             userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
             firstName: Cristi
@@ -11035,6 +11248,8 @@ components:
             positionId: def
             organiser: false
             guest: false
+            leftLate: false
+            preferredPositionId: null
           - membershipId: 2c3d4e5f-6a7b-4c8d-ae9f-1a2b3c4d5e6f
             userId: null
             firstName: Bogdan
@@ -11045,12 +11260,16 @@ components:
             positionId: gk
             organiser: false
             guest: true
+            leftLate: false
+            preferredPositionId: null
         myStatus: organiser
         myReservePlace: null
         groupId: null
         signUp: null
         mySpotOffers: []
         myAttendance: null
+        lateCancelHours: null
+        myLeftLate: false
         openToEveryone: true
         requests:
           - membershipId: 3d4e5f6a-7b8c-4d9e-bf0a-2b3c4d5e6f7a
@@ -11065,8 +11284,112 @@ components:
               positionId: fwd
               organiser: false
               guest: false
+              leftLate: null
+              preferredPositionId: fwd
             positionId: fwd
             requestedAt: "2026-12-08T10:15:00Z"
+            source: public_list
+            positionFull: false
+    GameDetailPadel:
+      summary: Ioana's Padel doubles, as Ioana sees it; Ana left late and Dan asks to join
+      value:
+        id: 5d7f9b1c-3e5a-4c7e-9a1b-2c4d6e8f0a1b
+        code: P2LC
+        status: scheduled
+        title: Padel doubles
+        sportId: padel
+        formatId: doubles
+        positionsEnabled: true
+        levelId: beg
+        venue:
+          id: casapadel
+          name: Casa de Padel
+        court: have
+        startsAt: "2026-12-11T16:00:00Z"
+        endsAt: "2026-12-11T17:30:00Z"
+        lengthMinutes: 90
+        spotsOpen: 2
+        openPositions:
+          - positionId: right
+            open: 1
+          - positionId: left
+            open: 1
+        organiser:
+          membershipId: null
+          userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+          firstName: Ioana
+          initial: I
+          level: 2.1
+          levelId: beg
+          gamesPlayed: 6
+          positionId: right
+          organiser: true
+          guest: false
+          leftLate: null
+          preferredPositionId: null
+        players:
+          - membershipId: 8e0a2c4e-6a8c-4e0a-8c2e-4a6c8e0a2c4e
+            userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+            firstName: Ioana
+            initial: I
+            level: 2.1
+            levelId: beg
+            gamesPlayed: 6
+            positionId: right
+            organiser: true
+            guest: false
+            leftLate: false
+            preferredPositionId: null
+          - membershipId: 9f1b3d5f-7b9d-4f1b-9d3f-5b7d9f1b3d5f
+            userId: 2a4c6e8a-0c2e-4a4c-8e6a-0c2e4a6c8e0a
+            firstName: Luca
+            initial: L
+            level: 1.6
+            levelId: beg
+            gamesPlayed: 3
+            positionId: left
+            organiser: false
+            guest: false
+            leftLate: false
+            preferredPositionId: null
+          - membershipId: 0a2c4e6a-8c0e-4a2c-ae6a-8c0e2a4c6e8a
+            userId: 3b5d7f9b-1d3f-4b5d-9f7b-1d3f5b7d9f1b
+            firstName: Ana
+            initial: A
+            level: 2.4
+            levelId: int
+            gamesPlayed: 14
+            positionId: right
+            organiser: false
+            guest: false
+            leftLate: true
+            preferredPositionId: null
+        myStatus: organiser
+        myReservePlace: null
+        groupId: null
+        signUp: null
+        mySpotOffers: []
+        myAttendance: null
+        lateCancelHours: 12
+        myLeftLate: false
+        openToEveryone: true
+        requests:
+          - membershipId: 1b3d5f7b-9d1f-4b3d-8f5b-7d9f1b3d5f7b
+            player:
+              membershipId: null
+              userId: 4c6e8a0c-2e4a-4c6e-8a0c-2e4a6c8e0a2c
+              firstName: Dan
+              initial: D
+              level: 1.8
+              levelId: beg
+              gamesPlayed: 9
+              positionId: left
+              organiser: false
+              guest: false
+              leftLate: null
+              preferredPositionId: right
+            positionId: left
+            requestedAt: "2026-12-10T19:40:00Z"
             source: public_list
             positionFull: false
     MyGamesPage:
@@ -11191,6 +11514,70 @@ components:
         spotsOpen: 9
         createdAt: "2026-12-08T09:30:00Z"
         groupId: null
+        lateCancelHours: null
+    GameInputTennisSingles:
+      summary: Tennis singles at Ciprian Porumb, Saturday at 10:00, late from 24 hours before
+      value:
+        sportId: tennis
+        formatId: singles
+        positionsEnabled: false
+        levelId: adv
+        cityId: cluj
+        venueId: porumb
+        customVenueName: null
+        court: have
+        day: "2026-12-19"
+        startTime: "10:00"
+        candidateDays: []
+        timeWindowIds: []
+        lengthMinutes: 60
+        repeat: once
+        openToEveryone: true
+        publicPositionIds: []
+        linkJoin: approval
+        organiserPositionId: null
+        namedPlayers: []
+        lateCancelHours: 24
+    GameTennisSingles:
+      summary: Radu's Tennis singles, as Radu sees it
+      value:
+        id: 2e4a6c8e-0b1d-4f3a-8c5e-7a9b1d3f5a7c
+        code: T9MX
+        inviteLink: https://courtal.app/g/T9MX
+        status: scheduled
+        title: Tennis singles
+        sportId: tennis
+        formatId: singles
+        positionsEnabled: false
+        levelId: adv
+        cityId: cluj
+        venue:
+          id: porumb
+          name: Tenis Club „Ciprian Porumb”
+        court: have
+        startsAt: "2026-12-19T08:00:00Z"
+        endsAt: "2026-12-19T09:00:00Z"
+        candidateDays: []
+        timeWindowIds: []
+        lengthMinutes: 60
+        repeat: once
+        openToEveryone: true
+        publicPositionIds: []
+        linkJoin: approval
+        roster:
+          - positionId: null
+            total: 2
+            filled: 1
+            players:
+              - userId: 5d7f9b1d-3f5b-4d7f-9b1d-3f5b7d9f1b3d
+                firstName: Radu
+                initial: R
+                organiser: true
+                guest: false
+        spotsOpen: 1
+        createdAt: "2026-12-15T09:10:00Z"
+        groupId: null
+        lateCancelHours: 24
     PublicInvite:
       summary: What a friend sees when they open the link
       value:
@@ -11360,6 +11747,7 @@ components:
             time: "16:00"
           waveMinutes: 30
           lastWave: everyone
+          minPlayers: 10
     GroupVolleyball:
       summary: Radu's volleyball group, as Radu sees it
       value:
@@ -11421,6 +11809,7 @@ components:
             time: "16:00"
           waveMinutes: 30
           lastWave: everyone
+          minPlayers: 10
         code: F7TQ
         inviteLink: https://courtal.app/j/F7TQ
         waitingRequests: 0
@@ -11456,6 +11845,7 @@ components:
             time: "16:00"
           waveMinutes: 30
           lastWave: everyone
+          minPlayers: 10
         code: null
         inviteLink: null
         waitingRequests: 0
@@ -11641,19 +12031,21 @@ components:
           positionId: null
           organiser: true
           guest: false
+          leftLate: null
+          preferredPositionId: null
         players:
-          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false }
-          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false }
-          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false }
-          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false }
-          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false }
-          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false }
-          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false }
-          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false }
-          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false }
-          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false }
-          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false }
-          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false }
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: reserve
         myReservePlace: 2
         groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
@@ -11665,8 +12057,11 @@ components:
           prioritySubgroup: b
           myPositionId: null
           myReason: cancelled_late_last_time
+          belowMinimum: null
         mySpotOffers: []
         myAttendance: null
+        lateCancelHours: null
+        myLeftLate: false
     GameDetailGroupDeclined:
       summary: Ovidiu said not this week
       value:
@@ -11699,19 +12094,21 @@ components:
           positionId: null
           organiser: true
           guest: false
+          leftLate: null
+          preferredPositionId: null
         players:
-          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false }
-          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false }
-          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false }
-          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false }
-          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false }
-          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false }
-          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false }
-          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false }
-          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false }
-          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false }
-          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false }
-          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false }
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: declined_week
         myReservePlace: null
         groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
@@ -11723,8 +12120,11 @@ components:
           prioritySubgroup: b
           myPositionId: null
           myReason: null
+          belowMinimum: null
         mySpotOffers: []
         myAttendance: null
+        lateCancelHours: null
+        myLeftLate: false
     SignUpListFootball:
       summary: "Vlad's Thursday game: Cristi left late, and the defender spot is in wave 2"
       value:
@@ -11824,19 +12224,21 @@ components:
           positionId: mid
           organiser: true
           guest: false
+          leftLate: null
+          preferredPositionId: null
         players:
-          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false }
-          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false }
-          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false }
-          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false }
-          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false }
-          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false }
-          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false }
-          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false }
-          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false }
-          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false }
-          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false }
-          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false }
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: accepted
         myReservePlace: null
         groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
@@ -11848,8 +12250,69 @@ components:
           prioritySubgroup: null
           myPositionId: def
           myReason: took_offered_spot
+          belowMinimum: null
         mySpotOffers: []
         myAttendance: null
+        lateCancelHours: null
+        myLeftLate: false
+    GameDetailGroupPlayingAnyway:
+      summary: Vlad plays anyway with 9 of the 10 the group wants
+      value:
+        id: 2b6f0c8e-91d4-5a7e-b3c2-6e1f4d8a9c05
+        code: H7QM
+        status: scheduled
+        title: Football 6v6
+        sportId: football
+        formatId: "6v6"
+        positionsEnabled: false
+        levelId: int
+        venue:
+          id: faget
+          name: Făget Sport Arena
+        court: have
+        startsAt: "2026-12-24T18:30:00Z"
+        endsAt: "2026-12-24T20:00:00Z"
+        lengthMinutes: 90
+        spotsOpen: 3
+        openPositions: []
+        organiser:
+          userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
+          firstName: Vlad
+          initial: V
+          level: 3.6
+          levelId: int
+          gamesPlayed: 27
+          positionId: null
+          organiser: true
+          guest: false
+          leftLate: false
+          preferredPositionId: null
+        players:
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: null, organiser: true, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+        myStatus: organiser
+        myReservePlace: null
+        groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
+        signUp:
+          state: decided
+          opensAt: "2026-12-22T10:00:00Z"
+          closesAt: "2026-12-24T10:00:00Z"
+          lateAfter: "2026-12-24T14:00:00Z"
+          prioritySubgroup: null
+          myPositionId: null
+          myReason: null
+          belowMinimum: playing
+        mySpotOffers: []
+        myAttendance: null
+        lateCancelHours: null
+        myLeftLate: false
     GameInputGroup:
       summary: Volleyball 6v6 every Wednesday at 19:00, for Radu's group
       value:
