@@ -892,3 +892,55 @@ button.player:focus-visible {
   font-weight: 500;
   color: var(--color-ink-2);
 }
+
+/* The organiser's list for a game of a group (COURTAL-163). */
+.listNote {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.listEmpty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.replacements {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.replacementLine {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.replacementLine .playerSub {
+  display: block;
+}
+
+.folded {
+  margin-top: 14px;
+}
+
+.foldedTitle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+
+.foldedTitle:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+  border-radius: var(--radius-row-button);
+}
