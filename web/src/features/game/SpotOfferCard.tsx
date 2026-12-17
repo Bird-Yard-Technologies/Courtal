@@ -35,7 +35,7 @@ export function SpotOfferCard({
   reference: GameSheetReference;
   onTake: () => void;
   /** The offer ended while the sheet was open. */
-  onExpired: (offerId: string) => void;
+  onExpired: (offer: SpotOffer) => void;
 }) {
   const t = useMessages().gameSheet;
   const language = useLanguage();
@@ -45,9 +45,9 @@ export function SpotOfferCard({
     const wait = Math.max(0, Date.parse(offer.expiresAt) - Date.now());
     // Timers wait at most about 24 days; an offer that ends later is still open when the sheet closes.
     if (wait > 2 ** 31 - 1) return;
-    const timer = setTimeout(() => onExpired(offer.id), wait);
+    const timer = setTimeout(() => onExpired(offer), wait);
     return () => clearTimeout(timer);
-  }, [offer.id, offer.expiresAt, onExpired]);
+  }, [offer, onExpired]);
   const over = expired;
 
   const position = offer.positionId

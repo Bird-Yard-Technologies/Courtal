@@ -206,8 +206,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   // Offers that someone else took, or that ended (COURTAL-164): gone, or a plain line, until the game is
   // loaded again without them.
   const [lostOffers, setLostOffers] = useState<string[]>([]);
-  const [endedOffers, setEndedOffers] = useState<string[]>([]);
-  const offerEnded = useCallback((offerId: string) => setEndedOffers((all) => [...all, offerId]), []);
+  const [endedOffers, setEndedOffers] = useState<SpotOffer[]>([]);
+  const offerEnded = useCallback(
+    (offer: SpotOffer) =>
+      setEndedOffers((all) => (all.some((o) => o.id === offer.id) ? all : [...all, offer])),
+    [],
+  );
 
   /** "Take the spot": the first to take it gets it, and lands in the game's chat (COURTAL-164). */
   async function takeSpot(game: GameDetail, offer: SpotOffer) {
@@ -229,7 +233,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       }
       const type = (error as Problem | undefined)?.type ?? "";
       if (type.endsWith("/offer-expired")) {
-        offerEnded(offer.id);
+        offerEnded(offer);
         showToast(t.offerExpired);
       } else {
         // Someone was faster, or the offer is no longer there.
@@ -386,7 +390,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               key={offer.id}
               game={game}
               offer={offer}
-              expired={endedOffers.includes(offer.id)}
+              expired={endedOffers.some((o) => o.id === offer.id)}
               busy={busy}
               reference={reference}
               onTake={() => void takeSpot(game, offer)}

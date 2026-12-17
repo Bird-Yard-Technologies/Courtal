@@ -412,10 +412,19 @@ describe("spots offered to you (COURTAL-164)", () => {
   });
 
   it("keeps an offer that ended, without anything to take", () => {
-    expect(spotOffers(withOffers(["a"]), false, [], ["a"])).toEqual({
+    expect(spotOffers(withOffers(["a"]), false, [], [offer("a")])).toEqual({
       offers: [offer("a")],
       offering: false,
     });
+    // Also once the game no longer lists it.
+    const gone = { ...offer("a"), gameId: "g" };
+    expect(
+      spotOffers({ id: "g", mySpotOffers: [] } as unknown as GameDetail, false, [], [gone]).offers,
+    ).toEqual([gone]);
+  });
+
+  it("has none in an answer without the field", () => {
+    expect(spotOffers({} as GameDetail, false, [], [])).toEqual({ offers: [], offering: false });
   });
 
   it("shows the organiser none", () => {
