@@ -80,6 +80,7 @@ class LaunchResetTest extends ManagementTestSupport {
                 singles(LocalDate.now(Availability.ZONE).plusDays(3), "18:00"));
         UUID anaId = jdbc.queryForObject("SELECT id FROM users WHERE email = 'ana@example.com'", UUID.class);
         int bookings = jdbc.queryForObject("SELECT count(*) FROM court_bookings", Integer.class);
+        int venues = jdbc.queryForObject("SELECT count(*) FROM managed_venues", Integer.class);
         String sql = Files.readString(SQL, StandardCharsets.UTF_8);
 
         transactions.executeWithoutResult(status -> {
@@ -97,8 +98,8 @@ class LaunchResetTest extends ManagementTestSupport {
                     .isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM court_bookings", Integer.class))
                     .isEqualTo(bookings);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM managed_venues WHERE slug = 'demo'", Integer.class))
-                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM managed_venues", Integer.class))
+                    .isEqualTo(venues);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM sports", Integer.class))
                     .isPositive();
             status.setRollbackOnly();
