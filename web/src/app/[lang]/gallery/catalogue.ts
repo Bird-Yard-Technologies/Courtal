@@ -46,6 +46,7 @@ export const GALLERY: readonly GalleryEntry[] = [
       "CityPill",
       "CourtalSymbol",
       "Wordmark",
+      "BellButton",
       "ChatButton",
       "ProfileButton",
       "CornerSlot",
