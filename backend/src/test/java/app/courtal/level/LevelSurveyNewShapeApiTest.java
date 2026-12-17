@@ -120,6 +120,17 @@ class LevelSurveyNewShapeApiTest extends GameTestSupport {
     }
 
     @Test
+    void answersForAnOlderVersionAreRefusedAsChanged() throws Exception {
+        ObjectNode old = defender("now");
+        old.put("version", 1);
+        assertProblem(submit(andrei, old), 409, "survey-changed");
+
+        ObjectNode current = defender("now");
+        current.put("version", 2);
+        assertThat(ok(submit(andrei, current)).get("surveyVersion").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void theSurveySetsThePositionUnlessIChoseOneByHand() throws Exception {
         // No position yet: the survey's answer sets it, and a later survey may change it.
         ok(submit(andrei, defender("now")));

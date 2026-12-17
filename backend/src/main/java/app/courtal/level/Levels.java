@@ -98,6 +98,13 @@ public class Levels {
     @Transactional
     public PlayerLevelDto submit(UUID userId, String sportId, LevelSurveyAnswersDto in, Language language) {
         checkSport(sportId);
+        if (in.getVersion() != null && in.getVersion() != surveys.version(sportId)) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "survey-changed",
+                    "Survey changed",
+                    "This survey's questions have changed. Load it again.");
+        }
         Map<String, String> choice = new LinkedHashMap<>();
         List<LevelSurveyChoiceDto> answers = in.getAnswers();
         for (int i = 0; i < answers.size(); i++) {
