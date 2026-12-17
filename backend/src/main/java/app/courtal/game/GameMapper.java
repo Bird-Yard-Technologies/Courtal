@@ -3,6 +3,7 @@ package app.courtal.game;
 import app.courtal.api.model.CourtStatusDto;
 import app.courtal.api.model.GameDto;
 import app.courtal.api.model.GameStatusDto;
+import app.courtal.api.model.LateCancelHoursDto;
 import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.LinkJoinDto;
 import app.courtal.api.model.RepeatDto;
@@ -102,7 +103,9 @@ public class GameMapper {
                         total - accepted.size(),
                         utc(game.getCreatedAt()),
                         game.getGroupId(),
-                        null) // lateCancelHours: COURTAL-189 stores and returns it
+                        game.getLateCancelHours() == null
+                                ? null
+                                : LateCancelHoursDto.fromValue(game.getLateCancelHours()))
                 .series(series.dto(game.getSeriesId()));
     }
 
