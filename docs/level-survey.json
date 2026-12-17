@@ -424,7 +424,7 @@
           {
             "id": "never",
             "en": "I never have",
-            "ro": "Nu am jucat niciodată așa",
+            "ro": "Nu am jucat niciodată regulat",
             "limit": {
               "questions": [
                 "years",
@@ -571,7 +571,7 @@
             "en": "I play with the same friends or colleagues",
             "ro": "Joc cu aceiași prieteni sau colegi",
             "value": 1.9,
-            "cap": 3.4
+            "cap": 3.0
           },
           {
             "id": "open",
@@ -630,8 +630,8 @@
           },
           {
             "id": "5",
-            "en": "I handle hard balls and the corner (side and back glass), and sometimes attack off the glass",
-            "ro": "Mă descurc cu mingile grele și cu colțul (geamul lateral și cel din spate) și uneori atac din geam",
+            "en": "I handle hard balls and the corner, where the ball comes off both glasses, and sometimes attack",
+            "ro": "Mă descurc cu mingile tari și cu colțul, unde mingea revine din ambele geamuri, și uneori atac",
             "value": 4.3
           },
           {
@@ -664,13 +664,13 @@
           {
             "id": "3",
             "en": "I let it bounce and play it off the back glass, or try a bandeja that works about half the time",
-            "ro": "O las să sară și o joc din geamul din spate sau încerc o bandeja care îmi iese cam o dată din două",
+            "ro": "O las să sară și o joc după ce revine din geamul din spate sau încerc o bandeja care îmi iese cam o dată din două",
             "value": 2.3
           },
           {
             "id": "4",
-            "en": "I play a bandeja to keep the net, and it usually works",
-            "ro": "Joc o bandeja ca să păstrez fileul și de obicei îmi iese",
+            "en": "I play a bandeja (a sliced overhead that keeps the net), and it usually works",
+            "ro": "Joc o bandeja (o lovitură de sus, tăiată, care păstrează fileul) și de obicei îmi iese",
             "value": 3.2
           },
           {
@@ -681,8 +681,8 @@
           },
           {
             "id": "6",
-            "en": "When the lob is short, I win the point with a smash most of the time",
-            "ro": "Când lobul e scurt, câștig punctul cu un smash de cele mai multe ori",
+            "en": "When the lob is short, I usually win the point with a smash",
+            "ro": "Când lobul e scurt, de obicei câștig punctul cu un smash",
             "value": 4.6
           }
         ]
@@ -703,7 +703,7 @@
           {
             "id": "2",
             "en": "I punch it flat, and it often goes long or comes back off the glass",
-            "ro": "O lovesc plat și de multe ori iese lung sau revine din geam",
+            "ro": "Dau un voleu plat și de multe ori iese lung sau revine din geam",
             "value": 1.7
           },
           {
@@ -817,7 +817,7 @@
           {
             "id": "never",
             "en": "I never have",
-            "ro": "Nu am jucat niciodată așa",
+            "ro": "Nu am jucat niciodată regulat",
             "limit": {
               "questions": [
                 "years",
@@ -861,7 +861,7 @@
             "id": "over5",
             "en": "More than 5 years",
             "ro": "Mai mult de 5 ani",
-            "value": 4.2
+            "value": 3.7
           }
         ]
       },
@@ -898,8 +898,8 @@
           },
           {
             "id": "top",
-            "en": "The highest category of the national circuit, the strongest draw",
-            "ro": "Cea mai înaltă categorie din circuitul național, tabloul cel mai puternic",
+            "en": "The strongest category of the national circuit",
+            "ro": "Cea mai puternică categorie din circuitul național",
             "value": 5.3,
             "floor": 3.5
           }
