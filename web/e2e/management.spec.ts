@@ -181,8 +181,8 @@ test("signing out, from the name at the bottom of the menu, closes the calendar"
 }) => {
   await setUp(page, baseURL);
   await page.goto("/");
-  const person = page.getByRole("button", { name: ME.firstName });
-  const card = page.getByRole("dialog", { name: ME.firstName });
+  const person = page.getByRole("button", { name: ME.firstName, exact: true });
+  const card = page.getByRole("dialog", { name: ME.firstName, exact: true });
   await person.click();
   await expect(card).toBeFocused();
   await expectLayoutOk(page, { within: '[role="dialog"]' });
