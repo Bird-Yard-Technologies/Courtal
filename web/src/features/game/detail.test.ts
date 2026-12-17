@@ -80,6 +80,7 @@ function football(changes: Partial<GameDetail> = {}): GameDetail {
     lateCancelHours: null,
     myLeftLate: false,
     code: "7KQ2WD",
+    notes: null,
     status: "scheduled",
     title: "Football 6v6",
     sportId: "football",

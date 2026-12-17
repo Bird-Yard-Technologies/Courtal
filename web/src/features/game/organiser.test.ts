@@ -74,6 +74,7 @@ function mine(changes: Partial<GameDetail> = {}): GameDetail {
     myLeftLate: false,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
+    notes: null,
     status: "scheduled",
     title: "Football 6v6",
     sportId: "football",
