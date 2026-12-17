@@ -7,11 +7,17 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** COURTAL-127, decision D24: the level survey per sport, its scoring, and the level it gives. */
+/**
+ * COURTAL-127, decision D24: the level survey per sport, its scoring, and the level it gives. Pinned to a copy of the
+ * first survey (version 1, as COURTAL-125 wrote it), so rewriting a sport's questions (COURTAL-182 to 186) does not
+ * change these results; COURTAL-180 checks with it that results from the first survey are unchanged.
+ */
+@TestPropertySource(properties = "courtal.level-survey=classpath:survey/level-survey-v1.json")
 class LevelSurveyApiTest extends GameTestSupport {
 
     static final List<String> SPORTS = List.of("tennis", "padel", "football", "volleyball", "basketball");
@@ -71,8 +77,13 @@ class LevelSurveyApiTest extends GameTestSupport {
         for (String sport : SPORTS) {
             JsonNode s = survey(andrei, sport);
             assertThat(s.get("sportId").asString()).isEqualTo(sport);
+            assertThat(s.get("version").asInt()).isEqualTo(1);
             assertThat(s.get("questions")).hasSize(8);
             assertThat(s.get("questions").get(0).get("id").asString()).isEqualTo("placement");
+            for (JsonNode q : s.get("questions")) {
+                assertThat(q.get("scored").asBoolean()).isTrue();
+                assertThat(q.get("showIf").isNull()).isTrue();
+            }
         }
         JsonNode en = survey(andrei, "padel");
         JsonNode ro = survey(mara, "padel");
@@ -100,8 +111,25 @@ class LevelSurveyApiTest extends GameTestSupport {
                 assertThat(result.get("band").get("name").asString())
                         .as(sport + ", " + e.player())
                         .isEqualTo(e.band());
+                assertThat(result.get("surveyVersion").asInt()).isEqualTo(1);
+                assertThat(result.get("currentSurveyVersion").asInt()).isEqualTo(1);
             }
         }
+    }
+
+    @Test
+    void aLevelStoredBeforeTheNewShapeKeepsItsLevelAsVersionOne() throws Exception {
+        // A row as COURTAL-127 wrote it, without a survey version: the migration makes it version 1.
+        jdbc.update(
+                "INSERT INTO player_levels (user_id, sport_id, survey_level, adjustment, level, answers, surveyed_at,"
+                        + " updated_at) VALUES (?, 'tennis', 3.4, 0.2, 3.6, '{}'::jsonb, now(), now())",
+                andrei.id());
+        JsonNode tennis =
+                ok(call(andrei.token(), "GET", "/api/v1/me/levels", null)).get(0);
+        assertThat(tennis.get("level").decimalValue().toPlainString()).isEqualTo("3.6");
+        assertThat(tennis.get("surveyLevel").decimalValue().toPlainString()).isEqualTo("3.4");
+        assertThat(tennis.get("surveyVersion").asInt()).isEqualTo(1);
+        assertThat(tennis.get("currentSurveyVersion").asInt()).isEqualTo(1);
     }
 
     @Test

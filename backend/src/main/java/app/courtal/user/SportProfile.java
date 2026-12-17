@@ -33,6 +33,10 @@ public class SportProfile {
     @Column(name = "preferred_position_id")
     private String preferredPositionId;
 
+    /** True while the position is the one a level survey answer set; a level survey may then replace it (COURTAL-180). */
+    @Column(name = "position_from_survey", nullable = false)
+    private boolean positionFromSurvey;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -73,7 +77,11 @@ public class SportProfile {
         return preferredPositionId;
     }
 
+    /** Sets the position by hand: a level survey no longer replaces it. Unchanged, it keeps where it came from. */
     public void setPreferredPositionId(String preferredPositionId) {
+        if (!java.util.Objects.equals(this.preferredPositionId, preferredPositionId)) {
+            this.positionFromSurvey = false;
+        }
         this.preferredPositionId = preferredPositionId;
     }
 

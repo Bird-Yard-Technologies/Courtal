@@ -261,3 +261,22 @@ export function problemMessage(type: string | undefined, fallback: string, t: Te
       return fallback;
   }
 }
+
+/**
+ * The spots offered to you that the game sheet shows (COURTAL-164), and whether one can still be taken:
+ * without those someone else took, and with those that ended, which stay as a plain line also once the
+ * game no longer lists them. The organiser has none.
+ */
+export function spotOffers(
+  game: GameDetail,
+  mine: boolean,
+  lost: readonly string[],
+  ended: readonly GameDetail["mySpotOffers"][number][],
+): { offers: GameDetail["mySpotOffers"]; offering: boolean } {
+  if (mine) return { offers: [], offering: false };
+  // Older answers may lack the field: no offers then.
+  const listed = (game.mySpotOffers ?? []).filter((offer) => !lost.includes(offer.id));
+  const gone = ended.filter((offer) => offer.gameId === game.id && !listed.some((o) => o.id === offer.id));
+  const offers = [...listed, ...gone];
+  return { offers, offering: offers.some((offer) => !ended.some((e) => e.id === offer.id)) };
+}

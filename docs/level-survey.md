@@ -130,7 +130,7 @@ Scored with weight 0: it only sets caps and limits.
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.5 |
 | More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
-| Never | Niciodată |  |  |  | years, highest at most 2.5 |
+| I never have | Nu am jucat niciodată regulat |  |  |  | years, highest at most 2.5 |
 
 **3. How long have you played [sport], in total?** / *De cât timp joci [sport], în total?*
 
@@ -145,7 +145,7 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 | 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |  |
 | More than 5 years | Mai mult de 5 ani | 4.5 |  |  |  |
 
-**4. What is the highest level of [sport] you have ever played?** / *Care este cel mai înalt nivel la care ai jucat [sport]?*
+**4. What is the highest level of [sport] you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată [sport]?*
 
 Scored, weight 1.
 
@@ -280,7 +280,7 @@ Scored with weight 0: it only sets caps and limits.
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.5 |
 | More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
-| Never | Niciodată |  |  |  | years, highest at most 2.5 |
+| I never have | Nu am jucat niciodată regulat |  |  |  | years, highest at most 2.5 |
 
 **9. How long have you played tennis, in total?** / *De cât timp joci tenis, în total?*
 
@@ -295,7 +295,7 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 | 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |  |
 | More than 5 years | Mai mult de 5 ani | 4.5 |  |  |  |
 
-**10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat tenis?*
+**10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată tenis?*
 
 Scored, weight 1.
 
@@ -448,7 +448,7 @@ Scored with weight 0: it only sets caps and limits.
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.8 |
 | More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 4.5 |
-| Never | Niciodată |  |  |  | years, highest at most 3.0 |
+| I never have | Nu am jucat niciodată regulat |  |  |  | years, highest at most 3.0 |
 
 **9. How long have you played tennis, in total?** / *De cât timp joci tenis, în total?*
 
@@ -463,7 +463,7 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 | 3 to 5 years | Între 3 și 5 ani | 3.7 |  |  |  |
 | More than 5 years | Mai mult de 5 ani | 4.9 |  |  |  |
 
-**10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat tenis?*
+**10. What is the highest level of tennis you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată tenis?*
 
 Scored, weight 1.5.
 
@@ -499,9 +499,9 @@ Scored, weight 1.25.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I am learning in classes and have not played a full match yet | Învăț la cursuri și nu am jucat încă un meci întreg | 0.3 | 1.5 |  |  |
-| I play with the same friends or colleagues | Joc cu aceiași prieteni sau colegi | 1.9 | 3.4 |  |  |
+| I play with the same friends or colleagues | Joc cu aceiași prieteni sau colegi | 1.9 | 3.0 |  |  |
 | I play open matches with people I don't know, at a club or in an app | Joc meciuri deschise (open match) cu oameni pe care nu îi cunosc, la un club sau într-o aplicație | 2.6 |  |  |  |
-| I play in club tournaments or a league, with a draw | Joc în turnee de club sau într-o ligă, cu tablou | 3.3 |  |  |  |
+| I play in club tournaments or a league, with a draw | Joc în turnee de club sau într-o ligă, cu tablou (grupe și eliminatorii) | 3.3 |  |  |  |
 | I play national circuit tournaments | Joc în turnee din circuitul național | 4.2 |  |  |  |
 
 **3. When the ball comes back off the back glass...** / *Când mingea revine din geamul din spate...*
@@ -512,14 +512,14 @@ Line above it: Think of a normal match against players at your level. If you are
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I try to hit it before it reaches the glass | Încerc să o lovesc înainte să ajungă la geam | 0.5 |  |  |  |
-| I let it come off the glass, but I am often late | O las să revină din geam, dar ajung des târziu | 1.5 |  |  |  |
+| I try to hit it before it reaches the glass | Încerc să o lovesc înainte să ajungă la geam | 0.5 | 2.0 |  |  |
+| I let it come off the glass, but I am often late | O las să revină din geam, dar ajung des târziu | 1.5 | 2.8 |  |  |
 | I return it, usually with a lob | O returnez, de obicei cu un lob | 2.5 |  |  |  |
 | I return balls off the side and back glass, and lob so we can go up to the net | Returnez mingile din geamul lateral și din spate și dau lob ca să urcăm la fileu | 3.4 |  |  |  |
-| I handle hard balls and the corner (two glasses), and sometimes attack off the glass | Mă descurc cu mingile grele și cu colțul (doi pereți) și uneori atac din geam | 4.3 |  |  |  |
+| I handle hard balls and the corner, where the ball comes off both glasses, and sometimes attack | Mă descurc cu mingile tari și cu colțul, unde mingea revine din ambele geamuri, și uneori atac | 4.3 |  |  |  |
 | I attack off the glass with fast balls, forehand and backhand | Atac din geam cu mingi rapide, și cu forehand, și cu backhand | 4.8 |  |  |  |
 
-**4. When a lob goes over your head at the net, in padel...** / *Când primești un lob peste cap la fileu, în padel...*
+**4. In padel, when a lob goes over your head at the net...** / *În padel, când primești un lob peste cap la fileu...*
 
 Scored, weight 2.
 
@@ -527,21 +527,21 @@ Scored, weight 2.
 |---|---|---|---|---|---|
 | I let it go and we lose the net | O las să treacă și pierdem fileul | 0.6 |  |  |  |
 | I hit it back any way I can, often with a hard flat smash | O trimit înapoi cum pot, de multe ori cu un smash plat și tare | 1.7 |  |  |  |
-| I let it bounce and play it off the back glass, or try a bandeja that works about half the time | O las să sară și o joc din geamul din spate sau încerc o bandeja care îmi iese cam jumătate din timp | 2.3 |  |  |  |
-| I play a bandeja to keep the net, and it usually works | Joc o bandeja ca să păstrez fileul și de obicei îmi iese | 3.2 |  |  |  |
+| I let it bounce and play it off the back glass, or try a bandeja that works about half the time | O las să sară și o joc după ce revine din geamul din spate sau încerc o bandeja care îmi iese cam o dată din două | 2.3 |  |  |  |
+| I play a bandeja (a sliced overhead that keeps the net), and it usually works | Joc o bandeja (o lovitură de sus, tăiată, care păstrează fileul) și de obicei îmi iese | 3.2 |  |  |  |
 | I choose between bandeja and víbora (faster, with side spin) by the ball | Aleg între bandeja și víbora (mai rapidă, cu efect lateral) după minge | 4.2 |  |  |  |
-| When the lob is short, I win the point with a smash most of the time | Când lobul e scurt, câștig punctul cu un smash de cele mai multe ori | 4.6 |  |  |  |
+| When the lob is short, I usually win the point with a smash | Când lobul e scurt, de obicei câștig punctul cu un smash | 4.6 |  |  |  |
 
-**5. When a medium ball comes at you at the net, in padel...** / *Când o minge medie vine spre tine la fileu, în padel...*
+**5. In padel, when a medium ball comes at you at the net...** / *În padel, când o minge medie vine spre tine la fileu...*
 
-Scored, weight 1.5.
+Scored, weight 1.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I let it bounce or step back | O las să sară sau mă retrag | 0.9 |  |  |  |
-| I punch it flat, and it often goes long or comes back off the glass | O lovesc plat și de multe ori iese lung sau revine din geam | 1.7 |  |  |  |
+| I punch it flat, and it often goes long or comes back off the glass | Dau un voleu plat și de multe ori iese lung sau revine din geam | 1.7 |  |  |  |
 | I play a controlled volley to their feet or the open side | Fac un voleu controlat la picioarele lor sau în partea liberă | 3.1 |  |  |  |
-| I play low, sliced volleys that keep the net | Fac voleuri joase, tăiate, care păstrează fileul | 4.4 |  |  |  |
+| I play low, sliced volleys that keep the net | Fac voleuri joase, tăiate, care păstrează fileul | 4.1 |  |  |  |
 
 **6. With your partner...** / *Cu partenerul tău...*
 
@@ -564,9 +564,9 @@ Scored with weight 0: it only sets caps and limits.
 | I still do | Încă joc în fiecare săptămână |  |  |  |  |
 | I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.0 |
 | Within the last year | În ultimul an |  |  |  |  |
-| 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.0 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.5 |
-| Never | Niciodată |  |  |  | years, highest at most 2.5 |
+| 1 to 3 years ago | Acum 1 până la 3 ani |  | 3.8 |  | years, highest at most 4.0 |
+| More than 3 years ago | Acum mai mult de 3 ani |  | 3.4 |  | years, highest at most 3.5 |
+| I never have | Nu am jucat niciodată regulat |  |  |  | years, highest at most 2.5 |
 
 **8. How long have you played padel, in total?** / *De cât timp joci padel, în total?*
 
@@ -581,7 +581,7 @@ Line above it: Count only the time you were playing padel, not other racket spor
 | 3 to 5 years | Între 3 și 5 ani | 3.1 |  |  |  |
 | More than 5 years | Mai mult de 5 ani | 3.7 |  |  |  |
 
-**9. What is the highest level of padel you have ever played?** / *Care este cel mai înalt nivel la care ai jucat padel?*
+**9. What is the highest level of padel you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată padel?*
 
 Scored, weight 0.75.
 
@@ -589,9 +589,9 @@ Scored, weight 0.75.
 |---|---|---|---|---|---|
 | Only with friends | Doar cu prietenii | 1.5 |  |  |  |
 | Classes or open matches | Cursuri sau meciuri deschise | 2.4 |  |  |  |
-| Club tournaments or leagues, with a draw | Turnee de club sau ligi, cu tablou | 3.3 |  |  |  |
+| Club tournaments or leagues, with a draw | Turnee de club sau ligi, cu tablou (grupe și eliminatorii) | 3.3 |  |  |  |
 | National circuit tournaments | Turnee din circuitul național | 3.9 |  |  |  |
-| The highest category of the national circuit | Cea mai înaltă categorie din circuitul național | 5.3 |  | 4.0 |  |
+| The strongest category of the national circuit | Cea mai puternică categorie din circuitul național | 5.3 |  | 3.5 |  |
 
 **10. Which side do you usually play?** / *Pe ce parte joci de obicei?*
 
@@ -615,24 +615,27 @@ Context: stored, not scored.
 
 | Answer | Răspuns | Sets position |
 |---|---|---|
-| In goal | În poartă | gk |
+| In goal: it is my place | În poartă: e locul meu | gk |
 | At the back | În apărare | def |
 | In midfield | La mijloc | mid |
 | Up front | În atac | fwd |
-| Anywhere | Oriunde |  |
+| Wherever I am needed | Pe unde e nevoie |  |
 
-**2. What does your football look like now?** / *Cum arată acum fotbalul tău?*
+**2. How do you play football now?** / *Cum joci fotbal acum?*
 
-Scored, weight 1.5.
+Scored, weight 1.2.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I have only played a few times, never a full game | Am jucat doar de câteva ori, niciodată un meci întreg | 0.5 | 1.2 |  |  |
-| Games with friends, colleagues or an open group | Meciuri cu prieteni, colegi sau un grup deschis | 2.3 |  |  |  |
-| Friendly tournaments, such as company cups | Turnee amicale, de exemplu cupe între firme | 3.2 |  |  |  |
-| Amateur leagues: minifootball, futsal or company leagues | Ligi de amatori: minifotbal, futsal sau ligi între firme | 3.8 |  |  |  |
-| County leagues (Liga 4 or 5), or a club's youth squad | Ligi județene (Liga 4 sau 5) sau lotul de juniori al unui club | 4.6 |  |  |  |
-| Liga 3 or higher | Liga 3 sau mai sus | 5.6 |  |  |  |
+| I have only played a few times, never a full game | Am jucat doar de câteva ori, niciodată un meci întreg | 0.3 | 1.5 |  |  |
+| Games with friends, colleagues or a group anyone can join | Meciuri între prieteni, colegi sau într-un grup unde poate veni oricine | 2.1 |  |  | ball, reading at most 4.8 |
+| Friendly tournaments, such as cups between companies | Turnee amicale, de exemplu cupe între firme | 3.1 |  |  | ball, reading at most 5.0 |
+| A team in an amateur or company league | O echipă într-o ligă de amatori sau între firme | 3.7 |  |  |  |
+| A club's youth squad, at county level | Lotul de juniori al unui club, la nivel județean | 4.1 |  |  |  |
+| Liga 5 | Liga 5 | 4.6 |  |  |  |
+| A minifootball or futsal championship that qualifies for the national stage | Un campionat de minifotbal sau futsal care califică la faza națională | 4.8 |  |  |  |
+| Liga 4, or a national junior championship (U17, U19) | Liga 4 sau un campionat național de juniori (U17, U19) | 5.3 |  |  |  |
+| Liga 3 or higher | Liga 3 sau mai sus | 6.3 |  |  |  |
 
 **3. When the ball comes to you...** / *Când mingea vine la tine...*
 
@@ -642,45 +645,48 @@ Line above it: Think of a normal game against players at your level. If you are 
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| It often bounces off me | Des îmi sare de pe picior | 0.6 |  |  |  |
-| I need a couple of touches and a free moment before I pass | Am nevoie de câteva atingeri și de un moment liber până pasez | 1.8 |  |  |  |
-| I control it with one touch and pass to a teammate most of the time | O controlez dintr-o atingere și de cele mai multe ori o pasez unui coleg | 3.2 |  |  |  |
-| I keep it under pressure and get past a player | O păstrez sub presiune și trec de un adversar | 4.4 |  |  |  |
-| In most games, opponents put two players on me | În majoritatea meciurilor, adversarii pun doi jucători pe mine | 5.6 |  |  |  |
+| I often lose control of it | Îmi scapă des mingea | 0.4 |  |  |  |
+| I need several touches and some space before I pass | Am nevoie de mai multe atingeri și de puțin spațiu înainte să pasez | 1.7 |  |  |  |
+| I control it with one or two touches and pass about 10 metres with either foot; in goal, I catch it and throw it to a teammate | O preiau din una sau două atingeri și pasez cam 10 metri cu ambele picioare; în poartă, o prind și o arunc la un coleg | 3.2 |  |  |  |
+| I keep it under pressure and pass it on, or get past a player when it is on; in goal, I start attacks quickly | O păstrez sub presiune și o pasez mai departe sau driblez când se poate; în poartă, pornesc atacul repede | 4.6 |  |  |  |
+| In most games, the other team puts two players on me; in goal, I win most one-on-ones | În majoritatea meciurilor mă dublează adversarii; în poartă, câștig cele mai multe dueluri unu la unu | 6.1 |  |  |  |
 
-**4. What would a teammate see you do?** / *Ce te-ar vedea un coleg făcând?*
+**4. What would teammates say you do on the pitch?** / *Ce ar spune colegii că faci pe teren?*
 
 Scored, weight 2.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I am not sure where to stand | Nu știu sigur unde să stau | 0.6 |  |  |  |
-| I follow the ball | Merg după minge | 1.8 |  |  |  |
+| I am not sure where to stand | Nu prea știu unde să mă pun | 0.4 |  |  |  |
+| I run after the ball | Alerg după minge | 1.7 |  |  |  |
 | I move into space to get the ball, and pass to the free player | Mă demarc ca să primesc mingea și o pasez jucătorului liber | 3.2 |  |  |  |
-| I track back when we lose the ball and tell teammates where to go | Mă întorc când pierdem mingea și le spun colegilor unde să meargă | 4.2 |  |  |  |
-| I see the pass before I get the ball and set up most of our chances | Văd pasa înainte să primesc mingea și pregătesc majoritatea ocaziilor noastre | 5.4 |  |  |  |
+| I look around before the ball comes, and know my next pass | Mă uit în jur înainte să vină mingea și știu deja următoarea pasă | 4.1 |  |  |  |
+| I cover for teammates and keep our team in shape | Îi acopăr pe colegi și țin echipa așezată | 4.8 |  |  |  |
+| I set the tempo: teammates give me the ball when we need to keep it | Eu dau ritmul: colegii îmi dau mingea când trebuie să o păstrăm | 5.3 |  |  |  |
 
-**5. In the last 10 minutes of an hour-long game on a small pitch...** / *În ultimele 10 minute ale unui meci de o oră pe teren mic...*
+**5. In the last 10 minutes of a game, when everyone is tired...** / *În ultimele 10 minute ale unui meci, când toți sunt obosiți...*
 
-Scored, weight 1.
+Scored, weight 1. Follow-up: shown only after "At the back", "In midfield", "Up front", "Wherever I am needed" to "Where do you usually play?".
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| I walk most of it | Merg la pas aproape tot timpul | 1.0 |  |  |  |
-| I run when the ball is near me | Alerg când mingea e aproape de mine | 2.2 |  |  |  |
-| I still track back every time | Încă mă întorc în apărare de fiecare dată | 3.6 |  |  |  |
-| I press and sprint until the end | Presez și sprintez până la final | 4.6 |  |  |  |
+| I walk most of it | Merg la pas aproape tot timpul | 0.8 |  |  |  |
+| I run when the ball is near me | Alerg când mingea e aproape de mine | 2.1 |  |  |  |
+| I still track back every time | Încă mă întorc în apărare de fiecare dată | 3.7 |  |  |  |
+| I press and sprint until the end | Presez și sprintez până la final | 5.0 |  |  |  |
 
 **6. In the last three months, how often have you played football?** / *În ultimele trei luni, cât de des ai jucat fotbal?*
 
 Scored, weight 0.5.
 
+Line above it: If your season is on a break, answer for the last three months you played. / *Dacă sezonul tău e în pauză, răspunde pentru ultimele trei luni în care ai jucat.*
+
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| Once or twice, or not at all | O dată sau de două ori, sau deloc | 1.0 |  |  |  |
-| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 |  |  |  |
-| About once a week | Cam o dată pe săptămână | 3.3 |  |  |  |
-| Twice a week or more | De două ori pe săptămână sau mai des | 4.3 |  |  |  |
+| Once or twice, or not at all | O dată sau de două ori, sau deloc | 0.8 | 3.0 |  |  |
+| About once or twice a month | Cam o dată sau de două ori pe lună | 2.3 | 3.2 |  |  |
+| About once a week | Cam o dată pe săptămână | 3.4 |  |  |  |
+| Twice a week or more | De două ori pe săptămână sau mai des | 4.5 |  |  |  |
 
 **7. When did you last play football every week for a few months?** / *Când ai jucat ultima dată fotbal în fiecare săptămână, câteva luni la rând?*
 
@@ -689,11 +695,11 @@ Scored with weight 0: it only sets caps and limits.
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
 | I still do | Încă joc în fiecare săptămână |  |  |  |  |
-| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.2 |
+| I do again now, after a break of a year or more | Joc din nou în fiecare săptămână, după o pauză de un an sau mai mult |  |  |  | years, highest at most 4.6 |
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | years, highest at most 4.2 |
-| More than 3 years ago | Acum mai mult de 3 ani |  |  |  | years, highest at most 3.8 |
-| Never | Niciodată |  |  |  | years, highest at most 3.0 |
+| More than 3 years ago | Acum mai mult de 3 ani |  | 4.0 |  | years, highest at most 3.4 |
+| I never have | Nu am jucat niciodată regulat |  |  |  | years, highest at most 3.0 |
 
 **8. How long have you played football, in total?** / *De cât timp joci fotbal, în total?*
 
@@ -703,24 +709,27 @@ Line above it: Count only the time you were playing, not the breaks. / *Socoteș
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| Less than a year | Mai puțin de un an | 1.2 | 3.0 |  |  |
-| 1 to 3 years | Între 1 și 3 ani | 2.5 | 4.5 |  |  |
-| 3 to 5 years | Între 3 și 5 ani | 3.5 |  |  |  |
-| More than 5 years | Mai mult de 5 ani | 4.5 |  |  |  |
+| Less than a year | Mai puțin de un an | 1.0 | 2.4 |  |  |
+| 1 to 3 years | Între 1 și 3 ani | 2.5 | 3.0 |  |  |
+| 3 to 5 years | Între 3 și 5 ani | 3.4 |  |  |  |
+| More than 5 years | Mai mult de 5 ani | 3.9 |  |  |  |
 
-**9. What is the highest level of football you have ever played?** / *Care este cel mai înalt nivel la care ai jucat fotbal?*
+**9. What is the highest level of football you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată fotbal?*
 
-Scored, weight 1.
+Scored, weight 0.8.
 
 | Answer | Răspuns | Value | Cap | Floor | Limit |
 |---|---|---|---|---|---|
-| Only with friends or in open groups | Doar cu prietenii sau în grupuri deschise | 2.0 |  |  |  |
-| School or university teams, or friendly tournaments | Echipa școlii sau a facultății sau turnee amicale | 2.8 |  |  |  |
-| Amateur leagues: minifootball, futsal or company leagues | Ligi de amatori: minifotbal, futsal sau ligi între firme | 3.6 |  |  |  |
-| A club's youth squad (juniori), with a licence (legitimație) | Juniori la un club, cu legitimație | 4.4 |  | 3.0 |  |
-| County leagues (Liga 4 or 5) as a senior | Ligi județene (Liga 4 sau 5) la seniori | 4.6 |  |  |  |
-| Liga 3, or a top youth academy | Liga 3 sau o academie de juniori de top | 5.6 |  | 4.2 |  |
-| Liga 1 or 2, or professional abroad | Liga 1 sau 2 sau profesionist în străinătate | 6.5 |  | 5.0 |  |
+| Only with friends or in open groups | Doar cu prietenii sau în grupuri deschise | 1.7 |  |  |  |
+| School or university teams, or friendly tournaments | Echipa școlii sau a facultății, ori turnee amicale | 2.8 |  |  |  |
+| Amateur or company leagues | Ligi de amatori sau între firme | 3.5 |  |  |  |
+| A club's youth squad (juniori), with a licence (legitimație) | Juniori la un club, cu legitimație | 3.9 |  | 2.6 |  |
+| Liga 5 as a senior | Liga 5 la seniori | 4.7 |  |  |  |
+| Minifootball or futsal that qualifies for the national stage | Minifotbal sau futsal, într-un campionat cu calificare la faza națională | 4.8 |  | 3.2 |  |
+| A national junior championship (U17, U19) or a professional club's academy | Un campionat național de juniori (U17, U19) sau academia unui club profesionist | 5.0 |  | 3.6 |  |
+| Liga 4 as a senior | Liga 4 la seniori | 5.3 |  | 3.4 |  |
+| Liga 3 | Liga 3 | 6.1 |  | 5.0 |  |
+| Liga 1 or 2, or professional abroad | Liga 1 sau 2, ori profesionist în străinătate | 7.0 |  | 6.0 |  |
 
 
 ## Volleyball

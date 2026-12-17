@@ -6,8 +6,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Every minute: opens sign-up and decides the lists of group games when their times come (COURTAL-156), and sends the
- * next wave of replacements that are due (COURTAL-158).
+ * Every minute: opens sign-up and decides the lists of group games when their times come (COURTAL-156), reminds the
+ * members who have not answered 3 hours before sign-up closes (COURTAL-190), and sends the next wave of replacements
+ * that are due (COURTAL-158).
  */
 @Component
 class SignUpScheduler {
@@ -33,6 +34,14 @@ class SignUpScheduler {
             }
         } catch (RuntimeException e) {
             log.warn("Taking the sign-up steps of group games failed", e);
+        }
+        try {
+            int reminded = signUps.remindDue();
+            if (reminded > 0) {
+                log.info("Reminded the members of {} group games to answer", reminded);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Sending sign-up reminders failed", e);
         }
         try {
             int waves = replacements.advanceDue();

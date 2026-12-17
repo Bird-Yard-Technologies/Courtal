@@ -45,6 +45,11 @@ public class GroupSignUp {
                 .orElse(new Waves(60, "nobody", null));
     }
 
+    /** The group's minimum to play (COURTAL-190), or {@code null} when it has none or is gone. */
+    public Integer minPlayers(UUID groupId) {
+        return settings(groupId).map(SignUpRules.Settings::minPlayers).orElse(null);
+    }
+
     public Rules rules(UUID groupId) {
         return settings(groupId)
                 .map(s -> new Rules(s.rule(), s.lastAfterLateCancel(), s.subgroupCount()))
@@ -100,7 +105,7 @@ public class GroupSignUp {
         List<SignUpRules.Settings> found = jdbc.query("""
                 SELECT sign_up_rule, last_after_late_cancel, subgroup_count, opens_days_before, opens_time,
                        closes_days_before, closes_time, late_days_before, late_time, wave_minutes, last_wave,
-                       last_wave_group_id
+                       last_wave_group_id, min_players
                 FROM groups WHERE id = :id
                 """, Map.of("id", groupId), (rs, i) -> {
             int count = rs.getInt("subgroup_count");
@@ -118,7 +123,8 @@ public class GroupSignUp {
                     time(rs.getInt("late_days_before"), rs.getTime("late_time").toLocalTime()),
                     rs.getInt("wave_minutes"),
                     rs.getString("last_wave"),
-                    rs.getObject("last_wave_group_id", UUID.class));
+                    rs.getObject("last_wave_group_id", UUID.class),
+                    rs.getObject("min_players", Integer.class));
         });
         return found.stream().findFirst();
     }

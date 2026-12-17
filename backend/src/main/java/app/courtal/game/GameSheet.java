@@ -4,6 +4,7 @@ import app.courtal.api.model.CourtStatusDto;
 import app.courtal.api.model.GameDetailDto;
 import app.courtal.api.model.GameStatusDto;
 import app.courtal.api.model.JoinRequestDto;
+import app.courtal.api.model.LateCancelHoursDto;
 import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.MyGameStatusDto;
 import app.courtal.api.model.OpenPositionDto;
@@ -62,8 +63,19 @@ public class GameSheet {
                         .filter(m -> m.getStatus() == MembershipStatus.requested)
                         .toList()
                 : List.of();
+        // Who left after the late time: the organiser sees them after the players, the player sees only their own.
+        java.util.Set<UUID> lateLeavers = attendances.lateLeavers(game);
+        List<Membership> leftLate = organiserView
+                ? game.getMemberships().stream()
+                        .filter(m -> lateLeavers.contains(m.getId()))
+                        .filter(m -> m.getUserId() == null
+                                || accepted.stream()
+                                        .noneMatch(a -> m.getUserId().equals(a.getUserId())))
+                        .toList()
+                : List.of();
         List<Membership> shown = new ArrayList<>(accepted);
         shown.addAll(requested);
+        shown.addAll(leftLate);
         List<UUID> people = shown.stream()
                 .map(Membership::getUserId)
                 .filter(Objects::nonNull)
@@ -91,9 +103,13 @@ public class GameSheet {
             open.add(new OpenPositionDto(null, Math.max(0, total - accepted.size())));
         }
 
-        List<PlayerSummaryDto> players = accepted.stream()
+        List<PlayerSummaryDto> players = new ArrayList<>(accepted.stream()
                 .map(m -> summary(m, names, surveyLevels, levels, played, ro, organiserView))
-                .toList();
+                .toList());
+        for (Membership m : leftLate) {
+            players.add(
+                    summary(m, names, surveyLevels, levels, played, ro, true).leftLate(true));
+        }
         PlayerSummaryDto organiser = accepted.stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
                 .findFirst()
@@ -137,8 +153,10 @@ public class GameSheet {
                 organiser,
                 players,
                 mine,
-                null, // lateCancelHours: COURTAL-189 stores and returns it
-                false, // myLeftLate: COURTAL-189 records leaving late
+                game.getGroupId() != null || game.getLateCancelHours() == null
+                        ? null
+                        : LateCancelHoursDto.fromValue(game.getLateCancelHours()),
+                !organiserView && attendances.leftLate(game, viewer, lateLeavers),
                 game.getGroupId(),
                 SignUps.myReservePlace(game, viewer),
                 signUps.sheet(game, viewer),
@@ -147,11 +165,20 @@ public class GameSheet {
                         : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer));
         if (organiserView) {
+            // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
+            Map<UUID, String> preferred = stats.preferredPositions(
+                    requested.stream()
+                            .map(Membership::getUserId)
+                            .filter(Objects::nonNull)
+                            .toList(),
+                    game.getSportId());
             dto.openToEveryone(game.isOpenToEveryone());
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),
-                                    summary(m, names, surveyLevels, levels, played, ro, false),
+                                    summary(m, names, surveyLevels, levels, played, ro, false)
+                                            .preferredPositionId(
+                                                    m.getUserId() == null ? null : preferred.get(m.getUserId())),
                                     m.getPositionId(),
                                     GameMapper.utc(m.getCreatedAt()),
                                     JoinRequestDto.SourceEnum.fromValue(
@@ -206,9 +233,9 @@ public class GameSheet {
                 m.getPositionId(),
                 p.getOrganiser(),
                 p.getGuest(),
-                // leftLate: false for the organiser's players, who all hold a spot until COURTAL-189 lists late leavers
+                // leftLate: the organiser's view only; late leavers are set to true by the caller.
                 withMembership ? Boolean.FALSE : null,
-                null); // preferredPositionId: COURTAL-191 fills it for join requests
+                null); // preferredPositionId: only for join requests, set by the caller
         if (withMembership) {
             dto.membershipId(m.getId());
         }
