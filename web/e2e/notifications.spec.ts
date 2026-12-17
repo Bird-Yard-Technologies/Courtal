@@ -40,6 +40,14 @@ const TYPES = [
   "A reminder before each game",
   "A reminder to confirm your spot",
   "The next game of a repeating game is added",
+  "Someone asks to join your group",
+  "You are invited to a group",
+  "Your request to join a group is accepted",
+  "Sign-up opens for your group's game",
+  "A reminder to sign up before the list closes",
+  "The list for your group's game is decided",
+  "A free spot is offered to you",
+  "Someone took a spot you were offered",
   "A game fits your Find a match request",
   "You are asked to pay your share",
   "A reminder to pay your share",
@@ -85,6 +93,8 @@ test.describe("Notification settings", () => {
     page,
     baseURL,
   }) => {
+    // Three checks for each of 23 kinds.
+    test.setTimeout(90_000);
     await setUp(page, baseURL);
     await openSettings(page);
     await expect(sheet(page).getByRole("heading", { name: "Notifications" })).toBeVisible();
