@@ -82,6 +82,9 @@ public class ProfileService {
         if (change.getLanguage() != null) {
             user.setLanguage(Language.valueOf(change.getLanguage().getValue()));
         }
+        if (change.getLanguageSetByHand() != null) {
+            user.setLanguageSetByHand(change.getLanguageSetByHand());
+        }
         if (change.getAvatarUrl() != null) {
             String url = change.getAvatarUrl().trim();
             if (url.isEmpty()) {
