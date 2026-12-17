@@ -846,9 +846,9 @@ Scored with weight 0: it only sets caps and limits.
 | Within the last year | În ultimul an |  |  |  |  |
 | 1 to 3 years ago | Acum 1 până la 3 ani |  |  |  | highest at most 4.4 |
 | More than 3 years ago | Acum mai mult de 3 ani |  | 4.4 |  | highest at most 3.6 |
-| Never | Niciodată |  | 3.4 |  | highest at most 3.0 |
+| I never have | Nu am jucat niciodată regulat |  | 3.4 |  | highest at most 3.0 |
 
-**10. What is the highest level of volleyball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat volei?*
+**10. What is the highest level of volleyball you have ever played?** / *Care este cel mai înalt nivel la care ai jucat vreodată volei?*
 
 Scored, weight 1.
 
