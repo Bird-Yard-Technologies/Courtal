@@ -1244,5 +1244,37 @@
       "joined_from_link": "A intrat prin linkul meciului"
     },
     "shareGroupLink": "Trimite linkul grupului"
+  },
+  "team": {
+    "title": "Panoul echipei",
+    "eyebrow": "Echipa Courtal",
+    "heading": "Cine folosește Courtal",
+    "intro": "Numărăm doar persoanele conectate, din datele Courtal.",
+    "tilesLabel": "Cifre",
+    "activeNow": "Activi acum",
+    "activeNowHint": "Ultimele 5 minute, inclusiv tu",
+    "today": "Azi până acum",
+    "newToday": "Conturi noi azi",
+    "last7": "Ultimele 7 zile",
+    "last30": "Ultimele 30 de zile",
+    "differentPeople": "Persoane diferite",
+    "accounts": "Conturi noi",
+    "updated": "Actualizat la {time}",
+    "refresh": "Reîncarcă",
+    "activeChart": "Persoane active pe zi",
+    "newChart": "Conturi noi pe zi",
+    "chartSummary": "{days} zile. Cel mai mare număr este {highest}, {day}.",
+    "barLabel": "{day}: {count}",
+    "soFar": "până acum",
+    "noDays": "Cifrele pe zile apar din ziua de după începerea numărării.",
+    "table": "Zi cu zi",
+    "day": "Ziua",
+    "active": "Activi",
+    "newUsers": "Conturi noi",
+    "loading": "Se încarcă cifrele",
+    "forbidden": "Pagina aceasta este doar pentru echipa Courtal.",
+    "goHome": "Mergi la Acasă",
+    "failed": "Cifrele nu au putut fi încărcate.",
+    "tryAgain": "Încearcă din nou"
   }
 }
