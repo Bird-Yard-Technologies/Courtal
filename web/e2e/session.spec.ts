@@ -135,7 +135,11 @@ test.describe("A session that ran out", () => {
     backend.expired = true;
     await page.context().clearCookies({ name: "courtal_session" });
     await page.context().addCookies([{ name: "courtal_signed_in", value: "1", url: baseURL! }]);
+    // The page gets a new session as it loads. Leaving before that answer arrives would leave its refresh
+    // half done and count it again on the next page.
+    const refreshed = page.waitForResponse("**/api/v1/auth/refresh");
     await page.goto("/games");
+    await refreshed;
     await expect(page).toHaveURL("/games");
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Profile", exact: true })).toHaveText(ME.firstName[0]);
