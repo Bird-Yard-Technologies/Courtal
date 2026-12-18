@@ -10,8 +10,11 @@ Lighthouse 13.9 on a phone over slow mobile data (its default: 4x slower CPU, ab
 
 | Page | Performance score | Largest paint | Blocking time | Layout shift | Total download | Scripts |
 |---|---|---|---|---|---|---|
-| Invite page and Welcome | at least 90 | at most 2.5 s | at most 300 ms | at most 0.1 | at most 350 KiB | at most 220 KiB |
-| Home and Games | at least 85 | at most 2.5 s | at most 500 ms | at most 0.1 | at most 500 KiB | at most 350 KiB |
+| Invite page | at least 90 | at most 2.5 s | at most 300 ms | at most 0.1 | at most 350 KiB | at most 220 KiB |
+| Welcome | at least 90 | at most 2.5 s | at most 300 ms | at most 0.1 | at most 400 KiB | at most 220 KiB |
+| Home and Games | at least 85 | at most 2.5 s | at most 500 ms | at most 0.1 | at most 550 KiB | at most 350 KiB |
+
+Welcome and Home have 50 KiB more since COURTAL-259: the map behind them, our own drawing of the player's city (about 55 to 130 KiB compressed, Cluj-Napoca 76 KiB), which loads after the page.
 
 The invite page has the strictest budget: people open it from a chat, often on mobile data, before they have an account.
 

@@ -1,65 +1,98 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   allowedDeviceLocation,
   CITY_CENTRES,
-  CITY_ZOOM,
-  embedUrl,
-  LOCATION_ZOOM,
-  mapCentre,
-  rounded,
+  CITY_MAPS,
+  cityAt,
+  mapChoice,
+  placement,
+  toPixels,
 } from "./map-centre";
 
-describe("the map's centre", () => {
-  it("is the device first, rounded to about a kilometre", () => {
-    expect(
-      mapCentre({ device: { lat: 46.75913, lng: 23.54772 }, account: { lat: 1, lng: 2 }, cityId: "bv" }),
-    ).toEqual({ centre: { lat: 46.76, lng: 23.55 }, zoom: LOCATION_ZOOM });
-  });
+const CLUJ = CITY_CENTRES.cluj;
+const FLORESTI = { lat: 46.7466, lng: 23.4923 };
 
-  it("is the account's location without the device", () => {
-    expect(mapCentre({ device: null, account: { lat: 46.78451, lng: 23.61802 }, cityId: "bv" })).toEqual({
-      centre: { lat: 46.78, lng: 23.62 },
-      zoom: LOCATION_ZOOM,
-    });
-  });
-
-  it("is the player's city without a location, and Cluj-Napoca for a city it does not know", () => {
-    expect(mapCentre({ cityId: "bv" })).toEqual({ centre: CITY_CENTRES.bv, zoom: CITY_ZOOM });
-    expect(mapCentre({ cityId: "somewhere" })).toEqual({ centre: CITY_CENTRES.cluj, zoom: CITY_ZOOM });
-    expect(mapCentre({})).toEqual({ centre: CITY_CENTRES.cluj, zoom: CITY_ZOOM });
-  });
-
-  it("has a centre for every city in the seed", async () => {
+describe("the city maps", () => {
+  it("have a drawing, light and dark, and a centre for every city in the seed", async () => {
     const seed = (await import("../../../../kit/data/seed.json")).default as { CITIES: { id: string }[] };
-    expect(Object.keys(CITY_CENTRES).sort()).toEqual(seed.CITIES.map((city) => city.id).sort());
+    const ids = seed.CITIES.map((city) => city.id).sort();
+    expect(Object.keys(CITY_MAPS).sort()).toEqual(ids);
+    expect(Object.keys(CITY_CENTRES).sort()).toEqual(ids);
+    for (const id of ids) {
+      for (const tone of ["light", "dark"]) {
+        const svg = readFileSync(path.join(__dirname, "maps", `${id}-${tone}.svg`), "utf8");
+        expect(svg).toContain(`viewBox="0 0 ${CITY_MAPS[id].width} ${CITY_MAPS[id].height}"`);
+        expect(svg).toContain("© OpenStreetMap contributors");
+      }
+    }
   });
 
-  it("rounds negative coordinates too", () => {
-    expect(rounded({ lat: -12.3456, lng: -0.004 })).toEqual({ lat: -12.35, lng: -0 });
+  it("each hold their city's centre", () => {
+    for (const [id, centre] of Object.entries(CITY_CENTRES)) expect(cityAt(centre)).toBe(id);
+  });
+
+  it("place points as the web's map tiles do", () => {
+    // The tile 0/0/0 is 256 pixels: its middle is the equator at Greenwich.
+    expect(toPixels({ lat: 0, lng: 0 }, 0)).toEqual({ x: 128, y: 128 });
+    expect(toPixels({ lat: 0, lng: 90 }, 1)).toEqual({ x: 384, y: 256 });
   });
 });
 
-describe("the map's address", () => {
-  it("is the Embed API's view, with no marker, in the page's language", () => {
-    const url = new URL(
-      embedUrl({
-        key: "k",
-        centre: { lat: 46.77, lng: 23.62 },
-        zoom: 15,
-        mapType: "roadmap",
-        language: "ro",
-      }),
-    );
-    expect(url.origin + url.pathname).toBe("https://www.google.com/maps/embed/v1/view");
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      key: "k",
-      center: "46.77,23.62",
-      zoom: "15",
-      maptype: "roadmap",
-      language: "ro",
-      region: "RO",
+describe("the map's choice", () => {
+  it("is the device first, when it is in or near a drawing (Florești, beyond Cluj-Napoca's edge)", () => {
+    expect(mapChoice({ device: FLORESTI, account: CITY_CENTRES.bv, cityId: "bv" })).toEqual({
+      cityId: "cluj",
+      point: FLORESTI,
     });
+  });
+
+  it("is the account's location without the device, or when the device is outside every drawing", () => {
+    const sea = { lat: 43.5, lng: 29.5 };
+    expect(mapChoice({ device: sea, account: CITY_CENTRES.bv, cityId: "cluj" })).toEqual({
+      cityId: "bv",
+      point: CITY_CENTRES.bv,
+    });
+  });
+
+  it("is the player's city without a location, and Cluj-Napoca for a city it has no drawing of", () => {
+    expect(mapChoice({ cityId: "iasi" })).toEqual({ cityId: "iasi", point: CITY_CENTRES.iasi });
+    expect(mapChoice({ cityId: "oradea" })).toEqual({ cityId: "cluj", point: CLUJ });
+    expect(mapChoice({})).toEqual({ cityId: "cluj", point: CLUJ });
+  });
+});
+
+describe("the map's placement", () => {
+  const map = CITY_MAPS.cluj;
+
+  it("puts the point in the middle of the screen", () => {
+    const screen = { width: 390, height: 844 };
+    const place = placement(map, CLUJ, screen);
+    const { x, y } = toPixels(CLUJ, map.zoom);
+    expect(place.width).toBe(map.width);
+    expect(Math.abs(place.left + (x - map.x) - screen.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(place.top + (y - map.y) - screen.height / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it("stops at the drawing's edge, so it still covers the screen", () => {
+    const corner = { lat: 46.84, lng: 23.52 };
+    const screen = { width: 1440, height: 900 };
+    const place = placement(map, corner, screen);
+    expect(place.left).toBeLessThanOrEqual(0);
+    expect(place.top).toBeLessThanOrEqual(0);
+    expect(place.left + place.width).toBeGreaterThanOrEqual(screen.width);
+    expect(place.top + place.height).toBeGreaterThanOrEqual(screen.height);
+  });
+
+  it("is enlarged on a screen bigger than the drawing", () => {
+    const screen = { width: 5120, height: 2880 };
+    const place = placement(map, CLUJ, screen);
+    expect(place.width).toBeGreaterThanOrEqual(screen.width);
+    expect(place.height).toBeGreaterThanOrEqual(screen.height);
+    expect(place.left).toBeLessThanOrEqual(0);
   });
 });
 

@@ -38,7 +38,8 @@
     "cheer": "Bravo {n}",
     "cheerFailed": "Bravo-ul tău nu a putut fi salvat.",
     "feedMore": "Arată mai multe",
-    "feedFailed": "Noutățile nu au putut fi încărcate."
+    "feedFailed": "Noutățile nu au putut fi încărcate.",
+    "mapCredit": "Hartă © contribuitorii OpenStreetMap"
   },
   "courts": {
     "title": "Terenuri",
@@ -721,7 +722,8 @@
   "welcome": {
     "tagline": "Găsește-ți meciul.",
     "getStarted": "Începe",
-    "haveAccount": "Am deja cont"
+    "haveAccount": "Am deja cont",
+    "mapCredit": "Hartă © contribuitorii OpenStreetMap"
   },
   "auth": {
     "createAccount": "Creează cont",

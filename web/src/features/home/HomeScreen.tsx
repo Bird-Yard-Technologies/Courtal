@@ -234,6 +234,16 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
       </section>
 
       <WhatsHappening userId={me?.id} mainSport={mainSport} reference={reference} />
+
+      {/* The map behind Home is drawn from OpenStreetMap's data (COURTAL-259). */}
+      <a
+        className={styles.mapCredit}
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.mapCredit}
+      </a>
     </div>
   );
 }

@@ -106,27 +106,14 @@ export const GOOGLE_MAPS_STAND_IN = `
   })();
 `;
 
-/**
- * What the website asked of Google: every request to a Google address other than the sign-in script.
- * `embeds`: the map behind Welcome and Home (COURTAL-259).
- */
-export type GoogleRequests = { maps: string[]; fonts: string[]; embeds: string[] };
+/** What the website asked of Google: every request to a Google address other than the sign-in script. */
+export type GoogleRequests = { maps: string[]; fonts: string[] };
 
 const seen = new WeakMap<Page, GoogleRequests>();
 
 export async function standInForGoogleMaps(page: Page): Promise<GoogleRequests> {
-  const requests: GoogleRequests = { maps: [], fonts: [], embeds: [] };
+  const requests: GoogleRequests = { maps: [], fonts: [] };
   seen.set(page, requests);
-  // The map behind Welcome and Home: a plain page of the map's colour, so its frame loads and fades in.
-  await page.route("https://www.google.com/maps/embed/**", (route) => {
-    requests.embeds.push(route.request().url());
-    const satellite = new URL(route.request().url()).searchParams.get("maptype") === "satellite";
-    return route.fulfill({
-      status: 200,
-      contentType: "text/html",
-      body: `<!doctype html><body style="margin:0;background:${satellite ? "#2f4a3a" : "#e8eae6"}"></body>`,
-    });
-  });
   await page.route("https://maps.googleapis.com/**", (route) => {
     requests.maps.push(route.request().url());
     return route.fulfill({ status: 200, contentType: "text/javascript", body: GOOGLE_MAPS_STAND_IN });
