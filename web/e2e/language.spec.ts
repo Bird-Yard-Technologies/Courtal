@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { tabTo } from "./keyboard";
 import { expectLayoutOk } from "./layout";
 import { ME, setUpProfile } from "./profile-fixtures";
 
@@ -103,4 +104,27 @@ test("says when the language could not be saved, and stays in the one it was", a
     page.getByRole("status").filter({ hasText: "Your language could not be saved. Try again." }),
   ).toBeVisible();
   await expect(languages(page).getByRole("radio", { name: "English" })).toBeChecked();
+});
+
+test("is chosen with the keyboard alone (COURTAL-105)", async ({ page, baseURL }) => {
+  const server = await setUp(page, baseURL);
+  await openAccount(page);
+  // Once the sheet has slid in: it moves focus inside itself when it is open.
+  await page.waitForFunction(
+    (s) =>
+      document
+        .querySelector(s)
+        ?.getAnimations({ subtree: true })
+        .every((animation) => animation.playState === "finished") ?? false,
+    ACCOUNT,
+  );
+  const english = languages(page).getByRole("radio", { name: "English" });
+  await expect(english).toBeChecked();
+  await tabTo(page, english);
+  await expect(english).toBeFocused();
+  // The arrow keys move between the two, as in any group of radio buttons.
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ro");
+  await expect(languages(page).getByRole("radio", { name: "Română" })).toBeChecked();
+  expect(server.writes.map((write) => write.body)).toEqual([{ language: "ro", languageSetByHand: true }]);
 });

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { tabTo } from "./keyboard";
 import { expectLayoutOk } from "./layout";
 import { ME, profileLoaded, setUpProfile } from "./profile-fixtures";
 
@@ -185,6 +186,37 @@ test.describe("The Account sheet", () => {
     await account.getByRole("button", { name: /^Password/ }).click();
     await expect(current).toHaveValue("");
     await expect(next).toHaveValue("");
+  });
+
+  test("works with the keyboard alone (COURTAL-105)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    const opener = page
+      .getByRole("region", { name: "Settings" })
+      .getByRole("button", { name: "Account", exact: true });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await settled(page, ACCOUNT);
+    const account = page.locator(ACCOUNT);
+    const row = account.getByRole("button", { name: /^Password/ });
+    await tabTo(page, row);
+    await page.keyboard.press("Enter");
+    await settled(page, PASSWORD);
+
+    const s = page.locator(PASSWORD);
+    await tabTo(page, s.getByLabel("Current password"));
+    await page.keyboard.type(OLD);
+    await tabTo(page, s.getByLabel("New password"));
+    await page.keyboard.type(NEW);
+    await page.keyboard.press("Enter");
+    await expect(toast(page, "Password changed")).toBeVisible();
+    await expect(s).toHaveCount(0);
+    expect(server.passwords.at(-1)).toEqual({ currentPassword: OLD, newPassword: NEW });
+
+    // Back on the Account sheet, at the row that opened the form; Escape closes it too.
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(account).toHaveCount(0);
+    await expect(opener).toBeFocused();
   });
 
   test("sets a password for an account that only signs in with Google", async ({ page, baseURL }) => {
