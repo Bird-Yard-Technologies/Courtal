@@ -25,7 +25,8 @@ export const test = base.extend<Options>({
   page: async ({ page, textZoom, signedIn, baseURL }, provide) => {
     // The sign-in sheets load Google's script; a test may answer it differently with its own route.
     await standInForGoogle(page);
-    // The venue map in Organise loads Google's map script: no test reaches Google for it either.
+    // The venue map in Organise loads Google's map script, and Welcome and Home embed its map: no test
+    // reaches Google for either.
     await standInForGoogleMaps(page);
     // What's happening on Home is empty unless a test fills it (e2e/feed.spec.ts): the mock server's
     // examples would otherwise add an achievement and a second row of games to every test that opens Home.
