@@ -18,13 +18,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.JsonNode;
 
-/** Counting signed-in users each day and the team's morning email (COURTAL-256). */
+/** Counting signed-in users each day, the team's morning email (COURTAL-256) and its dashboard numbers (COURTAL-257). */
 class DailyActivityApiTest extends GameTestSupport {
 
     @DynamicPropertySource
     static void team(DynamicPropertyRegistry registry) {
-        registry.add("courtal.team.emails", () -> "team@courtal.test, other@courtal.test");
+        registry.add("courtal.team.emails", () -> "team@example.com, other@courtal.test");
     }
 
     @MockitoBean
@@ -32,6 +33,9 @@ class DailyActivityApiTest extends GameTestSupport {
 
     @Autowired
     DailyActivity job;
+
+    @Autowired
+    ActivityRecorder recorder;
 
     @AfterEach
     void cleanUpTotals() {
@@ -107,7 +111,7 @@ class DailyActivityApiTest extends GameTestSupport {
         ArgumentCaptor<Email> sent = ArgumentCaptor.forClass(Email.class);
         verify(mail, atLeast(1)).send(sent.capture());
         List<Email> emails = sent.getAllValues();
-        assertThat(emails).extracting(Email::to).containsExactlyInAnyOrder("team@courtal.test", "other@courtal.test");
+        assertThat(emails).extracting(Email::to).containsExactlyInAnyOrder("team@example.com", "other@courtal.test");
         Email email = emails.getFirst();
         assertThat(email.subject()).endsWith(": 2 active users");
         assertThat(email.text())
@@ -123,6 +127,58 @@ class DailyActivityApiTest extends GameTestSupport {
         clearInvocations(mail);
         job.report(today);
         verify(mail, never()).send(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void onlyTheTeamSeesTheNumbers() throws Exception {
+        Person ana = person("ana", "en");
+
+        assertProblem(call(ana.token(), "GET", "/api/v1/management/activity", null), 403, "forbidden");
+        assertThat(get("/api/v1/management/activity").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void theTeamSeesWhoIsActiveNowTodayAndOnTheLast30Days() throws Exception {
+        recorder.forget();
+        jdbc.update("DELETE FROM user_activity_days");
+        Person team = person("team", "en");
+        Person ana = person("ana", "ro");
+        Person cata = person("cata", "en");
+        jdbc.update("DELETE FROM user_activity_days WHERE user_id = ?", cata.id());
+        active(cata, today.minusDays(3));
+        jdbc.update("UPDATE users SET created_at = now() - interval '40 days' WHERE id = ?", cata.id());
+        totals(today.minusDays(DailyActivity.KEEP_DAYS + 1), 99, 99);
+        totals(today.minusDays(2), 7, 0);
+        totals(today.minusDays(1), 5, 1);
+
+        JsonNode numbers = ok(call(team.token(), "GET", "/api/v1/management/activity", null));
+
+        assertThat(numbers.get("activeNow").asInt())
+                .as("team, Ana and Cata signed in just now")
+                .isEqualTo(3);
+        assertThat(numbers.get("today").get("day").asString()).isEqualTo(today.toString());
+        assertThat(numbers.get("today").get("activeUsers").asInt())
+                .as("team and Ana")
+                .isEqualTo(2);
+        assertThat(numbers.get("today").get("newUsers").asInt())
+                .as("team and Ana")
+                .isEqualTo(2);
+        assertThat(numbers.get("activeLast7Days").asInt()).isEqualTo(3);
+        assertThat(numbers.get("activeLast30Days").asInt()).isEqualTo(3);
+        assertThat(numbers.get("days")
+                        .valueStream()
+                        .map(d -> d.get("day").asString() + " "
+                                + d.get("activeUsers").asInt() + "/"
+                                + d.get("newUsers").asInt()))
+                .containsExactly(today.minusDays(2) + " 7/0", today.minusDays(1) + " 5/1");
+        assertThat(numbers.toString())
+                .as("counts only")
+                .doesNotContain(ana.id().toString(), team.id().toString(), "example.com", "Ana");
+    }
+
+    private void totals(LocalDate day, int active, int newUsers) {
+        jdbc.update(
+                "INSERT INTO daily_activity (day, active_users, new_users) VALUES (?, ?, ?)", day, active, newUsers);
     }
 
     private void active(Person who, LocalDate day) {
