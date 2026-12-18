@@ -38,6 +38,7 @@ TRUNCATE TABLE
     chat_members,
     chat_messages,
     chats,
+    daily_activity,
     feed_cheers,
     feed_items,
     game_changes,
@@ -64,6 +65,7 @@ TRUNCATE TABLE
     sport_profiles,
     spot_offer_recipients,
     suspensions,
+    user_activity_days,
     user_badges,
     whatsapp_chats,
     whatsapp_seen_messages;
