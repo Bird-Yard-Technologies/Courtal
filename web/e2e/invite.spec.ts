@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { tabTo } from "./keyboard";
 import { expectLayoutOk } from "./layout";
 import { setUp } from "./session-backend";
 
@@ -308,6 +309,22 @@ test.describe("The invite page, signed in", () => {
     await joinButton(page).click();
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
     expect(join.bodies).toEqual([{ positionId: "fwd" }]);
+  });
+
+  test("joins with the keyboard alone (COURTAL-105)", async ({ page }) => {
+    await answerInvite(page, () => ({}));
+    const join = await answerJoin(page, () => joined("accepted", "def"));
+    await openInvite(page);
+    const goalkeeper = spots(page).getByRole("radio", { name: /^Goalkeeper/ });
+    await tabTo(page, goalkeeper);
+    await page.keyboard.press("Space");
+    await expect(goalkeeper).toBeChecked();
+    await page.keyboard.press("ArrowDown");
+    await expect(spots(page).getByRole("radio", { name: /^Defender/ })).toBeChecked();
+    await tabTo(page, joinButton(page));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
+    expect(join.bodies).toEqual([{ positionId: "def" }]);
   });
 
   test("asks to join when the organiser accepts each person", async ({ page }) => {

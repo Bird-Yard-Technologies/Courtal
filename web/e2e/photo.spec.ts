@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { tabTo } from "./keyboard";
 import { expectLayoutOk } from "./layout";
 import { png } from "./photo-fixtures";
 import { ME, profileLoaded, setUpProfile } from "./profile-fixtures";
@@ -115,6 +116,24 @@ test.describe("Your photo", () => {
     await expect(toast(page, "Photo removed")).toBeVisible();
     await expect(add.locator("img")).toHaveCount(0);
     expect(server.removed).toBe(1);
+  });
+
+  test("works with the keyboard alone (COURTAL-105)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await page.getByRole("button", { name: "Add a photo", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.locator(SHEET);
+    await expect(sheet).toHaveAttribute("data-state", "open");
+    const button = sheet.getByRole("button", { name: "Choose a photo" });
+    await tabTo(page, button);
+    const picker = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await (await picker).setFiles(PHOTO);
+    await expect(toast(page, "Photo saved")).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    expect(server.sent).toHaveLength(1);
+    // Focus goes back to the photo, which now offers to change it.
+    await expect(page.getByRole("button", { name: "Change photo", exact: true })).toBeFocused();
   });
 
   test("is made smaller in the browser when it is over 5 MB", async ({ page, baseURL }) => {
