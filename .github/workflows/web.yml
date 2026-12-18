@@ -63,8 +63,9 @@ jobs:
         run: npm run api:check
 
   # For now, while the team is in a hurry (decided 2026-12-11): one size only (android-large, Pixel 7, Chromium), the
-  # tests split over three jobs, and the test step stopped after 2 minutes. The full run at every size in AGENTS.md
-  # section 7 takes over 30 minutes; bring it back by restoring this job from git history.
+  # tests split over three jobs, and the test step stopped after 4 minutes (2 until 2026-12-18, when the third part's
+  # tests alone took 2 minutes). The full run at every size in AGENTS.md section 7 takes over 30 minutes; bring it
+  # back by restoring this job from git history.
   e2e:
     name: Playwright, one size (${{ matrix.shard }}/3)
     # Only on pull requests: after the merge, main has the same code the pull request already tested, and GitHub's
@@ -130,7 +131,7 @@ jobs:
       # CI is cleared so Playwright reuses the servers above instead of building again.
       - name: End-to-end tests
         working-directory: web
-        timeout-minutes: 2
+        timeout-minutes: 4
         env:
           CI: ""
         run: npx playwright test --project=android-large --shard=${{ matrix.shard }}/3 --workers=4 --reporter=list

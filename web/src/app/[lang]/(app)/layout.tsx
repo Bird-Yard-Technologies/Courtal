@@ -16,6 +16,7 @@ import { homeReference as venueReference } from "@/lib/reference/seed";
 import { organiseReference, shareReference } from "@/lib/reference/seed";
 import { ProfileSheets } from "@/features/profile/ProfileSheets";
 import { NotificationsSheet } from "@/features/notifications/NotificationsSheet";
+import { NotificationListSheet } from "@/features/notifications/NotificationListSheet";
 import { PushLinks } from "@/features/notifications/PushLinks";
 import { PlaceSheet } from "@/features/place/PlaceSheet";
 import { BlockedSheet } from "@/features/safety/BlockedSheet";
@@ -57,6 +58,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <AccountSheets />
       {/* The notification settings (COURTAL-80) */}
       <NotificationsSheet />
+      {/* Your notifications, from the bell on Home (COURTAL-198) */}
+      <NotificationListSheet />
       {/* Your place, from the location or a search (COURTAL-140) */}
       <PlaceSheet />
       {/* Report a player or a message, and the blocked people (COURTAL-171) */}
