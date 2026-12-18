@@ -21,7 +21,15 @@ import {
   tenths,
   type LevelSurvey,
 } from "./level";
-import { loadSurvey, moveLevel, reloadMyLevels, sendSurvey, setMyLevel, useMyLevels } from "./level-data";
+import {
+  loadSurvey,
+  moveLevel,
+  refreshPositions,
+  reloadMyLevels,
+  sendSurvey,
+  setMyLevel,
+  useMyLevels,
+} from "./level-data";
 import styles from "./level.module.css";
 
 /** The level sheet in the URL: `?sheet=level:tennis`. */
@@ -183,6 +191,7 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
       return;
     }
     setMyLevel(level);
+    void refreshPositions();
     setMoved(null);
     go("result");
   }

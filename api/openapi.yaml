@@ -457,7 +457,11 @@ paths:
         may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
         notification emails start (`GET /api/v1/me/notification-settings`).
 
-        A link sent to an address the account no longer has is treated as expired.
+        A link from changing the email (`POST /api/v1/me/email`) is confirmed here too: `Me.email` becomes the address
+        the link was sent to.
+
+        A link sent to an address the account no longer has is treated as expired. So is a link to change the email
+        once another one was asked for.
       security: []
       requestBody:
         required: true
@@ -473,16 +477,27 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
-          description: "`confirmation-link-used`: this link was already used. The email it confirmed stays confirmed."
+          description: |
+            - `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed.
+            - `email-taken`: another account started using the new address after the link was sent. The email stays
+              the old one.
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-              example:
-                type: https://courtal.app/problems/confirmation-link-used
-                title: Link already used
-                status: 409
-                detail: This link was already used. Sign in to see whether your email is confirmed.
+              examples:
+                used:
+                  value:
+                    type: https://courtal.app/problems/confirmation-link-used
+                    title: Link already used
+                    status: 409
+                    detail: This link was already used. Sign in to see whether your email is confirmed.
+                taken:
+                  value:
+                    type: https://courtal.app/problems/email-taken
+                    title: Email already used
+                    status: 409
+                    detail: This email is already used. Choose another one.
         "410":
           description: |
             `confirmation-link-expired`: the link is older than 1 hour, or is not one we sent. Send a new one with
@@ -519,11 +534,14 @@ paths:
     patch:
       tags: [me]
       operationId: updateMe
-      summary: Change name, city, main sport, language or avatar
+      summary: Change name, city, main sport or language
       description: |
-        Send only the fields to change. The website keeps `language` in step with the browser language (decision D4).
-        To clear `lastName` or `avatarUrl`, send an empty string; `null` is not accepted, because it cannot be told
-        apart from a field that was left out.
+        Send only the fields to change. The website keeps `language` in step with the browser language (decision D4)
+        only while `Me.languageSetByHand` is `false`. When the person picks a language, send `language` together with
+        `languageSetByHand: true`: from then on no client changes `language` from the browser or the phone, on any
+        device. Sending `languageSetByHand: false` goes back to following the browser.
+        To clear `lastName`, send an empty string; `null` is not accepted, because it cannot be told apart from a
+        field that was left out. The photo has its own endpoints (`PUT` and `DELETE /api/v1/me/photo`).
       requestBody:
         required: true
         content:
@@ -567,6 +585,178 @@ paths:
           description: The account is deleted and the session cookies are cleared.
         "400":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/email:
+    post:
+      tags: [me]
+      operationId: changeMyEmail
+      summary: Change my email
+      description: |
+        Emails a single-use link to the new address, in the account's language, and tells the old address about it.
+        Nothing changes until the link is opened: the account keeps its old email, for signing in and for
+        notifications. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`, like the link
+        sent after sign-up; that page sends the token to `POST /api/v1/auth/email-confirmation/confirm`. Then
+        `Me.email` is the new address, it counts as confirmed, and signing in with email and password uses it. Signing
+        in with Google keeps working as before.
+
+        Asking again, for the same or another address, stops the earlier link from working. Too many links in a short
+        time get `429`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeEmailRequest"
+            example:
+              email: andrei.nou@example.com
+      responses:
+        "202":
+          description: A link is on its way to the new address.
+        "400":
+          description: The address is not valid, or is already the account's email.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/validation
+                title: Some fields are not valid
+                status: 400
+                detail: Check the fields listed in errors.
+                errors:
+                  - field: email
+                    message: This is already your email.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: |
+            `email-taken`: another account uses this address. The answer says nothing about that account.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/email-taken
+                title: Email already used
+                status: 409
+                detail: This email is already used. Choose another one.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/me/password:
+    put:
+      tags: [me]
+      operationId: setMyPassword
+      summary: Change my password, or set one
+      description: |
+        - An account with a password (`email` in `Me.signInMethods`) sends `currentPassword` too. When it is missing or
+          wrong, the answer is a `400` with `currentPassword` in `errors`.
+        - An account that only signs in with Google has no password yet: it sends `newPassword` alone, and can then
+          also sign in with `Me.email` and the password.
+
+        Every session of the account ends, on every device, and the answer is a new session for this one, delivered
+        like a sign-in (`Courtal-Session`). Too many tries in a short time get `429`.
+      parameters:
+        - $ref: "#/components/parameters/SessionDelivery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPasswordRequest"
+            examples:
+              change:
+                summary: Changing the password
+                value:
+                  currentPassword: correct-horse-battery
+                  newPassword: a-new-long-password
+              set:
+                summary: Setting one for an account that only signs in with Google
+                value:
+                  newPassword: a-new-long-password
+      responses:
+        "200":
+          $ref: "#/components/responses/SessionOk"
+        "400":
+          description: The current password is missing or wrong, or the new one is too short or too easy to guess.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/validation
+                title: Some fields are not valid
+                status: 400
+                detail: Check the fields listed in errors.
+                errors:
+                  - field: currentPassword
+                    message: This is not your current password.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/me/photo:
+    put:
+      tags: [me]
+      operationId: setMyPhoto
+      summary: Add or change my photo
+      description: |
+        A form with one image: JPEG or PNG, at most 5 MB, checked by its content and not only its name. The server
+        turns it the right way up, makes it smaller (at most 512 pixels on its longer side) and stores it as a new
+        JPEG without anything else the file carried, such as the place where the picture was taken. The photo sent is
+        not kept. It replaces the photo I had, whose address stops working.
+
+        Who sees it is described on `AvatarUrl`. At most 10 photos per person per hour.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PhotoForm"
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png
+      responses:
+        "200":
+          description: The updated user, with the new photo's address in `avatarUrl`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                me:
+                  $ref: "#/components/examples/MeWithPhoto"
+        "400":
+          description: The photo is missing, too large, or not a JPEG or PNG.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/validation
+                title: Some fields are not valid
+                status: 400
+                detail: Check the fields listed in errors.
+                errors:
+                  - field: photo
+                    message: Choose a photo of at most 5 MB.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags: [me]
+      operationId: deleteMyPhoto
+      summary: Remove my photo
+      description: |
+        Deletes the photo. Everyone sees my initial again. Also `204` when I had none. Deleting the account deletes
+        the photo too.
+      responses:
+        "204":
+          description: There is no photo any more.
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -972,6 +1162,55 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GameNotFound"
+
+  /api/v1/games/{gameId}/calendar.ics:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    get:
+      tags: [games]
+      operationId: getGameCalendar
+      summary: One of my games as a calendar file
+      description: |
+        The same `.ics` file as `getInviteCalendar`, for "Add to calendar" on the game sheet and the organiser sheet:
+        the same event, so adding it from both places keeps one event in the calendar. For the organiser and the
+        players with a spot; to anyone else, someone who asked to join or is on the reserve list included, the game
+        does not exist. Not available for "Find one later" games until the time is set. The title is in the
+        account's language.
+      responses:
+        "200":
+          description: The calendar file.
+          content:
+            text/calendar:
+              schema:
+                type: string
+              example: |
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Courtal//Courtal//EN
+                BEGIN:VEVENT
+                UID:3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a@courtal.app
+                DTSTART;TZID=Europe/Bucharest:20261212T190000
+                DTEND;TZID=Europe/Bucharest:20261212T203000
+                SUMMARY:Football 6v6
+                LOCATION:Făget Sport Arena
+                DESCRIPTION:https://courtal.app/g/7KQ2
+                END:VEVENT
+                END:VCALENDAR
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          description: "`time-not-set`: a \"Find one later\" game whose time is not set yet."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/time-not-set
+                title: Time not set yet
+                status: 409
+                detail: The organiser has not picked the time yet.
 
   /api/v1/games/{gameId}/invite-message:
     parameters:
@@ -1531,8 +1770,8 @@ paths:
       operationId: getPlayerProfile
       summary: A player's public profile
       description: |
-        The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
-        position, and whether I blocked them. Never contact details or the last name.
+        The sheet that opens when you tap a player: photo or initial, first name, level in the sport, games played and
+        preferred position, and whether I blocked them. Never contact details or the last name.
       parameters:
         - name: sportId
           in: query
@@ -1550,6 +1789,7 @@ paths:
                 userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
                 firstName: Cristi
                 initial: C
+                avatarUrl: /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
                 sportId: football
                 levelId: adv
                 gamesPlayed: 40
@@ -1563,6 +1803,59 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+
+  /api/v1/players/{userId}/photo:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [open-games]
+      operationId: getPlayerPhoto
+      summary: A player's photo
+      description: |
+        The image behind an `avatarUrl`. Use the address exactly as it was sent, with its `v`: it changes with every
+        new photo, so the image can be kept in the browser's private cache. Only for me and the people `AvatarUrl`
+        lists; to anyone else the photo does not exist.
+      parameters:
+        - name: v
+          in: query
+          required: false
+          description: Which photo, as it stands in the `avatarUrl`. An older one is `404`.
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: The photo.
+          headers:
+            Cache-Control:
+              description: Always `private`, so no shared cache keeps it.
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: |
+            `photo-not-found`: no such player, no photo, an older one, or one I may not see. The answer is the same
+            for all of them.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/photo-not-found
+                title: Photo not found
+                status: 404
+                detail: There is no photo here.
 
   /api/v1/me/notifications:
     get:
@@ -1863,6 +2156,7 @@ paths:
                   userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
                   firstName: Vlad
                   initial: V
+                  avatarUrl: null
                 text: Eu aduc mingea.
                 sentAt: "2026-12-10T15:02:00Z"
         "400":
@@ -2609,13 +2903,16 @@ paths:
     post:
       tags: [safety]
       operationId: sendReport
-      summary: Report a player or a chat message
+      summary: Report a player, a chat message or a game's notes
       description: |
-        "Report" on a player's sheet and on a chat message. Send `userId` to report a player, or `messageId` to report
-        a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
-        player reported is its sender. Nobody can report themselves.
+        "Report" on a player's sheet, on a chat message and on a game's notes. Send `userId` to report a player,
+        `messageId` to report a chat message, or `gameId` to report the notes of a game; exactly one of the three. A
+        message can be reported only by a member of its chat, and the player reported is its sender. Notes can be
+        reported by anyone who sees the game's sheet, and the player reported is the organiser. Nobody can report
+        themselves.
 
-        The report is stored and emailed to the team, with the message's text when it is a message. The reported
+        The report is stored and emailed to the team, with the text of the message or the notes, and with the photo
+        the player has at that moment, so a photo is reported by reporting its player. The reported
         player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
       requestBody:
         required: true
@@ -2635,6 +2932,11 @@ paths:
                 value:
                   messageId: 7c1e3a5b-9d2f-4e6a-8b0c-2d4f6a8c0e1b
                   reason: spam
+              notes:
+                summary: A game's notes
+                value:
+                  gameId: 9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c
+                  reason: offensive
       responses:
         "201":
           description: Sent to the team.
@@ -2652,6 +2954,7 @@ paths:
         "404":
           description: |
             `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of.
+            `game-not-found`: no such game, one I cannot see, or one without notes.
           content:
             application/problem+json:
               schema:
@@ -2873,9 +3176,10 @@ paths:
       operationId: setCostSplit
       summary: Set the court price and the payment method
       description: |
-        Each share is the price divided by the filled spots (the organiser and friends added by name included), rounded
-        up to the whole RON: 200 RON for 7 players is 29 RON each. Requests already sent keep their amount until the
-        next reminder. A cancelled game answers 409 `game-cancelled`.
+        Each share is the price divided by the people in the split, rounded up to the whole RON: 200 RON for 7 players
+        is 29 RON each. In the split are the organiser, everyone with a spot (friends added by name included) and the
+        late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent keep their amount
+        until the next reminder. A cancelled game answers 409 `game-cancelled`.
       requestBody:
         required: true
         content:
@@ -2948,6 +3252,81 @@ paths:
         "409":
           $ref: "#/components/responses/PaymentConflict"
 
+  /api/v1/games/{gameId}/cost-split/late-leavers/{membershipId}:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [payments]
+      operationId: setLateLeaverInSplit
+      summary: Include a late leaver in the split, or leave them out
+      description: |
+        When someone leaves late, the others pay more. The organiser may keep that person in the split: it is the
+        organiser's choice in each game, and off by default (decision D29, Q6). Only for a player with
+        `lateLeaver: true`, who left after the late time of the game (`lateCancelHours`) or of its group (`lateAfter`).
+
+        Included, they count in the split, so everyone's share goes down, and they get the payment request and the
+        reminders like a player. When requests are already out, theirs goes out with the next reminder, and the others
+        keep the amount they were asked for until then. Left out again, they get no new request or reminder.
+
+        It is a request only, never a charge: Courtal takes no money, and the organiser marks who paid by hand (D9).
+
+        Someone who is not on the cost split list, such as a player who left before the late time, answers 404
+        `member-not-found`; a player who has a spot answers 409 `not-a-late-leaver`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInSplitRequest"
+            example:
+              inSplit: true
+      responses:
+        "200":
+          description: The cost split, with the new share.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostSplit"
+              examples:
+                lateLeaverIncluded:
+                  $ref: "#/components/examples/CostSplitLateLeaver"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: |
+            `game-not-found`: no such game, or it is not mine. `member-not-found`: nobody on the cost split list has
+            this membership.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/member-not-found
+                title: Player not found
+                status: 404
+                detail: This person is not in this game.
+        "409":
+          description: |
+            `not-a-late-leaver`: the player has a spot, so they are always in the split. `game-cancelled`: there is
+            nothing to split.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/not-a-late-leaver
+                title: Not a late leaver
+                status: 409
+                detail: This player has a spot in the game, so they are always in the split.
+
   /api/v1/games/{gameId}/payment-requests:
     parameters:
       - $ref: "#/components/parameters/GameId"
@@ -2956,7 +3335,8 @@ paths:
       operationId: sendPaymentRequests
       summary: Send payment requests
       description: |
-        "Send payment requests". Every player with an account who has not paid gets a request with the share and the
+        "Send payment requests". Every player with an account who is in the split (`CostSplitPlayer.inSplit`) and has
+        not paid gets a request with the share and the
         method, as a `payment_request` notification, and the game's chat gets the `payment_requested` system message.
         The organiser and friends added by name get none. Sending again answers 409 `requests-already-sent`: the next
         step is a reminder. Without a price, 409 `price-not-set`.
@@ -2985,9 +3365,9 @@ paths:
       operationId: sendPaymentReminder
       summary: Send a reminder
       description: |
-        "Send a reminder", once requests were sent. Only players with an account who have not paid get it, as a
-        `payment_reminder` notification with the current share; someone who joined after the requests gets their
-        request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
+        "Send a reminder", once requests were sent. Only players with an account who are in the split and have not paid
+        get it, as a `payment_reminder` notification with the current share; someone who joined after the requests,
+        or a late leaver included after them, gets their request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
       responses:
         "200":
           description: The cost split.
@@ -5267,10 +5647,35 @@ components:
         default: 20
 
   schemas:
+    AvatarUrl:
+      type: [string, "null"]
+      format: uri-reference
+      description: |
+        The address of a person's photo on this API, for example
+        `/api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f`. It needs the same sign-in as every
+        other call and changes with every new photo. `null` when they have no photo or when I may not see it: show the
+        initial.
+
+        Who sees a photo (decision D29, Q3): the person themselves, people with a spot in the same game (the organiser
+        included, and also after the game), and the organiser of a game the person asked to join, while the request
+        waits. It is `null` for everyone else, such as someone looking at an open game they are not in.
+      examples:
+        - /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
+
+    PhotoForm:
+      type: object
+      required: [photo]
+      properties:
+        photo:
+          type: string
+          format: binary
+          description: JPEG or PNG, at most 5 MB.
+
     ChatPerson:
       type: object
-      description: Who wrote a message. First name only.
-      required: [userId, firstName, initial]
+      description: |
+        Who wrote a message. First name only. In a bug report's `reporter`, `avatarUrl` is always `null`.
+      required: [userId, firstName, initial, avatarUrl]
       properties:
         userId:
           type: [string, "null"]
@@ -5280,6 +5685,8 @@ components:
           type: string
         initial:
           type: string
+        avatarUrl:
+          $ref: "#/components/schemas/AvatarUrl"
 
     ChatSystemKey:
       type: string
@@ -6056,7 +6463,7 @@ components:
 
     ReportInput:
       type: object
-      description: Exactly one of `userId` and `messageId`.
+      description: Exactly one of `userId`, `messageId` and `gameId`.
       required: [reason]
       properties:
         userId:
@@ -6067,6 +6474,10 @@ components:
           type: string
           format: uuid
           description: The chat message reported. Its sender is the player reported.
+        gameId:
+          type: string
+          format: uuid
+          description: The game whose notes are reported. Its organiser is the player reported.
         reason:
           $ref: "#/components/schemas/ReportReason"
         text:
@@ -6263,9 +6674,17 @@ components:
         paid:
           type: boolean
 
+    SetInSplitRequest:
+      type: object
+      required: [inSplit]
+      properties:
+        inSplit:
+          type: boolean
+          description: "`true` to include the late leaver in the split, `false` to leave them out."
+
     CostSplitPlayer:
       type: object
-      required: [membershipId, userId, firstName, paid, requested, attendance]
+      required: [membershipId, userId, firstName, paid, requested, attendance, lateLeaver, inSplit]
       properties:
         membershipId:
           type: string
@@ -6281,6 +6700,16 @@ components:
         requested:
           type: boolean
           description: A request was sent to this player.
+        lateLeaver:
+          type: boolean
+          description: |
+            `true` for a player who left after the late time, shown with "Left late", whatever `attendance` says
+            now. `false` for everyone with a spot.
+        inSplit:
+          type: boolean
+          description: |
+            Whether the player counts in the split and gets the request and the reminders. Always `true` with a spot.
+            For a late leaver it is the organiser's choice (`setLateLeaverInSplit`), `false` until they make it.
         attendance:
           description: |
             Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
@@ -6303,7 +6732,9 @@ components:
           type: [string, "null"]
         filledSpots:
           type: integer
-          description: Everyone in the game, the organiser included; "Each of {n} players pays".
+          description: |
+            How many people the price is divided by; "Each of {n} players pays". Everyone in the game, the organiser
+            included, plus the late leavers with `inSplit: true`.
         shareRon:
           type: [integer, "null"]
           description: The price divided by `filledSpots`, rounded up to the whole RON.
@@ -6315,10 +6746,10 @@ components:
           type: array
           description: |
             Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
-            late are listed too, after the others, with `attendance: late_cancel`. By default they are out of the
-            split (D29 Q6): they are not counted in `filledSpots`, and get no new request or reminder. They keep
-            their Paid toggle and `requested`, so a request sent before they left can still be marked Paid. Keeping
-            them in the split is the organiser's choice per game, which COURTAL-209 adds.
+            late are listed too, after the others, with `lateLeaver: true` and `attendance: late_cancel`. By default
+            they are out of the split (D29 Q6, `inSplit: false`): they are not counted in `filledSpots`, and get no
+            new request or reminder. They keep their Paid toggle and `requested`, so a request sent before they left
+            can still be marked Paid. The organiser may include them with `setLateLeaverInSplit`.
           items:
             $ref: "#/components/schemas/CostSplitPlayer"
 
@@ -6904,7 +7335,7 @@ components:
     PlayerSummary:
       type: object
       description: A player on the game sheet. First name only, never contact details.
-      required: [userId, firstName, initial, level, levelId, gamesPlayed, positionId, organiser, guest, leftLate, preferredPositionId]
+      required: [userId, firstName, initial, avatarUrl, level, levelId, gamesPlayed, positionId, organiser, guest, leftLate, preferredPositionId]
       properties:
         membershipId:
           type: [string, "null"]
@@ -6918,6 +7349,8 @@ components:
           type: string
         initial:
           type: string
+        avatarUrl:
+          $ref: "#/components/schemas/AvatarUrl"
         level:
           type: [number, "null"]
           minimum: 0
@@ -6982,7 +7415,7 @@ components:
       description: |
         The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
         who left late (`players[].leftLate`).
-      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance, lateCancelHours, myLeftLate]
+      required: [id, code, status, title, sportId, formatId, positionsEnabled, levelId, venue, court, startsAt, endsAt, lengthMinutes, spotsOpen, openPositions, organiser, players, myStatus, myReservePlace, groupId, signUp, mySpotOffers, myAttendance, lateCancelHours, myLeftLate, notes]
       properties:
         id:
           type: string
@@ -7083,6 +7516,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Attendance"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          description: |
+            Notes for players, as the organiser wrote them, for everyone who sees this sheet. Show it as plain text
+            with its line breaks, never as links. `null` when there are none. Anyone but the organiser can report it
+            (`sendReport` with `gameId`).
 
     AskToJoinRequest:
       type: object
@@ -7147,7 +7586,7 @@ components:
 
     PlayerProfile:
       type: object
-      required: [userId, firstName, initial, sportId, levelId, gamesPlayed, preferredPositionId, blockedByMe]
+      required: [userId, firstName, initial, avatarUrl, sportId, levelId, gamesPlayed, preferredPositionId, blockedByMe]
       properties:
         userId:
           type: string
@@ -7156,6 +7595,8 @@ components:
           type: string
         initial:
           type: string
+        avatarUrl:
+          $ref: "#/components/schemas/AvatarUrl"
         sportId:
           type: string
         level:
@@ -7317,6 +7758,15 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LateCancelHours"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          maxLength: 200
+          description: |
+            "Notes for players": the organiser's own words, for example the rules of the game or which shirt to bring.
+            At most 200 characters (decision D29, Q8). Trimmed; line breaks are kept. `null`, left out or empty: no
+            notes. Editing a game replaces it like the other fields, and in a series the next games copy it.
+
+            A phone number, an email address or a link in the text is refused with a validation error on `notes`.
 
     RosterPlayer:
       type: object
@@ -7373,7 +7823,7 @@ components:
     Game:
       type: object
       description: A game as its organiser sees it.
-      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId, lateCancelHours]
+      required: [id, code, inviteLink, status, title, sportId, formatId, positionsEnabled, levelId, cityId, venue, court, startsAt, endsAt, candidateDays, timeWindowIds, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, roster, spotsOpen, createdAt, groupId, lateCancelHours, notes]
       properties:
         id:
           type: string
@@ -7453,6 +7903,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LateCancelHours"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          description: Notes for players (`GameInput.notes`). `null` when there are none.
 
     InviteMessage:
       type: object
@@ -7506,7 +7959,7 @@ components:
     PublicInvite:
       type: object
       description: What anyone with the link may see. First names and open spots only.
-      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus]
+      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus, notes]
       properties:
         code:
           type: string
@@ -7559,6 +8012,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MyInviteStatus"
             - type: "null"
+        notes:
+          type: [string, "null"]
+          description: |
+            Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
+            links. `null` when there are none.
 
     JoinInviteRequest:
       type: object
@@ -7613,6 +8071,11 @@ components:
 
     SignInMethod:
       type: string
+      description: |
+        A way to sign in to an account:
+        - `email`: with the email and a password;
+        - `google`: with Google;
+        - `apple`: with Apple, for the mobile apps later.
       enum: [email, google, apple]
 
     Me:
@@ -7620,7 +8083,7 @@ components:
       description: |
         The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
         appear in any schema.
-      required: [id, email, emailConfirmedAt, firstName, lastName, cityId, place, location, mainSport, language, avatarUrl, sports, signInMethods, createdAt]
+      required: [id, email, emailConfirmedAt, firstName, lastName, cityId, place, location, mainSport, language, languageSetByHand, avatarUrl, sports, signInMethods, createdAt]
       properties:
         id:
           type: string
@@ -7662,9 +8125,14 @@ components:
           description: "`all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise."
         language:
           $ref: "#/components/schemas/Language"
+        languageSetByHand:
+          type: boolean
+          description: |
+            `true` once the person picked `language` themselves: it then wins over the browser's language everywhere,
+            in emails and notifications too. While it is `false`, the website keeps `language` in step with the
+            browser. `false` for new accounts.
         avatarUrl:
-          type: [string, "null"]
-          format: uri
+          $ref: "#/components/schemas/AvatarUrl"
         sports:
           type: array
           description: The sports the user plays. Empty until they add one in Profile.
@@ -7672,7 +8140,10 @@ components:
             $ref: "#/components/schemas/MySport"
         signInMethods:
           type: array
-          description: How this account can sign in.
+          description: |
+            How this account can sign in, to show on the Account sheet, each method once. With `email` in the list the
+            account has a password, which can be changed; without it, the person can set one
+            (`PUT /api/v1/me/password`), and `email` is then added.
           items:
             $ref: "#/components/schemas/SignInMethod"
         createdAt:
@@ -7806,6 +8277,30 @@ components:
           minLength: 10
           maxLength: 128
 
+    ChangeEmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: The new address.
+
+    SetPasswordRequest:
+      type: object
+      required: [newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The password the account has now. Needed unless the account only signs in with Google.
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+
     EmailConfirmationRequest:
       type: object
       required: [token]
@@ -7840,10 +8335,9 @@ components:
           description: "`all`, or a sport id."
         language:
           $ref: "#/components/schemas/Language"
-        avatarUrl:
-          type: string
-          maxLength: 2048
-          description: An https URL, or an empty string to clear it.
+        languageSetByHand:
+          type: boolean
+          description: Send `true` together with `language` when the person picks the language themselves.
 
     SetMySportsRequest:
       type: object
@@ -10708,6 +11202,7 @@ components:
               userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
               firstName: Vlad
               initial: V
+              avatarUrl: null
             sentAt: "2026-12-10T16:40:00Z"
           - id: 7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e
             chatId: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
@@ -10717,6 +11212,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Mara
               initial: M
+              avatarUrl: /api/v1/players/6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5/photo?v=c9f0f895
             text: Ajung la 18:20.
             sentAt: "2026-12-10T15:05:00Z"
           - id: 6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
@@ -10727,6 +11223,7 @@ components:
               userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
               firstName: Vlad
               initial: V
+              avatarUrl: null
             text: Eu aduc mingea.
             sentAt: "2026-12-10T15:02:00Z"
           - id: 5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c
@@ -10755,6 +11252,7 @@ components:
                 userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
                 firstName: Mara
                 initial: M
+                avatarUrl: /api/v1/players/6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5/photo?v=c9f0f895
               text: Ajung la 18:20.
               sentAt: "2026-12-10T15:05:00Z"
             unread: true
@@ -11186,6 +11684,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Mara
               initial: M
+              avatarUrl: null
             createdAt: "2026-12-10T09:15:00Z"
           - id: 1b3d5f7b-9d1f-4b3d-9f5b-7d9f1b3d5f7b
             area: chat
@@ -11201,10 +11700,11 @@ components:
               userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
               firstName: Vlad
               initial: V
+              avatarUrl: null
             createdAt: "2026-12-09T20:40:00Z"
         nextCursor: null
     CostSplit:
-      summary: 200 RON for 7 players, requests sent, one player paid, one did not come
+      summary: 200 RON for 7 players, requests sent, one player paid, one did not come, one left late
       value:
         priceRon: 200
         method: revolut
@@ -11219,12 +11719,58 @@ components:
             paid: true
             requested: true
             attendance: came
+            lateLeaver: false
+            inSplit: true
           - membershipId: 3b5d7f9b-1d3f-4b5d-9f7b-9d1f3b5d7f9b
             userId: null
             firstName: Vlad
             paid: false
             requested: false
             attendance: no_show
+            lateLeaver: false
+            inSplit: true
+          - membershipId: 4c6e8a0c-2e4a-4c6e-8a0c-0e2a4c6e8a0c
+            userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+            firstName: Cristi
+            paid: false
+            requested: false
+            attendance: late_cancel
+            lateLeaver: true
+            inSplit: false
+    CostSplitLateLeaver:
+      summary: The same game with a late leaver included, so 200 RON is split by 8
+      value:
+        priceRon: 200
+        method: revolut
+        paymentDetails: https://revolut.me/andreipop
+        filledSpots: 8
+        shareRon: 25
+        requestsSentAt: "2026-12-10T21:00:00Z"
+        players:
+          - membershipId: 2a4c6e8a-0c2e-4a4c-8e6a-8c0e2a4c6e8a
+            userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+            firstName: Mara
+            paid: true
+            requested: true
+            attendance: came
+            lateLeaver: false
+            inSplit: true
+          - membershipId: 3b5d7f9b-1d3f-4b5d-9f7b-9d1f3b5d7f9b
+            userId: null
+            firstName: Vlad
+            paid: false
+            requested: false
+            attendance: no_show
+            lateLeaver: false
+            inSplit: true
+          - membershipId: 4c6e8a0c-2e4a-4c6e-8a0c-0e2a4c6e8a0c
+            userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+            firstName: Cristi
+            paid: false
+            requested: false
+            attendance: late_cancel
+            lateLeaver: true
+            inSplit: true
     OpenGamesPage:
       summary: This week in Cluj, from the kit's sample games
       value:
@@ -11332,6 +11878,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          avatarUrl: null
           level: 3.6
           levelId: int
           gamesPlayed: 27
@@ -11345,6 +11892,7 @@ components:
             userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
             firstName: Vlad
             initial: V
+            avatarUrl: null
             level: 3.6
             levelId: int
             gamesPlayed: 27
@@ -11357,6 +11905,7 @@ components:
             userId: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
             firstName: Cristi
             initial: C
+            avatarUrl: /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
             level: 4.8
             levelId: adv
             gamesPlayed: 40
@@ -11369,6 +11918,7 @@ components:
             userId: null
             firstName: Bogdan
             initial: B
+            avatarUrl: null
             level: null
             levelId: null
             gamesPlayed: 0
@@ -11393,6 +11943,7 @@ components:
               userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
               firstName: Ioana
               initial: I
+              avatarUrl: null
               level: null
               levelId: int
               gamesPlayed: 11
@@ -11405,6 +11956,7 @@ components:
             requestedAt: "2026-12-08T10:15:00Z"
             source: public_list
             positionFull: false
+        notes: "No slide tackles. Bring a light and a dark shirt."
     GameDetailPadel:
       summary: Ioana's Padel doubles, as Ioana sees it; Ana left late and Dan asks to join
       value:
@@ -11434,6 +11986,7 @@ components:
           userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
           firstName: Ioana
           initial: I
+          avatarUrl: null
           level: 2.1
           levelId: beg
           gamesPlayed: 6
@@ -11447,6 +12000,7 @@ components:
             userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
             firstName: Ioana
             initial: I
+            avatarUrl: null
             level: 2.1
             levelId: beg
             gamesPlayed: 6
@@ -11459,6 +12013,7 @@ components:
             userId: 2a4c6e8a-0c2e-4a4c-8e6a-0c2e4a6c8e0a
             firstName: Luca
             initial: L
+            avatarUrl: null
             level: 1.6
             levelId: beg
             gamesPlayed: 3
@@ -11471,6 +12026,7 @@ components:
             userId: 3b5d7f9b-1d3f-4b5d-9f7b-1d3f5b7d9f1b
             firstName: Ana
             initial: A
+            avatarUrl: null
             level: 2.4
             levelId: int
             gamesPlayed: 14
@@ -11495,6 +12051,7 @@ components:
               userId: 4c6e8a0c-2e4a-4c6e-8a0c-2e4a6c8e0a2c
               firstName: Dan
               initial: D
+              avatarUrl: null
               level: 1.8
               levelId: beg
               gamesPlayed: 9
@@ -11507,6 +12064,7 @@ components:
             requestedAt: "2026-12-10T19:40:00Z"
             source: public_list
             positionFull: false
+        notes: null
     MyGamesPage:
       summary: Games I joined
       value:
@@ -11568,6 +12126,7 @@ components:
             name: Vlad
           - positionId: fwd
             userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5
+        notes: "No slide tackles. Bring a light and a dark shirt."
     Game:
       summary: The organiser's view of that game
       value:
@@ -11630,6 +12189,7 @@ components:
         createdAt: "2026-12-08T09:30:00Z"
         groupId: null
         lateCancelHours: null
+        notes: "No slide tackles. Bring a light and a dark shirt."
     GameInputTennisSingles:
       summary: Tennis singles at Ciprian Porumb, Saturday at 10:00, late from 24 hours before
       value:
@@ -11693,6 +12253,7 @@ components:
         createdAt: "2026-12-15T09:10:00Z"
         groupId: null
         lateCancelHours: 24
+        notes: null
     PublicInvite:
       summary: What a friend sees when they open the link
       value:
@@ -11728,6 +12289,7 @@ components:
           - firstName: Ioana
             positionId: fwd
         myStatus: null
+        notes: "No slide tackles. Bring a light and a dark shirt."
     Me:
       summary: A player who signed up with email and set one sport
       value:
@@ -11741,7 +12303,29 @@ components:
         location: null
         mainSport: football
         language: ro
+        languageSetByHand: false
         avatarUrl: null
+        sports:
+          - sportId: football
+            levelId: int
+            preferredPositionId: def
+        signInMethods: [email]
+        createdAt: "2026-12-08T09:30:00Z"
+    MeWithPhoto:
+      summary: A player with a photo
+      value:
+        id: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63
+        email: andrei.pop@example.com
+        emailConfirmedAt: "2026-12-08T09:41:00Z"
+        firstName: Andrei
+        lastName: Pop
+        cityId: cluj
+        place: null
+        location: null
+        mainSport: football
+        language: ro
+        languageSetByHand: false
+        avatarUrl: /api/v1/players/3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63/photo?v=8f14e45f
         sports:
           - sportId: football
             levelId: int
@@ -11769,6 +12353,7 @@ components:
           lng: 23.500972
         mainSport: football
         language: ro
+        languageSetByHand: false
         avatarUrl: null
         sports:
           - sportId: football
@@ -11790,6 +12375,7 @@ components:
           location: null
           mainSport: football
           language: ro
+          languageSetByHand: false
           avatarUrl: null
           sports:
             - sportId: football
@@ -11813,6 +12399,7 @@ components:
           location: null
           mainSport: all
           language: ro
+          languageSetByHand: false
           avatarUrl: null
           sports: []
           signInMethods: [email]
@@ -12140,6 +12727,7 @@ components:
           userId: 0189d44c-a2a7-503a-a7c1-839b005938fe
           firstName: Radu
           initial: R
+          avatarUrl: null
           level: 4.2
           levelId: int
           gamesPlayed: 64
@@ -12149,18 +12737,18 @@ components:
           leftLate: null
           preferredPositionId: null
         players:
-          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, avatarUrl: null, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, avatarUrl: null, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, avatarUrl: null, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, avatarUrl: null, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, avatarUrl: null, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, avatarUrl: null, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, avatarUrl: null, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, avatarUrl: null, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: reserve
         myReservePlace: 2
         groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
@@ -12177,6 +12765,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     GameDetailGroupDeclined:
       summary: Ovidiu said not this week
       value:
@@ -12203,6 +12792,7 @@ components:
           userId: 0189d44c-a2a7-503a-a7c1-839b005938fe
           firstName: Radu
           initial: R
+          avatarUrl: null
           level: 4.2
           levelId: int
           gamesPlayed: 64
@@ -12212,18 +12802,18 @@ components:
           leftLate: null
           preferredPositionId: null
         players:
-          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0189d44c-a2a7-503a-a7c1-839b005938fe, firstName: Radu, initial: R, avatarUrl: null, level: 4.2, levelId: int, gamesPlayed: 64, positionId: null, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ffda0356-29cb-5888-817e-08a4b55aa793, firstName: Ana, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 41, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 1245f2ec-dbd5-5b66-bee4-3f5cefa72956, firstName: Cosmin, initial: C, avatarUrl: null, level: 4.5, levelId: adv, gamesPlayed: 52, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fa87a7a2-1c27-5c7e-90d1-a0f66f0715e6, firstName: Florin, initial: F, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 45, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a9fcd06b-8069-592b-a989-b50989e341ce, firstName: Bianca, initial: B, avatarUrl: null, level: 3.1, levelId: int, gamesPlayed: 37, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 80afac1d-66d5-51c9-a4d5-651ddc4ac939, firstName: Elena, initial: E, avatarUrl: null, level: 2.9, levelId: int, gamesPlayed: 33, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 38f8bb3f-e4b6-5be2-873e-a0a7f9fddb7e, firstName: Dan, initial: D, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 29, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: e54ef4c4-94b4-5328-8155-81786634b3c2, firstName: Gabriela, initial: G, avatarUrl: null, level: 3.0, levelId: int, gamesPlayed: 26, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: fb5e277a-f400-569b-bb13-4e2d62cb15bc, firstName: Mihai, initial: M, avatarUrl: null, level: 4.0, levelId: int, gamesPlayed: 48, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7288d27c-ec2b-558f-8343-b140c388dc00, firstName: Ioana, initial: I, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 31, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9de71cde-3dd5-528e-b482-6f35ab039345, firstName: Sorin, initial: S, avatarUrl: null, level: 3.7, levelId: int, gamesPlayed: 39, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9403bae4-b36a-516f-99a5-643b3f22541d, firstName: Teodora, initial: T, avatarUrl: null, level: null, levelId: beg, gamesPlayed: 3, positionId: null, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: declined_week
         myReservePlace: null
         groupId: 4a6c8e0a-2c4e-4a6c-8e0a-2c4e6a8c0e2a
@@ -12240,6 +12830,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     SignUpListFootball:
       summary: "Vlad's Thursday game: Cristi left late, and the defender spot is in wave 2"
       value:
@@ -12333,6 +12924,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          avatarUrl: null
           level: 3.6
           levelId: int
           gamesPlayed: 27
@@ -12342,18 +12934,18 @@ components:
           leftLate: null
           preferredPositionId: null
         players:
-          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
-          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 27, positionId: mid, organiser: true, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, avatarUrl: null, level: 3.9, levelId: int, gamesPlayed: 34, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, avatarUrl: null, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, avatarUrl: null, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 30, positionId: mid, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, avatarUrl: null, level: 3.5, levelId: int, gamesPlayed: 21, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 23, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, avatarUrl: null, level: 3.2, levelId: int, gamesPlayed: 19, positionId: gk, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 18, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: eb94804b-4e2a-5078-8e1c-139630a31783, firstName: Robert, initial: R, avatarUrl: null, level: 3.7, levelId: int, gamesPlayed: 25, positionId: fwd, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 78b4d9fb-e72d-5149-9791-3db068601dc5, firstName: Horia, initial: H, avatarUrl: null, level: 3.0, levelId: int, gamesPlayed: 15, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
+          - { userId: 6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5, firstName: Ioana, initial: I, avatarUrl: null, level: null, levelId: int, gamesPlayed: 11, positionId: def, organiser: false, guest: false, leftLate: null, preferredPositionId: null }
         myStatus: accepted
         myReservePlace: null
         groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
@@ -12370,6 +12962,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     GameDetailGroupPlayingAnyway:
       summary: Vlad plays anyway with 9 of the 10 the group wants
       value:
@@ -12394,6 +12987,7 @@ components:
           userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a
           firstName: Vlad
           initial: V
+          avatarUrl: null
           level: 3.6
           levelId: int
           gamesPlayed: 27
@@ -12403,15 +12997,15 @@ components:
           leftLate: false
           preferredPositionId: null
         players:
-          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, level: 3.6, levelId: int, gamesPlayed: 27, positionId: null, organiser: true, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, level: 3.9, levelId: int, gamesPlayed: 34, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, level: 3.8, levelId: int, gamesPlayed: 30, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, level: 3.5, levelId: int, gamesPlayed: 21, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, level: 3.4, levelId: int, gamesPlayed: 23, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, level: 3.2, levelId: int, gamesPlayed: 19, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
-          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, level: 3.3, levelId: int, gamesPlayed: 18, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a, firstName: Vlad, initial: V, avatarUrl: null, level: 3.6, levelId: int, gamesPlayed: 27, positionId: null, organiser: true, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63, firstName: Andrei, initial: A, avatarUrl: null, level: 3.9, levelId: int, gamesPlayed: 34, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: a7397c1a-3ce2-500a-86e1-fa962788f1c0, firstName: Marius, initial: M, avatarUrl: null, level: 4.1, levelId: adv, gamesPlayed: 44, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: c36e7bc3-f2a0-51ff-938b-f527818452bd, firstName: Ionuț, initial: I, avatarUrl: null, level: 4.4, levelId: adv, gamesPlayed: 51, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 0c72a079-45f2-5c54-9b87-35f4d6ce8e3c, firstName: Alex, initial: A, avatarUrl: null, level: 3.8, levelId: int, gamesPlayed: 30, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: d0d4bb9c-efac-5341-8a93-9b758ae00ffc, firstName: Darius, initial: D, avatarUrl: null, level: 3.5, levelId: int, gamesPlayed: 21, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: 9a6d35fa-3001-5404-9676-249e79099cea, firstName: Emil, initial: E, avatarUrl: null, level: 3.4, levelId: int, gamesPlayed: 23, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: ce919292-50e6-55c9-8b0a-69c82bc23ddd, firstName: Bogdan, initial: B, avatarUrl: null, level: 3.2, levelId: int, gamesPlayed: 19, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
+          - { userId: f3d8e286-942b-5ce6-b693-28e56f304dd0, firstName: Matei, initial: M, avatarUrl: null, level: 3.3, levelId: int, gamesPlayed: 18, positionId: null, organiser: false, guest: false, leftLate: false, preferredPositionId: null }
         myStatus: organiser
         myReservePlace: null
         groupId: e86dfef8-d0cb-54b2-8161-0dd82501d9a0
@@ -12428,6 +13022,7 @@ components:
         myAttendance: null
         lateCancelHours: null
         myLeftLate: false
+        notes: null
     GameInputGroup:
       summary: Volleyball 6v6 every Wednesday at 19:00, for Radu's group
       value:

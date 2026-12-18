@@ -403,6 +403,21 @@ test.describe("Organiser sheet", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("adds your own game to the calendar", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}/calendar.ics`, (route: Route) =>
+      route.fulfill({
+        contentType: "text/calendar",
+        headers: { "Content-Disposition": 'attachment; filename="courtal.ics"' },
+        body: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
+      }),
+    );
+    await openSheet(page);
+    const download = page.waitForEvent("download");
+    await sheet(page).getByRole("link", { name: "Add to calendar" }).click();
+    expect((await download).url()).toContain(`/api/v1/games/${GAME_ID}/calendar.ics`);
+  });
+
   test("says Open to everyone for a game strangers can ask to join", async ({ page, baseURL }) => {
     await setUp(page, baseURL, { openToEveryone: true });
     await openSheet(page);
@@ -667,6 +682,46 @@ test.describe("Organiser sheet", () => {
     await expect(organise.getByRole("heading", { name: "Organise a game" })).toBeVisible();
     await expect(organise.getByRole("button", { name: "Remove Vlad" })).toHaveCount(0);
     await expect(organise.getByRole("combobox", { name: "Venue" })).toHaveValue("");
+  });
+
+  test("edits the notes for players, and keeps them when something else changes (COURTAL-214)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    let notes: string | null = "No slide tackles.";
+    await page.route(`**/api/v1/games/${GAME_ID}`, async (route: Route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON() as { notes: string | null };
+        server.saved.push(body);
+        notes = body.notes;
+      }
+      return route.fulfill({ json: { ...game(server), notes } });
+    });
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ json: { ...detail(server), notes } }),
+    );
+    await openSheet(page);
+    const shown = sheet(page).getByRole("region", { name: "Notes for players" });
+    await expect(shown).toContainText("No slide tackles.");
+    // Your own notes are not yours to report.
+    await expect(shown.getByRole("button")).toHaveCount(0);
+
+    const edit = async (change: (e: ReturnType<typeof editSheet>) => Promise<void>) => {
+      await sheet(page).getByRole("button", { name: "Edit game" }).click();
+      const e = editSheet(page);
+      await expect(e.getByRole("textbox", { name: "Notes for players" })).toHaveValue(notes ?? "");
+      await change(e);
+      await e.getByRole("button", { name: "Save changes" }).click();
+      await expect(e).toHaveCount(0);
+    };
+    await edit((e) => e.getByRole("radio", { name: "Advanced" }).check());
+    expect(server.saved.at(-1)).toMatchObject({ notes: "No slide tackles." });
+    await edit((e) => e.getByRole("textbox", { name: "Notes for players" }).fill("We play to 11."));
+    await expect(shown).toContainText("We play to 11.");
+    await edit((e) => e.getByRole("textbox", { name: "Notes for players" }).fill(""));
+    expect(server.saved.at(-1)).toMatchObject({ notes: null });
+    await expect(shown).toHaveCount(0);
   });
 
   test("cannot edit a game someone joined yet, and says so", async ({ page, baseURL }) => {

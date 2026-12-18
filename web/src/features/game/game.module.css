@@ -160,6 +160,53 @@
   outline-offset: 2px;
 }
 
+.notes {
+  margin-top: 18px;
+}
+
+.notesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.notesHead h3 {
+  margin: 0;
+}
+
+.notesText {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.notesReport {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.notesReport:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
 .picker {
   margin-top: 18px;
 }
@@ -980,6 +1027,42 @@ button.player:focus-visible {
 /* Came, Did not come or Cancelled late next to Paid, from the game's start (COURTAL-165). */
 .payer:has(.attendance) {
   flex-wrap: wrap;
+}
+
+.payer:has(.include) {
+  flex-wrap: wrap;
+}
+
+.payerLate {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* The organiser's choice to count a late leaver in the split, under their row. */
+.include {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 6px;
+  cursor: pointer;
+}
+
+.includeText {
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.includeNote {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
 }
 
 /* Came and Paid stay together, and go under the name when the row is narrow. */

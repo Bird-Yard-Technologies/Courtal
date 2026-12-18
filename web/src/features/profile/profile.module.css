@@ -20,6 +20,44 @@
   gap: 14px;
 }
 
+.photoButton {
+  position: relative;
+  display: flex;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photoButton:disabled {
+  cursor: default;
+}
+
+.photoButton:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+/* A small camera, so the avatar reads as something to tap. */
+.photoMark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-white);
+  box-shadow: var(--shadow-control);
+  color: var(--color-abyss);
+}
+
 .who {
   flex: 1;
   min-width: 0;
@@ -90,6 +128,7 @@
 .edit:focus-visible,
 .levelRow:focus-visible,
 .addRow:focus-visible,
+.positionRow:focus-visible,
 .gameOpen:focus-visible,
 .settingsRow:focus-visible,
 .settingsDanger:focus-visible,
@@ -270,6 +309,45 @@
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Preferred position ---------- */
+
+.positionRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 0;
+  background: var(--color-white);
+  font: inherit;
+  color: var(--color-abyss);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.positionRow + .positionRow {
+  border-top: 1px solid var(--color-divider);
+}
+
+.positionText {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.positionName {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
 }
 
 /* ---------- Badges ---------- */
@@ -566,6 +644,15 @@
 }
 
 /* ---------- Sheets ---------- */
+
+.photoSheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 12px;
+  text-align: center;
+}
 
 .sheetForm {
   display: flex;

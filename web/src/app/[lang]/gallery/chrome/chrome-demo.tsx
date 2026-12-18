@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import {
   BugReportPill,
+  BellButton,
   ChatButton,
   CityPill,
   ConfirmDialog,
@@ -130,6 +131,7 @@ export function ChromeDemo({ organiser }: { organiser: string }) {
             <div className={styles.header}>
               <CityPill city="Cluj-Napoca" />
               <div className={styles.headerButtons}>
+                <BellButton label="Notifications, 2 unread" unread={2} onClick={() => {}} />
                 <ChatButton
                   label={unread ? `Chats, ${unread} unread` : "Chats"}
                   unread={unread}

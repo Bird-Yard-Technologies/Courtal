@@ -1,4 +1,5 @@
 import styles from "./avatar.module.css";
+import { Photo } from "./Photo";
 
 /**
  * - player: another player, Fresh with an Abyss letter;
@@ -7,12 +8,17 @@ import styles from "./avatar.module.css";
  */
 export type AvatarTone = "player" | "you" | "organiser";
 
-/** The prototype's sizes: 32 px (cost split), 36 px (player and request rows), 68 px (Profile). */
-export type AvatarSize = "small" | "medium" | "large";
+/**
+ * The prototype's sizes: 32 px (cost split), 36 px (player and request rows), 68 px (Profile); and 120 px for
+ * looking at your own photo.
+ */
+export type AvatarSize = "small" | "medium" | "large" | "huge";
 
 export type AvatarProps = {
   /** The player's first name; the avatar shows its first letter. */
   name: string;
+  /** Their photo's address (`avatarUrl`), where the API sends one. The initial shows without it. */
+  photo?: string | null;
   tone?: AvatarTone;
   size?: AvatarSize;
   /**
@@ -27,14 +33,15 @@ export function initialOf(name: string): string {
   return (Array.from(name.trim())[0] ?? "").toLocaleUpperCase("ro");
 }
 
-/** A round avatar with the player's initial. */
-export function Avatar({ name, tone = "player", size = "medium", label }: AvatarProps) {
+/** A round avatar with the player's photo, or their initial. */
+export function Avatar({ name, photo, tone = "player", size = "medium", label }: AvatarProps) {
   return (
     <span
       className={`${styles.avatar} ${styles[size]} ${styles[tone]}`}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {initialOf(name)}
+      <Photo address={photo} />
     </span>
   );
 }

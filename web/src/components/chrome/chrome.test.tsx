@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   BugReportPill,
+  BellButton,
   ChatButton,
   CityPill,
   CornerSlot,
@@ -103,6 +104,19 @@ describe("header pills", () => {
 
     rerender(<ChatButton label="Chats" unread={0} onClick={onClick} />);
     expect(screen.getByRole("button", { name: "Chats" }).textContent).toBe("");
+  });
+
+  it("shows the bell's badge the same way, up to 99", () => {
+    const onClick = vi.fn();
+    const { rerender } = render(
+      <BellButton label="Notifications, 120 unread" unread={120} onClick={onClick} />,
+    );
+    const bell = screen.getByRole("button", { name: "Notifications, 120 unread" });
+    expect(bell.textContent).toBe("99+");
+    fireEvent.click(bell);
+    expect(onClick).toHaveBeenCalled();
+    rerender(<BellButton label="Notifications" unread={0} onClick={onClick} />);
+    expect(screen.getByRole("button", { name: "Notifications" }).textContent).toBe("");
   });
 
   it("names the profile button by its label, not the initial", () => {

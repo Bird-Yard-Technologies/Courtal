@@ -56,6 +56,7 @@ TRUNCATE TABLE
     notifications,
     payment_requests,
     player_levels,
+    profile_photos,
     push_subscriptions,
     refresh_tokens,
     replacements,

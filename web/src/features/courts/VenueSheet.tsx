@@ -109,13 +109,16 @@ export function VenueSheet({ reference }: { reference: HomeReference }) {
             <p className={styles.name} aria-hidden="true">
               {venue.name}
             </p>
-            <ul className={styles.sports} aria-label={t.sport}>
-              {venue.sportIds.map((id) => (
-                <li key={id} className={styles.sport}>
-                  {labels[id] ?? id}
-                </li>
-              ))}
-            </ul>
+            {/* No tags while the team fills in the venue's sports (decision D5). */}
+            {venue.sportIds.length ? (
+              <ul className={styles.sports} aria-label={t.sport}>
+                {venue.sportIds.map((id) => (
+                  <li key={id} className={styles.sport}>
+                    {labels[id] ?? id}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <dl className={styles.rows}>
               <div className={styles.row}>
                 <dt>{t.booking}</dt>

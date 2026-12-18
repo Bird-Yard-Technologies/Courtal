@@ -4,12 +4,13 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useLanguage, useMessages } from "@/i18n/client";
-import { addDays, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
+import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
 import { Button, IconButton, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
 import styles from "./calendar.module.css";
 import { BookingPanel, type Chosen, type PanelFor } from "./BookingPanel";
+import { BookingSearch } from "./BookingSearch";
 import { BlockCard, BookingCard } from "./cards";
 import {
   dateFrom,
@@ -53,11 +54,15 @@ export function DayView() {
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
+  /** A booking the search found, until its day is here and its card opens. */
+  const [found, setFound] = useState<CourtBooking | null>(null);
+  const calendar = useRef<HTMLDivElement>(null);
   const notices = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
 
   function go(day: string) {
     setCard(null);
+    setFound(null);
     const address = day === today ? window.location.pathname : `?date=${day}`;
     // Not a new step in the history: Back leaves the calendar instead of walking through the days.
     window.history.replaceState(null, "", address);
@@ -75,6 +80,23 @@ export function DayView() {
     setNotice({ id: notices.current, message });
     title.current?.focus();
   }
+
+  /** Opens the day of a booking the search found; its card follows once the day is on screen. */
+  function openFound(booking: CourtBooking) {
+    closePanel();
+    go(bucharestDate(booking.startsAt));
+    setFound(booking);
+    // The day shown may be up to half a minute old.
+    if (bucharestDate(booking.startsAt) === date) void reload();
+  }
+  useEffect(() => {
+    if (!found || !schedule || bucharestDate(found.startsAt) !== date) return;
+    const tile = calendar.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(found.id)}"]`);
+    if (!tile) return;
+    tile.scrollIntoView({ block: "center", inline: "center" });
+    setFound(null);
+    setCard({ kind: "booking", id: found.id, anchor: tile });
+  }, [found, schedule, date]);
 
   const put = <T extends { id: string }>(list: T[], item: T) => [
     ...list.filter(({ id }) => id !== item.id),
@@ -129,7 +151,7 @@ export function DayView() {
 
   return (
     <>
-      <div className={styles.calendar}>
+      <div ref={calendar} className={styles.calendar}>
         <div className={styles.bar}>
           <IconButton icon="left" label={t.previousDay} onClick={() => go(addDays(date, -1))} />
           <IconButton icon="right" label={t.nextDay} onClick={() => go(addDays(date, 1))} />
@@ -137,6 +159,7 @@ export function DayView() {
             {dayTitle(date, language)}
           </h1>
           <Button onClick={() => go(today)}>{t.today}</Button>
+          <BookingSearch onPick={openFound} />
           <Button
             variant="primary"
             icon="plus"

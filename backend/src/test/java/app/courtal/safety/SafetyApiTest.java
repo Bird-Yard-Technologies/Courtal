@@ -167,6 +167,53 @@ class SafetyApiTest extends GameTestSupport {
     }
 
     @Test
+    void aReportOnAGamesNotesNamesTheOrganiserAndCarriesTheNotes() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", false).put("notes", "Losers are idiots."));
+        JsonNode plain = create(andrei, football(tomorrow, "21:00", true, "mid"));
+        ok(joinByLink(mara, game, "mid"));
+        ObjectNode body =
+                json.createObjectNode().put("gameId", game.get("id").asString()).put("reason", "offensive");
+
+        HttpResponse<String> sent = report(mara, body);
+        assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
+
+        // The notes are kept as they were, also after the organiser changes them.
+        ok(call(
+                andrei.token(),
+                "PUT",
+                "/api/v1/games/" + game.get("id").asString(),
+                football(tomorrow, "19:00", false)));
+        assertThat(jdbc.queryForList("SELECT reported_id::text, notes_game_id::text, notes_text FROM reports"))
+                .singleElement()
+                .satisfies(row -> {
+                    assertThat(row.get("reported_id")).isEqualTo(andrei.id().toString());
+                    assertThat(row.get("notes_game_id"))
+                            .isEqualTo(game.get("id").asString());
+                    assertThat(row.get("notes_text")).isEqualTo("Losers are idiots.");
+                });
+        JsonNode email = emailsTo(TEAM_INBOX, 1).getFirst();
+        assertThat(email.get("Subject").asString()).isEqualTo("Report, notes: offensive");
+        assertThat(email.get("Text").asString())
+                .contains("A report about the notes of a game.")
+                .contains("Notes: Losers are idiots.")
+                .contains("Reported: Andrei (" + andrei.id() + ")");
+
+        // Gone now; never there; a private game she cannot see; her own; and two subjects at once.
+        assertProblem(report(mara, body), 404, "game-not-found");
+        ObjectNode none = json.createObjectNode()
+                .put("gameId", plain.get("id").asString())
+                .put("reason", "spam");
+        assertProblem(report(mara, none), 404, "game-not-found");
+        JsonNode secret = create(andrei, football(tomorrow, "22:00", false).put("notes", "To 11."));
+        ObjectNode hidden = json.createObjectNode()
+                .put("gameId", secret.get("id").asString())
+                .put("reason", "spam");
+        assertProblem(report(ioana, hidden), 404, "game-not-found");
+        assertProblem(report(andrei, hidden), 400, "validation");
+        assertProblem(report(mara, hidden.deepCopy().put("userId", andrei.id().toString())), 400, "validation");
+    }
+
+    @Test
     void nobodyReportsThemselvesAndOnlyMembersReportAMessage() throws Exception {
         JsonNode game = create(andrei, football(tomorrow, "19:00", false));
         ok(joinByLink(mara, game, "mid"));

@@ -88,6 +88,19 @@ export function mapsUrl(venueName: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venueName}, Cluj-Napoca`)}`;
 }
 
+/**
+ * The game's calendar file, for Add to calendar (COURTAL-203): for the organiser and the players with a spot,
+ * as on the invite page. Null for anyone else, a game without a time, and one that was cancelled or is over.
+ */
+export function calendarUrl(
+  game: Pick<GameDetail, "id" | "status" | "startsAt" | "myStatus">,
+): string | null {
+  const playing = game.myStatus === "accepted" || game.myStatus === "organiser";
+  return playing && game.startsAt && game.status === "scheduled"
+    ? `/api/v1/games/${game.id}/calendar.ics`
+    : null;
+}
+
 /** The positions you can pick, with how many are open; only those with a free spot. */
 export function pickablePositions(
   game: GameDetail,
@@ -172,11 +185,27 @@ export function validPick(game: GameDetail, picked: string | null, ref: GameShee
   return picked && pickablePositions(game, ref).some((p) => p.positionId === picked) ? picked : null;
 }
 
+/**
+ * The position picked for you before you pick one (COURTAL-195): the one you prefer in the game's sport,
+ * when it has a free spot. A full one of a group's game is left for you to choose.
+ */
+export function preferredPick(
+  game: GameDetail,
+  mySports: readonly components["schemas"]["MySport"][],
+  ref: GameSheetReference,
+): string | null {
+  const preferred = mySports.find((sport) => sport.sportId === game.sportId)?.preferredPositionId;
+  const open = pickablePositions(game, ref).some((p) => p.positionId === preferred && p.open > 0);
+  return preferred && open ? preferred : null;
+}
+
 export type PlayerRow = {
   key: string;
   userId: string | null;
   name: string;
   initial: string;
+  /** Their photo, when you may see it (decision D29, Q3). */
+  photo: string | null;
   tone: "player" | "you" | "organiser";
   /** "Intermediate, 27 games", or "27 games" when the player has not set a level (D3). Empty for a guest. */
   sub: string;
@@ -215,6 +244,7 @@ export function playerRows(
           ? format(t.organiser, { name: player.firstName })
           : player.firstName,
       initial: player.initial,
+      photo: player.avatarUrl,
       tone: isMe ? "you" : player.organiser ? "organiser" : "player",
       // A friend added by name has no account, so no level or games to show.
       sub: player.guest ? "" : format(t.levelGames, { level: playerLevel(player.level, t, language), games }),

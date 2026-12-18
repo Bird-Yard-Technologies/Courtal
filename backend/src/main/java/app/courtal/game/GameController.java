@@ -37,6 +37,7 @@ class GameController implements GamesApi {
     private final Clock clock;
     private final PlayedWith playedWith;
     private final GameSeries series;
+    private final GameCalendars calendars;
 
     GameController(
             GameService service,
@@ -46,7 +47,8 @@ class GameController implements GamesApi {
             ReferenceData reference,
             Clock clock,
             PlayedWith playedWith,
-            GameSeries series) {
+            GameSeries series,
+            GameCalendars calendars) {
         this.service = service;
         this.mapper = mapper;
         this.users = users;
@@ -55,6 +57,7 @@ class GameController implements GamesApi {
         this.clock = clock;
         this.playedWith = playedWith;
         this.series = series;
+        this.calendars = calendars;
     }
 
     @Override
@@ -161,5 +164,11 @@ class GameController implements GamesApi {
 
     private Language language(UUID userId) {
         return users.findById(userId).map(u -> u.getLanguage()).orElse(Language.en);
+    }
+
+    @Override
+    public ResponseEntity<String> getGameCalendar(UUID gameId) {
+        UUID me = CurrentUser.id();
+        return calendars.file(calendars.mine(me, gameId), language(me) == Language.ro);
     }
 }

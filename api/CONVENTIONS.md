@@ -96,11 +96,11 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `conflict` | 409 | The state changed, for example the last spot was just taken |
 | `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
 | `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
-| `email-taken` | 409 | Sign-up with an email that already has an account |
+| `email-taken` | 409 | Sign-up with an email that already has an account, or changing my email to one |
 | `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
 | `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
 | `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |
-| `game-not-found` | 404 | No such game, or the user is not its organiser |
+| `game-not-found` | 404 | No such game, or the user is not its organiser; reporting the notes of a game the user cannot see, or that has none |
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
 | `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
@@ -113,6 +113,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `member-not-found` | 404 | Accept, decline, remove, attendance or a move on a membership that is not in this game or group |
 | `not-a-request`, `not-a-player` | 409 | Accept or decline on something that is not a waiting request (in a game or a group); remove on someone not in the game |
 | `player-not-found` | 404 | A player profile for someone who does not exist |
+| `photo-not-found` | 404 | A player's photo that does not exist, was replaced, or that the user may not see |
 | `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
 | `chat-closed` | 409 | Sending a message to a read-only chat |
 | `match-request-not-found` | 404 | A match request that does not exist or is someone else's |
@@ -121,6 +122,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `place-not-found` | 404 | A place id that does not exist, or a location outside Romania |
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
+| `not-a-late-leaver` | 409 | Including in the cost split, or leaving out, a player who has a spot |
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
 | `series-not-found` | 404 | A series that does not exist or that the user does not organise |
 | `series-ended` | 409 | Changing a series that was ended |

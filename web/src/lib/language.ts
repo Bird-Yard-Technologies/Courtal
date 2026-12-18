@@ -6,6 +6,12 @@ export type Language = (typeof LANGUAGES)[number];
 /** The language for anyone whose browser is not set to Romanian. */
 export const DEFAULT_LANGUAGE: Language = "en";
 
+/**
+ * The website's own cookie with the language a signed-in person picked by hand (COURTAL-196). Read by
+ * src/proxy.ts; set and cleared by src/lib/chosen-language.ts.
+ */
+export const LANGUAGE_COOKIE = "courtal_language";
+
 export function isLanguage(value: unknown): value is Language {
   return typeof value === "string" && (LANGUAGES as readonly string[]).includes(value);
 }

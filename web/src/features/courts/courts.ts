@@ -26,25 +26,10 @@ export function parseVenueParam(param: string | undefined): { venueId: string; s
   return venueId ? { venueId, sport: sport || null } : null;
 }
 
-/** Lower case without accents, so "faget" finds "Făget", as the API's `q` does. */
-export function fold(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("ro");
-}
-
-/**
- * The venues for the search and the sport chip, in the API's order. The search looks in the name and the
- * short name and ignores case and accents, as the API's `q` does.
- */
-export function filterVenues(venues: readonly Venue[], query: string, sport: string): Venue[] {
-  const q = fold(query.trim());
-  return venues.filter(
-    (v) =>
-      (sport === "all" || v.sportIds.includes(sport)) &&
-      (!q || fold(v.name).includes(q) || fold(v.shortName).includes(q)),
-  );
+/** The next page after the venues there; one that is already there stays once. */
+export function withVenues(venues: readonly Venue[], page: readonly Venue[]): Venue[] {
+  const known = new Set(venues.map((venue) => venue.id));
+  return [...venues, ...page.filter((venue) => !known.has(venue.id))];
 }
 
 /** The booking badge: "Book online", "Online and phone" or "Phone only". */
@@ -60,9 +45,34 @@ export function sportsLine(sportIds: readonly string[], labels: Record<string, s
   );
 }
 
-/** The card's line under the name: the sports, then the address when known, as the prototype does. */
-export function venueSubline(venue: Venue, labels: Record<string, string>, t: Texts): string {
-  return [sportsLine(venue.sportIds, labels, t), venue.address].filter(Boolean).join(", ");
+/** "2.3 km", "2,3 km": how far the venue is, when the list is sorted by distance. */
+export function distanceText(km: number, t: Texts, language: Language): string {
+  const number = new Intl.NumberFormat(language === "ro" ? "ro-RO" : "en-GB", { maximumFractionDigits: 1 });
+  return format(t.distance, { km: number.format(km) });
+}
+
+/**
+ * The card's line under the name: the sports, then how far it is when known, then the address when known,
+ * as the prototype does. A venue whose sports the team has not filled in yet has none to show (D5).
+ */
+export function venueSubline(
+  venue: Venue,
+  labels: Record<string, string>,
+  t: Texts,
+  language: Language,
+): string {
+  return [
+    sportsLine(venue.sportIds, labels, t),
+    venue.distanceKm == null ? null : distanceText(venue.distanceKm, t, language),
+    venue.address,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** Whether a list shows a distance worked out from an OpenStreetMap location, which needs its credit (D25). */
+export function creditsOpenStreetMap(venues: readonly Venue[]): boolean {
+  return venues.some((venue) => venue.distanceKm != null && venue.locationSource === "openstreetmap");
 }
 
 /** "7 venues in Cluj-Napoca". */
@@ -114,7 +124,10 @@ function safeUrl(url: string | null): string | null {
   }
 }
 
-/** The sport Organise a game here starts on: the filter's when the venue hosts it, otherwise its first. */
-export function organiseSport(venue: Pick<Venue, "sportIds">, sport: string | null): string {
+/**
+ * The sport Organise a game here starts on: the filter's when the venue hosts it, otherwise its first. None
+ * for a venue whose sports are not filled in yet: the form keeps its own.
+ */
+export function organiseSport(venue: Pick<Venue, "sportIds">, sport: string | null): string | undefined {
   return sport && venue.sportIds.includes(sport) ? sport : venue.sportIds[0];
 }

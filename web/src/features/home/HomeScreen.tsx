@@ -10,7 +10,9 @@ import { Button } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { PLACE_SHEET } from "@/features/place/place";
+import { ADD_SPORT_SHEET } from "@/features/profile/sheet-names";
 import { useCityName } from "@/features/place/place-api";
 import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
@@ -72,7 +74,7 @@ function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGa
   return loaded?.key === key ? loaded.games : undefined;
 }
 
-/** The city, chats and profile at the top of Home. */
+/** The city, notifications, chats and profile at the top of Home. */
 function HomeHeader({ cities }: { cities: Record<string, string> }) {
   const messages = useMessages();
   const router = useRouter();
@@ -81,15 +83,19 @@ function HomeHeader({ cities }: { cities: Record<string, string> }) {
   const city = useCityName(me?.cityId ?? "cluj", cities);
   return (
     <header className={styles.header}>
-      <CityPill
-        city={city}
-        label={format(messages.place.cityLabel, { city })}
-        onClick={me ? () => openSheet(PLACE_SHEET) : undefined}
-      />
+      <div className={styles.headerCity}>
+        <CityPill
+          city={city}
+          label={format(messages.place.cityLabel, { city })}
+          onClick={me ? () => openSheet(PLACE_SHEET) : undefined}
+        />
+      </div>
       <div className={styles.headerButtons}>
+        <NotificationBell />
         <InboxButton />
         <ProfileButton
           initial={me ? initialOf(me.firstName) : ""}
+          photo={me?.avatarUrl}
           label={messages.tabs.profile}
           onClick={() => router.push("/profile")}
         />
@@ -182,6 +188,16 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
           {t.organise}
         </Button>
       </div>
+
+      {/* A new player has no sport, so nothing can match them yet (COURTAL-197). Not a sign-up step (D3). */}
+      {me && me.sports.length === 0 ? (
+        <section className={styles.addSport} aria-label={t.addSport}>
+          <p className={styles.addSportText}>{t.addSportText}</p>
+          <Button variant="fresh" onClick={() => openSheet(ADD_SPORT_SHEET)}>
+            {t.addSport}
+          </Button>
+        </section>
+      ) : null}
 
       {listed === null || (listed && listed.length > 0) ? (
         <YourRequests requests={listed} reference={requestsReference} />

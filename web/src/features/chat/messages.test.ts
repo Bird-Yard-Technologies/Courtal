@@ -18,7 +18,7 @@ const text = (
   chatId: "c",
   kind: "text",
   systemKey: null,
-  sender: { userId, firstName, initial: firstName[0] },
+  sender: { userId, firstName, initial: firstName[0], avatarUrl: null },
   text: body,
   sentAt,
 });
@@ -88,7 +88,12 @@ describe("chatRows", () => {
   });
 
   it("says who left and who joined, in both languages (COURTAL-176)", () => {
-    const vlad = { userId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a", firstName: "Vlad", initial: "V" };
+    const vlad = {
+      userId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+      firstName: "Vlad",
+      initial: "V",
+      avatarUrl: null,
+    };
     const comings = (["player_left", "player_joined"] as const).map((systemKey, i) => ({
       ...OPENED,
       id: `j${i}`,

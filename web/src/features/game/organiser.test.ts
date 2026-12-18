@@ -31,6 +31,7 @@ const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Vlad",
   initial: "V",
+  avatarUrl: null,
   levelId: "int",
   gamesPlayed: 27,
   positionId: "def",
@@ -74,6 +75,7 @@ function mine(changes: Partial<GameDetail> = {}): GameDetail {
     myLeftLate: false,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
+    notes: null,
     status: "scheduled",
     title: "Football 6v6",
     sportId: "football",
@@ -177,6 +179,13 @@ describe("the organiser sheet", () => {
 });
 
 describe("Want to join", () => {
+  it("has the requester's photo, which the organiser may see (D29, Q3)", () => {
+    const game = mine();
+    const photo = "/api/v1/players/aaaa1111-1111-4111-8111-111111111111/photo?v=1";
+    game.requests![0].player.avatarUrl = photo;
+    expect(requestRows(game, en.ref, en.t, "en").map((row) => row.photo)).toEqual([photo, null]);
+  });
+
   it("lists each request with the position and the level, as the prototype writes them", () => {
     expect(requestRows(mine(), en.ref, en.t, "en")).toEqual([
       {
@@ -184,6 +193,7 @@ describe("Want to join", () => {
         userId: "aaaa1111-1111-4111-8111-111111111111",
         name: "Andrei",
         initial: "A",
+        photo: null,
         sub: "Goalkeeper, level 3.9",
         lines: ["Intermediate, from the survey", "27 games played"],
         canAccept: true,
@@ -193,6 +203,7 @@ describe("Want to join", () => {
         userId: "bbbb1111-1111-4111-8111-111111111111",
         name: "Sorin",
         initial: "S",
+        photo: null,
         // No level from the survey: unleveled, whatever they set before it (decisions D7 and D24).
         sub: "Defender, unleveled",
         lines: ["27 games played"],

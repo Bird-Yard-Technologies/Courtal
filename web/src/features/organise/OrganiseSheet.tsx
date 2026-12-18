@@ -12,6 +12,7 @@ import {
   SegmentedControl,
   SwitchRow,
   TimeTile,
+  TextArea,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { format, type Messages } from "@/i18n";
@@ -42,6 +43,7 @@ import {
   type Game,
 } from "./edit";
 import {
+  factsOf,
   filledCount,
   firstFreeRow,
   formatOf,
@@ -52,6 +54,7 @@ import {
   LATE_HOURS,
   LENGTHS,
   makeReducer,
+  MAX_NOTES,
   missingIn,
   partOfField,
   partsOf,
@@ -62,9 +65,11 @@ import {
   toGameInput,
   type OrganisePart,
   type OrganiseState,
+  type VenueFacts,
 } from "./form";
 import styles from "./organise.module.css";
 import { parsePreset, presetActions } from "./preset";
+import { knownVenue, loadVenue } from "@/features/courts/use-venues";
 import { VenueMap } from "./VenueMap";
 import { VenueSearch } from "./VenueSearch";
 
@@ -165,10 +170,19 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     const preset = parsePreset(presetParam);
     if (!preset || appliedPreset.current === presetParam) return;
     appliedPreset.current = presetParam;
-    const venueCity = reference.venues.find((v) => v.id === preset.venueId)?.cityId ?? homeCity ?? "cluj";
     touched.current = true;
-    for (const action of presetActions(preset, venueCity)) dispatch(action);
-  }, [open, presetParam, reference, homeCity]);
+    const { venueId } = preset;
+    const known = venueId ? (knownVenue(venueId) ?? factsOf(reference, venueId)) : null;
+    for (const action of presetActions(preset, known && venueFacts(known))) dispatch(action);
+    // A venue the page has not seen yet, as after a reload: picked once the API gives it.
+    if (venueId && !known) {
+      void loadVenue(venueId).then((venue) => {
+        if (venue && appliedPreset.current === presetParam) {
+          dispatch({ type: "venue", venueId, ...venueFacts(venue) });
+        }
+      });
+    }
+  }, [open, presetParam, reference]);
 
   // The people they played with, once the sheet opens.
   const loaded = useRef(false);
@@ -181,6 +195,10 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       .catch(() => {});
   }, [open]);
 
+  const cityNames = useMemo(
+    () => Object.fromEntries(reference.cities.map((city) => [city.id, city.label])),
+    [reference],
+  );
   const week = today ? daysFrom(today, 7, language) : [];
 
   const sport = reference.sports.find((s) => s.id === state.sportId) ?? reference.sports[0];
@@ -211,8 +229,12 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     active: open && (!edit || !!(edited && editable(edited))),
   });
   /** A 400 that names fields marks their parts, each with the API's message. */
-  const refused = (problem: unknown) =>
-    steps.refuse(fieldErrors(problem, (field) => partOfField(field, state)));
+  const refused = (problem: unknown) => {
+    const errors = fieldErrors(problem, (field) => partOfField(field, state));
+    // The form keeps the notes short, so what is refused in them is a phone number, an email or a link.
+    if (errors.notes) errors.notes = t.notesContact;
+    return steps.refuse(errors);
+  };
   const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
@@ -520,17 +542,18 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               cityId={state.cityId}
               sportId={state.sportId}
               chosenId={state.venueId}
-              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
             <VenueSearch
               cityId={state.cityId}
+              cities={cityNames}
               sportId={state.sportId}
               text={state.venueText}
               venueId={state.venueId}
               invalid={steps.error("venue") !== null}
               describedBy={steps.error("venue") ? `${id}-venue-line` : undefined}
               onType={(value) => act({ type: "venueText", value })}
-              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
           </FormPart>
 
@@ -719,6 +742,34 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           />
         </div>
       </FormPart>
+
+      {/* Optional, and never greyed out: it does not wait for anything (COURTAL-214). */}
+      <FormPart
+        ref={steps.ref("notes")}
+        labelledBy={`${id}-notes`}
+        error={steps.error("notes")}
+        lineId={`${id}-notes-line`}
+        head={
+          <h3 id={`${id}-notes`} className={styles.label}>
+            {t.notes}
+          </h3>
+        }
+      >
+        <TextArea
+          label={t.notes}
+          hideLabel
+          rows={3}
+          maxLength={MAX_NOTES}
+          placeholder={t.notesExample}
+          aria-invalid={steps.error("notes") ? true : undefined}
+          aria-describedby={`${steps.error("notes") ? `${id}-notes-line ` : ""}${id}-notes-hint`}
+          value={state.notes}
+          onChange={(event) => act({ type: "notes", value: event.target.value })}
+        />
+        <p id={`${id}-notes-hint`} className={styles.notesHint}>
+          {t.notesHint}
+        </p>
+      </FormPart>
     </Sheet>
   );
 }
@@ -831,6 +882,9 @@ function PlayerRow({
     </div>
   );
 }
+
+/** What the form keeps of a venue that was picked. */
+const venueFacts = ({ name, cityId, sportIds }: VenueFacts): VenueFacts => ({ name, cityId, sportIds });
 
 /**
  * "Where": the city, which opens the place search (decision D5, COURTAL-140) in place of the prototype's

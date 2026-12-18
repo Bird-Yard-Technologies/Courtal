@@ -105,7 +105,8 @@ public class GameMapper {
                         game.getGroupId(),
                         game.getLateCancelHours() == null
                                 ? null
-                                : LateCancelHoursDto.fromValue(game.getLateCancelHours()))
+                                : LateCancelHoursDto.fromValue(game.getLateCancelHours()),
+                        game.getNotes())
                 .series(series.dto(game.getSeriesId()));
     }
 

@@ -24,11 +24,14 @@ import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 
 import { openChat } from "../chat/open-chat";
+import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
+import { reportParam } from "../safety/safety-api";
 import { PushAsk } from "../notifications/PushAsk";
 import { offerPush } from "../notifications/push-offer";
 
 import {
   askLabel,
+  calendarUrl,
   closedNote,
   heroDate,
   infoGrid,
@@ -37,6 +40,7 @@ import {
   openCount,
   pickablePositions,
   playerRows,
+  preferredPick,
   problemMessage,
   showsPicker,
   sportImage,
@@ -83,7 +87,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const today = useToday();
   const router = useRouter();
   const meState = useMe();
-  const myId = meState.status === "ready" ? meState.me.id : undefined;
+  const me = meState.status === "ready" ? meState.me : undefined;
+  const myId = me?.id;
 
   const { param: gameId, open } = useSheetParam(GAME_SHEET);
   // Set further down, once the organiser's own game is there: asks for it again while players have yet
@@ -126,7 +131,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     setConfirmLeave(true);
   };
 
-  const picked = detail ? validPick(detail, picks[detail.id] ?? null, reference) : null;
+  // Your own pick, or before it the position you prefer in this sport, when it is open (COURTAL-195).
+  const picked = !detail
+    ? null
+    : picks[detail.id]
+      ? validPick(detail, picks[detail.id], reference)
+      : preferredPick(detail, me?.sports ?? [], reference);
 
   async function ask(game: GameDetail) {
     const { ready } = askLabel(game, picked, reference, t);
@@ -318,6 +328,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     openSheet(`${PLAYER_SHEET}:${row.userId}:${game.sportId}`);
   }
 
+  function reportNotes(game: GameDetail) {
+    const param = reportParam({ kind: "notes", gameId: game.id });
+    rememberReported(param, { name: game.organiser.firstName, text: game.notes ?? undefined });
+    openSheet(`${REPORT_SHEET}:${param}`);
+  }
+
   function openPerson(userId: string | null, opens: OrganiserPlayerRow["opens"], game: GameDetail) {
     if (opens === "you") {
       closeSheetsThen(() => router.push("/profile"));
@@ -330,6 +346,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   }
 
   const game = detail ?? undefined;
+  const calendar = game ? calendarUrl(game) : null;
   // A spot offered to you that you can still take: "Take the spot" is the one action, above the game.
   const { offers, offering } = game
     ? spotOffers(game, mine, lostOffers, endedOffers)
@@ -443,6 +460,33 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 <PinIcon />
                 {t.maps}
               </a>
+            ) : null}
+            {calendar ? (
+              <a className={styles.maps} href={calendar} download>
+                <CalendarIcon />
+                {t.addToCalendar}
+              </a>
+            ) : null}
+            {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
+            {game.notes ? (
+              <section className={styles.notes} aria-labelledby={`notes-${game.id}`}>
+                <div className={styles.notesHead}>
+                  <h3 id={`notes-${game.id}`} className={styles.sectionTitle}>
+                    {t.notes}
+                  </h3>
+                  {mine ? null : (
+                    <button
+                      type="button"
+                      className={styles.notesReport}
+                      aria-label={messages.safety.reportNotes}
+                      onClick={() => reportNotes(game)}
+                    >
+                      {messages.safety.report}
+                    </button>
+                  )}
+                </div>
+                <p className={styles.notesText}>{game.notes}</p>
+              </section>
             ) : null}
 
             {mine ? (
@@ -640,7 +684,7 @@ function Footer({
 function PlayerRowView({ row, onOpen }: { row: PlayerRow; onOpen: () => void }) {
   const content = (
     <>
-      <Avatar name={row.initial} tone={row.tone} />
+      <Avatar name={row.initial} photo={row.photo} tone={row.tone} />
       <span className={styles.playerText}>
         <span className={styles.playerName}>{row.name}</span>
         {row.sub ? <span className={styles.playerSub}>{row.sub}</span> : null}
@@ -676,6 +720,21 @@ function PinIcon() {
         strokeWidth="2"
       />
       <circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

@@ -2,9 +2,11 @@ export { CourtalSymbol } from "./CourtalSymbol";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { BugReportPill, CornerSlot, type BugReportPillProps } from "./CornerSlot";
 export {
+  BellButton,
   ChatButton,
   CityPill,
   ProfileButton,
+  type BellButtonProps,
   type ChatButtonProps,
   type ProfileButtonProps,
 } from "./HeaderPills";

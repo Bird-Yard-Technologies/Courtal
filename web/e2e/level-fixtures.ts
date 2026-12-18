@@ -133,6 +133,8 @@ export type LevelServer = {
   me: { sports: Sport[] };
   levels: Level[];
   failWrites: boolean;
+  /** The sports whose position you chose by hand: a survey answer does not replace it (COURTAL-195). */
+  positionsByHand?: string[];
   /** Answers GET /level-surveys with an error while true. */
   failSurvey: boolean;
   /** Surveys in place of the version 1 ones, by sport (COURTAL-181). */
@@ -281,9 +283,25 @@ export async function setUpLevels(
         json: { type: "survey-changed", status: 409 },
       });
     }
-    const level = score(sportId, route.request().postDataJSON().answers, server);
+    const { answers } = route.request().postDataJSON() as {
+      answers: { questionId: string; answerId: string }[];
+    };
+    const level = score(sportId, answers, server);
     const version = contentOf(sportId, server).version;
-    return route.fulfill({ json: keep(levelOf(sportId, level, 0, language, version)) });
+    const kept = keep(levelOf(sportId, level, 0, language, version));
+    // An answer such as "In goal" sets the position, unless you chose one by hand (submitLevelSurvey).
+    const position = contentOf(sportId, server)
+      .questions.map((question) => {
+        const chosen = answers.find((one) => one.questionId === question.id)?.answerId;
+        return question.answers.find((one) => one.id === chosen)?.positionId;
+      })
+      .find(Boolean);
+    if (position && !server.positionsByHand?.includes(sportId)) {
+      server.me.sports = server.me.sports.map((sport) =>
+        sport.sportId === sportId ? { ...sport, preferredPositionId: position } : sport,
+      );
+    }
+    return route.fulfill({ json: kept });
   });
   await page.route("**/api/v1/me/levels/*", (route) => {
     record(route);
