@@ -1,8 +1,10 @@
 package app.courtal.management;
 
+import app.courtal.activity.ActivityNumbers;
 import app.courtal.api.ManagementTeamApi;
 import app.courtal.api.model.AnonymiseCustomerRequestDto;
 import app.courtal.api.model.CustomersAnonymisedDto;
+import app.courtal.api.model.TeamActivityDto;
 import app.courtal.api.model.TeamVenueDto;
 import app.courtal.api.model.TeamVenueInputDto;
 import app.courtal.api.model.TeamVenuesPageDto;
@@ -37,12 +39,21 @@ class TeamController implements ManagementTeamApi {
     private final CalendarStore store;
     private final VenueAdmins admins;
     private final JdbcTemplate jdbc;
+    private final ActivityNumbers activity;
 
-    TeamController(Team team, CalendarStore store, VenueAdmins admins, JdbcTemplate jdbc) {
+    TeamController(Team team, CalendarStore store, VenueAdmins admins, JdbcTemplate jdbc, ActivityNumbers activity) {
+        this.activity = activity;
         this.team = team;
         this.store = store;
         this.admins = admins;
         this.jdbc = jdbc;
+    }
+
+    /** How many signed-in people use Courtal, now and each day (COURTAL-257). */
+    @Override
+    public ResponseEntity<TeamActivityDto> getActivity() {
+        team.require(CurrentUser.id(), "Only the Courtal team can see how many people use Courtal.");
+        return ResponseEntity.ok(activity.now());
     }
 
     @Override
