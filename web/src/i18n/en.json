@@ -1244,5 +1244,37 @@
       "joined_from_link": "Joined from the game's link"
     },
     "shareGroupLink": "Share the group's link"
+  },
+  "team": {
+    "title": "Team dashboard",
+    "eyebrow": "Courtal team",
+    "heading": "People using Courtal",
+    "intro": "Only signed-in people are counted, from Courtal's own data.",
+    "tilesLabel": "Numbers",
+    "activeNow": "Active now",
+    "activeNowHint": "Last 5 minutes, you included",
+    "today": "Today so far",
+    "newToday": "New sign-ups today",
+    "last7": "Last 7 days",
+    "last30": "Last 30 days",
+    "differentPeople": "Different people",
+    "accounts": "New accounts",
+    "updated": "Updated at {time}",
+    "refresh": "Refresh",
+    "activeChart": "Active people each day",
+    "newChart": "New sign-ups each day",
+    "chartSummary": "{days} days. The highest is {highest}, on {day}.",
+    "barLabel": "{day}: {count}",
+    "soFar": "so far",
+    "noDays": "Daily numbers start the day after counting began.",
+    "table": "Day by day",
+    "day": "Day",
+    "active": "Active",
+    "newUsers": "New sign-ups",
+    "loading": "Loading the numbers",
+    "forbidden": "This page is only for the Courtal team.",
+    "goHome": "Go to Home",
+    "failed": "The numbers could not be loaded.",
+    "tryAgain": "Try again"
   }
 }
