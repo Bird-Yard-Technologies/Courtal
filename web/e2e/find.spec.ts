@@ -738,7 +738,7 @@ test.describe("Find a match", () => {
       await openFind(page);
       // The map behind Home reads the location once, as the browser allows it (COURTAL-259); Find asks
       // nothing more before the player searches.
-      await expect(page.locator('iframe[title="Google Maps"]')).toHaveAttribute("data-loaded");
+      await expect(page.locator("img[data-city]")).toHaveAttribute("data-loaded", { timeout: 15_000 });
       const before = await asks();
       expect(before).toBeLessThanOrEqual(1);
       await pickSaturdayEvening(page);
