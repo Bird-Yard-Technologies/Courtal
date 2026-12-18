@@ -122,8 +122,8 @@ tags:
     description: The venue calendar's courts, opening hours, closed days, booking rules and WhatsApp switch.
   - name: management-team
     description: |
-      For the Courtal team only (the `TEAM_EMAILS` setting): adding venues to the calendar and their admins, and
-      deleting customers' data.
+      For the Courtal team only (the `TEAM_EMAILS` setting): adding venues to the calendar and their admins,
+      deleting customers' data, and how many people use Courtal.
 paths:
   /api/v1/version:
     get:
@@ -5224,6 +5224,42 @@ paths:
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
 
+  /api/v1/management/activity:
+    get:
+      tags: [management-team]
+      operationId: getActivity
+      summary: How many signed-in people use Courtal, now and each day
+      description: |
+        For the team's dashboard (COURTAL-257). Only signed-in users are counted: someone is active on a day
+        (Europe/Bucharest) when they make a request while signed in. Counts only: no names, emails or ids.
+        Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403.
+      responses:
+        "200":
+          description: The numbers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamActivity"
+              example:
+                activeNow: 3
+                today:
+                  day: "2026-12-18"
+                  activeUsers: 14
+                  newUsers: 2
+                activeLast7Days: 41
+                activeLast30Days: 86
+                days:
+                  - day: "2026-12-16"
+                    activeUsers: 9
+                    newUsers: 1
+                  - day: "2026-12-17"
+                    activeUsers: 12
+                    newUsers: 3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/management/venues:
     get:
       tags: [management-team]
@@ -9855,6 +9891,53 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    TeamActivity:
+      type: object
+      description: Signed-in people using Courtal. Counts only.
+      required: [activeNow, today, activeLast7Days, activeLast30Days, days]
+      properties:
+        activeNow:
+          type: integer
+          minimum: 0
+          description: |
+            People who made a request in the last 5 minutes. Kept in the backend's memory only, so it starts again
+            from 0 when the backend restarts.
+        today:
+          $ref: "#/components/schemas/ActivityDay"
+        activeLast7Days:
+          type: integer
+          minimum: 0
+          description: Different people active today or on the 6 days before.
+        activeLast30Days:
+          type: integer
+          minimum: 0
+          description: Different people active today or on the 29 days before.
+        days:
+          type: array
+          description: |
+            The finished days of the last 30, oldest first. A day's totals are saved once it is over, so they never
+            change. Days before counting began are left out, so the list may be shorter than 30.
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/ActivityDay"
+
+    ActivityDay:
+      type: object
+      description: One Europe/Bucharest day. Today's numbers are so far.
+      required: [day, activeUsers, newUsers]
+      properties:
+        day:
+          type: string
+          format: date
+        activeUsers:
+          type: integer
+          minimum: 0
+          description: Different people who made a request while signed in that day.
+        newUsers:
+          type: integer
+          minimum: 0
+          description: Accounts created that day.
 
     TeamVenuesPage:
       type: object

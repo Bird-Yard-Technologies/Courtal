@@ -71,8 +71,10 @@ class DailyActivity {
     /**
      * Saves the totals of every finished day of the last {@link #KEEP_DAYS} that has none yet, from the first day
      * anyone was recorded on, so a morning the backend was down is caught up the next one. Saved totals never change.
+     * The team's dashboard also saves them as soon as a day is over (COURTAL-257), so its chart has no gap before
+     * the morning job.
      */
-    private void saveTotals(LocalDate yesterday) {
+    void saveTotals(LocalDate yesterday) {
         jdbc.update("""
                 INSERT INTO daily_activity (day, active_users, new_users)
                 SELECT d.day,

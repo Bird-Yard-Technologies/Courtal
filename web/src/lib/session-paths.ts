@@ -31,8 +31,11 @@ export const SESSION_EXPIRED = "expired";
 /** The Welcome back sheet's name in the URL: /welcome?sheet=signin. */
 export const SIGN_IN_SHEET = "signin";
 
-/** The pages that need an account: the four tabs, the folders under src/app/[lang]/(app). */
-const ACCOUNT_PAGES = ["/games", "/courts", "/profile"];
+/**
+ * The pages that need an account: the four tabs, the folders under src/app/[lang]/(app), and the team's
+ * dashboard (COURTAL-258).
+ */
+const ACCOUNT_PAGES = ["/games", "/courts", "/profile", "/team"];
 
 /** A page's path without the language in front: /en/games is /games, /ro is /. */
 export function withoutLanguage(pathname: string): string {

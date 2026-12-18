@@ -3123,6 +3123,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many signed-in people use Courtal, now and each day
+         * @description For the team's dashboard (COURTAL-257). Only signed-in users are counted: someone is active on a day
+         *     (Europe/Bucharest) when they make a request while signed in. Counts only: no names, emails or ids.
+         *     Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403.
+         */
+        get: operations["getActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/venues": {
         parameters: {
             query?: never;
@@ -5875,6 +5897,33 @@ export interface components {
             admins: components["schemas"]["VenueAdmin"][];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description Signed-in people using Courtal. Counts only. */
+        TeamActivity: {
+            /**
+             * @description People who made a request in the last 5 minutes. Kept in the backend's memory only, so it starts again
+             *     from 0 when the backend restarts.
+             */
+            activeNow: number;
+            today: components["schemas"]["ActivityDay"];
+            /** @description Different people active today or on the 6 days before. */
+            activeLast7Days: number;
+            /** @description Different people active today or on the 29 days before. */
+            activeLast30Days: number;
+            /**
+             * @description The finished days of the last 30, oldest first. A day's totals are saved once it is over, so they never
+             *     change. Days before counting began are left out, so the list may be shorter than 30.
+             */
+            days: components["schemas"]["ActivityDay"][];
+        };
+        /** @description One Europe/Bucharest day. Today's numbers are so far. */
+        ActivityDay: {
+            /** Format: date */
+            day: string;
+            /** @description Different people who made a request while signed in that day. */
+            activeUsers: number;
+            /** @description Accounts created that day. */
+            newUsers: number;
         };
         TeamVenuesPage: {
             items: components["schemas"]["TeamVenue"][];
@@ -11558,6 +11607,52 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The numbers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "activeNow": 3,
+                     *       "today": {
+                     *         "day": "2026-12-18",
+                     *         "activeUsers": 14,
+                     *         "newUsers": 2
+                     *       },
+                     *       "activeLast7Days": 41,
+                     *       "activeLast30Days": 86,
+                     *       "days": [
+                     *         {
+                     *           "day": "2026-12-16",
+                     *           "activeUsers": 9,
+                     *           "newUsers": 1
+                     *         },
+                     *         {
+                     *           "day": "2026-12-17",
+                     *           "activeUsers": 12,
+                     *           "newUsers": 3
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TeamActivity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listManagedVenues: {
