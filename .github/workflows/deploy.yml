@@ -14,6 +14,8 @@
 # Settings (repository Settings > Secrets and variables > Actions):
 # - variable DEPLOY_HOST: the server's address;
 # - variable GOOGLE_CLIENT_ID: the public Google OAuth client id, built into the website;
+# - variable GOOGLE_MAPS_KEY: the public Google Maps key, built into the website for the map behind Welcome and Home
+#   and the venue map in Organise; restricted to Courtal's addresses and capped in Google Cloud;
 # - secret DEPLOY_SSH_KEY: the private deploy key; its public half is in the server's deploy user, limited to
 #   courtal-deploy (infra/scripts/deploy-receive.sh);
 # - secret DEPLOY_KNOWN_HOSTS: the server's host keys, from ssh-keyscan.
@@ -117,6 +119,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
           build-args: |
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
+            NEXT_PUBLIC_GOOGLE_MAPS_KEY=${{ vars.GOOGLE_MAPS_KEY }}
 
       - name: Deploy
         if: steps.check.outputs.tag
