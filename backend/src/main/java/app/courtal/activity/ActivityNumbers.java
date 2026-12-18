@@ -16,16 +16,20 @@ public class ActivityNumbers {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ActivityRecorder recorder;
+    private final DailyActivity daily;
     private final Clock clock;
 
-    ActivityNumbers(NamedParameterJdbcTemplate jdbc, ActivityRecorder recorder, Clock clock) {
+    ActivityNumbers(NamedParameterJdbcTemplate jdbc, ActivityRecorder recorder, DailyActivity daily, Clock clock) {
         this.jdbc = jdbc;
         this.recorder = recorder;
+        this.daily = daily;
         this.clock = clock;
     }
 
     public TeamActivityDto now() {
         LocalDate today = LocalDate.now(clock.withZone(GameService.CLUJ));
+        // Yesterday is over: save its totals now rather than at the morning job, so the chart has no gap.
+        daily.saveTotals(today.minusDays(1));
         ActivityDayDto todaySoFar = new ActivityDayDto(
                 today, activeBetween(today, today), jdbc.queryForObject("""
                         SELECT count(*) FROM users

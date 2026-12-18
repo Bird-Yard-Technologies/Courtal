@@ -170,7 +170,18 @@ class DailyActivityApiTest extends GameTestSupport {
                         .map(d -> d.get("day").asString() + " "
                                 + d.get("activeUsers").asInt() + "/"
                                 + d.get("newUsers").asInt()))
-                .containsExactly(today.minusDays(2) + " 7/0", today.minusDays(1) + " 5/1");
+                .as("Cata's day is saved when asked, as the morning job would; the one older than 30 days is left out")
+                .containsExactly(today.minusDays(3) + " 1/0", today.minusDays(2) + " 7/0", today.minusDays(1) + " 5/1");
+        jdbc.update("DELETE FROM daily_activity WHERE day = ?", today.minusDays(1));
+        active(ana, today.minusDays(1));
+        JsonNode beforeTheMorningJob = ok(call(team.token(), "GET", "/api/v1/management/activity", null));
+        assertThat(beforeTheMorningJob
+                        .get("days")
+                        .valueStream()
+                        .map(d -> d.get("day").asString() + " "
+                                + d.get("activeUsers").asInt()))
+                .as("yesterday's totals are saved as soon as someone asks, before the morning job")
+                .containsExactly(today.minusDays(3) + " 1", today.minusDays(2) + " 7", today.minusDays(1) + " 1");
         assertThat(numbers.toString())
                 .as("counts only")
                 .doesNotContain(ana.id().toString(), team.id().toString(), "example.com", "Ana");

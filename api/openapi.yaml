@@ -9916,8 +9916,8 @@ components:
         days:
           type: array
           description: |
-            The finished days of the last 30, oldest first, as saved each morning. Days before counting began, and
-            days not saved yet, are left out.
+            The finished days of the last 30, oldest first. A day's totals are saved once it is over, so they never
+            change. Days before counting began are left out, so the list may be shorter than 30.
           maxItems: 30
           items:
             $ref: "#/components/schemas/ActivityDay"
