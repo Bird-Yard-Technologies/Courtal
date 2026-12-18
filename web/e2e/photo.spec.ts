@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page, Route } from "@playwright/test";
+import type { FileChooser, Locator, Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { tabTo } from "./keyboard";
@@ -119,6 +119,10 @@ test.describe("Your photo", () => {
   });
 
   test("works with the keyboard alone (COURTAL-105)", async ({ page, baseURL }) => {
+    // Listening for the browser's file picker from the start: Playwright turns its interception on in the
+    // background, and a key press, unlike a click, does not wait for anything, so on a busy machine Enter
+    // could open the real picker before the interception was on.
+    const picker = new Promise<FileChooser>((resolve) => page.once("filechooser", resolve));
     const server = await setUp(page, baseURL);
     await page.getByRole("button", { name: "Add a photo", exact: true }).focus();
     await page.keyboard.press("Enter");
@@ -137,7 +141,6 @@ test.describe("Your photo", () => {
     await expect(button).toBeEnabled();
     await tabTo(page, button);
     await expect(button).toBeFocused();
-    const picker = page.waitForEvent("filechooser");
     await page.keyboard.press("Enter");
     await (await picker).setFiles(PHOTO);
     await expect(toast(page, "Photo saved")).toBeVisible();
