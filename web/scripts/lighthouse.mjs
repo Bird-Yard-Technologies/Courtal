@@ -21,14 +21,16 @@ const PORT = 9333;
 
 /** The budget for a page: the median of each number must stay within it. */
 const PUBLIC_BUDGET = { performance: 90, lcpMs: 2500, tbtMs: 300, cls: 0.1, totalKiB: 350, scriptKiB: 220 };
-const APP_BUDGET = { performance: 85, lcpMs: 2500, tbtMs: 500, cls: 0.1, totalKiB: 500, scriptKiB: 350 };
+// Welcome and Home also load the map behind them (COURTAL-259), about 80 KiB, after the page has loaded.
+const WELCOME_BUDGET = { ...PUBLIC_BUDGET, totalKiB: 400 };
+const APP_BUDGET = { performance: 85, lcpMs: 2500, tbtMs: 500, cls: 0.1, totalKiB: 550, scriptKiB: 350 };
 
 const pages = [
   { name: "Home", path: "/", signedIn: true, budget: APP_BUDGET },
   { name: "Games", path: "/games", signedIn: true, budget: APP_BUDGET },
   // Opened from a chat on mobile data, by people who have no account yet: the strictest budget.
   { name: "Invite", path: "/g/7KQ2", signedIn: false, budget: PUBLIC_BUDGET },
-  { name: "Welcome", path: "/welcome", signedIn: false, budget: PUBLIC_BUDGET },
+  { name: "Welcome", path: "/welcome", signedIn: false, budget: WELCOME_BUDGET },
 ];
 
 const median = (values) => {
