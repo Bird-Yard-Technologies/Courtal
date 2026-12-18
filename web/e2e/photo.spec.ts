@@ -124,8 +124,19 @@ test.describe("Your photo", () => {
     await page.keyboard.press("Enter");
     const sheet = page.locator(SHEET);
     await expect(sheet).toHaveAttribute("data-state", "open");
+    // Once the sheet has slid in: it moves focus inside itself when it is open.
+    await page.waitForFunction(
+      (s) =>
+        document
+          .querySelector(s)
+          ?.getAnimations({ subtree: true })
+          .every((animation) => animation.playState === "finished") ?? false,
+      SHEET,
+    );
     const button = sheet.getByRole("button", { name: "Choose a photo" });
+    await expect(button).toBeEnabled();
     await tabTo(page, button);
+    await expect(button).toBeFocused();
     const picker = page.waitForEvent("filechooser");
     await page.keyboard.press("Enter");
     await (await picker).setFiles(PHOTO);
