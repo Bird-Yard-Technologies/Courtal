@@ -19,6 +19,10 @@ ENV COURTAL_API_URL=${COURTAL_API_URL}
 # is a build argument. Empty: the Google button says it is not available. One client serves every environment (D14).
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
 ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+# The Google Maps key, for the map behind Welcome and Home and the venue map in Organise. Public too, and restricted
+# to Courtal's addresses in Google Cloud. Empty: no map, and Google is never contacted.
+ARG NEXT_PUBLIC_GOOGLE_MAPS_KEY=
+ENV NEXT_PUBLIC_GOOGLE_MAPS_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_KEY}
 RUN npm run build && rm -rf .next/cache
 
 FROM node:24-alpine

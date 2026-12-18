@@ -67,6 +67,8 @@ test.describe("app shell", () => {
   }
 
   test("the tabs and Welcome pass axe", async ({ page }) => {
+    // Five pages, each scanned whole, Google's map frame included: more than 30 seconds on a busy machine.
+    test.slow();
     for (const path of [...TABS.map((tab) => tab.path), "/welcome"]) {
       await page.goto(path);
       const results = await new AxeBuilder({ page }).analyze();
