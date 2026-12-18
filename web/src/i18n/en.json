@@ -287,7 +287,22 @@
     "playAnyway": "Play anyway",
     "cancelTheGame": "Cancel the game",
     "playingAnyway": "The game goes ahead",
-    "playAnywayFailed": "That did not work. Try again."
+    "playAnywayFailed": "That did not work. Try again.",
+    "bands": {
+      "0": "New to the sport",
+      "1": "Beginner",
+      "2": "Improver",
+      "3": "Intermediate",
+      "4": "Advanced",
+      "5": "Expert",
+      "6": "Elite"
+    },
+    "requestBand": "{band}, from the survey",
+    "playedOne": "1 game played",
+    "playedOther": "{n} games played",
+    "playedMany": "{n} games played",
+    "playedNone": "No games played yet",
+    "yourLevel": "You: {level}"
   },
   "gameCard": {
     "join": "Join",
@@ -304,7 +319,9 @@
     "week": "Week",
     "noCourt": "No court yet",
     "cardLabelLater": "{title}, no court yet, players pick a time",
-    "signUpBy": "Sign up by {when}"
+    "signUpBy": "Sign up by {when}",
+    "playersSpan": "players {min} to {max}",
+    "playersAt": "players {level}"
   },
   "profile": {
     "title": "Profile",

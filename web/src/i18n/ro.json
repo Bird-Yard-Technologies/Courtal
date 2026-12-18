@@ -287,7 +287,22 @@
     "playAnyway": "Joacă oricum",
     "cancelTheGame": "Anulează meciul",
     "playingAnyway": "Meciul are loc",
-    "playAnywayFailed": "Nu a mers. Încearcă din nou."
+    "playAnywayFailed": "Nu a mers. Încearcă din nou.",
+    "bands": {
+      "0": "Nou în acest sport",
+      "1": "Începător",
+      "2": "În progres",
+      "3": "Intermediar",
+      "4": "Avansat",
+      "5": "Expert",
+      "6": "Elită"
+    },
+    "requestBand": "{band}, din chestionar",
+    "playedOne": "1 meci jucat",
+    "playedOther": "{n} meciuri jucate",
+    "playedMany": "{n} de meciuri jucate",
+    "playedNone": "Niciun meci jucat încă",
+    "yourLevel": "Tu: {level}"
   },
   "gameCard": {
     "join": "Intră",
@@ -304,7 +319,9 @@
     "week": "Săpt",
     "noCourt": "Încă fără teren",
     "cardLabelLater": "{title}, încă fără teren, jucătorii aleg ora",
-    "signUpBy": "Înscrie-te până {when}"
+    "signUpBy": "Înscrie-te până {when}",
+    "playersSpan": "jucători între {min} și {max}",
+    "playersAt": "jucători {level}"
   },
   "profile": {
     "title": "Profil",

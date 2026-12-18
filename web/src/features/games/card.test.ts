@@ -11,6 +11,7 @@ import {
   type MyGame,
   type OpenGame,
   signUpCardContent,
+  withSpan,
 } from "./card";
 
 const en = { ref: homeReference("en"), t: messagesFor("en").gameCard };
@@ -258,5 +259,23 @@ describe("a game of your group waiting for your answer (COURTAL-162)", () => {
     } as const;
     const card = signUpCardContent(game, en.ref, en.t, "en");
     expect(card).toMatchObject({ status: "confirm", statusLabel: "Sign up by Wed 20:00" });
+  });
+});
+
+describe("the span of the players' levels (COURTAL-194)", () => {
+  it("follows the game's level, with commas", () => {
+    expect(withSpan("Intermediate", { min: 2.8, max: 3.4 }, en.t, "en")).toBe(
+      "Intermediate, players 2.8 to 3.4",
+    );
+    expect(withSpan("Intermediate", { min: 3, max: 3 }, en.t, "en")).toBe("Intermediate, players 3.0");
+    expect(withSpan("Mediu", { min: 2.8, max: 3.4 }, ro.t, "ro")).toBe("Mediu, jucători între 2,8 și 3,4");
+  });
+
+  it("is left out when nobody in the game has a level", () => {
+    expect(withSpan("Intermediate", null, en.t, "en")).toBe("Intermediate");
+  });
+
+  it("stands alone, capitalised, for a game with no level", () => {
+    expect(withSpan("", { min: 2.8, max: 3.4 }, en.t, "en")).toBe("Players 2.8 to 3.4");
   });
 });
