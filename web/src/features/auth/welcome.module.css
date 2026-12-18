@@ -17,8 +17,7 @@
 .page[data-management]::after {
   content: "";
   position: fixed;
-  /* Not over Google's credit at the bottom of the map (COURTAL-259). */
-  inset: 0 0 var(--map-credit-height);
+  inset: 0;
   z-index: -1;
   background: var(--welcome-management-shade);
 }
@@ -72,4 +71,22 @@
   color: var(--color-green);
   font-size: 1.1875rem;
   font-weight: 500;
+}
+
+/* OpenStreetMap's credit for the map behind the page (COURTAL-259), under the buttons. */
+.mapCredit {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  min-height: 44px;
+  margin: 8px 0 -12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: underline;
+}
+
+.mapCredit:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
 }

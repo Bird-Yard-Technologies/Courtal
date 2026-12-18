@@ -367,3 +367,20 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* OpenStreetMap's credit for the map behind Home (COURTAL-259), at the end of the page. */
+.mapCredit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 24px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  text-decoration: underline;
+}
+
+.mapCredit:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}

@@ -38,7 +38,8 @@
     "cheer": "Cheer {n}",
     "cheerFailed": "Your cheer could not be saved.",
     "feedMore": "Show more",
-    "feedFailed": "What's happening could not be loaded."
+    "feedFailed": "What's happening could not be loaded.",
+    "mapCredit": "Map © OpenStreetMap contributors"
   },
   "courts": {
     "title": "Courts",
@@ -721,7 +722,8 @@
   "welcome": {
     "tagline": "Find your game.",
     "getStarted": "Get started",
-    "haveAccount": "I have an account"
+    "haveAccount": "I have an account",
+    "mapCredit": "Map © OpenStreetMap contributors"
   },
   "auth": {
     "createAccount": "Create account",

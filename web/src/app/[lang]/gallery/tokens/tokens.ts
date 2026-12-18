@@ -101,7 +101,6 @@ export const GLASS_TOKENS = [
   "--welcome-pill-border",
   "--welcome-pill-shadow",
   "--welcome-management-shade",
-  "--map-credit-height",
   "--welcome-button-border",
   "--welcome-button-shadow",
 ] as const;

@@ -1,12 +1,20 @@
 /*
- * Where the map behind Welcome and Home is centred (COURTAL-259), and its address at Google's Maps Embed API.
+ * Which city's map goes behind Welcome and Home, and where it sits on the screen (COURTAL-259).
  *
- * The centre is, in this order: the device's location when the browser already allows it (never asking), the
- * location kept on the account, the player's city, then Cluj-Napoca. A location is rounded to two decimals,
- * about a kilometre, before it goes to Google: the map only needs the neighbourhood.
+ * The maps are our own drawings of OpenStreetMap's data around each city in the seed
+ * (scripts/generate-city-maps.mjs). The page centres one on the player: on the device's location when the
+ * browser already allows it (never asking), else on the location kept on the account, when either is in or near
+ * a drawing; else on the player's city; else on Cluj-Napoca. Nothing leaves the browser for this.
  */
 
+import drawings from "./city-maps.json";
+
 export type Point = { lat: number; lng: number };
+
+/** Where a drawing lies, in pixels at its zoom as the web's map tiles count them. */
+export type CityMap = { zoom: number; x: number; y: number; width: number; height: number };
+
+export const CITY_MAPS: Record<string, CityMap> = drawings;
 
 /** The centres of the seed's cities (kit/data/seed.json, CITIES), from OpenStreetMap. */
 export const CITY_CENTRES: Record<string, Point> = {
@@ -18,42 +26,67 @@ export const CITY_CENTRES: Record<string, Point> = {
   bm: { lat: 47.6567, lng: 23.585 },
 };
 
-/** How close the map is: a neighbourhood around a location, the whole city otherwise. */
-export const LOCATION_ZOOM = 15;
-export const CITY_ZOOM = 13;
-
-/** A point rounded to about a kilometre. */
-export function rounded(point: Point): Point {
-  return { lat: Math.round(point.lat * 100) / 100, lng: Math.round(point.lng * 100) / 100 };
+/** A point in pixels at a zoom, as the web's map tiles (Web Mercator) place it. */
+export function toPixels(point: Point, zoom: number): { x: number; y: number } {
+  const scale = 256 * 2 ** zoom;
+  const sin = Math.sin((point.lat * Math.PI) / 180);
+  return {
+    x: ((point.lng + 180) / 360) * scale,
+    y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale,
+  };
 }
 
-/** The centre and zoom from what is known, best first. */
-export function mapCentre(known: { device?: Point | null; account?: Point | null; cityId?: string | null }): {
-  centre: Point;
-  zoom: number;
+/**
+ * How far outside a drawing a point still belongs to its city, in its pixels: about 6.5 km, so Florești or
+ * Apahida (decision D25) show Cluj-Napoca's drawing from its nearest edge.
+ */
+const NEARBY_PX = 1000;
+
+/** The city whose drawing holds this point, or is near it, if any. */
+export function cityAt(point: Point): string | null {
+  for (const [cityId, map] of Object.entries(CITY_MAPS)) {
+    const { x, y } = toPixels(point, map.zoom);
+    const inside = (value: number, start: number, size: number) =>
+      value >= start - NEARBY_PX && value <= start + size + NEARBY_PX;
+    if (inside(x, map.x, map.width) && inside(y, map.y, map.height)) return cityId;
+  }
+  return null;
+}
+
+/** The drawing to show and the point to centre it on, from what is known, best first. */
+export function mapChoice(known: { device?: Point | null; account?: Point | null; cityId?: string | null }): {
+  cityId: string;
+  point: Point;
 } {
-  const located = known.device ?? known.account;
-  if (located) return { centre: rounded(located), zoom: LOCATION_ZOOM };
-  return { centre: CITY_CENTRES[known.cityId ?? ""] ?? CITY_CENTRES.cluj, zoom: CITY_ZOOM };
+  for (const point of [known.device, known.account]) {
+    const cityId = point ? cityAt(point) : null;
+    if (point && cityId) return { cityId, point };
+  }
+  const cityId =
+    known.cityId && CITY_MAPS[known.cityId] && CITY_CENTRES[known.cityId] ? known.cityId : "cluj";
+  return { cityId, point: CITY_CENTRES[cityId] };
 }
 
-/** The map's address at the Maps Embed API: its "view" mode, which shows the map and no marker. */
-export function embedUrl(options: {
-  key: string;
-  centre: Point;
-  zoom: number;
-  mapType: "roadmap" | "satellite";
-  language: string;
-}): string {
-  const query = new URLSearchParams({
-    key: options.key,
-    center: `${options.centre.lat},${options.centre.lng}`,
-    zoom: String(options.zoom),
-    maptype: options.mapType,
-    language: options.language,
-    region: "RO",
-  });
-  return `https://www.google.com/maps/embed/v1/view?${query}`;
+/**
+ * Where the drawing goes on a screen of this size: the point in the middle, as far as the drawing reaches, and
+ * enlarged when the screen is bigger than the drawing, so it always covers the screen.
+ */
+export function placement(
+  map: CityMap,
+  point: Point,
+  screen: { width: number; height: number },
+): { left: number; top: number; width: number; height: number } {
+  const scale = Math.max(1, screen.width / map.width, screen.height / map.height);
+  const width = map.width * scale;
+  const height = map.height * scale;
+  const { x, y } = toPixels(point, map.zoom);
+  const clamp = (value: number, lowest: number) => Math.round(Math.min(0, Math.max(lowest, value)));
+  return {
+    left: clamp(screen.width / 2 - (x - map.x) * scale, screen.width - width),
+    top: clamp(screen.height / 2 - (y - map.y) * scale, screen.height - height),
+    width: Math.round(width),
+    height: Math.round(height),
+  };
 }
 
 /**
