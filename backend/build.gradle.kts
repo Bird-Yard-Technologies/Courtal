@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
     id("org.openapi.generator") version "7.28.0"
@@ -29,15 +29,15 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-mail")
     // Error tracking (COURTAL-102). Off until SENTRY_DSN is set.
-    implementation("io.sentry:sentry-spring-boot-4-starter:8.68.0")
-    implementation("io.sentry:sentry-logback:8.68.0")
+    implementation("io.sentry:sentry-spring-boot-4-starter:8.69.0")
+    implementation("io.sentry:sentry-logback:8.69.0")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     // Argon2id password hashing.
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // Which town or commune a location is in (COURTAL-134, decision D5).
     implementation("org.locationtech.jts:jts-core:1.20.0")
-    implementation(platform("software.amazon.awssdk:bom:2.60.4"))
+    implementation(platform("software.amazon.awssdk:bom:2.61.3"))
     implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")
 
