@@ -266,7 +266,11 @@ export interface paths {
          *     may be opened in another browser than the one used to sign up. Afterwards `Me.emailConfirmedAt` is set, and
          *     notification emails start (`GET /api/v1/me/notification-settings`).
          *
-         *     A link sent to an address the account no longer has is treated as expired.
+         *     A link from changing the email (`POST /api/v1/me/email`) is confirmed here too: `Me.email` becomes the address
+         *     the link was sent to.
+         *
+         *     A link sent to an address the account no longer has is treated as expired. So is a link to change the email
+         *     once another one was asked for.
          */
         post: operations["confirmEmail"];
         delete?: never;
@@ -295,12 +299,99 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change name, city, main sport, language or avatar
-         * @description Send only the fields to change. The website keeps `language` in step with the browser language (decision D4).
-         *     To clear `lastName` or `avatarUrl`, send an empty string; `null` is not accepted, because it cannot be told
-         *     apart from a field that was left out.
+         * Change name, city, main sport or language
+         * @description Send only the fields to change. The website keeps `language` in step with the browser language (decision D4)
+         *     only while `Me.languageSetByHand` is `false`. When the person picks a language, send `language` together with
+         *     `languageSetByHand: true`: from then on no client changes `language` from the browser or the phone, on any
+         *     device. Sending `languageSetByHand: false` goes back to following the browser.
+         *     To clear `lastName`, send an empty string; `null` is not accepted, because it cannot be told apart from a
+         *     field that was left out. The photo has its own endpoints (`PUT` and `DELETE /api/v1/me/photo`).
          */
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change my email
+         * @description Emails a single-use link to the new address, in the account's language, and tells the old address about it.
+         *     Nothing changes until the link is opened: the account keeps its old email, for signing in and for
+         *     notifications. The link is valid for 1 hour and opens the website at `/confirm-email?token=...`, like the link
+         *     sent after sign-up; that page sends the token to `POST /api/v1/auth/email-confirmation/confirm`. Then
+         *     `Me.email` is the new address, it counts as confirmed, and signing in with email and password uses it. Signing
+         *     in with Google keeps working as before.
+         *
+         *     Asking again, for the same or another address, stops the earlier link from working. Too many links in a short
+         *     time get `429`.
+         */
+        post: operations["changeMyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change my password, or set one
+         * @description - An account with a password (`email` in `Me.signInMethods`) sends `currentPassword` too. When it is missing or
+         *       wrong, the answer is a `400` with `currentPassword` in `errors`.
+         *     - An account that only signs in with Google has no password yet: it sends `newPassword` alone, and can then
+         *       also sign in with `Me.email` and the password.
+         *
+         *     Every session of the account ends, on every device, and the answer is a new session for this one, delivered
+         *     like a sign-in (`Courtal-Session`). Too many tries in a short time get `429`.
+         */
+        put: operations["setMyPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add or change my photo
+         * @description A form with one image: JPEG or PNG, at most 5 MB, checked by its content and not only its name. The server
+         *     turns it the right way up, makes it smaller (at most 512 pixels on its longer side) and stores it as a new
+         *     JPEG without anything else the file carried, such as the place where the picture was taken. The photo sent is
+         *     not kept. It replaces the photo I had, whose address stops working.
+         *
+         *     Who sees it is described on `AvatarUrl`. At most 10 photos per person per hour.
+         */
+        put: operations["setMyPhoto"];
+        post?: never;
+        /**
+         * Remove my photo
+         * @description Deletes the photo. Everyone sees my initial again. Also `204` when I had none. Deleting the account deletes
+         *     the photo too.
+         */
+        delete: operations["deleteMyPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/sports": {
@@ -315,6 +406,8 @@ export interface paths {
          * Set the sports I play, with my level and position
          * @description Replaces the whole list. Level and position are optional (decision D3): the player assesses their own level in
          *     Profile, whenever they want. Sport, level and position ids come from the reference data (`kit/data/seed.json`).
+         *     A position changed here counts as chosen by hand: a level survey answer never replaces it
+         *     (`submitLevelSurvey`). Sending a sport's position unchanged keeps where it came from.
          */
         put: operations["setMySports"];
         post?: never;
@@ -337,7 +430,13 @@ export interface paths {
         /**
          * A sport's level survey
          * @description The questions and answers to show, one question per screen, in this order and in the signed-in user's
-         *     language. How answers are scored is not part of it.
+         *     language. How answers are scored is not part of it (docs/level-survey.md).
+         *
+         *     A question with `showIf` is a follow-up: show it only after the player chose one of `showIf.answerIds` for
+         *     `showIf.questionId`, and hide it again, dropping its answer, if they go back and change that answer. A question
+         *     whose `showIf.questionId` is hidden is hidden too, at any depth, and so is its answer. A question with
+         *     `scored: false` is a context question: it is stored but never changes the level, and the screen says so.
+         *     A sport has at most 10 questions on any one path (D29 Q9).
          */
         get: operations["getLevelSurvey"];
         put?: never;
@@ -382,9 +481,23 @@ export interface paths {
         put?: never;
         /**
          * Send my survey answers and get my level
-         * @description Every question answered once. The level is the answers' weighted average with the caps from
-         *     docs/level-survey.md, rounded to 0.1. It replaces any earlier result for this sport and resets the adjustment
-         *     to 0. The sport is added to my sports if it was not there.
+         * @description Every question that is shown answered once, and no hidden one: a follow-up is shown only when its
+         *     `showIf` answer was chosen and its `showIf` question is itself shown (`getLevelSurvey`). Otherwise the answers
+         *     are refused with 400.
+         *
+         *     `version` is the `LevelSurvey.version` the answers are for. When the sport's survey has changed since it was
+         *     loaded, the answers are refused with 409 `survey-changed`, so the screen can say the questions changed and
+         *     load the new survey.
+         *
+         *     The level is scored as docs/level-survey.md says: only the shown scored questions count, context questions
+         *     (`scored: false`) are stored and never scored, an answer's limit lowers the values of older history, then
+         *     the weighted average, at least the highest floor from past competition, at most the lowest cap, rounded to
+         *     0.1. It replaces any earlier result for this sport, resets
+         *     the adjustment to 0 and records the survey's current version (`surveyVersion`). The sport is added to my
+         *     sports if it was not there.
+         *
+         *     An answer with a `positionId` sets my preferred position for the sport (`MySport.preferredPositionId`),
+         *     unless I chose one by hand; a position an earlier survey set is replaced.
          */
         post: operations["submitLevelSurvey"];
         delete?: never;
@@ -495,6 +608,32 @@ export interface paths {
          * @description The game leaves every list, its invite link says it is cancelled, and its players will be told.
          */
         post: operations["cancelGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One of my games as a calendar file
+         * @description The same `.ics` file as `getInviteCalendar`, for "Add to calendar" on the game sheet and the organiser sheet:
+         *     the same event, so adding it from both places keeps one event in the calendar. For the organiser and the
+         *     players with a spot; to anyone else, someone who asked to join or is on the reserve list included, the game
+         *     does not exist. Not available for "Find one later" games until the time is set. The title is in the
+         *     account's language.
+         */
+        get: operations["getGameCalendar"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -672,6 +811,7 @@ export interface paths {
          *     `membershipId` for removing them. Visible to the game's players and requesters, to its organiser, to the
          *     members of its group, to anyone with an open spot offer for it (`listMySpotOffers`), and to anyone signed in
          *     when the game is open to everyone, except a player the organiser blocked who is not in it yet (`blockPlayer`).
+         *     A player who left after the late time still sees it, with `myLeftLate: true`.
          *     To others it does not exist.
          *     In a game of a group, `signUp`, `myReservePlace`, `mySpotOffers` and `myAttendance` carry only my own place.
          */
@@ -728,6 +868,10 @@ export interface paths {
          * Cancel my request, or leave the game
          * @description A pending request is cancelled; an accepted player leaves, and their spot opens again. The organiser cannot
          *     leave their own game; they cancel it instead. Cancelled and past games keep their roster.
+         *
+         *     In a game outside a group with `lateCancelHours`, a player with a spot who leaves less than that many hours
+         *     before the start gets `attendance: late_cancel`. The organiser sees them on the game sheet with
+         *     `leftLate: true`; the player sees only their own (`GameDetail.myLeftLate`).
          *
          *     In a game of a group, this works as "Not this week" (`declineThisWeek`), from `signed_up`, `reserve` or
          *     `accepted`: my status becomes `declined_week`, I am in the organiser's `left` list, and I am not asked to sign
@@ -869,10 +1013,34 @@ export interface paths {
         };
         /**
          * A player's public profile
-         * @description The sheet that opens when you tap a player: initial, first name, level in the sport, games played and preferred
-         *     position, and whether I blocked them. Never contact details or the last name.
+         * @description The sheet that opens when you tap a player: photo or initial, first name, level in the sport, games played and
+         *     preferred position, and whether I blocked them. Never contact details or the last name.
          */
         get: operations["getPlayerProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/players/{userId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A player's photo
+         * @description The image behind an `avatarUrl`. Use the address exactly as it was sent, with its `v`: it changes with every
+         *     new photo, so the image can be kept in the browser's private cache. Only for me and the people `AvatarUrl`
+         *     lists; to anyone else the photo does not exist.
+         */
+        get: operations["getPlayerPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1195,8 +1363,7 @@ export interface paths {
         };
         /**
          * The matches for one request
-         * @description The results screen: open games that fit the request now, soonest first. A game fits when all of these hold
-         *     (decision D7):
+         * @description The results screen: open games that fit the request now. A game fits when all of these hold (decision D7):
          *     - the same sport and city;
          *     - my level for the sport is inside the game's level range (`LevelId`). With no level I match Beginner
          *       games only;
@@ -1207,6 +1374,11 @@ export interface paths {
          *
          *     Games the person organises, and games they already asked for or joined, are left out, and so are games
          *     organised by someone they blocked or who blocked them (`blockPlayer`). A cancelled request has no matches.
+         *
+         *     The order does not change which games match. Games come closest level first: by the gap between my level
+         *     in the sport and the middle of the game's `playersLevel` span, then soonest first. Games with no span
+         *     (`playersLevel: null`) come after the others, soonest first. With no level of mine, every game is ordered
+         *     soonest first.
          *
          *     On the Prism mock, the default answer has two matches; send `Prefer: example=none` for the empty result.
          */
@@ -1538,12 +1710,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Report a player or a chat message
-         * @description "Report" on a player's sheet and on a chat message. Send `userId` to report a player, or `messageId` to report
-         *     a chat message; exactly one of the two. A message can be reported only by a member of its chat, and the
-         *     player reported is its sender. Nobody can report themselves.
+         * Report a player, a chat message or a game's notes
+         * @description "Report" on a player's sheet, on a chat message and on a game's notes. Send `userId` to report a player,
+         *     `messageId` to report a chat message, or `gameId` to report the notes of a game; exactly one of the three. A
+         *     message can be reported only by a member of its chat, and the player reported is its sender. Notes can be
+         *     reported by anyone who sees the game's sheet, and the player reported is the organiser. Nobody can report
+         *     themselves.
          *
-         *     The report is stored and emailed to the team, with the message's text when it is a message. The reported
+         *     The report is stored and emailed to the team, with the text of the message or the notes, and with the photo
+         *     the player has at that moment, so a photo is reported by reporting its player. The reported
          *     player is not told, and no response anywhere shows who reported whom. At most 10 reports per person per hour.
          */
         post: operations["sendReport"];
@@ -1682,9 +1857,10 @@ export interface paths {
         get: operations["getCostSplit"];
         /**
          * Set the court price and the payment method
-         * @description Each share is the price divided by the filled spots (the organiser and friends added by name included), rounded
-         *     up to the whole RON: 200 RON for 7 players is 29 RON each. Requests already sent keep their amount until the
-         *     next reminder. A cancelled game answers 409 `game-cancelled`.
+         * @description Each share is the price divided by the people in the split, rounded up to the whole RON: 200 RON for 7 players
+         *     is 29 RON each. In the split are the organiser, everyone with a spot (friends added by name included) and the
+         *     late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent keep their amount
+         *     until the next reminder. A cancelled game answers 409 `game-cancelled`.
          */
         put: operations["setCostSplit"];
         post?: never;
@@ -1718,6 +1894,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/cost-split/late-leavers/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Include a late leaver in the split, or leave them out
+         * @description When someone leaves late, the others pay more. The organiser may keep that person in the split: it is the
+         *     organiser's choice in each game, and off by default (decision D29, Q6). Only for a player with
+         *     `lateLeaver: true`, who left after the late time of the game (`lateCancelHours`) or of its group (`lateAfter`).
+         *
+         *     Included, they count in the split, so everyone's share goes down, and they get the payment request and the
+         *     reminders like a player. When requests are already out, theirs goes out with the next reminder, and the others
+         *     keep the amount they were asked for until then. Left out again, they get no new request or reminder.
+         *
+         *     It is a request only, never a charge: Courtal takes no money, and the organiser marks who paid by hand (D9).
+         *
+         *     Someone who is not on the cost split list, such as a player who left before the late time, answers 404
+         *     `member-not-found`; a player who has a spot answers 409 `not-a-late-leaver`.
+         */
+        put: operations["setLateLeaverInSplit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/payment-requests": {
         parameters: {
             query?: never;
@@ -1731,7 +1941,8 @@ export interface paths {
         put?: never;
         /**
          * Send payment requests
-         * @description "Send payment requests". Every player with an account who has not paid gets a request with the share and the
+         * @description "Send payment requests". Every player with an account who is in the split (`CostSplitPlayer.inSplit`) and has
+         *     not paid gets a request with the share and the
          *     method, as a `payment_request` notification, and the game's chat gets the `payment_requested` system message.
          *     The organiser and friends added by name get none. Sending again answers 409 `requests-already-sent`: the next
          *     step is a reminder. Without a price, 409 `price-not-set`.
@@ -1756,9 +1967,9 @@ export interface paths {
         put?: never;
         /**
          * Send a reminder
-         * @description "Send a reminder", once requests were sent. Only players with an account who have not paid get it, as a
-         *     `payment_reminder` notification with the current share; someone who joined after the requests gets their
-         *     request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
+         * @description "Send a reminder", once requests were sent. Only players with an account who are in the split and have not paid
+         *     get it, as a `payment_reminder` notification with the current share; someone who joined after the requests,
+         *     or a late leaver included after them, gets their request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
          */
         post: operations["sendPaymentReminder"];
         delete?: never;
@@ -1884,7 +2095,8 @@ export interface paths {
          *     - `rule: first_come`, `lastAfterLateCancel: false`;
          *     - sign-up opens 2 days before at 18:00, closes the day before at 20:00, and cancelling is late after the
          *       day before at 22:00;
-         *     - `waveMinutes: 60`, `lastWave: nobody`.
+         *     - `waveMinutes: 60`, `lastWave: nobody`;
+         *     - no `minPlayers`.
          */
         post: operations["createGroup"];
         delete?: never;
@@ -2293,6 +2505,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/play-anyway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play anyway, below the minimum
+         * @description The organiser's answer to `not_enough_players`: the game goes ahead with the players it has. The game's
+         *     `signUp.belowMinimum` becomes `playing`, and the question is not asked again. The players are not told,
+         *     because nothing changes for them. The other answer is `cancelGame`.
+         *
+         *     Answering again when it is already `playing` changes nothing and answers 200. Answers 409
+         *     `not-below-minimum` when `signUp.belowMinimum` is `null`. Someone who is not the organiser gets 404, as for
+         *     the organiser's list.
+         */
+        post: operations["playAnyway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/not-this-week": {
         parameters: {
             query?: never;
@@ -2468,7 +2708,8 @@ export interface paths {
          * @description Organiser only; to anyone else the game does not exist. Works for every game, in a group or not, from the
          *     game's start until 30 days after it (409 `attendance-not-open` otherwise). From the start, every player with
          *     a spot is `came` until the organiser changes it. `late_cancel` is set by the backend when a player leaves
-         *     after the group's `lateAfter`; the organiser can change it, for example when the player found their own
+         *     after the group's `lateAfter`, or less than `lateCancelHours` before the start of a game outside a group;
+         *     the organiser can change it, for example when the player found their own
          *     replacement. A membership that is not a player of this game answers 404 `member-not-found`.
          */
         put: operations["setAttendance"];
@@ -2506,32 +2747,6 @@ export interface paths {
          *       skipped.
          */
         post: operations["receiveWhatsAppWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/whatsapp/calendar-events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Receive a booking event from the venue calendar
-         * @description The venue calendar tells the bot that the venue confirmed, declined, cancelled or moved a booking made on
-         *     WhatsApp, and the bot writes to the player. The body is a `BookingEvent` and the signature is described under
-         *     `webhooks` in `venue-calendar/openapi.yaml`.
-         *
-         *     - **Signature:** `X-Courtal-Signature` is `sha256=` and the hex HMAC-SHA256 of `<X-Courtal-Timestamp>.<raw
-         *       body>` with `CALENDAR_EVENTS_SECRET`. A wrong signature, or a timestamp more than 5 minutes off, gets `401`.
-         *     - **Repeats:** an event id that was already handled is answered `204` and skipped.
-         */
-        post: operations["receiveCalendarEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2908,6 +3123,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many signed-in people use Courtal, now and each day
+         * @description For the team's dashboard (COURTAL-257). Only signed-in users are counted: someone is active on a day
+         *     (Europe/Bucharest) when they make a request while signed in. Counts only: no names, emails or ids.
+         *     Only for the team (the `TEAM_EMAILS` setting); anyone else gets 403.
+         */
+        get: operations["getActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/venues": {
         parameters: {
             query?: never;
@@ -3068,7 +3305,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Who wrote a message. First name only. */
+        /**
+         * Format: uri-reference
+         * @description The address of a person's photo on this API, for example
+         *     `/api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f`. It needs the same sign-in as every
+         *     other call and changes with every new photo. `null` when they have no photo or when I may not see it: show the
+         *     initial.
+         *
+         *     Who sees a photo (decision D29, Q3): the person themselves, people with a spot in the same game (the organiser
+         *     included, and also after the game), and the organiser of a game the person asked to join, while the request
+         *     waits. It is `null` for everyone else, such as someone looking at an open game they are not in.
+         * @example /api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f
+         */
+        AvatarUrl: string | null;
+        PhotoForm: {
+            /**
+             * Format: binary
+             * @description JPEG or PNG, at most 5 MB.
+             */
+            photo: string;
+        };
+        /** @description Who wrote a message. First name only. In a bug report's `reporter`, `avatarUrl` is always `null`. */
         ChatPerson: {
             /**
              * Format: uuid
@@ -3077,6 +3334,7 @@ export interface components {
             userId: string | null;
             firstName: string;
             initial: string;
+            avatarUrl: components["schemas"]["AvatarUrl"];
         };
         /**
          * @description What a system message says. Clients write the text in the viewer's language, with the prototype's wording:
@@ -3299,7 +3557,10 @@ export interface components {
              */
             distanceKm: number | null;
         };
-        /** @description A match card on the results screen. */
+        /**
+         * @description A match card on the results screen. The span of the players' levels is `game.playersLevel`, the same as on
+         *     the open games list.
+         */
         Match: {
             game: components["schemas"]["OpenGame"];
             facts: components["schemas"]["MatchFacts"];
@@ -3537,7 +3798,7 @@ export interface components {
          * @enum {string}
          */
         ReportReason: "harassment" | "offensive" | "spam" | "other";
-        /** @description Exactly one of `userId` and `messageId`. */
+        /** @description Exactly one of `userId`, `messageId` and `gameId`. */
         ReportInput: {
             /**
              * Format: uuid
@@ -3549,6 +3810,11 @@ export interface components {
              * @description The chat message reported. Its sender is the player reported.
              */
             messageId?: string;
+            /**
+             * Format: uuid
+             * @description The game whose notes are reported. Its organiser is the player reported.
+             */
+            gameId?: string;
             reason: components["schemas"]["ReportReason"];
             /** @description Optional, what happened in the reporter's words. */
             text?: string;
@@ -3652,6 +3918,10 @@ export interface components {
         SetPaidRequest: {
             paid: boolean;
         };
+        SetInSplitRequest: {
+            /** @description `true` to include the late leaver in the split, `false` to leave them out. */
+            inSplit: boolean;
+        };
         CostSplitPlayer: {
             /** Format: uuid */
             membershipId: string;
@@ -3665,6 +3935,16 @@ export interface components {
             /** @description A request was sent to this player. */
             requested: boolean;
             /**
+             * @description `true` for a player who left after the late time, shown with "Left late", whatever `attendance` says
+             *     now. `false` for everyone with a spot.
+             */
+            lateLeaver: boolean;
+            /**
+             * @description Whether the player counts in the split and gets the request and the reminders. Always `true` with a spot.
+             *     For a late leaver it is the organiser's choice (`setLateLeaverInSplit`), `false` until they make it.
+             */
+            inSplit: boolean;
+            /**
              * @description Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
              *     this list.
              */
@@ -3674,7 +3954,10 @@ export interface components {
             priceRon: number | null;
             method: components["schemas"]["PaymentMethod"] | null;
             paymentDetails: string | null;
-            /** @description Everyone in the game, the organiser included; "Each of {n} players pays". */
+            /**
+             * @description How many people the price is divided by; "Each of {n} players pays". Everyone in the game, the organiser
+             *     included, plus the late leavers with `inSplit: true`.
+             */
             filledSpots: number;
             /** @description The price divided by `filledSpots`, rounded up to the whole RON. */
             shareRon: number | null;
@@ -3685,10 +3968,10 @@ export interface components {
             requestsSentAt: string | null;
             /**
              * @description Everyone in the game except the organiser, in roster order. From the game's start, players who cancelled
-             *     late are listed too, after the others, with `attendance: late_cancel`. By default they are out of the
-             *     split (D29 Q6): they are not counted in `filledSpots`, and get no new request or reminder. They keep
-             *     their Paid toggle and `requested`, so a request sent before they left can still be marked Paid. Keeping
-             *     them in the split is the organiser's choice per game, which COURTAL-209 adds.
+             *     late are listed too, after the others, with `lateLeaver: true` and `attendance: late_cancel`. By default
+             *     they are out of the split (D29 Q6, `inSplit: false`): they are not counted in `filledSpots`, and get no
+             *     new request or reminder. They keep their Paid toggle and `requested`, so a request sent before they left
+             *     can still be marked Paid. The organiser may include them with `setLateLeaverInSplit`.
              */
             players: components["schemas"]["CostSplitPlayer"][];
         };
@@ -3737,17 +4020,25 @@ export interface components {
          *     - `spot_offer`: everyone in the current wave of a replacement, when a free spot is offered to them.
          *     - `spot_filled`: the others who were offered the spot, when someone took it; and the organiser, when the spot
          *       is filled or when every wave passed without a taker.
+         *     - `not_enough_players`: the organiser of a group's game, at `closesAt`, when fewer players have a spot than
+         *       the group's `minPlayers`. Sent once. They play anyway (`playAnyway`) or cancel the game (`cancelGame`);
+         *       the players are told as for any cancelled game. Until they answer, the game sheet has
+         *       `signUp.belowMinimum: waiting`.
+         *     - `sign_up_reminder`: the members of a group who have not answered (not signed up and not said "Not this
+         *       week"), once, 3 hours before sign-up for a game closes (decision D29, Q5). Skipped when sign-up opens later
+         *       than that.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
          *       (`getGroup`); their push `url` is `https://courtal.app/groups/{groupId}`. For `group_invitation`, the sheet
          *       has `myRole: invited`, and the person answers with `acceptGroupInvitation` or `declineGroupInvitation` by
          *       `groupId` (the group's link code is the organiser's only).
-         *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled` carry `gameId` and open the game sheet
-         *       (`getGameDetail`); their push `url` is the game's link, `https://courtal.app/g/{code}`.
+         *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
+         *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
+         *       `https://courtal.app/g/{code}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -3895,18 +4186,44 @@ export interface components {
         };
         LevelSurvey: {
             sportId: string;
+            /**
+             * @description The survey's version for this sport: 1 for the first survey (COURTAL-125), 2 once the sport is rewritten
+             *     in the new shape (COURTAL-182 to COURTAL-186). Compare with `PlayerLevel.surveyVersion`.
+             */
+            version: number;
             questions: components["schemas"]["LevelSurveyQuestion"][];
         };
         LevelSurveyQuestion: {
             id: string;
             text: string;
+            /** @description False for a context question, which is stored but never changes the level. */
+            scored: boolean;
+            /** @description A line to show above the question, for example the line on the first skill question. */
+            note: string | null;
+            /** @description For a follow-up, which earlier answers show it. `null` when it is always shown. */
+            showIf: components["schemas"]["LevelSurveyShowIf"] | null;
             answers: components["schemas"]["LevelSurveyAnswer"][];
+        };
+        LevelSurveyShowIf: {
+            /** @description An earlier question of the same survey. */
+            questionId: string;
+            /** @description The question is shown when one of these answers was chosen. */
+            answerIds: string[];
         };
         LevelSurveyAnswer: {
             id: string;
             text: string;
+            /** @description A second line, saying what the answer looks like in a game. */
+            description: string | null;
+            /** @description A position id from the reference data. Choosing this answer sets my preferred position. */
+            positionId: string | null;
         };
         LevelSurveyAnswers: {
+            /**
+             * @description The `LevelSurvey.version` these answers are for. The website always sends it. Left out, the answers are
+             *     taken as for the current version, so a website from before COURTAL-181 keeps working while both deploy.
+             */
+            version?: number;
             answers: components["schemas"]["LevelSurveyChoice"][];
         };
         LevelSurveyChoice: {
@@ -3936,6 +4253,13 @@ export interface components {
             band: components["schemas"]["LevelBand"];
             /** Format: date-time */
             surveyedAt: string;
+            /** @description The version of the survey this level came from. Results from before COURTAL-180 are 1. */
+            surveyVersion: number;
+            /**
+             * @description The sport's survey version now (`LevelSurvey.version`). When it is higher than `surveyVersion`, the
+             *     level came from an older survey and the sport's level row offers the new one.
+             */
+            currentSurveyVersion: number;
         };
         MapLoadAllowance: {
             /** @description Map loads allowed per person per day. */
@@ -3971,7 +4295,7 @@ export interface components {
             positionId: string | null;
             open: number;
         };
-        /** @description A card in "Open games near you" and on the Games tab. */
+        /** @description A card in "Open games near you", on the Games tab and in Find a match results (`Match.game`). */
         OpenGame: {
             /** Format: uuid */
             id: string;
@@ -3993,6 +4317,24 @@ export interface components {
             myStatus: components["schemas"]["MyGameStatus"] | null;
             /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
             myReservePlace: number | null;
+            /**
+             * @description The lowest and highest level of the players holding a spot, in the game's sport, the organiser
+             *     included. No names and no count. Players without a level and guests are left out; `null` when nobody in
+             *     the game has a level.
+             */
+            playersLevel: components["schemas"]["PlayersLevel"] | null;
+        };
+        /**
+         * @description The span of levels of the players in a game (D24), on the 0 to 7 scale in steps of 0.1. It reveals nothing
+         *     new: it is computed only from the same `level` numbers that the game sheet (`getGameDetail`,
+         *     `PlayerSummary.level`) already shows to anyone signed in for a game open to everyone, and open games and
+         *     matches are always open to everyone. D24 leaves open what else other players see of a level, so nothing
+         *     else is used.
+         */
+        PlayersLevel: {
+            min: number;
+            /** @description Equal to `min` when only one player has a level. */
+            max: number;
         };
         OpenGamesPage: {
             items: components["schemas"]["OpenGame"][];
@@ -4012,6 +4354,7 @@ export interface components {
             userId: string | null;
             firstName: string;
             initial: string;
+            avatarUrl: components["schemas"]["AvatarUrl"];
             /**
              * @description The player's level in the game's sport (D24). `null` when they have none, which the sheet shows as
              *     "Unleveled" (D7), and for a guest.
@@ -4023,8 +4366,24 @@ export interface components {
             positionId: string | null;
             organiser: boolean;
             guest: boolean;
+            /**
+             * @description Organiser view of `GameDetail.players` only. `true` for a player who left after the game's late time
+             *     (`lateCancelHours`, or the group's `lateAfter`), whose attendance is `late_cancel`; `false` for everyone
+             *     holding a spot. `null` everywhere else: for other viewers, in `GameDetail.organiser` and in
+             *     `JoinRequest.player`. Other players never see who left late; a player sees their own in
+             *     `GameDetail.myLeftLate`.
+             */
+            leftLate: boolean | null;
+            /**
+             * @description `JoinRequest.player` only, for the organiser: the position the person prefers in the game's sport, from
+             *     their sports (`MySport.preferredPositionId`). `null` when they chose none, and everywhere else.
+             */
+            preferredPositionId: string | null;
         };
-        /** @description Someone waiting for the organiser's answer. */
+        /**
+         * @description Someone waiting for the organiser's answer. `player.preferredPositionId` says where they like to play in the
+         *     game's sport, which may differ from the `positionId` they asked for.
+         */
         JoinRequest: {
             /** Format: uuid */
             membershipId: string;
@@ -4040,7 +4399,10 @@ export interface components {
             /** @description True when the position filled up; the organiser sheet then offers no Accept. */
             positionFull?: boolean;
         };
-        /** @description The game sheet. `requests` and `openToEveryone` are only filled for the organiser. */
+        /**
+         * @description The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
+         *     who left late (`players[].leftLate`).
+         */
         GameDetail: {
             /** Format: uuid */
             id: string;
@@ -4062,9 +4424,25 @@ export interface components {
             spotsOpen: number;
             openPositions: components["schemas"]["OpenPosition"][];
             organiser: components["schemas"]["PlayerSummary"];
-            /** @description Accepted players, organiser included. */
+            /**
+             * @description Accepted players, organiser included. In the organiser's view, players who left after the late time are
+             *     listed too, after the others, with `leftLate: true`. They hold no spot: they are not counted as filled
+             *     spots, and stay listed so the organiser knows and can change their attendance (`setAttendance`). Other
+             *     viewers never see them.
+             */
             players: components["schemas"]["PlayerSummary"][];
             myStatus: components["schemas"]["MyGameStatus"] | null;
+            /**
+             * @description A game outside a group: leaving less than this many hours before the start counts as late, so the sheet
+             *     can say "Cancelling now counts as late". `null` when there is no late time, and for a group's game, whose
+             *     late time is `signUp.lateAfter`.
+             */
+            lateCancelHours: components["schemas"]["LateCancelHours"] | null;
+            /**
+             * @description `true` when I left this game after its late time, so my attendance is `late_cancel`. Only my own; `false`
+             *     otherwise.
+             */
+            myLeftLate: boolean;
             /** @description Organiser view only, for the "Private" or "Open to everyone" label. */
             openToEveryone?: boolean | null;
             /** @description Organiser view only. */
@@ -4088,6 +4466,12 @@ export interface components {
              *     the start.
              */
             myAttendance: components["schemas"]["Attendance"] | null;
+            /**
+             * @description Notes for players, as the organiser wrote them, for everyone who sees this sheet. Show it as plain text
+             *     with its line breaks, never as links. `null` when there are none. Anyone but the organiser can report it
+             *     (`sendReport` with `gameId`).
+             */
+            notes: string | null;
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
@@ -4127,6 +4511,7 @@ export interface components {
             userId: string;
             firstName: string;
             initial: string;
+            avatarUrl: components["schemas"]["AvatarUrl"];
             sportId: string;
             /** @description The player's level for this sport from the survey (D24), 0 to 7, or `null`. */
             level?: number | null;
@@ -4150,6 +4535,13 @@ export interface components {
          * @enum {string}
          */
         Repeat: "once" | "weekly" | "biweekly";
+        /**
+         * @description For a game outside a group: how many hours before the start leaving counts as a late cancellation. A player
+         *     with a spot who leaves after that gets `attendance: late_cancel`, which only the organiser and the player
+         *     see (D29 Q7). A group's game uses the group's `lateAfter` instead.
+         * @enum {integer}
+         */
+        LateCancelHours: 2 | 6 | 12 | 24 | 48;
         /**
          * @description How people with the invite link join (D2): `instant` straight away, `approval` after the organiser accepts.
          * @enum {string}
@@ -4224,6 +4616,21 @@ export interface components {
              *     invite people to the group itself, share the group's link (`Group.inviteLink`).
              */
             groupId?: string | null;
+            /**
+             * @description "Cancelling late": leaving less than this many hours before the start counts as late. Only for a game
+             *     outside a group with `court: have`; with a `groupId` or with `court: find_later` it must be `null` or left
+             *     out (a validation error on `lateCancelHours` otherwise), and a group's game uses the group's `lateAfter`.
+             *     `null` or left out: no late time. Editing a game replaces it like the other fields.
+             */
+            lateCancelHours?: components["schemas"]["LateCancelHours"] | null;
+            /**
+             * @description "Notes for players": the organiser's own words, for example the rules of the game or which shirt to bring.
+             *     At most 200 characters (decision D29, Q8). Trimmed; line breaks are kept. `null`, left out or empty: no
+             *     notes. Editing a game replaces it like the other fields, and in a series the next games copy it.
+             *
+             *     A phone number, an email address or a link in the text is refused with a validation error on `notes`.
+             */
+            notes?: string | null;
         };
         /** @description Someone holding a spot. First name only; never contact details or last names. */
         RosterPlayer: {
@@ -4298,6 +4705,13 @@ export interface components {
              * @description The group the game belongs to; `null` when it is not a group's game.
              */
             groupId: string | null;
+            /**
+             * @description The late time the organiser chose (`GameInput.lateCancelHours`). `null` when there is none, and always for
+             *     a group's game, which uses the group's `lateAfter`.
+             */
+            lateCancelHours: components["schemas"]["LateCancelHours"] | null;
+            /** @description Notes for players (`GameInput.notes`). `null` when there are none. */
+            notes: string | null;
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -4350,6 +4764,11 @@ export interface components {
             players: components["schemas"]["InvitePlayer"][];
             /** @description `null` when signed out or not in the game. */
             myStatus: components["schemas"]["MyInviteStatus"] | null;
+            /**
+             * @description Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
+             *     links. `null` when there are none.
+             */
+            notes: string | null;
         };
         JoinInviteRequest: {
             /** @description The spot's position. `null` when positions are off or for "Find one later" games. */
@@ -4383,7 +4802,13 @@ export interface components {
          * @enum {string}
          */
         Language: "ro" | "en";
-        /** @enum {string} */
+        /**
+         * @description A way to sign in to an account:
+         *     - `email`: with the email and a password;
+         *     - `google`: with Google;
+         *     - `apple`: with Apple, for the mobile apps later.
+         * @enum {string}
+         */
         SignInMethod: "email" | "google" | "apple";
         /**
          * @description The signed-in user, as only they see themselves. Other players' emails, phone numbers and last names never
@@ -4420,11 +4845,20 @@ export interface components {
             /** @description `all`, or a sport id. Filters Home and preselects the sport in Find a match and Organise. */
             mainSport: string;
             language: components["schemas"]["Language"];
-            /** Format: uri */
-            avatarUrl: string | null;
+            /**
+             * @description `true` once the person picked `language` themselves: it then wins over the browser's language everywhere,
+             *     in emails and notifications too. While it is `false`, the website keeps `language` in step with the
+             *     browser. `false` for new accounts.
+             */
+            languageSetByHand: boolean;
+            avatarUrl: components["schemas"]["AvatarUrl"];
             /** @description The sports the user plays. Empty until they add one in Profile. */
             sports: components["schemas"]["MySport"][];
-            /** @description How this account can sign in. */
+            /**
+             * @description How this account can sign in, to show on the Account sheet, each method once. With `email` in the list the
+             *     account has a password, which can be changed; without it, the person can set one
+             *     (`PUT /api/v1/me/password`), and `email` is then added.
+             */
             signInMethods: components["schemas"]["SignInMethod"][];
             /** Format: date-time */
             createdAt: string;
@@ -4497,6 +4931,18 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        ChangeEmailRequest: {
+            /**
+             * Format: email
+             * @description The new address.
+             */
+            email: string;
+        };
+        SetPasswordRequest: {
+            /** @description The password the account has now. Needed unless the account only signs in with Google. */
+            currentPassword?: string;
+            newPassword: string;
+        };
         EmailConfirmationRequest: {
             /** @description The token from the emailed link. */
             token: string;
@@ -4515,8 +4961,8 @@ export interface components {
             /** @description `all`, or a sport id. */
             mainSport?: string;
             language?: components["schemas"]["Language"];
-            /** @description An https URL, or an empty string to clear it. */
-            avatarUrl?: string;
+            /** @description Send `true` together with `language` when the person picks the language themselves. */
+            languageSetByHand?: boolean;
         };
         SetMySportsRequest: {
             /** @description The full list. A sport may appear once. */
@@ -4643,6 +5089,14 @@ export interface components {
              * @description With `lastWave: other_group` only, and required with it: another group of mine, of the same sport.
              */
             lastWaveGroupId?: string;
+            /**
+             * @description The minimum to play, optional. Left out: no minimum. At `closesAt`, when fewer players have a spot than
+             *     this, the organiser included, the organiser gets `not_enough_players` and chooses to play anyway
+             *     (`playAnyway`) or to cancel the game (`cancelGame`); the game sheet shows the question while
+             *     `signUp.belowMinimum` is `waiting`. A game with fewer spots than `minPlayers` uses its number of spots as the
+             *     minimum. 14 is the most spots of any format.
+             */
+            minPlayers?: number;
         };
         /** @description The "New group" sheet. */
         GroupInput: {
@@ -4883,6 +5337,18 @@ export interface components {
             myPositionId: string | null;
             /** @description Why I have my place; `null` before the list is decided or when I have not signed up. */
             myReason: components["schemas"]["SignUpReason"] | null;
+            /**
+             * @description The organiser's only; `null` for everyone else. Whether the game closed below the group's `minPlayers`
+             *     and what the organiser answered:
+             *     - `waiting`: at `closesAt` fewer players had a spot than the minimum, and the organiser has not answered.
+             *       The sheet shows "Play anyway" (`playAnyway`) and "Cancel the game" (`cancelGame`).
+             *     - `playing`: the organiser chose "Play anyway". The question is not asked again for this game.
+             *     - `null`: no minimum, the minimum was reached, or sign-up has not closed yet.
+             *
+             *     Cancelling answers it too: the game is then `cancelled`. Players who find a spot later do not change it.
+             * @enum {string|null}
+             */
+            belowMinimum: "waiting" | "playing" | null;
         };
         /** @description A member on the organiser's list. First name, initial and level only. */
         SignUpPerson: {
@@ -5047,7 +5513,8 @@ export interface components {
         };
         /**
          * @description Whether a player came (F5). `came`, `no_show` (did not come) or `late_cancel` (left after the group's
-         *     `lateAfter`). Visible to the organiser only; a player sees their own (D29 Q7).
+         *     `lateAfter`, or less than `lateCancelHours` before the start of a game outside a group). Visible to the
+         *     organiser only; a player sees their own (D29 Q7).
          * @enum {string}
          */
         Attendance: "came" | "no_show" | "late_cancel";
@@ -5430,6 +5897,33 @@ export interface components {
             admins: components["schemas"]["VenueAdmin"][];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description Signed-in people using Courtal. Counts only. */
+        TeamActivity: {
+            /**
+             * @description People who made a request in the last 5 minutes. Kept in the backend's memory only, so it starts again
+             *     from 0 when the backend restarts.
+             */
+            activeNow: number;
+            today: components["schemas"]["ActivityDay"];
+            /** @description Different people active today or on the 6 days before. */
+            activeLast7Days: number;
+            /** @description Different people active today or on the 29 days before. */
+            activeLast30Days: number;
+            /**
+             * @description The finished days of the last 30, oldest first. A day's totals are saved once it is over, so they never
+             *     change. Days before counting began are left out, so the list may be shorter than 30.
+             */
+            days: components["schemas"]["ActivityDay"][];
+        };
+        /** @description One Europe/Bucharest day. Today's numbers are so far. */
+        ActivityDay: {
+            /** Format: date */
+            day: string;
+            /** @description Different people who made a request while signed in that day. */
+            activeUsers: number;
+            /** @description Accounts created that day. */
+            newUsers: number;
         };
         TeamVenuesPage: {
             items: components["schemas"]["TeamVenue"][];
@@ -6092,8 +6586,8 @@ export interface components {
         /**
          * @description Sign-up cannot do this now. `type` says why: `not-a-group-game` (the game is not linked to a group),
          *     `sign-up-not-open` (before `opensAt`), `position-full` or `game-full` (moving to playing with no free spot),
-         *     `no-free-spot` (a replacement for a position with no free spot left to offer), `game-cancelled` or
-         *     `game-past`.
+         *     `no-free-spot` (a replacement for a position with no free spot left to offer), `not-below-minimum`
+         *     ("Play anyway" on a game that did not close below its minimum), `game-cancelled` or `game-past`.
          */
         SignUpConflict: {
             headers: {
@@ -6714,20 +7208,16 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["ValidationError"];
-            /** @description `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed. */
+            /**
+             * @description - `confirmation-link-used`: this link was already used. The email it confirmed stays confirmed.
+             *     - `email-taken`: another account started using the new address after the link was sent. The email stays
+             *       the old one.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "type": "https://courtal.app/problems/confirmation-link-used",
-                     *       "title": "Link already used",
-                     *       "status": 409,
-                     *       "detail": "This link was already used. Sign in to see whether your email is confirmed."
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -6827,6 +7317,194 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    changeMyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "andrei.nou@example.com"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChangeEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description A link is on its way to the new address. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The address is not valid, or is already the account's email. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/validation",
+                     *       "title": "Some fields are not valid",
+                     *       "status": 400,
+                     *       "detail": "Check the fields listed in errors.",
+                     *       "errors": [
+                     *         {
+                     *           "field": "email",
+                     *           "message": "This is already your email."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `email-taken`: another account uses this address. The answer says nothing about that account. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/email-taken",
+                     *       "title": "Email already used",
+                     *       "status": 409,
+                     *       "detail": "This email is already used. Choose another one."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setMyPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description How the session comes back.
+                 *     - `cookie` (default, the website): as httpOnly cookies, `courtal_session` (access) and `courtal_refresh`.
+                 *       The response body has no tokens.
+                 *     - `body` (the mobile apps): in the response body, as `accessToken` and `refreshToken`, for the
+                 *       `Authorization: Bearer` header. Apps send `body` on every `/api/v1/auth` call; such calls need no CSRF token,
+                 *       because they carry no cookies.
+                 */
+                "Courtal-Session"?: components["parameters"]["SessionDelivery"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SessionOk"];
+            /** @description The current password is missing or wrong, or the new one is too short or too easy to guess. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/validation",
+                     *       "title": "Some fields are not valid",
+                     *       "status": 400,
+                     *       "detail": "Check the fields listed in errors.",
+                     *       "errors": [
+                     *         {
+                     *           "field": "currentPassword",
+                     *           "message": "This is not your current password."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoForm"];
+            };
+        };
+        responses: {
+            /** @description The updated user, with the new photo's address in `avatarUrl`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description The photo is missing, too large, or not a JPEG or PNG. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/validation",
+                     *       "title": "Some fields are not valid",
+                     *       "status": 400,
+                     *       "detail": "Check the fields listed in errors.",
+                     *       "errors": [
+                     *         {
+                     *           "field": "photo",
+                     *           "message": "Choose a photo of at most 5 MB."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no photo any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
         };
     };
@@ -6932,6 +7610,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
+                 *       "version": 1,
                  *       "answers": [
                  *         {
                  *           "questionId": "placement",
@@ -6965,7 +7644,9 @@ export interface operations {
                      *         "name": "Intermediate",
                      *         "description": "You control most situations at a steady pace and start to play with a plan."
                      *       },
-                     *       "surveyedAt": "2026-12-14T10:00:00Z"
+                     *       "surveyedAt": "2026-12-14T10:00:00Z",
+                     *       "surveyVersion": 1,
+                     *       "currentSurveyVersion": 1
                      *     }
                      */
                     "application/json": components["schemas"]["PlayerLevel"];
@@ -6974,6 +7655,15 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["SportNotFound"];
+            /** @description `survey-changed`: the sport's survey is no longer the `version` these answers are for. Load it again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     adjustMyLevel: {
@@ -7124,6 +7814,61 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
+        };
+    };
+    getGameCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example BEGIN:VCALENDAR
+                     *     VERSION:2.0
+                     *     PRODID:-//Courtal//Courtal//EN
+                     *     BEGIN:VEVENT
+                     *     UID:3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a@courtal.app
+                     *     DTSTART;TZID=Europe/Bucharest:20261212T190000
+                     *     DTEND;TZID=Europe/Bucharest:20261212T203000
+                     *     SUMMARY:Football 6v6
+                     *     LOCATION:Făget Sport Arena
+                     *     DESCRIPTION:https://courtal.app/g/7KQ2
+                     *     END:VEVENT
+                     *     END:VCALENDAR
+                     */
+                    "text/calendar": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            /** @description `time-not-set`: a "Find one later" game whose time is not set yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/time-not-set",
+                     *       "title": "Time not set yet",
+                     *       "status": 409,
+                     *       "detail": "The organiser has not picked the time yet."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getInviteMessage: {
@@ -7651,6 +8396,7 @@ export interface operations {
                      *       "userId": "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
                      *       "firstName": "Cristi",
                      *       "initial": "C",
+                     *       "avatarUrl": "/api/v1/players/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/photo?v=8f14e45f",
                      *       "sportId": "football",
                      *       "levelId": "adv",
                      *       "gamesPlayed": 40,
@@ -7668,6 +8414,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPlayerPhoto: {
+        parameters: {
+            query?: {
+                /** @description Which photo, as it stands in the `avatarUrl`. An older one is `404`. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo. */
+            200: {
+                headers: {
+                    /** @description Always `private`, so no shared cache keeps it. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description `photo-not-found`: no such player, no photo, an older one, or one I may not see. The answer is the same
+             *     for all of them.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/photo-not-found",
+                     *       "title": "Photo not found",
+                     *       "status": 404,
+                     *       "detail": "There is no photo here."
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -7985,7 +8779,8 @@ export interface operations {
                      *       "sender": {
                      *         "userId": "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
                      *         "firstName": "Vlad",
-                     *         "initial": "V"
+                     *         "initial": "V",
+                     *         "avatarUrl": null
                      *       },
                      *       "text": "Eu aduc mingea.",
                      *       "sentAt": "2026-12-10T15:02:00Z"
@@ -8623,7 +9418,10 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            /** @description `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of. */
+            /**
+             * @description `player-not-found`: no such player. `message-not-found`: no such message, or not in a chat I am a member of.
+             *     `game-not-found`: no such game, one I cannot see, or one without notes.
+             */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8937,6 +9735,80 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
             409: components["responses"]["PaymentConflict"];
+        };
+    };
+    setLateLeaverInSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "inSplit": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetInSplitRequest"];
+            };
+        };
+        responses: {
+            /** @description The cost split, with the new share. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSplit"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description `game-not-found`: no such game, or it is not mine. `member-not-found`: nobody on the cost split list has
+             *     this membership.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/member-not-found",
+                     *       "title": "Player not found",
+                     *       "status": 404,
+                     *       "detail": "This person is not in this game."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not-a-late-leaver`: the player has a spot, so they are always in the split. `game-cancelled`: there is
+             *     nothing to split.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/not-a-late-leaver",
+                     *       "title": "Not a late leaver",
+                     *       "status": 409,
+                     *       "detail": "This player has a spot in the game, so they are always in the split."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     sendPaymentRequests: {
@@ -9696,6 +10568,31 @@ export interface operations {
             409: components["responses"]["SignUpConflict"];
         };
     };
+    playAnyway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game sheet after answering, with `signUp.belowMinimum` `playing`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["SignUpConflict"];
+        };
+    };
     declineThisWeek: {
         parameters: {
             query?: never;
@@ -10006,35 +10903,6 @@ export interface operations {
         responses: {
             /** @description Received. What it holds is handled in the background. */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["BadSignature"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    receiveCalendarEvent: {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Courtal-Signature": string;
-                "X-Courtal-Timestamp": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Received. */
-            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10739,6 +11607,52 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The numbers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "activeNow": 3,
+                     *       "today": {
+                     *         "day": "2026-12-18",
+                     *         "activeUsers": 14,
+                     *         "newUsers": 2
+                     *       },
+                     *       "activeLast7Days": 41,
+                     *       "activeLast30Days": 86,
+                     *       "days": [
+                     *         {
+                     *           "day": "2026-12-16",
+                     *           "activeUsers": 9,
+                     *           "newUsers": 1
+                     *         },
+                     *         {
+                     *           "day": "2026-12-17",
+                     *           "activeUsers": 12,
+                     *           "newUsers": 3
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TeamActivity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listManagedVenues: {

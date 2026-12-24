@@ -15,6 +15,7 @@ import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
 
 import { CostSplitBlock } from "./CostSplit";
+import { GroupSignUpList } from "./GroupSignUpList";
 import { closedNote, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
 import {
@@ -52,6 +53,8 @@ export type OrganiserActions = {
   busy: boolean;
   act: (action: MemberAction, member: Member) => Promise<void>;
   cancelGame: () => Promise<void>;
+  /** "Play anyway" when the list closed below the group's minimum (COURTAL-193). */
+  playAnyway: () => Promise<void>;
 };
 
 /**
@@ -123,7 +126,30 @@ export function useOrganiserActions(
     }
   }
 
-  return { busy, act, cancelGame };
+  async function playAnyway() {
+    if (!game || busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.POST("/api/v1/games/{gameId}/play-anyway", {
+        params: { path: { gameId: game.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        replace(data);
+        showToast(t.playingAnyway);
+      } else {
+        showToast(t.playAnywayFailed);
+        await reload();
+      }
+    } catch {
+      showToast(t.playAnywayFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { busy, act, cancelGame, playAnyway };
 }
 
 /**
@@ -139,8 +165,11 @@ export function OrganiserBody({
   onOpenPerson,
   onSeries,
   onSeriesFailed,
+  onListChanged,
 }: {
   game: GameDetail;
+  /** A game of a group: a move on the list changed who plays (COURTAL-163). */
+  onListChanged?: () => void;
   /** The same game as the organiser's API gives it, once loaded: it has the series and who confirmed. */
   own: Game | undefined;
   reference: GameSheetReference;
@@ -178,6 +207,24 @@ export function OrganiserBody({
         <span className={styles.visibility}>{visibilityLabel(game, t)}</span>
       </div>
 
+      {/* The list closed below the group's minimum (COURTAL-193): the organiser answers here. */}
+      {active && game.signUp?.belowMinimum === "waiting" ? (
+        <section className={styles.belowMinimum} aria-labelledby={`below-${game.id}`}>
+          <h3 id={`below-${game.id}`} className={styles.offerTitle}>
+            {t.belowMinimumTitle}
+          </h3>
+          <p className={styles.offerLine}>{t.belowMinimumLine}</p>
+          <div className={styles.belowMinimumButtons}>
+            <Button variant="white" size="medium" disabled={actions.busy} onClick={() => setCancelling(true)}>
+              {t.cancelTheGame}
+            </Button>
+            <Button size="medium" disabled={actions.busy} onClick={() => void actions.playAnyway()}>
+              {t.playAnyway}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       {requests.length ? (
         <>
           <h3 className={styles.orgLine}>{t.wantToJoin}</h3>
@@ -187,7 +234,9 @@ export function OrganiserBody({
                 <Person
                   name={row.name}
                   initial={row.initial}
+                  photo={row.photo}
                   sub={row.sub}
+                  lines={row.lines}
                   tone="player"
                   onOpen={row.userId ? () => onOpenPerson(row.userId, "player") : undefined}
                 />
@@ -217,31 +266,39 @@ export function OrganiserBody({
         </>
       ) : null}
 
-      <h3 className={styles.orgLine}>{t.players}</h3>
-      <ul className={styles.players} aria-label={t.players}>
-        {players.map((row) => (
-          <li key={row.key} className={styles.memberRow}>
-            <Person
-              name={row.name}
-              initial={row.initial}
-              sub={row.sub}
-              tone={row.tone}
-              onOpen={row.opens === "none" ? undefined : () => onOpenPerson(row.userId, row.opens)}
-            />
-            {active && row.canRemove ? (
-              <button
-                type="button"
-                className={styles.memberButton}
-                aria-label={format(t.removeLabel, { name: row.firstName })}
-                disabled={actions.busy}
-                onClick={() => setRemoving(row)}
-              >
-                {t.remove}
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {game.groupId ? (
+        // A game of a group: the organiser's list with Playing, Reserves and the rest (COURTAL-163).
+        <GroupSignUpList game={game} reference={reference} onChanged={() => onListChanged?.()} />
+      ) : (
+        <>
+          <h3 className={styles.orgLine}>{t.players}</h3>
+          <ul className={styles.players} aria-label={t.players}>
+            {players.map((row) => (
+              <li key={row.key} className={styles.memberRow}>
+                <Person
+                  name={row.name}
+                  initial={row.initial}
+                  photo={row.photo}
+                  sub={row.sub}
+                  tone={row.tone}
+                  onOpen={row.opens === "none" ? undefined : () => onOpenPerson(row.userId, row.opens)}
+                />
+                {active && row.canRemove ? (
+                  <button
+                    type="button"
+                    className={styles.memberButton}
+                    aria-label={format(t.removeLabel, { name: row.firstName })}
+                    disabled={actions.busy}
+                    onClick={() => setRemoving(row)}
+                  >
+                    {t.remove}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {series ? <SeriesBlock series={series} onChanged={onSeries} onFailed={onSeriesFailed} /> : null}
 
@@ -405,22 +462,32 @@ export function OrganiserFooter({ game }: { game: GameDetail }) {
 function Person({
   name,
   initial,
+  photo,
   sub,
+  lines = [],
   tone,
   onOpen,
 }: {
   name: string;
   initial: string;
+  photo: string | null;
   sub: string;
+  /** More facts, each on its own line (COURTAL-194). */
+  lines?: string[];
   tone: "player" | "organiser";
   onOpen?: () => void;
 }) {
   const content = (
     <>
-      <Avatar name={initial} tone={tone} />
+      <Avatar name={initial} photo={photo} tone={tone} />
       <span className={styles.playerText}>
         <span className={styles.playerName}>{name}</span>
         {sub ? <span className={styles.playerSub}>{sub}</span> : null}
+        {lines.map((line) => (
+          <span key={line} className={styles.playerSub}>
+            {line}
+          </span>
+        ))}
       </span>
     </>
   );

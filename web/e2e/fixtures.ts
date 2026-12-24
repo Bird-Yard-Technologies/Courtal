@@ -33,6 +33,22 @@ export const test = base.extend<Options>({
       (url) => url.pathname === "/api/v1/feed" || url.pathname === "/api/v1/feed/games",
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
+    // Your groups on the Games tab are empty unless a test fills them (e2e/groups.spec.ts), as above.
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/groups",
+      (route) => route.fulfill({ json: [] }),
+    );
+    // No notifications unless a test has some (e2e/notification-list.spec.ts): the mock server's examples would
+    // put a badge on Home's bell in every test.
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/notifications",
+      (route) => route.fulfill({ json: { items: [], nextCursor: null, unreadCount: 0 } }),
+    );
+    // Nobody owes the group anything unless a test says so (e2e/attendance.spec.ts).
+    await page.route(
+      (url) => /^\/api\/v1\/groups\/[^/]+\/unpaid$/.test(url.pathname),
+      (route) => route.fulfill({ json: { totalRon: 0, members: [] } }),
+    );
     if (signedIn && baseURL) {
       await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL }]);
     }

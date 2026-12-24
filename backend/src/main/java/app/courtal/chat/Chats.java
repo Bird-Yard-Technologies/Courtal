@@ -11,6 +11,7 @@ import app.courtal.auth.RateLimiter;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.user.Language;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -62,6 +64,7 @@ public class Chats {
     private final ApplicationEventPublisher events;
     private final RateLimiter limiter;
     private final Clock clock;
+    private final ProfilePhotos photos;
     private final int sendLimit;
     private final Duration sendWindow;
 
@@ -70,12 +73,14 @@ public class Chats {
             ApplicationEventPublisher events,
             RateLimiter limiter,
             Clock clock,
+            ProfilePhotos photos,
             @Value("${courtal.chat.send-limit:30}") int sendLimit,
             @Value("${courtal.chat.send-window:1m}") Duration sendWindow) {
         this.jdbc = jdbc;
         this.events = events;
         this.limiter = limiter;
         this.clock = clock;
+        this.photos = photos;
         this.sendLimit = sendLimit;
         this.sendWindow = sendWindow;
     }
@@ -115,7 +120,7 @@ public class Chats {
         boolean more = rows.size() > limit;
         List<Row> page = more ? rows.subList(0, limit) : rows;
         Map<UUID, ChatMessageDto> last =
-                lastMessages(page.stream().map(r -> r.dto().getId()).toList(), lang);
+                lastMessages(me, page.stream().map(r -> r.dto().getId()).toList(), lang);
         page.forEach(r -> r.dto().setLastMessage(last.get(r.dto().getId())));
         Integer unread = jdbc.queryForObject(
                 "SELECT count(*) FROM chat_members cm JOIN chats c ON c.id = cm.chat_id WHERE cm.user_id = :me AND "
@@ -154,6 +159,7 @@ public class Chats {
         List<ChatMessageDto> rows = jdbc.query(sql, p, (rs, i) -> message(rs, lang));
         boolean more = rows.size() > limit;
         List<ChatMessageDto> page = more ? rows.subList(0, limit) : rows;
+        addPhotos(me, page);
         String next = more
                 ? new PageCursor(
                                 page.getLast().getSentAt().toInstant(),
@@ -219,6 +225,8 @@ public class Chats {
                 person(me, firstName, Language.en),
                 text,
                 now.atOffset(ZoneOffset.UTC));
+        // Everyone in the game gets this same message live, and everyone in the game may see my photo.
+        message.getSender().setAvatarUrl(photos.addressForGame(target.gameId(), me));
         events.publishEvent(new ChatEvents.MessageSent(chatId, target.gameId(), me, message));
         return message;
     }
@@ -292,7 +300,7 @@ public class Chats {
                 .orElseThrow(Chats::notFound);
     }
 
-    private Map<UUID, ChatMessageDto> lastMessages(Collection<UUID> chatIds, Language lang) {
+    private Map<UUID, ChatMessageDto> lastMessages(UUID me, Collection<UUID> chatIds, Language lang) {
         Map<UUID, ChatMessageDto> last = new HashMap<>();
         if (chatIds.isEmpty()) {
             return last;
@@ -305,7 +313,20 @@ public class Chats {
                     ChatMessageDto m = message(rs, lang);
                     last.put(m.getChatId(), m);
                 });
+        addPhotos(me, last.values());
         return last;
+    }
+
+    /** Adds the photos {@code me} may see of the people who wrote these messages, or whom they are about. */
+    private void addPhotos(UUID me, Collection<ChatMessageDto> messages) {
+        List<ChatPersonDto> people = messages.stream()
+                .flatMap(m -> Stream.of(Optional.ofNullable(m.getSender()), Optional.ofNullable(m.getAbout())))
+                .flatMap(Optional::stream)
+                .filter(p -> p.getUserId() != null)
+                .toList();
+        Map<UUID, String> found = photos.addresses(
+                me, people.stream().map(ChatPersonDto::getUserId).distinct().toList());
+        people.forEach(p -> p.setAvatarUrl(found.get(p.getUserId())));
     }
 
     private void requireMember(UUID me, UUID chatId) {
@@ -339,12 +360,13 @@ public class Chats {
     /** First name only (privacy). A deleted account shows as "Former player", as in games. */
     static ChatPersonDto person(UUID userId, String firstName, Language lang) {
         if (userId == null || firstName == null || firstName.isBlank()) {
-            return new ChatPersonDto(null, lang == Language.ro ? "Fost jucător" : "Former player", "F");
+            return new ChatPersonDto(null, lang == Language.ro ? "Fost jucător" : "Former player", "F", null);
         }
         return new ChatPersonDto(
                 userId,
                 firstName,
-                firstName.substring(0, firstName.offsetByCodePoints(0, 1)).toUpperCase());
+                firstName.substring(0, firstName.offsetByCodePoints(0, 1)).toUpperCase(),
+                null); // avatarUrl: set by the caller, for the person reading
     }
 
     /**

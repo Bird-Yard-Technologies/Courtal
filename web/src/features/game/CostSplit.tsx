@@ -4,12 +4,13 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 
 import { Avatar } from "@/components/cards";
 import { showToast } from "@/components/chrome";
-import { Button, SegmentedControl, buttonClassName } from "@/components/controls";
+import { Button, SegmentedControl, Switch, buttonClassName } from "@/components/controls";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 
 import {
+  ATTENDANCE,
   MAX_DETAILS,
   MAX_PRICE,
   METHODS,
@@ -23,7 +24,9 @@ import {
   requestsSentText,
   revolutLink,
   shareOf,
+  showsAttendance,
   splitLine,
+  type Attendance,
   type CostSplit,
   type Draft,
   type MyPayment,
@@ -41,6 +44,9 @@ function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
  * "Split the cost" on the organiser sheet (prototype, under Players; decision D9): the court price, what each
  * player pays, the payment method, each player with Paid or Not paid, and Send payment requests, which then
  * becomes Send a reminder. Courtal never moves money: the organiser marks Paid by hand.
+ *
+ * A player who left after the late time is listed too, with "Left late". They are out of the split until the
+ * organiser includes them (COURTAL-211, decision D29 Q6): then they count in it and get a request like a player.
  *
  * The price saves when the field loses the focus, the method when it is picked and the Revolut link or IBAN
  * when its field loses the focus. The split loads again when the players change, since the share does.
@@ -158,6 +164,52 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
     }
   }
 
+  /** Came, Did not come or Cancelled late, from the game's start (COURTAL-165, F5). */
+  async function setAttendance(membershipId: string, attendance: Attendance) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/games/{gameId}/attendance/{membershipId}", {
+        params: { path: { gameId: game.id, membershipId } },
+        body: { attendance },
+        headers: await csrfHeaders(api),
+      });
+      if (data) keep(data);
+      else {
+        showToast(t.attendanceFailed);
+        await load();
+      }
+    } catch {
+      showToast(t.attendanceFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Counts a late leaver in the split, or leaves them out again. The answer has everyone's new share. */
+  async function includeLeaver(membershipId: string, inSplit: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/games/{gameId}/cost-split/late-leavers/{membershipId}", {
+        params: { path: { gameId: game.id, membershipId } },
+        body: { inSplit },
+        headers: await csrfHeaders(api),
+      });
+      if (data) keep(data);
+      else {
+        showToast(t.costFailed);
+        await load();
+      }
+    } catch {
+      showToast(t.costFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send() {
     if (busy) return;
     if (!inputOf(shown)) {
@@ -191,6 +243,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
     }
   }
 
+  const attendance = showsAttendance(current);
   const details = detailsLabel(shown.method, t);
   const detailsKey = shown.method === "cash" ? null : shown.method;
 
@@ -261,20 +314,61 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
           </div>
         ) : null}
         {current.players.length ? (
-          <ul className={styles.payers} aria-label={t.costSplit}>
+          <ul className={styles.payers} aria-label={attendance ? t.attendanceList : t.costSplit}>
             {current.players.map((player) => (
               <li key={player.membershipId} className={styles.payer}>
                 <Avatar name={player.firstName} size="small" />
-                <span className={styles.payerName}>{player.firstName}</span>
-                <button
-                  type="button"
-                  className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
-                  aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, { name: player.firstName })}
-                  disabled={busy}
-                  onClick={() => void togglePaid(player.membershipId, !player.paid)}
-                >
-                  {player.paid ? t.paid : t.notPaid}
-                </button>
+                <span className={styles.payerName}>
+                  {player.firstName}
+                  {player.lateLeaver ? <span className={styles.payerLate}>{t.leftLate}</span> : null}
+                </span>
+                <span className={styles.payerActions}>
+                  {player.attendance ? (
+                    <select
+                      className={`${styles.attendance} ${player.attendance === "came" ? "" : styles.attendanceOff}`}
+                      aria-label={format(t.attendanceLabel, { name: player.firstName })}
+                      value={player.attendance}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void setAttendance(player.membershipId, event.target.value as Attendance)
+                      }
+                    >
+                      {ATTENDANCE.map((value) => (
+                        <option key={value} value={value}>
+                          {t.attendance[value]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
+                    aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, {
+                      name: player.firstName,
+                    })}
+                    disabled={busy}
+                    onClick={() => void togglePaid(player.membershipId, !player.paid)}
+                  >
+                    {player.paid ? t.paid : t.notPaid}
+                  </button>
+                </span>
+                {player.lateLeaver ? (
+                  <label className={styles.include}>
+                    <span className={styles.includeText} aria-hidden="true">
+                      {t.include}
+                      <span id={`${titleId}-${player.membershipId}`} className={styles.includeNote}>
+                        {t.includeNote}
+                      </span>
+                    </span>
+                    <Switch
+                      label={format(t.includeLabel, { name: player.firstName })}
+                      describedBy={`${titleId}-${player.membershipId}`}
+                      checked={player.inSplit}
+                      disabled={busy}
+                      onChange={(inSplit) => void includeLeaver(player.membershipId, inSplit)}
+                    />
+                  </label>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -290,6 +384,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
         >
           {current.requestsSentAt ? t.sendReminder : t.sendRequests}
         </Button>
+        <p className={styles.payDetailsNote}>{t.costNote}</p>
       </div>
     </>
   );
@@ -304,7 +399,8 @@ export function MyPaymentBlock({ game, onTop }: { game: GameDetail; onTop: boole
   const t = useMessages().gameSheet;
   const titleId = useId();
   const [payment, setPayment] = useState<{ gameId: string; payment: MyPayment | null }>();
-  const asks = game.myStatus === "accepted";
+  // One who left late may be in the split too, when the organiser included them (COURTAL-211).
+  const asks = game.myStatus === "accepted" || game.myLeftLate === true;
 
   useEffect(() => {
     // Each time the sheet is on top: the organiser may have marked you as paid since.

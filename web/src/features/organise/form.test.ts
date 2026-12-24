@@ -7,6 +7,7 @@ import {
   filledCount,
   freeSpots,
   initialState,
+  LATE_HOURS,
   makeReducer,
   missingIn,
   partOfField,
@@ -65,11 +66,15 @@ describe("a new form", () => {
     expect(state.slots).toEqual([[{ kind: "you" }], [], [], []]);
   });
 
-  it("starts on the first sport when the user has no main sport, and in Cluj-Napoca for an unknown city", () => {
-    const state = initialState(reference, undefined, "nowhere");
+  it("starts on the first sport when the user has no main sport, and in Cluj-Napoca with no city", () => {
+    const state = initialState(reference);
     expect(state.sportId).toBe("tennis");
     expect(state.formatId).toBe("doubles");
     expect(state.cityId).toBe("cluj");
+  });
+
+  it("starts in any city of the places list, not only the six of the seed (decision D5)", () => {
+    expect(initialState(reference, undefined, "sibiu").cityId).toBe("sibiu");
   });
 });
 
@@ -163,8 +168,11 @@ describe("where and when", () => {
     expect(toGameInput(reference, picked)).toMatchObject({ venueId: "faget", customVenueName: null });
 
     // A name from the search goes into the field as it came, also for a venue the reference data lacks.
-    const named = apply(picked, { type: "venue", venueId: "new-venue", name: "Arena Nouă" });
-    expect(named).toMatchObject({ venueId: "new-venue", venueText: "Arena Nouă" });
+    const arena = { name: "Arena Nouă", cityId: "bv", sportIds: ["football", "tennis"] };
+    const named = apply(picked, { type: "venue", venueId: "new-venue", ...arena });
+    // The search covers the whole country: the game goes to the venue's city (COURTAL-141).
+    expect(named).toMatchObject({ venueId: "new-venue", venueText: "Arena Nouă", cityId: "bv" });
+    expect(toGameInput(reference, named)).toMatchObject({ venueId: "new-venue", cityId: "bv" });
     expect(apply(picked, { type: "venue", venueId: "nowhere" })).toBe(picked);
 
     // Typing again drops the venue that was chosen: what is in the field is the place.
@@ -190,6 +198,16 @@ describe("where and when", () => {
     state = apply(state, { type: "sport", sportId: other.id });
     expect(state).toMatchObject({ venueId: null, venueText: "" });
 
+    // The same for a venue outside the seed, from what the search said of it.
+    const brasov = { name: "Arena Nouă", cityId: "bv", sportIds: [first, second] };
+    const there = apply(initialState(reference, first), { type: "venue", venueId: "nou", ...brasov });
+    expect(apply(there, { type: "sport", sportId: second }).venueId).toBe("nou");
+    expect(apply(there, { type: "sport", sportId: other.id }).venueId).toBeNull();
+    expect(apply(there, { type: "city", cityId: "cluj" })).toMatchObject({ venueId: null, venueText: "" });
+    // A venue whose sports are not filled in yet takes any sport (decision D5).
+    const base = apply(there, { type: "venue", venueId: "baza", ...brasov, sportIds: [] });
+    expect(apply(base, { type: "sport", sportId: other.id }).venueId).toBe("baza");
+
     // A typed place is not tied to a sport or a city.
     state = apply(state, { type: "venueText", value: "Parcul Central" }, { type: "sport", sportId: first });
     expect(apply(state, { type: "city", cityId: "buc" }).venueText).toBe("Parcul Central");
@@ -199,9 +217,19 @@ describe("where and when", () => {
 describe("one part at a time", () => {
   it("lists the parts in the sheet's order, without Repeat for a game of a series", () => {
     const have = initialState(reference, "football");
-    expect(partsOf(have)).toEqual(["venue", "day", "start", "length", "repeat", "join"]);
-    expect(partsOf(have, true)).toEqual(["venue", "day", "start", "length", "join"]);
-    expect(partsOf({ court: "find_later" })).toEqual(["days", "times", "join"]);
+    expect(partsOf(have)).toEqual(["venue", "day", "start", "length", "repeat", "join", "notes"]);
+    expect(partsOf(have, true)).toEqual(["venue", "day", "start", "length", "join", "notes"]);
+    expect(partsOf({ court: "find_later" })).toEqual(["days", "times", "join", "notes"]);
+  });
+
+  it("sends the notes for players as typed, or none (COURTAL-214)", () => {
+    const notes = (value: string) => toGameInput(reference, apply(kitGame(), { type: "notes", value })).notes;
+    expect(notes("  No slide tackles.\nBring two shirts.  ")).toBe("No slide tackles.\nBring two shirts.");
+    expect(notes("   ")).toBeNull();
+    // Optional: never missing, and what the API says about it has a place.
+    expect(missingIn(apply(kitGame(), { type: "notes", value: "" })).notes).toBeUndefined();
+    expect(partOfField("notes", { court: "have" })).toBe("notes");
+    expect(partOfField("notes", { court: "find_later" })).toBe("notes");
   });
 
   it("says what is missing: a venue, a day and a start, or days and times for Find one later", () => {
@@ -276,6 +304,14 @@ describe("one part at a time", () => {
 });
 
 describe("the game sent to the API", () => {
+  it("is for a group when one is chosen, and stops being one with Find one later or another sport", () => {
+    let state = apply(kitGame(), { type: "group", groupId: "g1" });
+    expect(toGameInput(reference, state).groupId).toBe("g1");
+    expect(toGameInput(reference, apply(state, { type: "court", court: "find_later" })).groupId).toBeNull();
+    state = apply(state, { type: "sport", sportId: "tennis" });
+    expect(state.groupId).toBeNull();
+  });
+
   it("matches the screenshot's game", () => {
     expect(toGameInput(reference, kitGame())).toEqual({
       sportId: "football",
@@ -295,6 +331,9 @@ describe("the game sent to the API", () => {
       openToEveryone: false,
       publicPositionIds: [],
       linkJoin: "instant",
+      groupId: null,
+      lateCancelHours: null,
+      notes: null,
       organiserPositionId: "gk",
       namedPlayers: [
         { positionId: "def", name: "Vlad" },
@@ -350,5 +389,38 @@ describe("the game sent to the API", () => {
       candidateDays: ["2026-12-11"],
       timeWindowIds: ["evening"],
     });
+  });
+});
+
+describe("Cancelling is late (COURTAL-192)", () => {
+  const ready = (changes: Partial<OrganiseState> = {}): OrganiseState => ({
+    ...initialState(reference),
+    venueId: "faget",
+    venueText: "Făget Sport Arena",
+    day: "2026-12-12",
+    time: "19:00",
+    ...changes,
+  });
+
+  it("has no late time by default", () => {
+    expect(initialState(reference).lateCancelHours).toBeNull();
+    expect(toGameInput(reference, ready()).lateCancelHours).toBeNull();
+  });
+
+  it("sends the hours picked", () => {
+    const state = makeReducer(reference)(ready(), { type: "lateCancel", hours: 24 });
+    expect(toGameInput(reference, state).lateCancelHours).toBe(24);
+    expect(LATE_HOURS).toEqual([2, 6, 12, 24, 48]);
+  });
+
+  it("sends none for a group's game, or for a game without a time", () => {
+    expect(toGameInput(reference, ready({ lateCancelHours: 6, groupId: "g" })).lateCancelHours).toBeNull();
+    expect(
+      toGameInput(reference, ready({ lateCancelHours: 6, court: "find_later" })).lateCancelHours,
+    ).toBeNull();
+  });
+
+  it("puts a refusal of the late time on the Length part", () => {
+    expect(partOfField("lateCancelHours", { court: "have" })).toBe("length");
   });
 });

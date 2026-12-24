@@ -64,6 +64,9 @@ async function createAndReadBody(page: Page) {
   return (await request).postDataJSON() as Record<string, unknown>;
 }
 
+/** Suggestions as the list shows them: each venue with its city (COURTAL-141). */
+const inCluj = (...names: string[]) => names.map((name) => `${name} Cluj-Napoca`);
+
 test.describe("Organise a game", () => {
   test.beforeEach(async ({ page, baseURL }) => {
     await signIn(page, baseURL);
@@ -185,6 +188,46 @@ test.describe("Organise a game", () => {
     ]);
   });
 
+  test("adds notes for players, and says when they hold contact details (COURTAL-214)", async ({ page }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    const notes = s.getByRole("textbox", { name: "Notes for players" });
+    // Optional, so they never wait for another part.
+    await expect(notes).toBeEnabled();
+    await expect(notes).toHaveAccessibleDescription(
+      "Optional. Everyone who sees the game can read it. No phone numbers, emails or links.",
+    );
+    await notes.fill("x".repeat(250));
+    await expect(notes).toHaveValue("x".repeat(200));
+    await notes.fill("Call me on 0700 000 124");
+    await fillKitGame(page);
+
+    // The backend refuses a phone number; the form says so in the page's language.
+    await page.route("**/api/v1/games", (route) => {
+      const body = route.request().postDataJSON() as { notes: string | null };
+      if (route.request().method() !== "POST" || !body.notes?.includes("0700")) return route.fallback();
+      return route.fulfill({
+        status: 400,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://courtal.app/problems/validation",
+          status: 400,
+          errors: [{ field: "notes", message: "Leave out phone numbers." }],
+        }),
+      });
+    });
+    await createButton(page).click();
+    await expect(s.getByText("Leave out phone numbers, emails and links.")).toBeVisible();
+    await expect(notes).toHaveAttribute("aria-invalid", "true");
+    await page.waitForTimeout(400);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+
+    await notes.fill("No slide tackles.\nBring a light and a dark shirt. ");
+    await expect(s.getByText("Leave out phone numbers, emails and links.")).toHaveCount(0);
+    const body = await createAndReadBody(page);
+    expect(body.notes).toBe("No slide tackles.\nBring a light and a dark shirt.");
+  });
+
   test("tennis has no positions and suggests the tennis venues", async ({ page }) => {
     await openOrganise(page);
     const s = sheet(page);
@@ -193,13 +236,15 @@ test.describe("Organise a game", () => {
     await expect(s.getByText("4 players")).toBeVisible();
     // One letter is enough, and each venue shows its full name. Only venues that host tennis.
     await venueField(page).fill("t");
-    await expect(s.getByRole("listbox", { name: "Venues that match" }).getByRole("option")).toHaveText([
-      "Baza Sportivă Unirea",
-      "Best Tenis Club",
-      "Clubul de Tenis „Enjoy”",
-      "Tenis Club „Ciprian Porumb”",
-      "Terenuri tenis Clujana",
-    ]);
+    await expect(s.getByRole("listbox", { name: "Venues that match" }).getByRole("option")).toHaveText(
+      inCluj(
+        "Baza Sportivă Unirea",
+        "Best Tenis Club",
+        "Clubul de Tenis „Enjoy”",
+        "Tenis Club „Ciprian Porumb”",
+        "Terenuri tenis Clujana",
+      ),
+    );
   });
 
   test("finds a venue whatever the case and accents, by its name or its short name", async ({ page }) => {
@@ -209,10 +254,10 @@ test.describe("Organise a game", () => {
     await expect(venueField(page)).toHaveAttribute("aria-expanded", "false");
 
     await venueField(page).fill("FAG");
-    await expect(options).toHaveText(["Făget Sport Arena"]);
+    await expect(options).toHaveText(inCluj("Făget Sport Arena"));
     await expect(venueField(page)).toHaveAttribute("aria-expanded", "true");
     await venueField(page).fill("cmc");
-    await expect(options).toHaveText(["CMC, teren sintetic"]);
+    await expect(options).toHaveText(inCluj("CMC, teren sintetic"));
     // Football is chosen: a tennis club is not suggested.
     await venueField(page).fill("enjoy");
     await expect(options).toHaveCount(0);
@@ -237,7 +282,9 @@ test.describe("Organise a game", () => {
     const options = s.getByRole("listbox", { name: "Venues that match" }).getByRole("option");
     await venueField(page).focus();
     await page.keyboard.type("e");
-    await expect(options).toHaveText(["Baza Sportivă Unirea", "CMC, teren sintetic", "Făget Sport Arena"]);
+    await expect(options).toHaveText(
+      inCluj("Baza Sportivă Unirea", "CMC, teren sintetic", "Făget Sport Arena"),
+    );
     await expect(options.and(s.locator('[aria-selected="true"]'))).toHaveCount(0);
 
     await page.keyboard.press("ArrowDown");
@@ -255,7 +302,7 @@ test.describe("Organise a game", () => {
 
     // The next letter brings them back.
     await page.keyboard.type("n");
-    await expect(options).toHaveText(["CMC, teren sintetic", "Făget Sport Arena"]);
+    await expect(options).toHaveText(inCluj("CMC, teren sintetic", "Făget Sport Arena"));
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
@@ -329,8 +376,26 @@ test.describe("Organise a game", () => {
   test("a city without venues takes a typed venue name", async ({ page }) => {
     await openOrganise(page);
     const s = sheet(page);
+    // Where opens the place search (decision D5, COURTAL-140).
+    await page.route("**/api/v1/places?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: "buc",
+              name: "București",
+              kind: "municipality",
+              county: "București",
+              cityId: "buc",
+              cityName: "București",
+            },
+          ],
+        },
+      }),
+    );
     await s.getByRole("button", { name: /Cluj-Napoca/ }).click();
-    await s.getByRole("radio", { name: "Bucharest" }).click();
+    await s.getByRole("searchbox", { name: "Town or commune" }).fill("bucu");
+    await s.getByRole("button", { name: /^București/ }).click();
     await expect(s.getByRole("button", { name: /Bucharest/ })).toHaveAttribute("aria-expanded", "false");
     await expect(s.getByText("Players and courts in this city")).toBeVisible();
     await venueField(page).fill("Arena Nord");
@@ -347,6 +412,91 @@ test.describe("Organise a game", () => {
       customVenueName: "Arena Nord",
       startTime: "08:30",
     });
+  });
+
+  test("creates a weekly game for a group, whose members sign up each time (COURTAL-161)", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/me/groups", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: "6b1f0c2e-8a4d-4f3b-9c7e-2d5a8b1c4e6f",
+            name: "Fotbal de joi",
+            sportId: "football",
+            cityId: "cluj",
+            memberCount: 14,
+            myRole: "organiser",
+            waitingRequests: 0,
+          },
+          {
+            id: "7c2a1d3f-9b5e-4a4c-8d8f-3e6b9c2d5f7a",
+            name: "Volei de joi",
+            sportId: "volleyball",
+            cityId: "cluj",
+            memberCount: 8,
+            myRole: "organiser",
+            waitingRequests: 0,
+          },
+          {
+            id: "8d3b2e4a-0c6f-4b5d-9e0a-4f7c0d3e6a8b",
+            name: "Tenis cu Vlad",
+            sportId: "football",
+            cityId: "cluj",
+            memberCount: 4,
+            myRole: "member",
+            waitingRequests: 0,
+          },
+        ],
+      }),
+    );
+    await openOrganise(page);
+    await fillKitGame(page);
+    const s = sheet(page);
+    // Only the groups you organise, of the game's sport.
+    const groups = s.getByRole("group", { name: "For a group" });
+    await expect(groups.getByRole("button")).toHaveText(["Fotbal de joi"]);
+    await groups.getByRole("button", { name: "Fotbal de joi" }).click();
+    await expect(groups.getByRole("button", { name: "Fotbal de joi" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await radio(s, "Repeat", "Weekly").click();
+    await expect(s.getByText(/^Every \w+ at 19:00\. Your group signs up each time\.$/)).toBeVisible();
+    // A group's game uses the group's late time (COURTAL-192).
+    await expect(s.getByRole("group", { name: "Cancelling is late" })).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+
+    const body = await createAndReadBody(page);
+    expect(body).toMatchObject({
+      groupId: "6b1f0c2e-8a4d-4f3b-9c7e-2d5a8b1c4e6f",
+      repeat: "weekly",
+      court: "have",
+    });
+  });
+
+  test("sets when cancelling is late, none by default (COURTAL-192)", async ({ page }) => {
+    await openOrganise(page);
+    await fillKitGame(page);
+    const s = sheet(page);
+    const late = s.getByRole("group", { name: "Cancelling is late" });
+    await expect(late.getByRole("button", { name: "No late time" })).toHaveAttribute("aria-pressed", "true");
+    await expect(s.getByText("Players can leave any time without it counting as late.")).toBeVisible();
+    await late.getByRole("button", { name: "24 h before" }).click();
+    await expect(late.getByRole("button", { name: "24 h before" })).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      s.getByText("Players who leave less than 24 hours before the start show as Left late, to you only."),
+    ).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+    const body = await createAndReadBody(page);
+    expect(body).toMatchObject({ lateCancelHours: 24 });
+  });
+
+  test("sends no late time when none is picked", async ({ page }) => {
+    await openOrganise(page);
+    await fillKitGame(page);
+    const body = await createAndReadBody(page);
+    expect(body.lateCancelHours).toBeNull();
   });
 
   test("repeats weekly, opens spots to everyone and asks for approval", async ({ page }) => {

@@ -36,6 +36,7 @@ export function systemText(
   key: ChatMessage["systemKey"],
   organiser: boolean,
   t: Messages["chat"],
+  about?: ChatMessage["about"],
 ): string | null {
   switch (key) {
     case "chat_opened":
@@ -44,6 +45,11 @@ export function systemText(
       return t.paymentRequested;
     case "payment_reminder":
       return t.paymentReminder;
+    // A player left or got a spot (COURTAL-176): who, by first name. Without a name the line is left out.
+    case "player_left":
+      return about?.firstName ? format(t.playerLeft, { name: about.firstName }) : null;
+    case "player_joined":
+      return about?.firstName ? format(t.playerJoined, { name: about.firstName }) : null;
     default:
       return null;
   }
@@ -62,7 +68,7 @@ export function chatRows(
   const rows: ChatRow[] = [];
   for (const m of messages) {
     if (m.kind === "system") {
-      const text = systemText(m.systemKey, organiser, t);
+      const text = systemText(m.systemKey, organiser, t, m.about);
       if (text) rows.push({ kind: "system", id: m.id, text });
     } else if (myId && m.sender?.userId === myId) {
       rows.push({ kind: "mine", id: m.id, text: m.text ?? "" });

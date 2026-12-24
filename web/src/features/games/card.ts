@@ -5,6 +5,7 @@ import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, spokenDate, weekdayIndex } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 import type { LevelId } from "@/lib/reference";
+import { levelText } from "@/features/level/level";
 
 export type OpenGame = components["schemas"]["OpenGame"];
 export type MyGame = components["schemas"]["MyGame"];
@@ -111,7 +112,31 @@ export function cardContent(game: OpenGame, ref: CardReference, t: Texts, langua
     confirm: t.confirm,
     organiser: undefined,
   }[status];
-  return { ...common(game, game.levelId, ref, t, language), status, statusLabel };
+  const base = common(game, game.levelId, ref, t, language);
+  return {
+    ...base,
+    level: withSpan(base.level, game.playersLevel ?? null, t, language),
+    status,
+    statusLabel,
+  };
+}
+
+/**
+ * "Intermediate, players 2.8 to 3.4" (COURTAL-194): the span of the players' levels next to the game's
+ * level, when anyone in the game has one. Facts are separated by commas, never a middle dot.
+ */
+export function withSpan(
+  level: string,
+  span: { min: number; max: number } | null,
+  t: Texts,
+  language: Language,
+): string {
+  if (!span) return level;
+  const players =
+    span.min === span.max
+      ? format(t.playersAt, { level: levelText(span.min, language) })
+      : format(t.playersSpan, { min: levelText(span.min, language), max: levelText(span.max, language) });
+  return level ? `${level}, ${players}` : players.charAt(0).toLocaleUpperCase(language) + players.slice(1);
 }
 
 /**
@@ -132,6 +157,25 @@ export function organisedCardContent(
     requestsLabel(game.waitingRequests, t, language) ??
     (repeats ? everyLabel(content.weekday, t, language) : yourGame ? t.yourGame : undefined);
   return { ...content, status: "organiser", statusLabel };
+}
+
+/**
+ * A game of your group waiting for your answer (COURTAL-162): the card says until when you can sign up,
+ * "Sign up by Sat 20:00", in Cluj's time.
+ */
+export function signUpCardContent(
+  game: MyGame & { startsAt: string; signUpClosesAt: string },
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+): CardContent {
+  const closes = bucharestDate(game.signUpClosesAt);
+  const when = `${ref.weekdays[weekdayIndex(closes)]} ${bucharestTime(game.signUpClosesAt)}`;
+  return {
+    ...common(game, undefined, ref, t, language),
+    status: "confirm",
+    statusLabel: format(t.signUpBy, { when }),
+  };
 }
 
 /** "Every Wed", "În fiecare mie": Romanian writes weekdays in lower case inside a phrase. */

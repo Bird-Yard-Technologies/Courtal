@@ -23,7 +23,7 @@ function useToken(): string | null {
 
 /**
  * The page the confirmation email links to (COURTAL-168): it confirms the email as it opens, then says
- * so. A link already used says that too. An expired link offers "Send the link again", which needs the
+ * so. A link already used says that too, and one whose new address another account took meanwhile. An expired link offers "Send the link again", which needs the
  * person to be signed in; signed out, it says to sign in and send it from Profile.
  */
 export function ConfirmEmail() {
@@ -103,7 +103,7 @@ export function ConfirmEmail() {
   return (
     <div className={styles.form}>
       <p className={styles.resetMessage} role="status">
-        {view === "confirmed" ? t.done : t.used}
+        {view === "confirmed" ? t.done : view === "taken" ? t.taken : t.used}
       </p>
       <Link className={buttonClassName({ fullWidth: true })} href="/">
         {t.open}

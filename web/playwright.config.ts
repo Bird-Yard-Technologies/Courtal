@@ -63,7 +63,9 @@ export default defineConfig<Options>({
   reporter: CI ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: BASE_URL,
-    trace: "retain-on-failure",
+    // Recording a trace takes about a quarter of a run. GitHub's runs keep no trace (web.yml uploads only the
+    // HTML report, which its list reporter does not write), so they do not record one.
+    trace: process.env.GITHUB_ACTIONS ? "off" : "retain-on-failure",
   },
   projects: [
     ...phoneProjects,

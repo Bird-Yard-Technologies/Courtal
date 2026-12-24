@@ -5,9 +5,9 @@ import app.courtal.api.model.UpdateMeRequestDto;
 import app.courtal.auth.RefreshTokenService;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.place.Places;
 import app.courtal.reference.ReferenceData;
-import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The signed-in user's own profile: name, city, main sport, language, avatar, sports. */
+/** The signed-in user's own profile: name, city, main sport, language, sports. */
 @Service
 public class ProfileService {
 
@@ -26,18 +26,21 @@ public class ProfileService {
     private final RefreshTokenService refreshTokens;
     private final JdbcTemplate jdbc;
     private final Places places;
+    private final ProfilePhotos photos;
 
     ProfileService(
             UserRepository users,
             ReferenceData reference,
             RefreshTokenService refreshTokens,
             JdbcTemplate jdbc,
-            Places places) {
+            Places places,
+            ProfilePhotos photos) {
         this.users = users;
         this.reference = reference;
         this.refreshTokens = refreshTokens;
         this.jdbc = jdbc;
         this.places = places;
+        this.photos = photos;
     }
 
     @Transactional(readOnly = true)
@@ -45,7 +48,7 @@ public class ProfileService {
         return loaded(userId);
     }
 
-    /** Changes only the fields sent. An empty last name or avatar clears it; the name can always change (D3). */
+    /** Changes only the fields sent. An empty last name clears it; the name can always change (D3). */
     @Transactional
     public User update(UUID userId, UpdateMeRequestDto change) {
         User user = loaded(userId);
@@ -82,15 +85,8 @@ public class ProfileService {
         if (change.getLanguage() != null) {
             user.setLanguage(Language.valueOf(change.getLanguage().getValue()));
         }
-        if (change.getAvatarUrl() != null) {
-            String url = change.getAvatarUrl().trim();
-            if (url.isEmpty()) {
-                user.setAvatarUrl(null);
-            } else if (isHttpsUrl(url)) {
-                user.setAvatarUrl(url);
-            } else {
-                throw ProblemHandler.fieldProblem("avatarUrl", "Use an https link.");
-            }
+        if (change.getLanguageSetByHand() != null) {
+            user.setLanguageSetByHand(change.getLanguageSetByHand());
         }
         return user;
     }
@@ -150,12 +146,14 @@ public class ProfileService {
      * ways and the reports they made (the foreign keys cascade, V25). Reports about them stay, without the link to the
      * account, until E11-S6's retention rules say how long. Their spots in games stay, marked as a former player and
      * shown as "Former player" (decision D15 settles the details); their attendance records go with the account (V29).
+     * Their photo's file goes too, with the copies kept in reports.
      */
     @Transactional
     public void delete(UUID userId) {
         User user = users.findById(userId).orElseThrow(ProfileService::gone);
         refreshTokens.revokeAll(userId);
         jdbc.update("UPDATE memberships SET former_player = true WHERE user_id = ?", userId);
+        photos.deleteFilesOf(userId);
         users.delete(user);
     }
 
@@ -168,14 +166,5 @@ public class ProfileService {
     /** A valid token for an account that no longer exists. */
     private static ApiException gone() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Unauthorized", "Sign in to continue.");
-    }
-
-    private static boolean isHttpsUrl(String url) {
-        try {
-            URI uri = URI.create(url);
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
     }
 }

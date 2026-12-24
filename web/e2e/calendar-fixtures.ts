@@ -50,12 +50,16 @@ const OPEN = [{ opensAt: "07:00", closesAt: "23:00" }];
 
 export type Calendar = {
   schedule: Schedule;
+  /** Bookings on other days than the design's. */
+  elsewhere: Booking[];
   /** The changes the website asked for, such as "PATCH b-2-19:00" with its body. */
   changes: { call: string; body: unknown }[];
   /** The days that were asked for. */
   asked: string[];
   /** Answers the next changes this way, instead of saving them. */
   refuse?: number;
+  /** The texts that were searched for. */
+  searched: string[];
   /** While true, the schedule gets no answer. */
   down?: boolean;
 };
@@ -96,8 +100,10 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         },
       ],
     },
+    elsewhere: [],
     changes: [],
     asked: [],
+    searched: [],
   };
 
   await page.clock.install({ time: new Date(NOW) });
@@ -150,7 +156,12 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       return from <= date && date <= to;
     };
     return route.fulfill({
-      json: { courts: columns, days, bookings: bookings.filter(inRange), blocks: blocks.filter(inRange) },
+      json: {
+        courts: columns,
+        days,
+        bookings: [...bookings, ...calendar.elsewhere].filter(inRange),
+        blocks: blocks.filter(inRange),
+      },
     });
   });
 
@@ -233,6 +244,25 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     if (clash) return route.fulfill(problem(409, "slot-taken"));
     save(merged);
     return route.fulfill({ status: before ? 200 : 201, json: merged });
+  });
+
+  // Like the backend: a part of the name without its accents, or of the phone number's digits.
+  await page.route("**/api/v1/management/bookings/search?*", (route) => {
+    const { text } = route.request().postDataJSON() as { text: string };
+    calendar.searched.push(text);
+    if (calendar.down) return route.abort();
+    const plain = (value: string) =>
+      value
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "")
+        .toLowerCase();
+    const digits = text.replace(/\D/g, "").replace(/^0/, "");
+    const items = [...calendar.schedule.bookings, ...calendar.elsewhere].filter(
+      (one) =>
+        plain(one.customerName ?? "").includes(plain(text)) ||
+        (digits.length > 1 && one.customerPhone?.includes(digits)),
+    );
+    return route.fulfill({ json: { items, nextCursor: null } });
   });
   return calendar;
 }

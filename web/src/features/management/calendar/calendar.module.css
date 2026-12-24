@@ -26,8 +26,9 @@
   outline: none;
 }
 
+/* Next to the search, which takes the room on its left. */
 .add {
-  margin-left: auto;
+  margin-left: 4px;
 }
 
 .courtList {

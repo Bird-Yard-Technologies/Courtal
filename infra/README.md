@@ -67,6 +67,22 @@ https://courtal.ro runs this stack on a Hetzner Cloud CPX02 (1 vCPU, 1 GB) in He
 - **Backups:** every night at 03:30 Cluj time, [`scripts/backup.sh`](scripts/backup.sh) saves the database to `/opt/courtal/backups`, kept 30 days (a systemd timer, `courtal-backup.timer`). [`scripts/restore-check.sh`](scripts/restore-check.sh) loads a backup into a throwaway database to prove it restores. The copies are on the same server: off-server copies are still to choose (D14). Restoring production is in [`docs/production.md`](../docs/production.md).
 - **Demo games:** `DEMO_PASSWORD=... python infra/scripts/demo-games.py https://courtal.ro` creates the seed's sample open games, from today, with demo organisers.
 
+### management.courtal.ro
+
+The venue calendar (decision D31, COURTAL-246) is the same website and backend on an address of its own. Caddy sends its API and live connection to the backend and everything else to the website, which shows the calendar's pages on that address. It is always hidden from search engines, and its sign-in cookies belong to it.
+
+1. **DNS:** in Cloudflare, an `A` record for `management` pointing to `courtal-1`'s address, **DNS only** (no proxy), so Caddy can get the certificate.
+2. **Settings:** in `/opt/courtal/infra/.env`:
+   ```
+   MANAGEMENT_ADDRESS=management.courtal.ro
+   MANAGEMENT_URL=https://management.courtal.ro
+   ```
+   Then `docker compose -f docker-compose.prod.yml up -d proxy backend`.
+3. **Check:** https://management.courtal.ro shows the calendar's sign-in page with a valid certificate.
+4. **Venues and admins:** the team adds them with `python infra/scripts/add-venue.py` (COURTAL-234). The demo venue for pitches (slug `demo`) is made at start; `scripts/reset-demo.sh` on the server puts it back as new after a pitch.
+
+The calendar's tables are in the same database, so the nightly backup holds them; `scripts/restore-check.sh` lists them when it restores.
+
 ### Setting up a new server
 
 1. Create an Ubuntu server with your SSH key and a firewall that only lets in 22, 80, 443 (TCP and UDP) and ping. Point the DNS name at it, without a proxy in front, so Caddy can get the certificate.

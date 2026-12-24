@@ -1,0 +1,196 @@
+package app.courtal.whatsapp;
+
+import java.text.Normalizer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * A venue calendar in memory with one demo venue (slug {@code demo}), for testing the bot's conversation without a
+ * database. It follows the same rules as the real one ({@code InAppCalendar}): opening hours, the slot grid, notice,
+ * days ahead and no overlaps.
+ */
+class DemoCalendar implements VenueCalendar {
+
+    static final ZoneId ZONE = ZoneId.of("Europe/Bucharest");
+    static final UUID VENUE_ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
+    private static final LocalTime OPENS = LocalTime.of(8, 0);
+    private static final LocalTime CLOSES = LocalTime.of(22, 0);
+
+    static final Venue VENUE = new Venue(
+            VENUE_ID,
+            "demo",
+            "Baza demo Courtal",
+            List.of(
+                    new Court(UUID.fromString("6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d"), "Teren 1", List.of("tennis")),
+                    new Court(
+                            UUID.fromString("6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d"),
+                            "Teren 2",
+                            List.of("tennis", "padel")),
+                    new Court(UUID.fromString("6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d"), "Teren 3", List.of("football"))),
+            new Rules("instant", 30, List.of(60, 90, 120), 60, 14, 240));
+
+    private final Clock clock;
+    private final List<Booking> bookings = new ArrayList<>();
+    private final Map<UUID, UUID> byIdempotencyKey = new HashMap<>();
+
+    DemoCalendar(Clock clock) {
+        this.clock = clock;
+    }
+
+    @Override
+    public Optional<Venue> venueBySlug(String slug) {
+        return VENUE.slug().equals(slug) ? Optional.of(VENUE) : Optional.empty();
+    }
+
+    @Override
+    public List<Venue> searchVenues(String text) {
+        return fold(VENUE.name()).contains(fold(text)) ? List.of(VENUE) : List.of();
+    }
+
+    @Override
+    public Optional<Venue> venue(UUID id) {
+        return VENUE_ID.equals(id) ? Optional.of(VENUE) : Optional.empty();
+    }
+
+    @Override
+    public synchronized List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes) {
+        if (!VENUE_ID.equals(venueId) || !VENUE.rules().lengthsMinutes().contains(lengthMinutes)) {
+            return List.of();
+        }
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.now(clock.withZone(ZONE));
+        if (day.isBefore(today) || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
+            return List.of();
+        }
+        List<Slot> slots = new ArrayList<>();
+        for (LocalTime t = OPENS;
+                !t.plusMinutes(lengthMinutes).isAfter(CLOSES)
+                        && !t.plusMinutes(lengthMinutes).equals(LocalTime.MIDNIGHT);
+                t = t.plusMinutes(VENUE.rules().slotStepMinutes())) {
+            Instant start = day.atTime(t).atZone(ZONE).toInstant();
+            Instant end = start.plus(Duration.ofMinutes(lengthMinutes));
+            if (start.isBefore(now.plus(Duration.ofMinutes(VENUE.rules().minNoticeMinutes())))) {
+                continue;
+            }
+            List<UUID> free = VENUE.courts().stream()
+                    .filter(c -> c.sportIds().contains(sportId))
+                    .filter(c -> isFree(c, start, end))
+                    .map(Court::id)
+                    .toList();
+            if (!free.isEmpty()) {
+                slots.add(new Slot(start, end, free));
+            }
+        }
+        return slots;
+    }
+
+    @Override
+    public synchronized Outcome book(UUID venueId, NewBooking b, UUID idempotencyKey) {
+        UUID earlier = byIdempotencyKey.get(idempotencyKey);
+        if (earlier != null) {
+            return bookings.stream()
+                    .filter(x -> x.id().equals(earlier))
+                    .findFirst()
+                    .map(Outcome::of)
+                    .orElseThrow();
+        }
+        LocalDate day = b.startsAt().atZone(ZONE).toLocalDate();
+        Optional<Slot> slot = availability(venueId, day, b.sportId(), b.lengthMinutes()).stream()
+                .filter(s -> s.startsAt().equals(b.startsAt()))
+                .findFirst();
+        if (slot.isEmpty()) {
+            return Outcome.refused("slot-taken");
+        }
+        Court court = VENUE.courts().stream()
+                .filter(c -> c.id().equals(slot.get().courtIds().getFirst()))
+                .findFirst()
+                .orElseThrow();
+        Booking made = new Booking(
+                UUID.randomUUID(),
+                venueId,
+                court.name(),
+                b.sportId(),
+                b.startsAt(),
+                b.startsAt().plus(Duration.ofMinutes(b.lengthMinutes())),
+                "confirmed",
+                b.customerName(),
+                b.customerPhone());
+        bookings.add(made);
+        byIdempotencyKey.put(idempotencyKey, made.id());
+        return Outcome.of(made);
+    }
+
+    @Override
+    public synchronized List<Booking> upcoming(String phone) {
+        Instant now = clock.instant();
+        return bookings.stream()
+                .filter(b -> b.customerPhone().equals(phone))
+                .filter(b -> holds(b) && b.endsAt().isAfter(now))
+                .sorted(Comparator.comparing(Booking::startsAt))
+                .limit(20)
+                .toList();
+    }
+
+    @Override
+    public synchronized Outcome cancel(UUID bookingId) {
+        for (int i = 0; i < bookings.size(); i++) {
+            Booking b = bookings.get(i);
+            if (!b.id().equals(bookingId)) {
+                continue;
+            }
+            if ("cancelled".equals(b.status())) {
+                return Outcome.of(b);
+            }
+            Instant now = clock.instant();
+            if (!b.startsAt().isAfter(now)) {
+                return Outcome.refused("booking-past");
+            }
+            if (b.startsAt().isBefore(now.plus(Duration.ofMinutes(VENUE.rules().cancelNoticeMinutes())))) {
+                return Outcome.refused("too-late-to-cancel");
+            }
+            Booking cancelled = new Booking(
+                    b.id(),
+                    b.venueId(),
+                    b.courtName(),
+                    b.sportId(),
+                    b.startsAt(),
+                    b.endsAt(),
+                    "cancelled",
+                    b.customerName(),
+                    b.customerPhone());
+            bookings.set(i, cancelled);
+            return Outcome.of(cancelled);
+        }
+        return Outcome.refused("booking-not-found");
+    }
+
+    private boolean isFree(Court court, Instant start, Instant end) {
+        return bookings.stream()
+                .filter(DemoCalendar::holds)
+                .filter(b -> b.courtName().equals(court.name()))
+                .noneMatch(b -> b.startsAt().isBefore(end) && start.isBefore(b.endsAt()));
+    }
+
+    private static boolean holds(Booking b) {
+        return "confirmed".equals(b.status()) || "pending".equals(b.status());
+    }
+
+    static String fold(String s) {
+        return Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
+                .trim();
+    }
+}

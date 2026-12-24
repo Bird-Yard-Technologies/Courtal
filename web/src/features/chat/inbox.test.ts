@@ -32,7 +32,7 @@ const text = (
   chatId,
   kind: "text",
   systemKey: null,
-  sender: { userId, firstName, initial: firstName[0] },
+  sender: { userId, firstName, initial: firstName[0], avatarUrl: null },
   text: body,
   sentAt,
 });

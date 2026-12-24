@@ -46,6 +46,7 @@ export const GALLERY: readonly GalleryEntry[] = [
       "CityPill",
       "CourtalSymbol",
       "Wordmark",
+      "BellButton",
       "ChatButton",
       "ProfileButton",
       "CornerSlot",
@@ -64,7 +65,7 @@ export const GALLERY: readonly GalleryEntry[] = [
     href: "/gallery/cards",
     title: "Cards",
     about: "The game card in each state, the venue card and the avatars.",
-    components: ["GameCard", "VenueCard", "Avatar"],
+    components: ["GameCard", "VenueCard", "Avatar", "Photo"],
   },
   {
     href: "/",

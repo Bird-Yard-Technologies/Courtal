@@ -40,6 +40,10 @@ type Member = {
   positionId: string | null;
   organiser?: boolean;
   guest?: boolean;
+  /** Left after the late time (COURTAL-192): listed for the organiser, holding no spot. */
+  leftLate?: boolean;
+  /** The position they prefer in the sport (COURTAL-194), shown on their request. */
+  preferred?: string;
 };
 
 const member = (n: number, changes: Omit<Member, "membershipId">): Member => ({
@@ -78,7 +82,14 @@ function fresh(): Server {
       member(3, { userId: null, firstName: "Mara", levelId: null, positionId: "fwd", guest: true }),
     ],
     requests: [
-      member(4, { userId: ANDREI_ID, firstName: "Andrei", level: 3.9, levelId: "int", positionId: "gk" }),
+      member(4, {
+        userId: ANDREI_ID,
+        firstName: "Andrei",
+        level: 3.9,
+        levelId: "int",
+        positionId: "gk",
+        preferred: "gk",
+      }),
       member(5, { userId: SORIN_ID, firstName: "Sorin", levelId: "beg", positionId: "def" }),
     ],
     status: "scheduled",
@@ -126,6 +137,8 @@ const summary = (m: Member) => ({
   positionId: m.positionId,
   organiser: m.organiser ?? false,
   guest: m.guest ?? false,
+  leftLate: m.leftLate ?? false,
+  preferredPositionId: m.preferred ?? null,
 });
 
 const POSITIONS = [
@@ -390,6 +403,21 @@ test.describe("Organiser sheet", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("adds your own game to the calendar", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}/calendar.ics`, (route: Route) =>
+      route.fulfill({
+        contentType: "text/calendar",
+        headers: { "Content-Disposition": 'attachment; filename="courtal.ics"' },
+        body: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
+      }),
+    );
+    await openSheet(page);
+    const download = page.waitForEvent("download");
+    await sheet(page).getByRole("link", { name: "Add to calendar" }).click();
+    expect((await download).url()).toContain(`/api/v1/games/${GAME_ID}/calendar.ics`);
+  });
+
   test("says Open to everyone for a game strangers can ask to join", async ({ page, baseURL }) => {
     await setUp(page, baseURL, { openToEveryone: true });
     await openSheet(page);
@@ -540,6 +568,53 @@ test.describe("Organiser sheet", () => {
     await expect(sheet(page)).toHaveAttribute("data-state", "open");
   });
 
+  test("shows what helps you decide on each request (COURTAL-194)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    await openSheet(page);
+    const andrei = requests(page).getByRole("listitem").filter({ hasText: "Andrei" });
+    await expect(andrei).toContainText("Goalkeeper, level 3.9");
+    await expect(andrei).toContainText("Intermediate, from the survey");
+    await expect(andrei).toContainText("12 games played");
+    await expect(andrei).toContainText("Usually plays goalkeeper");
+    const sorin = requests(page).getByRole("listitem").filter({ hasText: "Sorin" });
+    await expect(sorin).toContainText("Defender, unleveled");
+    await expect(sorin).not.toContainText("from the survey");
+    // Never a middle dot between the facts.
+    await expect(requests(page)).not.toContainText("\u00b7");
+    await requests(page).scrollIntoViewIfNeeded();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+
+  test("marks a player who left late, with no Remove (COURTAL-192)", async ({ page, baseURL }) => {
+    const roster = fresh().players;
+    roster.push(
+      member(6, { userId: SORIN_ID, firstName: "Sorin", levelId: "int", positionId: null, leftLate: true }),
+    );
+    await setUp(page, baseURL, { players: roster });
+    await openSheet(page);
+    const sorin = players(page).getByRole("listitem").filter({ hasText: "Sorin" });
+    await expect(sorin).toContainText("Left late");
+    await expect(sorin.getByRole("button", { name: "Remove Sorin" })).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+
+  test("changes when cancelling is late in Edit game (COURTAL-192)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}`, (route: Route) =>
+      route.request().method() === "PUT"
+        ? route.fallback()
+        : route.fulfill({ json: { ...game(server), lateCancelHours: 6 } }),
+    );
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Edit game" }).click();
+    const late = editSheet(page).getByRole("group", { name: "Cancelling is late" });
+    await expect(late.getByRole("button", { name: "6 h before" })).toHaveAttribute("aria-pressed", "true");
+    await late.getByRole("button", { name: "12 h before" }).click();
+    await editSheet(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Game updated")).toBeVisible();
+    expect(server.saved[0]).toMatchObject({ lateCancelHours: 12 });
+  });
+
   test("edits the game in the Organise form, filled in from the game", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);
@@ -607,6 +682,46 @@ test.describe("Organiser sheet", () => {
     await expect(organise.getByRole("heading", { name: "Organise a game" })).toBeVisible();
     await expect(organise.getByRole("button", { name: "Remove Vlad" })).toHaveCount(0);
     await expect(organise.getByRole("combobox", { name: "Venue" })).toHaveValue("");
+  });
+
+  test("edits the notes for players, and keeps them when something else changes (COURTAL-214)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    let notes: string | null = "No slide tackles.";
+    await page.route(`**/api/v1/games/${GAME_ID}`, async (route: Route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON() as { notes: string | null };
+        server.saved.push(body);
+        notes = body.notes;
+      }
+      return route.fulfill({ json: { ...game(server), notes } });
+    });
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ json: { ...detail(server), notes } }),
+    );
+    await openSheet(page);
+    const shown = sheet(page).getByRole("region", { name: "Notes for players" });
+    await expect(shown).toContainText("No slide tackles.");
+    // Your own notes are not yours to report.
+    await expect(shown.getByRole("button")).toHaveCount(0);
+
+    const edit = async (change: (e: ReturnType<typeof editSheet>) => Promise<void>) => {
+      await sheet(page).getByRole("button", { name: "Edit game" }).click();
+      const e = editSheet(page);
+      await expect(e.getByRole("textbox", { name: "Notes for players" })).toHaveValue(notes ?? "");
+      await change(e);
+      await e.getByRole("button", { name: "Save changes" }).click();
+      await expect(e).toHaveCount(0);
+    };
+    await edit((e) => e.getByRole("radio", { name: "Advanced" }).check());
+    expect(server.saved.at(-1)).toMatchObject({ notes: "No slide tackles." });
+    await edit((e) => e.getByRole("textbox", { name: "Notes for players" }).fill("We play to 11."));
+    await expect(shown).toContainText("We play to 11.");
+    await edit((e) => e.getByRole("textbox", { name: "Notes for players" }).fill(""));
+    expect(server.saved.at(-1)).toMatchObject({ notes: null });
+    await expect(shown).toHaveCount(0);
   });
 
   test("cannot edit a game someone joined yet, and says so", async ({ page, baseURL }) => {

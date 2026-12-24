@@ -12,12 +12,15 @@ import {
   joinedRow,
   levelRows,
   organisedRow,
+  positionRows,
   sportsToAdd,
   type Badge,
   type HistoryGame,
   type MyGame,
   type MySport,
   type MyStats,
+  withPosition,
+  withSport,
 } from "./profile";
 import { profileReference } from "./reference";
 
@@ -56,6 +59,49 @@ describe("profile reference", () => {
   });
 });
 
+describe("the preferred position (COURTAL-195)", () => {
+  it("has the positions of each sport that has them, over all its formats", () => {
+    const ids = (sportId: string) => en.ref.positions[sportId]?.map((position) => position.id);
+    expect(ids("tennis")).toBeUndefined();
+    expect(ids("football")).toEqual(["gk", "def", "mid", "fwd"]);
+    expect(ids("volleyball")).toEqual(["setter", "outside", "middle", "opp"]);
+    expect([...ids("padel")].sort()).toEqual(["left", "right"]);
+    expect(ids("basketball")).toEqual(["guard", "bfwd", "center"]);
+    expect(ro.ref.positions.football[0].label).toBe("Portar");
+  });
+
+  it("lists your sports that have positions, with the one you prefer", () => {
+    expect(positionRows(SPORTS, STATS, en.ref, en.t)).toEqual([
+      { sportId: "football", sport: "Football", position: "Defender" },
+      { sportId: "padel", sport: "Padel", position: "No preference" },
+    ]);
+    // A sport you played but did not add is there too, as on the Level card.
+    expect(positionRows([], STATS, en.ref, en.t).map((row) => row.sportId)).toEqual(["football", "padel"]);
+    expect(positionRows([], undefined, en.ref, en.t)).toEqual([]);
+  });
+
+  it("changes one sport and leaves the others as they are", () => {
+    expect(withPosition(SPORTS, "padel", "left")).toEqual([
+      { sportId: "padel", levelId: "beg", preferredPositionId: "left" },
+      SPORTS[1],
+      SPORTS[2],
+    ]);
+    expect(withPosition(SPORTS, "football", null)[2].preferredPositionId).toBeNull();
+    expect(withPosition([], "padel", "left")).toEqual([
+      { sportId: "padel", levelId: null, preferredPositionId: "left" },
+    ]);
+  });
+
+  it("adds a sport once, and never clears the position of one that is there", () => {
+    expect(withSport(SPORTS, "football")).toEqual(SPORTS);
+    expect(withSport(SPORTS, "volleyball").at(-1)).toEqual({
+      sportId: "volleyball",
+      levelId: null,
+      preferredPositionId: null,
+    });
+  });
+});
+
 describe("gamesPlayedText", () => {
   it("counts games in both languages", () => {
     expect(gamesPlayedText(0, en.t, "en")).toBe("No games yet");
@@ -75,6 +121,8 @@ const TENNIS_LEVEL: PlayerLevel = {
   adjustment: 0,
   band: BAND,
   surveyedAt: "2026-12-14T10:00:00Z",
+  surveyVersion: 1,
+  currentSurveyVersion: 1,
 };
 
 describe("levelRows", () => {
@@ -127,6 +175,12 @@ describe("levelRows", () => {
       expect(rows[0]).toMatchObject({ level: "3.4 Intermediate", bars: 7, filled: 4, surveyed: true });
       // The sports without a survey stay unleveled.
       expect(rows[1]).toMatchObject({ level: "Unleveled", bars: 7, filled: 0, surveyed: false });
+    });
+
+    it("offers the new survey in place of the games played when the level came from an older one", () => {
+      const older = { ...TENNIS_LEVEL, surveyVersion: 1, currentSurveyVersion: 2 };
+      expect(levelRows(surveyed, STATS, [older], en.ref, en.t, "en")[0].note).toBe("Take the new survey");
+      expect(levelRows(surveyed, STATS, [TENNIS_LEVEL], en.ref, en.t, "en")[0].note).toBe("3 games played");
     });
 
     it("shows the number alone until the bands have loaded, or when they could not be", () => {

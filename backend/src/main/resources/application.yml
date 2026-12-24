@@ -28,6 +28,8 @@ spring:
 courtal:
   # The website's address, for links in emails (password reset, later invites).
   web-url: ${COURTAL_WEB_URL:http://localhost:3000}
+  # The venue calendar's address (COURTAL-246, decision D31): the same website, allowed to call the API from it.
+  management-url: ${MANAGEMENT_URL:}
   auth:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
@@ -50,6 +52,9 @@ courtal:
     close-every: 1m
     # Browsers may open the live connection (/ws) only from these origins. The apps send no Origin header.
     allowed-origins: ${COURTAL_WEB_URL:http://localhost:3000}
+  activity:
+    # When the team gets yesterday's numbers of active users by email, Europe/Bucharest time (COURTAL-256).
+    report-cron: "0 0 8 * * *"
   team:
     # Comma-separated emails of the Courtal team: they can list bug reports and get "Blocks me" reports by email.
     emails: ${TEAM_EMAILS:}
@@ -58,6 +63,8 @@ courtal:
     finish-every: 1m
     # How often repeating series create their next games, 3 days before each (COURTAL-91, D8).
     series-every: 1h
+    # How often group games open sign-up and decide their lists (COURTAL-156).
+    sign-up-every: 1m
   maps:
     # Google Maps loads allowed per account per day, Europe/Bucharest days (COURTAL-131, D25).
     daily-loads-per-account: ${MAPS_DAILY_LOADS_PER_ACCOUNT:70}
@@ -85,14 +92,8 @@ courtal:
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     graph-url: ${WHATSAPP_GRAPH_URL:https://graph.facebook.com/v23.0}
-    calendar:
-      # Where bookings go: "demo", a built-in calendar with one demo venue for pitches, or "remote", the venue calendar
-      # at base-url (api/venue-calendar/openapi.yaml). The events secret checks the calendar's events; empty: the
-      # events address answers 404.
-      mode: ${CALENDAR_MODE:demo}
-      base-url: ${CALENDAR_BASE_URL:}
-      api-key: ${CALENDAR_API_KEY:}
-      events-secret: ${CALENDAR_EVENTS_SECRET:}
+    # The bot's number as players dial it, for each venue's WhatsApp link (COURTAL-234). Empty: no link yet.
+    display-number: ${WHATSAPP_DISPLAY_NUMBER:}
     assistant:
       # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
       api-key: ${OPENAI_API_KEY:}

@@ -148,10 +148,10 @@ public class Groups {
                 INSERT INTO groups (id, organiser_id, name, sport_id, city_id, invite_code, link_join, sign_up_rule,
                                     last_after_late_cancel, subgroup_count, opens_days_before, opens_time,
                                     closes_days_before, closes_time, late_days_before, late_time, wave_minutes,
-                                    last_wave, last_wave_group_id, created_at, updated_at)
+                                    last_wave, last_wave_group_id, min_players, created_at, updated_at)
                 VALUES (:id, :organiser, :name, :sport, :city, :code, :linkJoin, :rule, :lastAfterLateCancel,
                         :subgroupCount, :opensDays, :opensTime, :closesDays, :closesTime, :lateDays, :lateTime,
-                        :waveMinutes, :lastWave, :lastWaveGroup, :now, :now)
+                        :waveMinutes, :lastWave, :lastWaveGroup, :minPlayers, :now, :now)
                 """,
                 signUpParams(signUp)
                         .addValue("id", id)
@@ -217,7 +217,8 @@ public class Groups {
                                   opens_days_before = :opensDays, opens_time = :opensTime,
                                   closes_days_before = :closesDays, closes_time = :closesTime,
                                   late_days_before = :lateDays, late_time = :lateTime, wave_minutes = :waveMinutes,
-                                  last_wave = :lastWave, last_wave_group_id = :lastWaveGroup, updated_at = :now
+                                  last_wave = :lastWave, last_wave_group_id = :lastWaveGroup,
+                                  min_players = :minPlayers, updated_at = :now
                 WHERE id = :id
                 """,
                 signUpParams(signUp)
@@ -235,6 +236,9 @@ public class Groups {
                             .addValue("now", now())
                             .addValue("id", g.id())
                             .addValue("kept", subgroups(signUp.subgroupCount())));
+        }
+        if (in.getSignUp() != null) {
+            events.publishEvent(new GroupEvents.SignUpSettingsChanged(g.id()));
         }
         return dto(find(g.id()), me);
     }
@@ -645,7 +649,7 @@ public class Groups {
     private static final String GROUP_COLUMNS = """
             id, organiser_id, name, sport_id, city_id, invite_code, link_join, sign_up_rule, last_after_late_cancel,
             subgroup_count, opens_days_before, opens_time, closes_days_before, closes_time, late_days_before,
-            late_time, wave_minutes, last_wave, last_wave_group_id, created_at
+            late_time, wave_minutes, last_wave, last_wave_group_id, min_players, created_at
             """;
 
     private Group find(UUID groupId) {
@@ -686,7 +690,8 @@ public class Groups {
                         rs.getInt("late_days_before"), rs.getTime("late_time").toLocalTime()),
                 rs.getInt("wave_minutes"),
                 rs.getString("last_wave"),
-                rs.getObject("last_wave_group_id", UUID.class));
+                rs.getObject("last_wave_group_id", UUID.class),
+                rs.getObject("min_players", Integer.class));
         return new Group(
                 rs.getObject("id", UUID.class),
                 rs.getObject("organiser_id", UUID.class),
@@ -824,7 +829,8 @@ public class Groups {
                 .addValue("lateTime", Time.valueOf(s.lateAfter().time()))
                 .addValue("waveMinutes", s.waveMinutes())
                 .addValue("lastWave", s.lastWave())
-                .addValue("lastWaveGroup", s.lastWaveGroupId());
+                .addValue("lastWaveGroup", s.lastWaveGroupId())
+                .addValue("minPlayers", s.minPlayers());
     }
 
     // ---------------------------------------------------------------- helpers

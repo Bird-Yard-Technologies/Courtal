@@ -7,6 +7,10 @@ export type CourtStatus = components["schemas"]["CourtStatus"];
 export type Repeat = components["schemas"]["Repeat"];
 export type LinkJoin = components["schemas"]["LinkJoin"];
 export type LengthMinutes = GameInput["lengthMinutes"];
+export type LateCancelHours = components["schemas"]["LateCancelHours"];
+
+/** "Cancelling is late" (COURTAL-192): how many hours before the start leaving counts as late. */
+export const LATE_HOURS: readonly LateCancelHours[] = [2, 6, 12, 24, 48];
 
 /** Someone in a spot: the organiser, a friend added by name, or someone from "people you played with". */
 export type Spot =
@@ -29,6 +33,8 @@ export type OrganiseState = {
   cityId: string;
   /** The venue chosen from the search, or null for a place that was typed. */
   venueId: string | null;
+  /** The chosen venue's city and sports, when known: it stays only while the form fits them. */
+  venueFacts: VenueFacts | null;
   /** What the venue search field holds: the chosen venue's full name, or what was typed. */
   venueText: string;
   court: CourtStatus;
@@ -45,6 +51,12 @@ export type OrganiseState = {
   closedRows: number[];
   /** How people with the invite link join (D2). Starts on "join straight away" (team answer, 2026-12-09). */
   linkJoin: LinkJoin;
+  /** "For a group" (COURTAL-161): one of my groups of the game's sport, whose members sign up. */
+  groupId: string | null;
+  /** "Cancelling is late" (COURTAL-192), for a game outside a group with a court; none by default. */
+  lateCancelHours: LateCancelHours | null;
+  /** "Notes for players" (COURTAL-214), in the organiser's own words; empty for none. */
+  notes: string;
 };
 
 /** The organiser's first choices, from the prototype: Intermediate, I have a court, 90 minutes, once. */
@@ -109,8 +121,10 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     slots: emptySlots(rowsOf(reference, base)),
     adding: null,
     draft: "",
-    cityId: reference.cities.some((city) => city.id === cityId) ? cityId! : DEFAULTS.cityId,
+    // Any city of the places list (decision D5), not only the six of the seed.
+    cityId: cityId || DEFAULTS.cityId,
     venueId: null,
+    venueFacts: null,
     venueText: "",
     court: "have",
     day: null,
@@ -122,6 +136,9 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     openToEveryone: false,
     closedRows: [],
     linkJoin: DEFAULTS.linkJoin,
+    groupId: null,
+    lateCancelHours: null,
+    notes: "",
   };
 }
 
@@ -138,12 +155,26 @@ function venueAfter(
   reference: OrganiseReference,
   state: OrganiseState,
   next: Pick<OrganiseState, "sportId" | "cityId">,
-): Pick<OrganiseState, "venueId" | "venueText"> {
-  if (state.venueId === null) return { venueId: null, venueText: state.venueText };
-  const venue = reference.venues.find((v) => v.id === state.venueId);
-  return venue && venue.cityId === next.cityId && venue.sports.includes(next.sportId)
-    ? { venueId: state.venueId, venueText: state.venueText }
-    : { venueId: null, venueText: "" };
+): Pick<OrganiseState, "venueId" | "venueFacts" | "venueText"> {
+  if (state.venueId === null) return { venueId: null, venueFacts: null, venueText: state.venueText };
+  const venue = state.venueFacts ?? factsOf(reference, state.venueId);
+  return venue && venue.cityId === next.cityId && hosts(venue, next.sportId)
+    ? { venueId: state.venueId, venueFacts: state.venueFacts, venueText: state.venueText }
+    : { venueId: null, venueFacts: null, venueText: "" };
+}
+
+/** What the form must know of a venue that is not in the seed: one from the search or the Courts tab (D5). */
+export type VenueFacts = { name: string; cityId: string; sportIds: readonly string[] };
+
+/** A venue of the seed, which the website has without asking. */
+export function factsOf(reference: OrganiseReference, venueId: string): VenueFacts | null {
+  const venue = reference.venues.find((v) => v.id === venueId);
+  return venue ? { name: venue.name, cityId: venue.cityId, sportIds: venue.sports } : null;
+}
+
+/** Whether a game of the sport can be there. A venue whose sports are not filled in yet takes any. */
+function hosts(venue: VenueFacts, sportId: string): boolean {
+  return !venue.sportIds.length || venue.sportIds.includes(sportId);
 }
 
 export function filledCount(state: OrganiseState): number {
@@ -165,7 +196,20 @@ export function freeSpots(reference: OrganiseReference, state: OrganiseState): n
  * The parts of the form that can be incomplete or greyed out (COURTAL-130). Everything above them, from
  * Sport to Court, always has a value.
  */
-export type OrganisePart = "venue" | "day" | "start" | "length" | "repeat" | "days" | "times" | "join";
+export type OrganisePart =
+  | "venue"
+  | "day"
+  | "start"
+  | "length"
+  | "repeat"
+  | "days"
+  | "times"
+  | "join"
+  /** Optional, so never missing: in the list for what the API says about it. */
+  | "notes";
+
+/** The longest note the API takes (decision D29, Q8). */
+export const MAX_NOTES = 200;
 
 /**
  * The parts on screen, in the sheet's order: with a court, the venue, the day, the start, the length and
@@ -173,10 +217,10 @@ export type OrganisePart = "venue" | "day" | "start" | "length" | "repeat" | "da
  * cannot change how it repeats.
  */
 export function partsOf(state: Pick<OrganiseState, "court">, inSeries = false): OrganisePart[] {
-  if (state.court === "find_later") return ["days", "times", "join"];
+  if (state.court === "find_later") return ["days", "times", "join", "notes"];
   return inSeries
-    ? ["venue", "day", "start", "length", "join"]
-    : ["venue", "day", "start", "length", "repeat", "join"];
+    ? ["venue", "day", "start", "length", "join", "notes"]
+    : ["venue", "day", "start", "length", "repeat", "join", "notes"];
 }
 
 /**
@@ -207,11 +251,12 @@ export function partValues(state: OrganiseState): Record<OrganisePart, string> {
     venue: `${state.venueId ?? ""}:${state.venueText.trim()}`,
     day: state.day ?? "",
     start: state.time ?? "",
-    length: String(state.lengthMinutes),
+    length: `${state.lengthMinutes}:${state.lateCancelHours ?? ""}`,
     repeat: state.repeat,
     days: state.days.join(),
     times: state.windows.join(),
     join: JSON.stringify([state.openToEveryone, state.closedRows, state.linkJoin]),
+    notes: state.notes,
   };
 }
 
@@ -227,6 +272,7 @@ export function partOfField(field: string, state: Pick<OrganiseState, "court">):
     case "startTime":
       return later ? null : "start";
     case "lengthMinutes":
+    case "lateCancelHours":
       return later ? null : "length";
     case "repeat":
       return later ? null : "repeat";
@@ -238,6 +284,8 @@ export function partOfField(field: string, state: Pick<OrganiseState, "court">):
     case "publicPositionIds":
     case "linkJoin":
       return "join";
+    case "notes":
+      return "notes";
     default:
       return null;
   }
@@ -254,8 +302,11 @@ export type Action =
   | { type: "remove"; row: number; index: number }
   | { type: "invite"; userId: string; firstName: string }
   | { type: "city"; cityId: string }
-  /** A venue chosen from the search. Without `name`, the name is the reference data's. */
-  | { type: "venue"; venueId: string; name?: string }
+  /**
+   * A venue chosen from the search, the map or the Courts tab. Its city becomes the game's: the search covers
+   * the whole country (COURTAL-141). With the id alone, the rest is the reference data's.
+   */
+  | ({ type: "venue"; venueId: string } & Partial<VenueFacts>)
   /** Typing in the venue search: what was chosen before no longer holds. */
   | { type: "venueText"; value: string }
   | { type: "court"; court: CourtStatus }
@@ -271,6 +322,11 @@ export type Action =
   | { type: "openToEveryone"; on: boolean }
   | { type: "toggleOpenRow"; row: number }
   | { type: "linkJoin"; linkJoin: LinkJoin }
+  /** "For a group", or `null` for none. */
+  | { type: "group"; groupId: string | null }
+  /** "Cancelling is late", or `null` for none. */
+  | { type: "lateCancel"; hours: LateCancelHours | null }
+  | { type: "notes"; value: string }
   | { type: "reset"; state: OrganiseState };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -298,6 +354,8 @@ export function makeReducer(reference: OrganiseReference) {
           formatId: sport.defaultFormatId,
           ...venueAfter(reference, state, { sportId: sport.id, cityId: state.cityId }),
           adding: null,
+          // A group is of one sport.
+          groupId: sport.id === state.sportId ? state.groupId : null,
         };
         return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
       }
@@ -359,13 +417,29 @@ export function makeReducer(reference: OrganiseReference) {
           ...venueAfter(reference, state, { sportId: state.sportId, cityId: action.cityId }),
         };
       case "venue": {
-        const name = action.name ?? reference.venues.find((v) => v.id === action.venueId)?.name;
-        return name ? { ...state, venueId: action.venueId, venueText: name } : state;
+        const { name, cityId, sportIds } = action;
+        const facts =
+          name && cityId ? { name, cityId, sportIds: sportIds ?? [] } : factsOf(reference, action.venueId);
+        if (!facts) return state;
+        return {
+          ...state,
+          cityId: facts.cityId,
+          venueId: action.venueId,
+          venueFacts: facts,
+          venueText: facts.name,
+        };
       }
       case "venueText":
-        return { ...state, venueId: null, venueText: action.value };
+        return { ...state, venueId: null, venueFacts: null, venueText: action.value };
       case "court":
-        return { ...state, court: action.court };
+        // A group's game needs its court (GameInput.groupId).
+        return { ...state, court: action.court, groupId: action.court === "have" ? state.groupId : null };
+      case "group":
+        return { ...state, groupId: action.groupId };
+      case "lateCancel":
+        return { ...state, lateCancelHours: action.hours };
+      case "notes":
+        return { ...state, notes: action.value };
       case "day":
         return { ...state, day: action.date };
       case "hour": {
@@ -456,6 +530,12 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     // Without positions, an empty list opens every spot (GameInput.publicPositionIds).
     publicPositionIds: openToEveryone && withPositions ? openRows.map((i) => rows[i].positionId!) : [],
     linkJoin: state.linkJoin,
+    // Always sent, so that an edit keeps the game's group, or none.
+    groupId: later ? null : state.groupId,
+    // A group's game uses the group's late time, and a game without a time has none (GameInput).
+    lateCancelHours: later || state.groupId ? null : state.lateCancelHours,
+    // Always sent: an edit replaces the notes like every other field, so leaving them out would clear them.
+    notes: state.notes.trim() || null,
     organiserPositionId,
     namedPlayers,
   };

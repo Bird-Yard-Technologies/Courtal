@@ -1,3 +1,5 @@
+import en from "@/i18n/en.json";
+import ro from "@/i18n/ro.json";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -123,14 +125,39 @@ describe("settings", () => {
     expect(settings.items[1].push).toBe(true);
   });
 
-  it("lists the types of what the website has today", () => {
+  it("lists every type of what the website has, in order (COURTAL-176, COURTAL-177)", () => {
     expect(SHOWN_TYPES).toEqual([
       "join_request",
       "request_accepted",
       "request_declined",
+      "player_joined",
+      "player_left",
+      "removed_from_game",
       "game_changed",
       "game_cancelled",
+      "game_reminder",
+      "confirm_reminder",
+      "next_occurrence",
+      "group_join_request",
+      "group_invitation",
+      "group_request_accepted",
+      "sign_up_open",
+      "sign_up_reminder",
+      "sign_up_result",
+      "spot_offer",
+      "spot_filled",
+      "not_enough_players",
+      "match_found",
+      "payment_request",
+      "payment_reminder",
       "chat_message",
     ]);
+  });
+
+  it("has a label for each type, in both languages", () => {
+    for (const type of SHOWN_TYPES) {
+      expect(en.notifications.types[type], type).toBeTruthy();
+      expect(ro.notifications.types[type], type).toBeTruthy();
+    }
   });
 });

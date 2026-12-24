@@ -66,7 +66,9 @@ public class GameSeries {
             String organiserPositionId,
             Integer priceBani,
             String paymentMethod,
-            String paymentDetails) {}
+            String paymentDetails,
+            Integer lateCancelHours,
+            String notes) {}
 
     record Row(
             UUID id,
@@ -131,7 +133,9 @@ public class GameSeries {
                 organiserPosition,
                 game.getPriceBani(),
                 game.getPaymentMethod(),
-                details.isEmpty() ? null : details.getFirst());
+                details.isEmpty() ? null : details.getFirst(),
+                game.getLateCancelHours(),
+                game.getNotes());
     }
 
     // ---------------------------------------------------------------- starting and following edits
@@ -336,6 +340,8 @@ public class GameSeries {
         game.setGroupId(s.groupId());
         game.setOpenToEveryone(template.openToEveryone());
         game.setPublicPositionIds(List.copyOf(template.publicPositionIds()));
+        game.setLateCancelHours(s.groupId() == null ? template.lateCancelHours() : null);
+        game.setNotes(template.notes());
         game.setPriceBani(template.priceBani());
         game.setPaymentMethod(template.paymentMethod());
 
@@ -352,9 +358,10 @@ public class GameSeries {
         room.merge(template.positionsEnabled() ? key(organiserPosition) : "", -1, Integer::sum);
 
         // D8: last time's players keep their spots and confirm for this week. Friends added by name need no
-        // confirmation; the organiser answers for them.
+        // confirmation; the organiser answers for them. A series linked to a group carries nobody over: its members
+        // sign up for each game (D29 Q25, COURTAL-156).
         List<UUID> toConfirm = new ArrayList<>();
-        for (Membership m : previousRoster(s.id())) {
+        for (Membership m : s.groupId() != null ? List.<Membership>of() : previousRoster(s.id())) {
             if (m.getRole() != MembershipRole.player
                     || m.getStatus() != MembershipStatus.accepted
                     || (m.getUserId() == null && m.getGuestName() == null)

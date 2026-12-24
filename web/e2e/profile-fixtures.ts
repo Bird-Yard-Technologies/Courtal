@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, type Page, type Route } from "@playwright/test";
 
-import { setUpLevels, type Level } from "./level-fixtures";
+import { setUpLevels, type Level, type LevelServer } from "./level-fixtures";
 
 /*
  * The Profile tab's test data (COURTAL-90): the kit's sample profile from the prototype and screenshot
@@ -227,13 +227,20 @@ export type ProfileServer = {
   failWrites: boolean;
   /** Answer the request for a survey's questions with an error. */
   failSurvey: boolean;
+  /** The sports whose position was chosen by hand, as the backend keeps it (COURTAL-195). */
+  positionsByHand: string[];
+  /** Surveys in the new shape in place of version 1, and a survey that changes while answered (COURTAL-181). */
+  surveys?: LevelServer["surveys"];
+  changeSurvey?: LevelServer["changeSurvey"];
 };
 
 /** Answers every request the Profile tab makes, from the data above, and records the changes. */
 export async function setUpProfile(
   page: Page,
   baseURL: string | undefined,
-  changes: Partial<Pick<ProfileServer, "me" | "joined" | "organised" | "history" | "levels">> & {
+  changes: Partial<
+    Pick<ProfileServer, "me" | "joined" | "organised" | "history" | "levels" | "surveys" | "changeSurvey">
+  > & {
     language?: "en" | "ro";
   } = {},
 ): Promise<ProfileServer> {
@@ -246,6 +253,9 @@ export async function setUpProfile(
     writes: [],
     failWrites: false,
     failSurvey: false,
+    positionsByHand: [],
+    surveys: changes.surveys,
+    changeSurvey: changes.changeSurvey,
   };
   const record = (route: Route) => {
     const request = route.request();
@@ -274,7 +284,14 @@ export async function setUpProfile(
   await page.route("**/api/v1/me/sports", async (route) => {
     record(route);
     if (server.failWrites) return route.fulfill(problem);
-    server.me = { ...server.me, sports: route.request().postDataJSON().sports };
+    const { sports } = route.request().postDataJSON() as { sports: Sport[] };
+    for (const sport of sports) {
+      const before = server.me.sports.find((one) => one.sportId === sport.sportId);
+      if ((before?.preferredPositionId ?? null) !== sport.preferredPositionId) {
+        server.positionsByHand.push(sport.sportId);
+      }
+    }
+    server.me = { ...server.me, sports };
     return route.fulfill({ json: server.me });
   });
   await setUpLevels(page, server, record, changes.language);

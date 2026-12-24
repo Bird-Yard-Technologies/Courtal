@@ -4,11 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useLanguage, useMessages } from "@/i18n/client";
-import { addDays, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
+import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
 import { Button, ChoiceRow, IconButton, ListField, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
 import { BookingPanel, type Chosen, type PanelFor } from "./BookingPanel";
+import { BookingSearch } from "./BookingSearch";
 import styles from "./calendar.module.css";
 import { BlockCard, BookingCard } from "./cards";
 import {
@@ -68,11 +69,15 @@ export function CalendarView() {
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
+  /** A booking the search found, until its day is here and its card opens. */
+  const [found, setFound] = useState<CourtBooking | null>(null);
+  const calendar = useRef<HTMLDivElement>(null);
   const notices = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
 
   function go(next: { date?: string; view?: View; court?: string }) {
     setCard(null);
+    setFound(null);
     const shown = { date, view, court: court.id, ...next };
     const query = new URLSearchParams();
     if (shown.date !== today) query.set("date", shown.date);
@@ -95,6 +100,25 @@ export function CalendarView() {
     setNotice({ id: notices.current, message });
     title.current?.focus();
   }
+
+  /** Opens the day of a booking the search found; its card follows once the day is on screen. */
+  function openFound(booking: CourtBooking) {
+    closePanel();
+    const day = bucharestDate(booking.startsAt);
+    go(view === "week" ? { date: day, court: booking.courtId } : { date: day });
+    setFound(booking);
+    // What is shown may be up to half a minute old.
+    if (dates.includes(day) && (view === "day" || booking.courtId === court.id)) void reload();
+  }
+  useEffect(() => {
+    if (!found || !schedule || bucharestDate(found.startsAt) !== date) return;
+    const tile = calendar.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(found.id)}"]`);
+    if (!tile) return;
+    tile.scrollIntoView({ block: "center", inline: "center" });
+    setFound(null);
+    setCard({ kind: "booking", id: found.id, anchor: tile });
+    // In the week the court can change as well, and its tiles come after it.
+  }, [found, schedule, date, court.id]);
 
   const put = <T extends { id: string }>(list: T[], item: T) => [
     ...list.filter(({ id }) => id !== item.id),
@@ -181,7 +205,7 @@ export function CalendarView() {
 
   return (
     <>
-      <div className={styles.calendar}>
+      <div ref={calendar} className={styles.calendar}>
         <div className={styles.bar}>
           <IconButton
             icon="left"
@@ -227,6 +251,7 @@ export function CalendarView() {
                 />
               </div>
             ))}
+          <BookingSearch onPick={openFound} />
           <Button
             variant="primary"
             icon="plus"

@@ -12,9 +12,8 @@ import { chooseVenue, setUpVenues, VENUES } from "./venues-fixtures";
  * what the website asked of the map in `window.__maps`. The venues come from venues-fixtures.ts, and the
  * count of map loads from the Prism mock server unless a test answers it.
  *
- * The map needs a build with a Google Maps key. web/playwright.config.ts gives its build a made-up one;
- * a build without it (CI, until .github/workflows/web.yml sets NEXT_PUBLIC_GOOGLE_MAPS_KEY as well) has no
- * map, and these tests skip.
+ * The map needs a build with a Google Maps key. web/playwright.config.ts and .github/workflows/web.yml give
+ * their builds a made-up one; a build without it has no map, and these tests skip.
  */
 
 const ME = {

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
@@ -24,27 +24,36 @@ import { useMe } from "@/lib/me";
 import { useToday } from "@/lib/use-today";
 
 import { openChat } from "../chat/open-chat";
+import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
+import { reportParam } from "../safety/safety-api";
 import { PushAsk } from "../notifications/PushAsk";
 import { offerPush } from "../notifications/push-offer";
 
 import {
   askLabel,
+  calendarUrl,
   closedNote,
   heroDate,
   infoGrid,
+  leavingIsLate,
   mapsUrl,
   openCount,
   pickablePositions,
   playerRows,
+  preferredPick,
   problemMessage,
   showsPicker,
   sportImage,
+  spotOffers,
   validPick,
   type GameDetail,
   type PlayerRow,
 } from "./detail";
 import { MyPaymentBlock } from "./CostSplit";
 import { noteStatus } from "./my-status";
+import { myGamesChanged } from "./my-games";
+import { SignUpFooter } from "./SignUpFooter";
+import { SpotOfferCard, type SpotOffer } from "./SpotOfferCard";
 import { isMine, organiserInfo, personOf, type OrganiserPlayerRow } from "./organiser";
 import { repeatOf, unconfirmed } from "./series";
 import { useOwnGame } from "./use-own-game";
@@ -78,7 +87,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const today = useToday();
   const router = useRouter();
   const meState = useMe();
-  const myId = meState.status === "ready" ? meState.me.id : undefined;
+  const me = meState.status === "ready" ? meState.me : undefined;
+  const myId = me?.id;
 
   const { param: gameId, open } = useSheetParam(GAME_SHEET);
   // Set further down, once the organiser's own game is there: asks for it again while players have yet
@@ -114,8 +124,19 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Whether leaving counted as late when Leave was tapped (a group's late time, COURTAL-162).
+  const [leaveLate, setLeaveLate] = useState(false);
+  const askLeave = (game: GameDetail) => {
+    setLeaveLate(leavingIsLate(game, Date.now()));
+    setConfirmLeave(true);
+  };
 
-  const picked = detail ? validPick(detail, picks[detail.id] ?? null, reference) : null;
+  // Your own pick, or before it the position you prefer in this sport, when it is open (COURTAL-195).
+  const picked = !detail
+    ? null
+    : picks[detail.id]
+      ? validPick(detail, picks[detail.id], reference)
+      : preferredPick(detail, me?.sports ?? [], reference);
 
   async function ask(game: GameDetail) {
     const { ready } = askLabel(game, picked, reference, t);
@@ -192,6 +213,82 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     }
   }
 
+  // Offers that someone else took, or that ended (COURTAL-164): gone, or a plain line, until the game is
+  // loaded again without them.
+  const [lostOffers, setLostOffers] = useState<string[]>([]);
+  const [endedOffers, setEndedOffers] = useState<SpotOffer[]>([]);
+  const offerEnded = useCallback(
+    (offer: SpotOffer) =>
+      setEndedOffers((all) => (all.some((o) => o.id === offer.id) ? all : [...all, offer])),
+    [],
+  );
+
+  /** "Take the spot": the first to take it gets it, and lands in the game's chat (COURTAL-164). */
+  async function takeSpot(game: GameDetail, offer: SpotOffer) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error } = await api.POST("/api/v1/games/{gameId}/spot-offers/{offerId}/take", {
+        params: { path: { gameId: game.id, offerId: offer.id } },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        noteStatus(game.id, data.myStatus);
+        replace(data);
+        myGamesChanged();
+        showToast(t.tookSpot);
+        openChat(game.id);
+        return;
+      }
+      const type = (error as Problem | undefined)?.type ?? "";
+      if (type.endsWith("/offer-expired")) {
+        offerEnded(offer);
+        showToast(t.offerExpired);
+      } else {
+        // Someone was faster, or the offer is no longer there.
+        setLostOffers((all) => [...all, offer.id]);
+        showToast(type.endsWith("/offer-taken") ? t.offerTaken : t.takeFailed);
+      }
+      await reload();
+    } catch {
+      showToast(t.takeFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** "I'm in" or "Not this week" for a game of your group (COURTAL-162). */
+  async function answerSignUp(game: GameDetail, yes: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const params = { path: { gameId: game.id } };
+      const headers = await csrfHeaders(api);
+      const { data, error } = yes
+        ? await api.POST("/api/v1/games/{gameId}/sign-up", {
+            params,
+            body: { positionId: game.positionsEnabled ? picked : null },
+            headers,
+          })
+        : await api.POST("/api/v1/games/{gameId}/not-this-week", { params, headers });
+      if (data) {
+        replace(data);
+        noteStatus(game.id, data.myStatus);
+        myGamesChanged();
+      } else {
+        const type = (error as Problem | undefined)?.type ?? "";
+        showToast(type.endsWith("/sign-up-not-open") ? t.signUpNotOpen : t.signUpFailed);
+        await reload();
+      }
+    } catch {
+      showToast(t.signUpFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Confirms the spot a repeating game kept for you from last time (decision D8). */
   async function confirmSpot(game: GameDetail) {
     if (busy) return;
@@ -231,6 +328,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     openSheet(`${PLAYER_SHEET}:${row.userId}:${game.sportId}`);
   }
 
+  function reportNotes(game: GameDetail) {
+    const param = reportParam({ kind: "notes", gameId: game.id });
+    rememberReported(param, { name: game.organiser.firstName, text: game.notes ?? undefined });
+    openSheet(`${REPORT_SHEET}:${param}`);
+  }
+
   function openPerson(userId: string | null, opens: OrganiserPlayerRow["opens"], game: GameDetail) {
     if (opens === "you") {
       closeSheetsThen(() => router.push("/profile"));
@@ -243,24 +346,49 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   }
 
   const game = detail ?? undefined;
-  const footer = !game ? undefined : mine ? (
-    <OrganiserFooter game={game} />
-  ) : (
-    <>
-      {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
-      {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
-      <Footer
-        game={game}
-        picked={picked}
-        busy={busy}
-        reference={reference}
-        onAsk={() => ask(game)}
-        onCancel={() => giveUpSpot(game, "cancel")}
-        onLeave={() => setConfirmLeave(true)}
-        onConfirm={() => confirmSpot(game)}
-      />
-    </>
-  );
+  const calendar = game ? calendarUrl(game) : null;
+  // A spot offered to you that you can still take: "Take the spot" is the one action, above the game.
+  const { offers, offering } = game
+    ? spotOffers(game, mine, lostOffers, endedOffers)
+    : { offers: [], offering: false };
+  const keepsFooter = !offering || game?.myStatus === "reserve" || game?.myStatus === "signed_up";
+  const footer =
+    !game || !keepsFooter ? undefined : mine ? (
+      <OrganiserFooter game={game} />
+    ) : (
+      <>
+        {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
+        {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
+        {game.signUp && game.status === "scheduled" ? (
+          <SignUpFooter
+            game={{ ...game, signUp: game.signUp }}
+            picked={picked}
+            busy={busy}
+            reference={reference}
+            onSignUp={() => void answerSignUp(game, true)}
+            onNotThisWeek={() => void answerSignUp(game, false)}
+            onLeave={() => askLeave(game)}
+            chat={
+              <Button variant="fresh" fullWidth className={styles.chat} onClick={() => openChat(game.id)}>
+                <ChatIcon />
+                {t.groupChat}
+              </Button>
+            }
+          />
+        ) : (
+          <Footer
+            game={game}
+            picked={picked}
+            busy={busy}
+            reference={reference}
+            onAsk={() => ask(game)}
+            onCancel={() => giveUpSpot(game, "cancel")}
+            onLeave={() => askLeave(game)}
+            onConfirm={() => confirmSpot(game)}
+          />
+        )}
+      </>
+    );
 
   return (
     <Sheet
@@ -274,6 +402,18 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       {detail === null ? <p className={styles.failed}>{t.failed}</p> : null}
       {game ? (
         <>
+          {offers.map((offer) => (
+            <SpotOfferCard
+              key={offer.id}
+              game={game}
+              offer={offer}
+              expired={endedOffers.some((o) => o.id === offer.id)}
+              busy={busy}
+              reference={reference}
+              onTake={() => void takeSpot(game, offer)}
+              onExpired={offerEnded}
+            />
+          ))}
           <div className={styles.hero}>
             <Image
               src={SPORT_IMAGES[sportImage(game.sportId)]}
@@ -321,6 +461,33 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 {t.maps}
               </a>
             ) : null}
+            {calendar ? (
+              <a className={styles.maps} href={calendar} download>
+                <CalendarIcon />
+                {t.addToCalendar}
+              </a>
+            ) : null}
+            {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
+            {game.notes ? (
+              <section className={styles.notes} aria-labelledby={`notes-${game.id}`}>
+                <div className={styles.notesHead}>
+                  <h3 id={`notes-${game.id}`} className={styles.sectionTitle}>
+                    {t.notes}
+                  </h3>
+                  {mine ? null : (
+                    <button
+                      type="button"
+                      className={styles.notesReport}
+                      aria-label={messages.safety.reportNotes}
+                      onClick={() => reportNotes(game)}
+                    >
+                      {messages.safety.report}
+                    </button>
+                  )}
+                </div>
+                <p className={styles.notesText}>{game.notes}</p>
+              </section>
+            ) : null}
 
             {mine ? (
               <OrganiserBody
@@ -328,13 +495,14 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 own={own.game}
                 onSeries={own.setSeries}
                 onSeriesFailed={own.reload}
+                onListChanged={() => void reload()}
                 reference={reference}
                 actions={organiser}
                 onOpenPerson={(userId, opens) => openPerson(userId, opens, game)}
               />
             ) : null}
 
-            {!mine && showsPicker(game, t) ? (
+            {!mine && !offering && showsPicker(game, t) ? (
               <RadioGroup
                 className={styles.picker}
                 legend={<span className={styles.sectionTitle}>{t.pickPosition}</span>}
@@ -370,7 +538,12 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
           <ConfirmDialog
             open={confirmLeave}
             title={t.leaveTitle}
-            body={format(t.leaveBody, { name: game.organiser.firstName })}
+            body={
+              // After a group's late time, leaving counts as a late cancellation (COURTAL-162).
+              leaveLate
+                ? `${format(t.leaveBody, { name: game.organiser.firstName })} ${t.lateWarning}`
+                : format(t.leaveBody, { name: game.organiser.firstName })
+            }
             cancelLabel={t.stay}
             confirmLabel={t.leave}
             onCancel={() => setConfirmLeave(false)}
@@ -511,7 +684,7 @@ function Footer({
 function PlayerRowView({ row, onOpen }: { row: PlayerRow; onOpen: () => void }) {
   const content = (
     <>
-      <Avatar name={row.initial} tone={row.tone} />
+      <Avatar name={row.initial} photo={row.photo} tone={row.tone} />
       <span className={styles.playerText}>
         <span className={styles.playerName}>{row.name}</span>
         {row.sub ? <span className={styles.playerSub}>{row.sub}</span> : null}
@@ -547,6 +720,21 @@ function PinIcon() {
         strokeWidth="2"
       />
       <circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

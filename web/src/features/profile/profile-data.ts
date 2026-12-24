@@ -157,12 +157,19 @@ export async function saveName(firstName: string): Promise<boolean> {
   }
 }
 
-/** Saves the whole list of your sports. Returns false when it was not saved. */
-export async function saveSports(sports: MySport[]): Promise<boolean> {
+/**
+ * Changes the list of your sports. The API replaces the whole list, and a position that differs from the
+ * saved one counts as chosen by hand, so the change starts from the list as the backend has it now: what is
+ * on this page may be older, such as a position a survey answer or another device set (COURTAL-195).
+ * Returns false when it was not saved.
+ */
+export async function changeSports(change: (sports: MySport[]) => MySport[]): Promise<boolean> {
   try {
     const api = browserApi();
+    const { data: now } = await api.GET("/api/v1/me");
+    if (!now) return false;
     const { data } = await api.PUT("/api/v1/me/sports", {
-      body: { sports },
+      body: { sports: change(now.sports) },
       headers: await csrfHeaders(api),
     });
     if (!data) return false;

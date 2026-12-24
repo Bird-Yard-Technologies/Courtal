@@ -4,7 +4,7 @@
  * no `fetch` handler: the website works the same without it.
  *
  * Every push carries a PushMessage as JSON (api/openapi.yaml): `text` to show, `tag` so an update of a
- * grouped notification replaces the earlier one, `type`, `gameId` and `url`.
+ * grouped notification replaces the earlier one, `type`, `gameId`, `groupId` and `url`.
  *
  * It is text, not a file in `public/`: a service worker must come from the top of the site and cannot be
  * part of a page's script, and the production image only has the build. The route `src/app/sw.js/route.ts`
@@ -21,10 +21,18 @@ const APP_PAGE = /^(\/(en|ro))?(\/(courts|games|profile))?\/?$/;
 /** What an open page hears, to open a sheet without loading again (PushLinks.tsx). */
 const OPEN_SHEET = "courtal:open-sheet";
 
-/** The sheet a message is about: the chat for a chat message, otherwise the game. None without a game. */
+/**
+ * The sheet a message is about: the chat for a chat message, otherwise the game, or the group for the group
+ * types. None without either.
+ */
 function sheetFor(message) {
-  if (typeof message.gameId !== "string" || !message.gameId) return null;
-  return (message.type === "chat_message" ? "chat:" : "game:") + message.gameId;
+  if (typeof message.gameId === "string" && message.gameId) {
+    return (message.type === "chat_message" ? "chat:" : "game:") + message.gameId;
+  }
+  if (typeof message.groupId === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(message.groupId)) {
+    return "group:" + message.groupId;
+  }
+  return null;
 }
 
 self.addEventListener("install", () => {

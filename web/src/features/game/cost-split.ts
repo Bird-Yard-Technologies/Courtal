@@ -110,3 +110,16 @@ export function revolutLink(payment: MyPayment): string | null {
     return null;
   }
 }
+
+export type Attendance = components["schemas"]["Attendance"];
+
+/** The choices for whether a player came (F5), in the order the organiser sees them. */
+export const ATTENDANCE: readonly Attendance[] = ["came", "no_show", "late_cancel"];
+
+/**
+ * Whether the split is also the attendance list (COURTAL-165): from the game's start, every player has an
+ * attendance, so Came, Did not come or Cancelled late sits next to Paid.
+ */
+export function showsAttendance(split: Pick<CostSplit, "players">): boolean {
+  return split.players.some((player) => player.attendance !== null);
+}

@@ -366,8 +366,8 @@ class Assistant {
     private String findVenue(Work work, Map<String, Object> in) {
         String name = text(in, "name");
         List<Venue> found = new ArrayList<>();
-        calendar.venueBySlug(DemoCalendar.fold(name).replace(' ', '-')).ifPresent(found::add);
-        for (Venue v : calendar.searchVenues(DemoCalendar.fold(name))) {
+        calendar.venueBySlug(Texts.fold(name).replace(' ', '-')).ifPresent(found::add);
+        for (Venue v : calendar.searchVenues(Texts.fold(name))) {
             if (found.stream().noneMatch(f -> f.id().equals(v.id()))) {
                 found.add(v);
             }

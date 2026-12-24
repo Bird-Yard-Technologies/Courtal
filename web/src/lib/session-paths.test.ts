@@ -3,8 +3,19 @@ import { describe, expect, it } from "vitest";
 import { needsAccount, safeNext, welcomeAddress, withoutLanguage } from "./session-paths";
 
 describe("needsAccount", () => {
-  it("is true for the four tabs and anything under them", () => {
-    for (const path of ["/", "/games", "/games/", "/games/42", "/courts", "/profile", "/en", "/ro/games"]) {
+  it("is true for the four tabs, anything under them and the team dashboard", () => {
+    for (const path of [
+      "/",
+      "/games",
+      "/games/",
+      "/games/42",
+      "/courts",
+      "/profile",
+      "/en",
+      "/ro/games",
+      "/team",
+      "/ro/team",
+    ]) {
       expect(needsAccount(path), path).toBe(true);
     }
   });

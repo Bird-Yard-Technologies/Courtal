@@ -12,9 +12,10 @@ import {
   SegmentedControl,
   SwitchRow,
   TimeTile,
+  TextArea,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
-import { format } from "@/i18n";
+import { format, type Messages } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -26,7 +27,10 @@ import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
 import { offerPush } from "@/features/notifications/push-offer";
+import { useMyGroups } from "@/features/groups/groups-api";
 import { rememberGame } from "@/features/share/game-cache";
+import { PlaceSearch } from "@/features/place/PlaceSearch";
+import { useCityName } from "@/features/place/place-api";
 
 import {
   asksScope,
@@ -39,6 +43,7 @@ import {
   type Game,
 } from "./edit";
 import {
+  factsOf,
   filledCount,
   firstFreeRow,
   formatOf,
@@ -46,8 +51,10 @@ import {
   hasPositionChoice,
   HOURS,
   initialState,
+  LATE_HOURS,
   LENGTHS,
   makeReducer,
+  MAX_NOTES,
   missingIn,
   partOfField,
   partsOf,
@@ -58,9 +65,11 @@ import {
   toGameInput,
   type OrganisePart,
   type OrganiseState,
+  type VenueFacts,
 } from "./form";
 import styles from "./organise.module.css";
 import { parsePreset, presetActions } from "./preset";
+import { knownVenue, loadVenue } from "@/features/courts/use-venues";
 import { VenueMap } from "./VenueMap";
 import { VenueSearch } from "./VenueSearch";
 
@@ -141,6 +150,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const me = meState.status === "ready" ? meState.me : undefined;
   const firstName = me?.firstName ?? null;
   const mainSport = me?.mainSport;
+  // "For a group" (COURTAL-161): the groups I organise, for a game of their sport.
+  const myGroups = useMyGroups(open && !!me);
   const homeCity = me?.cityId;
   useEffect(() => {
     if (edit || !open || !mainSport || touched.current) return;
@@ -159,10 +170,19 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     const preset = parsePreset(presetParam);
     if (!preset || appliedPreset.current === presetParam) return;
     appliedPreset.current = presetParam;
-    const venueCity = reference.venues.find((v) => v.id === preset.venueId)?.cityId ?? homeCity ?? "cluj";
     touched.current = true;
-    for (const action of presetActions(preset, venueCity)) dispatch(action);
-  }, [open, presetParam, reference, homeCity]);
+    const { venueId } = preset;
+    const known = venueId ? (knownVenue(venueId) ?? factsOf(reference, venueId)) : null;
+    for (const action of presetActions(preset, known && venueFacts(known))) dispatch(action);
+    // A venue the page has not seen yet, as after a reload: picked once the API gives it.
+    if (venueId && !known) {
+      void loadVenue(venueId).then((venue) => {
+        if (venue && appliedPreset.current === presetParam) {
+          dispatch({ type: "venue", venueId, ...venueFacts(venue) });
+        }
+      });
+    }
+  }, [open, presetParam, reference]);
 
   // The people they played with, once the sheet opens.
   const loaded = useRef(false);
@@ -175,6 +195,10 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       .catch(() => {});
   }, [open]);
 
+  const cityNames = useMemo(
+    () => Object.fromEntries(reference.cities.map((city) => [city.id, city.label])),
+    [reference],
+  );
   const week = today ? daysFrom(today, 7, language) : [];
 
   const sport = reference.sports.find((s) => s.id === state.sportId) ?? reference.sports[0];
@@ -183,11 +207,13 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const free = freeSpots(reference, state);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const withPositions = positionsEnabled(reference, state);
-  const city = reference.cities.find((c) => c.id === state.cityId) ?? reference.cities[0];
   // How a series repeats changes with "This and the next ones", never for one game of it (COURTAL-92).
   const scoped = asksScope(edited);
   const noRepeat = hidesRepeat(edited, scope);
   const later = state.court === "find_later";
+  const groupsForSport = (myGroups ?? []).filter(
+    (group) => group.myRole === "organiser" && group.sportId === state.sportId,
+  );
 
   const needs = missingIn(state);
   const missing: Missing<OrganisePart> = {};
@@ -203,8 +229,12 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     active: open && (!edit || !!(edited && editable(edited))),
   });
   /** A 400 that names fields marks their parts, each with the API's message. */
-  const refused = (problem: unknown) =>
-    steps.refuse(fieldErrors(problem, (field) => partOfField(field, state)));
+  const refused = (problem: unknown) => {
+    const errors = fieldErrors(problem, (field) => partOfField(field, state));
+    // The form keeps the notes short, so what is refused in them is a phone number, an email or a link.
+    if (errors.notes) errors.notes = t.notesContact;
+    return steps.refuse(errors);
+  };
   const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
@@ -404,8 +434,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       <CityPicker
         labelledBy={`${id}-where`}
         cities={reference.cities}
-        cityId={city.id}
-        sub={city.id === "cluj" ? t.nearYou : t.otherCity}
+        cityId={state.cityId}
+        sub={state.cityId === (homeCity ?? "cluj") ? t.nearYou : t.otherCity}
         onPick={(cityId) => act({ type: "city", cityId })}
       />
 
@@ -421,6 +451,25 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         value={state.court}
         onChange={(court) => act({ type: "court", court })}
       />
+
+      {!later && groupsForSport.length ? (
+        <div role="group" aria-labelledby={`${id}-group`}>
+          <h3 id={`${id}-group`} className={styles.label}>
+            {t.forGroup}
+          </h3>
+          <div className={styles.chipScroller}>
+            {groupsForSport.map((group) => (
+              <Chip
+                key={group.id}
+                pressed={state.groupId === group.id}
+                onClick={() => act({ type: "group", groupId: state.groupId === group.id ? null : group.id })}
+              >
+                {group.name}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {later ? (
         <>
@@ -493,17 +542,18 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               cityId={state.cityId}
               sportId={state.sportId}
               chosenId={state.venueId}
-              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
             <VenueSearch
               cityId={state.cityId}
+              cities={cityNames}
               sportId={state.sportId}
               text={state.venueText}
               venueId={state.venueId}
               invalid={steps.error("venue") !== null}
               describedBy={steps.error("venue") ? `${id}-venue-line` : undefined}
               onType={(value) => act({ type: "venueText", value })}
-              onPick={(venue) => act({ type: "venue", venueId: venue.id, name: venue.name })}
+              onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
           </FormPart>
 
@@ -584,6 +634,30 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               value={String(state.lengthMinutes)}
               onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
             />
+            {/* A group's game uses the group's late time (COURTAL-192). */}
+            {state.groupId ? null : (
+              <>
+                <p id={`${id}-late`} className={`${styles.hintLabel} ${styles.lateLabel}`}>
+                  {t.lateCancel}
+                </p>
+                <div className={styles.lateChips} role="group" aria-labelledby={`${id}-late`}>
+                  {[null, ...LATE_HOURS].map((hours) => (
+                    <Chip
+                      key={hours ?? "none"}
+                      pressed={state.lateCancelHours === hours}
+                      onClick={() => act({ type: "lateCancel", hours })}
+                    >
+                      {hours === null ? t.lateNone : format(t.lateHours, { hours })}
+                    </Chip>
+                  ))}
+                </div>
+                <p className={styles.repeatLine}>
+                  {state.lateCancelHours === null
+                    ? t.lateNoneLine
+                    : format(t.lateLine, { hours: state.lateCancelHours })}
+                </p>
+              </>
+            )}
           </FormPart>
 
           {noRepeat ? null : (
@@ -608,7 +682,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               {state.repeat !== "once" && (
                 <p className={styles.repeatLine}>
                   {state.day && state.time
-                    ? format(state.repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly, {
+                    ? format(repeatLine(state.repeat, state.groupId !== null, t), {
                         weekday: weekdayOf(state.day, language),
                         time: state.time,
                       })
@@ -667,6 +741,34 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
             onChange={(on) => act({ type: "linkJoin", linkJoin: on ? "instant" : "approval" })}
           />
         </div>
+      </FormPart>
+
+      {/* Optional, and never greyed out: it does not wait for anything (COURTAL-214). */}
+      <FormPart
+        ref={steps.ref("notes")}
+        labelledBy={`${id}-notes`}
+        error={steps.error("notes")}
+        lineId={`${id}-notes-line`}
+        head={
+          <h3 id={`${id}-notes`} className={styles.label}>
+            {t.notes}
+          </h3>
+        }
+      >
+        <TextArea
+          label={t.notes}
+          hideLabel
+          rows={3}
+          maxLength={MAX_NOTES}
+          placeholder={t.notesExample}
+          aria-invalid={steps.error("notes") ? true : undefined}
+          aria-describedby={`${steps.error("notes") ? `${id}-notes-line ` : ""}${id}-notes-hint`}
+          value={state.notes}
+          onChange={(event) => act({ type: "notes", value: event.target.value })}
+        />
+        <p id={`${id}-notes-hint`} className={styles.notesHint}>
+          {t.notesHint}
+        </p>
       </FormPart>
     </Sheet>
   );
@@ -781,7 +883,14 @@ function PlayerRow({
   );
 }
 
-/** "Where": the city, which opens a list of cities to pick from. The Find a match sheet uses it too. */
+/** What the form keeps of a venue that was picked. */
+const venueFacts = ({ name, cityId, sportIds }: VenueFacts): VenueFacts => ({ name, cityId, sportIds });
+
+/**
+ * "Where": the city, which opens the place search (decision D5, COURTAL-140) in place of the prototype's
+ * list of six cities. "Use my location" sets the player's place and picks its city; a town or commune
+ * found in the search picks its city for this form only. The Find a match sheet uses it too.
+ */
 export function CityPicker({
   labelledBy,
   cities,
@@ -796,15 +905,16 @@ export function CityPicker({
   onPick: (cityId: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const listId = useId();
-  const current = cities.find((c) => c.id === cityId) ?? cities[0];
+  const panelId = useId();
+  const seed = useMemo(() => Object.fromEntries(cities.map((c) => [c.id, c.label])), [cities]);
+  const label = useCityName(cityId, seed);
   return (
     <div className={styles.card}>
       <button
         type="button"
         className={styles.cityButton}
         aria-expanded={expanded}
-        aria-controls={listId}
+        aria-controls={panelId}
         aria-describedby={labelledBy}
         onClick={() => setExpanded(!expanded)}
       >
@@ -820,7 +930,7 @@ export function CityPicker({
           </svg>
         </span>
         <span className={styles.cityText}>
-          <span className={styles.cityName}>{current.label}</span>
+          <span className={styles.cityName}>{label}</span>
           <span className={styles.citySub}>{sub}</span>
         </span>
         <svg
@@ -842,23 +952,15 @@ export function CityPicker({
         </svg>
       </button>
       {expanded && (
-        <div id={listId} role="radiogroup" aria-labelledby={labelledBy}>
-          {cities.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="radio"
-              aria-checked={c.id === current.id}
-              className={styles.cityOption}
-              onClick={() => {
-                onPick(c.id);
-                setExpanded(false);
-              }}
-            >
-              <span className={styles.cityOptionLabel}>{c.label}</span>
-              <span className={styles.radio} aria-hidden="true" />
-            </button>
-          ))}
+        <div id={panelId} className={styles.cityPanel}>
+          <PlaceSearch
+            mode="choose"
+            autoFocus
+            onPicked={(place) => {
+              onPick(place.cityId);
+              setExpanded(false);
+            }}
+          />
         </div>
       )}
     </div>
@@ -885,4 +987,14 @@ function StartTimes({ time, act }: { time: string | null; act: Act }) {
       })}
     </div>
   );
+}
+
+/** The line under Repeats: a group's members sign up each time (COURTAL-161), others get the invite (D8). */
+function repeatLine(
+  repeat: "weekly" | "biweekly" | string,
+  forGroup: boolean,
+  t: Messages["organise"],
+): string {
+  if (forGroup) return repeat === "weekly" ? t.repeatWeeklyGroup : t.repeatBiweeklyGroup;
+  return repeat === "weekly" ? t.repeatWeekly : t.repeatBiweekly;
 }

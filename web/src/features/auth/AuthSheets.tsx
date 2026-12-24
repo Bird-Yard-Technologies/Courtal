@@ -17,8 +17,9 @@ import { SIGN_IN_SHEET, SIGN_UP_SHEET } from "./sheet-names";
 import { checkEmail, EMAIL_MAX, PASSWORD_MAX } from "./validate";
 
 /**
- * Create account and Welcome back (screenshot 02-signup and the prototype's sign-in sheet): Apple, Google,
- * or email and password. There is no "About you" step (decision D3): a new person lands straight on Home.
+ * Create account and Welcome back (screenshot 02-signup and the prototype's sign-in sheet): Google, or email
+ * and password. The prototype's Apple button is left out until there is an Apple developer account.
+ * There is no "About you" step (decision D3): a new person lands straight on Home.
  *
  * @param management on the venue calendar: only Welcome back, and only with email and password.
  */
@@ -89,7 +90,7 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
         setBusy(true);
         const result = await signInWithGoogle(idToken);
         if (result.ok) {
-          enterApp();
+          enterApp({ newUser: result.newUser });
           return;
         }
         setBusy(false);
@@ -126,7 +127,7 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
     const result = signup ? await signUp(email, password, language) : await signIn(email, password);
     if (result.ok) {
       // Stays busy while Home loads.
-      enterApp();
+      enterApp({ newUser: result.newUser });
       return;
     }
     setBusy(false);
@@ -156,9 +157,6 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
       {management ? null : (
         <>
           <div className={styles.providers}>
-            <button type="button" className={styles.apple} onClick={() => showToast(t.appleUnavailable)}>
-              {signup ? t.continueWithApple : t.signInWithApple}
-            </button>
             <GoogleButton
               text={signup ? "continue_with" : "signin_with"}
               label={signup ? t.continueWithGoogle : t.signInWithGoogle}

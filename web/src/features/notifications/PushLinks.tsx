@@ -8,12 +8,12 @@ import { useMe } from "@/lib/me";
 import { keepPushSignUp } from "./push";
 import { OPEN_SHEET_MESSAGE } from "./push-support";
 
-/** The sheets a notification may open: a game or its chat, by the game's id. */
-const SHEET = /^(game|chat):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** The sheets a notification may open: a game or its chat by the game's id, or a group (COURTAL-177). */
+const SHEET = /^(game|chat|group):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * What ties push to the open app (COURTAL-80), mounted with the tabs:
- * - a tap on a notification opens its game or chat here, on top of the page you are on, when the service
+ * - a tap on a notification opens its game, chat or group here, on top of the page you are on, when the service
  *   worker finds this page open (service-worker.ts);
  * - when the app opens, the backend hears again about the push sign-up this browser already has.
  */

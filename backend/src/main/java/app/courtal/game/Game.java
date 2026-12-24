@@ -109,6 +109,43 @@ public class Game {
     @Column(name = "payment_method")
     private String paymentMethod;
 
+    /** A group's game: sign-up opens, closes and cancelling becomes late (COURTAL-156). */
+    @Column(name = "sign_up_opens_at")
+    private Instant signUpOpensAt;
+
+    @Column(name = "sign_up_closes_at")
+    private Instant signUpClosesAt;
+
+    @Column(name = "sign_up_late_after")
+    private Instant signUpLateAfter;
+
+    /** Closed below the group's minimum: {@code waiting} for the organiser's answer, or {@code playing} (COURTAL-190). */
+    @Column(name = "sign_up_below_minimum")
+    private String signUpBelowMinimum;
+
+    /** When the members who had not answered were reminded, 3 hours before sign-up closes (COURTAL-190). */
+    @Column(name = "sign_up_reminded_at")
+    private Instant signUpRemindedAt;
+
+    /** A game outside a group: leaving less than this many hours before the start is late (COURTAL-189). */
+    @Column(name = "late_cancel_hours")
+    private Integer lateCancelHours;
+
+    /** Notes for players, in the organiser's words (COURTAL-213); {@code null} when there are none. */
+    @Column
+    private String notes;
+
+    /** When the members were told sign-up is open, and when the list was decided. */
+    @Column(name = "sign_up_opened_at")
+    private Instant signUpOpenedAt;
+
+    @Column(name = "sign_up_decided_at")
+    private Instant signUpDecidedAt;
+
+    /** With the rotation rule, the subgroup with priority in this game (COURTAL-157). */
+    @Column(name = "sign_up_priority")
+    private String signUpPriority;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -324,6 +361,88 @@ public class Game {
 
     public void setPaymentMethod(String paymentMethod) {
         this.paymentMethod = paymentMethod;
+    }
+
+    public Instant getSignUpOpensAt() {
+        return signUpOpensAt;
+    }
+
+    public Instant getSignUpClosesAt() {
+        return signUpClosesAt;
+    }
+
+    public Instant getSignUpLateAfter() {
+        return signUpLateAfter;
+    }
+
+    public String getSignUpBelowMinimum() {
+        return signUpBelowMinimum;
+    }
+
+    public void setSignUpBelowMinimum(String value) {
+        this.signUpBelowMinimum = value;
+    }
+
+    public Instant getSignUpRemindedAt() {
+        return signUpRemindedAt;
+    }
+
+    public void setSignUpRemindedAt(Instant at) {
+        this.signUpRemindedAt = at;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public Integer getLateCancelHours() {
+        return lateCancelHours;
+    }
+
+    public void setLateCancelHours(Integer hours) {
+        this.lateCancelHours = hours;
+    }
+
+    /** When leaving starts to be late in a game outside a group, or {@code null} when it never is. */
+    public Instant lateCancelFrom() {
+        return lateCancelHours == null || startsAt == null
+                ? null
+                : startsAt.minus(java.time.Duration.ofHours(lateCancelHours));
+    }
+
+    /** The three times of sign-up, from the group's settings. */
+    public void setSignUpTimes(Instant opensAt, Instant closesAt, Instant lateAfter) {
+        this.signUpOpensAt = opensAt;
+        this.signUpClosesAt = closesAt;
+        this.signUpLateAfter = lateAfter;
+    }
+
+    public Instant getSignUpOpenedAt() {
+        return signUpOpenedAt;
+    }
+
+    public void setSignUpOpenedAt(Instant signUpOpenedAt) {
+        this.signUpOpenedAt = signUpOpenedAt;
+    }
+
+    public String getSignUpPriority() {
+        return signUpPriority;
+    }
+
+    public void setSignUpPriority(String signUpPriority) {
+        this.signUpPriority = signUpPriority;
+    }
+
+    public Instant getSignUpDecidedAt() {
+        return signUpDecidedAt;
+    }
+
+    public void setSignUpDecidedAt(Instant signUpDecidedAt) {
+        this.signUpDecidedAt = signUpDecidedAt;
     }
 
     public Instant getCreatedAt() {

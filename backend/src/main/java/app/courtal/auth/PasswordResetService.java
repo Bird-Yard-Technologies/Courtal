@@ -44,6 +44,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwords;
     private final PasswordPolicy policy;
     private final RefreshTokenService refreshTokens;
+    private final EmailConfirmationService confirmations;
     private final EmailSender emails;
     private final Clock clock;
     private final String webUrl;
@@ -54,6 +55,7 @@ public class PasswordResetService {
             PasswordEncoder passwords,
             PasswordPolicy policy,
             RefreshTokenService refreshTokens,
+            EmailConfirmationService confirmations,
             EmailSender emails,
             Clock clock,
             @Value("${courtal.web-url}") String webUrl) {
@@ -62,6 +64,7 @@ public class PasswordResetService {
         this.passwords = passwords;
         this.policy = policy;
         this.refreshTokens = refreshTokens;
+        this.confirmations = confirmations;
         this.emails = emails;
         this.clock = clock;
         this.webUrl = webUrl.replaceAll("/+$", "");
@@ -97,6 +100,29 @@ public class PasswordResetService {
         }
     }
 
+    /** A single-use link to choose a password, and when it stops working. */
+    public record Link(String url, Instant expiresAt) {}
+
+    /**
+     * A link to choose a password for an account the Courtal team set up, such as a venue admin's (COURTAL-234). It
+     * works once, for {@code validity}, and is used like a reset link.
+     */
+    @Transactional
+    public Link passwordLink(UUID userId, Duration validity) {
+        String token = "pr_" + random();
+        Instant now = clock.instant();
+        Instant expires = now.plus(validity);
+        jdbc.update(
+                "INSERT INTO password_reset_tokens (id, user_id, token_hash, created_at, expires_at)"
+                        + " VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID(),
+                userId,
+                RefreshTokenService.hash(token),
+                Timestamp.from(now),
+                Timestamp.from(expires));
+        return new Link(webUrl + "/reset-password?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8), expires);
+    }
+
     /** Sets the new password with a link's token. The token works once, within an hour. */
     @Transactional
     public void confirm(String token, String newPassword) {
@@ -120,12 +146,19 @@ public class PasswordResetService {
         identity.setPasswordHash(passwords.encode(newPassword));
         // The link came to this address, so the person reads it: the email counts as confirmed (COURTAL-167).
         user.confirmEmail(now);
-        // This link and every other open link of the account stop working.
+        // This link and every other open link of the account stop working, one to change the email included.
+        cancelLinks(userId);
+        confirmations.cancelChange(userId);
+        refreshTokens.revokeAll(userId);
+    }
+
+    /** Every open reset link of the account stops working. */
+    @Transactional
+    public void cancelLinks(UUID userId) {
         jdbc.update(
                 "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
-                Timestamp.from(now),
+                Timestamp.from(clock.instant()),
                 userId);
-        refreshTokens.revokeAll(userId);
     }
 
     private static Email message(User user, String link) {

@@ -13,8 +13,10 @@ const ro = { ref: shareReference("ro"), t: messagesFor("ro").share };
 function kitGame(changes: Partial<Game> = {}): Game {
   return {
     groupId: null,
+    lateCancelHours: null,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2",
+    notes: null,
     inviteLink: "https://courtal.app/g/7KQ2",
     status: "scheduled",
     title: "Football 6v6",

@@ -58,12 +58,29 @@ class AttendanceApiTest extends GameTestSupport {
         return group;
     }
 
-    /** Andrei's football game (Andrei in goal, Vlad by name in defence) with Mara and Ioana up front. */
+    /**
+     * Andrei's football game (Andrei in goal, Vlad by name in defence) with Mara and Ioana up front. In a group's game
+     * they sign up (COURTAL-156), with sign-up open already.
+     */
     JsonNode gameWithMaraAndIoana(ObjectNode body) throws Exception {
         JsonNode game = create(andrei, body);
-        ok(joinByLink(mara, game, "fwd"));
-        ok(joinByLink(ioana, game, "fwd"));
+        if (body.hasNonNull("groupId")) {
+            jdbc.update("UPDATE games SET sign_up_opens_at = now() - interval '1 minute' WHERE id = ?::uuid", id(game));
+            ok(signUp(mara, game, "fwd"));
+            ok(signUp(ioana, game, "fwd"));
+        } else {
+            ok(joinByLink(mara, game, "fwd"));
+            ok(joinByLink(ioana, game, "fwd"));
+        }
         return game;
+    }
+
+    HttpResponse<String> signUp(Person who, JsonNode game, String positionId) throws Exception {
+        return call(
+                who.token(),
+                "POST",
+                "/api/v1/games/" + id(game) + "/sign-up",
+                json.createObjectNode().put("positionId", positionId));
     }
 
     ObjectNode groupGame(JsonNode group, LocalDate day, boolean open) {
@@ -71,8 +88,12 @@ class AttendanceApiTest extends GameTestSupport {
         return body.put("groupId", id(group));
     }
 
+    /** Moves the game; cancelling becomes late at the group's time before the new start. */
     void startsIn(JsonNode game, String interval) {
-        jdbc.update("UPDATE games SET starts_at = now() + CAST(? AS interval) WHERE id = ?::uuid", interval, id(game));
+        jdbc.update(
+                "UPDATE games SET starts_at = now() + CAST(? AS interval), sign_up_late_after = NULL WHERE id = ?::uuid",
+                interval,
+                id(game));
     }
 
     static String split(JsonNode game) {
@@ -255,10 +276,10 @@ class AttendanceApiTest extends GameTestSupport {
         assertThat(myAttendance(mara, game)).isNull();
 
         // Leaving late and coming back is not a late cancel.
-        ok(joinByLink(radu, game, "def"));
+        ok(signUp(radu, game, "def"));
         ok(leave(radu, game));
         assertThat(records("user_id = ?::uuid", radu.id().toString())).isEqualTo(1);
-        ok(joinByLink(radu, game, "def"));
+        ok(signUp(radu, game, "def"));
         assertThat(records("user_id = ?::uuid", radu.id().toString())).isZero();
 
         ok(call(andrei.token(), "POST", "/api/v1/games/" + id(game) + "/payment-reminders", null));

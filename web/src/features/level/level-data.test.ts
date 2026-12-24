@@ -4,7 +4,7 @@ import { createApiClient } from "@/lib/api/client";
 import { currentMe, loadMe, resetMe, type Me } from "@/lib/me";
 
 import type { PlayerLevel } from "./level";
-import { loadSurvey, moveLevel, sendSurvey, setMyLevel } from "./level-data";
+import { loadSurvey, moveLevel, refreshPositions, sendSurvey, setMyLevel } from "./level-data";
 
 // The browser client, with an address Node can fetch and whatever `fetch` the test stubs.
 vi.mock("@/lib/api/browser", () => {
@@ -23,6 +23,7 @@ const ME: Me = {
   location: null,
   mainSport: "tennis",
   language: "en",
+  languageSetByHand: false,
   avatarUrl: null,
   sports: [
     { sportId: "tennis", levelId: "int", preferredPositionId: null },
@@ -39,6 +40,8 @@ const level = (sportId: string, value: number, adjustment = 0): PlayerLevel => (
   adjustment,
   band: { from: Math.floor(value), name: "Intermediate", description: "You control most situations." },
   surveyedAt: "2026-12-14T10:00:00Z",
+  surveyVersion: 1,
+  currentSurveyVersion: 1,
 });
 
 const json = (body: unknown, status = 200) =>
@@ -82,8 +85,11 @@ describe("level data", () => {
   it("sends the answers and gets the level", async () => {
     fetchMock.mockResolvedValueOnce(json(level("tennis", 3.4)));
     const answers = [{ questionId: "placement", answerId: "intermediate" }];
-    expect(await sendSurvey("tennis", answers)).toMatchObject({ sportId: "tennis", level: 3.4 });
-    expect(await sent()).toEqual({ call: "POST /api/v1/me/levels/tennis/survey", body: { answers } });
+    expect(await sendSurvey("tennis", 2, answers)).toMatchObject({ sportId: "tennis", level: 3.4 });
+    expect(await sent()).toEqual({
+      call: "POST /api/v1/me/levels/tennis/survey",
+      body: { version: 2, answers },
+    });
   });
 
   it("moves the level by an adjustment", async () => {
@@ -92,9 +98,15 @@ describe("level data", () => {
     expect(await sent()).toEqual({ call: "PATCH /api/v1/me/levels/tennis", body: { adjustment: 0.3 } });
   });
 
+  it("says when the survey changed since it was loaded", async () => {
+    fetchMock.mockResolvedValueOnce(json({ type: "survey-changed", status: 409 }, 409));
+    expect(await sendSurvey("tennis", 1, [])).toBe("changed");
+  });
+
   it("gives nothing when sending or moving fails", async () => {
+    fetchMock.mockResolvedValue(json({ status: 500 }, 500));
+    expect(await sendSurvey("tennis", 1, [])).toBeNull();
     fetchMock.mockResolvedValue(json({ status: 409 }, 409));
-    expect(await sendSurvey("tennis", [])).toBeNull();
     expect(await moveLevel("tennis", 0.3)).toBeNull();
   });
 
@@ -122,6 +134,27 @@ describe("level data", () => {
       setMyLevel(level("tennis", 3.9, 0.5));
       expect(currentMe()?.sports[0]).toMatchObject({ sportId: "tennis", level: 3.9 });
       expect(currentMe()?.sports).toHaveLength(2);
+    });
+  });
+
+  describe("refreshPositions", () => {
+    it("takes the position a survey answer set, and keeps the levels that are here", async () => {
+      setMyLevel(level("tennis", 3.4));
+      const sports = [ME.sports[0], { ...ME.sports[1], preferredPositionId: "gk" }];
+      fetchMock.mockResolvedValueOnce(json({ ...ME, sports }));
+      await refreshPositions();
+      expect(currentMe()?.sports).toEqual([
+        { sportId: "tennis", levelId: "int", level: 3.4, preferredPositionId: null },
+        { sportId: "football", levelId: "beg", preferredPositionId: "gk" },
+      ]);
+    });
+
+    it("changes nothing when the profile cannot be loaded", async () => {
+      fetchMock.mockResolvedValueOnce(json({ status: 500 }, 500));
+      await refreshPositions();
+      fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+      await refreshPositions();
+      expect(currentMe()).toEqual(ME);
     });
   });
 });

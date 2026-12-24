@@ -107,6 +107,29 @@ export function removeBlock({ id }: CourtBlock, api: ApiClient = browserApi()) {
   );
 }
 
+/** How many bookings the search shows. A longer name or number finds fewer. */
+const FOUND = 10;
+
+/**
+ * The bookings with a part of a name or a phone number, those that have not ended first. Null when they could
+ * not be asked for. The text goes in the body: it can be a phone number.
+ */
+export async function findBookings(
+  text: string,
+  api: ApiClient = browserApi(),
+): Promise<CourtBooking[] | null> {
+  try {
+    const { data } = await api.POST("/api/v1/management/bookings/search", {
+      params: { query: { limit: FOUND } },
+      body: { text },
+      headers: await csrfHeaders(api),
+    });
+    return data?.items ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadDays(from: string, to: string): Promise<Schedule | null> {
   try {
     const { data } = await browserApi().GET("/api/v1/management/schedule", {

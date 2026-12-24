@@ -66,6 +66,148 @@ public final class NotificationTexts {
         return title + " is on again on " + day + " at " + time + ". Confirm your spot.";
     }
 
+    /**
+     * Sign-up opened for a game of a group (COURTAL-156): "Sign-up is open for Football 6v6 on Thursday 17 December at
+     * 19:00. Sign up by Wednesday 20:00."
+     */
+    public static String signUpOpen(Language lang, String title, ZonedDateTime start, ZonedDateTime closes) {
+        String time = time(start);
+        String closesAt = time(closes);
+        if (lang == Language.ro) {
+            Locale ro = Locale.forLanguageTag("ro");
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", ro));
+            String by = closes.format(DateTimeFormatter.ofPattern("EEEE", ro));
+            return "S-a deschis înscrierea la " + title + ", " + day + ", la " + time + ". Înscrie-te până " + by
+                    + ", la " + closesAt + ".";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String by = closes.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH));
+        return "Sign-up is open for " + title + " on " + day + " at " + time + ". Sign up by " + by + " " + closesAt
+                + ".";
+    }
+
+    /**
+     * To the organiser when sign-up closed below the group's minimum (COURTAL-190): "Football 6v6 on Thursday 17
+     * December at 19:00 has 5 players, fewer than your minimum of 8. Play anyway or cancel the game."
+     */
+    public static String notEnoughPlayers(Language lang, String title, ZonedDateTime start, int players, int minimum) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            String who = players == 1 ? "un jucător" : ro(players, "jucători");
+            return title + ", " + day + ", la " + time + ", are " + who + ", mai puțini decât minimul tău de " + minimum
+                    + ". Joacă oricum sau anulează meciul.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String who = players == 1 ? "1 player" : players + " players";
+        return title + " on " + day + " at " + time + " has " + who + ", fewer than your minimum of " + minimum
+                + ". Play anyway or cancel the game.";
+    }
+
+    /**
+     * To a group's members who have not answered, 3 hours before sign-up closes (COURTAL-190): "Sign-up for Football
+     * 6v6 on Thursday 17 December at 19:00 closes at 20:00. Sign up, or choose Not this week."
+     */
+    public static String signUpReminder(Language lang, String title, ZonedDateTime start, ZonedDateTime closes) {
+        String time = time(start);
+        String closesAt = time(closes);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            return "Înscrierea la " + title + ", " + day + ", la " + time + ", se închide la " + closesAt
+                    + ". Înscrie-te sau alege „Nu săptămâna asta”.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        return "Sign-up for " + title + " on " + day + " at " + time + " closes at " + closesAt
+                + ". Sign up, or choose Not this week.";
+    }
+
+    /**
+     * The list of a group's game was decided: "You're in for Football 6v6 on Thursday 17 December at 19:00", or
+     * "You're a reserve, number 2, for Football 6v6 on Thursday 17 December at 19:00".
+     */
+    public static String signUpResult(Language lang, String title, ZonedDateTime start, Integer reservePlace) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            String when = title + ", " + day + ", la " + time;
+            return reservePlace == null ? "Joci la " + when : "Ești rezervă, numărul " + reservePlace + ", la " + when;
+        }
+        String when = title + " on " + start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)) + " at "
+                + time;
+        return reservePlace == null
+                ? "You're in for " + when
+                : "You're a reserve, number " + reservePlace + ", for " + when;
+    }
+
+    /**
+     * organiser_picks, to the organiser when the list is decided: "Choose who plays Football 6v6 on Thursday 17 December
+     * at 19:00. 3 spots are free and 5 people are waiting."
+     */
+    public static String organiserToPick(Language lang, String title, ZonedDateTime start, int free, int waiting) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            String spots = free == 1 ? "Un loc e liber" : ro(free, "locuri") + " sunt libere";
+            String people = waiting == 1 ? "o persoană așteaptă" : ro(waiting, "persoane") + " așteaptă";
+            return "Alege cine joacă la " + title + ", " + day + ", la " + time + ". " + spots + " și " + people + ".";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String spots = free == 1 ? "1 spot is free" : free + " spots are free";
+        String people = waiting == 1 ? "1 person is waiting" : waiting + " people are waiting";
+        return "Choose who plays " + title + " on " + day + " at " + time + ". " + spots + " and " + people + ".";
+    }
+
+    /**
+     * A free spot offered in a wave of a replacement (COURTAL-158): "A defender spot opened in Football 6v6 on Thursday
+     * 17 December at 19:00. The first to take it plays." {@code position} is the singular name, or null.
+     */
+    public static String spotOffer(Language lang, String title, ZonedDateTime start, String position) {
+        String time = time(start);
+        if (lang == Language.ro) {
+            String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+            return "S-a eliberat un loc" + (position == null ? "" : " de " + position) + " la " + title + ", " + day
+                    + ", la " + time + ". Primul care îl ia joacă.";
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+        String spot = position == null
+                ? "A spot"
+                : ("aeiou".indexOf(Character.toLowerCase(position.charAt(0))) >= 0 ? "An " : "A ") + position + " spot";
+        return spot + " opened in " + title + " on " + day + " at " + time + ". The first to take it plays.";
+    }
+
+    /** To the others offered the spot, once someone took it: "The free spot in Football 6v6 on Thursday 17 December was taken". */
+    public static String spotTaken(Language lang, String title, ZonedDateTime start) {
+        if (lang == Language.ro) {
+            return "Locul liber la " + title + ", " + roDay(start) + ", a fost luat";
+        }
+        return "The free spot in " + title + " on " + enDay(start) + " was taken";
+    }
+
+    /** To the organiser: "Mara took the free spot in Football 6v6 on Thursday 17 December". */
+    public static String spotFilled(Language lang, String name, String title, ZonedDateTime start) {
+        if (lang == Language.ro) {
+            return name + " a luat locul liber la " + title + ", " + roDay(start);
+        }
+        return name + " took the free spot in " + title + " on " + enDay(start);
+    }
+
+    /** To the organiser, when every wave passed: nobody took the spot, so they share the invite themselves. */
+    public static String spotNotFilled(Language lang, String title, ZonedDateTime start) {
+        if (lang == Language.ro) {
+            return "Nimeni nu a luat locul liber la " + title + ", " + roDay(start)
+                    + ". Trimite invitația ca să găsești pe cineva.";
+        }
+        return "Nobody took the free spot in " + title + " on " + enDay(start) + ". Share the invite to find someone.";
+    }
+
+    private static String roDay(ZonedDateTime start) {
+        return start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+    }
+
+    private static String enDay(ZonedDateTime start) {
+        return start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+    }
+
     /** The evening before (D29, Q5): "Football 6v6 tomorrow at 19:00, Făget Sport Arena". */
     public static String gameReminder(Language lang, String title, ZonedDateTime start, LocalDate today, String venue) {
         return title + " " + when(lang, start, today) + ", " + venue;

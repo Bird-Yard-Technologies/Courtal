@@ -149,6 +149,8 @@ export function TimeGrid({
         key={`${item.id}@${columns[index].date}`}
         type="button"
         className={styles.tile}
+        // For the search, which opens the card of a booking it found (CalendarView.tsx).
+        data-item={item.id}
         data-tone={tone}
         // Half an hour is half as high as a 44 px target, and there is always the search (COURTAL-240).
         data-small-target-ok={visible.to - visible.from < 60 || undefined}

@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -61,6 +63,25 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
         return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
     }
 
+    /** A file larger than the server reads at all: the same problem as one just over the limit the app checks. */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        boolean photo = request.getDescription(false).endsWith("/photo");
+        FieldError error = photo
+                ? new FieldError("photo", "Choose a photo of at most 5 MB.")
+                : new FieldError("screenshot", "Keep the screenshot under 5 MB.");
+        return createResponseEntity(validationProblem(List.of(error)), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /** A form without a file it needs. */
+    @Override
+    protected ResponseEntity<Object> handleMissingServletRequestPart(
+            MissingServletRequestPartException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldError> errors = List.of(new FieldError(ex.getRequestPartName(), "Choose a file."));
+        return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
     /** Errors the API reports on purpose, with their own type. */
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ProblemDetail> handleApiException(ApiException ex) {
@@ -68,6 +89,7 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
         problem.setType(ex.type());
         problem.setTitle(ex.title());
         problem.setDetail(ex.getMessage());
+        ex.properties().forEach(problem::setProperty);
         ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.status());
         if (ex.retryAfterSeconds() != null) {
             response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));

@@ -1,5 +1,5 @@
 import { plural } from "@/features/games/card";
-import { LEVEL_BARS, levelBars, levelText, type PlayerLevel } from "@/features/level/level";
+import { fromOlderSurvey, LEVEL_BARS, levelBars, levelText, type PlayerLevel } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
@@ -44,7 +44,8 @@ export type LevelRow = {
 /**
  * The Level card's rows: every sport you play (from your profile) or have played (from your stats), in the
  * seed's order. A sport whose survey you took shows that level, with the band's name once your levels have
- * loaded. The others show as unleveled: a level set before the surveys is not a 0 to 7 level (D24).
+ * loaded. The others show as unleveled: a level set before the surveys is not a 0 to 7 level (D24). A level
+ * from an older survey than the sport's survey now offers the new one in place of the games played (COURTAL-181).
  */
 export function levelRows(
   sports: readonly MySport[],
@@ -57,6 +58,7 @@ export function levelRows(
   const mine = new Map(sports.map((sport) => [sport.sportId, sport]));
   const played = new Map((stats?.sports ?? []).map((sport) => [sport.sportId, sport]));
   const bands = new Map((levels ?? []).map((level) => [level.sportId, level.band.name]));
+  const older = new Set((levels ?? []).filter(fromOlderSurvey).map((level) => level.sportId));
   return ref.sports
     .filter((sport) => mine.has(sport.id) || played.has(sport.id))
     .map((sport) => {
@@ -71,7 +73,7 @@ export function levelRows(
           bars: LEVEL_BARS,
           filled: levelBars(surveyed),
           surveyed: true,
-          note,
+          note: older.has(sport.id) ? t.newSurvey : note,
         };
       }
       return {
@@ -84,6 +86,50 @@ export function levelRows(
         note,
       };
     });
+}
+
+/** A row of the Preferred position card: the sport and the position you like to play, or "No preference". */
+export type PositionRow = { sportId: string; sport: string; position: string };
+
+/**
+ * The Preferred position card's rows (COURTAL-195): the Level card's sports that have positions, in the
+ * seed's order. Organisers see the position on your requests, and the game sheet picks it for you.
+ */
+export function positionRows(
+  sports: readonly MySport[],
+  stats: MyStats | null | undefined,
+  ref: ProfileReference,
+  t: Texts,
+): PositionRow[] {
+  const mine = new Map(sports.map((sport) => [sport.sportId, sport.preferredPositionId]));
+  const played = new Set((stats?.sports ?? []).map((sport) => sport.sportId));
+  return ref.sports
+    .filter((sport) => ref.positions[sport.id] && (mine.has(sport.id) || played.has(sport.id)))
+    .map((sport) => ({
+      sportId: sport.id,
+      sport: sport.label,
+      position:
+        ref.positions[sport.id].find((position) => position.id === mine.get(sport.id))?.label ??
+        t.noPreference,
+    }));
+}
+
+/** Your sports with one more, as they are when it is already there: its level and position stay. */
+export function withSport(sports: readonly MySport[], sportId: string): MySport[] {
+  return sports.some((sport) => sport.sportId === sportId)
+    ? [...sports]
+    : [...sports, { sportId, levelId: null, preferredPositionId: null }];
+}
+
+/** Your sports with the position you prefer in one of them; `null` for no preference. */
+export function withPosition(
+  sports: readonly MySport[],
+  sportId: string,
+  preferredPositionId: string | null,
+): MySport[] {
+  return withSport(sports, sportId).map((sport) =>
+    sport.sportId === sportId ? { ...sport, preferredPositionId } : sport,
+  );
 }
 
 /** The sports you can still add: those in the seed not yet on your profile or in your stats, in order. */
@@ -177,6 +223,20 @@ function tile(date: string | undefined, language: Language): { month: string; da
  * A game you asked to join or are in: "Waiting for Mara" with Cancel, or "Confirmed" with Leave. A spot a
  * repeating game kept for you says "Not confirmed yet" until you confirm it on the game sheet (D8).
  */
+/** Where you stand in a game of your group (COURTAL-162), or null for any other game. */
+function groupStatus(game: MyGame, t: Texts, language: Language): string | null {
+  if (game.myStatus === null && game.signUpClosesAt) {
+    const closes = game.signUpClosesAt;
+    return format(t.signUpBy, {
+      when: `${shortDate(bucharestDate(closes), language)}, ${bucharestTime(closes)}`,
+    });
+  }
+  if (game.myStatus === "signed_up") return t.waitingList;
+  if (game.myStatus === "reserve") return format(t.reserve, { n: game.myReservePlace ?? 1 });
+  if (game.myStatus === "declined_week") return t.notThisWeek;
+  return null;
+}
+
 export function joinedRow(game: MyGame, t: Texts, language: Language): GameRow {
   const date = game.startsAt ? bucharestDate(game.startsAt) : undefined;
   const title = game.startsAt
@@ -193,7 +253,7 @@ export function joinedRow(game: MyGame, t: Texts, language: Language): GameRow {
       ? format(t.waitingFor, { name: game.organiserFirstName })
       : game.myStatus === "to_confirm"
         ? t.toConfirm
-        : t.confirmed,
+        : (groupStatus(game, t, language) ?? t.confirmed),
     statusTone: game.myStatus === "accepted" ? "green" : "grey",
     action: waiting ? "cancel" : "leave",
     actionText: waiting ? t.cancel : t.leave,

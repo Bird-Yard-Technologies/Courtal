@@ -47,7 +47,8 @@ export function whenText(game: GameDetail, t: Texts, language: Language, today: 
 
 /** Every spot in the game: the players in it (organiser and friends added by name included) and the free ones. */
 export function totalSpots(game: GameDetail): number {
-  return game.players.length + game.spotsOpen;
+  // Who left after the late time is still listed for the organiser, but holds no spot (COURTAL-192).
+  return game.players.filter((player) => !player.leftLate).length + game.spotsOpen;
 }
 
 /** The four boxes under the hero: When, Format, Level, Spots open. */
@@ -87,14 +88,29 @@ export function mapsUrl(venueName: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venueName}, Cluj-Napoca`)}`;
 }
 
+/**
+ * The game's calendar file, for Add to calendar (COURTAL-203): for the organiser and the players with a spot,
+ * as on the invite page. Null for anyone else, a game without a time, and one that was cancelled or is over.
+ */
+export function calendarUrl(
+  game: Pick<GameDetail, "id" | "status" | "startsAt" | "myStatus">,
+): string | null {
+  const playing = game.myStatus === "accepted" || game.myStatus === "organiser";
+  return playing && game.startsAt && game.status === "scheduled"
+    ? `/api/v1/games/${game.id}/calendar.ics`
+    : null;
+}
+
 /** The positions you can pick, with how many are open; only those with a free spot. */
 export function pickablePositions(
   game: GameDetail,
   ref: GameSheetReference,
 ): { positionId: string; label: string; open: number }[] {
   if (!game.positionsEnabled) return [];
+  // In a group's game a member may sign up for a full position too, and waits among its reserves.
+  const group = !!game.signUp;
   return game.openPositions.flatMap(({ positionId, open }) =>
-    positionId && open > 0
+    positionId && (open > 0 || group)
       ? [{ positionId, label: ref.positions[positionId]?.label ?? positionId, open }]
       : [],
   );
@@ -117,7 +133,34 @@ export function closedNote(game: GameDetail, t: Texts): string | null {
  * before you have asked.
  */
 export function showsPicker(game: GameDetail, t: Texts): boolean {
+  // A group's game (COURTAL-162): while sign-up is open or decided, before you answer or after "Not this week".
+  if (game.signUp && game.myStatus !== "organiser") {
+    return (
+      game.positionsEnabled &&
+      game.status === "scheduled" &&
+      game.signUp.state !== "not_open" &&
+      (!game.myStatus || game.myStatus === "declined_week")
+    );
+  }
   return game.positionsEnabled && !game.myStatus && closedNote(game, t) === null;
+}
+
+/** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. */
+export function whenAt(timestamp: string, t: Texts, language: Language): string {
+  return format(t.whenAt, {
+    date: shortDate(bucharestDate(timestamp), language),
+    time: bucharestTime(timestamp),
+  });
+}
+
+/** Whether leaving now counts as a late cancellation: after the group's late time (COURTAL-162). */
+export function leavingIsLate(game: GameDetail, now: number): boolean {
+  if (game.signUp) return Date.parse(game.signUp.lateAfter) <= now;
+  // A game outside a group: its own late time, so many hours before the start (COURTAL-192).
+  if (game.lateCancelHours && game.startsAt) {
+    return Date.parse(game.startsAt) - game.lateCancelHours * 3_600_000 <= now;
+  }
+  return false;
 }
 
 /** "1 open", "3 open": how many spots a position has left. */
@@ -142,11 +185,27 @@ export function validPick(game: GameDetail, picked: string | null, ref: GameShee
   return picked && pickablePositions(game, ref).some((p) => p.positionId === picked) ? picked : null;
 }
 
+/**
+ * The position picked for you before you pick one (COURTAL-195): the one you prefer in the game's sport,
+ * when it has a free spot. A full one of a group's game is left for you to choose.
+ */
+export function preferredPick(
+  game: GameDetail,
+  mySports: readonly components["schemas"]["MySport"][],
+  ref: GameSheetReference,
+): string | null {
+  const preferred = mySports.find((sport) => sport.sportId === game.sportId)?.preferredPositionId;
+  const open = pickablePositions(game, ref).some((p) => p.positionId === preferred && p.open > 0);
+  return preferred && open ? preferred : null;
+}
+
 export type PlayerRow = {
   key: string;
   userId: string | null;
   name: string;
   initial: string;
+  /** Their photo, when you may see it (decision D29, Q3). */
+  photo: string | null;
   tone: "player" | "you" | "organiser";
   /** "Intermediate, 27 games", or "27 games" when the player has not set a level (D3). Empty for a guest. */
   sub: string;
@@ -185,6 +244,7 @@ export function playerRows(
           ? format(t.organiser, { name: player.firstName })
           : player.firstName,
       initial: player.initial,
+      photo: player.avatarUrl,
       tone: isMe ? "you" : player.organiser ? "organiser" : "player",
       // A friend added by name has no account, so no level or games to show.
       sub: player.guest ? "" : format(t.levelGames, { level: playerLevel(player.level, t, language), games }),
@@ -236,4 +296,23 @@ export function problemMessage(type: string | undefined, fallback: string, t: Te
     default:
       return fallback;
   }
+}
+
+/**
+ * The spots offered to you that the game sheet shows (COURTAL-164), and whether one can still be taken:
+ * without those someone else took, and with those that ended, which stay as a plain line also once the
+ * game no longer lists them. The organiser has none.
+ */
+export function spotOffers(
+  game: GameDetail,
+  mine: boolean,
+  lost: readonly string[],
+  ended: readonly GameDetail["mySpotOffers"][number][],
+): { offers: GameDetail["mySpotOffers"]; offering: boolean } {
+  if (mine) return { offers: [], offering: false };
+  // Older answers may lack the field: no offers then.
+  const listed = (game.mySpotOffers ?? []).filter((offer) => !lost.includes(offer.id));
+  const gone = ended.filter((offer) => offer.gameId === game.id && !listed.some((o) => o.id === offer.id));
+  const offers = [...listed, ...gone];
+  return { offers, offering: offers.some((offer) => !ended.some((e) => e.id === offer.id)) };
 }

@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
-import { levelOf } from "./level-fixtures";
+import { levelOf, NEW_SHAPE_FOOTBALL } from "./level-fixtures";
 import { ME, setUpProfile } from "./profile-fixtures";
 
 /*
@@ -321,6 +321,96 @@ test.describe("Level survey", () => {
     await page.keyboard.press("Enter");
     await expect(sheet.getByText("Question 2 of 8")).toBeVisible();
     await expect(sheet.locator(":focus")).toContainText("Question 2 of 8");
+  });
+
+  test("shows a follow-up only after its answer, and drops it when you go back and change that answer", async ({
+    page,
+    baseURL,
+  }) => {
+    // COURTAL-181: a context question, a keeper follow-up in place of the ball question, a line above a
+    // question and a second line under an answer.
+    const server = await setUpProfile(page, baseURL, { surveys: { football: NEW_SHAPE_FOOTBALL } });
+    await openProfile(page);
+    await openSurvey(page);
+    const sheet = sheetOf(page);
+    await sheet.getByRole("button", { name: "Start" }).click();
+
+    // Before an answer, the follow-ups are not counted.
+    await expect(sheet.getByRole("progressbar")).toHaveAccessibleName("Question 1 of 2");
+    await expect(sheet.getByRole("group", { name: /^Where do you usually play\?/ })).toBeVisible();
+    await expect(sheet.getByText("This does not change your level.")).toBeVisible();
+    await sheet.getByRole("radio", { name: "In goal" }).check();
+    await expect(sheet.getByRole("progressbar")).toHaveAccessibleName("Question 1 of 3");
+    await expectLayoutOk(page, { within: SHEET });
+    expect((await new AxeBuilder({ page }).include(SHEET).analyze()).violations).toEqual([]);
+
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await expect(sheet.getByRole("group", { name: "In goal..." })).toBeVisible();
+    await expect(sheet.getByRole("progressbar")).toHaveAccessibleName("Question 2 of 3");
+    await sheet.getByRole("radio", { name: "I have played in goal for a club" }).check();
+
+    // Back to the first question: another answer hides the keeper question and shows the ball question.
+    await sheet.getByRole("button", { name: "Back" }).click();
+    await sheet.getByRole("radio", { name: "At the back" }).check();
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await expect(sheet.getByRole("group", { name: "When the ball comes to you..." })).toBeVisible();
+    await expect(sheet.getByText("Think of a normal game against players at your level.")).toBeVisible();
+    await expect(sheet.getByText("And pass to a teammate most of the time.")).toBeVisible();
+    await expect(sheet.getByRole("progressbar")).toHaveAccessibleName("Question 2 of 3");
+    await expectLayoutOk(page, { within: SHEET });
+    await sheet.getByRole("radio", { name: /^I control it with one touch/ }).check();
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await sheet.getByRole("radio", { name: "More than 5 years" }).check();
+    await sheet.getByRole("button", { name: "See your level" }).click();
+
+    // (3.5 x 2 + 4.5) / 3: the position is not scored, and the keeper answer is not sent.
+    await expect(sheet.getByText("Your level: 3.8", { exact: true })).toBeVisible();
+    expect(server.writes[0].body).toEqual({
+      version: 2,
+      answers: [
+        { questionId: "position", answerId: "def" },
+        { questionId: "ball", answerId: "2" },
+        { questionId: "years", answerId: "over5" },
+      ],
+    });
+  });
+
+  test("starts again with the new questions when the survey changed while you answered", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUpProfile(page, baseURL, {
+      changeSurvey: { sportId: "football", to: NEW_SHAPE_FOOTBALL },
+    });
+    await openProfile(page);
+    await openSurvey(page);
+    const sheet = sheetOf(page);
+    await sheet.getByRole("button", { name: "Start" }).click();
+    await answerAll(sheet, 2);
+    await sheet.getByRole("button", { name: "See your level" }).click();
+
+    await expect(toast(page)).toContainText("The questions have changed. Start again with the new ones.");
+    expect((server.writes[0].body as { version: number }).version).toBe(1);
+    await sheet.getByRole("button", { name: "Start" }).click();
+    await expect(sheet.getByRole("progressbar")).toHaveAccessibleName("Question 1 of 2");
+    await expect(sheet.getByRole("radio", { checked: true })).toHaveCount(0);
+  });
+
+  test("offers the new survey for a level from an older one", async ({ page, baseURL }) => {
+    const older = levelOf("tennis", 3.4, 0, "en", 1, 2);
+    await setUpProfile(page, baseURL, {
+      me: { ...ME, sports: ME.sports.map((s) => (s.sportId === "tennis" ? { ...s, level: 3.4 } : s)) },
+      levels: [older],
+    });
+    await openProfile(page);
+    await expect(row(page, "Tennis")).toHaveText(/^Tennis3\.4 IntermediateTake the new survey/);
+    await openSurvey(page, "Tennis");
+    const sheet = sheetOf(page);
+    await expect(sheet.getByText("Your level: 3.4", { exact: true })).toBeVisible();
+    await expect(sheet).toContainText("The tennis questions have changed since you answered them.");
+    await expectLayoutOk(page, { within: SHEET });
+    await sheet.getByRole("button", { name: "Take the new survey" }).click();
+    await expect(sheet.getByRole("progressbar")).toBeVisible();
   });
 
   test.describe("in a Romanian browser", () => {

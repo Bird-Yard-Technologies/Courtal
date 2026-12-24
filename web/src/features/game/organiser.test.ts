@@ -11,6 +11,7 @@ import {
   organiserInfo,
   organiserPlayerRows,
   personOf,
+  bandName,
   requestRows,
   visibilityLabel,
   type JoinRequest,
@@ -23,11 +24,14 @@ const ro = { ref: gameSheetReference("ro"), t: messagesFor("ro").gameSheet };
 const TODAY = "2026-12-10";
 
 const player = (changes: Partial<PlayerSummary>): PlayerSummary => ({
+  leftLate: false,
+  preferredPositionId: null,
   level: 3.9,
   membershipId: "11111111-1111-4111-8111-111111111111",
   userId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
   firstName: "Vlad",
   initial: "V",
+  avatarUrl: null,
   levelId: "int",
   gamesPlayed: 27,
   positionId: "def",
@@ -67,8 +71,11 @@ function mine(changes: Partial<GameDetail> = {}): GameDetail {
     mySpotOffers: [],
     myAttendance: null,
     myReservePlace: null,
+    lateCancelHours: null,
+    myLeftLate: false,
     id: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
     code: "7KQ2WD",
+    notes: null,
     status: "scheduled",
     title: "Football 6v6",
     sportId: "football",
@@ -172,6 +179,13 @@ describe("the organiser sheet", () => {
 });
 
 describe("Want to join", () => {
+  it("has the requester's photo, which the organiser may see (D29, Q3)", () => {
+    const game = mine();
+    const photo = "/api/v1/players/aaaa1111-1111-4111-8111-111111111111/photo?v=1";
+    game.requests![0].player.avatarUrl = photo;
+    expect(requestRows(game, en.ref, en.t, "en").map((row) => row.photo)).toEqual([photo, null]);
+  });
+
   it("lists each request with the position and the level, as the prototype writes them", () => {
     expect(requestRows(mine(), en.ref, en.t, "en")).toEqual([
       {
@@ -179,7 +193,9 @@ describe("Want to join", () => {
         userId: "aaaa1111-1111-4111-8111-111111111111",
         name: "Andrei",
         initial: "A",
+        photo: null,
         sub: "Goalkeeper, level 3.9",
+        lines: ["Intermediate, from the survey", "27 games played"],
         canAccept: true,
       },
       {
@@ -187,10 +203,47 @@ describe("Want to join", () => {
         userId: "bbbb1111-1111-4111-8111-111111111111",
         name: "Sorin",
         initial: "S",
+        photo: null,
         // No level from the survey: unleveled, whatever they set before it (decisions D7 and D24).
         sub: "Defender, unleveled",
+        lines: ["27 games played"],
         canAccept: true,
       },
+    ]);
+  });
+
+  it("names the band, the games played and the preferred position (COURTAL-194)", () => {
+    const game = mine({
+      requests: [
+        request({ player: { ...request().player, level: 2.4, gamesPlayed: 1, preferredPositionId: "gk" } }),
+      ],
+    });
+    expect(requestRows(game, en.ref, en.t, "en")[0].lines).toEqual([
+      "Improver, from the survey",
+      "1 game played",
+      "Usually plays goalkeeper",
+    ]);
+    const none = mine({ requests: [request({ player: { ...request().player, gamesPlayed: 0 } })] });
+    expect(requestRows(none, en.ref, en.t, "en")[0].lines).toContain("No games played yet");
+    expect(requestRows(game, ro.ref, ro.t, "ro")[0].lines[0]).toBe("În progres, din chestionar");
+  });
+
+  it("adds the organiser's own level in a game for two", () => {
+    const game = mine({ players: [ME], spotsOpen: 1, requests: [request()] });
+    expect(requestRows(game, en.ref, en.t, "en")[0].lines.at(-1)).toMatch(/^You: (level [\d.]+|unleveled)$/);
+  });
+
+  it("names every band from the survey's table", () => {
+    expect([0, 0.9, 1, 2.95, 3, 4.5, 5, 6, 7].map((level) => bandName(level, en.t))).toEqual([
+      "New to the sport",
+      "New to the sport",
+      "Beginner",
+      "Improver",
+      "Intermediate",
+      "Advanced",
+      "Expert",
+      "Elite",
+      "Elite",
     ]);
   });
 
@@ -245,6 +298,13 @@ describe("Players", () => {
       "Forward",
     ]);
     expect(organiserPlayerRows(mine(), ro.ref, ro.t, toConfirm)[1].sub).toBe("Fundaș, încă neconfirmat");
+  });
+
+  it("marks a player who left late, for the organiser, with no Remove (COURTAL-192)", () => {
+    const game = mine({ players: [ME, player({ leftLate: true })] });
+    const row = organiserPlayerRows(game, en.ref, en.t)[1];
+    expect([row.sub, row.canRemove]).toEqual(["Left late", false]);
+    expect(organiserPlayerRows(game, ro.ref, ro.t)[1].sub).toBe("A plecat târziu");
   });
 
   it("offers no Remove without the id the API removes by", () => {

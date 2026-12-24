@@ -10,22 +10,19 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code /api/v1/whatsapp}: the addresses Meta and the venue calendar call for the WhatsApp booking bot (decision D30).
- * No sign-in: {@link WhatsAppFilter} answers 404 while the bot is off and checks Meta's and the calendar's signatures
- * before this runs.
+ * {@code /api/v1/whatsapp}: the addresses Meta calls for the WhatsApp booking bot (decision D30). No sign-in:
+ * {@link WhatsAppFilter} answers 404 while the bot is off and checks Meta's signature before this runs.
  */
 @RestController
 class WhatsAppController implements WhatsappApi {
 
     private final WhatsAppSettings settings;
     private final Inbox inbox;
-    private final CalendarEvents events;
     private final JsonMapper json;
 
-    WhatsAppController(WhatsAppSettings settings, Inbox inbox, CalendarEvents events, JsonMapper json) {
+    WhatsAppController(WhatsAppSettings settings, Inbox inbox, JsonMapper json) {
         this.settings = settings;
         this.inbox = inbox;
-        this.events = events;
         this.json = json;
     }
 
@@ -41,12 +38,5 @@ class WhatsAppController implements WhatsappApi {
     public ResponseEntity<Void> receiveWhatsAppWebhook(String xHubSignature256, Map<String, Object> requestBody) {
         inbox.accept(json.valueToTree(requestBody));
         return ResponseEntity.ok().build();
-    }
-
-    @Override
-    public ResponseEntity<Void> receiveCalendarEvent(
-            String xCourtalSignature, String xCourtalTimestamp, Map<String, Object> requestBody) {
-        events.accept(json.valueToTree(requestBody));
-        return ResponseEntity.noContent().build();
     }
 }

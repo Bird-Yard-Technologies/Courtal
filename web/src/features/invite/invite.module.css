@@ -99,6 +99,14 @@
   margin: 0 0 0.625rem;
 }
 
+.notes {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -201,4 +209,15 @@
 .lone h1,
 .lone p {
   margin: 0;
+}
+
+/* Accept and Decline on a group's link (COURTAL-160), side by side, one under the other when the text is big. */
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.answers > * {
+  flex: 1 1 9rem;
 }

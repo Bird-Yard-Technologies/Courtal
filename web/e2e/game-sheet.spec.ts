@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
+import { png } from "./photo-fixtures";
 import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION, type FakePush } from "./push-fixtures";
 
 /*
@@ -11,6 +12,11 @@ import { fakePush, pushSeen, setUpNotifications, SUBSCRIPTION, type FakePush } f
  * so that "the organiser accepts" is the test changing it. The time is fixed at Thursday 10 December 2026,
  * 15:00 in Cluj. Until sign-in exists on the website (COURTAL-54 and 55), the tests set the session cookie.
  */
+
+/** The tests' time: Thursday 10 December 2026, 15:00 in Cluj. */
+const NOW = new Date("2026-12-10T13:00:00Z");
+/** How often an open sheet asks again while you wait (POLL_MS in use-game-detail.ts). */
+const POLL_MS = 5_000;
 
 const ME_ID = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
 const ME = {
@@ -164,11 +170,19 @@ type Server = {
   payment: object | null;
 };
 
-async function setUp(page: Page, baseURL: string | undefined, status: Status = null) {
+/** `prefers` is the position you set for football in Profile (COURTAL-195). */
+async function setUp(page: Page, baseURL: string | undefined, status: Status = null, prefers?: string) {
   const server: Server = { status, asked: [], spotDeleted: 0, profilesAsked: [], payment: null };
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
-  await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
-  await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: ME }));
+  await page.clock.setFixedTime(NOW);
+  await page.route("**/api/v1/me", (route: Route) =>
+    route.fulfill({
+      json: {
+        ...ME,
+        sports: prefers ? [{ sportId: "football", levelId: null, preferredPositionId: prefers }] : [],
+      },
+    }),
+  );
   await page.route("**/api/v1/auth/csrf", (route: Route) => route.fulfill({ status: 204 }));
   // The list keeps what it said when the page loaded, as a real list would until it is loaded again.
   const listed = status;
@@ -306,6 +320,30 @@ test.describe("Game sheet", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("picks the position you prefer when it is open, and lets you pick another", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, null, "gk");
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByRole("radio", { name: /Goalkeeper/ })).toBeChecked();
+    await expect(s.getByRole("button", { name: "Ask to join as goalkeeper" })).toBeEnabled();
+    await s.getByRole("radio", { name: /Forward/ }).click();
+    await s.getByRole("button", { name: "Ask to join as forward" }).click();
+    await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
+    expect(server.asked).toEqual([{ positionId: "fwd" }]);
+  });
+
+  test("picks nothing for you when the position you prefer is full", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, null, "mid");
+    await openFromHome(page);
+    const picker = sheet(page).getByRole("group", { name: "Pick your position" });
+    await expect(picker.getByRole("radio")).toHaveCount(3);
+    await expect(picker.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(sheet(page).getByRole("button", { name: "Pick a position first" })).toBeDisabled();
+  });
+
   test("asks to join as the position picked, waits for the organiser, and cancels", async ({
     page,
     baseURL,
@@ -421,13 +459,15 @@ test.describe("Game sheet", () => {
   }
 
   test("shows the accept without a reload while the sheet is open", async ({ page, baseURL }) => {
+    await page.clock.install({ time: NOW });
     const server = await setUp(page, baseURL, "requested");
     await openFromHome(page);
     await expect(sheet(page).getByText("Waiting for Vlad to accept you")).toBeVisible();
 
-    // Vlad accepts in his browser.
+    // Vlad accepts in his browser; the sheet asks again every few seconds.
     server.status = "accepted";
-    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible({ timeout: 12_000 });
+    await page.clock.runFor(POLL_MS);
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
     await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
   });
 
@@ -447,6 +487,95 @@ test.describe("Game sheet", () => {
     await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
     await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
     await expect(card(page)).toContainText("You're in");
+  });
+
+  test("shows the organiser's notes as plain text, and reports them (COURTAL-214)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    // The longest note: lines of its own, an address that must not become a link, and a word with no break.
+    const start = "No slide tackles.\nexample.com is text here.\n";
+    const notes = start + "w".repeat(200 - start.length);
+    await page.route("**/api/v1/games/*/detail", (route: Route) =>
+      route.fulfill({ json: { ...detail(null), notes } }),
+    );
+    const reports: unknown[] = [];
+    await page.route("**/api/v1/reports", (route: Route) => {
+      reports.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: { id: GAME_ID, createdAt: "2026-12-10T13:00:00Z" } });
+    });
+    await openFromHome(page);
+    const shown = sheet(page).getByRole("region", { name: "Notes for players" });
+    await expect(shown.locator("p")).toHaveText(notes, { useInnerText: true });
+    await expect(shown.getByRole("link")).toHaveCount(0);
+    await shown.scrollIntoViewIfNeeded();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    const results = await new AxeBuilder({ page }).include('dialog[data-sheet="game"]').analyze();
+    expect(results.violations).toEqual([]);
+
+    await shown.getByRole("button", { name: "Report these notes" }).click();
+    const report = page.locator('dialog[data-sheet="report"]');
+    await expect(report.getByRole("heading", { name: "Report these notes" })).toBeVisible();
+    await expect(report.getByRole("blockquote")).toContainText("No slide tackles.");
+    await report.getByRole("radio").nth(1).check();
+    await report.getByRole("button", { name: "Send report" }).click();
+    await expect(toast(page, "Vlad")).toBeVisible();
+    expect(reports).toEqual([{ gameId: GAME_ID, reason: "offensive" }]);
+  });
+
+  test("shows the photos the API sends, and the initial for one that does not load", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL, "accepted");
+    const photo = (userId: string) => `/api/v1/players/${userId}/photo?v=1`;
+    // Vlad's and Cristi's photos are sent, Ana's is not. Cristi's was replaced meanwhile: 404.
+    await page.route("**/api/v1/games/*/detail", (route: Route) => {
+      const game = detail("accepted");
+      const players = game.players.map((player) => ({
+        ...player,
+        avatarUrl: player.userId === VLAD_ID || player.userId === CRISTI_ID ? photo(player.userId) : null,
+      }));
+      return route.fulfill({ json: { ...game, players } });
+    });
+    await page.route("**/api/v1/players/*/photo?*", (route: Route) =>
+      route.request().url().includes(VLAD_ID)
+        ? route.fulfill({ contentType: "image/png", body: png(40, 40, [17, 120, 213]) })
+        : route.fulfill({ status: 404, json: { status: 404 } }),
+    );
+    await openFromHome(page);
+    const players = sheet(page).getByRole("list", { name: "Players" }).getByRole("listitem");
+    await expect(players.nth(0).locator("img")).toHaveAttribute("src", photo(VLAD_ID));
+    await expect(players.nth(1)).toContainText("Cristi");
+    await expect(players.nth(1).locator("img")).toHaveCount(0);
+    await expect(players.nth(2).locator("img")).toHaveCount(0);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+
+  test("adds the game to the calendar once you have a spot", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}/calendar.ics`, (route: Route) =>
+      route.fulfill({
+        contentType: "text/calendar",
+        headers: { "Content-Disposition": 'attachment; filename="courtal.ics"' },
+        body: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
+      }),
+    );
+    await openFromHome(page);
+    const add = sheet(page).getByRole("link", { name: "Add to calendar" });
+    await expect(add).toHaveCount(0);
+
+    server.status = "accepted";
+    await page.reload();
+    await expect(sheet(page).getByText("You're in", { exact: true })).toBeVisible();
+    await expect(add).toHaveAttribute("href", `/api/v1/games/${GAME_ID}/calendar.ics`);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    const download = page.waitForEvent("download");
+    await add.click();
+    expect((await download).url()).toContain(`/api/v1/games/${GAME_ID}/calendar.ics`);
+    // The sheet stays open.
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
   });
 
   test("shows You're in with Leave, which asks first, and Group chat", async ({ page, baseURL }) => {
@@ -481,7 +610,61 @@ test.describe("Game sheet", () => {
     expect(server.spotDeleted).toBe(1);
   });
 
+  test("leaving before the game's late time says nothing about it (COURTAL-192)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL, "accepted");
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ json: { ...detail("accepted"), lateCancelHours: 24 } }),
+    );
+    await page.goto(`/?sheet=game:${GAME_ID}`);
+    await sheet(page).getByRole("button", { name: "Leave this game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(confirm).toContainText("Vlad gets a message and your spot opens up.");
+    await expect(confirm).not.toContainText("Cancelling now counts as late.");
+  });
+
+  test("leaving after the game's late time warns that it counts as late (COURTAL-192)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    // The game starts on 17 December at 20:30 in Cluj; 24 hours before has passed.
+    await page.clock.setFixedTime(new Date("2026-12-17T10:00:00Z"));
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ json: { ...detail("accepted"), lateCancelHours: 24 } }),
+    );
+    await page.goto(`/?sheet=game:${GAME_ID}`);
+    await sheet(page).getByRole("button", { name: "Leave this game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(confirm).toContainText("Cancelling now counts as late.");
+    await expectLayoutOk(page, { within: '[role="alertdialog"]' });
+    await confirm.getByRole("button", { name: "Leave" }).click();
+    await expect.poll(() => server.spotDeleted).toBe(1);
+  });
+
+  test("shows the span of the players' levels on the card, when anyone has a level (COURTAL-194)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    let span: { min: number; max: number } | null = { min: 2.8, max: 3.4 };
+    await page.route("**/api/v1/open-games?*", (route: Route) =>
+      route.fulfill({ json: { items: [{ ...openGame(null), playersLevel: span }], nextCursor: null } }),
+    );
+    await page.goto("/");
+    await expect(card(page)).toContainText("Intermediate, players 2.8 to 3.4");
+    await expectLayoutOk(page);
+
+    span = null;
+    await page.reload();
+    await expect(card(page)).toContainText("Intermediate");
+    await expect(card(page)).not.toContainText("players");
+  });
+
   test("keeps the game on the sheet when a refresh fails, and goes on asking", async ({ page, baseURL }) => {
+    await page.clock.install({ time: NOW });
     const server = await setUp(page, baseURL, "requested");
     await openFromHome(page);
     const s = sheet(page);
@@ -495,14 +678,16 @@ test.describe("Game sheet", () => {
       failed += 1;
       return route.fulfill({ status: 500, contentType: "application/problem+json", json: { status: 500 } });
     });
-    await expect.poll(() => failed, { timeout: 12_000 }).toBeGreaterThan(0);
+    await page.clock.runFor(POLL_MS);
+    await expect.poll(() => failed).toBeGreaterThan(0);
     await expect(s.getByText("Waiting for Vlad to accept you")).toBeVisible();
     await expect(s.getByText("This game could not be loaded.")).toHaveCount(0);
 
     // The server answers again, and Vlad has accepted in the meantime.
     server.status = "accepted";
     failing = false;
-    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible({ timeout: 12_000 });
+    await page.clock.runFor(POLL_MS);
+    await expect(toast(page, "Vlad accepted you. You're in.")).toBeVisible();
     await expect(s.getByText("You're in", { exact: true })).toBeVisible();
   });
 

@@ -112,5 +112,8 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     openToEveryone: game.openToEveryone,
     closedRows,
     linkJoin: game.linkJoin,
+    groupId: game.groupId ?? null,
+    lateCancelHours: game.lateCancelHours ?? null,
+    notes: game.notes ?? "",
   };
 }

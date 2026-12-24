@@ -4,6 +4,7 @@ import app.courtal.api.PaymentsApi;
 import app.courtal.api.model.CostSplitDto;
 import app.courtal.api.model.CostSplitInputDto;
 import app.courtal.api.model.MyPaymentDto;
+import app.courtal.api.model.SetInSplitRequestDto;
 import app.courtal.api.model.SetPaidRequestDto;
 import app.courtal.auth.CurrentUser;
 import java.util.UUID;
@@ -33,6 +34,13 @@ class CostSplitController implements PaymentsApi {
     @Override
     public ResponseEntity<CostSplitDto> setPlayerPaid(UUID gameId, UUID membershipId, SetPaidRequestDto body) {
         return ResponseEntity.ok(splits.setPaid(CurrentUser.id(), gameId, membershipId, body.getPaid()));
+    }
+
+    @Override
+    public ResponseEntity<CostSplitDto> setLateLeaverInSplit(
+            UUID gameId, UUID membershipId, SetInSplitRequestDto body) {
+        return ResponseEntity.ok(
+                splits.setLateLeaverInSplit(CurrentUser.id(), gameId, membershipId, body.getInSplit()));
     }
 
     @Override

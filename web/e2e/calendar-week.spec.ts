@@ -149,3 +149,14 @@ test("many courts go in a list, and the week still fits", async ({ page }) => {
   await expect(page.getByRole("region")).toHaveAccessibleName("Teren 6, 14-20 dec");
   await expectLayoutOk(page);
 });
+
+test("a booking found by the search opens in its court's week, with its card", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/?view=week");
+  await expect(tile(page, "Iarina")).toBeVisible();
+  await page.getByRole("combobox", { name: "Caută o rezervare după nume sau telefon" }).fill("ionescu");
+  await page.getByRole("listbox", { name: "Rezervări găsite" }).getByRole("option").first().click();
+  await expect(page).toHaveURL(/\?view=week&court=court-2$/);
+  await expect(courts(page).getByRole("radio", { name: "Teren 2" })).toBeChecked();
+  await expect(page.getByRole("dialog", { name: "Ionescu D.", exact: true })).toContainText("19:00-20:30");
+});

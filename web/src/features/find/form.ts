@@ -69,7 +69,8 @@ export function initialState(
   const sport = reference.sports.find((s) => s.id === options.sportId) ?? reference.sports[0];
   return {
     sportId: sport.id,
-    cityId: reference.cities.some((c) => c.id === options.cityId) ? options.cityId! : DEFAULTS.cityId,
+    // Any city of the places list (decision D5), not only the six of the seed.
+    cityId: options.cityId || DEFAULTS.cityId,
     distanceKm: DEFAULTS.distanceKm,
     days: [],
     windows: [],

@@ -116,6 +116,28 @@
   list-style: none;
 }
 
+.more {
+  margin-top: 14px;
+}
+
+/* OpenStreetMap's credit, under distances worked out from its locations (decision D25). */
+.credit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.credit:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
 .note {
   margin: 1rem 0 0;
   color: var(--color-ink-2);

@@ -736,12 +736,15 @@ test.describe("Find a match", () => {
       await context.setGeolocation(CLUJ);
       const asks = await countLocationAsks(page);
       await openFind(page);
-      // Not before the player searches.
-      expect(await asks()).toBe(0);
+      // The map behind Home reads the location once, as the browser allows it (COURTAL-259); Find asks
+      // nothing more before the player searches.
+      await expect(page.locator("img[data-city]")).toHaveAttribute("data-loaded", { timeout: 15_000 });
+      const before = await asks();
+      expect(before).toBeLessThanOrEqual(1);
       await pickSaturdayEvening(page);
       const first = await sendAndReadBody(page);
       expect(first.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
-      expect(await asks()).toBe(1);
+      expect(await asks()).toBe(before + 1);
       await expect(sheet(page)).toHaveCount(0);
 
       // The next search asks again. The browser may answer with a place under a minute old.
@@ -749,7 +752,7 @@ test.describe("Find a match", () => {
       await pickSaturdayEvening(page);
       const second = await sendAndReadBody(page);
       expect(second.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
-      expect(await asks()).toBe(2);
+      expect(await asks()).toBe(before + 2);
     });
 
     test("when refused, the request is still sent, without a place, and is asked again next time", async ({

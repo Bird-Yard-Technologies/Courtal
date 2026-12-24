@@ -3,6 +3,7 @@ package app.courtal.chat;
 import app.courtal.api.model.ChatMessageDto;
 import app.courtal.api.model.ChatSystemKeyDto;
 import app.courtal.game.GameEvents;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -31,12 +32,19 @@ class ChatLifecycle {
     private final ApplicationEventPublisher events;
     private final ChatCloser closer;
     private final Clock clock;
+    private final ProfilePhotos photos;
 
-    ChatLifecycle(NamedParameterJdbcTemplate jdbc, ApplicationEventPublisher events, ChatCloser closer, Clock clock) {
+    ChatLifecycle(
+            NamedParameterJdbcTemplate jdbc,
+            ApplicationEventPublisher events,
+            ChatCloser closer,
+            Clock clock,
+            ProfilePhotos photos) {
         this.jdbc = jdbc;
         this.events = events;
         this.closer = closer;
         this.clock = clock;
+        this.photos = photos;
     }
 
     /** The chat opens with the game, with the "Group chat for your game" system message. */
@@ -60,6 +68,19 @@ class ChatLifecycle {
      */
     @EventListener
     public void on(GameEvents.PlayerJoined e) {
+        post(e.gameId(), ChatSystemKeyDto.PLAYER_JOINED, e.userId());
+        sync(e.gameId());
+    }
+
+    /** The organiser moved a player to the reserves of a group's game (COURTAL-157). */
+    @EventListener
+    public void on(GameEvents.MovedToReserves e) {
+        sync(e.gameId());
+    }
+
+    /** A member got a spot through the sign-up of a group's game (COURTAL-156). */
+    @EventListener
+    public void on(GameEvents.SpotGiven e) {
         post(e.gameId(), ChatSystemKeyDto.PLAYER_JOINED, e.userId());
         sync(e.gameId());
     }
@@ -135,6 +156,7 @@ class ChatLifecycle {
             List<String> name =
                     jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", about), String.class);
             message.setAbout(Chats.person(about, name.isEmpty() ? null : name.getFirst(), Language.en));
+            message.getAbout().setAvatarUrl(photos.addressForGame(gameId, about)); // none once they left
         }
         events.publishEvent(new ChatEvents.SystemPosted(chatId, message));
     }

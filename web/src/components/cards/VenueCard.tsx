@@ -11,7 +11,7 @@ export type VenueCardProps = PressableProps & {
   sport: SportId;
   /** "Terenuri tenis Clujana" */
   name: string;
-  /** The sports offered, such as "Tennis and Football". */
+  /** The sports offered, such as "Tennis and Football". Empty while they are not known. */
   sports: string;
   /** How you book: "Book online", "Online and phone" or "Phone only". */
   booking: string;
@@ -36,7 +36,11 @@ export function VenueCard({ sport, name, sports, booking, href, onClick }: Venue
       </span>
       <span className={styles.venueText}>
         <span className={styles.venueName}>{name}</span>
-        <span className={styles.srOnly}>,</span> <span className={styles.venueSports}>{sports}</span>
+        {sports ? (
+          <>
+            <span className={styles.srOnly}>,</span> <span className={styles.venueSports}>{sports}</span>
+          </>
+        ) : null}
         <span className={styles.srOnly}>,</span>
       </span>{" "}
       <span className={styles.booking}>{booking}</span>

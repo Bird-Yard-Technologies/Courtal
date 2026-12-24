@@ -69,9 +69,11 @@ async function openSheet(page: Page, name: "signup" | "signin", button: string) 
 const openSignUp = (page: Page) => openSheet(page, "signup", "Get started");
 const openSignIn = (page: Page) => openSheet(page, "signin", "I have an account");
 
-async function expectHome(page: Page) {
-  await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Find your game." })).toBeVisible();
+/** Home, and for a new account "Your place" open over it (decision D5, COURTAL-140). */
+async function expectHome(page: Page, { newUser = false } = {}) {
+  await expect(page).toHaveURL(newUser ? "/?sheet=place" : "/");
+  await expect(page.getByRole("heading", { level: 1, name: "Find your game." })).toBeAttached();
+  if (newUser) await expect(page.getByRole("dialog", { name: "Your place" })).toBeVisible();
 }
 
 test.describe("Welcome and sign-in", () => {
@@ -100,7 +102,7 @@ test.describe("Welcome and sign-in", () => {
   test("Get started opens Create account", async ({ page }) => {
     const s = await openSignUp(page);
     await expect(s.getByRole("heading", { name: "Create account" })).toBeVisible();
-    await expect(s.getByRole("button", { name: "Continue with Apple" })).toBeVisible();
+    await expect(s.getByRole("button", { name: /Apple/ })).toHaveCount(0);
     await expect(s.getByRole("button", { name: "Continue with Google" })).toBeVisible();
     await expect(s.getByRole("textbox", { name: "Email" })).toBeVisible();
     await expect(s.getByRole("textbox", { name: "Password" })).toBeVisible();
@@ -113,14 +115,15 @@ test.describe("Welcome and sign-in", () => {
     expect(results.violations).toEqual([]);
   });
 
-  test("Google's button is as tall as the Apple button and no wider than the sheet", async ({ page }) => {
+  test("Google's button is no taller than Continue and no wider than the sheet", async ({ page }) => {
     const s = await openSignUp(page);
     const google = (await s.getByRole("button", { name: "Continue with Google" }).boundingBox())!;
-    const apple = (await s.getByRole("button", { name: "Continue with Apple" }).boundingBox())!;
+    const submit = (await s.getByRole("button", { name: "Continue", exact: true }).boundingBox())!;
+    const card = (await s.locator("form").boundingBox())!;
     expect(google.height).toBeGreaterThanOrEqual(44);
-    expect(google.height).toBeLessThanOrEqual(apple.height + 1);
-    expect(google.x).toBeGreaterThanOrEqual(apple.x - 1);
-    expect(google.x + google.width).toBeLessThanOrEqual(apple.x + apple.width + 1);
+    expect(google.height).toBeLessThanOrEqual(submit.height + 1);
+    expect(google.x).toBeGreaterThanOrEqual(card.x - 1);
+    expect(google.x + google.width).toBeLessThanOrEqual(card.x + card.width + 1);
   });
 
   test("a new person signs up with email and lands on Home", async ({ page }) => {
@@ -129,7 +132,7 @@ test.describe("Welcome and sign-in", () => {
     await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await s.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await s.getByRole("button", { name: "Continue", exact: true }).click();
-    await expectHome(page);
+    await expectHome(page, { newUser: true });
     expect(sent).toEqual([
       { email: "ana.pop@example.com", password: "correct-horse-battery", language: "en" },
     ]);
@@ -191,7 +194,7 @@ test.describe("Welcome and sign-in", () => {
     const sent = await answer(page, "auth/sign-in", { status: 200, body: { ...SESSION, newUser: false } });
     const s = await openSignIn(page);
     await expect(s.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-    await expect(s.getByRole("button", { name: "Sign in with Apple" })).toBeVisible();
+    await expect(s.getByRole("button", { name: /Apple/ })).toHaveCount(0);
     await expect(s.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
     await expect(s.getByRole("button", { name: "Forgot password?" })).toBeVisible();
     await expectLayoutOk(page, { within: "dialog[open]" });
@@ -244,18 +247,11 @@ test.describe("Welcome and sign-in", () => {
     await expect(email).not.toHaveAttribute("aria-invalid", "true");
   });
 
-  test("the Apple buttons say that Apple sign-in is not available yet", async ({ page }) => {
-    const s = await openSignUp(page);
-    await s.getByRole("button", { name: "Continue with Apple" }).click();
-    await expect(page.getByRole("status")).toHaveText("Sign in with Apple is not available yet.");
-    await expect(page).toHaveURL(/\?sheet=signup$/);
-  });
-
   test("a new person signs up with Google and lands on Home", async ({ page }) => {
     const sent = await answer(page, "auth/google", { status: 200, body: SESSION });
     const s = await openSignUp(page);
     await s.getByRole("button", { name: "Continue with Google" }).click();
-    await expectHome(page);
+    await expectHome(page, { newUser: true });
     expect(sent).toEqual([{ idToken: "e2e-google-id-token" }]);
   });
 
@@ -314,7 +310,7 @@ test.describe("Welcome and sign-in", () => {
     await expect(s.getByRole("textbox", { name: "Password" })).toBeFocused();
     await page.keyboard.type("correct-horse-battery");
     await page.keyboard.press("Enter");
-    await expectHome(page);
+    await expectHome(page, { newUser: true });
     expect(sent).toHaveLength(1);
   });
 
@@ -345,7 +341,7 @@ test.describe("Welcome and sign-in", () => {
       const s = await openSheet(page, "signup", "Începe");
       await expect(page.getByRole("button", { name: "Am deja cont" })).toBeAttached();
       await expect(s.getByRole("heading", { name: "Creează cont" })).toBeVisible();
-      await expect(s.getByRole("button", { name: "Continuă cu Apple" })).toBeVisible();
+      await expect(s.getByRole("button", { name: /Apple/ })).toHaveCount(0);
       expect(googleScripts).toEqual(["https://accounts.google.com/gsi/client?hl=ro"]);
       await expect(s.locator('[data-locale="ro"]')).toBeVisible();
 
@@ -359,7 +355,9 @@ test.describe("Welcome and sign-in", () => {
       await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
       await s.getByRole("textbox", { name: "Parolă" }).fill("correct-horse-battery");
       await submit.click();
-      await expect(page).toHaveURL("/");
+      // A new account: "Locul tău" opens over Home (COURTAL-140).
+      await expect(page).toHaveURL("/?sheet=place");
+      await expect(page.getByRole("dialog", { name: "Locul tău" })).toBeVisible();
       expect(sent[0].language).toBe("ro");
     });
   });

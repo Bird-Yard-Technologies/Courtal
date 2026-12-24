@@ -15,6 +15,9 @@ courtal:
     sign-in-limit: 1000
     sign-up-limit: 1000
     invite-limit: 1000
+  activity:
+    # The tests run the daily activity job themselves.
+    report-cron: "-"
   chat:
     # The tests run the closing job themselves.
     close-every: 1h
@@ -23,6 +26,11 @@ courtal:
     finish-every: 1h
     # The tests run the series job themselves.
     series-every: 1h
+    # The tests run the sign-up job themselves.
+    sign-up-every: 1h
+  management:
+    # The tests hand calendar events to the bot themselves.
+    events-every: 1h
   notifications:
     # The tests send waiting notifications themselves.
     deliver-every: 1h
@@ -42,9 +50,6 @@ courtal:
     phone-number-id: "1553182047874589"
     graph-url: http://localhost:1
     in-background: false
-    calendar:
-      mode: demo
-      events-secret: test-events-secret
     assistant:
       # Never the real model in tests, even when the machine has OPENAI_API_KEY set; AssistantLiveTest is the one
       # test that calls it, on purpose.

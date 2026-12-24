@@ -644,3 +644,68 @@ test.describe("Chat sheet in Romanian", () => {
     await expect(sheet(page).getByText("Chatul s-a închis. Îl poți citi în continuare.")).toBeVisible();
   });
 });
+
+test.describe("Reporting a message (COURTAL-171)", () => {
+  test("reports another person's message from its menu, and never your own", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    const reports: unknown[] = [];
+    await page.route("**/api/v1/reports", (route) => {
+      reports.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 201,
+        json: { id: "2e4a6c8e-0a2c-4e6a-8c0e-2a4c6e8a0c2e", createdAt: "2026-12-10T13:00:00Z" },
+      });
+    });
+    await openChat(page, server);
+    const s = sheet(page);
+    // Only other people's messages have a menu.
+    await expect(s.getByRole("button", { name: /^Options for the message from/ })).toHaveCount(2);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="chat"]' });
+
+    const options = s.getByRole("button", { name: "Options for the message from Vlad" });
+    await options.click();
+    await expect(options).toHaveAttribute("aria-expanded", "true");
+    const item = page.getByRole("menuitem", { name: "Report" });
+    await expect(item).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(item).toHaveCount(0);
+    await expect(options).toBeFocused();
+    await expect(sheet(page)).toHaveAttribute("data-state", "open");
+
+    await options.click();
+    await item.click();
+    const report = page.locator('dialog[data-sheet="report"]');
+    await expect(report).toHaveAttribute("data-state", "open");
+    await expect(report.getByRole("heading", { name: "Report a message from Vlad" })).toBeVisible();
+    await expect(report.getByText("Eu aduc mingea.")).toBeVisible();
+    await report.getByRole("radio", { name: "Spam, scams or advertising" }).check();
+    await report.getByRole("button", { name: "Send report" }).click();
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Report sent. The team reads every report, and Vlad is not told." }),
+    ).toBeVisible();
+    await expect(report).toBeHidden();
+    expect(reports).toEqual([{ messageId: server.messages[1].id, reason: "spam" }]);
+  });
+});
+
+test.describe("Who left and who joined (COURTAL-176)", () => {
+  test("shows a player who left and one who joined, in the viewer's language", async ({ page, baseURL }) => {
+    const system = (id: string, systemKey: string, about: typeof VLAD, minutes: number): Message =>
+      ({ ...OPENED, id, systemKey, about, sentAt: at(minutes) }) as Message;
+    const server = await setUp(page, baseURL, {
+      messages: [
+        ...SCREENSHOT(),
+        system("00000000-0000-4000-8000-0000000000a1", "player_left", VLAD, 3),
+        system("00000000-0000-4000-8000-0000000000a2", "player_joined", MARA, 4),
+      ],
+    });
+    await openChat(page, server);
+    await expect(sheet(page).getByText("Vlad left", { exact: true })).toBeVisible();
+    await expect(sheet(page).getByText("Mara joined", { exact: true })).toBeVisible();
+    // A system line has no menu to report it.
+    await expect(sheet(page).getByRole("button", { name: /^Options for the message from/ })).toHaveCount(2);
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="chat"]' });
+  });
+});

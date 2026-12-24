@@ -8,12 +8,18 @@ import { initialOf } from "@/components/cards";
 import { CityPill, ProfileButton, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
+import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
+import { PLACE_SHEET } from "@/features/place/place";
+import { ADD_SPORT_SHEET } from "@/features/profile/sheet-names";
+import { useCityName } from "@/features/place/place-api";
 import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 import type { RequestsReference } from "@/features/requests/request";
+import { SignUpCards } from "@/features/groups/SignUpCards";
 import { useMyRequests } from "@/features/requests/requests-data";
 import { ResultsScreen } from "@/features/requests/ResultsScreen";
 import { RequestParam } from "@/features/requests/results-url";
@@ -68,19 +74,28 @@ function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGa
   return loaded?.key === key ? loaded.games : undefined;
 }
 
-/** The city, chats and profile at the top of Home. */
+/** The city, notifications, chats and profile at the top of Home. */
 function HomeHeader({ cities }: { cities: Record<string, string> }) {
   const messages = useMessages();
   const router = useRouter();
   const meState = useMe();
   const me = meState.status === "ready" ? meState.me : undefined;
+  const city = useCityName(me?.cityId ?? "cluj", cities);
   return (
     <header className={styles.header}>
-      <CityPill city={cities[me?.cityId ?? "cluj"] ?? cities.cluj} />
+      <div className={styles.headerCity}>
+        <CityPill
+          city={city}
+          label={format(messages.place.cityLabel, { city })}
+          onClick={me ? () => openSheet(PLACE_SHEET) : undefined}
+        />
+      </div>
       <div className={styles.headerButtons}>
+        <NotificationBell />
         <InboxButton />
         <ProfileButton
           initial={me ? initialOf(me.firstName) : ""}
+          photo={me?.avatarUrl}
           label={messages.tabs.profile}
           onClick={() => router.push("/profile")}
         />
@@ -174,9 +189,27 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
         </Button>
       </div>
 
+      {/* A new player has no sport, so nothing can match them yet (COURTAL-197). Not a sign-up step (D3). */}
+      {me && me.sports.length === 0 ? (
+        <section className={styles.addSport} aria-label={t.addSport}>
+          <p className={styles.addSportText}>{t.addSportText}</p>
+          <Button variant="fresh" onClick={() => openSheet(ADD_SPORT_SHEET)}>
+            {t.addSport}
+          </Button>
+        </section>
+      ) : null}
+
       {listed === null || (listed && listed.length > 0) ? (
         <YourRequests requests={listed} reference={requestsReference} />
       ) : null}
+
+      {/* Games of your groups that wait for your answer (COURTAL-162) */}
+      <SignUpCards
+        reference={reference}
+        enabled={!!me}
+        className={styles.section}
+        listClassName={styles.carousel}
+      />
 
       <section className={styles.section} aria-labelledby="open-games">
         <div className={styles.sectionHead}>
@@ -201,6 +234,16 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
       </section>
 
       <WhatsHappening userId={me?.id} mainSport={mainSport} reference={reference} />
+
+      {/* The map behind Home is drawn from OpenStreetMap's data (COURTAL-259). */}
+      <a
+        className={styles.mapCredit}
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.mapCredit}
+      </a>
     </div>
   );
 }

@@ -55,14 +55,15 @@ class SecurityConfig {
             JsonMapper json,
             TokenService tokens,
             AuthProperties props,
-            @Value("${courtal.web-url}") String webUrl)
+            @Value("${courtal.web-url}") String webUrl,
+            @Value("${courtal.management-url:}") String managementUrl)
             throws Exception {
         CookieCsrfTokenRepository csrfCookie = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfCookie.setCookieCustomizer(
                 c -> c.sameSite("Lax").secure(props.cookieSecure()).path("/"));
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // COURTAL-103: the website and the API share one address, so only that origin may call cross-origin.
-                .cors(c -> c.configurationSource(cors(webUrl)))
+                .cors(c -> c.configurationSource(cors(webUrl, managementUrl)))
                 // API answers are data, never pages: nothing may run, load or frame them.
                 .headers(h -> h.contentSecurityPolicy(
                                 p -> p.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
@@ -103,9 +104,13 @@ class SecurityConfig {
     }
 
     /** Only the website's own origin, with its cookies; the apps send no Origin and are not affected. */
-    static CorsConfigurationSource cors(String webUrl) {
+    static CorsConfigurationSource cors(String webUrl, String managementUrl) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(webUrl.replaceAll("/+$", "")));
+        // The website, and the venue calendar's address of the same website (COURTAL-246, decision D31).
+        config.setAllowedOrigins(java.util.stream.Stream.of(webUrl, managementUrl)
+                .map(u -> u == null ? "" : u.trim().replaceAll("/+$", ""))
+                .filter(u -> !u.isEmpty())
+                .toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         config.setAllowedHeaders(
                 List.of("Content-Type", "Authorization", "X-XSRF-TOKEN", "Courtal-Session", "Accept-Language"));
@@ -154,7 +159,7 @@ class SecurityConfig {
                 && request.getRequestURI().startsWith("/api/")
                 && !request.getRequestURI().startsWith("/api/v1/whatsapp/")
                 && request.getHeader(HttpHeaders.AUTHORIZATION) == null
-                && !AuthController.BODY.equals(request.getHeader("Courtal-Session"));
+                && !SessionResponses.BODY.equals(request.getHeader("Courtal-Session"));
     }
 
     private static void problem(

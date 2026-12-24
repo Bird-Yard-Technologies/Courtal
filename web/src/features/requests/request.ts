@@ -1,6 +1,7 @@
 import { plural } from "@/features/games/card";
 import { levelText } from "@/features/level/level";
 import { organiseEntry } from "@/features/organise/preset";
+import { knownCityName } from "@/features/place/place-api";
 import { listJoin } from "@/features/share/summary";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
@@ -103,7 +104,7 @@ export function whenText(request: MatchRequest, ref: RequestsReference, t: Texts
  */
 export function whereText(request: MatchRequest, ref: RequestsReference, t: Texts): string {
   if (request.near) return format(t.within, { km: request.distanceKm });
-  const city = ref.cities.find((c) => c.id === request.cityId)?.label ?? request.cityId;
+  const city = ref.cities.find((c) => c.id === request.cityId)?.label ?? knownCityName(request.cityId);
   return format(t.inCity, { city });
 }
 

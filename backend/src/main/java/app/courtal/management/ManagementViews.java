@@ -1,0 +1,118 @@
+package app.courtal.management;
+
+import app.courtal.api.model.ClosedDayDto;
+import app.courtal.api.model.CourtSurfaceDto;
+import app.courtal.api.model.ManagedBookingRulesDto;
+import app.courtal.api.model.ManagedCourtDto;
+import app.courtal.api.model.ManagedVenueDto;
+import app.courtal.api.model.ManagedVenueWhatsAppDto;
+import app.courtal.api.model.OpeningDayDto;
+import app.courtal.api.model.OpeningHoursDto;
+import app.courtal.api.model.OpeningIntervalDto;
+import app.courtal.management.Availability.Interval;
+import app.courtal.management.CalendarStore.Court;
+import app.courtal.management.CalendarStore.Venue;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/** The calendar's answers in the contract's shapes (COURTAL-234, COURTAL-236, COURTAL-250). */
+@Component
+public class ManagementViews {
+
+    static final OpeningDayDto.WeekdayEnum[] WEEKDAYS = OpeningDayDto.WeekdayEnum.values();
+
+    private final CalendarStore store;
+    private final JdbcTemplate jdbc;
+    private final String whatsappNumber;
+
+    ManagementViews(
+            CalendarStore store,
+            JdbcTemplate jdbc,
+            @Value("${courtal.whatsapp.display-number:}") String whatsappNumber) {
+        this.store = store;
+        this.jdbc = jdbc;
+        this.whatsappNumber = whatsappNumber.replaceAll("[^0-9]", "");
+    }
+
+    public ManagedVenueDto venue(Venue v, LocalDate today) {
+        List<ManagedCourtDto> courts =
+                store.courts(v.id(), true).stream().map(this::court).toList();
+        List<ClosedDayDto> closed = jdbc.query(
+                "SELECT id, day, court_id, reason FROM closed_days WHERE venue_id = ? AND day >= ? ORDER BY day",
+                (rs, i) -> new ClosedDayDto(
+                        rs.getObject("id", UUID.class),
+                        rs.getDate("day").toLocalDate(),
+                        rs.getObject("court_id", UUID.class),
+                        rs.getString("reason")),
+                v.id(),
+                today);
+        return new ManagedVenueDto(
+                v.id(),
+                v.slug(),
+                v.name(),
+                courts,
+                hours(store.openingHours(v.id(), null)),
+                closed,
+                rules(v),
+                new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())));
+    }
+
+    public ManagedCourtDto court(Court c) {
+        Map<Integer, List<Interval>> own = store.openingHours(c.venueId(), c.id());
+        return new ManagedCourtDto(
+                c.id(),
+                c.name(),
+                c.sportIds(),
+                c.surface() == null ? null : CourtSurfaceDto.fromValue(c.surface()),
+                c.indoor(),
+                c.pricePerHourRon(),
+                own.isEmpty() ? null : hours(own));
+    }
+
+    public static OpeningHoursDto hours(Map<Integer, List<Interval>> byWeekday) {
+        List<OpeningDayDto> days = new ArrayList<>();
+        for (int d = 1; d <= 7; d++) {
+            days.add(new OpeningDayDto(
+                    WEEKDAYS[d - 1],
+                    byWeekday.getOrDefault(d, List.of()).stream()
+                            .map(ManagementViews::interval)
+                            .toList()));
+        }
+        return new OpeningHoursDto(days);
+    }
+
+    public static OpeningIntervalDto interval(Interval i) {
+        return new OpeningIntervalDto(time(i.opens()), time(i.closes()));
+    }
+
+    static String time(int minute) {
+        return "%02d:%02d".formatted(minute / 60, minute % 60);
+    }
+
+    public static ManagedBookingRulesDto rules(Venue v) {
+        return new ManagedBookingRulesDto(
+                ManagedBookingRulesDto.SlotStepMinutesEnum.fromValue(v.slotStepMinutes()),
+                v.lengthsMinutes(),
+                v.minNoticeMinutes(),
+                v.maxDaysAhead(),
+                v.cancelNoticeMinutes());
+    }
+
+    /** The venue's WhatsApp link, with its message typed in; null while the server has no WhatsApp number set. */
+    public URI link(String slug) {
+        if (whatsappNumber.isEmpty()) {
+            return null;
+        }
+        return URI.create("https://wa.me/" + whatsappNumber + "?text="
+                + URLEncoder.encode("Rezervare " + slug, StandardCharsets.UTF_8).replace("+", "%20"));
+    }
+}

@@ -5,15 +5,34 @@ export type NotificationSetting = components["schemas"]["NotificationSetting"];
 export type NotificationSettings = components["schemas"]["NotificationSettings"];
 
 /**
- * The notification types the settings list, in order. The others (a match found, payments, the next game
- * of a repeating one) belong to features the website does not have yet, and join the list with them.
+ * The notification types the settings list, in order: requests and who comes and goes, the game itself,
+ * repeating games, groups and their sign-up (COURTAL-177), Find a match, payments and the chat
+ * (COURTAL-176), with the minimum to play (COURTAL-193). A type the server does not list yet is left out.
  */
 export const SHOWN_TYPES = [
   "join_request",
   "request_accepted",
   "request_declined",
+  "player_joined",
+  "player_left",
+  "removed_from_game",
   "game_changed",
   "game_cancelled",
+  "game_reminder",
+  "confirm_reminder",
+  "next_occurrence",
+  "group_join_request",
+  "group_invitation",
+  "group_request_accepted",
+  "sign_up_open",
+  "sign_up_reminder",
+  "sign_up_result",
+  "spot_offer",
+  "spot_filled",
+  "not_enough_players",
+  "match_found",
+  "payment_request",
+  "payment_reminder",
   "chat_message",
 ] as const satisfies readonly NotificationType[];
 

@@ -49,11 +49,28 @@ const GAMES = [
   game("2b4d6f8a-0c1e-4a3b-9d5f-7e9a1c3b5d7f", "Tennis singles", "tennis", "2026-12-11T08:00:00Z"),
 ];
 
-type Server = { mainSport: string; sportsAsked: string[]; failSave: boolean; games: typeof GAMES };
+type Sport = { sportId: string; levelId: string | null; preferredPositionId: string | null };
+const TENNIS: Sport = { sportId: "tennis", levelId: "int", preferredPositionId: null };
+
+type Server = {
+  mainSport: string;
+  sportsAsked: string[];
+  failSave: boolean;
+  games: typeof GAMES;
+  /** The sports on your profile. */
+  sports: Sport[];
+};
 
 /** Signs in, fixes the time at 15:00 in Cluj, and answers /me and the open games. */
 async function setUp(page: Page, baseURL: string | undefined, changes: Partial<Server> = {}) {
-  const server: Server = { mainSport: "all", sportsAsked: [], failSave: false, games: GAMES, ...changes };
+  const server: Server = {
+    mainSport: "all",
+    sportsAsked: [],
+    failSave: false,
+    games: GAMES,
+    sports: [TENNIS],
+    ...changes,
+  };
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
   await page.clock.setFixedTime(new Date("2026-12-10T13:00:00Z"));
   await page.route("**/api/v1/me", async (route: Route) => {
@@ -63,7 +80,7 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
       server.mainSport = (request.postDataJSON() as { mainSport: string }).mainSport;
     }
     if (request.method() === "GET" || request.method() === "PATCH") {
-      return route.fulfill({ json: { ...ME, mainSport: server.mainSport } });
+      return route.fulfill({ json: { ...ME, mainSport: server.mainSport, sports: server.sports } });
     }
     return route.fallback();
   });
@@ -121,6 +138,44 @@ test.describe("Home", () => {
     // the green Find a match button), which axe cannot judge. shell.spec.ts checks it on its own.
     const results = await new AxeBuilder({ page }).exclude('nav[aria-label="Main"]').analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("asks a new player to add a sport, until they have one", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, { sports: [] });
+    await page.route("**/api/v1/me/stats", (route) =>
+      route.fulfill({ json: { gamesPlayed: 0, organised: 0, newPlayers: 0, sports: [] } }),
+    );
+    await page.route("**/api/v1/me/levels", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/v1/me/sports", (route) => {
+      server.sports = (route.request().postDataJSON() as { sports: Sport[] }).sports;
+      return route.fulfill({ json: { ...ME, sports: server.sports } });
+    });
+    await openHome(page);
+
+    const card = page.getByRole("region", { name: "Add a sport" });
+    await expect(card).toContainText("Add the sports you play to see games that match you.");
+    await expectLayoutOk(page);
+    const results = await new AxeBuilder({ page }).exclude('nav[aria-label="Main"]').analyze();
+    expect(results.violations).toEqual([]);
+
+    // Closing the sheet without a choice leaves the card: nothing has to be answered.
+    await card.getByRole("button", { name: "Add a sport" }).press("Enter");
+    const sheet = page.locator('dialog[data-sheet="profile-sport"]');
+    await expect(sheet).toHaveAttribute("data-state", "open");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(card).toBeVisible();
+
+    await card.getByRole("button", { name: "Add a sport" }).click();
+    await sheet.getByRole("button", { name: "Football" }).click();
+    // The sport's level survey takes the sheet's place, as from Profile; it can wait.
+    await expect(page.locator('dialog[data-sheet="level"]')).toHaveAttribute("data-state", "open");
+    await page.keyboard.press("Escape");
+    await expect(page.locator('dialog[data-sheet="level"]')).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await page.reload();
+    await expect(cardTitles(page)).toHaveCount(3);
+    await expect(card).toHaveCount(0);
   });
 
   test("changing the main sport filters the open games and stays after a reload", async ({

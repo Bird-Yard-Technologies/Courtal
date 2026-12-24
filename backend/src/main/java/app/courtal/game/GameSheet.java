@@ -4,11 +4,13 @@ import app.courtal.api.model.CourtStatusDto;
 import app.courtal.api.model.GameDetailDto;
 import app.courtal.api.model.GameStatusDto;
 import app.courtal.api.model.JoinRequestDto;
+import app.courtal.api.model.LateCancelHoursDto;
 import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.MyGameStatusDto;
 import app.courtal.api.model.OpenPositionDto;
 import app.courtal.api.model.PlayerSummaryDto;
 import app.courtal.api.model.VenueDto;
+import app.courtal.photo.ProfilePhotos;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
@@ -32,12 +34,25 @@ public class GameSheet {
     private final GameMapper mapper;
     private final PlayerStats stats;
     private final Attendances attendances;
+    private final SignUps signUps;
+    private final Replacements replacements;
+    private final ProfilePhotos profilePhotos;
 
-    GameSheet(ReferenceData reference, GameMapper mapper, PlayerStats stats, Attendances attendances) {
+    GameSheet(
+            ReferenceData reference,
+            GameMapper mapper,
+            PlayerStats stats,
+            Attendances attendances,
+            SignUps signUps,
+            Replacements replacements,
+            ProfilePhotos profilePhotos) {
         this.reference = reference;
         this.mapper = mapper;
         this.stats = stats;
         this.attendances = attendances;
+        this.signUps = signUps;
+        this.replacements = replacements;
+        this.profilePhotos = profilePhotos;
     }
 
     /** Call inside the transaction that loaded the game: it reads the memberships. */
@@ -52,21 +67,34 @@ public class GameSheet {
                         .filter(m -> m.getStatus() == MembershipStatus.requested)
                         .toList()
                 : List.of();
+        // Who left after the late time: the organiser sees them after the players, the player sees only their own.
+        java.util.Set<UUID> lateLeavers = attendances.lateLeavers(game);
+        List<Membership> leftLate = organiserView
+                ? game.getMemberships().stream()
+                        .filter(m -> lateLeavers.contains(m.getId()))
+                        .filter(m -> m.getUserId() == null
+                                || accepted.stream()
+                                        .noneMatch(a -> m.getUserId().equals(a.getUserId())))
+                        .toList()
+                : List.of();
         List<Membership> shown = new ArrayList<>(accepted);
         shown.addAll(requested);
+        shown.addAll(leftLate);
         List<UUID> people = shown.stream()
                 .map(Membership::getUserId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
         Map<UUID, String> names = mapper.firstNames(shown);
+        Map<UUID, String> photos = profilePhotos.addresses(viewer, people); // only those the viewer may see (D29, Q3)
         Map<UUID, String> levels = stats.levels(people, game.getSportId());
         Map<UUID, BigDecimal> surveyLevels = stats.surveyLevels(people, game.getSportId());
         Map<UUID, Integer> played = stats.gamesPlayed(people, game.getSportId());
 
         // Spots: everyone in the game sees every position; strangers only the ones the organiser opened.
         boolean insider = organiserView
-                || game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()));
+                || game.getMemberships().stream().anyMatch(m -> m.isActive() && viewer.equals(m.getUserId()))
+                || signUps.isMember(game, viewer);
         List<FormatPosition> rows = reference.formatPositions(game.getSportId(), game.getFormatId());
         int total = rows.stream().mapToInt(FormatPosition::spots).sum();
         List<OpenPositionDto> open = new ArrayList<>();
@@ -80,20 +108,35 @@ public class GameSheet {
             open.add(new OpenPositionDto(null, Math.max(0, total - accepted.size())));
         }
 
-        List<PlayerSummaryDto> players = accepted.stream()
-                .map(m -> summary(m, names, surveyLevels, levels, played, ro, organiserView))
-                .toList();
+        List<PlayerSummaryDto> players = new ArrayList<>(accepted.stream()
+                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, organiserView))
+                .toList());
+        for (Membership m : leftLate) {
+            players.add(summary(m, names, photos, surveyLevels, levels, played, ro, true)
+                    .leftLate(true));
+        }
         PlayerSummaryDto organiser = accepted.stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
                 .findFirst()
-                .map(m -> summary(m, names, surveyLevels, levels, played, ro, false))
+                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, false))
                 .orElseGet(() -> new PlayerSummaryDto(
-                        null, ro ? "Fost jucător" : "Former player", "F", null, null, 0, null, true, false));
+                        null,
+                        ro ? "Fost jucător" : "Former player",
+                        "F",
+                        null,
+                        null,
+                        null,
+                        0,
+                        null,
+                        true,
+                        false,
+                        null,
+                        null));
 
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
                 : new VenueDto(game.getCustomVenueName());
-        MyGameStatusDto mine = InviteService.statusOf(game, viewer)
+        MyGameStatusDto mine = InviteService.sheetStatusOf(game, viewer)
                 .map(MyGameStatusDto::fromValue)
                 .orElse(null);
 
@@ -116,17 +159,33 @@ public class GameSheet {
                 organiser,
                 players,
                 mine,
+                game.getGroupId() != null || game.getLateCancelHours() == null
+                        ? null
+                        : LateCancelHoursDto.fromValue(game.getLateCancelHours()),
+                !organiserView && attendances.leftLate(game, viewer, lateLeavers),
                 game.getGroupId(),
-                null,
-                null,
-                List.of(),
-                attendances.mine(game, viewer));
+                SignUps.myReservePlace(game, viewer),
+                signUps.sheet(game, viewer),
+                game.getGroupId() == null || viewer == null
+                        ? List.of()
+                        : replacements.mine(viewer, game.getId(), language),
+                attendances.mine(game, viewer),
+                game.getNotes());
         if (organiserView) {
+            // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
+            Map<UUID, String> preferred = stats.preferredPositions(
+                    requested.stream()
+                            .map(Membership::getUserId)
+                            .filter(Objects::nonNull)
+                            .toList(),
+                    game.getSportId());
             dto.openToEveryone(game.isOpenToEveryone());
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),
-                                    summary(m, names, surveyLevels, levels, played, ro, false),
+                                    summary(m, names, photos, surveyLevels, levels, played, ro, false)
+                                            .preferredPositionId(
+                                                    m.getUserId() == null ? null : preferred.get(m.getUserId())),
                                     m.getPositionId(),
                                     GameMapper.utc(m.getCreatedAt()),
                                     JoinRequestDto.SourceEnum.fromValue(
@@ -164,6 +223,7 @@ public class GameSheet {
     private static PlayerSummaryDto summary(
             Membership m,
             Map<UUID, String> names,
+            Map<UUID, String> photos,
             Map<UUID, BigDecimal> surveyLevels,
             Map<UUID, String> levels,
             Map<UUID, Integer> played,
@@ -175,12 +235,16 @@ public class GameSheet {
                 m.getUserId(),
                 p.getFirstName(),
                 p.getInitial(),
+                m.getUserId() == null ? null : photos.get(m.getUserId()),
                 m.getUserId() == null ? null : surveyLevels.get(m.getUserId()),
                 level == null ? null : LevelIdDto.fromValue(level),
                 m.getUserId() == null ? 0 : played.getOrDefault(m.getUserId(), 0),
                 m.getPositionId(),
                 p.getOrganiser(),
-                p.getGuest());
+                p.getGuest(),
+                // leftLate: the organiser's view only; late leavers are set to true by the caller.
+                withMembership ? Boolean.FALSE : null,
+                null); // preferredPositionId: only for join requests, set by the caller
         if (withMembership) {
             dto.membershipId(m.getId());
         }

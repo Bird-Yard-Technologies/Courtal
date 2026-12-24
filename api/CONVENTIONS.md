@@ -96,11 +96,11 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `conflict` | 409 | The state changed, for example the last spot was just taken |
 | `invalid-credentials` | 401 | Wrong email or password (the same answer for an unknown email) |
 | `invalid-token` | 401 | A Google, Apple, refresh or password reset token is invalid, expired or used |
-| `email-taken` | 409 | Sign-up with an email that already has an account |
+| `email-taken` | 409 | Sign-up with an email that already has an account, or changing my email to one |
 | `email-not-confirmed` | 409 | Google sign-in with the email of an account whose email was never confirmed (D29, Q1) |
 | `confirmation-link-used` | 409 | Confirming an email with a link that was already used |
 | `confirmation-link-expired` | 410 | Confirming an email with a link older than 1 hour, or one we never sent |
-| `game-not-found` | 404 | No such game, or the user is not its organiser |
+| `game-not-found` | 404 | No such game, or the user is not its organiser; reporting the notes of a game the user cannot see, or that has none |
 | `invite-not-found` | 404 | No game has this invite code |
 | `spot-taken` | 409 | An edit would push a player out of their spot |
 | `position-full`, `game-full` | 409 | Joining a position or game with no free spot left |
@@ -113,6 +113,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `member-not-found` | 404 | Accept, decline, remove, attendance or a move on a membership that is not in this game or group |
 | `not-a-request`, `not-a-player` | 409 | Accept or decline on something that is not a waiting request (in a game or a group); remove on someone not in the game |
 | `player-not-found` | 404 | A player profile for someone who does not exist |
+| `photo-not-found` | 404 | A player's photo that does not exist, was replaced, or that the user may not see |
 | `chat-not-found` | 404 | A chat that does not exist or that the user is not a member of |
 | `chat-closed` | 409 | Sending a message to a read-only chat |
 | `match-request-not-found` | 404 | A match request that does not exist or is someone else's |
@@ -121,6 +122,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `place-not-found` | 404 | A place id that does not exist, or a location outside Romania |
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
+| `not-a-late-leaver` | 409 | Including in the cost split, or leaving out, a player who has a spot |
 | `payment-not-found` | 404 | Reading my payment request for a game where I have none |
 | `series-not-found` | 404 | A series that does not exist or that the user does not organise |
 | `series-ended` | 409 | Changing a series that was ended |
@@ -137,6 +139,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `not-a-group-game` | 409 | Sign-up, the organiser's list or a replacement on a game that is not linked to a group |
 | `sign-up-not-open` | 409 | Signing up or saying "Not this week" before the group's sign-up opens |
 | `no-free-spot` | 409 | Starting a replacement for a position with no free spot left to offer |
+| `not-below-minimum` | 409 | "Play anyway" on a game of a group that did not close below its minimum |
 | `offer-not-found` | 404 | Taking a spot offer that was never made to the user |
 | `offer-taken` | 409 | Taking an offered spot that someone else took first |
 | `offer-expired` | 409 | Taking an offered spot after the game started (an offer lasts until then) |
@@ -153,7 +156,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `already-venue-admin` | 409 | Adding someone who manages a venue already |
 | `already-active` | 409 | Inviting again an admin who already has a password |
 | `admin-not-found` | 404 | An admin who is not at this venue |
-| `bad-signature` | 401 | A call from Meta or the venue calendar whose signature is missing or wrong |
+| `bad-signature` | 401 | A call from Meta whose signature is missing or wrong |
 | `internal` | 500 | Our fault; the details are only in the server log |
 
 More specific types are added as features need them, for example `game-full`, and listed here.
@@ -170,7 +173,7 @@ There are two schemes, both declared on every endpoint unless it says `security:
   - the same tokens, returned in the sign-in response body;
   - they are sent as `Authorization: Bearer ...`.
 
-Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. So do the addresses that other services call (Meta's WhatsApp webhook and the venue calendar's events, tag `whatsapp`): instead of a sign-in, each checks a signature over the raw body and answers `401 bad-signature` when it does not match. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
+Public endpoints (the version endpoint, sign-up and sign-in) set `security: []`. So does Meta's WhatsApp webhook (tag `whatsapp`): instead of a sign-in, it checks Meta's signature over the raw body and answers `401 bad-signature` when it does not match. Endpoints that work signed out but say more when signed in (the invite page) list `{}` as one of their security options.
 
 **How the session comes back.** The sign-in endpoints take a `Courtal-Session` header:
 - `cookie` (the default, the website) sets the `courtal_session` and `courtal_refresh` cookies;

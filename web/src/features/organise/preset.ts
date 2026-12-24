@@ -1,10 +1,11 @@
 import type { TimeWindowId } from "@/lib/reference";
 
-import type { Action, CourtStatus } from "./form";
+import type { Action, CourtStatus, VenueFacts } from "./form";
 
 /*
  * Opening Organise with choices already made, from the sheet's URL parameter:
  *   ?sheet=organise:have:tennis:clujana   I have a court, tennis, at Terenuri tenis Clujana (the venue sheet)
+ *   ?sheet=organise:have::baza            I have a court, at a venue whose sports are not filled in yet
  *   ?sheet=organise:find_later:football   Find one later, football (the Courts tab's empty search)
  *   ?sheet=organise:find_later            Find one later, the sport as it is
  *   ?sheet=organise:find_later:tennis::2026-12-12.2026-12-14:evening.morning
@@ -31,7 +32,7 @@ export function organiseEntry(preset: OrganisePreset): string {
     "organise",
     preset.court,
     preset.sportId ?? "",
-    (preset.sportId && preset.venueId) || "",
+    preset.venueId ?? "",
     (preset.days ?? []).join("."),
     (preset.windows ?? []).join("."),
   ];
@@ -56,15 +57,15 @@ export function parsePreset(param: string | undefined): OrganisePreset | null {
 
 /**
  * The form changes that apply a preset, as the prototype's Organise a game here: a new sport resets the
- * format and the players, then the venue's city and the venue are picked. Days and time windows replace
- * the ones the form had.
+ * format and the players, then the venue's city and the venue are picked, once the venue is known. Days and
+ * time windows replace the ones the form had.
  */
-export function presetActions(preset: OrganisePreset, venueCityId: string): Action[] {
+export function presetActions(preset: OrganisePreset, venue?: VenueFacts | null): Action[] {
   const actions: Action[] = [];
-  if (preset.venueId) actions.push({ type: "city", cityId: venueCityId });
+  if (preset.venueId && venue) actions.push({ type: "city", cityId: venue.cityId });
   if (preset.sportId) actions.push({ type: "sport", sportId: preset.sportId });
   actions.push({ type: "court", court: preset.court });
-  if (preset.venueId) actions.push({ type: "venue", venueId: preset.venueId });
+  if (preset.venueId && venue) actions.push({ type: "venue", venueId: preset.venueId, ...venue });
   if (preset.court === "find_later" && (preset.days || preset.windows)) {
     actions.push({ type: "later", days: preset.days ?? [], windows: preset.windows ?? [] });
   }

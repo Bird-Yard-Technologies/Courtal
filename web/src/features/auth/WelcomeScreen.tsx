@@ -8,7 +8,7 @@ import { WelcomeActions } from "./WelcomeActions";
 import styles from "./welcome.module.css";
 
 /**
- * Welcome, for visitors without an account (screenshot 01-welcome): the dark Cluj map, the city, the
+ * Welcome, for visitors without an account (screenshot 01-welcome): the dark map of the city, the city, the
  * wordmark and the tagline, then Get started and I have an account, which open the Create account and
  * Welcome back sheets.
  *
@@ -35,6 +35,15 @@ export async function WelcomeScreen({ management = false }: { management?: boole
         <p className={styles.tagline}>{management ? t.management.title : t.welcome.tagline}</p>
       </div>
       <WelcomeActions management={management} />
+      {/* The map behind the page is drawn from OpenStreetMap's data (COURTAL-259). */}
+      <a
+        className={styles.mapCredit}
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.welcome.mapCredit}
+      </a>
       <AuthSheets management={management} />
       <Toaster />
     </main>

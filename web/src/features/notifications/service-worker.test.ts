@@ -70,6 +70,7 @@ const message = (changes: Record<string, unknown> = {}) => ({
   count: 1,
   gameId: GAME,
   chatId: null,
+  groupId: null,
   url: "https://courtal.ro/g/EVKA9M",
   tag: "n-4e5f6a7b",
   ...changes,
@@ -147,6 +148,29 @@ describe("the service worker", () => {
     await sw.push(message({ gameId: null, url: "javascript:alert(1)" }));
     await sw.tap();
     expect(sw.scope.clients.openWindow).toHaveBeenLastCalledWith("/");
+  });
+
+  it("opens the group sheet for the group types (COURTAL-177)", async () => {
+    const group = "6b1f0c2e-8a4d-4f3b-9c7e-2d5a8b1c4e6f";
+    for (const type of ["group_join_request", "group_invitation", "group_request_accepted"]) {
+      await sw.push(
+        message({ type, gameId: null, groupId: group, url: `https://courtal.app/groups/${group}` }),
+      );
+      await sw.tap();
+      expect(sw.scope.clients.openWindow).toHaveBeenLastCalledWith(`/?sheet=group:${group}`);
+    }
+  });
+
+  it("opens the game sheet for spot_filled, which carries a game", async () => {
+    await sw.push(message({ type: "spot_filled" }));
+    await sw.tap();
+    expect(sw.scope.clients.openWindow).toHaveBeenLastCalledWith(`/?sheet=game:${GAME}`);
+  });
+
+  it("does not take a group id that is not one", async () => {
+    await sw.push(message({ gameId: null, groupId: "x:y", url: "https://courtal.ro" }));
+    await sw.tap();
+    expect(sw.scope.clients.openWindow).toHaveBeenLastCalledWith("https://courtal.ro");
   });
 
   it("takes over as soon as it is installed, so a new version shows the next push", async () => {

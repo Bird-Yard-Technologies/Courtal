@@ -18,7 +18,7 @@ const text = (
   chatId: "c",
   kind: "text",
   systemKey: null,
-  sender: { userId, firstName, initial: firstName[0] },
+  sender: { userId, firstName, initial: firstName[0], avatarUrl: null },
   text: body,
   sentAt,
 });
@@ -85,6 +85,32 @@ describe("chatRows", () => {
       "Cererile de plată au fost trimise.",
       "Reamintire de plată trimisă celor care nu au plătit.",
     ]);
+  });
+
+  it("says who left and who joined, in both languages (COURTAL-176)", () => {
+    const vlad = {
+      userId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+      firstName: "Vlad",
+      initial: "V",
+      avatarUrl: null,
+    };
+    const comings = (["player_left", "player_joined"] as const).map((systemKey, i) => ({
+      ...OPENED,
+      id: `j${i}`,
+      systemKey,
+      about: vlad,
+    }));
+    expect(chatRows(comings, ME, false, en.chat).map((r) => r.text)).toEqual(["Vlad left", "Vlad joined"]);
+    expect(chatRows(comings, ME, true, ro.chat).map((r) => r.text)).toEqual([
+      "Vlad a plecat",
+      "Vlad a intrat",
+    ]);
+  });
+
+  it("leaves out a left or joined message with no name, and a key it does not know", () => {
+    const nameless = { ...OPENED, id: "n", systemKey: "player_left" as const };
+    const unknown = { ...OPENED, id: "u", systemKey: "something_new" as unknown as typeof OPENED.systemKey };
+    expect(chatRows([nameless, unknown], ME, false, en.chat)).toEqual([]);
   });
 
   it("tells a player they joined", () => {

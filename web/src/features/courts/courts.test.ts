@@ -5,9 +5,9 @@ import { messagesFor } from "@/i18n/messages";
 import {
   bookingAction,
   bookingBadge,
+  creditsOpenStreetMap,
+  distanceText,
   emptyTitle,
-  filterVenues,
-  fold,
   organiseSport,
   parseVenueParam,
   sportsLine,
@@ -15,6 +15,7 @@ import {
   venueEntry,
   venueImageSport,
   venueSubline,
+  withVenues,
   type Venue,
 } from "./courts";
 
@@ -62,29 +63,37 @@ const PORUMB = venue({
   shortName: "Ciprian Porumb",
   bookingMethod: "phone",
 });
-const ALL = [CLUJANA, UNIREA, FAGET, PORUMB];
 
-describe("filterVenues", () => {
-  it("keeps every venue, in order, with no search and All", () => {
-    expect(filterVenues(ALL, "", "all")).toEqual(ALL);
-    expect(filterVenues(ALL, "   ", "all")).toEqual(ALL);
+describe("withVenues", () => {
+  it("adds the next page, and keeps a venue that is on both pages once", () => {
+    expect(withVenues([CLUJANA, UNIREA], [UNIREA, FAGET]).map((v) => v.id)).toEqual([
+      "clujana",
+      "unirea",
+      "faget",
+    ]);
+  });
+});
+
+describe("venues across the country (COURTAL-141)", () => {
+  it("writes how far a venue is in the page's language", () => {
+    expect(distanceText(2.3, en, "en")).toBe("2.3 km");
+    expect(distanceText(2.3, ro, "ro")).toBe("2,3 km");
+    expect(venueSubline({ ...UNIREA, distanceKm: 4 }, labels, en, "en")).toBe("Tennis and Football, 4 km");
   });
 
-  it("keeps the venues that host the sport", () => {
-    expect(filterVenues(ALL, "", "football").map((v) => v.id)).toEqual(["unirea", "faget"]);
-    expect(filterVenues(ALL, "", "basketball")).toEqual([]);
+  it("shows no sports for a venue whose sports are not filled in yet", () => {
+    const base = venue({ id: "baza", sportIds: [], address: "Feleacu" });
+    expect(venueSubline(base, labels, en, "en")).toBe("Feleacu");
+    expect(venueSubline({ ...base, address: null }, labels, en, "en")).toBe("");
+    expect(organiseSport(base, null)).toBeUndefined();
+    expect(venueEntry(base, "tennis")).toBe("venue:baza");
   });
 
-  it("searches the name and the short name, ignoring case and accents, as the API does", () => {
-    expect(filterVenues(ALL, "faget", "all").map((v) => v.id)).toEqual(["faget"]);
-    expect(filterVenues(ALL, "SPORTIVA", "all").map((v) => v.id)).toEqual(["unirea"]);
-    expect(filterVenues(ALL, " ciprian ", "all").map((v) => v.id)).toEqual(["porumb"]);
-    expect(filterVenues(ALL, "tenis", "football")).toEqual([]);
-    expect(filterVenues(ALL, "padel", "all")).toEqual([]);
-  });
-
-  it("folds Romanian letters", () => {
-    expect(fold("Șțăâî ȘȚĂÂÎ")).toBe("staai staai");
+  it("credits OpenStreetMap only for a distance from one of its locations", () => {
+    const near = { ...CLUJANA, distanceKm: 1.2, locationSource: "openstreetmap" as const };
+    expect(creditsOpenStreetMap([UNIREA, near])).toBe(true);
+    expect(creditsOpenStreetMap([{ ...near, locationSource: "venue" }])).toBe(false);
+    expect(creditsOpenStreetMap([{ ...near, distanceKm: null }])).toBe(false);
   });
 });
 
@@ -98,8 +107,8 @@ describe("the venue card", () => {
 
   it("lists the sports, then the address when it is known", () => {
     expect(sportsLine(["tennis", "football", "padel"], labels, en)).toBe("Tennis, Football and Padel");
-    expect(venueSubline(UNIREA, labels, en)).toBe("Tennis and Football");
-    expect(venueSubline({ ...PORUMB, address: "Str. Augustin Bunea 1" }, labels, en)).toBe(
+    expect(venueSubline(UNIREA, labels, en, "en")).toBe("Tennis and Football");
+    expect(venueSubline({ ...PORUMB, address: "Str. Augustin Bunea 1" }, labels, en, "en")).toBe(
       "Tennis, Str. Augustin Bunea 1",
     );
   });

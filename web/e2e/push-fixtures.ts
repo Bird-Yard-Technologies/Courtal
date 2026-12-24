@@ -149,6 +149,23 @@ const TYPES = [
   "payment_request",
   "payment_reminder",
   "next_occurrence",
+  // COURTAL-173: who comes and goes, and the reminders.
+  "player_left",
+  "player_joined",
+  "removed_from_game",
+  "game_reminder",
+  "confirm_reminder",
+  // COURTAL-177: groups and their sign-up.
+  "group_join_request",
+  "group_invitation",
+  "group_request_accepted",
+  "sign_up_open",
+  "sign_up_result",
+  "spot_offer",
+  "spot_filled",
+  "sign_up_reminder",
+  // COURTAL-193: the minimum to play.
+  "not_enough_players",
 ] as const;
 
 export type NotificationsServer = {

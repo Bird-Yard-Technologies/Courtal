@@ -358,6 +358,21 @@ public class GameService {
             checkGroup(groupId, organiserId, sport, in.getDay(), startsAt);
         }
 
+        // A late time of its own only outside a group, for a game with a day and time; a group uses its lateAfter.
+        if (in.getLateCancelHours() != null) {
+            if (groupId != null) {
+                throw field("lateCancelHours", "A group's game uses the group's late cancelling time.");
+            }
+            if (startsAt == null) {
+                throw field("lateCancelHours", "Only a game with a day and time can have a late cancelling time.");
+            }
+        }
+
+        String notes = Notes.clean(in.getNotes());
+        if (notes != null && Notes.hasContactDetails(notes)) {
+            throw field("notes", "Leave out phone numbers, email addresses and links.");
+        }
+
         return new Plan(capacity, organiserPosition, named, startsAt, groupId);
     }
 
@@ -425,6 +440,9 @@ public class GameService {
         game.setGroupId(plan.groupId());
         game.setOpenToEveryone(Boolean.TRUE.equals(in.getOpenToEveryone()));
         game.setPublicPositionIds(in.getPublicPositionIds());
+        game.setLateCancelHours(
+                in.getLateCancelHours() == null ? null : in.getLateCancelHours().getValue());
+        game.setNotes(Notes.clean(in.getNotes()));
     }
 
     private static void addNamed(Game game, List<Named> named) {
@@ -467,6 +485,8 @@ public class GameService {
         s.put("openToEveryone", g.isOpenToEveryone());
         s.put("publicPositions", List.copyOf(g.getPublicPositionIds()));
         s.put("linkJoin", g.getLinkJoin().name());
+        s.put("lateCancelHours", g.getLateCancelHours());
+        s.put("notes", g.getNotes());
         return s;
     }
 
