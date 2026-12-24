@@ -91,16 +91,19 @@ export function TextField({
 /** One choice out of many, such as the hour: the browser's own list, so it works everywhere. */
 export function ListField({
   label,
+  hideLabel,
   options,
   ...rest
 }: Omit<ComponentProps<"select">, "children"> & {
   label: ReactNode;
+  /** Only for screen readers, as the court in the week's bar. */
+  hideLabel?: boolean;
   options: readonly { value: string; label: string }[];
 }) {
   const id = useId();
   return (
     <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+      <label htmlFor={id} className={hideLabel ? styles.hidden : styles.label}>
         {label}
       </label>
       <div className={styles.select}>

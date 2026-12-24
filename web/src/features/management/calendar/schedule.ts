@@ -107,10 +107,10 @@ export function removeBlock({ id }: CourtBlock, api: ApiClient = browserApi()) {
   );
 }
 
-async function loadDay(date: string): Promise<Schedule | null> {
+async function loadDays(from: string, to: string): Promise<Schedule | null> {
   try {
     const { data } = await browserApi().GET("/api/v1/management/schedule", {
-      params: { query: { from: date, to: date } },
+      params: { query: { from, to } },
     });
     return data ?? null;
   } catch {
@@ -118,30 +118,31 @@ async function loadDay(date: string): Promise<Schedule | null> {
   }
 }
 
-type Loaded = { date: string; schedule?: Schedule; failed: boolean };
+type Loaded = { range: string; schedule?: Schedule; failed: boolean };
 
 /**
- * What is on the courts on a day, asked for again every 30 seconds while the page is looked at and as soon
- * as it is looked at again.
- * - `schedule` is undefined until the day arrives;
+ * What is on the courts from one day to another, asked for again every 30 seconds while the page is looked
+ * at and as soon as it is looked at again.
+ * - `schedule` is undefined until the days arrive;
  * - `failed`: the last try got no answer. What there was stays;
  * - `change` shows a saved change at once. An answer still on its way is from before it, so it is dropped.
  */
-export function useDay(date: string) {
-  const [loaded, setLoaded] = useState<Loaded>({ date, failed: false });
+export function useSchedule(from: string, to: string) {
+  const range = `${from}/${to}`;
+  const [loaded, setLoaded] = useState<Loaded>({ range, failed: false });
   const turn = useRef(0);
 
   const reload = useCallback(async () => {
     turn.current += 1;
     const mine = turn.current;
-    const schedule = await loadDay(date);
+    const schedule = await loadDays(from, to);
     if (mine !== turn.current) return;
     setLoaded((before) => ({
-      date,
-      schedule: schedule ?? (before.date === date ? before.schedule : undefined),
+      range: `${from}/${to}`,
+      schedule: schedule ?? (before.range === `${from}/${to}` ? before.schedule : undefined),
       failed: !schedule,
     }));
-  }, [date]);
+  }, [from, to]);
 
   useEffect(() => {
     const look = () => {
@@ -162,7 +163,7 @@ export function useDay(date: string) {
     setLoaded((before) => (before.schedule ? { ...before, schedule: edit(before.schedule) } : before));
   }, []);
 
-  const current = loaded.date === date;
+  const current = loaded.range === range;
   return {
     schedule: current ? loaded.schedule : undefined,
     failed: current && loaded.failed,

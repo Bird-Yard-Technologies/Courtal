@@ -5,7 +5,7 @@ import {
   closedIn,
   dateFrom,
   dayTitle,
-  emptyDay,
+  emptySchedule,
   instantOf,
   nextFree,
   phoneText,
@@ -17,10 +17,14 @@ import {
   startOptions,
   takenOn,
   timeOf,
+  weekdayAndDay,
+  weekOf,
+  weekTitle,
   type Schedule,
 } from "./day";
 
 const DATE = "2026-12-18";
+const ONE = [{ courtId: "1", date: DATE }];
 const item = (startsAt: string, endsAt: string) => ({ startsAt, endsAt });
 const schedule = (parts: { hours?: [string, string][]; bookings?: object[]; blocks?: object[] }) =>
   ({
@@ -75,7 +79,7 @@ describe("the hours a day shows", () => {
             ["15:00", "22:30"],
           ],
         }),
-        DATE,
+        ONE,
       ),
     ).toEqual({
       from: 420,
@@ -84,16 +88,16 @@ describe("the hours a day shows", () => {
   });
 
   it("make room for a booking outside them, but not for a long block", () => {
-    const early = item("2026-12-18T04:00:00Z", "2026-12-18T05:00:00Z");
-    const allNight = item("2026-12-18T18:00:00Z", "2026-12-18T22:00:00Z");
-    expect(shownHours(schedule({ hours: [["08:00", "22:00"]], bookings: [early] }), DATE).from).toBe(360);
-    expect(shownHours(schedule({ hours: [["08:00", "22:00"]], blocks: [allNight] }), DATE).to).toBe(1320);
+    const early = { courtId: "1", ...item("2026-12-18T04:00:00Z", "2026-12-18T05:00:00Z") };
+    const allNight = { courtId: "1", ...item("2026-12-18T18:00:00Z", "2026-12-18T22:00:00Z") };
+    expect(shownHours(schedule({ hours: [["08:00", "22:00"]], bookings: [early] }), ONE).from).toBe(360);
+    expect(shownHours(schedule({ hours: [["08:00", "22:00"]], blocks: [allNight] }), ONE).to).toBe(1320);
     // A block that would not show at all still does.
-    expect(shownHours(schedule({ hours: [["08:00", "22:00"]], blocks: [early] }), DATE).from).toBe(360);
+    expect(shownHours(schedule({ hours: [["08:00", "22:00"]], blocks: [early] }), ONE).from).toBe(360);
   });
 
   it("are a plain day when every court is closed", () => {
-    expect(shownHours(schedule({}), DATE)).toEqual({ from: 480, to: 1320 });
+    expect(shownHours(schedule({}), ONE)).toEqual({ from: 480, to: 1320 });
   });
 
   it("leave out the midday break and the time after closing", () => {
@@ -159,14 +163,17 @@ describe("a day before its bookings arrive", () => {
   } as unknown as ManagedVenue;
 
   it("has each court's own hours, or the venue's", () => {
-    const days = emptyDay(venue, "2026-12-17").days;
+    const days = emptySchedule(venue, ["2026-12-17"]).days;
     expect(days.map((day) => day.hours[0].opensAt)).toEqual(["07:00", "09:00"]);
-    expect(emptyDay(venue, "2026-12-20").days.every((day) => day.hours.length === 0)).toBe(true);
+    expect(emptySchedule(venue, ["2026-12-20"]).days.every((day) => day.hours.length === 0)).toBe(true);
   });
 
   it("knows the closed days of the venue and of one court", () => {
-    expect(emptyDay(venue, "2026-12-25").days.map((day) => day.closedReason)).toEqual(["Crăciun", "Crăciun"]);
-    expect(emptyDay(venue, DATE).days.map((day) => day.hours.length)).toEqual([1, 0]);
+    expect(emptySchedule(venue, ["2026-12-25"]).days.map((day) => day.closedReason)).toEqual([
+      "Crăciun",
+      "Crăciun",
+    ]);
+    expect(emptySchedule(venue, [DATE]).days.map((day) => day.hours.length)).toEqual([1, 0]);
   });
 });
 
@@ -243,5 +250,41 @@ describe("the side panel's helpers", () => {
 
   it("name a new booking by the day and the time", () => {
     expect(spotTitle("2026-11-05", 900, "ro")).toBe("Joi, 15:00");
+  });
+});
+
+describe("the week", () => {
+  it("goes from Monday to Sunday", () => {
+    expect(weekOf("2026-11-06")).toEqual([
+      "2026-11-02",
+      "2026-11-03",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-07",
+      "2026-11-08",
+    ]);
+    expect(weekOf("2026-11-02")[0]).toBe("2026-11-02");
+    expect(weekOf("2026-11-08")[0]).toBe("2026-11-02");
+  });
+
+  it("is named as in the design, also across two months", () => {
+    expect(weekTitle(weekOf("2026-11-04"), "ro")).toBe("2-8 nov");
+    expect(weekTitle(weekOf("2026-12-01"), "ro")).toBe("30 nov-6 dec");
+    expect(weekTitle(weekOf("2026-12-01"), "en")).toBe("30 Nov-6 Dec");
+    expect(weekdayAndDay("2026-11-02", "ro")).toEqual(["Lun", "2"]);
+    expect(weekdayAndDay("2026-11-07", "ro")).toEqual(["Sâm", "7"]);
+  });
+
+  it("shows the hours of all its days", () => {
+    const week = schedule({ hours: [["09:00", "21:00"]] });
+    week.days.push({
+      courtId: "1",
+      date: "2026-12-19",
+      hours: [{ opensAt: "07:00", closesAt: "22:00" }],
+      closedReason: null,
+    });
+    const days = [ONE[0], { courtId: "1", date: "2026-12-19" }];
+    expect(shownHours(week, days)).toEqual({ from: 420, to: 1320 });
   });
 });
