@@ -300,19 +300,18 @@ COURTAL-98, screenshot `20-bug`.
   - **Links in emails** (an invitation, a forgotten password) open the calendar's `/reset-password`; the website asks for that with `site: management`.
 - **The venue:** `VenueGate` loads it once, before any page shows. An account without one reads so and can sign out. With no courts yet, Bookings leads to Settings, to add the first one.
 - **Pages:** Bookings (`/`) and Settings (`/settings`). Settings is empty until its story.
-- **The day (`src/features/management/calendar`):** a column per court, from the first opening to the last closing, with the time now as a line.
-  - **The date** is in the address, `/?date=2026-12-18`, and changed with the arrows and "Azi" without a new step in the history. No date is today in `Europe/Bucharest`.
+- **The day and the week (`src/features/management/calendar`):** the day has a column per court, the week a column per day of one court (`TimeGrid.tsx`). Both go from the first opening to the last closing, with the time now as a line.
+  - **The address** keeps the date, the view and the court (`/?date=2026-12-18&view=week&court=<id>`), each left out when it is the usual one: today in `Europe/Bucharest`, the day, the first court. The arrows, "Azi" and the switches change it without a new step in the history. Changing between the day and the week keeps the date and the court.
   - **Where things go** is worked out in `day.ts`, which has its own tests: times in Bucharest, bookings past midnight, the hours to show, the closed parts and the empty spot under the mouse.
-  - **Fresh bookings:** `useDay` in `schedule.ts` asks again every 30 seconds while the page is looked at, and as soon as it is looked at again, so WhatsApp bookings appear by themselves. A change made here shows at once; an answer from before it is dropped. When an answer does not come, what is shown stays and the page says so.
+  - **Fresh bookings:** `useSchedule` in `schedule.ts` asks again every 30 seconds while the page is looked at, and as soon as it is looked at again, so WhatsApp bookings appear by themselves. A change made here shows at once; an answer from before it is dropped. When an answer does not come, what is shown stays and the page says so.
   - **Cards:** a booking or a blocked time opens its card (`cards.tsx`). A booking changed by someone else meanwhile is never overwritten: the card says so and the day loads again.
   - **The side panel (`BookingPanel.tsx`)** adds a booking from an empty spot or "Rezervare", changes one from "Modifică", and blocks a time with "Blocare" at the top. The calendar follows the date chosen in it and shows the time being chosen, in red when the court is taken then. A change sends only what changed, with the `version`.
-  - **The search (`BookingSearch.tsx`, COURTAL-240)** finds a booking by a part of the name or the phone number, from two letters on, with `POST /management/bookings/search`: what is typed is in the body, never in an address. Up to 10 bookings show under the field, those to come first. Choosing one opens its day with its card. The approved design has the field, not the results.
-  - **Not here yet:** the week (COURTAL-239).
+  - **The search (`BookingSearch.tsx`, COURTAL-240)** finds a booking by a part of the name or the phone number, from two letters on, with `POST /management/bookings/search`: what is typed is in the body, never in an address. Up to 10 bookings show under the field, those to come first. Choosing one opens its day with its card, or in the week its court's week. The approved design has the field, not the results.
 - **Look:** the approved design, `docs/venue-calendar/approved-design.pdf`. Its colours and shapes are in `src/features/management/ui/theme.module.css` and only apply inside the management pages, so Courtal's tokens and components stay as they are. Controls are 44 px high.
 - **Parts (`src/features/management/ui`):** `Button`, `IconButton`, `TextField`, `ListField`, `ChoiceRow`, `SidePanel`, `SmallCard` and `Notice`.
   - **Panel and card** are not modal: the calendar next to them stays in use. X, Escape and a click outside close them, and that click still does what it was for (`use-dismiss.ts`).
   - **The message** stays 8 seconds, or as long as the mouse or the keyboard is on it, so "Renunță" can be reached.
-- **Test page:** http://management.localhost:3000/gallery shows every part, in the same cases as Courtal's gallery. `e2e/management.spec.ts`, `e2e/calendar.spec.ts` and `e2e/calendar-panel.spec.ts` run at computer sizes; phones and tablets come with COURTAL-245.
+- **Test page:** http://management.localhost:3000/gallery shows every part, in the same cases as Courtal's gallery. `e2e/management.spec.ts` and the `e2e/calendar*.spec.ts` files run at computer sizes; phones and tablets come with COURTAL-245.
 
 ## Design tokens and type
 

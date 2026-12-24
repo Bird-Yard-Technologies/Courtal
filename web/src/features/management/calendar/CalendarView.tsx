@@ -6,26 +6,33 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
-import { Button, IconButton, Notice, type NoticeContent } from "../ui";
+import { Button, ChoiceRow, IconButton, ListField, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
-import styles from "./calendar.module.css";
 import { BookingPanel, type Chosen, type PanelFor } from "./BookingPanel";
 import { BookingSearch } from "./BookingSearch";
+import styles from "./calendar.module.css";
 import { BlockCard, BookingCard } from "./cards";
 import {
   dateFrom,
   dayTitle,
-  emptyDay,
+  emptySchedule,
   nextFree,
+  weekdayAndDay,
+  weekOf,
+  weekTitle,
   type CourtBlock,
   type CourtBooking,
   type Schedule,
 } from "./day";
-import { DayGrid, type Opened } from "./DayGrid";
-import { useDay } from "./schedule";
+import { useSchedule } from "./schedule";
+import { TimeGrid, type Column, type Opened } from "./TimeGrid";
 
 /** How often the line for the current time moves. */
 const TICK_MS = 15_000;
+/** More courts than this, or longer names, go in a list in the week's bar. */
+const IN_A_ROW = 4;
+
+type View = "day" | "week";
 
 /** The time now, kept up to date. */
 function useNow(): Date {
@@ -38,17 +45,25 @@ function useNow(): Date {
 }
 
 /**
- * The calendar's day (designs 1, 3, 4 and 5). The day is in the address, /?date=2026-12-18, so a reload
- * keeps it. Without one it is today, also after midnight on a screen that is never closed.
+ * The calendar: the day with every court (designs 1 to 7), or the week of one court (design 8).
+ *
+ * The address keeps what is shown, so a reload keeps it: /?date=2026-12-18&view=week&court=<id>. Each part
+ * is left out when it is the usual one: today, the day, the first court. Without a date it is today, also
+ * after midnight on a screen that is never closed. The court stays in the address in the day as well, so
+ * going back to the week shows the same court.
  */
-export function DayView() {
+export function CalendarView() {
   const t = useMessages().management;
   const language = useLanguage();
   const venue = useVenue();
   const now = useNow();
   const today = bucharestToday(now);
-  const date = dateFrom(useSearchParams().get("date")) ?? today;
-  const { schedule, failed, reload, change } = useDay(date);
+  const params = useSearchParams();
+  const date = dateFrom(params.get("date")) ?? today;
+  const view: View = params.get("view") === "week" ? "week" : "day";
+  const court = venue.courts.find(({ id }) => id === params.get("court")) ?? venue.courts[0];
+  const dates = view === "week" ? weekOf(date) : [date];
+  const { schedule, failed, reload, change } = useSchedule(dates[0], dates[dates.length - 1]);
 
   const [card, setCard] = useState<(Opened & { anchor: HTMLElement }) | null>(null);
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
@@ -60,17 +75,22 @@ export function DayView() {
   const notices = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
 
-  function go(day: string) {
+  function go(next: { date?: string; view?: View; court?: string }) {
     setCard(null);
     setFound(null);
-    const address = day === today ? window.location.pathname : `?date=${day}`;
+    const shown = { date, view, court: court.id, ...next };
+    const query = new URLSearchParams();
+    if (shown.date !== today) query.set("date", shown.date);
+    if (shown.view === "week") query.set("view", "week");
+    if (shown.court !== venue.courts[0].id) query.set("court", shown.court);
     // Not a new step in the history: Back leaves the calendar instead of walking through the days.
-    window.history.replaceState(null, "", address);
+    const search = query.toString();
+    window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
   }
 
   /**
    * Changes what the calendar shows after a change was saved, and says so. The card or the panel it was
-   * made in closes, and the keyboard goes to the day's title.
+   * made in closes, and the keyboard goes to the title.
    */
   function show(message: string, edit: (schedule: Schedule) => Schedule) {
     setCard(null);
@@ -84,10 +104,11 @@ export function DayView() {
   /** Opens the day of a booking the search found; its card follows once the day is on screen. */
   function openFound(booking: CourtBooking) {
     closePanel();
-    go(bucharestDate(booking.startsAt));
+    const day = bucharestDate(booking.startsAt);
+    go(view === "week" ? { date: day, court: booking.courtId } : { date: day });
     setFound(booking);
-    // The day shown may be up to half a minute old.
-    if (bucharestDate(booking.startsAt) === date) void reload();
+    // What is shown may be up to half a minute old.
+    if (dates.includes(day) && (view === "day" || booking.courtId === court.id)) void reload();
   }
   useEffect(() => {
     if (!found || !schedule || bucharestDate(found.startsAt) !== date) return;
@@ -96,7 +117,8 @@ export function DayView() {
     tile.scrollIntoView({ block: "center", inline: "center" });
     setFound(null);
     setCard({ kind: "booking", id: found.id, anchor: tile });
-  }, [found, schedule, date]);
+    // In the week the court can change as well, and its tiles come after it.
+  }, [found, schedule, date, court.id]);
 
   const put = <T extends { id: string }>(list: T[], item: T) => [
     ...list.filter(({ id }) => id !== item.id),
@@ -114,23 +136,24 @@ export function DayView() {
     setChosen(null);
   }
 
-  /** "Rezervare": the next time a booking fits, from now on, on the day shown or the next one. */
+  /**
+   * "Rezervare": the next time a booking fits, from now on, on the day shown or the next one. In the week,
+   * on the court shown.
+   */
   function addNext() {
     const { slotStepMinutes: step, lengthsMinutes } = venue.bookingRules;
     const length = Math.min(...lengthsMinutes);
+    const courtIds = view === "week" ? [court.id] : undefined;
     const start = date < today ? today : date;
     const [hour, minute] = bucharestTime(now.toISOString()).split(":").map(Number);
     const after = start === today ? hour * 60 + minute : 0;
     const tomorrow = addDays(start, 1);
+    const known = (day: string) => (schedule && dates.includes(day) ? schedule : emptySchedule(venue, [day]));
     const free =
-      nextFree(start === date && schedule ? schedule : emptyDay(venue, start), start, {
-        after,
-        step,
-        length,
-      }) ??
+      nextFree(known(start), start, { after, step, length, courtIds }) ??
       (({ courtId, from }) => ({ courtId, from, date: tomorrow }))(
-        nextFree(emptyDay(venue, tomorrow), tomorrow, { after: 0, step, length }) ?? {
-          courtId: venue.courts[0].id,
+        nextFree(known(tomorrow), tomorrow, { after: 0, step, length, courtIds }) ?? {
+          courtId: court.id,
           from: 9 * 60,
         },
       );
@@ -141,6 +164,37 @@ export function DayView() {
     openPanel("booking" in item ? { mode: "booking", ...item } : { mode: "block", ...item });
   }
 
+  // The columns: every court on the day, or every day of one court's week.
+  const columns: Column[] =
+    view === "day"
+      ? venue.courts.map(({ id, name }) => ({
+          courtId: id,
+          date,
+          head: <h2>{name}</h2>,
+          label: name,
+          open: Boolean(schedule) && date >= today,
+        }))
+      : dates.map((day) => {
+          const [weekday, number] = weekdayAndDay(day, language);
+          return {
+            courtId: court.id,
+            date: day,
+            head: (
+              <h2
+                className={styles.weekday}
+                aria-label={spokenDate(day, language)}
+                aria-current={day === today ? "date" : undefined}
+              >
+                {weekday} <b>{number}</b>
+              </h2>
+            ),
+            label: spokenDate(day, language),
+            open: Boolean(schedule) && day >= today,
+          };
+        });
+
+  const courts = venue.courts.map(({ id, name }) => ({ value: id, label: name }));
+  const step = view === "week" ? 7 : 1;
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
   const block = card?.kind === "block" && schedule?.blocks.find(({ id }) => id === card.id);
   const cardProps = card && {
@@ -152,13 +206,51 @@ export function DayView() {
   return (
     <>
       <div ref={calendar} className={styles.calendar}>
-        <div className={styles.bar}>
-          <IconButton icon="left" label={t.previousDay} onClick={() => go(addDays(date, -1))} />
-          <IconButton icon="right" label={t.nextDay} onClick={() => go(addDays(date, 1))} />
+        <div className={styles.bar} data-view={view}>
+          <IconButton
+            icon="left"
+            label={view === "week" ? t.previousWeek : t.previousDay}
+            onClick={() => go({ date: addDays(date, -step) })}
+          />
+          <IconButton
+            icon="right"
+            label={view === "week" ? t.nextWeek : t.nextDay}
+            onClick={() => go({ date: addDays(date, step) })}
+          />
           <h1 ref={title} tabIndex={-1} aria-live="polite">
-            {dayTitle(date, language)}
+            {view === "week" ? weekTitle(dates, language) : dayTitle(date, language)}
           </h1>
-          <Button onClick={() => go(today)}>{t.today}</Button>
+          <Button onClick={() => go({ date: today })}>{t.today}</Button>
+          <ChoiceRow
+            label={t.view}
+            hideLabel
+            options={[
+              { value: "day", label: t.day },
+              { value: "week", label: t.week },
+            ]}
+            value={view}
+            onChange={(next) => go({ view: next })}
+          />
+          {view === "week" &&
+            (courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10) ? (
+              <ChoiceRow
+                label={t.court}
+                hideLabel
+                options={courts}
+                value={court.id}
+                onChange={(next) => go({ court: next })}
+              />
+            ) : (
+              <div className={styles.courtList}>
+                <ListField
+                  label={t.court}
+                  hideLabel
+                  options={courts}
+                  value={court.id}
+                  onChange={(event) => go({ court: event.target.value })}
+                />
+              </div>
+            ))}
           <BookingSearch onPick={openFound} />
           <Button
             variant="primary"
@@ -176,11 +268,16 @@ export function DayView() {
             </div>
           )}
         </div>
-        <DayGrid
-          date={date}
+        <TimeGrid
+          // A new day or week starts scrolled to the time now, without the last one's spot under the mouse.
+          key={`${view} ${dates[0]} ${view === "week" ? court.id : ""}`}
+          columns={columns}
           now={now}
-          label={spokenDate(date, language)}
-          schedule={schedule ?? emptyDay(venue, date)}
+          label={
+            view === "week" ? `${court.name}, ${weekTitle(dates, language)}` : spokenDate(date, language)
+          }
+          narrow={view === "week"}
+          schedule={schedule ?? emptySchedule(venue, dates)}
           busy={!schedule}
           spot={{
             step: Math.max(30, venue.bookingRules.slotStepMinutes),
@@ -194,13 +291,10 @@ export function DayView() {
                 ? { kind: "block", id: panel.block.id }
                 : null)
           }
-          chosen={chosen?.date === date ? chosen : undefined}
+          chosen={chosen ?? undefined}
           onOpen={(item, anchor) => setCard({ ...item, anchor })}
-          // An admin can still add a booking earlier today, but not on a day that has passed.
-          onSpot={
-            schedule && date >= today
-              ? ({ courtId, from, to }) => openPanel({ mode: "new", courtId, date, from, length: to - from })
-              : undefined
+          onSpot={({ courtId, date: day, from, to }) =>
+            openPanel({ mode: "new", courtId, date: day, from, length: to - from })
           }
         />
       </div>
@@ -215,11 +309,14 @@ export function DayView() {
                 ? schedule?.blocks.find(({ id }) => id === panel.block.id)
                 : undefined
           }
-          schedule={schedule && { date, day: schedule }}
+          schedule={schedule && { dates, day: schedule }}
           today={today}
           onChoose={(next) => {
             setChosen(next);
-            if (next.date !== date) go(next.date);
+            // The calendar follows what is chosen: its day, and in the week its court too.
+            const moved = !dates.includes(next.date) ? { date: next.date } : {};
+            const switched = view === "week" && next.courtId !== court.id ? { court: next.courtId } : {};
+            if ("date" in moved || "court" in switched) go({ ...moved, ...switched });
           }}
           onSaved={(saved, message) =>
             show(message, (day) =>

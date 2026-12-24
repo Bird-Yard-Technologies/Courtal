@@ -1,5 +1,5 @@
 import type { components } from "@/lib/api/schema";
-import { bucharestDate, bucharestTime, longDate, weekdayIndex } from "@/lib/dates";
+import { addDays, bucharestDate, bucharestTime, longDate, shortDate, weekdayIndex } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import type { ManagedVenue } from "../venue";
@@ -15,6 +15,9 @@ export type CourtBlock = components["schemas"]["CourtBlock"];
 
 /** From and to a time of the day. */
 export type Span = { from: number; to: number };
+
+/** A column of the calendar: a court on a day. The day has one for each court, the week one for each day. */
+export type Place = { courtId: string; date: string };
 
 const DAY = 24 * 60;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -65,20 +68,25 @@ export function openOn(schedule: Schedule, courtId: string, date: string): Span[
 }
 
 /**
- * The hours a day shows, in whole hours: from the first opening to the last closing of any court, and
- * further when a booking is outside them. A block only adds hours when none of it would show otherwise, so
- * closing a court for the night does not stretch the day.
+ * The hours the calendar shows, in whole hours: from the first opening to the last closing in any of its
+ * columns, and further when a booking is outside them. A block only adds hours when none of it would show
+ * otherwise, so closing a court for the night does not stretch the day.
  */
-export function shownHours(schedule: Schedule, date: string): Span {
-  const on = (items: { startsAt: string; endsAt: string }[]) =>
-    items.map((item) => spanOn(date, item)).filter((span) => span !== null);
+export function shownHours(schedule: Schedule, places: Place[]): Span {
+  const on = (items: { courtId: string; startsAt: string; endsAt: string }[]) =>
+    places.flatMap(({ courtId, date }) =>
+      items
+        .filter((item) => item.courtId === courtId)
+        .map((item) => spanOn(date, item))
+        .filter((span) => span !== null),
+    );
   const around = (spans: Span[]): Span => ({
     from: Math.floor(Math.min(...spans.map((span) => span.from)) / 60) * 60,
     to: Math.ceil(Math.max(...spans.map((span) => span.to)) / 60) * 60,
   });
 
   const spans = [
-    ...schedule.courts.flatMap((court) => openOn(schedule, court.id, date)),
+    ...places.flatMap(({ courtId, date }) => openOn(schedule, courtId, date)),
     ...on(schedule.bookings),
   ];
   let shown = spans.length ? around(spans) : null;
@@ -122,26 +130,49 @@ export function spotAt(
   return to - SHORTEST >= free.from ? { from: to - SHORTEST, to } : null;
 }
 
-/** What a day looks like until its bookings arrive: the venue's courts and hours. */
-export function emptyDay(venue: ManagedVenue, date: string): Schedule {
-  const weekday = WEEKDAYS[weekdayIndex(date)];
+/** What some days look like until their bookings arrive: the venue's courts and hours. */
+export function emptySchedule(venue: ManagedVenue, dates: string[]): Schedule {
   return {
     courts: venue.courts.map(({ id, name }) => ({ id, name, active: true })),
-    days: venue.courts.map((court) => {
-      const closed = venue.closedDays.find(
-        (day) => day.date === date && (day.courtId === null || day.courtId === court.id),
-      );
-      const { days } = court.openingHours ?? venue.openingHours;
-      return {
-        courtId: court.id,
-        date,
-        hours: closed ? [] : (days.find((day) => day.weekday === weekday)?.hours ?? []),
-        closedReason: closed?.reason ?? null,
-      };
+    days: dates.flatMap((date) => {
+      const weekday = WEEKDAYS[weekdayIndex(date)];
+      return venue.courts.map((court) => {
+        const closed = venue.closedDays.find(
+          (day) => day.date === date && (day.courtId === null || day.courtId === court.id),
+        );
+        const { days } = court.openingHours ?? venue.openingHours;
+        return {
+          courtId: court.id,
+          date,
+          hours: closed ? [] : (days.find((day) => day.weekday === weekday)?.hours ?? []),
+          closedReason: closed?.reason ?? null,
+        };
+      });
     }),
     bookings: [],
     blocks: [],
   };
+}
+
+/** The seven days of the week a date is in, Monday first. */
+export function weekOf(date: string): string[] {
+  const monday = addDays(date, -weekdayIndex(date));
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/** A week for a title: "3-9 nov", and "30 nov-6 dec" across two months. */
+export function weekTitle(dates: string[], language: Language): string {
+  const [, firstDay, firstMonth] = shortDate(dates[0], language).split(" ");
+  const [, lastDay, lastMonth] = shortDate(dates[dates.length - 1], language).split(" ");
+  return firstMonth === lastMonth
+    ? `${firstDay}-${lastDay} ${lastMonth}`
+    : `${firstDay} ${firstMonth}-${lastDay} ${lastMonth}`;
+}
+
+/** A day above its column in the week: "Lun" and "3". */
+export function weekdayAndDay(date: string, language: Language): [string, string] {
+  const [weekday, day] = shortDate(date, language).split(" ");
+  return [weekday, day];
 }
 
 /** A phone number as people in Romania write it, "0700 000 124". One from abroad keeps its country code. */
@@ -184,15 +215,20 @@ export function takenOn(
 
 /**
  * The next time a booking of `length` fits, from `after` on: the first start on the grid when a court is open
- * and free for all of it, on the first such court in the venue's order. `null` when there is none that day.
+ * and free for all of it, on the first such court in the venue's order, or among `courtIds`. `null` when there is none that day.
  */
 export function nextFree(
   schedule: Schedule,
   date: string,
-  { after, step, length }: { after: number; step: number; length: number },
+  { after, step, length, courtIds }: { after: number; step: number; length: number; courtIds?: string[] },
 ): (Span & { courtId: string }) | null {
-  const shown = shownHours(schedule, date);
-  const courts = schedule.courts.filter((court) => court.active);
+  const courts = schedule.courts.filter(
+    (court) => court.active && (!courtIds || courtIds.includes(court.id)),
+  );
+  const shown = shownHours(
+    schedule,
+    courts.map(({ id }) => ({ courtId: id, date })),
+  );
   for (let from = Math.ceil(Math.max(after, shown.from) / step) * step; from + length <= DAY; from += step) {
     for (const court of courts) {
       const spot = { courtId: court.id, from, to: from + length };

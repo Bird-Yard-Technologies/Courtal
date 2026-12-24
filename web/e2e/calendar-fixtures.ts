@@ -134,18 +134,33 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   await page.route("**/api/v1/management/venue", (route) => route.fulfill({ json: venue }));
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/v1/management/schedule?*", (route) => {
-    const date = new URL(route.request().url()).searchParams.get("from")!;
-    calendar.asked.push(date);
+    const query = new URL(route.request().url()).searchParams;
+    const [from, to] = [query.get("from")!, query.get("to")!];
+    calendar.asked.push(from);
     if (calendar.down) return route.abort();
     const { courts: columns, bookings, blocks } = calendar.schedule;
-    const days = columns.map(({ id }) => ({ courtId: id, date, hours: OPEN, closedReason: null }));
-    const empty = date !== TODAY;
+    const dates: string[] = [];
+    for (
+      let day = from;
+      day <= to;
+      day = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+    ) {
+      dates.push(day);
+    }
+    const days = dates.flatMap((date) =>
+      columns.map(({ id }) => ({ courtId: id, date, hours: OPEN, closedReason: null })),
+    );
+    // Winter in Bucharest: two hours ahead.
+    const inRange = ({ startsAt }: { startsAt: string }) => {
+      const date = new Date(Date.parse(startsAt) + 2 * 3_600_000).toISOString().slice(0, 10);
+      return from <= date && date <= to;
+    };
     return route.fulfill({
       json: {
         courts: columns,
         days,
-        bookings: empty ? calendar.elsewhere.filter((one) => one.startsAt.startsWith(date)) : bookings,
-        blocks: empty ? [] : blocks,
+        bookings: [...bookings, ...calendar.elsewhere].filter(inRange),
+        blocks: blocks.filter(inRange),
       },
     });
   });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { DayView } from "@/features/management/calendar/DayView";
+import { CalendarView } from "@/features/management/calendar/CalendarView";
 import { getMessages } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -8,5 +8,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function BookingsPage() {
-  return <DayView />;
+  return <CalendarView />;
 }

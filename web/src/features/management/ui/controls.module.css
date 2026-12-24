@@ -162,8 +162,19 @@
 
 .fit.fit button {
   flex: 1 1 auto;
+  min-width: 2.75rem;
 }
 
 .fit.fit button > span {
   padding-inline: 0.875rem;
+}
+
+/* Only for screen readers. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
