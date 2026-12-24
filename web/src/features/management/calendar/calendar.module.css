@@ -35,6 +35,11 @@
   width: 11rem;
 }
 
+/* The week's bar has the court as well: the search starts at its narrowest, so a laptop keeps one line. */
+.bar[data-view="week"] > [role="search"] {
+  flex-basis: 10rem;
+}
+
 .failed {
   display: flex;
   flex-wrap: wrap;

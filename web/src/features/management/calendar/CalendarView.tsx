@@ -206,7 +206,7 @@ export function CalendarView() {
   return (
     <>
       <div ref={calendar} className={styles.calendar}>
-        <div className={styles.bar}>
+        <div className={styles.bar} data-view={view}>
           <IconButton
             icon="left"
             label={view === "week" ? t.previousWeek : t.previousDay}
