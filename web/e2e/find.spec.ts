@@ -338,6 +338,8 @@ test.describe("Find a match", () => {
     hasTouch,
   }) => {
     test.skip(!hasTouch, "Phones only: the desktop has no touch screen.");
+    // With Distance under the grid, the sheet has room to scroll.
+    await shareLocation(page, IN_CLUJ);
     await openFind(page);
     await days(page).getByRole("button", { name: "Thursday 10 December" }).click();
     await days(page).getByRole("button", { name: "Friday 11 December" }).click();
