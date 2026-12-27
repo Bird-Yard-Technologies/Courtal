@@ -2816,7 +2816,8 @@ export interface paths {
          *       players. The booking can start earlier today, but not on a day before today.
          *     - **What nobody may go past:** a court holds one booking or block at a time, else `409` `slot-taken`. One may
          *       start exactly when the other ends.
-         *     - **The price** is the court's price per hour times the length, rounded up to the whole leu.
+         *     - **The price** follows the venue's prices (`PUT /api/v1/management/prices`) for that court, day and hours, and
+         *       the court's own price per hour for any time they leave out. It is rounded up to the whole leu.
          */
         post: operations["createCourtBooking"];
         delete?: never;
@@ -2874,7 +2875,8 @@ export interface paths {
          *     - **Two admins at once:** `version` is the one on the booking the admin was looking at. When the booking has
          *       changed since, the answer is `409` `booking-changed` and nothing is saved: load the schedule again.
          *     - **Moving it** to another court or time follows the same rules as adding one.
-         *     - **The price** is worked out again only when the court or the length changes, at the court's price of today.
+         *     - **The price** is worked out again only when the court, the time or the length changes, at the venue's prices of
+         *       today.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
          */
@@ -3014,6 +3016,29 @@ export interface paths {
          *     has every court of the venue exactly once, else `400`.
          */
         put: operations["setCourtOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The venue's prices by hour, day and season */
+        get: operations["getManagedPrices"];
+        /**
+         * Set the venue's prices by hour, day and season
+         * @description Replaces all of them. For each part of a booking, the first price in the list that covers its court, day and
+         *     hour counts, plus the first extra that does. A time no price covers costs the court's own `pricePerHourRon`.
+         *     Bookings already made keep their price.
+         */
+        put: operations["setManagedPrices"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5576,6 +5601,67 @@ export interface components {
             /** @description Its own hours. Left out or `null` for the venue's. */
             openingHours?: components["schemas"]["OpeningHoursInput"] | null;
         };
+        /** @description What an hour costs at a venue (COURTAL-269). */
+        ManagedPrices: {
+            prices: components["schemas"]["ManagedPrice"][];
+            /** @description Added on top of the price, for example for floodlights in the hours after dark. */
+            extras: components["schemas"]["ManagedPriceExtra"][];
+        };
+        ManagedPrice: {
+            /** @description Only these courts. Empty for every court. */
+            courtIds: string[];
+            /** @description Each once. */
+            weekdays: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** @description `HH:mm` in Romania, in 30-minute steps. */
+            fromTime: string;
+            /** @description Later than `fromTime`. `24:00` is midnight at the end of the day. */
+            toTime: string;
+            /**
+             * Format: date
+             * @description The first day it counts, or `null` for no limit.
+             */
+            firstDay: string | null;
+            /**
+             * Format: date
+             * @description The last day it counts, or `null` for no limit.
+             */
+            lastDay: string | null;
+            /**
+             * Format: int32
+             * @description In whole RON.
+             */
+            perHourRon: number;
+            /**
+             * Format: int32
+             * @description What someone with a membership ("abonament") pays. `null` when it is the same.
+             */
+            memberPerHourRon: number | null;
+        };
+        ManagedPriceExtra: {
+            /** @description Only these courts. Empty for every court. */
+            courtIds: string[];
+            /** @description Each once. */
+            weekdays: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** @description `HH:mm` in Romania, in 30-minute steps. */
+            fromTime: string;
+            /** @description Later than `fromTime`. `24:00` is midnight at the end of the day. */
+            toTime: string;
+            /**
+             * Format: date
+             * @description The first day it counts, or `null` for no limit.
+             */
+            firstDay: string | null;
+            /**
+             * Format: date
+             * @description The last day it counts, or `null` for no limit.
+             */
+            lastDay: string | null;
+            /**
+             * Format: int32
+             * @description In whole RON, for members too.
+             */
+            perHourRon: number;
+        };
         /**
          * @description Clay ("Zgură"), hard ("Hard") or grass ("Iarbă"), the three in the approved design. The surfaces of the other
          *     sports are added once they are agreed (COURTAL-241).
@@ -5754,7 +5840,7 @@ export interface components {
             customerPhone: string | null;
             /**
              * Format: int32
-             * @description In whole RON, kept from when it was booked; a new price on the court does not change it.
+             * @description In whole RON, kept from when it was booked; a later change of prices does not change it.
              */
             priceRon: number;
             paid: boolean;
@@ -11399,6 +11485,55 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["CourtOrder"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getManagedPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prices and the extras. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPrices"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    setManagedPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedPrices"];
+            };
+        };
+        responses: {
+            /** @description The saved prices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPrices"];
                 };
             };
             400: components["responses"]["ValidationError"];

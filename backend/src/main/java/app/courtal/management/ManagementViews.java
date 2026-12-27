@@ -4,6 +4,9 @@ import app.courtal.api.model.ClosedDayDto;
 import app.courtal.api.model.CourtSurfaceDto;
 import app.courtal.api.model.ManagedBookingRulesDto;
 import app.courtal.api.model.ManagedCourtDto;
+import app.courtal.api.model.ManagedPriceDto;
+import app.courtal.api.model.ManagedPriceExtraDto;
+import app.courtal.api.model.ManagedPricesDto;
 import app.courtal.api.model.ManagedVenueDto;
 import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.OpeningDayDto;
@@ -92,6 +95,39 @@ public class ManagementViews {
 
     public static OpeningIntervalDto interval(Interval i) {
         return new OpeningIntervalDto(time(i.opens()), time(i.closes()));
+    }
+
+    /** The venue's prices by hour, day and season, and its extras (COURTAL-269). */
+    static ManagedPricesDto prices(List<CourtPrices.Rule> rules) {
+        List<ManagedPriceDto> prices = new ArrayList<>();
+        List<ManagedPriceExtraDto> extras = new ArrayList<>();
+        for (CourtPrices.Rule r : rules) {
+            if (r.extra()) {
+                extras.add(new ManagedPriceExtraDto(
+                        r.courtIds(),
+                        r.weekdays().stream()
+                                .map(d -> ManagedPriceExtraDto.WeekdaysEnum.values()[d - 1])
+                                .toList(),
+                        time(r.fromMinute()),
+                        time(r.toMinute()),
+                        r.firstDay(),
+                        r.lastDay(),
+                        r.perHourRon()));
+            } else {
+                prices.add(new ManagedPriceDto(
+                        r.courtIds(),
+                        r.weekdays().stream()
+                                .map(d -> ManagedPriceDto.WeekdaysEnum.values()[d - 1])
+                                .toList(),
+                        time(r.fromMinute()),
+                        time(r.toMinute()),
+                        r.firstDay(),
+                        r.lastDay(),
+                        r.perHourRon(),
+                        r.memberPerHourRon()));
+            }
+        }
+        return new ManagedPricesDto(prices, extras);
     }
 
     static String time(int minute) {

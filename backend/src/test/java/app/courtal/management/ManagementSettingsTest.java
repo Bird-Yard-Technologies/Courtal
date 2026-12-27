@@ -175,6 +175,77 @@ class ManagementSettingsTest extends ManagementTestSupport {
         assertThat(store.venue(ana.venueId()).orElseThrow().whatsappEnabled()).isTrue();
     }
 
+    private ObjectNode price(List<String> weekdays, String from, String to, LocalDate last, int perHour) {
+        ObjectNode p = json.createObjectNode().put("fromTime", from).put("toTime", to);
+        p.putArray("courtIds");
+        ArrayNode days = p.putArray("weekdays");
+        weekdays.forEach(days::add);
+        p.putNull("firstDay");
+        p.put("lastDay", last == null ? null : last.toString());
+        return p.put("perHourRon", perHour);
+    }
+
+    @Test
+    void pricesByHourAndSeasonAreKeptWithTheBookingAndCountedAgainWhenItMoves() throws Exception {
+        List<String> all = List.of("mon", "tue", "wed", "thu", "fri", "sat", "sun");
+        Admin ana = admin("ana");
+        UUID court = UUID.fromString(ok(call(ana.token(), "POST", "/api/v1/management/courts", court("Teren 1")))
+                .path("id")
+                .asString());
+        ObjectNode in = json.createObjectNode();
+        // Until the day of the booking; the court's own price, 120, from the day after.
+        in.putArray("prices")
+                .add(price(all, "16:00", "22:00", day, 70).put("memberPerHourRon", 60))
+                .add(price(all, "08:00", "22:00", day, 60).putNull("memberPerHourRon"));
+        in.putArray("extras").add(price(all, "20:00", "22:00", null, 10));
+        JsonNode saved = ok(call(ana.token(), "PUT", "/api/v1/management/prices", in));
+        assertThat(saved).isEqualTo(in);
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/prices", null)))
+                .isEqualTo(in);
+
+        JsonNode b = book(ana, court, day, "15:00", 120, "Ionescu D.");
+        assertThat(b.path("priceRon").asInt()).isEqualTo(60 + 70);
+        String booking = "/api/v1/management/bookings/" + b.path("id").asString();
+        JsonNode late = ok(call(
+                ana.token(),
+                "PATCH",
+                booking,
+                json.createObjectNode().put("version", 1).put("startsAt", at(day, "19:30"))));
+        assertThat(late.path("priceRon").asInt()).isEqualTo(70 * 2 + 15);
+        JsonNode paid = ok(call(
+                ana.token(),
+                "PATCH",
+                booking,
+                json.createObjectNode().put("version", 2).put("paid", true)));
+        assertThat(paid.path("priceRon").asInt()).isEqualTo(155);
+        assertThat(book(ana, court, day.plusDays(1), "19:00", 90, "Marin C.")
+                        .path("priceRon")
+                        .asInt())
+                .isEqualTo(180 + 5);
+
+        // New prices leave bookings already made as they were.
+        ObjectNode none = json.createObjectNode();
+        none.putArray("prices");
+        none.putArray("extras");
+        ok(call(ana.token(), "PUT", "/api/v1/management/prices", none));
+        JsonNode same = ok(call(
+                ana.token(),
+                "PATCH",
+                booking,
+                json.createObjectNode().put("version", 3).put("customerName", "Ionescu Dan")));
+        assertThat(same.path("priceRon").asInt()).isEqualTo(155);
+
+        // Another venue's court, hours that end before they start.
+        ObjectNode wrong = in.deepCopy();
+        ((ObjectNode) wrong.path("prices").get(0))
+                .putArray("courtIds")
+                .add(UUID.randomUUID().toString());
+        assertProblem(call(ana.token(), "PUT", "/api/v1/management/prices", wrong), 400, "validation");
+        wrong = in.deepCopy();
+        ((ObjectNode) wrong.path("extras").get(0)).put("toTime", "19:00");
+        assertProblem(call(ana.token(), "PUT", "/api/v1/management/prices", wrong), 400, "validation");
+    }
+
     @Test
     void anAdminNeverChangesAnotherVenue() throws Exception {
         Admin ana = admin("ana");

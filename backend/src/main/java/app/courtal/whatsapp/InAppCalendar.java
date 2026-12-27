@@ -1,8 +1,8 @@
 package app.courtal.whatsapp;
 
 import app.courtal.management.Availability;
-import app.courtal.management.CalendarBookings;
 import app.courtal.management.CalendarStore;
+import app.courtal.management.CourtPrices;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,11 +25,13 @@ import org.springframework.stereotype.Component;
 class InAppCalendar implements VenueCalendar {
 
     private final CalendarStore store;
+    private final CourtPrices prices;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    InAppCalendar(CalendarStore store, JdbcTemplate jdbc, Clock clock) {
+    InAppCalendar(CalendarStore store, CourtPrices prices, JdbcTemplate jdbc, Clock clock) {
         this.store = store;
+        this.prices = prices;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -124,7 +126,7 @@ class InAppCalendar implements VenueCalendar {
                         "whatsapp",
                         b.customerName(),
                         b.customerPhone(),
-                        CalendarBookings.price(court, b.lengthMinutes()),
+                        prices.price(court, b.startsAt(), b.lengthMinutes(), false),
                         false,
                         idempotencyKey))));
             } catch (CalendarStore.SlotTaken e) {
