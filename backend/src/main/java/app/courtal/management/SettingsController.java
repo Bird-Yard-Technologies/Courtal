@@ -166,11 +166,6 @@ class SettingsController implements ManagementSettingsApi {
     // ---------------------------------------------------------------- prices
 
     @Override
-    public ResponseEntity<ManagedPricesDto> getManagedPrices() {
-        return ResponseEntity.ok(ManagementViews.prices(prices.rules(admins.venueOf(CurrentUser.id()))));
-    }
-
-    @Override
     @Transactional
     public ResponseEntity<ManagedPricesDto> setManagedPrices(ManagedPricesDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());

@@ -5040,24 +5040,6 @@ paths:
           $ref: "#/components/responses/NotAVenueAdmin"
 
   /api/v1/management/prices:
-    get:
-      tags: [management-settings]
-      operationId: getManagedPrices
-      summary: The venue's prices by hour, day and season
-      responses:
-        "200":
-          description: The prices and the extras.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedPrices"
-              examples:
-                summer:
-                  $ref: "#/components/examples/ManagedPricesSummer"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/NotAVenueAdmin"
     put:
       tags: [management-settings]
       operationId: setManagedPrices
@@ -9296,7 +9278,7 @@ components:
       description: |
         A venue that uses the calendar (decision D31). Not a `Venue`, which is Courtal's public list of places; it can
         point to one.
-      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, whatsapp]
+      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp]
       properties:
         id:
           type: string
@@ -9319,6 +9301,8 @@ components:
             $ref: "#/components/schemas/ClosedDay"
         bookingRules:
           $ref: "#/components/schemas/ManagedBookingRules"
+        prices:
+          $ref: "#/components/schemas/ManagedPrices"
         whatsapp:
           $ref: "#/components/schemas/ManagedVenueWhatsApp"
 
@@ -10884,6 +10868,9 @@ components:
           minNoticeMinutes: 60
           maxDaysAhead: 14
           cancelNoticeMinutes: 240
+        prices:
+          prices: []
+          extras: []
         whatsapp:
           enabled: true
           link: https://wa.me/40700000000?text=Rezervare%20demo
@@ -10931,6 +10918,9 @@ components:
           minNoticeMinutes: 60
           maxDaysAhead: 14
           cancelNoticeMinutes: 240
+        prices:
+          prices: []
+          extras: []
         whatsapp:
           enabled: false
           link: https://wa.me/40700000000?text=Rezervare%20demo

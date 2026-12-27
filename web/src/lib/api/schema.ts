@@ -3030,8 +3030,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The venue's prices by hour, day and season */
-        get: operations["getManagedPrices"];
+        get?: never;
         /**
          * Set the venue's prices by hour, day and season
          * @description Replaces all of them. For each part of a booking, the first price in the list that covers its court, day and
@@ -5563,6 +5562,7 @@ export interface components {
             /** @description From today on, soonest first. */
             closedDays: components["schemas"]["ClosedDay"][];
             bookingRules: components["schemas"]["ManagedBookingRules"];
+            prices: components["schemas"]["ManagedPrices"];
             whatsapp: components["schemas"]["ManagedVenueWhatsApp"];
         };
         /**
@@ -11488,28 +11488,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationError"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["NotAVenueAdmin"];
-        };
-    };
-    getManagedPrices: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The prices and the extras. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ManagedPrices"];
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
         };

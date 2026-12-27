@@ -212,9 +212,15 @@ export function BookingPanel({
   }
 
   const price =
-    open.mode === "booking" && draft.courtId === initial.courtId && draft.length === initial.length
+    open.mode === "booking" &&
+    draft.courtId === initial.courtId &&
+    draft.date === initial.date &&
+    draft.from === initial.from &&
+    draft.length === initial.length
       ? open.booking.priceRon
-      : priceOf(court?.pricePerHourRon ?? 0, draft.length);
+      : court
+        ? priceOf(venue.prices, court, draft.date, span)
+        : 0;
 
   async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void) {
     if (busy) return;

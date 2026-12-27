@@ -34,14 +34,17 @@ public class ManagementViews {
     static final OpeningDayDto.WeekdayEnum[] WEEKDAYS = OpeningDayDto.WeekdayEnum.values();
 
     private final CalendarStore store;
+    private final CourtPrices prices;
     private final JdbcTemplate jdbc;
     private final String whatsappNumber;
 
     ManagementViews(
             CalendarStore store,
+            CourtPrices prices,
             JdbcTemplate jdbc,
             @Value("${courtal.whatsapp.display-number:}") String whatsappNumber) {
         this.store = store;
+        this.prices = prices;
         this.jdbc = jdbc;
         this.whatsappNumber = whatsappNumber.replaceAll("[^0-9]", "");
     }
@@ -66,6 +69,7 @@ public class ManagementViews {
                 hours(store.openingHours(v.id(), null)),
                 closed,
                 rules(v),
+                prices(prices.rules(v.id())),
                 new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())));
     }
 
