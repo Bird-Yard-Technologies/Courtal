@@ -32,11 +32,16 @@ public class Team {
         return emails;
     }
 
+    /** Whether this account's email is one of the team's. */
+    public boolean has(UUID userId) {
+        List<String> email =
+                jdbc.queryForList("SELECT email FROM users WHERE id = :id", Map.of("id", userId), String.class);
+        return !email.isEmpty() && emails.contains(email.getFirst());
+    }
+
     /** 403 unless the signed-in user's email is one of the team's. */
     public void require(UUID me, String detail) {
-        List<String> email =
-                jdbc.queryForList("SELECT email FROM users WHERE id = :id", Map.of("id", me), String.class);
-        if (email.isEmpty() || !emails.contains(email.getFirst())) {
+        if (!has(me)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Forbidden", detail);
         }
     }

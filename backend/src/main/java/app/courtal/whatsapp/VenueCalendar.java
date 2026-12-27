@@ -133,10 +133,11 @@ interface VenueCalendar {
      * Moves a booking of the player with this number to another time at its venue. The old time is given up only when
      * the new one is theirs: here by booking first and cancelling then.
      */
-    default Outcome move(Booking old, Instant startsAt, int lengthMinutes, String phone, UUID idempotencyKey) {
+    default Outcome move(
+            Booking old, Instant startsAt, int lengthMinutes, String phone, Integer priceRon, UUID idempotencyKey) {
         Outcome made = book(
                 old.venueId(),
-                new NewBooking(old.sportId(), startsAt, lengthMinutes, old.customerName(), phone),
+                new NewBooking(old.sportId(), startsAt, lengthMinutes, old.customerName(), phone, priceRon),
                 idempotencyKey);
         if (made.booking() == null) {
             return made;
@@ -147,6 +148,14 @@ interface VenueCalendar {
             return cancelled;
         }
         return made;
+    }
+
+    /** What a move would cost, or the calendar's reason why not; both {@code null} when that time is not free. */
+    record MovePrice(Integer priceRon, String refusal) {}
+
+    /** What moving the player's booking to this time would cost. Moves nothing. */
+    default MovePrice movePrice(Booking old, Instant startsAt, int lengthMinutes) {
+        throw new UnsupportedOperationException();
     }
 
     /**
