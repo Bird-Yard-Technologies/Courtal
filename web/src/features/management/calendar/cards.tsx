@@ -7,7 +7,7 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
-import { Button, SmallCard } from "../ui";
+import { Button, SmallCard, TickBox } from "../ui";
 import styles from "./calendar.module.css";
 import { phoneText, type CourtBlock, type CourtBooking } from "./day";
 import { cancelBooking, markPaid, removeBlock, type Outcome } from "./schedule";
@@ -50,7 +50,10 @@ function Problem({ text }: { text: string | undefined }) {
   );
 }
 
-/** "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. */
+/**
+ * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. For one that
+ * repeats, the next weeks can go too.
+ */
 export function CancelQuestion({
   booking,
   open,
@@ -60,10 +63,11 @@ export function CancelQuestion({
   booking: CourtBooking;
   open: boolean;
   onKeep: () => void;
-  onConfirm: () => void;
+  onConfirm: (following: boolean) => void;
 }) {
   const t = useMessages().management;
   const language = useLanguage();
+  const [following, setFollowing] = useState(false);
   const name = booking.customerName ?? t.noName;
   const cancelText =
     booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
@@ -79,9 +83,14 @@ export function CancelQuestion({
       })}
       cancelLabel={t.keep}
       confirmLabel={t.cancel}
-      onCancel={onKeep}
-      onConfirm={onConfirm}
-    />
+      onCancel={() => {
+        setFollowing(false);
+        onKeep();
+      }}
+      onConfirm={() => onConfirm(following)}
+    >
+      {booking.seriesId && <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />}
+    </ConfirmDialog>
   );
 }
 
@@ -97,7 +106,7 @@ export function BookingCard({
 }: CardProps & {
   booking: CourtBooking;
   onChanged: (booking: CourtBooking) => void;
-  onCancelled: (booking: CourtBooking) => void;
+  onCancelled: (booking: CourtBooking, following: boolean) => void;
 }) {
   const t = useMessages().management;
   const { busy, problem, run } = useChange(onStale);
@@ -133,6 +142,7 @@ export function BookingCard({
             (canCall ? <a href={`tel:${phone}`}>{phoneText(phone)}</a> : <span>{phoneText(phone)}</span>)}
         </p>
         <p className={styles.when}>{time}</p>
+        {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
       </div>
       {!booking.paid && (
@@ -170,9 +180,12 @@ export function BookingCard({
         booking={booking}
         open={asking}
         onKeep={() => setAsking(false)}
-        onConfirm={() => {
+        onConfirm={(following) => {
           setAsking(false);
-          void run(() => cancelBooking(booking), onCancelled);
+          void run(
+            () => cancelBooking(booking, following),
+            (cancelled) => onCancelled(cancelled, following),
+          );
         }}
       />
     </SmallCard>

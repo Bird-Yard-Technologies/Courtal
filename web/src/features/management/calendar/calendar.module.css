@@ -685,6 +685,7 @@
 /* ---------- The small card ---------- */
 .who,
 .when,
+.repeats,
 .noShow,
 .problem {
   margin: 0;
@@ -721,6 +722,10 @@
 .when {
   font-size: 1.0625rem;
   font-variant-numeric: tabular-nums;
+}
+
+.repeats {
+  color: var(--m-muted);
 }
 
 .pair {

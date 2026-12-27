@@ -151,3 +151,26 @@ export function ChoiceRow<T extends string>({
     </div>
   );
 }
+
+/** One thing to turn on or off, such as "Se repetă săptămânal". */
+export function TickBox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className={styles.tickBox}>
+      <input
+        type="checkbox"
+        data-small-target-ok // The whole label is 44 px.
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      {label}
+    </label>
+  );
+}

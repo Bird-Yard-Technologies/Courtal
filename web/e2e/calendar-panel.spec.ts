@@ -560,3 +560,75 @@ test("a booking past midnight shows on both its days (COURTAL-330)", async ({ pa
   await page.getByRole("button", { name: "Ziua următoare" }).click();
   await expect(tile(page, "Târziu, Plătit, 22:30-01:30")).toBeVisible();
 });
+
+/** The same time as `one`, some weeks later. */
+const weeksLater = (one: ReturnType<typeof booking>, weeks: number) => ({
+  ...one,
+  id: `${one.id}-${weeks}`,
+  startsAt: new Date(Date.parse(one.startsAt) + weeks * 7 * 86_400_000).toISOString(),
+  endsAt: new Date(Date.parse(one.endsAt) + weeks * 7 * 86_400_000).toISOString(),
+});
+
+test("a booking repeats every week, without the weeks that are taken", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.elsewhere.push(weeksLater(booking(1, "15:00", "16:00", "Pop A."), 2));
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  const open = panel(page, "Joi, 15:00");
+  await page.keyboard.type("Club juniori");
+  await open.getByRole("checkbox", { name: "Se repetă săptămânal" }).check();
+  await expect(open.getByText("8 rezervări, ultima pe")).toBeVisible();
+  await open.getByLabel("Până în ziua").fill("2026-12-20");
+  await expect(open.getByLabel("Până în ziua")).toHaveAccessibleDescription(/^Alege o zi între/);
+  await open.getByLabel("Până în ziua").fill("2027-01-08");
+  await expect(open.getByText("3 rezervări, ultima pe")).toBeVisible();
+  await expect(open.getByText(/^Teren 1 e ocupat pe 31 dec/)).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole("status").getByText("Rezervările sunt în calendar")).toBeVisible();
+  expect(calendar.changes).toHaveLength(1);
+  expect(calendar.changes[0]).toMatchObject({
+    call: "POST weekly",
+    body: { customerName: "Club juniori", until: "2027-01-08", skip: ["2026-12-31"], lengthMinutes: 60 },
+  });
+  await tile(page, "Club juniori").click();
+  await expect(page.getByRole("dialog").getByText("Se repetă săptămânal")).toBeVisible();
+});
+
+test("a booking that repeats changes and is cancelled alone, or with the next ones", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings.push(booking(1, "15:00", "16:00", "Club juniori", { seriesId: "series-1" }));
+  calendar.elsewhere.push(weeksLater(booking(3, "15:00", "16:00", "Pop A."), 1));
+  await page.goto("/");
+  await tile(page, "Club juniori").click();
+  await page.getByRole("dialog", { name: "Club juniori" }).getByRole("button", { name: "Modifică" }).click();
+  const open = panel(page, "Modifică");
+  await expect(open.getByRole("radio", { name: "Doar aceasta" })).toBeChecked();
+  await open.getByRole("radio", { name: "Și următoarele" }).click();
+  await open.getByRole("radio", { name: "Teren 3" }).click();
+  await expect(open.getByText(/^Teren 3 e ocupat pe 24 dec/)).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes).toEqual([
+    {
+      call: "PATCH b-1-15:00",
+      body: { version: 1, courtId: "court-3", following: true, skip: ["2026-12-24"] },
+    },
+  ]);
+
+  await tile(page, "Club juniori").click();
+  await page.getByRole("dialog", { name: "Club juniori" }).getByRole("button", { name: "Anulează" }).click();
+  const question = page.getByRole("alertdialog", { name: "Anulezi rezervarea?" });
+  await question.getByRole("checkbox", { name: "Și în săptămânile următoare" }).check();
+  await expectLayoutOk(page, { within: "dialog[open]" });
+  await question.getByRole("button", { name: "Anulează" }).click();
+  await expect(page.getByRole("status").getByText("Rezervările au fost anulate")).toBeVisible();
+  expect(calendar.changes.at(-1)).toEqual({
+    call: "POST b-1-15:00 cancel",
+    body: { version: 2, following: true },
+  });
+});
