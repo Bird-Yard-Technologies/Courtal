@@ -123,6 +123,11 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+
+  /* The panel has the date as well. */
+  .calendar[data-panel] .jump {
+    display: none;
+  }
 }
 
 /* The panel has the court as well, and is already adding or changing something. */

@@ -222,7 +222,7 @@ test("with the keyboard only: Nu a venit, and cancelling from the panel", async 
   const card = page.getByRole("dialog", { name: "Iarina" });
   await expect(card).toBeFocused();
   const pressOn = async (name: string) => {
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       await page.keyboard.press("Tab");
       if ((await page.evaluate(() => document.activeElement?.textContent)) === name) break;
     }
