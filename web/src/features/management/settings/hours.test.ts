@@ -10,6 +10,7 @@ import {
   sameEveryDay,
   setDay,
   setTime,
+  hoursFit,
   weekdayName,
   type Day,
   closuresOf,
@@ -48,9 +49,16 @@ describe("a day", () => {
     expect(openHours(everyDay(week, []))).toEqual([at("08:00", "22:00")]);
   });
 
-  it("moves the other end when a time would come after it", () => {
-    expect(setTime([at("07:00", "12:00")], 0, "opensAt", "14:00")).toEqual([at("14:00", "24:00")]);
-    expect(setTime([at("14:00", "22:00")], 0, "closesAt", "12:00")).toEqual([at("00:00", "12:00")]);
+  it("changes only the time that was chosen, and does not fit when it ends first (COURTAL-361)", () => {
+    const late = setTime([at("10:00", "22:00")], 0, "closesAt", "02:00");
+    expect(late).toEqual([at("10:00", "02:00")]);
+    expect(hoursFit(everyDay(week, late))).toBe(false);
+    const chosen = choicesFor([at("14:00", "13:00"), at("13:30", "23:00")], 0);
+    expect(chosen.opens).toContain("14:00");
+    expect(chosen.closes).toContain("13:00");
+    expect(hoursFit(everyDay(week, [at("00:00", "02:00"), at("10:00", "24:00")]))).toBe(true);
+    expect(hoursFit(everyDay(week, []))).toBe(true);
+    expect(hoursFit(everyDay(week, [at("07:00", "14:00"), at("13:30", "23:00")]))).toBe(false);
     expect(setTime([at("07:00", "23:00")], 0, "closesAt", "22:00")).toEqual([at("07:00", "22:00")]);
   });
 

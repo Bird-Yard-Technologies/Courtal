@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type SyntheticEvent,
+} from "react";
 
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
@@ -9,7 +17,7 @@ import { bucharestToday } from "@/lib/dates";
 import { Button, ChoiceRow, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { moved } from "./courts";
-import { choicesFor, openHours, setTime, weekdayName } from "./hours";
+import { choicesFor, endsAfter, openHours, weekdayName } from "./hours";
 import { MoveButtons } from "./MoveButtons";
 import {
   daysText,
@@ -325,13 +333,11 @@ function PriceForm({
     if (await save()) onSaved();
   }
 
-  const hours = [{ opensAt: draft.fromTime, closesAt: draft.toTime }];
-  const { opens, closes } = choicesFor(hours, 0);
+  const hours = { opensAt: draft.fromTime, closesAt: draft.toTime };
+  const { opens, closes } = choicesFor([hours], 0);
+  const hoursId = useId();
+  const badHours = !endsAfter(hours) && { "aria-invalid": true, "aria-describedby": hoursId };
   const options = (times: string[]) => times.map((time) => ({ value: time, label: time }));
-  function setHour(edge: "opensAt" | "closesAt", time: string) {
-    const [{ opensAt, closesAt }] = setTime(hours, 0, edge, time);
-    set({ fromTime: opensAt, toTime: closesAt });
-  }
   const toggle = <T,>(list: readonly T[], one: T) =>
     list.includes(one) ? list.filter((other) => other !== one) : [...list, one];
 
@@ -371,13 +377,16 @@ function PriceForm({
           label={t.fromHour}
           options={options(opens)}
           value={draft.fromTime}
-          onChange={(event) => setHour("opensAt", event.target.value)}
+          {...badHours}
+          onChange={(event) => set({ fromTime: event.target.value })}
         />
         <ListField
+          data-field="hours"
           label={t.toHour}
           options={options(closes)}
           value={draft.toTime}
-          onChange={(event) => setHour("closesAt", event.target.value)}
+          {...badHours}
+          onChange={(event) => set({ toTime: event.target.value })}
         />
         <TextField
           type="date"
@@ -395,6 +404,9 @@ function PriceForm({
           onChange={(event) => set({ lastDay: event.target.value })}
         />
       </div>
+      <p id={hoursId} role="alert" className={styles.problem}>
+        {badHours ? t.priceHoursWrong : ""}
+      </p>
       <p className={styles.quiet}>{t.seasonText}</p>
       <fieldset data-field="days" className={styles.lengths}>
         <legend>{t.whichDays}</legend>

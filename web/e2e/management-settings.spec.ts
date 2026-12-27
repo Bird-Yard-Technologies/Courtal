@@ -197,7 +197,16 @@ test("the venue's hours, with the bookings they leave outside", async ({ page })
   const save = page.getByRole("button", { name: "Salvează" });
   await expect(save).toBeDisabled();
   await expectGood(page);
+  // Past midnight: nothing moves by itself, and it says how to set it (COURTAL-361).
+  await field(page, "La fel în fiecare zi, închide la").selectOption("02:00");
+  await expect(field(page, "La fel în fiecare zi, deschide la")).toHaveValue("07:00");
+  await expect(page.getByText("Pentru ore de după miezul nopții, închide la 24:00")).toBeVisible();
+  await expectGood(page);
+  await save.click();
+  await expect(field(page, "La fel în fiecare zi, deschide la")).toBeFocused();
+  expect(calendar.changes).toEqual([]);
   await field(page, "La fel în fiecare zi, închide la").selectOption("20:00");
+  await expect(page.getByText("Pentru ore de după miezul nopții")).toHaveCount(0);
   await save.click();
   await expect(page.getByText("2 rezervări rămân în afara programului")).toBeVisible();
   await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
@@ -398,6 +407,14 @@ test("prices by hour are added, changed, put in order and removed", async ({ pag
   await page.keyboard.type("150");
   await field(page, "Cu abonament, lei").fill("130");
   await field(page, "De la ora").selectOption("16:00");
+  await field(page, "Până la ora").selectOption("02:00");
+  await expect(field(page, "De la ora")).toHaveValue("16:00");
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Pentru ore de după miezul nopții, încheie prețul la 24:00")).toBeVisible();
+  await expect(field(page, "Până la ora")).toBeFocused();
+  expect(calendar.changes).toEqual([]);
+  await expectGood(page);
+  await field(page, "Până la ora").selectOption("23:00");
   await field(page, "Din ziua").fill("2027-05-01");
   await field(page, "Până în ziua").fill("2027-10-31");
   await page.getByRole("checkbox", { name: "Sâmbătă" }).uncheck();

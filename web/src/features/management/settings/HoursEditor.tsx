@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
@@ -9,6 +9,7 @@ import { Button, ChoiceRow, IconButton, ListField } from "../ui";
 import {
   addBreak,
   choicesFor,
+  endsAfter,
   everyDay,
   openHours,
   removeBreak,
@@ -77,7 +78,9 @@ function DayHours({
   onChange: (hours: Interval[]) => void;
 }) {
   const t = useMessages().venueSettings;
+  const problemId = useId();
   const withBreak = addBreak(hours);
+  const wrong = hours.some((part) => !endsAfter(part));
   const options = (times: string[]) => times.map((time) => ({ value: time, label: time }));
   return (
     <div role="group" aria-label={name} className={styles.dayHours}>
@@ -96,6 +99,7 @@ function DayHours({
       <div className={styles.parts}>
         {hours.map((part, index) => {
           const { opens, closes } = choicesFor(hours, index);
+          const invalid = !endsAfter(part) && { "aria-invalid": true, "aria-describedby": problemId };
           return (
             <div key={index} className={styles.part}>
               <ListField
@@ -103,6 +107,7 @@ function DayHours({
                 hideLabel
                 options={options(opens)}
                 value={part.opensAt}
+                {...invalid}
                 onChange={(event) => onChange(setTime(hours, index, "opensAt", event.target.value))}
               />
               <span aria-hidden="true">-</span>
@@ -111,6 +116,7 @@ function DayHours({
                 hideLabel
                 options={options(closes)}
                 value={part.closesAt}
+                {...invalid}
                 onChange={(event) => onChange(setTime(hours, index, "closesAt", event.target.value))}
               />
               {index > 0 && (
@@ -125,6 +131,9 @@ function DayHours({
         })}
         {withBreak && <Button onClick={() => onChange(withBreak)}>{t.addBreak}</Button>}
       </div>
+      <p id={problemId} role="alert" className={`${styles.problem} ${styles.hoursProblem}`}>
+        {wrong ? t.hoursWrong : ""}
+      </p>
     </div>
   );
 }
