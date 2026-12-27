@@ -12,6 +12,7 @@ import { BookingPanel, type Chosen, type PanelFor, type PanelHandle } from "./Bo
 import { BookingSearch } from "./BookingSearch";
 import styles from "./calendar.module.css";
 import { CancelledBookings } from "./CancelledBookings";
+import { withoutBlock } from "./blocks";
 import { BlockCard, BookingCard } from "./cards";
 import {
   dateFrom,
@@ -455,7 +456,7 @@ export function CalendarView() {
                     bookings: without(day.bookings, removed.booking),
                     cancelled: put(day.cancelled, removed.booking),
                   }
-                : { ...day, blocks: without(day.blocks, removed.block) },
+                : { ...day, blocks: withoutBlock(day.blocks, removed.block) },
             )
           }
           onStale={() => void reload()}
@@ -504,11 +505,7 @@ export function CalendarView() {
           onRemoved={(following) =>
             show(t.unblocked, (day) => ({
               ...day,
-              blocks: day.blocks.filter(
-                (one) =>
-                  one.id !== block.id &&
-                  !(following && one.seriesId === block.seriesId && one.startsAt >= block.startsAt),
-              ),
+              blocks: withoutBlock(day.blocks, block, following),
             }))
           }
         />

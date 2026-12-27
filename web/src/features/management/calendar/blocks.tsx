@@ -3,10 +3,11 @@
 import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import { addDays } from "@/lib/dates";
+import { addDays, bucharestDate, bucharestTime } from "@/lib/dates";
 
 import { dayText } from "../members/members";
 import { ChoiceRow, TextField, TickBox } from "../ui";
+import type { CourtBlock } from "./day";
 import styles from "./panel.module.css";
 import { checkBlockSeries, type BlockSeriesInput, type BlockTime } from "./schedule";
 import { useAnswer } from "./weekly";
@@ -33,13 +34,40 @@ const answerOf = async (body: BlockSeriesInput) => {
 /** Which times of a series are free, asked for again whenever the choices change. */
 export const useBlockTimes = (body: BlockSeriesInput | null) => useAnswer(body, answerOf);
 
-/** The taken times, day by day: "Mar 29 dec" and the courts. */
-export function takenDays(times: readonly BlockTime[]): { day: string; courtIds: string[] }[] {
-  const days = new Map<string, string[]>();
-  for (const { day, courtId, free } of times) {
-    if (!free) days.set(day, [...(days.get(day) ?? []), courtId]);
+/** What is taken, day by day, with its hours on each court: they stay as they are. */
+export function takenDays(
+  times: readonly BlockTime[],
+): { day: string; courts: { courtId: string; hours: string[] }[] }[] {
+  const days = new Map<string, Map<string, string[]>>();
+  for (const { day, courtId, startsAt, endsAt, free } of times) {
+    if (free) continue;
+    const courts = days.get(day) ?? new Map<string, string[]>();
+    const end = bucharestTime(endsAt);
+    const hours = `${bucharestTime(startsAt)}-${end === "00:00" ? "24:00" : end}`;
+    days.set(day, courts.set(courtId, [...(courts.get(courtId) ?? []), hours]));
   }
-  return [...days].map(([day, courtIds]) => ({ day, courtIds }));
+  return [...days].map(([day, courts]) => ({
+    day,
+    courts: [...courts].map(([courtId, hours]) => ({ courtId, hours })),
+  }));
+}
+
+/** How many times the block comes back: once for each court and day, also when a booking cuts it in parts. */
+export const blockedCount = (times: readonly BlockTime[]) =>
+  new Set(times.filter(({ free }) => free).map(({ day, courtId }) => `${day} ${courtId}`)).size;
+
+/**
+ * The blocked times left once this one is opened: without its other parts on that court and day, saved around a
+ * booking, and with `following` without the rest of its series from that day on.
+ */
+export function withoutBlock(blocks: readonly CourtBlock[], gone: CourtBlock, following = false) {
+  const day = bucharestDate(gone.startsAt);
+  return blocks.filter((one) => {
+    if (one.id === gone.id) return false;
+    if (!gone.seriesId || one.seriesId !== gone.seriesId) return true;
+    const its = bucharestDate(one.startsAt);
+    return following ? its < day : its !== day || one.courtId !== gone.courtId;
+  });
 }
 
 /** A new blocked time on every court, every day or every week, with what stays as it is because it is taken. */
@@ -70,7 +98,7 @@ export function BlockRepeats({
   const t = useMessages().management;
   const language = useLanguage();
   const taken = takenDays(times ?? []);
-  const free = (times ?? []).filter((time) => time.free).length;
+  const free = blockedCount(times ?? []);
   return (
     <div className={styles.repeats}>
       {courts.length > 1 && <TickBox label={t.allCourts} checked={allCourts} onChange={onAllCourts} />}
@@ -114,10 +142,15 @@ export function BlockRepeats({
         )}
         {taken.length > 0 && (
           <ul>
-            {taken.map(({ day, courtIds }) => (
+            {taken.map(({ day, courts: held }) => (
               <li key={day}>
                 {dayText(day, language)}:{" "}
-                {courtIds.map((id) => courts.find((court) => court.id === id)?.name).join(", ")}
+                {held
+                  .map(
+                    ({ courtId, hours }) =>
+                      `${courts.find(({ id }) => id === courtId)?.name} (${hours.join(", ")})`,
+                  )
+                  .join(", ")}
               </li>
             ))}
           </ul>

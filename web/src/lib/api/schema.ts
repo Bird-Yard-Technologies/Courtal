@@ -3412,8 +3412,8 @@ export interface paths {
         put?: never;
         /**
          * Block a time on several courts or days
-         * @description For a tournament over several days, or a lesson every week. A booking is never covered: a court and day that
-         *     is taken is left out and comes back in `taken`. At most 500 times at once.
+         * @description For a tournament over several days, or a lesson every week. A booking is never covered: the free time around it
+         *     is blocked, in parts, and what holds the court comes back in `taken`. At most 500 courts and days at once.
          */
         post: operations["createBlockSeries"];
         delete?: never;
@@ -3436,7 +3436,8 @@ export interface paths {
         post?: never;
         /**
          * Open a blocked time again
-         * @description "Deblochează". The court can be booked again at once.
+         * @description "Deblochează". The court can be booked again at once. A block saved in parts around bookings opens whole, on
+         *     that court and day.
          */
         delete: operations["deleteCourtBlock"];
         options?: never;
@@ -7146,6 +7147,7 @@ export interface components {
              */
             until: string;
         };
+        /** @description A stretch of the wanted time on one court and day. */
         BlockTime: {
             /** Format: uuid */
             courtId: string;
@@ -7153,17 +7155,19 @@ export interface components {
             day: string;
             /** Format: date-time */
             startsAt: string;
-            /** @description Whether nothing holds the court for any part of it. */
+            /** Format: date-time */
+            endsAt: string;
+            /** @description Whether nothing holds the court then, so that it is blocked. */
             free: boolean;
         };
         BlockTimes: {
-            /** @description By day, then by court. */
+            /** @description By day, then by court, then by hour. */
             times: components["schemas"]["BlockTime"][];
         };
         SavedBlockSeries: {
             /** @description Soonest first. */
             blocks: components["schemas"]["CourtBlock"][];
-            /** @description The times that were not blocked, because a booking or another block holds them. */
+            /** @description What was not blocked, because a booking or another block holds the court then. */
             taken: components["schemas"]["BlockTime"][];
         };
         /** @description The `version`, and only what changes. */
@@ -13448,12 +13452,14 @@ export interface operations {
                      *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
                      *           "day": "2026-12-22",
                      *           "startsAt": "2026-12-22T15:00:00Z",
+                     *           "endsAt": "2026-12-22T16:00:00Z",
                      *           "free": true
                      *         },
                      *         {
                      *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
                      *           "day": "2026-12-29",
                      *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "endsAt": "2026-12-29T16:00:00Z",
                      *           "free": false
                      *         }
                      *       ]
@@ -13519,6 +13525,7 @@ export interface operations {
                      *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
                      *           "day": "2026-12-29",
                      *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "endsAt": "2026-12-29T16:00:00Z",
                      *           "free": false
                      *         }
                      *       ]

@@ -390,9 +390,13 @@ public class CalendarBookings {
         orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
-                SET court_id = ?, starts_at = ?, ends_at = ?, block_reason = ?, version = version + 1, updated_at = now()
+                SET block_day = CASE
+                        WHEN court_id = ? AND (starts_at AT TIME ZONE 'Europe/Bucharest')::date = ? THEN block_day END,
+                    court_id = ?, starts_at = ?, ends_at = ?, block_reason = ?, version = version + 1, updated_at = now()
                 WHERE id = ? AND version = ?
                 """,
+                court.id(),
+                starts.atZone(Availability.ZONE).toLocalDate(),
                 court.id(),
                 Timestamp.from(starts),
                 Timestamp.from(starts.plusSeconds(length * 60L)),
@@ -406,10 +410,15 @@ public class CalendarBookings {
         return store.booking(blockId).orElseThrow();
     }
 
-    /** Opens a blocked time again. */
+    /** Opens a blocked time again, with its other parts on that court and day when it was saved around bookings. */
     public void unblock(UUID venueId, UUID blockId) {
         own(venueId, blockId, "block", "block-not-found");
-        jdbc.update("DELETE FROM court_bookings WHERE id = ? AND kind = 'block'", blockId);
+        jdbc.update("""
+                DELETE FROM court_bookings b USING court_bookings one
+                WHERE one.id = ? AND b.kind = 'block'
+                  AND (b.id = one.id
+                       OR (b.series_id = one.series_id AND b.court_id = one.court_id AND b.block_day = one.block_day))
+                """, blockId);
     }
 
     // ---------------------------------------------------------------- reading
