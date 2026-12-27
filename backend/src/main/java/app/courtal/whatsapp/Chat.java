@@ -64,6 +64,56 @@ final class Chat {
         return "ro".equals(language);
     }
 
+    /**
+     * What a button or list row under a question is about, added to its id: the venue, sport, day, length, time and
+     * booking the question was asked for. People tap buttons far up in the chat, so a tap must not depend on what the
+     * chat has moved on to since (COURTAL-309).
+     */
+    String about(String choice) {
+        return choice + "@"
+                + java.util.stream.Stream.of(
+                                venueId,
+                                sportId,
+                                day,
+                                lengthMinutes,
+                                startsAt == null ? null : startsAt.getEpochSecond(),
+                                bookingKey)
+                        .map(v -> v == null ? "" : v.toString())
+                        .collect(java.util.stream.Collectors.joining("|"));
+    }
+
+    /** What {@link #about} wrote, or nothing for an id without it. */
+    record About(
+            UUID venueId, String sportId, LocalDate day, Integer lengthMinutes, Instant startsAt, UUID bookingKey) {
+
+        static About of(String choice) {
+            int mark = choice.indexOf('@');
+            String[] p = mark < 0 ? new String[0] : choice.substring(mark + 1).split("\\|", -1);
+            if (p.length != 6) {
+                return new About(null, null, null, null, null, null);
+            }
+            return new About(
+                    p[0].isEmpty() ? null : UUID.fromString(p[0]),
+                    p[1].isEmpty() ? null : p[1],
+                    p[2].isEmpty() ? null : LocalDate.parse(p[2]),
+                    p[3].isEmpty() ? null : Integer.valueOf(p[3]),
+                    p[4].isEmpty() ? null : Instant.ofEpochSecond(Long.parseLong(p[4])),
+                    p[5].isEmpty() ? null : UUID.fromString(p[5]));
+        }
+    }
+
+    /** Goes back to the question a button belongs to: a booking not made yet, for what that question was about. */
+    void backTo(About about, Step next) {
+        venueId = about.venueId();
+        sportId = about.sportId();
+        day = about.day();
+        lengthMinutes = about.lengthMinutes();
+        startsAt = null;
+        page = 0;
+        bookingKey = null;
+        step = next;
+    }
+
     /** Starts a new booking, keeping the language, the name and, if asked, the venue. */
     void restart(boolean keepVenue) {
         if (!keepVenue) {

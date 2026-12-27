@@ -3535,7 +3535,7 @@ export interface paths {
         /**
          * Delete the names and phones of all customers of a venue
          * @description Only for the team; anyone else gets 403. Every booking of the venue loses its customer's name and phone and
-         *     keeps the rest. It cannot be undone.
+         *     keeps the rest, and its members are deleted. It cannot be undone.
          */
         post: operations["anonymiseVenueCustomers"];
         delete?: never;
@@ -3556,7 +3556,8 @@ export interface paths {
         /**
          * Delete a customer's name and phone
          * @description Only for the team; anyone else gets 403. For someone who asks Courtal to delete their data: every booking with
-         *     this phone number, at every venue, loses the name and the phone and keeps the rest. It cannot be undone.
+         *     this phone number, at every venue, loses the name and the phone and keeps the rest, and their memberships
+         *     are deleted. It cannot be undone.
          */
         post: operations["anonymiseCustomer"];
         delete?: never;

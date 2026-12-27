@@ -38,10 +38,18 @@ class TeamController implements ManagementTeamApi {
     private final Team team;
     private final CalendarStore store;
     private final VenueAdmins admins;
+    private final CourtMembers members;
     private final JdbcTemplate jdbc;
     private final ActivityNumbers activity;
 
-    TeamController(Team team, CalendarStore store, VenueAdmins admins, JdbcTemplate jdbc, ActivityNumbers activity) {
+    TeamController(
+            Team team,
+            CalendarStore store,
+            VenueAdmins admins,
+            CourtMembers members,
+            JdbcTemplate jdbc,
+            ActivityNumbers activity) {
+        this.members = members;
         this.activity = activity;
         this.team = team;
         this.store = store;
@@ -116,16 +124,19 @@ class TeamController implements ManagementTeamApi {
     }
 
     @Override
+    @Transactional
     public ResponseEntity<CustomersAnonymisedDto> anonymiseVenueCustomers(UUID venueId) {
         team.require(CurrentUser.id(), ONLY_TEAM);
         int count = jdbc.update("""
                 UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, updated_at = now()
                 WHERE venue_id = ? AND kind = 'booking' AND (customer_name IS NOT NULL OR customer_phone IS NOT NULL)
                 """, venue(venueId).id());
+        members.forgetAll(venueId);
         return ResponseEntity.ok(new CustomersAnonymisedDto(count));
     }
 
     @Override
+    @Transactional
     public ResponseEntity<CustomersAnonymisedDto> anonymiseCustomer(AnonymiseCustomerRequestDto in) {
         team.require(CurrentUser.id(), ONLY_TEAM);
         String phone = Phones.normalize(in.getCustomerPhone())
@@ -134,6 +145,7 @@ class TeamController implements ManagementTeamApi {
                 UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, updated_at = now()
                 WHERE kind = 'booking' AND customer_phone = ?
                 """, phone);
+        members.forget(phone);
         return ResponseEntity.ok(new CustomersAnonymisedDto(count));
     }
 

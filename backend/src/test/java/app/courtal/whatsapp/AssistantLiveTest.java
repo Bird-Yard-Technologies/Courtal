@@ -189,9 +189,12 @@ class AssistantLiveTest {
     void eOkConfirmsAWaitingBooking() {
         write(ROMANIAN, "Rezervare demo");
         for (String[] tap : new String[][] {
+            {"menu:new", "Rezervare nouă"},
             {"s:tennis", "Tenis"},
             {"d:2026-12-17", "Mâine"},
             {"l:60", "60 min"},
+            {"m:1", "Mai târziu"},
+            {"m:2", "Mai târziu"},
             {
                 "t:"
                         + java.time.LocalDateTime.parse("2026-12-17T19:00")
@@ -201,7 +204,8 @@ class AssistantLiveTest {
             },
             {"n:profile", "Andrei"}
         }) {
-            bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ROMANIAN, "Andrei", tap[1], tap[0]));
+            bot.handle(new IncomingMessage(
+                    "wamid." + UUID.randomUUID(), ROMANIAN, "Andrei", tap[1], sender.newest(tap[0])));
         }
         write(ROMANIAN, "e ok");
         booked(ROMANIAN, "tennis", "2026-12-17", "19:00", 60);
