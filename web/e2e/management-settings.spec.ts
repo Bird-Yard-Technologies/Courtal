@@ -6,7 +6,8 @@ import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
 /*
- * The courts in the calendar's Settings (designs 9 to 11, COURTAL-241). The backend is a stand-in that keeps what is
+ * The calendar's Settings: the courts (designs 9 to 11, COURTAL-241), the opening hours and how players book
+ * (COURTAL-242). The backend is a stand-in that keeps what is
  * saved (calendar-fixtures.ts).
  */
 const PORT = process.env.E2E_PORT ?? 3100;
@@ -72,7 +73,7 @@ test("a court is added with one click from Settings, and is in the calendar", as
   await expect(row(page, "Central")).toContainText("150 lei pe oră");
   await expect(page.getByRole("button", { name: "Modifică Central" })).toBeFocused();
 
-  await page.getByRole("navigation").getByRole("link", { name: "Rezervări" }).click();
+  await page.getByRole("link", { name: "Rezervări", exact: true }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Central" })).toBeVisible();
 });
 
@@ -182,4 +183,118 @@ test("says so when a change could not be saved, and keeps it", async ({ page }) 
   calendar.refuse = undefined;
   await page.getByRole("button", { name: "Gata" }).click();
   await expect(row(page, "Teren 1")).toContainText("130 lei pe oră");
+});
+
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Setări" });
+
+test("the venue's hours, with the bookings they leave outside", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.outside = [booking(1, "21:00", "22:00", "Andrei M."), booking(3, "20:00", "21:00", "Vlad T.")];
+  await page.goto("/settings");
+  await tabs(page).getByRole("link", { name: "Program" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Program" })).toBeVisible();
+  await expect(tabs(page).getByRole("link", { name: "Program" })).toHaveAttribute("aria-current", "page");
+  const save = page.getByRole("button", { name: "Salvează" });
+  await expect(save).toBeDisabled();
+  await expectGood(page);
+  await field(page, "La fel în fiecare zi, închide la").selectOption("20:00");
+  await save.click();
+  await expect(page.getByText("2 rezervări rămân în afara programului")).toBeVisible();
+  await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expectGood(page);
+  const { days } = calendar.changes[0].body as { days: { hours: object[] }[] };
+  expect(days.map(({ hours }) => hours)).toEqual(Array(7).fill([{ opensAt: "07:00", closesAt: "20:00" }]));
+
+  // The courts have the new hours at once.
+  await tabs(page).getByRole("link", { name: "Terenuri" }).click();
+  await expect(row(page, "Teren 1")).toContainText("07:00-20:00");
+});
+
+test("closing a day, and opening it again", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/hours");
+  const close = page.getByRole("button", { name: "Închide ziua" });
+  await close.click();
+  await expect(page.getByText("Alege o zi.")).toBeVisible();
+  await field(page, "Data").fill("2026-12-01");
+  await close.click();
+  await expect(page.getByText("Ziua aceasta a trecut.")).toBeVisible();
+
+  await field(page, "Data").fill("2026-12-25");
+  await field(page, "Motiv").fill("Crăciun");
+  await close.click();
+  const day = page.getByRole("listitem").filter({ hasText: "Vineri 25 decembrie" });
+  await expect(day).toContainText("Toată baza, Crăciun");
+  await field(page, "Data").fill("2026-12-24");
+  await field(page, "Ce se închide").selectOption({ label: "Teren 2" });
+  await close.click();
+  // Soonest first, and the reason stayed for the next day.
+  await expect(page.getByRole("listitem").first()).toContainText("Joi 24 decembrie");
+  await expect(page.getByRole("listitem").first()).toContainText("Teren 2, Crăciun");
+  await expectGood(page);
+
+  await page.getByRole("button", { name: "Deschide din nou Vineri 25 decembrie" }).click();
+  await expect(day).toHaveCount(0);
+  await page.getByRole("status").getByRole("button", { name: "Renunță" }).click();
+  await expect(day).toContainText("Toată baza, Crăciun");
+  expect(calendar.changes.map(({ call }) => call)).toEqual([
+    "POST closed-days",
+    "POST closed-days",
+    "DELETE closed-1",
+    "POST closed-days",
+  ]);
+});
+
+test("one switch opens the venue for WhatsApp, and one for the app", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.whatsapp = { enabled: false, link: "https://wa.me/40700000000?text=Rezervare%20demo" };
+  await page.goto("/settings/players");
+  await expect(page.getByText("trece în calendar rezervările pe care le ai deja")).toBeVisible();
+  const whatsapp = page.getByRole("switch", { name: "Rezervări pe WhatsApp" });
+  await expect(whatsapp).not.toBeChecked();
+  await expectGood(page);
+  await whatsapp.click();
+  await expect(whatsapp).toBeChecked();
+  await expect(page.getByRole("link", { name: /wa\.me/ })).toBeVisible();
+  await page.getByRole("switch", { name: "Rezervări în aplicația Courtal" }).click();
+  await expect(page.getByText("trece în calendar rezervările pe care le ai deja")).toHaveCount(0);
+  await expectGood(page);
+  expect(calendar.changes).toEqual([
+    { call: "PUT whatsapp", body: { enabled: true } },
+    { call: "PUT app-bookings", body: { enabled: true } },
+  ]);
+
+  // A switch that could not be saved goes back.
+  calendar.refuse = 500;
+  await whatsapp.click();
+  await expect(page.getByText("Nu a mers. Încearcă din nou.")).toBeVisible();
+  await expect(whatsapp).toBeChecked();
+});
+
+test("the rules start with usual values, and can change", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/players");
+  const rules = page.getByText("60, 90, 120 min, cu cel mult 14 zile înainte");
+  await expect(rules).toBeVisible();
+  await rules.click();
+  await page.getByRole("checkbox", { name: "90 min" }).uncheck();
+  await page.getByRole("radio", { name: "60 min" }).click();
+  await field(page, "Cu cât timp înainte").selectOption({ label: "30 de zile" });
+  await field(page, "Jucătorii pot anula până la").selectOption({ label: "12 ore înainte" });
+  await expectGood(page);
+  await page.getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByText("60, 120 min, cu cel mult 30 de zile înainte")).toBeVisible();
+  expect(calendar.changes).toEqual([
+    {
+      call: "PUT booking-rules",
+      body: {
+        slotStepMinutes: 60,
+        lengthsMinutes: [60, 120],
+        minNoticeMinutes: 60,
+        maxDaysAhead: 30,
+        cancelNoticeMinutes: 720,
+      },
+    },
+  ]);
 });

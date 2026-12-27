@@ -102,11 +102,11 @@ function Person({ name }: { name: string }) {
   );
 }
 
-/** A page's content, next to the menu. */
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+/** A page's content, next to the menu. Without a title, the page has its own. */
+export function Page({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className={styles.page}>
-      <h1>{title}</h1>
+      {title && <h1>{title}</h1>}
       {children}
     </div>
   );
