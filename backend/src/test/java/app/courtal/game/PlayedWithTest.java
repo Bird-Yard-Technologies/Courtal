@@ -109,7 +109,7 @@ class PlayedWithTest extends IntegrationTest {
 
         JsonNode list = playedWith(me.get("accessToken").asString());
 
-        assertThat(list.findValuesAsString("firstName")).containsExactly("ioana", "vlad", "mihai");
+        assertThat(list.findValuesAsString("firstName")).containsExactly("Ioana", "Vlad", "Mihai");
         assertThat(list.get(0).get("initial").asString()).isEqualTo("I");
         assertThat(list.get(0).get("userId").asString()).isEqualTo(ioana.toString());
         assertThat(list.toString()).doesNotContain("Radu").doesNotContain("@");

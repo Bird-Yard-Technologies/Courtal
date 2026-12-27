@@ -126,7 +126,7 @@ class InviteApiTest extends IntegrationTest {
         assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
         JsonNode invite = json.readTree(r.body());
         assertThat(invite.get("title").asString()).isEqualTo("Fotbal 6v6");
-        assertThat(invite.get("organiserFirstName").asString()).isEqualTo("andrei");
+        assertThat(invite.get("organiserFirstName").asString()).isEqualTo("Andrei");
         assertThat(invite.get("venueName").asString()).isEqualTo("Făget Sport Arena");
         assertThat(invite.get("status").asString()).isEqualTo("scheduled");
         assertThat(invite.get("linkJoin").asString()).isEqualTo("instant");
@@ -134,7 +134,7 @@ class InviteApiTest extends IntegrationTest {
         assertThat(open(invite, "def")).isEqualTo(3);
         assertThat(open(invite, "mid")).isEqualTo(2);
         assertThat(open(invite, "fwd")).isEqualTo(4);
-        assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("andrei", "Vlad");
+        assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("Andrei", "Vlad");
         assertThat(invite.get("myStatus").isNull()).isTrue();
         assertThat(invite.get("gameId").isNull()).isTrue();
         assertThat(r.body()).doesNotContain("@").doesNotContain("example.com").doesNotContain("userId");

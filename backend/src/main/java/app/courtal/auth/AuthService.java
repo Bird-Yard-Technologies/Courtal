@@ -8,7 +8,10 @@ import app.courtal.user.User;
 import app.courtal.user.UserIdentity;
 import app.courtal.user.UserRepository;
 import java.time.Clock;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,7 +45,7 @@ public class AuthService {
     }
 
     /**
-     * Creates an email account. The first name starts as the part of the email before "@" (decision D3) and can be
+     * Creates an email account. The first name starts as the first word of the email before "@" (decision D3) and can be
      * changed later.
      */
     @Transactional
@@ -93,14 +96,19 @@ public class AuthService {
         return user;
     }
 
+    private static final Pattern WORD = Pattern.compile("\\p{L}+");
+
     /**
-     * The first name of an account that gave none: the email's part before the "@" (decision D3), unless that is a
-     * phone number, which other players would see.
+     * The first name of an account that gave none: the first word of the email's part before the "@" (decision D3).
+     * What follows is often a last name or a phone number, which other players never see (COURTAL-343).
      */
     static String nameFrom(String email, Language language) {
-        String name = email.substring(0, email.indexOf('@'));
-        long digits = name.chars().filter(Character::isDigit).count();
-        return digits >= 9 ? language == Language.ro ? "Jucător" : "Player" : name;
+        Matcher word = WORD.matcher(email.substring(0, email.indexOf('@')));
+        if (!word.find()) {
+            return language == Language.ro ? "Jucător" : "Player";
+        }
+        String name = word.group().toLowerCase(Locale.ROOT);
+        return name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
     }
 
     /** The result of signing in with an outside provider. */
