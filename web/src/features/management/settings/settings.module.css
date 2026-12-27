@@ -344,6 +344,7 @@
   overflow-wrap: anywhere;
 }
 
+.price h2,
 .price h3 {
   margin: 0;
   font-size: 1.0625rem;

@@ -203,16 +203,18 @@ function PriceRow({
   const when = season(rule, language);
   const member = "memberPerHourRon" in rule ? rule.memberPerHourRon : null;
   const names = venue.courts.filter(({ id }) => rule.courtIds.includes(id)).map(({ name }) => name);
+  // The extras are under a heading of their own.
+  const Heading = kind === "prices" ? "h2" : "h3";
   const amount = format(messages.management.lei, { n: rule.perHourRon });
   const hours = `${rule.fromTime}-${rule.toTime}`;
   const days = daysText(rule.weekdays, t.allDays, language);
   return (
     <li data-price={`${kind} ${index}`} className={styles.price}>
       <div>
-        <h3>
+        <Heading>
           {kind === "extras" && "+"}
           {amount} {t.perHour}
-        </h3>
+        </Heading>
         {member !== null && (
           <span>{format(t.withMembership, { price: format(messages.management.lei, { n: member }) })}</span>
         )}
