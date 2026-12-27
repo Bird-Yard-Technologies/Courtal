@@ -4,29 +4,24 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.UUID;
 
 /**
  * Whoever is using the assistant, for the limits on what they may spend (COURTAL-303, decision D36). An account and the
- * WhatsApp number linked to it are one person: what either spent counts, so linking does not give twice the amount.
+ * WhatsApp number linked to it are one person: {@link AiBudget#link} says which belong together, and what either spent
+ * counts for both.
  *
- * @param keys how the person is written in {@code ai_usage}; new use goes under the first
+ * @param key how the person is written in {@code ai_usage}
  */
-public record AiPerson(List<String> keys) {
+public record AiPerson(String key) {
 
-    /** A WhatsApp number that is not linked to an account. */
+    /** Someone writing from this WhatsApp number. */
     public static AiPerson ofPhone(String phone) {
-        return new AiPerson(List.of(phoneKey(phone)));
+        return new AiPerson(phoneKey(phone));
     }
 
     public static AiPerson ofUser(UUID userId) {
-        return new AiPerson(List.of("user:" + userId));
-    }
-
-    /** An account with the WhatsApp number linked to it. */
-    public static AiPerson ofUser(UUID userId, String phone) {
-        return new AiPerson(List.of("user:" + userId, phoneKey(phone)));
+        return new AiPerson("user:" + userId);
     }
 
     /** The same key with or without the plus. */

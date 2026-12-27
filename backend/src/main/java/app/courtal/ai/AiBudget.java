@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,6 +53,17 @@ public class AiBudget {
      */
     static final long ONE_CALL = 20_000;
 
+    /** {@code same}: the person and everyone who counts as them this month, through any number of links. */
+    private static final String SAME_PERSON = """
+            WITH RECURSIVE same(person) AS (
+              SELECT CAST(:key AS text)
+              UNION
+              SELECT CASE WHEN l.account = same.person THEN l.phone ELSE l.account END
+              FROM same JOIN ai_links l ON same.person IN (l.account, l.phone)
+              WHERE l.ended IS NULL OR l.ended >= :month
+            )
+            """;
+
     private static final Logger log = LoggerFactory.getLogger(AiBudget.class);
     private static final ZoneId ZONE = ZoneId.of("Europe/Bucharest");
 
@@ -78,16 +90,14 @@ public class AiBudget {
     /** What the person may still do now. */
     public Left check(AiPerson person) {
         LocalDate today = today();
-        Map<String, Object> spent = jdbc.queryForMap(
-                """
-                SELECT coalesce(sum(cost_micros) FILTER (WHERE person IN (:keys) AND day >= :month), 0) AS person,
+        Map<String, Object> spent =
+                jdbc.queryForMap(SAME_PERSON + """
+                SELECT coalesce(sum(cost_micros) FILTER (WHERE person IN (SELECT person FROM same) AND day >= :month), 0)
+                         AS person,
                        coalesce(sum(cost_micros) FILTER (WHERE day = :today), 0) AS everyone
                 FROM ai_usage
-                WHERE day = :today OR (person IN (:keys) AND day >= :month)
-                """,
-                of(person)
-                        .addValue("today", Date.valueOf(today))
-                        .addValue("month", Date.valueOf(today.withDayOfMonth(1))));
+                WHERE day = :today OR (person IN (SELECT person FROM same) AND day >= :month)
+                """, of(person, today).addValue("today", Date.valueOf(today)));
         long mine = ((Number) spent.get("person")).longValue();
         if (mine + ONE_CALL > monthly) {
             return Left.SPENT;
@@ -119,10 +129,32 @@ public class AiBudget {
         }
         LocalDate monday = today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         Integer used = jdbc.queryForObject(
-                "SELECT coalesce(sum(voice_seconds), 0) FROM ai_usage WHERE person IN (:keys) AND day >= :monday",
-                of(person).addValue("monday", Date.valueOf(monday)),
+                SAME_PERSON
+                        + "SELECT coalesce(sum(voice_seconds), 0) FROM ai_usage"
+                        + " WHERE person IN (SELECT person FROM same) AND day >= :monday",
+                of(person, today()).addValue("monday", Date.valueOf(monday)),
                 Integer.class);
         return Math.max(0, weeklyVoice - (used == null ? 0 : used));
+    }
+
+    /** From now on the account and the WhatsApp number are one person. */
+    public void link(UUID userId, String phone) {
+        jdbc.update(
+                "INSERT INTO ai_links (account, phone) VALUES (:account, :phone)"
+                        + " ON CONFLICT (account, phone) DO UPDATE SET ended = NULL",
+                pair(userId, phone));
+    }
+
+    /** They are two people again, from next month on: until then, what they spent together still counts for both. */
+    public void unlink(UUID userId, String phone) {
+        jdbc.update(
+                "UPDATE ai_links SET ended = :today WHERE account = :account AND phone = :phone AND ended IS NULL",
+                pair(userId, phone).addValue("today", Date.valueOf(today())));
+    }
+
+    private static MapSqlParameterSource pair(UUID userId, String phone) {
+        return new MapSqlParameterSource("account", AiPerson.ofUser(userId).key())
+                .addValue("phone", AiPerson.ofPhone(phone).key());
     }
 
     /** The first day of the next month, when a person's amount starts again. */
@@ -141,7 +173,7 @@ public class AiBudget {
                   cost_micros = ai_usage.cost_micros + EXCLUDED.cost_micros,
                   voice_seconds = ai_usage.voice_seconds + EXCLUDED.voice_seconds
                 """,
-                new MapSqlParameterSource("person", person.keys().getFirst())
+                new MapSqlParameterSource("person", person.key())
                         .addValue("day", Date.valueOf(today()))
                         .addValue("cost", Math.max(0, costMicros))
                         .addValue("seconds", Math.max(0, seconds)));
@@ -153,10 +185,13 @@ public class AiBudget {
         jdbc.update(
                 "DELETE FROM ai_usage WHERE day < :before",
                 Map.of("before", Date.valueOf(today().withDayOfMonth(1).minusMonths(1))));
+        jdbc.update(
+                "DELETE FROM ai_links WHERE ended < :before",
+                Map.of("before", Date.valueOf(today().withDayOfMonth(1))));
     }
 
-    private static MapSqlParameterSource of(AiPerson person) {
-        return new MapSqlParameterSource("keys", person.keys());
+    private static MapSqlParameterSource of(AiPerson person, LocalDate today) {
+        return new MapSqlParameterSource("key", person.key()).addValue("month", Date.valueOf(today.withDayOfMonth(1)));
     }
 
     private LocalDate today() {

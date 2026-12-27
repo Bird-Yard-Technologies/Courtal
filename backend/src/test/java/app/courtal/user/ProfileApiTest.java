@@ -72,6 +72,15 @@ class ProfileApiTest extends IntegrationTest {
     }
 
     @Test
+    void linkingWhatsAppIsUnavailableWithoutABotNumber() throws Exception {
+        HttpResponse<String> r = call("POST", "/api/v1/me/whatsapp/link", null);
+        assertThat(r.statusCode()).isEqualTo(503);
+        assertThat(r.body()).contains("whatsapp-unavailable");
+        assertThat(ok(call("GET", "/api/v1/me/whatsapp", null)).get("linkedAt").isNull())
+                .isTrue();
+    }
+
+    @Test
     void readsTheSignedInUser() throws Exception {
         JsonNode me = ok(call("GET", "/api/v1/me", null));
 

@@ -30,6 +30,7 @@ class AiBudgetTest extends IntegrationTest {
     @AfterEach
     void empty() {
         jdbc.getJdbcTemplate().update("DELETE FROM ai_usage");
+        jdbc.getJdbcTemplate().update("DELETE FROM ai_links");
     }
 
     /** The budget as at this moment. 16 December 2026 is a Wednesday. */
@@ -74,12 +75,41 @@ class AiBudgetTest extends IntegrationTest {
         budget.spend(AiPerson.ofUser(user), 20 * CENT);
         assertThat(budget.check(AiPerson.ofPhone(PHONE))).isEqualTo(Left.ENOUGH);
 
-        AiPerson linked = AiPerson.ofUser(user, PHONE);
-        assertThat(budget.check(linked)).isEqualTo(Left.SPENT);
+        budget.link(user, "+" + PHONE);
+        assertThat(budget.check(AiPerson.ofUser(user))).isEqualTo(Left.SPENT);
+        assertThat(budget.check(andrei)).isEqualTo(Left.SPENT);
         // What the linked person spends is counted once.
-        budget.spend(linked, CENT);
+        budget.spend(AiPerson.ofUser(user), CENT);
         assertThat(jdbc.getJdbcTemplate().queryForObject("SELECT sum(cost_micros) FROM ai_usage", Long.class))
                 .isEqualTo(51 * CENT);
+    }
+
+    @Test
+    void unlinkingGivesNobodyASecondAmountInTheSameMonth() {
+        AiBudget budget = at("2026-12-16T08:00:00Z");
+        UUID user = UUID.randomUUID();
+        AiPerson other = AiPerson.ofPhone("40700000002");
+        budget.link(user, PHONE);
+        budget.spend(AiPerson.ofUser(user), 50 * CENT);
+        budget.unlink(user, PHONE);
+        assertThat(budget.check(andrei)).isEqualTo(Left.SPENT);
+
+        // Nor does another number, or another account for the first number.
+        budget.link(user, "40700000002");
+        assertThat(budget.check(other)).isEqualTo(Left.SPENT);
+        UUID second = UUID.randomUUID();
+        budget.link(second, PHONE);
+        assertThat(budget.check(AiPerson.ofUser(second))).isEqualTo(Left.SPENT);
+        assertThat(budget.voiceSecondsLeft(AiPerson.ofUser(second))).isZero();
+
+        // Next month everyone starts again, and those taken apart are two people.
+        AiBudget january = at("2027-01-05T08:00:00Z");
+        january.spend(AiPerson.ofUser(user), 50 * CENT);
+        assertThat(january.check(other)).isEqualTo(Left.SPENT);
+        assertThat(january.check(andrei)).isEqualTo(Left.ENOUGH);
+        january.forgetOldTotals();
+        assertThat(jdbc.getJdbcTemplate().queryForObject("SELECT count(*) FROM ai_links", Integer.class))
+                .isEqualTo(2);
     }
 
     @Test
