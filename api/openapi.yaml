@@ -5103,6 +5103,8 @@ paths:
                     changedAt: null
                     changedBy: null
                     changedByPlayer: false
+                    paidWith: null
+                    ownPrice: false
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
@@ -5383,6 +5385,105 @@ paths:
         "409":
           $ref: "#/components/responses/SlotTaken"
 
+  /api/v1/management/blocks/series/check:
+    post:
+      tags: [management-bookings]
+      operationId: checkBlockSeries
+      summary: See which times of a repeating block are free
+      description: Nothing is saved. For the screen to list the days it could not take.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockSeriesInput"
+            example:
+              seriesId: 5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5
+              courtIds: [6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d]
+              reason: other
+              startsAt: "2026-12-22T15:00:00Z"
+              lengthMinutes: 60
+              every: week
+              until: "2027-01-05"
+      responses:
+        "200":
+          description: Every time it would block.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockTimes"
+              example:
+                times:
+                  - courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
+                    day: "2026-12-22"
+                    startsAt: "2026-12-22T15:00:00Z"
+                    free: true
+                  - courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
+                    day: "2026-12-29"
+                    startsAt: "2026-12-29T15:00:00Z"
+                    free: false
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "404":
+          $ref: "#/components/responses/ManagedCourtNotFound"
+
+  /api/v1/management/blocks/series:
+    post:
+      tags: [management-bookings]
+      operationId: createBlockSeries
+      summary: Block a time on several courts or days
+      description: |
+        For a tournament over several days, or a lesson every week. A booking is never covered: a court and day that
+        is taken is left out and comes back in `taken`. At most 500 times at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockSeriesInput"
+            example:
+              seriesId: 5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5
+              courtIds: [6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d]
+              reason: other
+              startsAt: "2026-12-22T15:00:00Z"
+              lengthMinutes: 60
+              every: week
+              until: "2027-01-05"
+      responses:
+        "201":
+          description: What was blocked and what was not.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedBlockSeries"
+              example:
+                blocks:
+                  - id: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d11
+                    courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
+                    reason: other
+                    startsAt: "2026-12-22T15:00:00Z"
+                    endsAt: "2026-12-22T16:00:00Z"
+                    lengthMinutes: 60
+                    version: 1
+                    seriesId: 5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5
+                taken:
+                  - courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
+                    day: "2026-12-29"
+                    startsAt: "2026-12-29T15:00:00Z"
+                    free: false
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "404":
+          $ref: "#/components/responses/ManagedCourtNotFound"
+
   /api/v1/management/blocks/{blockId}:
     parameters:
       - name: blockId
@@ -5430,6 +5531,13 @@ paths:
       operationId: deleteCourtBlock
       summary: Open a blocked time again
       description: "\"Deblochează\". The court can be booked again at once."
+      parameters:
+        - name: following
+          in: query
+          required: false
+          description: Also the rest of its series from then on, on all its courts.
+          schema:
+            type: boolean
       responses:
         "204":
           description: The time is open.
@@ -10921,6 +11029,18 @@ components:
           type: integer
           format: int32
 
+    PaidWith:
+      type: string
+      enum: [cash, card]
+      description: How it was paid, which also marks it as paid.
+
+    OwnPrice:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 100000
+      description: The staff's own price for the whole booking, in RON, instead of the venue's.
+
     BookingNote:
       type: string
       maxLength: 300
@@ -11008,6 +11128,8 @@ components:
         - changedAt
         - changedBy
         - changedByPlayer
+        - paidWith
+        - ownPrice
       properties:
         id:
           type: string
@@ -11084,6 +11206,15 @@ components:
         changedByPlayer:
           type: boolean
           description: Whether its player made the last change.
+        paidWith:
+          type: [string, "null"]
+          enum: [cash, card, null]
+          description: How it was paid. `null` when it is not, or when nobody said.
+        ownPrice:
+          type: boolean
+          description: |
+            Whether `priceRon` is the staff's own instead of the venue's price. It stays when the staff move the
+            booking; when its player does, it is the venue's again.
 
     CourtBookingInput:
       type: object
@@ -11110,6 +11241,10 @@ components:
           description: Not paid when left out.
         note:
           $ref: "#/components/schemas/BookingNote"
+        paidWith:
+          $ref: "#/components/schemas/PaidWith"
+        priceRon:
+          $ref: "#/components/schemas/OwnPrice"
 
     CourtBookingPatch:
       type: object
@@ -11142,6 +11277,13 @@ components:
           type: boolean
         note:
           $ref: "#/components/schemas/BookingNote"
+        paidWith:
+          $ref: "#/components/schemas/PaidWith"
+        priceRon:
+          $ref: "#/components/schemas/OwnPrice"
+        usualPrice:
+          type: boolean
+          description: Goes back to the venue's price, of today. Not together with `priceRon`.
         following:
           type: boolean
           description: Also for the next weeks of a booking that repeats. Only this one when left out.
@@ -11244,6 +11386,10 @@ components:
           description: Whether every week is paid. Not paid when left out.
         note:
           $ref: "#/components/schemas/BookingNote"
+        paidWith:
+          $ref: "#/components/schemas/PaidWith"
+        priceRon:
+          $ref: "#/components/schemas/OwnPrice"
         until:
           type: string
           format: date
@@ -11308,7 +11454,7 @@ components:
     CourtBlock:
       type: object
       description: A time nobody can book, set by an admin.
-      required: [id, courtId, reason, startsAt, endsAt, lengthMinutes, version]
+      required: [id, courtId, reason, startsAt, endsAt, lengthMinutes, version, seriesId]
       properties:
         id:
           type: string
@@ -11331,6 +11477,10 @@ components:
           type: integer
           format: int32
           description: Goes up with every change. Send it back when changing the block.
+        seriesId:
+          type: [string, "null"]
+          format: uuid
+          description: The same on every blocked time saved together; `null` for one on its own.
 
     CourtBlockInput:
       type: object
@@ -11346,6 +11496,81 @@ components:
           format: date-time
         lengthMinutes:
           $ref: "#/components/schemas/CourtBlockLength"
+
+    BlockSeriesInput:
+      type: object
+      required: [seriesId, courtIds, reason, startsAt, lengthMinutes, every, until]
+      properties:
+        seriesId:
+          type: string
+          format: uuid
+          description: Made by the caller. Sending the same one again answers with what it saved.
+        courtIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+        reason:
+          $ref: "#/components/schemas/CourtBlockReason"
+        startsAt:
+          type: string
+          format: date-time
+          description: On the first day. The others have the same local times, also when the clocks change.
+        lengthMinutes:
+          $ref: "#/components/schemas/CourtBlockLength"
+        every:
+          type: string
+          enum: [day, week]
+        until:
+          type: string
+          format: date
+          description: |
+            The last day it may be on. The first day itself for one day on several courts; at most 62 days after it
+            for every day, and 366 for every week.
+
+    BlockTime:
+      type: object
+      required: [courtId, day, startsAt, free]
+      properties:
+        courtId:
+          type: string
+          format: uuid
+        day:
+          type: string
+          format: date
+        startsAt:
+          type: string
+          format: date-time
+        free:
+          type: boolean
+          description: Whether nothing holds the court for any part of it.
+
+    BlockTimes:
+      type: object
+      required: [times]
+      properties:
+        times:
+          type: array
+          description: By day, then by court.
+          items:
+            $ref: "#/components/schemas/BlockTime"
+
+    SavedBlockSeries:
+      type: object
+      required: [blocks, taken]
+      properties:
+        blocks:
+          type: array
+          description: Soonest first.
+          items:
+            $ref: "#/components/schemas/CourtBlock"
+        taken:
+          type: array
+          description: The times that were not blocked, because a booking or another block holds them.
+          items:
+            $ref: "#/components/schemas/BlockTime"
 
     CourtBlockPatch:
       type: object
@@ -11370,8 +11595,8 @@ components:
       type: integer
       format: int32
       minimum: 30
-      maximum: 1440
-      description: Up to a whole day.
+      maximum: 1500
+      description: Up to a whole day, also the one that has 25 hours.
 
     CourtHasBookingsProblem:
       type: object
@@ -12429,6 +12654,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d02
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12452,6 +12679,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d03
             courtId: 6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d
@@ -12475,6 +12704,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d05
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12498,6 +12729,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d06
             courtId: 6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d
@@ -12521,6 +12754,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04
             courtId: 6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d
@@ -12544,6 +12779,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d07
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12567,6 +12804,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d08
             courtId: 6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d
@@ -12590,6 +12829,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d09
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12613,6 +12854,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
         blocks:
           - id: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01
@@ -12622,6 +12865,7 @@ components:
             endsAt: "2026-12-18T09:00:00Z"
             lengthMinutes: 120
             version: 1
+            seriesId: null
         playersToCall:
           - bookingId: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d77
             change: moved
@@ -12656,6 +12900,8 @@ components:
               changedAt: null
               changedBy: null
               changedByPlayer: false
+              paidWith: null
+              ownPrice: false
               version: 1
     ScheduleWeek:
       summary: One week, one court
@@ -12730,6 +12976,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d21
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12753,6 +13001,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d02
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12776,6 +13026,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d05
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12799,6 +13051,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d07
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12822,6 +13076,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d09
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12845,6 +13101,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d22
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12868,6 +13126,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
         blocks:
           - id: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d02
@@ -12877,6 +13137,7 @@ components:
             endsAt: "2026-12-17T10:00:00Z"
             lengthMinutes: 180
             version: 1
+            seriesId: null
         playersToCall: []
         cancelled: []
         playerChanges: []
@@ -12905,6 +13166,8 @@ components:
         changedAt: null
         changedBy: null
         changedByPlayer: false
+        paidWith: null
+        ownPrice: false
         version: 1
     CourtBookingPaid:
       summary: Paid, with its new version
@@ -12931,6 +13194,8 @@ components:
         changedAt: null
         changedBy: null
         changedByPlayer: false
+        paidWith: null
+        ownPrice: false
         version: 2
     CourtBookingCancelled:
       summary: Cancelled
@@ -12957,6 +13222,8 @@ components:
         changedAt: null
         changedBy: null
         changedByPlayer: false
+        paidWith: null
+        ownPrice: false
         version: 2
     CourtBookingsPage:
       summary: One coming booking and a past one
@@ -12984,6 +13251,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d23
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -13007,6 +13276,8 @@ components:
             changedAt: null
             changedBy: null
             changedByPlayer: false
+            paidWith: null
+            ownPrice: false
             version: 1
         nextCursor: null
     CourtBlock:
@@ -13019,6 +13290,7 @@ components:
         endsAt: "2026-12-18T09:00:00Z"
         lengthMinutes: 120
         version: 1
+        seriesId: null
     CourtTimes:
       summary: One evening, with a time nobody can book any more
       value:
@@ -13155,6 +13427,8 @@ components:
               changedAt: null
               changedBy: null
               changedByPlayer: false
+              paidWith: null
+              ownPrice: false
               version: 1
     Chat:
       summary: Vlad's Football 6v6, as Vlad sees it

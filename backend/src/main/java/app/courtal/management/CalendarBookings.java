@@ -29,7 +29,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class CalendarBookings {
 
-    /** What changes on a booking; null fields stay as they are. An empty phone or note takes it off. */
+    /**
+     * What changes on a booking. {@code paidWith} also makes it paid. {@code priceRon} is the staff's own price, and
+     * {@code usualPrice} goes back to the venue's; null fields stay as they are. An empty phone or note takes it off.
+     */
     public record BookingChange(
             int version,
             String customerName,
@@ -40,7 +43,10 @@ public class CalendarBookings {
             Integer lengthMinutes,
             Boolean paid,
             Boolean noShow,
-            String note) {
+            String note,
+            String paidWith,
+            Integer priceRon,
+            boolean usualPrice) {
 
         public BookingChange(
                 int version,
@@ -52,8 +58,32 @@ public class CalendarBookings {
                 Integer lengthMinutes,
                 Boolean paid,
                 Boolean noShow) {
-            this(version, customerName, customerPhone, courtId, sportId, startsAt, lengthMinutes, paid, noShow, null);
+            this(
+                    version,
+                    customerName,
+                    customerPhone,
+                    courtId,
+                    sportId,
+                    startsAt,
+                    lengthMinutes,
+                    paid,
+                    noShow,
+                    null,
+                    null,
+                    null,
+                    false);
         }
+    }
+
+    /**
+     * What the staff can also say about a new booking (COURTAL-332 and COURTAL-333).
+     *
+     * @param paidWith {@code cash} or {@code card}, for one that is paid
+     * @param priceRon the staff's own price instead of the venue's
+     */
+    public record Extras(String note, String paidWith, Integer priceRon) {
+
+        static final Extras NONE = new Extras(null, null, null);
     }
 
     public record BlockChange(int version, UUID courtId, String reason, Instant startsAt, Integer lengthMinutes) {}
@@ -95,7 +125,7 @@ public class CalendarBookings {
             Instant startsAt,
             int lengthMinutes,
             boolean paid) {
-        return add(venueId, customerName, customerPhone, courtId, sportId, startsAt, lengthMinutes, paid, null);
+        return add(venueId, customerName, customerPhone, courtId, sportId, startsAt, lengthMinutes, paid, Extras.NONE);
     }
 
     @Transactional
@@ -108,7 +138,7 @@ public class CalendarBookings {
             Instant startsAt,
             int lengthMinutes,
             boolean paid,
-            String note) {
+            Extras extras) {
         Court court = activeCourt(venueId, courtId, "court-not-found");
         notBeforeToday("startsAt", startsAt);
         String phone = phone(customerPhone);
@@ -122,13 +152,13 @@ public class CalendarBookings {
                 "manual",
                 customerName.strip(),
                 phone,
-                prices.price(court, startsAt, lengthMinutes, member),
-                paid,
+                extras.priceRon() != null ? extras.priceRon() : prices.price(court, startsAt, lengthMinutes, member),
+                paid || extras.paidWith() != null,
                 null,
                 member,
                 null);
-        Booking saved = orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking, note)));
-        records.added(saved.id(), note);
+        Booking saved = orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking, extras)));
+        records.added(saved.id(), extras);
         return saved;
     }
 
@@ -145,12 +175,12 @@ public class CalendarBookings {
     }
 
     /** The same booking, added a moment ago and not touched since. */
-    private Optional<Booking> justAdded(CalendarStore.NewBooking b, String note) {
+    private Optional<Booking> justAdded(CalendarStore.NewBooking b, Extras extras) {
         return just(
                 """
                 kind = 'booking' AND source = 'manual' AND customer_name = ?
                 AND customer_phone IS NOT DISTINCT FROM ?::text AND sport_id = ? AND paid = ?
-                AND note IS NOT DISTINCT FROM ?::text
+                AND note IS NOT DISTINCT FROM ?::text AND price_ron = ?
                 """,
                 b.courtId(),
                 b.startsAt(),
@@ -159,7 +189,8 @@ public class CalendarBookings {
                 b.customerPhone(),
                 b.sportId(),
                 b.paid(),
-                BookingRecords.blankToNull(note));
+                BookingRecords.blankToNull(extras.note()),
+                b.priceRon());
     }
 
     private Optional<Booking> just(String same, UUID courtId, Instant startsAt, int lengthMinutes, Object... args) {
@@ -204,14 +235,22 @@ public class CalendarBookings {
         boolean member = moved || !Objects.equals(phone, b.customerPhone())
                 ? members.on(venueId, phone, starts).isPresent()
                 : b.member();
-        int price = moved || member != b.member() ? prices.price(court, starts, length, member) : b.priceRon();
+        // A price of the staff's own stays until they change it, also when the booking moves.
+        boolean ownPrice = c.priceRon() != null || !c.usualPrice() && records.ownPrice(bookingId);
+        int price = c.priceRon() != null
+                ? c.priceRon()
+                : !ownPrice && (moved || member != b.member() || c.usualPrice())
+                        ? prices.price(court, starts, length, member)
+                        : b.priceRon();
+        boolean paid = c.paidWith() != null || (c.paid() == null ? b.paid() : c.paid());
         String finalSport = sport;
         int[] updated = new int[1];
         orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, sport_id = ?, customer_name = ?, customer_phone = ?,
-                    price_ron = ?, member = ?, paid = ?, no_show = ?, version = version + 1, updated_at = now()
+                    price_ron = ?, own_price = ?, member = ?, paid = ?,
+                    paid_with = CASE WHEN ? THEN coalesce(?, paid_with) END, no_show = ?, version = version + 1, updated_at = now()
                 WHERE id = ? AND version = ? AND status = 'confirmed'
                 """,
                 court.id(),
@@ -221,8 +260,11 @@ public class CalendarBookings {
                 name,
                 phone,
                 price,
+                ownPrice,
                 member,
-                c.paid() == null ? b.paid() : c.paid(),
+                paid,
+                paid,
+                c.paidWith(),
                 c.noShow() == null ? b.noShow() : c.noShow(),
                 bookingId,
                 c.version())));

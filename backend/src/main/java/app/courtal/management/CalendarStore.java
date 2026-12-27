@@ -437,7 +437,7 @@ public class CalendarStore {
         insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
-                SET court_id = ?, starts_at = ?, ends_at = ?, price_ron = ?, member = ?,
+                SET court_id = ?, starts_at = ?, ends_at = ?, price_ron = ?, own_price = FALSE, member = ?,
                     customer_phone = coalesce(customer_phone, ?), version = version + 1, updated_at = now(),
                     changed_at = now(), changed_by = NULL, changed_by_player = TRUE, player_change_at = now(),
                     player_change = CASE player_change WHEN 'booked' THEN 'booked' ELSE 'moved' END
