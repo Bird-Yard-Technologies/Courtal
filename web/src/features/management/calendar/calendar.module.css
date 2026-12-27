@@ -28,6 +28,11 @@
   flex: none;
 }
 
+/* The search gives up its room first, and the title last. */
+.bar > [role="search"] {
+  flex-shrink: 1000;
+}
+
 .bar h1 {
   flex: 0 1 auto;
   min-width: 0;
@@ -74,7 +79,7 @@
 
   .courtList.courtList {
     display: block;
-    width: 8rem;
+    width: 7rem;
   }
 
   /* Only its plus: the name stays for screen readers. */
