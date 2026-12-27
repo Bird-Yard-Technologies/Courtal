@@ -12,10 +12,18 @@ public final class CurrentUser {
 
     private CurrentUser() {}
 
-    public static UUID id() {
+    /** {@code null} when nobody is signed in, as in the backend's own work. */
+    public static UUID idOrNull() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth instanceof JwtAuthenticationToken jwt) {
-            return UUID.fromString(jwt.getToken().getSubject());
+        return auth instanceof JwtAuthenticationToken jwt
+                ? UUID.fromString(jwt.getToken().getSubject())
+                : null;
+    }
+
+    public static UUID id() {
+        UUID id = idOrNull();
+        if (id != null) {
+            return id;
         }
         throw new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Unauthorized", "Sign in to continue.");
     }

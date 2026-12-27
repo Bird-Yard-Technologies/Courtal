@@ -56,16 +56,21 @@ class AppBookingNotifications {
         String venue = store.venue(b.venueId()).orElseThrow().name();
         ZonedDateTime start = b.startsAt().atZone(Availability.ZONE);
         boolean moved = event.type().equals("booking_moved");
+        boolean back = event.type().equals("booking_restored");
         boolean gameIsOff = game != null
-                && (!moved || !b.startsAt().equals(game.startsAt()) || b.lengthMinutes() != game.lengthMinutes());
+                && (!moved && !back
+                        || !b.startsAt().equals(game.startsAt())
+                        || b.lengthMinutes() != game.lengthMinutes());
         notifications.notifyAboutCourt(
                 player,
-                moved ? NotificationType.court_booking_moved : NotificationType.court_booking_cancelled,
+                moved || back ? NotificationType.court_booking_moved : NotificationType.court_booking_cancelled,
                 game == null ? null : game.id(),
                 b.id(),
-                lang -> moved
-                        ? NotificationTexts.courtBookingMoved(lang, venue, start, b.courtName(), gameIsOff)
-                        : NotificationTexts.courtBookingCancelled(lang, venue, start, gameIsOff));
+                lang -> back
+                        ? NotificationTexts.courtBookingRestored(lang, venue, start, b.courtName(), gameIsOff)
+                        : moved
+                                ? NotificationTexts.courtBookingMoved(lang, venue, start, b.courtName(), gameIsOff)
+                                : NotificationTexts.courtBookingCancelled(lang, venue, start, gameIsOff));
         return true;
     }
 

@@ -136,9 +136,9 @@
   color: var(--m-ink);
 }
 
-/* ---------- Players to call (COURTAL-334) ---------- */
+/* ---------- Above the day: what players did, whom to call, what was cancelled (COURTAL-332 and 334) ---------- */
 
-.toCall {
+.strip {
   flex: none;
   /* Many of them never push the day off the screen. */
   max-height: 11rem;
@@ -147,23 +147,69 @@
   border-top: 1px solid var(--m-line);
 }
 
-.toCall > p:first-child {
+.strip > p:first-child,
+.stripHead p {
   font-weight: 500;
 }
 
-.toCall li {
+.stripHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+}
+
+.strip summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  margin-block: -8px;
+  color: var(--m-muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.strip summary::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.strip[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.strip summary::-webkit-details-marker {
+  display: none;
+}
+
+.strip em {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--m-muted);
+  font-style: normal;
+}
+
+.strip li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
 }
 
-.toCall li > span {
+.strip li > span {
   flex: 1 1 16rem;
   overflow-wrap: anywhere;
 }
 
-.toCall a {
+.strip a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -538,9 +584,35 @@
   white-space: nowrap;
 }
 
+/* Booked by a player, a member, a note: under the sum, in the corner. */
+.marks {
+  position: absolute;
+  right: 11px;
+  bottom: 3px;
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.tile[data-short] .marks {
+  position: static;
+  margin-left: auto;
+}
+
 /* Whoever booked did not come. Screen readers hear it in the booking's name. */
 .tile[data-no-show] .name {
   text-decoration: line-through;
+}
+
+/* What the staff wrote about it, as they wrote it. */
+.staffNote {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.history {
+  color: var(--m-muted);
+  font-size: 0.875rem;
 }
 
 .noShow {
@@ -610,7 +682,7 @@
     margin-left: 0;
   }
 
-  .toCall {
+  .strip {
     max-height: min(11rem, 30dvh);
     padding-inline: 14px;
   }

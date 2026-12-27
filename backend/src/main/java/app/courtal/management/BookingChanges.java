@@ -49,6 +49,17 @@ public class BookingChanges {
                 booking.id());
     }
 
+    /** The venue brought a cancelled booking back. */
+    public void restored(Booking booking) {
+        if (!forThePlayer(booking)) {
+            return;
+        }
+        jdbc.update(
+                "INSERT INTO calendar_events (id, booking_id, type) VALUES (?, ?, 'booking_restored')",
+                UUID.randomUUID(),
+                booking.id());
+    }
+
     /** Whether someone has to hear it: the player who booked it, or the organiser of the game it is for. */
     private boolean forThePlayer(Booking b) {
         Integer games = jdbc.queryForObject(

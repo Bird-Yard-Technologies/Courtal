@@ -297,11 +297,13 @@ public class PlayerBookings {
      */
     public void forget(UUID userId) {
         jdbc.update("""
-                UPDATE court_bookings SET status = 'cancelled', cancelled_by = 'customer', version = version + 1
+                UPDATE court_bookings SET status = 'cancelled', cancelled_by = 'customer', version = version + 1,
+                       changed_at = now(), changed_by = NULL, changed_by_player = TRUE,
+                       player_change = 'cancelled', player_change_at = now()
                 WHERE user_id = ? AND status = 'confirmed' AND starts_at > ?
                 """, userId, Timestamp.from(clock.instant()));
         jdbc.update("""
-                UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, updated_at = now()
+                UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, note = NULL, updated_at = now()
                 WHERE user_id = ?
                 """, userId);
     }

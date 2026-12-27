@@ -33,7 +33,7 @@ class CalendarEvents {
 
     /**
      * Tells the player of a WhatsApp booking what the venue did: {@code booking_confirmed}, {@code booking_declined},
-     * {@code booking_cancelled} or {@code booking_moved}, with where and when it was before for a move.
+     * {@code booking_cancelled}, {@code booking_restored} or {@code booking_moved}, with where and when it was before for a move.
      */
     Answer tell(String type, Booking b, String previousCourt, Instant previousStartsAt, Instant previousEndsAt) {
         String phone = b.customerPhone() == null ? "" : b.customerPhone().replaceAll("\\D", "");
@@ -68,6 +68,11 @@ class CalendarEvents {
                         chat,
                         who + " cancelled your booking for " + when + ".",
                         who + " a anulat rezervarea pentru " + when + ".");
+            case "booking_restored" ->
+                Texts.t(
+                        chat,
+                        "Your booking at " + who + " is back: " + when + ".",
+                        "Rezervarea ta la " + who + " e din nou valabilă: " + when + ".");
             case "booking_moved" ->
                 Texts.t(
                         chat,
@@ -83,7 +88,7 @@ class CalendarEvents {
         }
         // The next step, one tap away: another booking there, or what the player has now.
         List<Choice> next = new ArrayList<>();
-        if (type.equals("booking_moved") || type.equals("booking_confirmed")) {
+        if (!type.equals("booking_cancelled") && !type.equals("booking_declined")) {
             next.add(new Choice("c:" + b.id(), Texts.t(chat, "Cancel it", "Anulează")));
         } else if (place != null) {
             next.add(new Choice("v:" + place.id(), Texts.t(chat, "Pick another time", "Alege altă oră")));

@@ -7,7 +7,7 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
-import { Button, ChoiceRow, Icon, ListField, SidePanel, TextField, type IconName } from "../ui";
+import { Button, ChoiceRow, Icon, ListField, SidePanel, TextArea, TextField, type IconName } from "../ui";
 import { dayText, memberWith, offersFor } from "../members/members";
 import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
@@ -73,11 +73,12 @@ type Draft = {
   from: number;
   length: number;
   paid: boolean;
+  note: string;
   reason: Reason;
 };
 
 function draftOf(open: PanelFor, firstLength: number): Draft {
-  const blank = { name: "", phone: "", paid: false, reason: "maintenance" as Reason };
+  const blank = { name: "", phone: "", paid: false, note: "", reason: "maintenance" as Reason };
   if (open.mode === "new") return { kind: "booking", ...blank, ...open };
   const item = open.mode === "booking" ? open.booking : open.block;
   const at = {
@@ -87,7 +88,7 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     length: item.lengthMinutes || firstLength,
   };
   if (open.mode === "block") return { kind: "block", ...blank, ...at, reason: open.block.reason };
-  const { customerName, customerPhone, paid } = open.booking;
+  const { customerName, customerPhone, paid, note } = open.booking;
   return {
     kind: "booking",
     ...blank,
@@ -95,6 +96,7 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     name: customerName ?? "",
     phone: customerPhone ? phoneText(customerPhone) : "",
     paid,
+    note: note ?? "",
   };
 }
 
@@ -221,7 +223,12 @@ export function BookingPanel({
   // Something that would be lost. A new booking's place and time are a click away, so those do not count.
   const unsaved = isNew
     ? Boolean(
-        draft.name.trim() || draft.phone.trim() || draft.paid || repeats || draft.reason !== initial.reason,
+        draft.name.trim() ||
+        draft.phone.trim() ||
+        draft.note.trim() ||
+        draft.paid ||
+        repeats ||
+        draft.reason !== initial.reason,
       )
     : Object.keys(changes(initial, draft)).length > 0;
   /** What was asked for with something unsaved, until the question is answered. */
@@ -411,10 +418,21 @@ export function BookingPanel({
       );
     }
 
-    const who = { customerName: draft.name.trim(), customerPhone: draft.phone.trim(), paid: draft.paid };
+    const who = {
+      customerName: draft.name.trim(),
+      customerPhone: draft.phone.trim(),
+      paid: draft.paid,
+      note: draft.note.trim(),
+    };
     if (open.mode === "booking") {
       const body = changes(
-        { ...before, customerName: initial.name, customerPhone: initial.phone, paid: initial.paid },
+        {
+          ...before,
+          customerName: initial.name,
+          customerPhone: initial.phone,
+          paid: initial.paid,
+          note: initial.note,
+        },
         { ...where, ...who },
       );
       if (Object.keys(body).length === 0) return onClose();
@@ -435,6 +453,7 @@ export function BookingPanel({
         ...where,
         ...who,
         customerPhone: who.customerPhone || undefined,
+        note: who.note || undefined,
         until,
         ...(skip.length > 0 && { skip }),
       };
@@ -448,7 +467,13 @@ export function BookingPanel({
       );
     }
     void run(
-      () => addBooking({ ...where, ...who, customerPhone: who.customerPhone || undefined }),
+      () =>
+        addBooking({
+          ...where,
+          ...who,
+          customerPhone: who.customerPhone || undefined,
+          note: who.note || undefined,
+        }),
       (booking) => onSaved({ bookings: [booking] }, t.bookingSaved),
     );
   }
@@ -564,7 +589,7 @@ export function BookingPanel({
               const { booking } = open;
               void run(
                 () => cancelBooking(booking, all),
-                () => onRemoved({ booking }, all ? t.cancelledFollowing : t.cancelled),
+                (cancelled) => onRemoved({ booking: cancelled }, all ? t.cancelledFollowing : t.cancelled),
               );
             }}
           />
@@ -762,6 +787,16 @@ export function BookingPanel({
           ]}
           value={draft.paid ? "paid" : "due"}
           onChange={(paid) => set({ paid: paid === "paid" })}
+        />
+      )}
+      {draft.kind === "booking" && (
+        <TextArea
+          label={t.note}
+          description={t.noteHelp}
+          rows={2}
+          maxLength={300}
+          value={draft.note}
+          onChange={(event) => set({ note: event.target.value })}
         />
       )}
     </SidePanel>

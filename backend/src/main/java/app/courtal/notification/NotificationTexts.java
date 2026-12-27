@@ -79,6 +79,18 @@ public final class NotificationTexts {
                 : venue + " cancelled your booking for " + day(lang, start) + " at " + time(start) + "." + more;
     }
 
+    /** The venue had cancelled it and brought it back. */
+    public static String courtBookingRestored(
+            Language lang, String venue, ZonedDateTime start, String court, boolean gameIsOff) {
+        String more =
+                !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
+        return lang == Language.ro
+                ? "Rezervarea ta la " + venue + " e din nou valabilă: " + day(lang, start) + ", la " + time(start)
+                        + ", " + court + "." + more
+                : "Your booking at " + venue + " is back: " + day(lang, start) + " at " + time(start) + ", " + court
+                        + "." + more;
+    }
+
     /** "You have a court tomorrow at 19:00: Teren 1, Clubul Enjoy". */
     public static String courtReminder(
             Language lang, String venue, String court, ZonedDateTime start, LocalDate today) {

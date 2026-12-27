@@ -8,8 +8,10 @@ import {
   dayTitle,
   emptySchedule,
   instantOf,
+  isFree,
   isOpen,
   isMember,
+  momentOf,
   nextFree,
   phoneNumber,
   phoneText,
@@ -24,6 +26,7 @@ import {
   weekdayAndDay,
   weekOf,
   weekTitle,
+  type CourtBooking,
   type Schedule,
 } from "./day";
 
@@ -388,5 +391,29 @@ describe("members (COURTAL-323)", () => {
       true,
       false,
     ]);
+  });
+});
+
+describe("bringing a cancelled booking back (COURTAL-332)", () => {
+  const cancelled = {
+    courtId: "1",
+    startsAt: "2026-12-18T17:00:00Z",
+    endsAt: "2026-12-18T18:00:00Z",
+  } as CourtBooking;
+  const held = (startsAt: string, endsAt: string, courtId = "1") => [{ courtId, startsAt, endsAt }];
+
+  it("is possible while nothing holds any part of its time", () => {
+    expect(isFree(schedule({}), cancelled)).toBe(true);
+    const next = held("2026-12-18T18:00:00Z", "2026-12-18T19:00:00Z");
+    expect(isFree(schedule({ bookings: next }), cancelled)).toBe(true);
+    const over = held("2026-12-18T17:30:00Z", "2026-12-18T18:30:00Z");
+    expect(isFree(schedule({ bookings: over }), cancelled)).toBe(false);
+    expect(isFree(schedule({ blocks: over }), cancelled)).toBe(false);
+    const elsewhere = held("2026-12-18T17:00:00Z", "2026-12-18T18:00:00Z", "2");
+    expect(isFree(schedule({ bookings: elsewhere }), cancelled)).toBe(true);
+  });
+
+  it("says when something happened in Bucharest's time", () => {
+    expect(momentOf("2026-12-18T22:30:00Z", "en")).toBe("Saturday, 19 Dec, 00:30");
   });
 });

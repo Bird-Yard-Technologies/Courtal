@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Players who do not know that the venue moved or cancelled their booking (COURTAL-281), for the staff to call: only a
+ * Players who do not know that the venue moved, cancelled or brought back their booking (COURTAL-281), for the staff to call: only a
  * booking's last change counts, until the time it was or is now has passed, or the staff say they called.
  */
 @Component
@@ -42,7 +42,7 @@ public class PlayersToCall {
                 """,
                 (rs, i) -> new ToCall(
                         rs.getObject("id", UUID.class),
-                        rs.getString("type").equals("booking_moved") ? "moved" : "cancelled",
+                        rs.getString("type").substring("booking_".length()),
                         rs.getString("customer_name"),
                         rs.getString("customer_phone"),
                         rs.getString("court_name"),

@@ -5097,6 +5097,12 @@ paths:
                     source: manual
                     version: 1
                     seriesId: 0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e
+                    note: null
+                    addedAt: "2026-12-14T08:12:00Z"
+                    addedBy: Ana
+                    changedAt: null
+                    changedBy: null
+                    changedByPlayer: false
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
@@ -5222,7 +5228,7 @@ paths:
       operationId: cancelCourtBooking
       summary: Cancel a booking
       description: |
-        Frees the court at once and cannot be undone: the screen asks first. The player of a WhatsApp booking gets a
+        Frees the court at once: the screen asks first. The player of a WhatsApp booking gets a
         message. Cancelling a booking that is already cancelled is fine, whatever its `version`.
         With `following`, the next weeks of a booking that repeats are cancelled too.
       requestBody:
@@ -5253,6 +5259,73 @@ paths:
           $ref: "#/components/responses/CourtBookingNotFound"
         "409":
           $ref: "#/components/responses/CourtBookingConflict"
+
+  /api/v1/management/bookings/{bookingId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/CourtBookingId"
+    post:
+      tags: [management-bookings]
+      operationId: restoreCourtBooking
+      summary: Bring a cancelled booking back
+      description: |
+        As it was, at the same price, while its court is still free and its day has not passed. Its player hears it,
+        as with any other change. Bringing back one that is not cancelled is fine, whatever its `version`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourtBookingRestore"
+            example:
+              version: 2
+      responses:
+        "200":
+          description: The booking, confirmed again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourtBooking"
+              examples:
+                back:
+                  $ref: "#/components/examples/CourtBookingNotPaid"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "404":
+          $ref: "#/components/responses/CourtBookingNotFound"
+        "409":
+          $ref: "#/components/responses/CourtBookingConflict"
+
+  /api/v1/management/player-changes/seen:
+    post:
+      tags: [management-bookings]
+      operationId: playerChangesSeen
+      summary: Say that what players did was seen
+      description: |
+        Takes them out of the schedule's `playerChanges`, for everyone at the venue. Something the player did after
+        `at` stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeenPlayerChanges"
+            example:
+              changes:
+                - bookingId: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04
+                  at: "2026-12-18T09:41:12.318Z"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
 
   /api/v1/management/bookings/{bookingId}/called:
     parameters:
@@ -10762,7 +10835,7 @@ components:
 
     Schedule:
       type: object
-      required: [courts, days, bookings, blocks, playersToCall]
+      required: [courts, days, bookings, blocks, playersToCall, cancelled, playerChanges]
       properties:
         courts:
           type: array
@@ -10793,6 +10866,65 @@ components:
             them, whatever days were asked for. Soonest first. `playerWasCalled` takes one out.
           items:
             $ref: "#/components/schemas/PlayerToCall"
+        cancelled:
+          type: array
+          description: The cancelled bookings of these days, soonest first. `restoreCourtBooking` brings one back.
+          items:
+            $ref: "#/components/schemas/CourtBooking"
+        playerChanges:
+          type: array
+          description: |
+            What players did on WhatsApp or in the app that nobody at the venue has seen yet, whatever days were asked
+            for: the last thing for each booking, newest first, until its time has passed. `playerChangesSeen` takes
+            them out.
+          items:
+            $ref: "#/components/schemas/PlayerChange"
+
+    PlayerChange:
+      type: object
+      required: [change, at, booking]
+      properties:
+        change:
+          type: string
+          enum: [booked, moved, cancelled]
+        at:
+          type: string
+          format: date-time
+          description: When. Send it back to say it was seen.
+        booking:
+          $ref: "#/components/schemas/CourtBooking"
+
+    SeenPlayerChanges:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            title: SeenPlayerChange
+            required: [bookingId, at]
+            properties:
+              bookingId:
+                type: string
+                format: uuid
+              at:
+                type: string
+                format: date-time
+
+    CourtBookingRestore:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int32
+
+    BookingNote:
+      type: string
+      maxLength: 300
+      description: Only for the staff; its player never gets it. An empty text takes it off.
 
     PlayerToCall:
       type: object
@@ -10803,7 +10935,7 @@ components:
           format: uuid
         change:
           type: string
-          enum: [moved, cancelled]
+          enum: [moved, cancelled, restored]
         customerName:
           type: [string, "null"]
         customerPhone:
@@ -10870,6 +11002,12 @@ components:
         - source
         - version
         - seriesId
+        - note
+        - addedAt
+        - addedBy
+        - changedAt
+        - changedBy
+        - changedByPlayer
       properties:
         id:
           type: string
@@ -10925,6 +11063,27 @@ components:
           type: [string, "null"]
           format: uuid
           description: The same on every week of a booking that repeats; `null` for one that does not.
+        note:
+          type: [string, "null"]
+          description: The staff's own note. The player never gets it.
+        addedAt:
+          type: string
+          format: date-time
+        addedBy:
+          type: [string, "null"]
+          description: |
+            The first name of the staff member who added it. `null` when its player made it (`source`), and when it is
+            not known any more.
+        changedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The last change, a cancellation included. `null` when nothing changed.
+        changedBy:
+          type: [string, "null"]
+          description: The first name of the staff member who made the last change, when known.
+        changedByPlayer:
+          type: boolean
+          description: Whether its player made the last change.
 
     CourtBookingInput:
       type: object
@@ -10949,6 +11108,8 @@ components:
         paid:
           type: boolean
           description: Not paid when left out.
+        note:
+          $ref: "#/components/schemas/BookingNote"
 
     CourtBookingPatch:
       type: object
@@ -10979,6 +11140,8 @@ components:
           type: boolean
         noShow:
           type: boolean
+        note:
+          $ref: "#/components/schemas/BookingNote"
         following:
           type: boolean
           description: Also for the next weeks of a booking that repeats. Only this one when left out.
@@ -11079,6 +11242,8 @@ components:
         paid:
           type: boolean
           description: Whether every week is paid. Not paid when left out.
+        note:
+          $ref: "#/components/schemas/BookingNote"
         until:
           type: string
           format: date
@@ -12258,6 +12423,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d02
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12275,6 +12446,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d03
             courtId: 6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d
@@ -12292,6 +12469,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d05
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12309,6 +12492,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d06
             courtId: 6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d
@@ -12326,6 +12515,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04
             courtId: 6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d
@@ -12343,6 +12538,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d07
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12360,6 +12561,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d08
             courtId: 6f1e2d3c-3333-4a2b-8c9d-0e1f2a3b4c5d
@@ -12377,6 +12584,12 @@ components:
             status: confirmed
             source: whatsapp
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d09
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12394,6 +12607,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
         blocks:
           - id: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01
@@ -12410,6 +12629,34 @@ components:
             customerPhone: "+40700000150"
             courtName: "Teren 2"
             startsAt: "2026-12-19T17:00:00Z"
+        cancelled: []
+        playerChanges:
+          - change: booked
+            at: "2026-12-18T09:41:12.318Z"
+            booking:
+              id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d11
+              courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
+              courtName: "Teren 1"
+              sportId: tennis
+              startsAt: "2026-12-20T17:00:00Z"
+              endsAt: "2026-12-20T18:00:00Z"
+              lengthMinutes: 60
+              customerName: Maria P.
+              customerPhone: "+40700000150"
+              priceRon: 120
+              member: false
+              paid: false
+              noShow: false
+              status: confirmed
+              source: whatsapp
+              seriesId: null
+              note: null
+              addedAt: "2026-12-18T09:41:12.318Z"
+              addedBy: null
+              changedAt: null
+              changedBy: null
+              changedByPlayer: false
+              version: 1
     ScheduleWeek:
       summary: One week, one court
       value:
@@ -12477,6 +12724,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d21
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12494,6 +12747,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d02
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12511,6 +12770,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d05
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12528,6 +12793,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d07
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12545,6 +12816,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d09
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12562,6 +12839,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d22
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12579,6 +12862,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
         blocks:
           - id: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d02
@@ -12589,6 +12878,8 @@ components:
             lengthMinutes: 180
             version: 1
         playersToCall: []
+        cancelled: []
+        playerChanges: []
     CourtBookingNotPaid:
       summary: Not paid yet
       value:
@@ -12608,6 +12899,12 @@ components:
         status: confirmed
         source: manual
         seriesId: null
+        note: null
+        addedAt: "2026-12-14T08:12:00Z"
+        addedBy: Ana
+        changedAt: null
+        changedBy: null
+        changedByPlayer: false
         version: 1
     CourtBookingPaid:
       summary: Paid, with its new version
@@ -12628,6 +12925,12 @@ components:
         status: confirmed
         source: manual
         seriesId: null
+        note: null
+        addedAt: "2026-12-14T08:12:00Z"
+        addedBy: Ana
+        changedAt: null
+        changedBy: null
+        changedByPlayer: false
         version: 2
     CourtBookingCancelled:
       summary: Cancelled
@@ -12648,6 +12951,12 @@ components:
         status: cancelled
         source: manual
         seriesId: null
+        note: null
+        addedAt: "2026-12-14T08:12:00Z"
+        addedBy: Ana
+        changedAt: null
+        changedBy: null
+        changedByPlayer: false
         version: 2
     CourtBookingsPage:
       summary: One coming booking and a past one
@@ -12669,6 +12978,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d23
             courtId: 6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d
@@ -12686,6 +13001,12 @@ components:
             status: confirmed
             source: manual
             seriesId: null
+            note: null
+            addedAt: "2026-12-14T08:12:00Z"
+            addedBy: Ana
+            changedAt: null
+            changedBy: null
+            changedByPlayer: false
             version: 1
         nextCursor: null
     CourtBlock:
@@ -12828,6 +13149,12 @@ components:
               status: confirmed
               source: manual
               seriesId: null
+              note: null
+              addedAt: "2026-12-14T08:12:00Z"
+              addedBy: Ana
+              changedAt: null
+              changedBy: null
+              changedByPlayer: false
               version: 1
     Chat:
       summary: Vlad's Football 6v6, as Vlad sees it
