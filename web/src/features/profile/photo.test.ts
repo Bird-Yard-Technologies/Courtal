@@ -1,3 +1,5 @@
+// @vitest-environment node
+// Node's own FormData: a request made in Node does not take the one of the simulated browser (jsdom 31).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
