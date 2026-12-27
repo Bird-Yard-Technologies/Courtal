@@ -80,7 +80,8 @@ public class CalendarStore {
             String cancelledBy,
             String blockReason,
             int version,
-            UUID userId) {
+            UUID userId,
+            UUID seriesId) {
 
         public int lengthMinutes() {
             return (int) ((endsAt.getEpochSecond() - startsAt.getEpochSecond()) / 60);
@@ -143,7 +144,7 @@ public class CalendarStore {
     static final String BOOKING_COLUMNS = """
             b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status, b.sport_id,
             b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show, b.cancelled_by,
-            b.block_reason, b.version, b.user_id
+            b.block_reason, b.version, b.user_id, b.series_id
             """;
 
     private final JdbcTemplate jdbc;
@@ -549,7 +550,8 @@ public class CalendarStore {
             rs.getString("cancelled_by"),
             rs.getString("block_reason"),
             rs.getInt("version"),
-            rs.getObject("user_id", UUID.class));
+            rs.getObject("user_id", UUID.class),
+            rs.getObject("series_id", UUID.class));
 
     static Venue venue(ResultSet rs, int i) throws SQLException {
         return new Venue(
