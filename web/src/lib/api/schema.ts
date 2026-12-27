@@ -2193,8 +2193,9 @@ export interface paths {
          * Set the court price and the payment method
          * @description Each share is the price divided by the people in the split, rounded up to the whole RON: 200 RON for 7 players
          *     is 29 RON each. In the split are the organiser, everyone with a spot (friends added by name included) and the
-         *     late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent keep their amount
-         *     until the next reminder. A cancelled game answers 409 `game-cancelled`.
+         *     late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent to players who have
+         *     not paid get the new share and method at once, without another notification (COURTAL-381). A cancelled game
+         *     answers 409 `game-cancelled`.
          */
         put: operations["setCostSplit"];
         post?: never;

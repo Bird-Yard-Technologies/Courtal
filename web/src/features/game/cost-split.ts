@@ -37,15 +37,25 @@ export function draftOf(split: CostSplit, courtPriceRon?: number | null): Draft 
   return { price: String(split.priceRon ?? (courtPriceRon || "")), method, details };
 }
 
-/** Only the digits of what was typed, as the prototype's price field keeps it. */
-export function priceDigits(typed: string): string {
-  return typed.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
+/**
+ * What the price field keeps of what is typed: digits, and a comma or a dot. Dropping those too would make 8550 of
+ * "85,50" (COURTAL-381).
+ */
+export function priceText(typed: string): string {
+  return typed.replace(/[^0-9.,]/g, "").replace(/^0+(?=\d)/, "");
+}
+
+/** The typed price in whole RON, rounded up: "85,50" is 86 and "1.200" is 1200. 0 when there is none. */
+export function wholeRon(text: string): number {
+  // A comma or a dot before exactly three digits only groups them.
+  const plain = text.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", ".");
+  return Math.ceil(Number.parseFloat(plain)) || 0;
 }
 
 /** The price to save: a whole number of RON from 1 to 10000, or null when there is none or it is too high. */
 export function priceOf(draft: Draft): number | null {
-  const price = Number.parseInt(draft.price, 10);
-  return Number.isFinite(price) && price >= 1 && price <= MAX_PRICE ? price : null;
+  const price = wholeRon(draft.price);
+  return price >= 1 && price <= MAX_PRICE ? price : null;
 }
 
 /** The request that saves a draft, or null while it has no price the API takes. */
@@ -70,7 +80,7 @@ export function differs(input: CostSplitInput, split: CostSplit): boolean {
  * RON, as the backend works it out (200 RON for 7 players is 29 RON). 0 with no price, as in the prototype.
  */
 export function shareOf(price: string, filledSpots: number): number {
-  const ron = Number.parseInt(price, 10) || 0;
+  const ron = wholeRon(price);
   return filledSpots > 0 ? Math.ceil(ron / filledSpots) : 0;
 }
 

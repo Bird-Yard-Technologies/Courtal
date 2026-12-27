@@ -9,7 +9,8 @@ import {
   draftOf,
   inputOf,
   payToLine,
-  priceDigits,
+  priceOf,
+  priceText,
   requestsSentText,
   revolutLink,
   shareOf,
@@ -63,9 +64,22 @@ describe("the share", () => {
 
 describe("the price field", () => {
   it("keeps only digits, without leading zeros", () => {
-    expect(priceDigits("2a0,0 RON")).toBe("200");
-    expect(priceDigits("0050")).toBe("50");
-    expect(priceDigits("0")).toBe("0");
+    expect(priceText("2a00 RON")).toBe("200");
+    expect(priceText("0050")).toBe("50");
+    expect(priceText("0")).toBe("0");
+  });
+
+  it("never makes another number of a comma or a dot (COURTAL-381)", () => {
+    const priceFor = (typed: string) => priceOf({ ...draftOf(split()), price: priceText(typed) });
+    expect(priceFor("85,50")).toBe(86);
+    expect(priceFor("85.50")).toBe(86);
+    expect(priceFor("85,00")).toBe(85);
+    expect(priceFor("85,")).toBe(85);
+    expect(priceFor("1.200")).toBe(1200);
+    expect(priceFor("1.200,50")).toBe(1201);
+    expect(priceFor("0,00")).toBeNull();
+    expect(priceFor(",")).toBeNull();
+    expect(shareOf("85,50", 2)).toBe(43);
   });
 });
 

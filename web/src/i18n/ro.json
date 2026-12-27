@@ -305,6 +305,7 @@
     "notPaidLabel": "{name}, neplătit",
     "sendRequests": "Trimite cererile de plată",
     "sendReminder": "Trimite o reamintire",
+    "shareUpdated": "Cine nu a plătit vede acum noua sumă.",
     "requestsSent": "Cereri trimise, {method}",
     "sentRevolut": "Revolut",
     "sentTransfer": "transfer bancar",
