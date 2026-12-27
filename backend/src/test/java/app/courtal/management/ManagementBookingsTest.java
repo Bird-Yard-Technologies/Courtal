@@ -662,9 +662,9 @@ class ManagementBookingsTest extends ManagementTestSupport {
         JsonNode saved = json.readTree(call(ana.token(), "POST", path, in).body());
         assertThat(saved.path("blocks")).hasSize(5);
         assertThat(saved.path("taken")).hasSize(2);
-        assertThat(saved.path("taken").get(0).path("startsAt").asString()).isEqualTo(at(day, "10:00"));
-        assertThat(saved.path("taken").get(0).path("endsAt").asString()).isEqualTo(at(day, "11:00"));
-        assertThat(store.free(store.venue(ana.venueId()).orElseThrow(), day, "tennis", 60, Instant.EPOCH))
+        assertThat(saved.path("taken").get(0).path("startsAt").asString()).isEqualTo(utc("10:00"));
+        assertThat(saved.path("taken").get(0).path("endsAt").asString()).isEqualTo(utc("11:00"));
+        assertThat(store.free(store.venue(ana.venueId()).orElseThrow(), day, "tennis", 60, java.time.Instant.EPOCH))
                 .isEmpty();
         JsonNode again = json.readTree(call(ana.token(), "POST", path, in).body());
         assertThat(again.path("blocks")).isEqualTo(saved.path("blocks"));
@@ -673,7 +673,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
         // The afternoon's part opens the morning's too, but no other court or day.
         String afternoon = null;
         for (JsonNode b : saved.path("blocks")) {
-            if (b.path("startsAt").asString().equals(at(day, "12:00"))) {
+            if (b.path("startsAt").asString().equals(utc("12:00"))) {
                 afternoon = b.path("id").asString();
             }
         }
@@ -685,6 +685,11 @@ class ManagementBookingsTest extends ManagementTestSupport {
                         Integer.class,
                         ana.venueId()))
                 .isEqualTo(3);
+    }
+
+    /** As the API writes a time on the tests' day. */
+    private String utc(String time) {
+        return java.time.OffsetDateTime.parse(at(day, time)).toInstant().toString();
     }
 
     /** COURTAL-349: money in the till stays there when the booking changes or goes. */
