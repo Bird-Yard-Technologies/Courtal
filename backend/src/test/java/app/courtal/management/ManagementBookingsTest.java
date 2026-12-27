@@ -121,7 +121,8 @@ class ManagementBookingsTest extends ManagementTestSupport {
                         .put("startsAt", at(day, "19:00"))));
         assertThat(moved.path("courtName").asString()).isEqualTo("Teren 2");
         assertThat(moved.path("priceRon").asInt()).isEqualTo(120);
-        assertThat(moved.path("paid").asBoolean()).isTrue();
+        // It was paid at the other court's price, so 20 are still to collect (COURTAL-349).
+        assertMoney(moved, false, 0, 0, 100);
 
         JsonNode cancelled = ok(call(
                 ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 3)));
