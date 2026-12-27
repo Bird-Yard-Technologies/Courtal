@@ -136,6 +136,47 @@
   color: var(--m-ink);
 }
 
+/* ---------- Players to call (COURTAL-334) ---------- */
+
+.toCall {
+  flex: none;
+  /* Many of them never push the day off the screen. */
+  max-height: 11rem;
+  overflow: auto;
+  padding: 10px 20px;
+  border-top: 1px solid var(--m-line);
+}
+
+.toCall > p:first-child {
+  font-weight: 500;
+}
+
+.toCall li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.toCall li > span {
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+
+.toCall a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.toCallProblem {
+  color: var(--m-danger);
+  font-weight: 500;
+}
+
 /* ---------- The grid ---------- */
 
 /* It scrolls by itself, both ways when there are many courts, under the courts' names and beside the hours. */

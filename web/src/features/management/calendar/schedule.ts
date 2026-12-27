@@ -81,6 +81,16 @@ export function cancelBooking({ id, version }: CourtBooking, api: ApiClient = br
   );
 }
 
+/** The staff told the player themselves (COURTAL-334). */
+export function playerCalled(bookingId: string, api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.POST("/api/v1/management/bookings/{bookingId}/called", {
+      params: { path: { bookingId } },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
 export function addBlock(body: BlockInput, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBlock>(async () =>
     api.POST("/api/v1/management/blocks", { body, headers: await csrfHeaders(api) }),

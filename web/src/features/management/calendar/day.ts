@@ -12,6 +12,7 @@ import type { ManagedVenue } from "../venue";
 export type Schedule = components["schemas"]["Schedule"];
 export type CourtBooking = components["schemas"]["CourtBooking"];
 export type CourtBlock = components["schemas"]["CourtBlock"];
+export type PlayerToCall = components["schemas"]["PlayerToCall"];
 
 /** From and to a time of the day. */
 export type Span = { from: number; to: number };

@@ -352,3 +352,33 @@ test("the message after saving lies on no booking (COURTAL-329)", async ({ page 
   const [below, above] = [await message.boundingBox(), await last.boundingBox()];
   expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
 });
+
+test("players no message could reach are there to be called (COURTAL-334)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const player = { customerPhone: "+40700000150", courtName: "Teren 2", startsAt: "2026-12-19T17:00:00Z" };
+  calendar.schedule.playersToCall = [
+    { ...player, bookingId: "gone-1", change: "moved", customerName: "Maria P." },
+    { ...player, bookingId: "gone-2", change: "cancelled", customerName: null },
+  ];
+  await page.goto("/");
+
+  const strip = page.getByRole("region", { name: "Jucători de sunat" });
+  const maria = strip.getByRole("listitem").filter({ hasText: "Maria P." });
+  await expect(maria).toContainText("a fost mutat: Sâmbătă, 19 dec, 19:00, Teren 2");
+  await expect(maria.getByRole("link")).toHaveAttribute("href", "tel:+40700000150");
+  await expect(strip.getByRole("listitem").nth(1)).toContainText("Jucător are rezervarea anulată");
+  await expectLayoutOk(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Not saved: they stay, and it says so.
+  calendar.refuse = 500;
+  await maria.getByRole("button", { name: "Am sunat: Maria P." }).click();
+  await expect(strip.getByRole("alert")).not.toBeEmpty();
+  await expect(maria).toBeVisible();
+
+  calendar.refuse = undefined;
+  await maria.getByRole("button", { name: "Am sunat: Maria P." }).click();
+  await expect(strip.getByRole("listitem")).toHaveCount(1);
+  await strip.getByRole("button", { name: "Am sunat: Jucător" }).press("Enter");
+  await expect(strip).toHaveCount(0);
+});

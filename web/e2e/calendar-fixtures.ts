@@ -218,6 +218,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         days,
         bookings: [...bookings, ...calendar.elsewhere].filter(inRange),
         blocks: blocks.filter(inRange),
+        playersToCall: calendar.schedule.playersToCall,
       },
     });
   });
@@ -237,6 +238,10 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     calendar.changes.push({ call: [request.method(), id, action].filter(Boolean).join(" "), body });
     if (calendar.refuse) return route.fulfill(problem(calendar.refuse, "booking-changed"));
     const { schedule } = calendar;
+    if (action === "called") {
+      schedule.playersToCall = schedule.playersToCall.filter(({ bookingId }) => bookingId !== id);
+      return route.fulfill({ status: 204 });
+    }
     const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
     const before = list.find((one) => one.id === id);
     if (id && !before) return route.fulfill(problem(404, "booking-not-found"));
