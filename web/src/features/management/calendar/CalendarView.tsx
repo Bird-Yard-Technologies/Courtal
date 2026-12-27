@@ -138,7 +138,7 @@ export function CalendarView() {
   }
 
   /**
-   * "Rezervare": the next time a booking fits, from now on, on the day shown or the next one. In the week,
+   * "Rezervare": the next time a booking fits, from now on, on the day shown or one after it. In the week,
    * on the court shown.
    */
   function addNext() {
@@ -148,17 +148,19 @@ export function CalendarView() {
     const start = date < today ? today : date;
     const [hour, minute] = bucharestTime(now.toISOString()).split(":").map(Number);
     const after = start === today ? hour * 60 + minute : 0;
-    const tomorrow = addDays(start, 1);
     const known = (day: string) => (schedule && dates.includes(day) ? schedule : emptySchedule(venue, [day]));
-    const free =
-      nextFree(known(start), start, { after, step, length, courtIds }) ??
-      (({ courtId, from }) => ({ courtId, from, date: tomorrow }))(
-        nextFree(known(tomorrow), tomorrow, { after: 0, step, length, courtIds }) ?? {
-          courtId: court.id,
-          from: 9 * 60,
-        },
-      );
-    openPanel({ mode: "new", date: start, length, ...free });
+    // The first day with room, within two weeks. The bookings of a day that is not shown are not known yet: the
+    // panel says when the time is taken, once they are.
+    for (let i = 0; i < 14; i += 1) {
+      const day = addDays(start, i);
+      const free = nextFree(known(day), day, { after: i === 0 ? after : 0, step, length, courtIds });
+      if (free) {
+        // Another day than the one on the screen is easy to miss (COURTAL-330).
+        const instead = day === date ? undefined : date;
+        return openPanel({ mode: "new", date: day, length, courtId: free.courtId, from: free.from, instead });
+      }
+    }
+    openPanel({ mode: "new", date: start, length, courtId: courtIds?.[0] ?? court.id, from: 9 * 60 });
   }
 
   function edit(item: { booking: CourtBooking } | { block: CourtBlock }) {

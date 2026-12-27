@@ -4833,7 +4833,8 @@ paths:
       summary: The bookings and blocked times of a day or a week
       description: |
         The day view asks for one day and every court; the week view for seven days and one court. Everything that
-        starts on those days in `Europe/Bucharest` is in the answer, without paging. Cancelled bookings are left out.
+        is on those days in `Europe/Bucharest`, also in part, is in the answer, without paging: a booking past
+        midnight is on both its days. Cancelled bookings are left out.
 
         The screens ask again every 30 seconds while they are open, so WhatsApp bookings appear by themselves.
       parameters:
@@ -4893,6 +4894,8 @@ paths:
           start exactly when the other ends.
         - **The price** follows the venue's prices (`PUT /api/v1/management/prices`) for that court, day and hours, and
           the court's own price per hour for any time they leave out. It is rounded up to the whole leu.
+        - **Trying again** after an answer that never arrived is safe: the very same booking, sent again within ten
+          minutes, answers with the one that was saved. The same goes for blocked times.
       requestBody:
         required: true
         content:

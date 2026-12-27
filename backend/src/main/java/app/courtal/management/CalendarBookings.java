@@ -10,10 +10,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -78,7 +80,7 @@ public class CalendarBookings {
         notBeforeToday("startsAt", startsAt);
         String phone = phone(customerPhone);
         boolean member = members.on(venueId, phone, startsAt).isPresent();
-        return orTaken(() -> store.book(new CalendarStore.NewBooking(
+        CalendarStore.NewBooking booking = new CalendarStore.NewBooking(
                 venueId,
                 court.id(),
                 sport(court, sportId),
@@ -90,7 +92,48 @@ public class CalendarBookings {
                 prices.price(court, startsAt, lengthMinutes, member),
                 paid,
                 null,
-                member)));
+                member);
+        return orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking)));
+    }
+
+    /**
+     * Runs a save that may be a second try: when the answer to the first was lost on the way, what holds the time is
+     * what it saved (COURTAL-330).
+     */
+    private static Booking orSaved(Supplier<Booking> save, Supplier<Optional<Booking>> saved) {
+        try {
+            return save.get();
+        } catch (CalendarStore.SlotTaken e) {
+            return saved.get().orElseThrow(() -> e);
+        }
+    }
+
+    /** The same booking, added a moment ago and not touched since. */
+    private Optional<Booking> justAdded(CalendarStore.NewBooking b) {
+        return just(
+                """
+                kind = 'booking' AND source = 'manual' AND customer_name = ?
+                AND customer_phone IS NOT DISTINCT FROM ?::text AND sport_id = ? AND paid = ?
+                """,
+                b.courtId(),
+                b.startsAt(),
+                b.lengthMinutes(),
+                b.customerName(),
+                b.customerPhone(),
+                b.sportId(),
+                b.paid());
+    }
+
+    private Optional<Booking> just(String same, UUID courtId, Instant startsAt, int lengthMinutes, Object... args) {
+        List<Object> all = new ArrayList<>(
+                List.of(courtId, Timestamp.from(startsAt), Timestamp.from(startsAt.plusSeconds(lengthMinutes * 60L))));
+        all.addAll(Arrays.asList(args));
+        return jdbc.queryForList("""
+                        SELECT id FROM court_bookings
+                        WHERE court_id = ? AND starts_at = ? AND ends_at = ? AND status = 'confirmed' AND version = 1
+                          AND created_at > now() - interval '10 minutes' AND """ + " " + same, UUID.class, all.toArray()).stream()
+                .findFirst()
+                .flatMap(store::booking);
     }
 
     @Transactional
@@ -183,7 +226,9 @@ public class CalendarBookings {
     public Booking block(UUID venueId, UUID courtId, String reason, Instant startsAt, int lengthMinutes) {
         Court court = activeCourt(venueId, courtId, "court-not-found");
         notBeforeToday("startsAt", startsAt);
-        return orTaken(() -> store.block(venueId, court.id(), startsAt, lengthMinutes, reason));
+        return orTaken(() -> orSaved(
+                () -> store.block(venueId, court.id(), startsAt, lengthMinutes, reason),
+                () -> just("kind = 'block' AND block_reason = ?", court.id(), startsAt, lengthMinutes, reason)));
     }
 
     @Transactional
@@ -229,7 +274,10 @@ public class CalendarBookings {
 
     // ---------------------------------------------------------------- reading
 
-    /** Confirmed bookings and blocks starting between two instants, at a venue or on one court, soonest first. */
+    /**
+     * Confirmed bookings and blocks with any part between two instants, at a venue or on one court, soonest first: one
+     * past midnight is on both its days.
+     */
     public List<Booking> between(UUID venueId, UUID courtId, Instant from, Instant to) {
         List<Object> args = new ArrayList<>(List.of(venueId, Timestamp.from(from), Timestamp.from(to)));
         String court = "";
@@ -242,7 +290,7 @@ public class CalendarBookings {
                         + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show,"
                         + " b.cancelled_by, b.block_reason, b.version"
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
-                        + " WHERE b.venue_id = ? AND b.status = 'confirmed' AND b.starts_at >= ? AND b.starts_at < ?"
+                        + " WHERE b.venue_id = ? AND b.status = 'confirmed' AND b.ends_at > ? AND b.starts_at < ?"
                         + court
                         + " ORDER BY b.starts_at, c.sort_order",
                 CalendarStore.BOOKING,
@@ -341,7 +389,7 @@ public class CalendarBookings {
     }
 
     /** The database's overlap refusal, as the calendar's {@code 409 slot-taken}. */
-    private static <T> T orTaken(java.util.function.Supplier<T> write) {
+    private static <T> T orTaken(Supplier<T> write) {
         try {
             return write.get();
         } catch (CalendarStore.SlotTaken e) {
