@@ -13,6 +13,7 @@ import {
   bookableLengths,
   bookingAt,
   freeAt,
+  gameTimes,
   keepsCourt,
   samePlace,
   usableBookings,
@@ -94,12 +95,13 @@ export function useGameCourt({
   const when = { ...state, lengthMinutes };
 
   const [asked, setAsked] = useState(0);
-  const times = useCourtTimes(
+  const loaded = useCourtTimes(
     on ? (state.venueId ?? undefined) : undefined,
     on && state.day ? { day: state.day, sportId: state.sportId, lengthMinutes } : null,
     has?.bookingId ?? undefined,
     asked,
   );
+  const times = loaded && { ...loaded, times: gameTimes(loaded.times) };
   const picked = on ? freeAt(times?.times, state.time) : null;
 
   const coming = useComingBookings(offered && signedIn);
