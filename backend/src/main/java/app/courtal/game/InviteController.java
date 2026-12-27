@@ -121,6 +121,7 @@ class InviteController implements InvitesApi {
                 open,
                 players,
                 mine,
+                mine == null ? null : game.getId(),
                 game.getNotes()));
     }
 

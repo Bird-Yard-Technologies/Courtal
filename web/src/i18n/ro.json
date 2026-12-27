@@ -88,6 +88,7 @@
     "noGamesDay": "Niciun meci deschis în ziua asta.",
     "noGamesWeek": "Niciun meci deschis săptămâna asta.",
     "organisedByYou": "Organizate de tine",
+    "joined": "Meciurile la care joci",
     "playersNeeded": "Se caută jucători",
     "failed": "Meciurile deschise nu au putut fi încărcate.",
     "signUpTitle": "Înscrie-te"
@@ -680,7 +681,9 @@
     "gameFull": "Meciul acesta este complet.",
     "positionFull": "Poziția aceasta tocmai s-a ocupat. Alege alta.",
     "failed": "Nu ai putut intra în meci. Încearcă din nou.",
-    "yours": "Acesta este meciul tău. Jucătorii tăi văd pagina aceasta."
+    "yours": "Acesta este meciul tău. Jucătorii tăi văd pagina aceasta.",
+    "openGame": "Deschide meciul",
+    "openApp": "Deschide Courtal"
   },
   "chat": {
     "title": "Chat de grup",

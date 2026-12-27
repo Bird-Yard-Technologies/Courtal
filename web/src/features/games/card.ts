@@ -91,16 +91,29 @@ function common(
 
 /** An open game from the API as a card: date tile in Cluj's time, spots, level and the Join tag. */
 export function cardContent(game: OpenGame, ref: CardReference, t: Texts, language: Language): CardContent {
+  const base = common(game, game.levelId, ref, t, language);
+  return {
+    ...base,
+    level: withSpan(base.level, game.playersLevel ?? null, t, language),
+    ...myPlace(game.myStatus, t),
+  };
+}
+
+/** Your place in a game, as the card's tag. */
+function myPlace(
+  myStatus: OpenGame["myStatus"],
+  t: Texts,
+): { status: GameCardStatus; statusLabel: string | undefined } {
   // `to_confirm`: a repeating game kept your spot from last time and you have not confirmed this one yet
   // (decision D8). The card says "Confirm", and the game sheet has the button.
   const status: GameCardStatus =
-    game.myStatus === "accepted"
+    myStatus === "accepted"
       ? "in"
-      : game.myStatus === "to_confirm"
+      : myStatus === "to_confirm"
         ? "confirm"
-        : game.myStatus === "requested" || game.myStatus === "signed_up" || game.myStatus === "reserve"
+        : myStatus === "requested" || myStatus === "signed_up" || myStatus === "reserve"
           ? "pending"
-          : game.myStatus === "organiser"
+          : myStatus === "organiser"
             ? "organiser"
             : // No place, or this week declined in a group game: the card offers to join.
               // A group game's own labels come with COURTAL-162.
@@ -112,13 +125,23 @@ export function cardContent(game: OpenGame, ref: CardReference, t: Texts, langua
     confirm: t.confirm,
     organiser: undefined,
   }[status];
-  const base = common(game, game.levelId, ref, t, language);
-  return {
-    ...base,
-    level: withSpan(base.level, game.playersLevel ?? null, t, language),
-    status,
-    statusLabel,
-  };
+  return { status, statusLabel };
+}
+
+/**
+ * A game you joined or asked to join, as a card with your place in it (COURTAL-316). Its level is not in the
+ * list of your games. A "Find one later" game has no time or court yet, as on your own card for one.
+ */
+export function joinedCardContent(
+  game: MyGame,
+  ref: CardReference,
+  t: Texts,
+  language: Language,
+): CardContent {
+  const content = game.startsAt
+    ? common({ ...game, startsAt: game.startsAt }, undefined, ref, t, language)
+    : organisedLaterCardContent(game, {}, "", ref, t, language);
+  return { ...content, ...myPlace(game.myStatus, t) };
 }
 
 /**

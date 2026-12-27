@@ -166,6 +166,7 @@ test.describe("A group's link, signed in", () => {
     await page.goto("/j/V6MR");
     await expect(page.getByText("You can't join this group from this link.")).toBeVisible();
     await expect(page.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open Courtal" })).toHaveAttribute("href", "/games");
   });
 
   test("says so when the organiser declined you since the page opened", async ({ page, baseURL }) => {

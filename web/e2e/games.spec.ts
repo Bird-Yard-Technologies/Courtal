@@ -297,6 +297,63 @@ test.describe("Games tab", () => {
     await expect(needed.getByRole("list")).toHaveCount(0);
   });
 
+  test("lists the games you joined, open or private, once (COURTAL-316)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    const mine = (id: string, title: string, startsAt: string | null, myStatus: string) => ({
+      ...untimed(id, title, "tennis"),
+      venue: startsAt ? CLUJANA : { id: null, name: "" },
+      startsAt,
+      myStatus,
+      organiserFirstName: "Mara",
+      waitingRequests: 0,
+    });
+    await page.route("**/api/v1/me/games?role=joined*", (route: Route) =>
+      route.fulfill({
+        json: {
+          items: [
+            // Open to everyone, so it is among the open games too.
+            mine(
+              "2b4d6f8a-0c1e-4a3b-9d5f-7e9a1c3b5d7f",
+              "Tennis singles",
+              "2026-12-12T08:00:00Z",
+              "requested",
+            ),
+            mine(
+              "a1b2c3d4-0c1e-4a3b-9d5f-000000000001",
+              "Private doubles",
+              "2026-12-11T16:00:00Z",
+              "accepted",
+            ),
+            mine("a1b2c3d4-0c1e-4a3b-9d5f-000000000002", "Some day", null, "accepted"),
+            mine(
+              "a1b2c3d4-0c1e-4a3b-9d5f-000000000003",
+              "Not this week",
+              "2026-12-11T18:00:00Z",
+              "declined_week",
+            ),
+          ],
+          nextCursor: null,
+        },
+      }),
+    );
+    await openGames(page, "/games?view=list");
+    const joined = page.getByRole("region", { name: "Games you joined" }).getByRole("listitem");
+    await expect(joined).toHaveCount(3);
+    await expect(joined.nth(0)).toContainText("Private doubles");
+    await expect(joined.nth(0)).toContainText("You're in");
+    await expect(joined.nth(1)).toContainText("Tennis singles");
+    await expect(joined.nth(1)).toContainText("Pending");
+    await expect(joined.nth(2)).toContainText("No court yet");
+    await expect(page.getByRole("region", { name: "Players needed" })).not.toContainText("Tennis singles");
+    await expectLayoutOk(page);
+
+    await view(page, "Calendar").click();
+    await day(page, /11 December/).click();
+    await expect(cards(page).filter({ hasText: "Private doubles" })).toHaveCount(1);
+    await cards(page).filter({ hasText: "Private doubles" }).getByRole("button").click();
+    await expect(page.locator('dialog[data-sheet="game"]')).toHaveAttribute("data-state", "open");
+  });
+
   test("hides your own game when another sport is chosen", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     await openGames(page, "/games?sport=tennis&day=2026-12-12");
