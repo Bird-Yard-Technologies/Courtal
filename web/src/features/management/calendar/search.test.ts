@@ -28,7 +28,7 @@ describe("the booking search", () => {
       return json({ items: [{ id: "b" }], nextCursor: null });
     });
     const api = createApiClient("http://localhost", (input) => fetched(input as Request));
-    expect(await findBookings("0700 000", api)).toEqual([{ id: "b" }]);
+    expect(await findBookings("0700 000", api)).toEqual({ items: [{ id: "b" }], more: false });
     expect(fetched).toHaveBeenCalledOnce();
   });
 

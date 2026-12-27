@@ -18,7 +18,7 @@ import {
   type CourtBlock,
   type CourtBooking,
 } from "./day";
-import { cancelBooking, gaveBack, markPaid, removeBlock, type Outcome } from "./schedule";
+import { cancelBooking, changeBooking, gaveBack, markPaid, removeBlock, type Outcome } from "./schedule";
 
 type CardProps = {
   anchor: HTMLElement;
@@ -141,6 +141,7 @@ function History({ booking }: { booking: CourtBooking }) {
 /** The quick check (designs 4 and 5): who, when, and two for the money: cash or card. */
 export function BookingCard({
   booking,
+  now,
   anchor,
   onClose,
   onEdit,
@@ -149,6 +150,7 @@ export function BookingCard({
   onCancelled,
 }: CardProps & {
   booking: CourtBooking;
+  now: Date;
   onChanged: (booking: CourtBooking) => void;
   onCancelled: (booking: CourtBooking, following: boolean) => void;
 }) {
@@ -163,6 +165,8 @@ export function BookingCard({
   const lei = (n: number) => format(t.lei, { n });
   const collected = collectedFor(booking);
   const back = toReturn(booking);
+  // Nobody can miss a booking that has not started.
+  const started = booking.noShow || Date.parse(booking.startsAt) <= now.getTime();
 
   /** The button goes away once it is saved, so the keyboard moves to the card it was in. */
   function settle(button: HTMLElement, call: () => Promise<Outcome<CourtBooking>>) {
@@ -201,7 +205,6 @@ export function BookingCard({
         </p>
         <p className={styles.when}>{time}</p>
         {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
-        {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
         {booking.ownPrice ? <p>{t.ownPrice}</p> : booking.member && <p>{t.memberPrice}</p>}
         {!booking.paid && collected > 0 && (
           <p>{format(t.collectedPart, { sum: lei(collected), price: lei(booking.priceRon) })}</p>
@@ -231,6 +234,21 @@ export function BookingCard({
           onClick={(event) => settle(event.currentTarget, () => gaveBack(booking))}
         >
           {format(t.gaveBack, { sum: lei(back) })}
+        </Button>
+      )}
+      {started && (
+        <Button
+          aria-pressed={booking.noShow}
+          icon={booking.noShow ? "check" : undefined}
+          aria-busy={busy || undefined}
+          onClick={() =>
+            void run(
+              () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
+              onChanged,
+            )
+          }
+        >
+          {t.noShow}
         </Button>
       )}
       <div className={styles.pair}>

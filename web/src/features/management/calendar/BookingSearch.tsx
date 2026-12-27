@@ -32,7 +32,14 @@ export function resultLine(
  * number. It is a combobox with a list under it: the arrows move through the list, Enter opens a booking and
  * Escape puts the list away.
  */
-export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => void }) {
+export function BookingSearch({
+  short,
+  onPick,
+}: {
+  /** There is little room, next to the side panel. */
+  short?: boolean;
+  onPick: (booking: CourtBooking) => void;
+}) {
   const t = useMessages().management;
   const language = useLanguage();
   const id = useId();
@@ -41,7 +48,7 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
   /** The text whose list Escape put away. It comes back with the next letter. */
   const [putAway, setPutAway] = useState<string | null>(null);
   /** What was found, for which text; `items` is null when it could not be asked. */
-  const [found, setFound] = useState<{ query: string; items: CourtBooking[] | null }>();
+  const [found, setFound] = useState<{ query: string; items: CourtBooking[] | null; more: boolean }>();
   /** The row the arrows are on, for the text it was counted in: the same answer again keeps it. */
   const [mark, setMark] = useState<{ query: string; index: number }>();
   const query = text.trim();
@@ -51,8 +58,8 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
     if (!searching) return;
     let current = true;
     const timer = setTimeout(() => {
-      void findBookings(query).then((items) => {
-        if (current) setFound({ query, items });
+      void findBookings(query).then((answer) => {
+        if (current) setFound({ query, items: answer?.items ?? null, more: answer?.more ?? false });
       });
     }, TYPING_PAUSE_MS);
     return () => {
@@ -103,7 +110,7 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
         aria-controls={list.length ? `${id}-list` : undefined}
         aria-autocomplete="list"
         aria-activedescendant={list[marked] ? `${id}-${marked}` : undefined}
-        placeholder={t.search}
+        placeholder={short ? t.searchShort : t.search}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
@@ -118,22 +125,25 @@ export function BookingSearch({ onPick }: { onPick: (booking: CourtBooking) => v
         onBlur={() => setFocused(false)}
       />
       {list.length ? (
-        <ul id={`${id}-list`} role="listbox" aria-label={t.searchResults} className={styles.results}>
-          {list.map((booking, index) => (
-            <li
-              key={booking.id}
-              id={`${id}-${index}`}
-              ref={index === marked ? (row) => row?.scrollIntoView({ block: "nearest" }) : undefined}
-              role="option"
-              aria-selected={index === marked}
-              // The field keeps the focus, so the list is still there when the click lands.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => pick(booking)}
-            >
-              <b>{booking.customerName ?? t.noName}</b> <span>{resultLine(booking, language)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className={styles.results}>
+          <ul id={`${id}-list`} role="listbox" aria-label={t.searchResults}>
+            {list.map((booking, index) => (
+              <li
+                key={booking.id}
+                id={`${id}-${index}`}
+                ref={index === marked ? (row) => row?.scrollIntoView({ block: "nearest" }) : undefined}
+                role="option"
+                aria-selected={index === marked}
+                // The field keeps the focus, so the list is still there when the click lands.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => pick(booking)}
+              >
+                <b>{booking.customerName ?? t.noName}</b> <span>{resultLine(booking, language)}</span>
+              </li>
+            ))}
+          </ul>
+          {found?.more && <p className={styles.more}>{t.searchMore}</p>}
+        </div>
       ) : null}
       <p role="status" className={note ? `${styles.results} ${styles.note}` : styles.quiet}>
         {note}
