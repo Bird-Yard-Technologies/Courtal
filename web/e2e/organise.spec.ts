@@ -128,6 +128,8 @@ test.describe("Organise a game", () => {
   test("keeps the form after a refresh, until the game is created or the form is cleared (COURTAL-319)", async ({
     page,
   }) => {
+    // Fills the form in twice and loads the page three times, which Safari's engine needs longer for.
+    test.slow();
     await openOrganise(page);
     const s = sheet(page);
     await expect(s.getByRole("button", { name: "Clear the form" })).toHaveCount(0);
