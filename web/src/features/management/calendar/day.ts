@@ -178,6 +178,7 @@ export function emptySchedule(venue: ManagedVenue, dates: string[]): Schedule {
     }),
     bookings: [],
     blocks: [],
+    playersToCall: [],
   };
 }
 

@@ -58,16 +58,22 @@ public class CalendarEventDispatcher {
                 LIMIT 50
                 """, UUID.class, MAX_ATTEMPTS);
         for (UUID id : waiting) {
-            transactions.executeWithoutResult(status -> {
-                boolean mine =
-                        !jdbc.queryForList("""
+            try {
+                transactions.executeWithoutResult(status -> {
+                    boolean mine = !jdbc.queryForList("""
                                 SELECT id FROM calendar_events WHERE id = ? AND delivered_at IS NULL AND attempts < ?
                                 FOR UPDATE SKIP LOCKED
-                                """, UUID.class, id, MAX_ATTEMPTS).isEmpty();
-                if (mine) {
-                    deliver(id);
-                }
-            });
+                                """, UUID.class, id, MAX_ATTEMPTS)
+                            .isEmpty();
+                    if (mine) {
+                        deliver(id);
+                    }
+                });
+            } catch (RuntimeException e) {
+                // Counted, so one that keeps failing neither repeats for ever nor holds up the others.
+                log.error("Calendar event {} could not be handled", id, e);
+                giveUpAfterTheLast(id);
+            }
         }
     }
 
@@ -111,6 +117,15 @@ public class CalendarEventDispatcher {
                 UPDATE calendar_events
                 SET delivered_at = ?, attempts = attempts + 1, message_id = ?, not_told_at = ? WHERE id = ?
                 """, now, answer.messageId(), onWhatsApp && !told && !inCourtal ? now : null, id);
+    }
+
+    private void giveUpAfterTheLast(UUID id) {
+        jdbc.update("""
+                UPDATE calendar_events e
+                SET attempts = e.attempts + 1,
+                    not_told_at = CASE WHEN e.attempts + 1 >= ? AND b.source = 'whatsapp' THEN ?::timestamptz END
+                FROM court_bookings b WHERE b.id = e.booking_id AND e.id = ?
+                """, MAX_ATTEMPTS, Timestamp.from(clock.instant()), id);
     }
 
     private int attempts(UUID id) {

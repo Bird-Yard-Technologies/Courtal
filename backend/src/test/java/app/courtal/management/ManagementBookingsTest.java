@@ -218,6 +218,38 @@ class ManagementBookingsTest extends ManagementTestSupport {
 
     /** COURTAL-330: the connection dropped after the first try was saved. */
     @Test
+    void theScheduleSaysWhomToCallWhateverTheDayUntilTheyWereCalled() throws Exception {
+        Admin ana = admin("ana");
+        Admin other = admin("other");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        JsonNode b = book(ana, court, day, "18:00", 60, "Ionescu D.");
+        UUID id = UUID.fromString(b.path("id").asString());
+        jdbc.update("UPDATE court_bookings SET customer_phone = '+40700000124' WHERE id = ?", id);
+        jdbc.update(
+                "INSERT INTO calendar_events (id, booking_id, type, delivered_at, not_told_at)"
+                        + " VALUES (?, ?, 'booking_moved', now(), now())",
+                UUID.randomUUID(),
+                id);
+        String schedule = "/api/v1/management/schedule?from=" + day.plusDays(3) + "&to=" + day.plusDays(3);
+
+        JsonNode call = ok(call(ana.token(), "GET", schedule, null)).path("playersToCall");
+        assertThat(call).hasSize(1);
+        assertThat(call.path(0).path("bookingId").asString()).isEqualTo(id.toString());
+        assertThat(call.path(0).path("change").asString()).isEqualTo("moved");
+        assertThat(call.path(0).path("customerPhone").asString()).isEqualTo("+40700000124");
+        assertThat(ok(call(other.token(), "GET", schedule, null)).path("playersToCall"))
+                .isEmpty();
+
+        String called = "/api/v1/management/bookings/" + id + "/called";
+        ok(call(other.token(), "POST", called, null));
+        assertThat(ok(call(ana.token(), "GET", schedule, null)).path("playersToCall"))
+                .hasSize(1);
+        ok(call(ana.token(), "POST", called, null));
+        assertThat(ok(call(ana.token(), "GET", schedule, null)).path("playersToCall"))
+                .isEmpty();
+    }
+
+    @Test
     void savingTheSameThingAgainFindsTheFirstOne() throws Exception {
         Admin ana = admin("ana");
         UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);

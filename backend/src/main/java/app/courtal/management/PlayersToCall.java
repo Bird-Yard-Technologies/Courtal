@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PlayersToCall {
 
-    record ToCall(UUID bookingId, String change, String name, String phone, String courtName, Instant startsAt) {}
+    public record ToCall(
+            UUID bookingId, String change, String name, String phone, String courtName, Instant startsAt) {}
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -25,7 +26,7 @@ public class PlayersToCall {
         this.clock = clock;
     }
 
-    List<ToCall> of(UUID venueId) {
+    public List<ToCall> of(UUID venueId) {
         return jdbc.query(
                 """
                 SELECT b.id, e.type, b.customer_name, b.customer_phone, c.name AS court_name, b.starts_at
@@ -51,7 +52,7 @@ public class PlayersToCall {
     }
 
     /** The staff told the player themselves. */
-    void called(UUID venueId, UUID bookingId) {
+    public void called(UUID venueId, UUID bookingId) {
         jdbc.update("""
                 UPDATE calendar_events e SET called_at = ? FROM court_bookings b
                 WHERE b.id = e.booking_id AND b.venue_id = ? AND b.id = ?
