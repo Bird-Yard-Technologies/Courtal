@@ -343,7 +343,7 @@ class BookingsController implements ManagementBookingsApi {
 
     private static List<BlockTimeDto> times(List<BlockSeries.Time> times) {
         return times.stream()
-                .map(t -> new BlockTimeDto(t.courtId(), t.day(), utc(t.startsAt()), t.free()))
+                .map(t -> new BlockTimeDto(t.courtId(), t.day(), utc(t.startsAt()), utc(t.endsAt()), t.free()))
                 .toList();
     }
 

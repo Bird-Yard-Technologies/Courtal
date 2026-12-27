@@ -671,7 +671,7 @@ test("a lesson every week leaves the taken days alone and lists them (COURTAL-33
   await open.getByLabel("Până în ziua").fill("2026-12-31");
   await expect(open.getByText("Se blochează de 2 ori.")).toBeVisible();
   await expect(open.getByRole("listitem")).toHaveCount(1);
-  await expect(open.getByRole("listitem")).toContainText("Teren 1");
+  await expect(open.getByRole("listitem")).toContainText("Teren 1 (15:00-16:00)");
   await expectLayoutOk(page, { within: '[role="dialog"]' });
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
   await open.getByRole("button", { name: "Blochează" }).click();
@@ -722,6 +722,30 @@ test("a tournament closes every court for whole days (COURTAL-333)", async ({ pa
       until: "2026-12-20",
     },
   });
+});
+
+test("a whole day is blocked around its bookings, and opened again in one go (COURTAL-360)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  const own = calendar.schedule.bookings.filter(({ courtId }) => courtId === "court-1");
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  await panel(page, "Joi, 15:00").getByRole("radio", { name: "Blocare" }).click();
+  const open = page.getByRole("dialog");
+  await open.getByRole("checkbox", { name: "Toată ziua" }).click();
+  await open.getByRole("checkbox", { name: "Pe toate terenurile" }).click();
+  await expect(open.getByText("Se blochează de 3 ori.")).toBeVisible();
+  await expect(open.getByRole("listitem")).toContainText("Teren 1 (");
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await open.getByRole("button", { name: "Blochează" }).click();
+  await expect(page.getByRole("status").getByText("Orele sunt blocate")).toBeVisible();
+  const parts = () =>
+    calendar.schedule.blocks.filter(({ courtId, seriesId }) => courtId === "court-1" && seriesId !== null);
+  expect(parts().length).toBeGreaterThan(1);
+  for (const booked of own) {
+    expect(parts().some((one) => one.startsAt < booked.endsAt && booked.startsAt < one.endsAt)).toBe(false);
+  }
 });
 
 test("a booking can have a price of its own, and go back to the usual one (COURTAL-333)", async ({

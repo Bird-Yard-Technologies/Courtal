@@ -295,17 +295,23 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       const day = new Date(time + 2 * 3_600_000).toISOString().slice(0, 10);
       if (day > input.until) return times;
       for (const courtId of input.courtIds) {
-        const free = ![
-          ...calendar.schedule.bookings,
-          ...calendar.schedule.blocks,
-          ...calendar.elsewhere,
-        ].some(
-          (one) =>
-            one.courtId === courtId &&
-            Date.parse(one.startsAt) < time + input.lengthMinutes * 60_000 &&
-            time < Date.parse(one.endsAt),
-        );
-        times.push({ courtId, day, startsAt: utc(time), free });
+        const end = time + input.lengthMinutes * 60_000;
+        const held = [...calendar.schedule.bookings, ...calendar.schedule.blocks, ...calendar.elsewhere]
+          .filter((one) => one.courtId === courtId)
+          .map((one) => [Math.max(time, Date.parse(one.startsAt)), Math.min(end, Date.parse(one.endsAt))])
+          .filter(([from, to]) => from < to)
+          .sort(([a], [b]) => a - b);
+        // The free time around what holds the court, in parts.
+        let at = time;
+        const add = (from: number, to: number, free: boolean) => {
+          if (from < to) times.push({ courtId, day, startsAt: utc(from), endsAt: utc(to), free });
+        };
+        for (const [from, to] of held) {
+          add(at, from, true);
+          add(from, to, false);
+          at = to;
+        }
+        add(at, end, true);
       }
     }
   };
@@ -326,16 +332,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       return route.fulfill({ status: 204 });
     }
     if (id === "series") {
-      const { reason, lengthMinutes, seriesId } = request.postDataJSON() as Schemas["BlockSeriesInput"];
+      const { reason, seriesId } = request.postDataJSON() as Schemas["BlockSeriesInput"];
       const blocks = series
         .filter(({ free }) => free)
-        .map(({ courtId, day, startsAt }) => ({
-          id: `block-${courtId}-${day}`,
+        .map(({ courtId, startsAt, endsAt }) => ({
+          id: `block-${courtId}-${startsAt}`,
           courtId,
           reason,
           startsAt,
-          endsAt: utc(Date.parse(startsAt) + lengthMinutes * 60_000),
-          lengthMinutes,
+          endsAt,
+          lengthMinutes: (Date.parse(endsAt) - Date.parse(startsAt)) / 60_000,
           version: 1,
           seriesId,
         }));

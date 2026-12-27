@@ -590,16 +590,18 @@ class ManagementBookingsTest extends ManagementTestSupport {
         ObjectNode in = series(day, "week", day.plusWeeks(30), one);
 
         JsonNode checked = ok(call(ana.token(), "POST", path + "/check", in)).path("times");
-        assertThat(checked).hasSize(31);
+        // The week with a booking from 17:30 is free until then.
+        assertThat(checked).hasSize(32);
         assertThat(checked.get(0).path("free").asBoolean()).isTrue();
-        assertThat(checked.get(1).path("free").asBoolean()).isFalse();
+        assertThat(checked.get(1).path("free").asBoolean()).isTrue();
+        assertThat(checked.get(2).path("free").asBoolean()).isFalse();
         assertThat(schedule(ana).path("blocks")).isEmpty();
 
         HttpResponse<String> r = call(ana.token(), "POST", path, in);
         assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
         JsonNode saved = json.readTree(r.body());
         assertThat(saved.path("blocks"))
-                .hasSize(30)
+                .hasSize(31)
                 .allSatisfy(b -> assertThat(java.time.OffsetDateTime.parse(
                                         b.path("startsAt").asString())
                                 .atZoneSameInstant(Availability.ZONE)
@@ -642,6 +644,47 @@ class ManagementBookingsTest extends ManagementTestSupport {
         assertProblem(call(ana.token(), "POST", path, series(day, "day", day.minusDays(1), one)), 400, "validation");
         UUID other = store.addCourt(admin("dan").venueId(), "Teren 1", List.of("tennis"), null, null, 100);
         assertProblem(call(ana.token(), "POST", path, series(day, "day", day, other)), 404, "court-not-found");
+    }
+
+    /** COURTAL-360. */
+    @Test
+    void aWholeDayIsBlockedAroundItsBookingsAndOpenedInOneGo() throws Exception {
+        Admin ana = admin("ana");
+        UUID one = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        UUID two = store.addCourt(ana.venueId(), "Teren 2", List.of("tennis"), null, null, 100);
+        book(ana, two, day, "10:00", 60, "Pop A.");
+        book(ana, two, day, "11:00", 60, "Vlad M.");
+        String path = "/api/v1/management/blocks/series";
+        ObjectNode in = series(day, "day", day.plusDays(1), one, two)
+                .put("startsAt", at(day, "00:00"))
+                .put("lengthMinutes", 1440);
+
+        JsonNode saved = json.readTree(call(ana.token(), "POST", path, in).body());
+        assertThat(saved.path("blocks")).hasSize(5);
+        assertThat(saved.path("taken")).hasSize(2);
+        assertThat(saved.path("taken").get(0).path("startsAt").asString()).isEqualTo(at(day, "10:00"));
+        assertThat(saved.path("taken").get(0).path("endsAt").asString()).isEqualTo(at(day, "11:00"));
+        assertThat(store.free(store.venue(ana.venueId()).orElseThrow(), day, "tennis", 60, Instant.EPOCH))
+                .isEmpty();
+        JsonNode again = json.readTree(call(ana.token(), "POST", path, in).body());
+        assertThat(again.path("blocks")).isEqualTo(saved.path("blocks"));
+        assertThat(again.path("taken")).isEqualTo(saved.path("taken"));
+
+        // The afternoon's part opens the morning's too, but no other court or day.
+        String afternoon = null;
+        for (JsonNode b : saved.path("blocks")) {
+            if (b.path("startsAt").asString().equals(at(day, "12:00"))) {
+                afternoon = b.path("id").asString();
+            }
+        }
+        assertThat(call(ana.token(), "DELETE", "/api/v1/management/blocks/" + afternoon, null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM court_bookings WHERE venue_id = ? AND kind = 'block'",
+                        Integer.class,
+                        ana.venueId()))
+                .isEqualTo(3);
     }
 
     /** COURTAL-349: money in the till stays there when the booking changes or goes. */
