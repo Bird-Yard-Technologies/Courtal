@@ -225,6 +225,18 @@ test.describe("sheets", () => {
     await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
   });
 
+  test("a link can stack the sheets in any order, and the last one is the one in use", async ({ page }) => {
+    await page.goto(`${PAGE}?sheet=demo-child:7&sheet=demo`);
+    await expectOpen(page, "demo");
+    await expect(sheet(page, "demo-child")).toHaveAttribute("data-covered", "true");
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.closest("dialog")?.dataset.sheet))
+      .toBe("demo");
+    await page.keyboard.press("Escape");
+    await expectClosed(page, "demo");
+    await expectOpen(page, "demo-child");
+  });
+
   test("on desktop, open as a side panel or a centred dialog", async ({ page }) => {
     test.skip(!isDesktop(page), "Desktop only.");
     await openDemo(page);
