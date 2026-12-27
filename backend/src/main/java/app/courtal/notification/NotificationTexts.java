@@ -49,9 +49,7 @@ public final class NotificationTexts {
     public static String gameCourtCancelled(
             Language lang, String organiser, String title, ZonedDateTime start, String venue) {
         return organiser
-                + (lang == Language.ro
-                        ? " a anulat terenul rezervat pentru "
-                        : " cancelled the court booked for ")
+                + (lang == Language.ro ? " a anulat terenul rezervat pentru " : " cancelled the court booked for ")
                 + title
                 + whenAndWhere(lang, start, venue)
                 + (lang == Language.ro ? " Meciul rămâne." : " The game stays.");

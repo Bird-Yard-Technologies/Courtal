@@ -85,12 +85,7 @@ class GroupUnpaid {
             UnpaidMemberDto member = byMember.computeIfAbsent(
                     row.memberId(),
                     id -> new UnpaidMemberDto(
-                            id,
-                            row.userId(),
-                            row.firstName(),
-                            Initials.of(row.firstName()),
-                            0,
-                            new ArrayList<>()));
+                            id, row.userId(), row.firstName(), Initials.of(row.firstName()), 0, new ArrayList<>()));
             member.getGames().add(row.game());
             member.setTotalRon(member.getTotalRon() + row.game().getAmountRon());
             total += row.game().getAmountRon();

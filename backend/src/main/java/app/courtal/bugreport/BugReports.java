@@ -220,10 +220,7 @@ public class BugReports {
                     rs.getString("browser"),
                     rs.getString("app_version"),
                     rs.getString("screenshot_key") != null,
-                    userId == null || first == null
-                            ? null
-                            : new ChatPersonDto(
-                                    userId, first, Initials.of(first), null),
+                    userId == null || first == null ? null : new ChatPersonDto(userId, first, Initials.of(first), null),
                     rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC));
         });
         boolean more = rows.size() > limit;

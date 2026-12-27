@@ -45,7 +45,7 @@ export function RowArrows({ row, previous, next }: RowArrowsProps) {
     const view = list.getBoundingClientRect();
     const item = chosen.getBoundingClientRect();
     if (item.left < view.left || item.right > view.right) {
-      list.scrollLeft += item.left + item.width / 2 - (view.left + view.width / 2);
+      list.scrollBy({ left: item.left + item.width / 2 - (view.left + view.width / 2) });
     }
   }, [row]);
 
