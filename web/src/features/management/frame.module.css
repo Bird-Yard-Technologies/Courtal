@@ -126,6 +126,8 @@
   min-width: 0;
   padding: 24px 32px;
   overflow: auto;
+  /* Its parts change with the page's width, not the window's: the menu takes some of it. */
+  container: settings / inline-size;
 }
 
 .page h1 {

@@ -1,0 +1,293 @@
+/* The calendar's settings (designs 9 to 11). */
+
+.lead {
+  margin: 0 0 16px;
+  font-size: 1.125rem;
+}
+
+.problem {
+  margin: 0;
+  color: var(--m-danger);
+  font-weight: 500;
+}
+
+.problem:empty {
+  display: none;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- The courts ---------- */
+.list {
+  margin: 0 0 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-card);
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--m-line);
+}
+
+.court {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 14px;
+}
+
+.court span,
+.court h2 {
+  overflow-wrap: anywhere;
+}
+
+.court h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.court b {
+  font-weight: 600;
+}
+
+.name span {
+  color: var(--m-muted);
+  font-size: 0.875rem;
+}
+
+.court button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.picture {
+  display: block;
+  width: 5.25rem;
+  border-radius: 5px;
+  background: #7b8a87;
+}
+
+.picture[data-surface="clay"] {
+  background: #c4683f;
+}
+
+.picture[data-surface="hard"] {
+  background: #3c6ca8;
+}
+
+.picture[data-surface="grass"] {
+  background: #4c8c48;
+}
+
+.picture[data-surface="artificial_grass"] {
+  background: #2f8a75;
+}
+
+.picture[data-surface="parquet"] {
+  background: #b98545;
+}
+
+.picture[data-surface="asphalt"] {
+  background: #5f6c70;
+}
+
+.picture[data-surface="sand"] {
+  background: #c9a45f;
+}
+
+/* Where the page is narrow, the facts go under the name. */
+@container settings (max-width: 44rem) {
+  .court {
+    grid-template-columns: 5.25rem minmax(0, 1fr) 44px;
+  }
+
+  .court > .name {
+    grid-column: 2;
+  }
+
+  .court > span {
+    grid-column: 2;
+    font-size: 0.9375rem;
+  }
+
+  .court > .picture {
+    grid-row: 1 / span 4;
+    align-self: start;
+  }
+
+  .court > button {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+
+@container settings (max-width: 26rem) {
+  .court {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .court > .picture {
+    display: none;
+  }
+
+  .court > .name,
+  .court > span {
+    grid-column: 1;
+  }
+
+  .court > button {
+    grid-column: 2;
+  }
+}
+
+/* ---------- A court while it is changed ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 14px;
+  background: #f4faf3;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 12px 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.order {
+  display: flex;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+  background: #fff;
+}
+
+.order button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.order button:hover:enabled {
+  background: var(--m-sidebar);
+}
+
+.order button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.remove {
+  margin-left: auto;
+}
+
+/* ---------- Opening hours ---------- */
+.hours {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 40rem;
+}
+
+.dayHours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 8rem;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--m-ink);
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.part select {
+  min-width: 6.25rem;
+}
+
+/* ---------- Bookings left outside ---------- */
+.outside {
+  max-width: 44rem;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--m-due-bar);
+  border-radius: var(--m-radius-card);
+  background: #fff8df;
+}
+
+.outside h2 {
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.outside p {
+  margin: 0 0 10px;
+}
+
+.outside ul {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.outside li {
+  line-height: 1.5;
+}
+
+.outside a {
+  display: inline-block;
+  padding: 10px 0;
+  color: inherit;
+  font-weight: 600;
+}
