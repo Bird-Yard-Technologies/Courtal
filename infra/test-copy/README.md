@@ -58,7 +58,24 @@ This gives the running copy as much room as courtal.ro's server has (1 vCPU and 
 - has 40 people book the same hour in the same moment;
 - has 50 people write to the bot in the same moment.
 
-It prints how quick the answers were and what failed, and gives the copy its room back. Give it other numbers to try those: `load.py 60 80`. A processor in a laptop is quicker than the server's, so expect the server to manage fewer. Never point it at courtal.ro.
+It prints how quick the answers were, what failed and how soon the server was calm again, and gives the copy its room back. Give it other numbers to try those: `load.py 60 80`. Never point it at courtal.ro.
+
+A computer that is short of memory makes the numbers useless, so prefer GitHub's: Actions, "Load test", Run workflow.
+
+**On 27 December 2026, on GitHub** (AMD EPYC, held to 1 vCPU and 874 MB for the four programs):
+
+| People at once | Calls a second | 95 of 100 answered within | Failed | Processor |
+|---|---|---|---|---|
+| 25 | 13 | 8 ms | 0 | 32% |
+| 50 | 26 | 6 ms | 0 | 24% |
+| 100 | 52 | 5 ms | 0 | 28% |
+| 200 | 104 | 6 ms | 0 | 43% |
+
+- 40 people booked the same hour at Enjoy in the same moment: its 3 winter courts were booked once each, and the other 37 heard it was taken, all within 0.8 seconds.
+- 50 people wrote to the bot in the same moment: all were answered, the last after 2.7 seconds. This is without OpenAI, whose answers take longer.
+- Memory peaked at 854 MB of the 874 MB, with next to nothing moved to disk. The processor gives in last, memory first: watch it when something new is added to the server.
+- A server that has just started needs about five times as much processor for each call, until Java has compiled what it runs often. Right after an update it handles fewer people for a minute or two.
+- The server's own vCPU is shared with others, so leave some room between these numbers and what you count on.
 
 ## What differs from courtal.ro
 

@@ -8,9 +8,6 @@ on:
       people:
         description: How many people at once, one step after the other
         default: "25 50 100 200"
-  # Only to try this file out before it is merged.
-  push:
-    branches: [COURTAL-295-load-test]
 
 permissions:
   contents: read
