@@ -3103,6 +3103,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/bookings/{bookingId}/called": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that the player was called
+         * @description Takes the booking out of the schedule's `playersToCall`. Fine when it is not in there.
+         */
+        post: operations["playerWasCalled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/blocks": {
         parameters: {
             query?: never;
@@ -6319,6 +6341,26 @@ export interface components {
             bookings: components["schemas"]["CourtBooking"][];
             /** @description Soonest first. */
             blocks: components["schemas"]["CourtBlock"][];
+            /**
+             * @description Players who do not know that the venue moved or cancelled their booking, because no message could reach
+             *     them, whatever days were asked for. Soonest first. `playerWasCalled` takes one out.
+             */
+            playersToCall: components["schemas"]["PlayerToCall"][];
+        };
+        PlayerToCall: {
+            /** Format: uuid */
+            bookingId: string;
+            /** @enum {string} */
+            change: "moved" | "cancelled";
+            customerName: string | null;
+            customerPhone: string;
+            /** @description Where the booking is now, or was when it was cancelled. */
+            courtName: string;
+            /**
+             * Format: date-time
+             * @description When it is now, or was when it was cancelled.
+             */
+            startsAt: string;
         };
         ScheduleCourt: {
             /** Format: uuid */
@@ -12156,6 +12198,28 @@ export interface operations {
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["CourtBookingNotFound"];
             409: components["responses"]["CourtBookingConflict"];
+        };
+    };
+    playerWasCalled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
         };
     };
     createCourtBlock: {

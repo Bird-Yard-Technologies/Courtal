@@ -11,6 +11,7 @@ import app.courtal.api.model.CourtBookingInputDto;
 import app.courtal.api.model.CourtBookingPatchDto;
 import app.courtal.api.model.CourtBookingSearchDto;
 import app.courtal.api.model.CourtBookingsPageDto;
+import app.courtal.api.model.PlayerToCallDto;
 import app.courtal.api.model.ScheduleCourtDayDto;
 import app.courtal.api.model.ScheduleCourtDto;
 import app.courtal.api.model.ScheduleDto;
@@ -42,9 +43,16 @@ class BookingsController implements ManagementBookingsApi {
     private final VenueAdmins admins;
     private final CalendarStore store;
     private final CalendarBookings bookings;
+    private final PlayersToCall toCall;
     private final JdbcTemplate jdbc;
 
-    BookingsController(VenueAdmins admins, CalendarStore store, CalendarBookings bookings, JdbcTemplate jdbc) {
+    BookingsController(
+            VenueAdmins admins,
+            CalendarStore store,
+            CalendarBookings bookings,
+            PlayersToCall toCall,
+            JdbcTemplate jdbc) {
+        this.toCall = toCall;
         this.admins = admins;
         this.store = store;
         this.bookings = bookings;
@@ -104,7 +112,22 @@ class BookingsController implements ManagementBookingsApi {
                 items.stream()
                         .filter(b -> b.kind().equals("block"))
                         .map(BookingsController::block)
+                        .toList(),
+                toCall.of(venue).stream()
+                        .map(p -> new PlayerToCallDto(
+                                p.bookingId(),
+                                PlayerToCallDto.ChangeEnum.fromValue(p.change()),
+                                p.name(),
+                                p.phone(),
+                                p.courtName(),
+                                p.startsAt().atOffset(ZoneOffset.UTC)))
                         .toList()));
+    }
+
+    @Override
+    public ResponseEntity<Void> playerWasCalled(UUID bookingId) {
+        toCall.called(admins.venueOf(CurrentUser.id()), bookingId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override

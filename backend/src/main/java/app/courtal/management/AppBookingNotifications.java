@@ -32,13 +32,26 @@ class AppBookingNotifications {
         this.jdbc = jdbc;
     }
 
-    void handle(CalendarEvent event) {
+    /**
+     * Returns whether someone was told.
+     *
+     * @param instead WhatsApp could not tell them: the account their number is linked to hears it here
+     */
+    boolean handle(CalendarEvent event, boolean instead) {
         Booking b = event.booking();
         Game game = gameOf(b.id());
         UUID player = game != null ? game.organiserId() : b.userId();
+        if (player == null && instead) {
+            player = jdbc
+                    .queryForList(
+                            "SELECT user_id FROM whatsapp_links WHERE '+' || phone = ?", UUID.class, b.customerPhone())
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+        }
         if (player == null) {
             // Booked on WhatsApp, or the account was deleted meanwhile.
-            return;
+            return false;
         }
         String venue = store.venue(b.venueId()).orElseThrow().name();
         ZonedDateTime start = b.startsAt().atZone(Availability.ZONE);
@@ -53,6 +66,7 @@ class AppBookingNotifications {
                 lang -> moved
                         ? NotificationTexts.courtBookingMoved(lang, venue, start, b.courtName(), gameIsOff)
                         : NotificationTexts.courtBookingCancelled(lang, venue, start, gameIsOff));
+        return true;
     }
 
     /** Reminds whoever booked it (COURTAL-280). */

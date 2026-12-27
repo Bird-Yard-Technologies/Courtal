@@ -1,6 +1,8 @@
 package app.courtal.management;
 
+import app.courtal.management.CalendarEventHandler.Answer;
 import app.courtal.management.CalendarEventHandler.CalendarEvent;
+import app.courtal.management.CalendarEventHandler.Result;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
@@ -13,9 +15,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Hands the saved calendar events to the bot, or to the player's notifications for a booking made in the app, a few seconds after the change (COURTAL-244). An event is marked
- * delivered once it was taken, so a restart in between delivers it later, and never twice. An event that fails
- * three times is left, with its attempts counted.
+ * Hands the saved calendar events to the bot, or to the player's notifications for a booking made in the app, a few
+ * seconds after the change (COURTAL-244). An event is marked delivered once it was taken, so a restart in between
+ * delivers it later. One the player cannot be told of, or that fails three times, is for the staff to call about
+ * ({@link PlayersToCall}, COURTAL-281).
  */
 @Component
 public class CalendarEventDispatcher {
@@ -45,20 +48,33 @@ public class CalendarEventDispatcher {
         this.clock = clock;
     }
 
+    /** Each event by itself, so what Meta says about one a moment later finds its message id saved. */
     @Scheduled(fixedDelayString = "${courtal.management.events-every:5s}")
     public void dispatch() {
-        transactions.executeWithoutResult(status -> {
-            List<UUID> waiting = jdbc.queryForList("""
-                    SELECT id FROM calendar_events
-                    WHERE delivered_at IS NULL AND attempts < ?
-                    ORDER BY created_at
-                    LIMIT 50
-                    FOR UPDATE SKIP LOCKED
-                    """, UUID.class, MAX_ATTEMPTS);
-            for (UUID id : waiting) {
-                deliver(id);
+        List<UUID> waiting = jdbc.queryForList("""
+                SELECT id FROM calendar_events
+                WHERE delivered_at IS NULL AND attempts < ?
+                ORDER BY created_at
+                LIMIT 50
+                """, UUID.class, MAX_ATTEMPTS);
+        for (UUID id : waiting) {
+            try {
+                transactions.executeWithoutResult(status -> {
+                    boolean mine = !jdbc.queryForList("""
+                                SELECT id FROM calendar_events WHERE id = ? AND delivered_at IS NULL AND attempts < ?
+                                FOR UPDATE SKIP LOCKED
+                                """, UUID.class, id, MAX_ATTEMPTS)
+                            .isEmpty();
+                    if (mine) {
+                        deliver(id);
+                    }
+                });
+            } catch (RuntimeException e) {
+                // Counted, so one that keeps failing neither repeats for ever nor holds up the others.
+                log.error("Calendar event {} could not be handled", id, e);
+                giveUpAfterTheLast(id);
             }
-        });
+        }
     }
 
     private void deliver(UUID id) {
@@ -79,18 +95,41 @@ public class CalendarEventDispatcher {
                                 ? null
                                 : rs.getTimestamp("previous_ends_at").toInstant()),
                 id);
-        try {
-            app.handle(event);
-            if (PlayerBookings.WHATSAPP.equals(event.booking().source())) {
-                handler.handle(event);
+        boolean onWhatsApp = PlayerBookings.WHATSAPP.equals(event.booking().source());
+        Answer answer = new Answer(Result.NOT_POSSIBLE, null);
+        if (onWhatsApp) {
+            try {
+                answer = handler.handle(event);
+            } catch (RuntimeException e) {
+                log.warn("Calendar event {} not delivered: {}", id, e.getClass().getSimpleName());
+                answer = new Answer(Result.FAILED, null);
             }
-            jdbc.update(
-                    "UPDATE calendar_events SET delivered_at = ?, attempts = attempts + 1 WHERE id = ?",
-                    Timestamp.from(clock.instant()),
-                    id);
-        } catch (RuntimeException e) {
-            log.warn("Calendar event {} not delivered: {}", id, e.getClass().getSimpleName());
-            jdbc.update("UPDATE calendar_events SET attempts = attempts + 1 WHERE id = ?", id);
+            if (answer.result() == Result.FAILED && attempts(id) + 1 < MAX_ATTEMPTS) {
+                jdbc.update("UPDATE calendar_events SET attempts = attempts + 1 WHERE id = ?", id);
+                return;
+            }
         }
+        boolean told = answer.result() == Result.TOLD;
+        // With a linked account they hear it in Courtal when WhatsApp cannot reach them.
+        boolean inCourtal = app.handle(event, onWhatsApp && !told);
+        Timestamp now = Timestamp.from(clock.instant());
+        jdbc.update("""
+                UPDATE calendar_events
+                SET delivered_at = ?, attempts = attempts + 1, message_id = ?, not_told_at = ? WHERE id = ?
+                """, now, answer.messageId(), onWhatsApp && !told && !inCourtal ? now : null, id);
+    }
+
+    private void giveUpAfterTheLast(UUID id) {
+        jdbc.update("""
+                UPDATE calendar_events e
+                SET attempts = e.attempts + 1,
+                    not_told_at = CASE WHEN e.attempts + 1 >= ? AND b.source = 'whatsapp' THEN ?::timestamptz END
+                FROM court_bookings b WHERE b.id = e.booking_id AND e.id = ?
+                """, MAX_ATTEMPTS, Timestamp.from(clock.instant()), id);
+    }
+
+    private int attempts(UUID id) {
+        Integer n = jdbc.queryForObject("SELECT attempts FROM calendar_events WHERE id = ?", Integer.class, id);
+        return n == null ? 0 : n;
     }
 }

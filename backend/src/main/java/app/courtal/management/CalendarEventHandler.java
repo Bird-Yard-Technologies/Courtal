@@ -15,5 +15,16 @@ public interface CalendarEventHandler {
             Instant previousStartsAt,
             Instant previousEndsAt) {}
 
-    void handle(CalendarEvent event);
+    enum Result {
+        TOLD,
+        /** It surely did not go out; it can be tried again. */
+        FAILED,
+        /** There is no way to write to the player now (COURTAL-281). */
+        NOT_POSSIBLE
+    }
+
+    /** {@code messageId} is Meta's, so that a message it could not deliver after all is known; or {@code null}. */
+    record Answer(Result result, String messageId) {}
+
+    Answer handle(CalendarEvent event);
 }

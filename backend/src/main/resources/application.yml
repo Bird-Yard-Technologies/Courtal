@@ -98,6 +98,9 @@ courtal:
       # Meta's approved message templates (infra/whatsapp-templates.md), needed 24 hours after a player's last message.
       # Empty: no WhatsApp reminder then; a player with an account gets it in Courtal (COURTAL-280).
       reminder: ${WHATSAPP_TEMPLATE_REMINDER:}
+      # Without these two, the staff are asked to call instead (COURTAL-281).
+      moved: ${WHATSAPP_TEMPLATE_MOVED:}
+      cancelled: ${WHATSAPP_TEMPLATE_CANCELLED:}
     assistant:
       # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
       api-key: ${OPENAI_API_KEY:}
