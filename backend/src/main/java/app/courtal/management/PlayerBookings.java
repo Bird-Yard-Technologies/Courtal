@@ -136,7 +136,7 @@ public class PlayerBookings {
      * @param member whether the prices are a member's
      * @param moving the player's booking that would move, whose own time is free for them; or {@code null}
      */
-    List<Time> times(Venue v, LocalDate day, String sportId, int lengthMinutes, boolean member, Booking moving) {
+    public List<Time> times(Venue v, LocalDate day, String sportId, int lengthMinutes, boolean member, Booking moving) {
         if (!bookable(v, day)) {
             return List.of();
         }

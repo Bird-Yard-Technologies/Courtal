@@ -61,6 +61,8 @@ class Assistant {
         PROPOSED_CANCEL,
         /** Something about a game waits for the player's yes: {@link Chat#pending}. */
         PROPOSED_ACTION,
+        /** The player agreed to {@link Chat#pending} in their own words: the bot does it. */
+        AGREED,
         /** The player wants reminders of their bookings, or no more of them (COURTAL-280). */
         REMINDERS_ON,
         REMINDERS_OFF,
@@ -78,7 +80,8 @@ class Assistant {
 
     static final String INSTRUCTIONS = """
             You are Courtal's WhatsApp assistant. Courtal helps people in Romania find players and courts. Here you \
-            help a player book a court at a venue, move or cancel a booking, see their bookings, and find a match to join. \
+            help a player book a court at a venue, move or cancel a booking, see their bookings, and find, join and \
+            organise games. \
             Bookings live in the venue's calendar; you reach it only through your tools.
 
             Booking:
@@ -127,6 +130,11 @@ class Assistant {
             - "Vin" or "nu vin" to a game of their group, or to one they are to confirm: call answer_sign_up.
             - An organiser accepts or declines a request with answer_request, only when they said which player and \
             what to answer.
+            - Organising a game: call organise_game once you know the sport, the format, the day, the start time and \
+            the place; ask for what is missing in one short question. Games are private unless the player wants \
+            strangers to join. The bot repeats the details and asks, then sends the invite; write nothing after it. \
+            To change or cancel one, use change_game or cancel_game with its id from my_games. A game that repeats, \
+            belongs to a group or has no time yet is made in Courtal.
             - When the context says that no account is linked, tell them how to link one. Booking a court needs none.
 
             Anything else:
@@ -335,14 +343,14 @@ class Assistant {
     }
 
     /** Does what the player was asked about and agreed to, and returns what to tell them. */
-    String perform(Chat chat) {
+    List<String> perform(Chat chat) {
         Optional<UUID> account = games == null ? Optional.empty() : games.account(chat.phone);
         if (account.isEmpty()) {
             chat.pending = null;
-            return Texts.t(
+            return List.of(Texts.t(
                     chat,
                     "This number isn't linked to a Courtal account any more.",
-                    "Numărul acesta nu mai e conectat la un cont Courtal.");
+                    "Numărul acesta nu mai e conectat la un cont Courtal."));
         }
         return games.perform(account.get(), chat);
     }
@@ -460,10 +468,10 @@ class Assistant {
                         if (work.chat.pending == null) {
                             throw new Refused("Nothing waits for an answer.");
                         }
-                        work.proposal = new Result(Kind.REPLY, games.perform(account, work.chat), null);
+                        work.proposal = new Result(Kind.AGREED, null, null);
                         yield "Done. The bot tells the player. Write nothing.";
                     }
-                    if (GameTools.ASKED_FIRST.contains(call.name())) {
+                    if (GameTools.askedFirst(call.name())) {
                         String question = games.question(account, work.chat, call.name(), call.input());
                         work.proposal = new Result(Kind.PROPOSED_ACTION, question, null);
                         yield "Proposed. The bot asks the player to confirm. Write nothing.";
