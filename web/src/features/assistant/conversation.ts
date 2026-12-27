@@ -11,7 +11,7 @@ export type Talk = {
   phase: "listening" | "thinking" | "speaking";
   lines: Line[];
   /** What the assistant asks before it does anything, with a yes and a no. */
-  question: { text: string; asks: Asks; responseId: string } | null;
+  question: { text: string; asks: Asks; responseId: string; lineId?: string } | null;
   /** Goes up each time something was booked, moved, cancelled or made. */
   changes: number;
 };
@@ -39,6 +39,18 @@ function withLine(lines: Line[], id: string, who: Line["who"], text: (before: st
   return lines.some((line) => line.id === id)
     ? lines.map((line) => (line.id === id ? { ...line, text: text(line.text) } : line))
     : [...lines, { id, who, text: text("") }];
+}
+
+/** The lines to show: the question's own is on its card for as long as that is there. */
+export function shownLines(talk: Talk): Line[] {
+  return talk.lines.filter((line) => line.text && line.id !== talk.question?.lineId);
+}
+
+/** The question while its own answer is being said; `other` is what is left of it when something else is. */
+function questionWhile(talk: Talk, event: TalkEvent, other: Talk["question"]): Talk["question"] {
+  return talk.question && talk.question.responseId === event.response_id
+    ? { ...talk.question, lineId: event.item_id }
+    : other;
 }
 
 export function follow(talk: Talk, event: TalkEvent): Talk {
@@ -69,13 +81,17 @@ export function follow(talk: Talk, event: TalkEvent): Talk {
       };
     }
     case "response.output_audio_transcript.delta":
-      return { ...talk, lines: withLine(talk.lines, id, "assistant", (text) => text + (event.delta ?? "")) };
+      return {
+        ...talk,
+        lines: withLine(talk.lines, id, "assistant", (text) => text + (event.delta ?? "")),
+        question: questionWhile(talk, event, talk.question),
+      };
     case "response.output_audio_transcript.done":
       return {
         ...talk,
         lines: withLine(talk.lines, id, "assistant", (text) => event.transcript ?? text),
         // The assistant went on to something else: the buttons would answer what nobody asks any more.
-        question: talk.question?.responseId === event.response_id ? talk.question : null,
+        question: questionWhile(talk, event, null),
       };
     case "output_audio_buffer.started":
       return { ...talk, phase: "speaking" };

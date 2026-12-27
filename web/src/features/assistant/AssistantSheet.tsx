@@ -11,7 +11,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { spokenDate } from "@/lib/dates";
 
 import styles from "./assistant.module.css";
-import { clock, type Talk } from "./conversation";
+import { clock, shownLines, type Talk } from "./conversation";
 import { MicrophoneIcon } from "./MicrophoneIcon";
 import { useTalk, type Stage } from "./use-talk";
 import { agree, ASSISTANT_SHEET, takeStart, useVoice, type Voice } from "./use-voice";
@@ -128,7 +128,7 @@ function TimeLeft({ endsAt }: { endsAt: number }) {
 function Words({ talk }: { talk: Talk }) {
   const t = useMessages().assistant;
   const last = useRef<HTMLLIElement>(null);
-  const lines = talk.lines.filter((line) => line.text);
+  const lines = shownLines(talk);
   const length = lines.reduce((sum, line) => sum + line.text.length, 0);
   useEffect(() => {
     last.current?.scrollIntoView({ block: "nearest" });

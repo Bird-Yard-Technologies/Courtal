@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { clock, follow, NEW_TALK, type TalkEvent } from "./conversation";
+import { clock, follow, NEW_TALK, shownLines, type TalkEvent } from "./conversation";
 
 const after = (...events: TalkEvent[]) => events.reduce(follow, NEW_TALK);
 const asked: TalkEvent = {
@@ -48,6 +48,9 @@ describe("a conversation with the assistant", () => {
     };
     expect(after(asked, said).question).toMatchObject({ text: "Rezerv tenis?", asks: "book" });
     expect(after(asked, said, { type: "answered" }).question).toBeNull();
+    // On its card, and among the words once the card is gone.
+    expect(shownLines(after(asked, said))).toEqual([]);
+    expect(shownLines(after(asked, said, { type: "answered" }))).toHaveLength(1);
     expect(after(asked, said, { ...said, response_id: "r2", item_id: "c" }).question).toBeNull();
     const done = after(asked, said, {
       type: "response.created",

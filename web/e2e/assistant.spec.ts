@@ -209,7 +209,8 @@ test("says where the voice goes, books after a yes and stops the microphone", as
   await expect(sheet(page).getByText("Speaking")).toBeVisible();
   const card = sheet(page).getByRole("region", { name: "Waiting for your answer" });
   await expect(card).toContainText(QUESTION);
-  await expect(sheet(page).getByRole("listitem")).toHaveCount(2);
+  // The question is on its card only, not among the words too.
+  await expect(sheet(page).getByRole("listitem")).toHaveCount(1);
   await expectAccessible(page);
 
   await card.getByRole("button", { name: "Book" }).click();
