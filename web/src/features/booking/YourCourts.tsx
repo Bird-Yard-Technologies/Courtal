@@ -28,7 +28,7 @@ export function YourCourts({ enabled }: { enabled: boolean }) {
               onClick={() => openSheet(`${BOOKING_SHEET}:${booking.id}`)}
             >
               <span className={styles.bookingWhen}>
-                {longDate(dayOf(booking), language)}, {span(booking)}
+                {longDate(dayOf(booking), language)}, <span className={styles.span}>{span(booking)}</span>
               </span>
               <span className={styles.bookingWhere}>
                 {booking.venueName}, {booking.courtName}
