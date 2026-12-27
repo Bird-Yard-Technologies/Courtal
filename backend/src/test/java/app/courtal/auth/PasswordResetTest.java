@@ -136,7 +136,12 @@ class PasswordResetTest extends IntegrationTest {
 
     @Test
     void resetByEmailLinkThenSignInWithTheNewPassword() throws Exception {
-        String oldRefresh = signUp("ana@example.com", "en").get("refreshToken").asString();
+        JsonNode old = signUp("ana@example.com", "en");
+        String oldRefresh = old.get("refreshToken").asString();
+        HttpRequest withOldSession = HttpRequest.newBuilder(url("/api/v1/me"))
+                .header("Authorization", "Bearer " + old.get("accessToken").asString())
+                .build();
+        assertThat(send(withOldSession).statusCode()).isEqualTo(200);
 
         assertThat(post("/api/v1/auth/password-reset", "{\"email\":\"Ana@Example.com\"}")
                         .statusCode())
@@ -163,6 +168,7 @@ class PasswordResetTest extends IntegrationTest {
         assertThat(post("/api/v1/auth/refresh", "{\"refreshToken\":\"" + oldRefresh + "\"}")
                         .statusCode())
                 .isEqualTo(401);
+        assertThat(send(withOldSession).statusCode()).isEqualTo(401);
         // The link works once.
         HttpResponse<String> again = post(
                 "/api/v1/auth/password-reset/confirm",
