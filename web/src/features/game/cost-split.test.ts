@@ -85,6 +85,13 @@ describe("the draft", () => {
     });
   });
 
+  it("starts at the booked court's price until one is saved", () => {
+    expect(draftOf(split(), 150).price).toBe("150");
+    expect(draftOf(split({ priceRon: 120 }), 150).price).toBe("120");
+    expect(draftOf(split(), 0).price).toBe("");
+    expect(draftOf(split(), undefined).price).toBe("");
+  });
+
   it("saves only a price the API takes, from 1 to 10000 RON", () => {
     const draft = draftOf(split());
     expect(inputOf({ ...draft, price: "" })).toBeNull();

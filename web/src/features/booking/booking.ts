@@ -80,6 +80,14 @@ export function refusalText(refusal: string, t: Texts): string {
   }
 }
 
+/**
+ * Whether a booking for this time could be changed after it is made: not once it is closer to its start than the
+ * venue's notice.
+ */
+export function changeableOnce(startsAt: string, cancelNoticeMinutes: number, now: Date): boolean {
+  return Date.parse(startsAt) - cancelNoticeMinutes * 60_000 >= now.getTime();
+}
+
 /** Whether I can still move or cancel it: before the venue's notice. */
 export function canChange(booking: Pick<MyCourtBooking, "status" | "changeUntil">, now: Date): boolean {
   return booking.status === "confirmed" && Date.parse(booking.changeUntil) >= now.getTime();

@@ -9,6 +9,7 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 
+import { useBooking } from "../booking/use-bookings";
 import {
   ATTENDANCE,
   MAX_DETAILS,
@@ -96,11 +97,12 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
     };
   }, [load, roster]);
 
+  const court = useBooking(game.courtBooking?.bookingId ?? undefined);
   const saved = split && split.gameId === game.id ? split.split : undefined;
   if (!saved) return null;
   const current: CostSplit = saved;
   // Until the organiser types, the split as it is saved.
-  const shown: Draft = typed && typed.gameId === game.id ? typed.draft : draftOf(saved);
+  const shown: Draft = typed && typed.gameId === game.id ? typed.draft : draftOf(saved, court?.priceRon);
   const setDraft = (draft: Draft) => setTyped({ gameId: game.id, draft });
 
   /** Saves the draft when it says something new. Returns the split as it is now, or null when that failed. */

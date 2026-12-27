@@ -30,6 +30,11 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   await expect(page.getByRole("heading", { name: "Thursday 10 December" })).toBeVisible();
   await expect(time(page, "16:00")).toBeVisible();
   await expect(time(page, "15:00")).toHaveCount(0);
+  // An hour from now is within the venue's four hours: said before it is booked (COURTAL-344).
+  const final = sheet(page, "court").getByText(/It is too close to the start to move or cancel it here/);
+  await time(page, "16:00").click();
+  await expect(final).toBeVisible();
+  await expectAccessible(page, "court");
 
   await day(page, "Friday 11 December").click();
   await expect(time(page, "19:00")).toBeDisabled();
@@ -43,6 +48,7 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   await time(page, "17:00").click();
   await expect(time(page, "17:00")).toHaveAttribute("aria-pressed", "true");
   await expect(sheet(page, "court").getByText("Friday 11 Dec, 17:00-18:30")).toBeVisible();
+  await expect(final).toHaveCount(0);
   await expectAccessible(page, "court");
   await sheet(page, "court").getByRole("button", { name: "Book for 195 RON" }).click();
 
@@ -99,6 +105,27 @@ test("the venue sheet says what its calendar knows, and shows where it is (COURT
   await expect(venue.getByText("Opening hours")).toHaveCount(0);
   await expect(venue.getByText("Price", { exact: true })).toHaveCount(0);
   await expect(venue.getByRole("img", { name: /^Map: / })).toHaveCount(0);
+});
+
+/** Seven of the fourteen days fit; a mouse has nothing to swipe (COURTAL-345). */
+test("with a mouse, arrows lead to the later days", async ({ page, baseURL, isMobile }) => {
+  test.skip(isMobile, "swiping works there");
+  await setUp(page, baseURL);
+  await page.goto("/courts?sheet=court:enjoy");
+  await opened(page, "court");
+  const s = sheet(page, "court");
+  const last = s.getByRole("group", { name: "Day" }).getByRole("button").last();
+  await expect(last).not.toBeInViewport();
+  await expect(s.getByRole("button", { name: "Earlier days" })).toHaveCount(0);
+  const later = s.getByRole("button", { name: "Later days" });
+  await later.click();
+  await expect(s.getByRole("button", { name: "Earlier days" })).toBeVisible();
+  while (await later.count()) {
+    await later.click({ timeout: 2000 }).catch(() => {});
+  }
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
 });
 
 test("says when a time was just taken and shows the ones still free", async ({ page, baseURL }) => {

@@ -185,7 +185,8 @@ class BookingsController implements ManagementBookingsApi {
                 in.getNote(),
                 in.getPaidWith() == null ? null : in.getPaidWith().getValue(),
                 in.getPriceRon(),
-                Boolean.TRUE.equals(in.getUsualPrice()));
+                Boolean.TRUE.equals(in.getUsualPrice()),
+                Boolean.TRUE.equals(in.getGaveBack()));
         Booking b = Boolean.TRUE.equals(in.getFollowing())
                 ? weekly.change(venue, bookingId, change, days(in.getSkip()))
                 : bookings.change(venue, bookingId, change);

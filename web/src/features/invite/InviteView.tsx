@@ -97,7 +97,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     if (joined) doneTitle.current?.focus();
   }, [joined]);
 
-  /** Reads the invite again after the API refused a join: the game changed while the page was open. */
+  /** Reads the invite again: I joined, or the API refused because the game changed while the page was open. */
   async function refresh(): Promise<Invite | null> {
     const loaded = await loadInvite(browserApi(), code, language);
     if (loaded.kind === "ok") setInvite(loaded.invite);
@@ -169,6 +169,8 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
       setJoined(outcome.result.status);
       setJoinedGame(outcome.result.gameId);
       setBusy(false);
+      // The names and the spots, now with me among them.
+      void refresh();
       return;
     }
     if (outcome.why === "sign-in") {

@@ -58,11 +58,35 @@ export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtB
   );
 }
 
-/** What bookings bring: collected in cash, by card or without saying how, and still to collect. In whole lei. */
+/** What the venue has collected for a booking, in whole lei (COURTAL-349). */
+export function collectedFor({ collected: { cashRon, cardRon, otherRon } }: CourtBooking): number {
+  return cashRon + cardRon + otherRon;
+}
+
+/** What is still to collect: all of it, or the difference once a paid booking costs more. */
+export function dueFor(booking: CourtBooking): number {
+  if (booking.paid || booking.status === "cancelled") return 0;
+  return Math.max(0, booking.priceRon - collectedFor(booking));
+}
+
+/** What is to give back: the difference once a paid booking costs less, and all of it for a cancelled one. */
+export function toReturn(booking: CourtBooking): number {
+  return Math.max(0, collectedFor(booking) - (booking.status === "cancelled" ? 0 : booking.priceRon));
+}
+
+/**
+ * What bookings bring: collected in cash, by card or without saying how, still to collect, and to give back, which
+ * is part of what was collected. In whole lei.
+ */
 export function totalOf(bookings: readonly CourtBooking[]) {
-  const total = { cash: 0, card: 0, other: 0, due: 0 };
-  for (const { paid, paidWith, priceRon } of bookings)
-    total[paid ? (paidWith ?? "other") : "due"] += priceRon;
+  const total = { cash: 0, card: 0, other: 0, due: 0, back: 0 };
+  for (const booking of bookings) {
+    total.cash += booking.collected.cashRon;
+    total.card += booking.collected.cardRon;
+    total.other += booking.collected.otherRon;
+    total.due += dueFor(booking);
+    total.back += toReturn(booking);
+  }
   return total;
 }
 

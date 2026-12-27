@@ -50,6 +50,13 @@ function useNow(): Date {
   return now;
 }
 
+/** Says once that what a card was open for is not in the calendar any more. */
+function Gone({ onGone }: { onGone: () => void }) {
+  const say = useRef(onGone);
+  useEffect(() => say.current(), []);
+  return null;
+}
+
 /**
  * The calendar: the day with every court (designs 1 to 7), or the week of one court (design 8).
  *
@@ -76,7 +83,8 @@ export function CalendarView() {
   const oneCourt = view === "week" || phone;
   const { schedule, failed, reload, change } = useSchedule(dates[0], dates[dates.length - 1]);
 
-  const [card, setCard] = useState<(Opened & { anchor: HTMLElement }) | null>(null);
+  /** `unsaved`: what was pressed on it was not saved, because someone else had changed the booking. */
+  const [card, setCard] = useState<(Opened & { anchor: HTMLElement; unsaved?: boolean }) | null>(null);
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
@@ -218,7 +226,10 @@ export function CalendarView() {
   const cardProps = card && {
     anchor: card.anchor,
     onClose: () => setCard(null),
-    onStale: () => void reload(),
+    onStale: () => {
+      setCard((now) => now && { ...now, unsaved: true });
+      void reload();
+    },
   };
 
   return (
@@ -350,11 +361,21 @@ export function CalendarView() {
                 cancelled: without(day.cancelled, booking),
               }))
             }
+            onChanged={(booking) =>
+              change((day) => ({
+                ...day,
+                cancelled: day.cancelled.map((one) => (one.id === booking.id ? booking : one)),
+              }))
+            }
             onStale={() => void reload()}
           />
         )}
-        {schedule && view === "day" && schedule.bookings.length > 0 && (
-          <DayTotal bookings={schedule.bookings.filter(({ startsAt }) => bucharestDate(startsAt) === date)} />
+        {schedule && view === "day" && schedule.bookings.length + schedule.cancelled.length > 0 && (
+          <DayTotal
+            bookings={[...schedule.bookings, ...schedule.cancelled].filter(
+              ({ startsAt }) => bucharestDate(startsAt) === date,
+            )}
+          />
         )}
         {failed && !schedule ? (
           // Never an empty grid: that would look like a free day (COURTAL-327).
@@ -440,6 +461,16 @@ export function CalendarView() {
           onStale={() => void reload()}
           onGone={(message) => show(message)}
           onClose={closePanel}
+        />
+      )}
+      {/* A colleague cancelled, moved or removed it meanwhile: its card closes, but not without a word (COURTAL-350). */}
+      {card && schedule && !booking && !block && (
+        <Gone
+          key={card.id}
+          onGone={() => {
+            const gone = card.kind === "block" ? t.blockGone : t.bookingGone;
+            show(card.unsaved ? `${gone} ${t.nothingSaved}` : gone);
+          }}
         />
       )}
       {booking && cardProps && (

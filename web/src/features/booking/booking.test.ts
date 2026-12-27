@@ -4,6 +4,7 @@ import { messagesFor } from "@/i18n/messages";
 
 import {
   canChange,
+  changeableOnce,
   courtEntry,
   daysToChoose,
   dayState,
@@ -100,5 +101,12 @@ describe("canChange", () => {
     expect(canChange(booking, new Date("2026-12-10T12:59:00Z"))).toBe(true);
     expect(canChange(booking, new Date("2026-12-10T13:01:00Z"))).toBe(false);
     expect(canChange({ ...booking, status: "cancelled" }, new Date("2026-12-10T12:00:00Z"))).toBe(false);
+  });
+
+  it("is known before booking, from the venue's notice", () => {
+    const now = new Date("2026-12-10T13:00:00Z");
+    expect(changeableOnce("2026-12-10T17:00:00Z", 240, now)).toBe(true);
+    expect(changeableOnce("2026-12-10T16:30:00Z", 240, now)).toBe(false);
+    expect(changeableOnce("2026-12-10T16:30:00Z", 0, now)).toBe(true);
   });
 });

@@ -91,6 +91,11 @@ export function markPaid({ id, version }: CourtBooking, paidWith: PaidWith, api:
   return changeBooking(id, { version, paidWith }, api);
 }
 
+/** The player has back what was collected above the price, or all of it for a cancelled booking (COURTAL-349). */
+export function gaveBack({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+  return changeBooking(id, { version, gaveBack: true }, api);
+}
+
 /** `following`: the next weeks of a booking that repeats too. */
 export function cancelBooking(
   { id, version }: CourtBooking,

@@ -77,6 +77,10 @@ public class WhatsAppLinks implements LinkedPhones {
 
     /** The account a code would link this number to, if the code still works. */
     Optional<Account> accountFor(String code, String phone) {
+        return accountForHash(hash(code), phone);
+    }
+
+    private Optional<Account> accountForHash(String hash, String phone) {
         return jdbc
                 .query(
                         """
@@ -88,7 +92,7 @@ public class WhatsAppLinks implements LinkedPhones {
                         (rs, i) -> new Account(
                                 rs.getObject("id", UUID.class), rs.getString("first_name"), rs.getBoolean("elsewhere")),
                         phone,
-                        hash(code),
+                        hash,
                         Timestamp.from(clock.instant()))
                 .stream()
                 .findFirst();
@@ -100,14 +104,20 @@ public class WhatsAppLinks implements LinkedPhones {
      */
     @Transactional
     public Optional<Account> link(String code, String phone) {
+        return linkHash(hash(code), phone);
+    }
+
+    /** {@link #link} by the code's {@link #hash}, which is what a chat keeps while it waits for the answer. */
+    @Transactional
+    public Optional<Account> linkHash(String hash, String phone) {
         jdbc.queryForList("SELECT pg_advisory_xact_lock(?)", LOCK);
-        Optional<Account> account = accountFor(code, phone);
+        Optional<Account> account = accountForHash(hash, phone);
         if (account.isEmpty()) {
             return account;
         }
         UUID userId = account.get().userId();
         // Deleting it is what makes the code work once, also for two taps at the same moment.
-        if (jdbc.update("DELETE FROM whatsapp_link_codes WHERE code_hash = ?", hash(code)) == 0) {
+        if (jdbc.update("DELETE FROM whatsapp_link_codes WHERE code_hash = ?", hash) == 0) {
             return Optional.empty();
         }
         unlinkWhere("user_id = ? OR phone = ?", userId, phone);
@@ -182,7 +192,7 @@ public class WhatsAppLinks implements LinkedPhones {
                 """);
     }
 
-    private static String hash(String code) {
+    static String hash(String code) {
         try {
             return HexFormat.of()
                     .formatHex(MessageDigest.getInstance("SHA-256")

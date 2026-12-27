@@ -18,6 +18,16 @@ const NOW = "2026-12-17T12:30:00Z";
 
 const at = (time: string) => new Date(`${TODAY}T${time}:00+02:00`).toISOString().replace(".000", "");
 
+type Collected = Booking["collected"];
+const NOTHING: Collected = { cashRon: 0, cardRon: 0, otherRon: 0 };
+const sum = ({ cashRon, cardRon, otherRon }: Collected) => cashRon + cardRon + otherRon;
+
+/** What was still to collect came in, as the backend keeps it. */
+const collect = (had: Collected, price: number, how: Booking["paidWith"]): Collected => {
+  const key = `${how ?? "other"}Ron` as const;
+  return { ...had, [key]: had[key] + Math.max(0, price - sum(had)) };
+};
+
 export function booking(
   court: number,
   from: string,
@@ -26,6 +36,7 @@ export function booking(
   more: Partial<Booking> = {},
 ): Booking {
   const lengthMinutes = (Date.parse(at(to)) - Date.parse(at(from))) / 60_000;
+  const { priceRon = 2 * lengthMinutes, paid = true, paidWith = null } = more;
   return {
     id: `b-${court}-${from}`,
     courtId: `court-${court}`,
@@ -36,9 +47,10 @@ export function booking(
     lengthMinutes,
     customerName,
     customerPhone: "+40700000120",
-    priceRon: 2 * lengthMinutes,
-    paid: true,
-    paidWith: null,
+    priceRon,
+    paid,
+    paidWith,
+    collected: paid ? collect(NOTHING, priceRon, paidWith) : NOTHING,
     ownPrice: false,
     member: false,
     noShow: false,
@@ -344,6 +356,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           endsAt: utc(Date.parse(startsAt) + lengthMinutes * 60_000),
           lengthMinutes,
           paid: Boolean(paid),
+          collected: paid ? collect(NOTHING, 120, null) : NOTHING,
           seriesId,
         }));
       schedule.bookings = [...schedule.bookings, ...bookings];
@@ -362,6 +375,12 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
     const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
     const before = list.find((one) => one.id === id);
+    const gone = schedule.cancelled.find((one) => one.id === id);
+    if (gone && (body as Schemas["CourtBookingPatch"])?.gaveBack) {
+      const settled = { ...gone, paid: false, paidWith: null, collected: NOTHING, version: gone.version + 1 };
+      schedule.cancelled = schedule.cancelled.map((one) => (one.id === id ? settled : one));
+      return route.fulfill({ json: settled });
+    }
     if (id && !before) return route.fulfill(problem(404, "booking-not-found"));
     if (before && body && "version" in body && body.version !== before.version) {
       return route.fulfill(problem(409, kind === "blocks" ? "block-changed" : "booking-changed"));
@@ -394,7 +413,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
 
     const { customerPhone, note, ...rest } = body ?? {};
-    for (const key of ["version", "following", "skip", "usualPrice"])
+    for (const key of ["version", "following", "skip", "usualPrice", "gaveBack"])
       delete (rest as Record<string, unknown>)[key];
     if (customerPhone && /[^\d +]/.test(customerPhone)) {
       return route.fulfill(
@@ -407,6 +426,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         id: `${kind}-new-${added}`,
         paid: false,
         paidWith: null,
+        collected: NOTHING,
         ownPrice: false,
         member: false,
         noShow: false,
@@ -440,7 +460,13 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         merged.priceRon = Math.ceil((120 * merged.lengthMinutes) / 60);
       const own = (body as { priceRon?: number }).priceRon;
       if (own !== undefined) Object.assign(merged, { priceRon: own, ownPrice: true });
-      if (body?.paidWith) merged.paid = true;
+      if (body?.paidWith || body?.paid) {
+        merged.collected = collect(merged.collected, merged.priceRon, merged.paidWith);
+      } else if (body?.paid === false) merged.collected = NOTHING;
+      if ((body as Schemas["CourtBookingPatch"]).gaveBack) {
+        merged.collected = collect(NOTHING, merged.priceRon, merged.paidWith);
+      }
+      merged.paid = sum(merged.collected) > 0 && sum(merged.collected) >= merged.priceRon;
       if (!merged.paid) merged.paidWith = null;
     }
     const clash = [...schedule.bookings, ...schedule.blocks].some(

@@ -299,23 +299,7 @@ class InAppCalendarTest extends IntegrationTest {
     @Test
     void theBotsWholeConversationBooksIntoTheCalendar() {
         BotTest.RecordingSender sender = new BotTest.RecordingSender();
-        Bot bot = new Bot(
-                new BotTest.MemoryChats(),
-                calendar,
-                sender,
-                new BotTest.SportNames(),
-                java.time.Clock.systemUTC(),
-                new Assistant(
-                        AssistantConfig.OFF,
-                        calendar,
-                        new BotTest.SportNames(),
-                        java.time.Clock.systemUTC(),
-                        JsonMapper.builder().build(),
-                        new FakeBudget(),
-                        null),
-                BotTest.NO_VOICE,
-                new FakeBudget(),
-                null);
+        Bot bot = bot(sender);
         String phone = "40700000077";
         java.util.function.BiConsumer<String, String> tap = (choice, title) -> bot.handle(
                 new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, sender.newest(choice)));
@@ -336,6 +320,41 @@ class InAppCalendarTest extends IntegrationTest {
         List<VenueCalendar.Booking> mine = calendar.upcoming("+" + phone);
         assertThat(mine).hasSize(1);
         assertThat(store.booking(mine.getFirst().id()).orElseThrow().venueId()).isEqualTo(venue);
+    }
+
+    /** "Tenis" is a sport, not Clubul de Tenis: every venue with tennis is offered (COURTAL-348). */
+    @Test
+    void aSportAsTheVenuesNameListsTheVenuesThatHaveIt() {
+        UUID other = store.createVenue("v-" + UUID.randomUUID().toString().substring(0, 8), "Clubul de Tenis", null);
+        store.addCourt(other, "Teren 1", List.of("tennis"), "clay", false, 100);
+        store.setWhatsApp(other, true);
+        BotTest.RecordingSender sender = new BotTest.RecordingSender();
+        Bot bot = bot(sender);
+        for (String said : List.of("Salut", "tenis")) {
+            bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), "40700000078", "Andrei", said, null));
+        }
+        assertThat(sender.last().body()).isEqualTo("Care bază?");
+        assertThat(sender.last().choices()).hasSizeGreaterThan(1).allMatch(c -> c.startsWith("v:"));
+    }
+
+    private Bot bot(BotTest.RecordingSender sender) {
+        return new Bot(
+                new BotTest.MemoryChats(),
+                calendar,
+                sender,
+                new BotTest.SportNames(),
+                java.time.Clock.systemUTC(),
+                new Assistant(
+                        AssistantConfig.OFF,
+                        calendar,
+                        new BotTest.SportNames(),
+                        java.time.Clock.systemUTC(),
+                        JsonMapper.builder().build(),
+                        new FakeBudget(),
+                        null),
+                BotTest.NO_VOICE,
+                new FakeBudget(),
+                null);
     }
 
     @Test

@@ -1,6 +1,8 @@
 "use client";
 
-import { Chip, DayButton, LoadFailed, SegmentedControl, TimeTile } from "@/components/controls";
+import { useRef } from "react";
+
+import { Chip, DayButton, LoadFailed, RowArrows, SegmentedControl, TimeTile } from "@/components/controls";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi } from "@/lib/api/browser";
@@ -63,6 +65,7 @@ export function TimesPicker({
 }) {
   const t = useMessages().booking;
   const language = useLanguage();
+  const days = useRef<HTMLDivElement>(null);
 
   return (
     <div className={styles.picker}>
@@ -80,17 +83,20 @@ export function TimesPicker({
         </div>
       ) : null}
 
-      <div className={styles.scroller} role="group" aria-label={t.day}>
-        {daysFrom(today, daysToChoose(maxDaysAhead), language).map((day) => (
-          <DayButton
-            key={day.date}
-            weekday={day.initial}
-            day={day.day}
-            label={day.label}
-            pressed={day.date === choice.day}
-            onClick={() => onChoice({ ...choice, day: day.date })}
-          />
-        ))}
+      <div className={styles.days}>
+        <div ref={days} className={styles.scroller} role="group" aria-label={t.day}>
+          {daysFrom(today, daysToChoose(maxDaysAhead), language).map((day) => (
+            <DayButton
+              key={day.date}
+              weekday={day.initial}
+              day={day.day}
+              label={day.label}
+              pressed={day.date === choice.day}
+              onClick={() => onChoice({ ...choice, day: day.date })}
+            />
+          ))}
+        </div>
+        <RowArrows row={days} previous={t.earlierDays} next={t.laterDays} />
       </div>
 
       {lengths.length > 1 ? (
