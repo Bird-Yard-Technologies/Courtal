@@ -65,11 +65,13 @@ export function CancelQuestion({
   const t = useMessages().management;
   const language = useLanguage();
   const name = booking.customerName ?? t.noName;
+  const cancelText =
+    booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
   return (
     <ConfirmDialog
       open={open}
       title={t.cancelTitle}
-      body={format(booking.source === "whatsapp" ? t.cancelWhatsApp : t.cancelBody, {
+      body={format(cancelText, {
         name,
         day: spokenDate(bucharestDate(booking.startsAt), language),
         time: timesOf(booking),

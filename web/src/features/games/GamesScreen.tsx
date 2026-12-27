@@ -22,6 +22,7 @@ import {
   type MyGame,
   type OpenGame,
 } from "./card";
+import { YourCourts } from "../booking/YourCourts";
 import { GroupsSection } from "../groups/GroupsSection";
 import { SignUpCards } from "../groups/SignUpCards";
 import styles from "./games.module.css";
@@ -360,6 +361,8 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
         </>
       ) : null}
 
+      {/* The courts you booked (COURTAL-276), in both views */}
+      <YourCourts enabled={!!me} />
       {/* Your groups (COURTAL-159), under the games in both views */}
       <GroupsSection
         sports={Object.fromEntries(reference.sports.map((s) => [s.id, s.label]))}

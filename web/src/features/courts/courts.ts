@@ -32,9 +32,12 @@ export function withVenues(venues: readonly Venue[], page: readonly Venue[]): Ve
   return [...venues, ...page.filter((venue) => !known.has(venue.id))];
 }
 
-/** The booking badge: "Book online", "Online and phone" or "Phone only". */
-export function bookingBadge(venue: Pick<Venue, "bookingMethod">, t: Texts): string {
-  return t[venue.bookingMethod];
+/** The booking badge: "Book online", also for a venue booked in Courtal, "Online and phone" or "Phone only". */
+export function bookingBadge(
+  venue: Pick<Venue, "bookingMethod"> & Partial<Pick<Venue, "courtBooking">>,
+  t: Texts,
+): string {
+  return venue.courtBooking ? t.online : t[venue.bookingMethod];
 }
 
 /** "Tennis and Football", in the venue's order. */

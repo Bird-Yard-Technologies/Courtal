@@ -231,8 +231,10 @@ export function BookingPanel({
   const closed =
     draft.kind === "booking" && !timeProblem && known && !isOpen(known, { ...span, date: draft.date });
   const moved = (["courtId", "date", "from", "length"] as const).some((key) => draft[key] !== initial[key]);
+  const source = open.mode === "booking" && moved ? open.booking.source : null;
+  // Whoever booked it themself hears about it: on WhatsApp when there is a number, or in Courtal.
   const tellsPlayer =
-    open.mode === "booking" && open.booking.source === "whatsapp" && moved && draft.phone.trim() !== "";
+    source === "whatsapp" && draft.phone.trim() !== "" ? t.moveWhatsApp : source === "app" ? t.moveApp : null;
   const instead = open.mode === "new" && !moved ? open.instead : undefined;
   // Only once it has started, or to take it back.
   const canMiss =
@@ -448,7 +450,7 @@ export function BookingPanel({
       </p>
       {tellsPlayer && (
         <p role="status" className={styles.note}>
-          {t.moveWhatsApp}
+          {tellsPlayer}
         </p>
       )}
       <Button

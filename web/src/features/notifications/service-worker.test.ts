@@ -115,6 +115,13 @@ describe("the service worker", () => {
     expect(sw.scope.clients.openWindow).toHaveBeenCalledWith(`/?sheet=chat:${GAME}`);
   });
 
+  it("opens the court booking for one the venue moved", async () => {
+    const id = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+    await sw.push(message({ type: "court_booking_moved", gameId: null, courtBookingId: id }));
+    await sw.tap();
+    expect(sw.scope.clients.openWindow).toHaveBeenCalledWith(`/?sheet=booking:${id}`);
+  });
+
   it("opens the sheet in a Courtal page that is already open, on top of where the person is", async () => {
     const games = page("https://courtal.ro/ro/games?sheet=chats");
     sw = worker([page("https://courtal.ro/g/EVKA9M"), games]);

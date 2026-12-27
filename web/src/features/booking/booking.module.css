@@ -1,0 +1,272 @@
+/* Booking a court (COURTAL-276): the free times, a booking, and "Your courts" on the Games tab. */
+
+.venue {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* ---------- The times ---------- */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+/* One row that scrolls sideways, running to the sheet's edges. */
+.scroller {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 4px 20px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.scroller > * {
+  flex: none;
+}
+
+.dayTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(5.75rem, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.times button {
+  width: 100%;
+}
+
+.times button:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+  color: var(--color-ink-2);
+  cursor: default;
+}
+
+.times button:disabled > :first-child {
+  font-weight: 500;
+  text-decoration: line-through;
+}
+
+.loading {
+  min-height: 12rem;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: center;
+  color: var(--color-ink-2);
+}
+
+.summary:empty {
+  display: none;
+}
+
+.summary strong {
+  display: block;
+  font-weight: 600;
+  color: var(--color-abyss);
+}
+
+.problem {
+  color: var(--color-danger);
+}
+
+.cancel {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-danger);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancel:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- One booking ---------- */
+
+@media (min-width: 1024px) {
+  .content {
+    padding-top: 32px;
+  }
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card-large);
+  box-shadow: 0 14px 34px rgba(15, 46, 42, 0.16);
+}
+
+.heroImage {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+}
+
+.hero[data-off] .heroImage {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  min-height: 1.875rem;
+  padding: 0 12px;
+  border: var(--image-badge-border);
+  border-radius: var(--radius-tile);
+  background: var(--image-badge-background);
+  -webkit-backdrop-filter: var(--image-badge-filter);
+  backdrop-filter: var(--image-badge-filter);
+  box-shadow: var(--image-badge-shadow);
+  color: var(--color-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.when {
+  margin: 18px 0 2px;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.rows {
+  margin: 16px 0 12px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--color-white);
+  box-shadow: var(--shadow-card-strong);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 15px 16px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-divider);
+}
+
+.row dt {
+  color: var(--color-ink-2);
+}
+
+.row dd {
+  margin: 0 0 0 auto;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.content > a {
+  margin-top: 14px;
+}
+
+/* A time never breaks after its hyphen. */
+.span {
+  white-space: nowrap;
+}
+
+/* ---------- Your courts ---------- */
+
+.section {
+  margin-top: 28px;
+}
+
+.bookings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bookingRow {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 64px;
+  justify-content: center;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+  color: var(--color-abyss);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bookingRow:focus-visible,
+.cancel:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.bookingWhen {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.bookingWhere {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
