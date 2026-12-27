@@ -45,6 +45,18 @@ public final class NotificationTexts {
                 + whenAndWhere(lang, start, venue);
     }
 
+    /** "Andrei cancelled the court booked for Tennis singles: Tuesday 29 December at 19:00, Gheorgheni. The game stays." */
+    public static String gameCourtCancelled(
+            Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+        return organiser
+                + (lang == Language.ro
+                        ? " a anulat terenul rezervat pentru "
+                        : " cancelled the court booked for ")
+                + title
+                + whenAndWhere(lang, start, venue)
+                + (lang == Language.ro ? " Meciul rămâne." : " The game stays.");
+    }
+
     /** "Andrei added you to Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." */
     public static String addedToGame(Language lang, String organiser, String title, ZonedDateTime start, String venue) {
         return organiser

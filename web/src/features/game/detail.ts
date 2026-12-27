@@ -132,6 +132,7 @@ export function pickablePositions(
 export function closedNote(game: GameDetail, t: Texts): string | null {
   if (game.status === "cancelled") return t.gameCancelled;
   if (game.status !== "scheduled") return t.gamePast;
+  if (game.turnedDown) return t.declined;
   if (game.spotsOpen <= 0) return t.gameFull;
   if (!game.startsAt) return t.timeNotSet;
   return null;

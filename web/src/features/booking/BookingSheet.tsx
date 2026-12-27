@@ -179,11 +179,9 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
           {t.payThere}{" "}
           {!changeable
             ? t.tooLate
-            : booking.gameId
-              ? t.forGameMove
-              : format(t.changeUntil, {
-                  when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
-                })}
+            : format(booking.gameId ? t.forGameMove : t.changeUntil, {
+                when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
+              })}
         </p>
       ) : null}
       {organise ? (

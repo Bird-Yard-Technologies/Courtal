@@ -139,7 +139,7 @@
     "cancelledByMe": "Anulată de tine",
     "cancelledByVenue": "Anulată de bază",
     "changeUntil": "O poți muta sau anula până {when}.",
-    "forGameMove": "Terenul e pentru meciul tău. Ca să îl muți, schimbă ora meciului.",
+    "forGameMove": "Terenul e pentru meciul tău. Ca să îl muți, schimbă ora meciului. Îl poți anula până {when}.",
     "openGame": "Deschide meciul",
     "move": "Mută rezervarea",
     "cancel": "Anulează rezervarea",

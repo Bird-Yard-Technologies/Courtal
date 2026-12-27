@@ -2,6 +2,7 @@ package app.courtal.notification;
 
 import app.courtal.game.GameEvents;
 import app.courtal.game.GameService;
+import app.courtal.management.PlayerBookings;
 import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.ZonedDateTime;
@@ -43,7 +44,13 @@ class GameNotifications {
 
     /** What the texts need about a game. */
     private record GameInfo(
-            UUID organiserId, String organiserName, String titleEn, String titleRo, ZonedDateTime start, String venue) {
+            UUID organiserId,
+            String organiserName,
+            String titleEn,
+            String titleRo,
+            ZonedDateTime start,
+            String venue,
+            boolean scheduled) {
         String title(Language lang) {
             return lang == Language.ro ? titleRo : titleEn;
         }
@@ -98,6 +105,26 @@ class GameNotifications {
                         e.gameId(),
                         !Collections.disjoint(e.changes().keySet(), WHEN_AND_WHERE),
                         (lang, n) -> NotificationTexts.gameChanged(
+                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
+            }
+        });
+    }
+
+    /** The game goes on without its court (COURTAL-368). A game cancelled together with it says only that. */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PlayerBookings.GameCourtCancelled e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            if (g.organiserId() == null || !g.scheduled()) {
+                return;
+            }
+            for (UUID player : people(e.gameId(), g.organiserId())) {
+                notifications.notifyOfChange(
+                        player,
+                        e.gameId(),
+                        true,
+                        (lang, n) -> NotificationTexts.gameCourtCancelled(
                                 lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
             }
         });
@@ -256,7 +283,7 @@ class GameNotifications {
 
     private GameInfo game(UUID gameId) {
         return jdbc.queryForObject(
-                "SELECT g.organiser_id, u.first_name, f.title_en, f.title_ro, g.starts_at,"
+                "SELECT g.organiser_id, g.status, u.first_name, f.title_en, f.title_ro, g.starts_at,"
                         + " coalesce(v.name, g.custom_venue_name) AS venue FROM games g"
                         + " LEFT JOIN venues v ON v.id = g.venue_id"
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
@@ -270,7 +297,8 @@ class GameNotifications {
                         rs.getTimestamp("starts_at") == null
                                 ? null
                                 : rs.getTimestamp("starts_at").toInstant().atZone(GameService.CLUJ),
-                        rs.getString("venue")));
+                        rs.getString("venue"),
+                        "scheduled".equals(rs.getString("status"))));
     }
 
     /** A spot's position by its singular name, or none when the game has no named positions or the spot is generic. */

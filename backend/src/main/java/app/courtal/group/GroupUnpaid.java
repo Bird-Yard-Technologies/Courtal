@@ -3,6 +3,7 @@ package app.courtal.group;
 import app.courtal.api.model.GroupUnpaidDto;
 import app.courtal.api.model.UnpaidGameDto;
 import app.courtal.api.model.UnpaidMemberDto;
+import app.courtal.common.text.Initials;
 import app.courtal.reference.ReferenceData;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ class GroupUnpaid {
                             id,
                             row.userId(),
                             row.firstName(),
-                            row.firstName().substring(0, 1).toUpperCase(Locale.ROOT),
+                            Initials.of(row.firstName()),
                             0,
                             new ArrayList<>()));
             member.getGames().add(row.game());

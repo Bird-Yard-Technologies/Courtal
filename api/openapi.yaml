@@ -8745,6 +8745,12 @@ components:
           description: |
             `true` when I left this game after its late time, so my attendance is `late_cancel`. Only my own; `false`
             otherwise.
+        turnedDown:
+          type: boolean
+          description: |
+            `true` when the organiser declined my request or took me out of the game: asking again from the public list
+            answers `request-declined`. With the invite link I can still ask, also when others join with it straight
+            away. Only my own; `false` or missing otherwise.
         openToEveryone:
           type: [boolean, "null"]
           description: Organiser view only, for the "Private" or "Open to everyone" label.

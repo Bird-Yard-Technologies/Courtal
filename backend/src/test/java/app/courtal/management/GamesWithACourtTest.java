@@ -358,6 +358,28 @@ class GamesWithACourtTest extends ManagementTestSupport {
         assertThat(booking(second.id().toString()).status()).isEqualTo("cancelled");
     }
 
+    /** COURTAL-368. */
+    @Test
+    void thePlayersHearThatTheCourtIsCancelled() throws Exception {
+        JsonNode game = create(ana, with(game("19:00").put("linkJoin", "instant"), "book"));
+        ok(joinByLink(vlad, game, null));
+        jdbc.update("DELETE FROM notifications");
+
+        ok(call(ana.token(), "POST", MINE + "/" + courtOf(game).id() + "/cancel", null));
+        JsonNode told = notification(vlad);
+        assertThat(told.path("type").asString()).isEqualTo("game_changed");
+        assertThat(told.path("text").asString())
+                .startsWith("Ana a anulat terenul rezervat pentru ")
+                .endsWith(" Meciul rămâne.");
+
+        // A game cancelled with its court says only that.
+        JsonNode other = create(ana, with(game("12:00").put("linkJoin", "instant"), "book"));
+        ok(joinByLink(vlad, other, null));
+        jdbc.update("DELETE FROM notifications");
+        ok(cancel(ana, other, "?cancelCourt=true"));
+        assertThat(notification(vlad).path("type").asString()).isEqualTo("game_cancelled");
+    }
+
     @Test
     void cancellingTheGameKeepsOrCancelsTheCourt() throws Exception {
         JsonNode keeps = create(ana, with(game("19:00"), "book"));

@@ -53,6 +53,10 @@ export type OrganiseState = {
   openToEveryone: boolean;
   /** Rows of "Open these spots" the organiser unticked. Every row with free spots starts ticked. */
   closedRows: number[];
+  /** Rows of the edited game that strangers may ask for: they stay so while full, for when a spot frees up. */
+  openedRows: number[];
+  /** The players of the other formats tried in this form: going back to one brings them back. */
+  kept: Record<string, Pick<OrganiseState, "slots" | "closedRows" | "openedRows">>;
   /** How people with the invite link join (D2). Starts on "join straight away" (team answer, 2026-12-09). */
   linkJoin: LinkJoin;
   /** "For a group" (COURTAL-161): one of my groups of the game's sport, whose members sign up. */
@@ -158,6 +162,8 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     windows: [],
     openToEveryone: false,
     closedRows: [],
+    openedRows: [],
+    kept: {},
     linkJoin: DEFAULTS.linkJoin,
     groupId: null,
     lateCancelHours: null,
@@ -370,6 +376,13 @@ function placeInFirstFree(reference: OrganiseReference, state: OrganiseState, sp
   return state.slots.map((r, i) => (i === row ? [...r, spot] : r));
 }
 
+/** The same person, also when added again in another format. */
+function samePerson(a: Spot, b: Spot): boolean {
+  if (a === b) return true;
+  if (a.kind === "friend" && b.kind === "friend") return a.userId === b.userId;
+  return a.kind === "name" && b.kind === "name" && a.name === b.name;
+}
+
 /** Changes the form, as the prototype's Organise sheet does. */
 export function makeReducer(reference: OrganiseReference) {
   return function reduce(state: OrganiseState, action: Action): OrganiseState {
@@ -384,16 +397,46 @@ export function makeReducer(reference: OrganiseReference) {
           adding: null,
           // A group is of one sport.
           groupId: sport.id === state.sportId ? state.groupId : null,
+          closedRows: [],
+          openedRows: [],
+          kept: {},
         };
-        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)), closedRows: [] };
+        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)) };
       }
       case "format": {
-        const next = { ...state, formatId: action.formatId, adding: null };
-        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)), closedRows: [] };
+        if (action.formatId === state.formatId) return state;
+        const { slots, closedRows, openedRows } = state;
+        const kept = { ...state.kept, [state.formatId]: { slots, closedRows, openedRows } };
+        const next = {
+          ...state,
+          formatId: action.formatId,
+          adding: null,
+          closedRows: [],
+          openedRows: [],
+          kept,
+        };
+        const before = state.kept[action.formatId];
+        if (!before) return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)) };
+        // Back to a format from before: its players as they were, and those added meanwhile where there is room.
+        const there = before.slots.flat();
+        return slots
+          .flat()
+          .filter((spot) => spot.kind !== "you" && !there.some((one) => samePerson(one, spot)))
+          .reduce<OrganiseState>(
+            (now, spot) => ({ ...now, slots: placeInFirstFree(reference, now, spot) ?? now.slots }),
+            { ...next, ...before },
+          );
       }
       case "positions": {
         // Keep everyone: all in one row without positions, or back into positions in order with them.
-        const next = { ...state, positionsOn: action.on, adding: null, closedRows: [] };
+        const next = {
+          ...state,
+          positionsOn: action.on,
+          adding: null,
+          closedRows: [],
+          openedRows: [],
+          kept: {},
+        };
         return { ...next, slots: placed(rowsOf(reference, next), state.slots.flat()) };
       }
       case "level":
@@ -417,7 +460,14 @@ export function makeReducer(reference: OrganiseReference) {
         const slots = state.slots.map((r, i) =>
           i === action.row ? r.filter((_, j) => j !== action.index) : r,
         );
-        return { ...state, slots };
+        // Taken out, also of the formats they were kept in.
+        const kept = Object.fromEntries(
+          Object.entries(state.kept).map(([format, was]) => [
+            format,
+            { ...was, slots: was.slots.map((r) => r.filter((one) => one !== spot)) },
+          ]),
+        );
+        return { ...state, slots, kept };
       }
       case "invite": {
         const already = state.slots.flat().some((s) => s.kind === "friend" && s.userId === action.userId);
@@ -533,8 +583,10 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     }
   });
 
-  // Rows strangers may ask for: those with free spots the organiser left ticked.
-  const openRows = rows.map((_, i) => i).filter((i) => free[i] > 0 && !state.closedRows.includes(i));
+  // Rows strangers may ask for: those with free spots the organiser left ticked, and those open before an edit.
+  const openRows = rows
+    .map((_, i) => i)
+    .filter((i) => (free[i] > 0 || state.openedRows.includes(i)) && !state.closedRows.includes(i));
   const openToEveryone = state.openToEveryone && openRows.length > 0;
 
   return {

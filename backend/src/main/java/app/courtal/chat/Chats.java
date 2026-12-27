@@ -11,6 +11,7 @@ import app.courtal.auth.RateLimiter;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Initials;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.user.Language;
 import app.courtal.user.RequestLanguage;
@@ -366,7 +367,7 @@ public class Chats {
         return new ChatPersonDto(
                 userId,
                 firstName,
-                firstName.substring(0, firstName.offsetByCodePoints(0, 1)).toUpperCase(),
+                Initials.of(firstName),
                 null); // avatarUrl: set by the caller, for the person reading
     }
 

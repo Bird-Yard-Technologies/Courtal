@@ -13,6 +13,7 @@ import app.courtal.common.error.ProblemHandler;
 import app.courtal.common.mail.Email;
 import app.courtal.common.mail.EmailSender;
 import app.courtal.common.storage.StorageProperties;
+import app.courtal.common.text.Initials;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -222,7 +223,7 @@ public class BugReports {
                     userId == null || first == null
                             ? null
                             : new ChatPersonDto(
-                                    userId, first, first.substring(0, 1).toUpperCase(Locale.ROOT), null),
+                                    userId, first, Initials.of(first), null),
                     rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC));
         });
         boolean more = rows.size() > limit;

@@ -129,6 +129,25 @@ describe("Edit game", () => {
     });
   });
 
+  it("keeps a full game open to everyone, so a spot that frees up is in the list again", () => {
+    const full = football({
+      positionsEnabled: false,
+      openToEveryone: true,
+      publicPositionIds: [],
+      roster: [
+        {
+          positionId: null,
+          total: 12,
+          filled: 12,
+          players: [you, ...Array.from({ length: 11 }, (_, i) => named(`P${i}`))],
+        },
+      ],
+    });
+    expect(toGameInput(reference, stateFromGame(reference, full, TODAY)).openToEveryone).toBe(true);
+    const closed = stateFromGame(reference, { ...full, openToEveryone: false }, TODAY);
+    expect(toGameInput(reference, closed).openToEveryone).toBe(false);
+  });
+
   it("puts everyone in one row for a game without positions", () => {
     const game = football({
       positionsEnabled: false,

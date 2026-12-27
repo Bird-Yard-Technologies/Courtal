@@ -7,6 +7,7 @@ import app.courtal.api.model.FeedPersonDto;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Initials;
 import app.courtal.game.GameEvents;
 import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
@@ -184,7 +185,7 @@ public class Feed {
                 FeedItemDto.KindEnum.ACHIEVEMENT,
                 rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),
                 rs.getString("sport_id"),
-                new FeedPersonDto(person, firstName, firstName.substring(0, 1).toUpperCase(), mine),
+                new FeedPersonDto(person, firstName, Initials.of(firstName), mine),
                 new FeedBadgeDto(rs.getString("badge_id"), badge, rs.getString("icon_path")),
                 title,
                 subtitle,

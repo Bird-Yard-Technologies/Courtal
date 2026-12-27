@@ -175,6 +175,7 @@ public class GameSheet {
                 attendances.mine(game, viewer),
                 game.getNotes());
         dto.courtBooking(courts.view(game, organiserView));
+        dto.turnedDown(mine == null && viewer != null && game.turnedDown(viewer));
         if (organiserView) {
             // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
             Map<UUID, String> preferred = stats.preferredPositions(
