@@ -37,6 +37,9 @@ final class Chat {
 
     final boolean isNew;
 
+    /** A greeting for the start of the next question, for a player who just opened a venue's link; never stored. */
+    String hello = "";
+
     /** The last messages, for the language model (decision D34); at most {@link #HISTORY} turns of 500 characters. */
     final List<LanguageModel.Turn> history = new ArrayList<>();
 
@@ -114,6 +117,14 @@ final class Chat {
         step = next;
     }
 
+    /** A booking has been started and not made yet: more than the venue is chosen. */
+    boolean bookingStarted() {
+        return switch (step) {
+            case DAY, LENGTH, TIME, NAME, CONFIRM -> true;
+            default -> false;
+        };
+    }
+
     /** Starts a new booking, keeping the language, the name and, if asked, the venue. */
     void restart(boolean keepVenue) {
         if (!keepVenue) {
@@ -125,6 +136,7 @@ final class Chat {
         startsAt = null;
         page = 0;
         bookingKey = null;
+        pendingCancel = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;
     }
 }

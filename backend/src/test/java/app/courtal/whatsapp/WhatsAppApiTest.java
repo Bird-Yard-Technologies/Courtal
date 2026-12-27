@@ -98,13 +98,14 @@ class WhatsAppApiTest extends IntegrationTest {
         assertThat(sent.body().path("to").asString()).isEqualTo("40700000001");
         // The demo venue's sports, as buttons.
         assertThat(sent.body().path("interactive").path("body").path("text").asString())
-                .isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+                .isEqualTo("Salut. Baza demo Courtal. Ce vrei să joci?");
         assertThat(sent.body().path("interactive").path("action").path("buttons"))
                 .hasSize(3);
 
         postSigned(message("wamid." + UUID.randomUUID(), "447700900123", "Hello"));
         assertThat(META.sent().get(1).body().path("text").path("body").asString())
-                .isEqualTo("Which venue would you like to book at? Write its name.");
+                .isEqualTo("Hello. Here you can book a court, see your bookings or cancel one. Which venue would you "
+                        + "like to book at? Write its name.");
     }
 
     @Test
