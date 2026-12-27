@@ -7,6 +7,7 @@ import app.courtal.ai.AiPerson;
 import app.courtal.game.GameTestSupport;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -190,6 +191,56 @@ class VoiceConversationTest extends GameTestSupport {
                 .hasSizeLessThan(40_000)
                 .doesNotContain("example.com", "Andrei", "\"cancel_booking\"", "\"confirm_action\"", "WhatsApp");
         assertThat(AI.requests.get(1).line()).startsWith("GET /v1/realtime?call_id=rtc_test");
+    }
+
+    /** Starts it from a website in this language. */
+    private void startedIn(String language) throws Exception {
+        HttpResponse<String> r = send(HttpRequest.newBuilder(url("/api/v1/me/voice-conversations"))
+                .header("Authorization", "Bearer " + andrei.token())
+                .header("Content-Type", "application/json")
+                .header("Accept-Language", language)
+                .POST(HttpRequest.BodyPublishers.ofString("{\"sdp\":\"v=0 the browser's offer\"}"))
+                .build());
+        ok(r);
+    }
+
+    @Test
+    void itAnswersInTheLanguageThePlayerSpeaksNotTheScreens() throws Exception {
+        startedIn("en");
+        assertThat(AI.requests.getFirst().body())
+                .contains("\"languages\":[\"ro\",\"en\"]")
+                .doesNotContain("\"language\":\"en\"");
+        // A name or a single word says nothing.
+        AI.hears("Baza de test");
+        AI.hears("Vreau să joc tenis mâine seara la șapte.");
+        assertThat(AI.added().path("content").get(0).path("text").asString()).contains("speaks Romanian");
+        assertThat(asked("19:00").path("instructions").asString()).contains("in Romanian", "Rezerv");
+    }
+
+    @Test
+    void theLanguageTheModelChoseStays() throws Exception {
+        startedIn("en");
+        assertThat(AI.calls("set_language", Map.of("language", "ro"))).contains("Romanian");
+        AI.told();
+        assertThat(asked("19:00").path("instructions").asString()).contains("in Romanian");
+        AI.hears("Yes, please book the court for me");
+        // Nothing is added about English: the next thing sent is the answer to the function.
+        assertThat(AI.calls("confirm", Map.of())).contains("Gata, ai rezervat");
+    }
+
+    @Test
+    void aLanguageIsKnownByItsEverydayWords() {
+        assertThat(VoiceConversation.languageOf("Vreau un teren la Enjoy mâine"))
+                .isEqualTo("ro");
+        assertThat(VoiceConversation.languageOf("Ce meciuri am săptămâna asta?"))
+                .isEqualTo("ro");
+        assertThat(VoiceConversation.languageOf("I want to play tennis tomorrow"))
+                .isEqualTo("en");
+        assertThat(VoiceConversation.languageOf("Book a court at Clubul de Tenis Enjoy for tomorrow"))
+                .isEqualTo("en");
+        for (String unclear : List.of("", "Da", "Ok", "Enjoy", "Baza demo Courtal", "Tennis", "La Enjoy")) {
+            assertThat(VoiceConversation.languageOf(unclear)).as(unclear).isNull();
+        }
     }
 
     @Test
