@@ -186,7 +186,8 @@ class BotTest {
                     new SportNames(),
                     CLOCK,
                     JsonMapper.builder().build(),
-                    new FakeBudget()),
+                    new FakeBudget(),
+                    null),
             NO_VOICE,
             new FakeBudget(),
             null);

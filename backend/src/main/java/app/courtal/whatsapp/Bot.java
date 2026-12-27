@@ -269,10 +269,10 @@ class Bot implements MessageHandler {
                         chat,
                         "You've reached this month's limit for written and voice messages. I'll understand them again "
                                 + "from " + Texts.date(chat, budget.nextMonth())
-                                + ". Until then, everything works with buttons.",
+                                + ". Until then, you can book courts with buttons.",
                         "Ai ajuns la limita lunii pentru mesaje scrise și vocale. Le înțeleg din nou din "
                                 + Texts.date(chat, budget.nextMonth())
-                                + ". Până atunci, totul merge cu butoane.");
+                                + ". Până atunci, poți rezerva terenuri cu butoane.");
         if (chat.history.stream().noneMatch(turn -> turn.text().equals(why))) {
             text(chat, why);
         }
@@ -281,10 +281,10 @@ class Bot implements MessageHandler {
     private static String nearlySpent(Chat chat) {
         return t(
                 chat,
-                "You're close to this month's limit for written and voice messages. After it, everything still works "
-                        + "with buttons.",
-                "Ești aproape de limita lunii pentru mesaje scrise și vocale. După ea, totul merge în continuare cu "
-                        + "butoane.");
+                "You're close to this month's limit for written and voice messages. After it, you can still "
+                        + "book courts with buttons.",
+                "Ești aproape de limita lunii pentru mesaje scrise și vocale. După ea, poți rezerva "
+                        + "terenuri în continuare, cu butoane.");
     }
 
     /** The buttons for where the chat is: the booking in progress, or the menu. */

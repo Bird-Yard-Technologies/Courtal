@@ -115,7 +115,7 @@ public class MatchRequests {
     }
 
     /** A sent request, and whether it is new: the same one twice gives the open one again (COURTAL-320). */
-    record Sent(MatchRequestDto request, boolean created) {}
+    public record Sent(MatchRequestDto request, boolean created) {}
 
     @Transactional
     public Sent create(UUID me, MatchRequestInputDto in) {

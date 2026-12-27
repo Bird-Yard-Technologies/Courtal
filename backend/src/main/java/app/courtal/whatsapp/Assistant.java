@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -75,8 +76,8 @@ class Assistant {
 
     static final String INSTRUCTIONS = """
             You are Courtal's WhatsApp assistant. Courtal helps people in Romania find players and courts. Here you \
-            help a player book a court at a venue, move or cancel a booking, and see their bookings. Bookings live in \
-            the venue's calendar; you reach it only through your tools.
+            help a player book a court at a venue, move or cancel a booking, see their bookings, and find a match to join. \
+            Bookings live in the venue's calendar; you reach it only through your tools.
 
             Booking:
             - Work out the venue, sport, day, start time and length from the player's message, the earlier messages \
@@ -109,6 +110,15 @@ class Assistant {
             do not know and give its if_not_here sentence. Then ask if they want to book.
             - Never invent venues, courts, times, prices or rules. If a tool says something cannot be done, explain \
             it simply.
+
+            Finding a match, with a linked Courtal account:
+            - When the player looks for a game, for players or for an opponent, call find_match. It needs a sport and \
+            days; ask for what is missing in one short question. Without a time, any time is fine.
+            - Tell them the games that fit, at most three: title, day, hours, venue and how many players. If none fits, \
+            say so, and that Courtal tells them when one does.
+            - When they choose one, call ask_to_join. To see, change or stop a request, call my_match_requests first; \
+            it has the ids and the games again.
+            - When the context says that no account is linked, tell them how to link one. Booking a court needs none.
 
             Anything else:
             - Answer what the player said in a short, relevant and friendly way, then bring them back to booking with \
@@ -220,9 +230,19 @@ class Assistant {
     private final Clock clock;
     private final JsonMapper json;
     private final AiBudget budget;
+    private final GameTools games;
     private final Map<String, Deque<Instant>> recent = new ConcurrentHashMap<>();
 
-    Assistant(LanguageModel model, VenueCalendar calendar, Texts texts, Clock clock, JsonMapper json, AiBudget budget) {
+    /** {@code games} may be null in tests: then the assistant only books courts. */
+    Assistant(
+            LanguageModel model,
+            VenueCalendar calendar,
+            Texts texts,
+            Clock clock,
+            JsonMapper json,
+            AiBudget budget,
+            GameTools games) {
+        this.games = games;
         this.budget = budget;
         this.model = model;
         this.calendar = calendar;
@@ -250,7 +270,17 @@ class Assistant {
                     && earlier.getLast().text().equals(m.text())) {
                 earlier.removeLast();
             }
-            Conversation c = model.start(INSTRUCTIONS, context(chat), TOOLS, earlier, m.text());
+            List<ToolSpec> tools = TOOLS;
+            String context = context(chat);
+            if (games != null) {
+                work.account = games.account(chat.phone);
+                context += "\n" + games.context(chat, work.account);
+                if (work.account.isPresent()) {
+                    tools = Stream.concat(TOOLS.stream(), GameTools.TOOLS.stream())
+                            .toList();
+                }
+            }
+            Conversation c = model.start(INSTRUCTIONS, context, tools, earlier, m.text());
             for (int i = 0; i < MAX_CALLS; i++) {
                 if (!budget.check(person).allowed()) {
                     return Result.LIMIT_REACHED;
@@ -366,6 +396,7 @@ class Assistant {
 
         final Chat chat;
         final IncomingMessage message;
+        Optional<UUID> account = Optional.empty();
         Result proposal;
 
         Work(Chat chat, IncomingMessage message) {
@@ -393,7 +424,12 @@ class Assistant {
                     yield "Done. The bot tells the player. Write nothing.";
                 }
                 case "set_language" -> setLanguage(work, call.input());
-                default -> throw new Refused("There is no tool called " + call.name() + ".");
+                default -> {
+                    if (work.account.isEmpty() || !games.has(call.name())) {
+                        throw new Refused("There is no tool called " + call.name() + ".");
+                    }
+                    yield games.run(work.account.get(), work.chat, call.name(), call.input());
+                }
             };
             return new ToolAnswer(call.id(), answer, false);
         } catch (Refused e) {
@@ -402,7 +438,7 @@ class Assistant {
     }
 
     /** A tool call that cannot be done, with the reason the model passes on. */
-    private static final class Refused extends RuntimeException {
+    static final class Refused extends RuntimeException {
 
         Refused(String message) {
             super(message, null, false, false);

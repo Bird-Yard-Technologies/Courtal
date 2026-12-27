@@ -205,7 +205,7 @@ class OpenAIModelTest {
                 sender,
                 new BotTest.SportNames(),
                 BotTest.CLOCK,
-                new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON, new FakeBudget()),
+                new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON, new FakeBudget(), null),
                 BotTest.NO_VOICE,
                 new FakeBudget(),
                 null);
