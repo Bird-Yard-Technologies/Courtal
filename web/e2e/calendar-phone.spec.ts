@@ -189,6 +189,7 @@ test.describe("on a tablet held upright", () => {
     await page.goto("/?view=week&date=2026-12-30");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("28 dec-3 ian");
     expect(await cut("h1")).toEqual([]);
+    expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.goto("/");
 
     await page.getByRole("button", { name: "Rezervare", exact: true }).click();

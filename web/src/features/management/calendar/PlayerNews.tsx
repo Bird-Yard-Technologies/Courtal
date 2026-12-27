@@ -49,7 +49,7 @@ export function PlayerNews({
   }
 
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className={styles.news}>
       {news.length > 0 && (
         <section aria-label={t.news} aria-busy={busy || undefined} className={styles.strip}>
           <div className={styles.stripHead}>

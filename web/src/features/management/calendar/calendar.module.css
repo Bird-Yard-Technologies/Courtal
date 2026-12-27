@@ -185,6 +185,13 @@
   border-top: 1px solid var(--m-line);
 }
 
+.strip p,
+.strip ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .strip > p:first-child,
 .stripHead p {
   font-weight: 500;
@@ -750,8 +757,12 @@
   }
 }
 
-/* The sum goes under the name, which then has the whole width. */
+/* The sum goes under the name, which then has the whole width, and the week has all its days. */
 @media (min-width: 640px) and (max-width: 959.98px) {
+  .grid[data-narrow] {
+    --column: 5.75rem;
+  }
+
   .tile:not([data-short]) {
     flex-wrap: wrap;
     align-content: flex-start;
@@ -801,15 +812,24 @@
     padding-block: 2px;
   }
 
-  /* Unfolded, it takes the room there is, and leaves some for the bookings under it. */
-  .strip:has(.fold[aria-expanded="true"]) {
+  /* Unfolded, it takes the room there is, and leaves some for the bookings under it. The rest waits. */
+  .news:has(.fold[aria-expanded="true"]) {
+    display: flex;
     flex: 0 1 auto;
     min-height: 96px;
+  }
+
+  .news .strip:has(.fold[aria-expanded="true"]) {
+    flex: 1;
     max-height: none;
   }
 
-  .strip:has(.fold[aria-expanded="true"]) ~ .scroller {
-    min-height: 96px;
+  .news:has(.fold[aria-expanded="true"]) ~ :is(.strip, .total) {
+    display: none;
+  }
+
+  .news:has(.fold[aria-expanded="true"]) ~ .scroller {
+    min-height: 152px;
   }
 
   .total {
