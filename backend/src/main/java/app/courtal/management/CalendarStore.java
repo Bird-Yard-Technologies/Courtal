@@ -46,7 +46,8 @@ public class CalendarStore {
             int minNoticeMinutes,
             int maxDaysAhead,
             int cancelNoticeMinutes,
-            boolean appBookingsEnabled) {}
+            boolean appBookingsEnabled,
+            String about) {}
 
     public record Court(
             UUID id,
@@ -189,6 +190,22 @@ public class CalendarStore {
 
     public void setAppBookings(UUID venueId, boolean enabled) {
         jdbc.update("UPDATE managed_venues SET app_bookings_enabled = ? WHERE id = ?", enabled, venueId);
+    }
+
+    /** What the venue tells players about itself; null for nothing. */
+    public void setAbout(UUID venueId, String about) {
+        jdbc.update("UPDATE managed_venues SET about = ? WHERE id = ?", about, venueId);
+    }
+
+    /** Why the court is closed all that day: an empty text when nobody said, and empty when it is not closed. */
+    public Optional<String> closedReason(Court court, LocalDate day) {
+        return jdbc.queryForList("""
+                        SELECT coalesce(reason, '') FROM closed_days
+                        WHERE venue_id = ? AND day = ? AND (court_id IS NULL OR court_id = ?)
+                        ORDER BY court_id NULLS FIRST
+                        LIMIT 1
+                        """, String.class, court.venueId(), day, court.id()).stream()
+                .findFirst();
     }
 
     public void setWhatsApp(UUID venueId, boolean enabled) {
@@ -565,7 +582,8 @@ public class CalendarStore {
                 rs.getInt("min_notice_minutes"),
                 rs.getInt("max_days_ahead"),
                 rs.getInt("cancel_notice_minutes"),
-                rs.getBoolean("app_bookings_enabled"));
+                rs.getBoolean("app_bookings_enabled"),
+                rs.getString("about"));
     }
 
     static Court court(ResultSet rs, int i) throws SQLException {

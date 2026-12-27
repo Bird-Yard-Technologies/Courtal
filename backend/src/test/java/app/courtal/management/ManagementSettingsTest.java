@@ -250,6 +250,26 @@ class ManagementSettingsTest extends ManagementTestSupport {
     }
 
     @Test
+    void theVenueSaysWhatPlayersShouldKnow() throws Exception {
+        Admin ana = admin("ana");
+        String about = "/api/v1/management/about";
+        ok(call(ana.token(), "PUT", about, json.createObjectNode().put("about", "  Parcare gratuită. ")));
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
+                        .path("about")
+                        .asString())
+                .isEqualTo("Parcare gratuită.");
+        assertProblem(
+                call(ana.token(), "PUT", about, json.createObjectNode().put("about", "x".repeat(1001))),
+                400,
+                "validation");
+        ok(call(ana.token(), "PUT", about, json.createObjectNode().put("about", " ")));
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
+                        .path("about")
+                        .isNull())
+                .isTrue();
+    }
+
+    @Test
     void anAdminNeverChangesAnotherVenue() throws Exception {
         Admin ana = admin("ana");
         Admin ion = admin("ion");

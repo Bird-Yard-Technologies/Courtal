@@ -13,6 +13,7 @@ import app.courtal.api.model.ManagedCourtSavedDto;
 import app.courtal.api.model.ManagedPriceDto;
 import app.courtal.api.model.ManagedPriceExtraDto;
 import app.courtal.api.model.ManagedPricesDto;
+import app.courtal.api.model.ManagedVenueAboutDto;
 import app.courtal.api.model.ManagedVenueAppBookingsDto;
 import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.ManagedVenueWhatsAppInputDto;
@@ -313,6 +314,14 @@ class SettingsController implements ManagementSettingsApi {
         UUID venue = admins.venueOf(CurrentUser.id());
         store.setAppBookings(venue, in.getEnabled());
         return ResponseEntity.ok(new ManagedVenueAppBookingsDto(in.getEnabled()));
+    }
+
+    @Override
+    public ResponseEntity<ManagedVenueAboutDto> setManagedVenueAbout(ManagedVenueAboutDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        String about = in.getAbout().strip();
+        store.setAbout(venue, about.isEmpty() ? null : about);
+        return ResponseEntity.ok(new ManagedVenueAboutDto(about));
     }
 
     // ---------------------------------------------------------------- helpers

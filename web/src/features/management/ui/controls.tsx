@@ -174,3 +174,28 @@ export function TickBox({
     </label>
   );
 }
+
+/** A longer text to type, with what it is for under its label. */
+export function TextArea({
+  label,
+  description,
+  ...rest
+}: ComponentProps<"textarea"> & { label: ReactNode; description: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      <span id={`${id}-description`} className={styles.description}>
+        {description}
+      </span>
+      <textarea
+        id={id}
+        className={cx(styles.input, styles.area)}
+        aria-describedby={`${id}-description`}
+        {...rest}
+      />
+    </div>
+  );
+}

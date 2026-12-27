@@ -151,6 +151,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     prices: { prices: [], extras: [] },
     whatsapp: { enabled: true, link: null },
     appBookings: { enabled: false },
+    about: null,
   };
   calendar.venue = venue;
   await page.route("**/api/v1/management/venue", (route) =>
@@ -376,7 +377,7 @@ async function setUpSettings(page: Page, calendar: Calendar) {
   let added = 0;
   const outside = () => ({ count: calendar.outside.length, bookings: calendar.outside });
   await page.route(
-    /\/api\/v1\/management\/(opening-hours|closed-days(\/[^/]+)?|booking-rules|whatsapp|app-bookings|prices)$/,
+    /\/api\/v1\/management\/(opening-hours|closed-days(\/[^/]+)?|booking-rules|whatsapp|app-bookings|about|prices)$/,
     (route) => {
       const request = route.request();
       const [, , , , kind, id] = new URL(request.url()).pathname.split("/");
@@ -391,6 +392,10 @@ async function setUpSettings(page: Page, calendar: Calendar) {
       }
       if (kind === "prices") return route.fulfill({ json: (venue.prices = body) });
       if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
+      if (kind === "about") {
+        venue.about = body.about.trim() || null;
+        return route.fulfill({ json: { about: body.about.trim() } });
+      }
       if (kind === "app-bookings") return route.fulfill({ json: (venue.appBookings = body) });
       if (kind === "whatsapp") {
         venue.whatsapp = { ...venue.whatsapp, ...body };

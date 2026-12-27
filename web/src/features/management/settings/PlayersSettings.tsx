@@ -7,7 +7,7 @@ import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 
-import { Button, ChoiceRow, Icon, ListField, Notice, type NoticeContent } from "../ui";
+import { Button, ChoiceRow, Icon, ListField, Notice, TextArea, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import {
   aheadChoices,
@@ -19,7 +19,7 @@ import {
   toggleLength,
   type Rules,
 } from "./rules";
-import { saveRules, setAppBookings, setWhatsApp } from "./save";
+import { saveAbout, saveRules, setAppBookings, setWhatsApp } from "./save";
 import styles from "./settings.module.css";
 
 /**
@@ -102,8 +102,57 @@ export function PlayersSettings() {
       <p role="alert" className={styles.problem}>
         {problem}
       </p>
+      <AboutForm onSaved={() => say(messages.management.changesSaved)} />
       <RulesForm onSaved={() => say(messages.management.changesSaved)} />
       <Notice notice={notice} onClose={() => setNotice(null)} />
+    </div>
+  );
+}
+
+/** What players ask about, in the venue's own words: the WhatsApp bot answers with it. */
+function AboutForm({ onSaved }: { onSaved: () => void }) {
+  const messages = useMessages();
+  const t = messages.venueSettings;
+  const venue = useVenue();
+  const change = useChangeVenue();
+  const [about, setAbout] = useState(venue.about ?? "");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function save() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    const outcome = await saveAbout(about);
+    setBusy(false);
+    if (outcome.status !== "done") return setFailed(true);
+    change((now) => ({ ...now, about: outcome.value.about || null }));
+    setAbout(outcome.value.about);
+    onSaved();
+  }
+
+  return (
+    <div className={styles.about}>
+      <TextArea
+        label={t.about}
+        description={t.aboutText}
+        placeholder={t.aboutPlaceholder}
+        rows={4}
+        maxLength={1000}
+        value={about}
+        onChange={(event) => setAbout(event.target.value)}
+      />
+      <p role="alert" className={styles.problem}>
+        {failed ? messages.management.actionFailed : ""}
+      </p>
+      <Button
+        className={styles.save}
+        disabled={about.trim() === (venue.about ?? "")}
+        aria-busy={busy || undefined}
+        onClick={() => void save()}
+      >
+        {messages.management.save}
+      </Button>
     </div>
   );
 }

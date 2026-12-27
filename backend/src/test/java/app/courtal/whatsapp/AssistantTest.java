@@ -388,6 +388,45 @@ class AssistantTest {
     }
 
     @Test
+    void questionsAboutTheClubAreAnsweredFromWhatIsKnown() {
+        model.then(call("venue_info", Map.of("venue_id", VENUE)))
+                .then(say("Joi la 19 ora costă 140 de lei, sau 120 de lei cu abonament. Vrei să rezervi?"));
+
+        assertThat(write("Rezervare demo cât costă ora joi la 19?").body())
+                .isEqualTo("Joi la 19 ora costă 140 de lei, sau 120 de lei cu abonament. Vrei să rezervi?");
+
+        ToolAnswer known = model.answers.getFirst();
+        assertThat(known.error()).isFalse();
+        assertThat(known.content())
+                .contains("\"prices_are_for\":\"miercuri 16 decembrie\"")
+                .contains("{\"hours\":\"08:00-18:00\",\"one_hour\":\"100 de lei\"}")
+                .contains(
+                        "{\"hours\":\"18:00-22:00\",\"one_hour\":\"140 de lei\",\"one_hour_for_members\":\"120 de lei\"}")
+                .contains("\"vineri 18 decembrie\":\"08:00-22:00\"")
+                .contains("\"duminică 20 decembrie\":\"closed: Turneu\"")
+                .contains("Strada Exemplu 1, Cluj-Napoca")
+                .contains("Parcare gratuită.")
+                // For what is not known, such as whether a court is covered.
+                .contains("\"covered\":\"not known\"")
+                .contains("\"if_not_here\":\"Sună la Baza demo Courtal: 0264 000 000.\"");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void theClubsPricesAreKnownForAYearAheadAndNotForThePast() {
+        for (String date : List.of("2026-12-15", "2027-12-17", "vara")) {
+            model.then(call("venue_info", Map.of("venue_id", VENUE, "date", date)))
+                    .then(say("Pentru ce zi?"));
+            write("Rezervare demo cât costă?");
+            assertThat(model.answers.getLast().error()).as(date).isTrue();
+        }
+        model.then(call("venue_info", Map.of("venue_id", VENUE, "date", "2027-06-01")))
+                .then(say("100 de lei."));
+        write("Rezervare demo cât costă vara?");
+        assertThat(model.answers.getLast().content()).contains("marți 1 iunie");
+    }
+
+    @Test
     void theModelNeverSeesAPhoneNumber() {
         calendar.book(
                 DemoCalendar.VENUE_ID,
