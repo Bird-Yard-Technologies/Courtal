@@ -109,6 +109,7 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     windows: later ? (game.timeWindowIds as TimeWindowId[]) : [],
     openToEveryone: game.openToEveryone,
     closedRows,
+    openedRows: game.openToEveryone ? rows.map((_, i) => i).filter((i) => !closedRows.includes(i)) : [],
     linkJoin: game.linkJoin,
     groupId: game.groupId ?? null,
     lateCancelHours: game.lateCancelHours ?? null,

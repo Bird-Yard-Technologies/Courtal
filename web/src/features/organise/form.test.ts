@@ -134,6 +134,37 @@ describe("players", () => {
     ]);
   });
 
+  it("brings a format's players back, with those added meanwhile", () => {
+    const names = (state: OrganiseState) =>
+      state.slots.map((row) => row.map((s) => (s.kind === "name" ? s.name : s.kind)));
+    let state = initialState(reference, "tennis", undefined);
+    for (const name of ["Ana", "Dan"]) {
+      state = apply(
+        state,
+        { type: "startAdding", row: 0 },
+        { type: "draft", value: name },
+        { type: "confirmAdding" },
+      );
+    }
+    state = apply(state, { type: "format", formatId: "singles" });
+    expect(names(state)).toEqual([["you"]]);
+    expect(names(apply(state, { type: "format", formatId: "doubles" }))).toEqual([["you", "Ana", "Dan"]]);
+
+    const add = (name: string) =>
+      apply(
+        state,
+        { type: "startAdding", row: 0 },
+        { type: "draft", value: name },
+        { type: "confirmAdding" },
+      );
+    expect(names(apply(add("Mara"), { type: "format", formatId: "doubles" }))).toEqual([
+      ["you", "Ana", "Dan", "Mara"],
+    ]);
+    expect(names(apply(add("Ana"), { type: "format", formatId: "doubles" }))).toEqual([
+      ["you", "Ana", "Dan"],
+    ]);
+  });
+
   it("empties the spots when the sport or format changes", () => {
     const state = apply(kitGame(), { type: "format", formatId: "5v5" });
     expect(state.slots).toEqual([[{ kind: "you" }], [], []]);

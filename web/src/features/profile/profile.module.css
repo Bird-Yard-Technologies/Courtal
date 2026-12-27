@@ -696,6 +696,7 @@
 }
 
 .sheetGroup {
+  margin-top: 8px;
   overflow: hidden;
   border-radius: var(--radius-group);
   background: var(--color-white);

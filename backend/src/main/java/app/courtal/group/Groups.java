@@ -20,6 +20,7 @@ import app.courtal.api.model.VenueDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.common.text.ContactDetails;
+import app.courtal.common.text.Initials;
 import app.courtal.game.InviteCodes;
 import app.courtal.game.PlayedWith;
 import app.courtal.game.PlayerStats;
@@ -846,7 +847,7 @@ public class Groups {
     }
 
     private static String initial(String firstName) {
-        return firstName.substring(0, 1).toUpperCase(Locale.ROOT);
+        return Initials.of(firstName);
     }
 
     static ApiException groupNotFound() {

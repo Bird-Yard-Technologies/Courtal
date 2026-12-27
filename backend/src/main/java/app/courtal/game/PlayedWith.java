@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.common.text.Initials;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
@@ -19,7 +20,7 @@ public class PlayedWith {
 
     public record Person(UUID userId, String firstName) {
         public String initial() {
-            return firstName.substring(0, 1).toUpperCase();
+            return Initials.of(firstName);
         }
     }
 

@@ -17,10 +17,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * What players do in a venue's calendar, in the app (COURTAL-274) and on WhatsApp (COURTAL-243): one set of rules for
@@ -95,6 +97,7 @@ public class PlayerBookings {
     private final Team team;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     PlayerBookings(
             CalendarStore store,
@@ -103,7 +106,9 @@ public class PlayerBookings {
             LinkedPhones phones,
             Team team,
             JdbcTemplate jdbc,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.store = store;
         this.prices = prices;
         this.members = members;
@@ -243,15 +248,21 @@ public class PlayerBookings {
         return Outcome.refused("slot-taken");
     }
 
+    /** The organiser cancelled the court of a game that goes on (COURTAL-368), unless the game went with it. */
+    public record GameCourtCancelled(UUID gameId) {}
+
     /** Cancels the player's booking, until the venue's notice. One already cancelled is fine. */
+    @Transactional
     public Outcome cancel(Booking b) {
         if ("cancelled".equals(b.status())) {
             return Outcome.of(b);
         }
         String late = tooLate(store.venue(b.venueId()).orElseThrow(), b);
-        return late != null
-                ? Outcome.refused(late)
-                : Outcome.of(store.cancel(b.id(), "customer").orElseThrow());
+        if (late != null) {
+            return Outcome.refused(late);
+        }
+        gameOf(b.id()).ifPresent(game -> events.publishEvent(new GameCourtCancelled(game)));
+        return Outcome.of(store.cancel(b.id(), "customer").orElseThrow());
     }
 
     /** Until when the player can move or cancel it. */

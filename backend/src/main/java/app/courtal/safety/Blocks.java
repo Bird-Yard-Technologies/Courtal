@@ -5,6 +5,7 @@ import app.courtal.api.model.BlockedPlayersPageDto;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Initials;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -12,7 +13,6 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -120,7 +120,7 @@ public class Blocks {
         return new BlockedPlayerDto(
                 rs.getObject("blocked_id", UUID.class),
                 first,
-                first.substring(0, 1).toUpperCase(Locale.ROOT),
+                Initials.of(first),
                 rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC));
     }
 

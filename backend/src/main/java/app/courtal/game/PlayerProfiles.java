@@ -4,6 +4,7 @@ import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.PlayerProfileDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Initials;
 import app.courtal.level.Levels;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.reference.ReferenceData;
@@ -65,7 +66,7 @@ public class PlayerProfiles {
         return new PlayerProfileDto(
                         userId,
                         firstName,
-                        firstName.substring(0, 1).toUpperCase(),
+                        Initials.of(firstName),
                         photos.address(viewer, userId),
                         sportId,
                         level == null ? null : LevelIdDto.fromValue(level),

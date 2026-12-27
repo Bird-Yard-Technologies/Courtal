@@ -5108,6 +5108,12 @@ export interface components {
              *     otherwise.
              */
             myLeftLate: boolean;
+            /**
+             * @description `true` when the organiser declined my request or took me out of the game: asking again from the public list
+             *     answers `request-declined`. With the invite link I can still ask, also when others join with it straight
+             *     away. Only my own; `false` or missing otherwise.
+             */
+            turnedDown?: boolean;
             /** @description Organiser view only, for the "Private" or "Open to everyone" label. */
             openToEveryone?: boolean | null;
             /** @description Organiser view only. */

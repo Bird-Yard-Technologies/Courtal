@@ -132,6 +132,15 @@ describe("dates", () => {
   });
 });
 
+describe("closedNote", () => {
+  it("offers no asking again after the organiser said no", () => {
+    expect(closedNote(football(), en.t)).toBeNull();
+    const refused = football({ turnedDown: true });
+    expect(closedNote(refused, en.t)).toBe("You cannot ask to join this game again.");
+    expect(showsPicker(refused, en.t)).toBe(false);
+  });
+});
+
 describe("infoGrid", () => {
   it("has When, Format, Level and Spots open, as the screenshot", () => {
     expect(infoGrid(football(), en.ref, en.t, "en", TODAY).map((i) => [i.label, i.value])).toEqual([

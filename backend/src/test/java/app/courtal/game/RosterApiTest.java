@@ -211,6 +211,14 @@ class RosterApiTest extends GameTestSupport {
         assertThat(ok(detail(ioana, game)).get("myStatus").isNull()).isTrue();
         assertThat(recorded.of(GameEvents.PlayerRemoved.class)).hasSize(1);
 
+        // Both are told no here, and the link that lets others straight in asks the organiser for them (COURTAL-368).
+        for (Person p : List.of(mara, ioana)) {
+            assertThat(ok(detail(p, game)).get("turnedDown").asBoolean()).isTrue();
+            assertProblem(ask(p, game, "def"), 409, "request-declined");
+            assertThat(ok(joinByLink(p, game, "def")).get("status").asString()).isEqualTo("requested");
+            assertThat(ok(detail(p, game)).get("turnedDown").asBoolean()).isFalse();
+        }
+
         // Vlad, added by name, can be removed too.
         String vlad = null;
         for (JsonNode p : ok(detail(andrei, game)).get("players")) {

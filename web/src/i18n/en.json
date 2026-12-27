@@ -139,7 +139,7 @@
     "cancelledByMe": "Cancelled by you",
     "cancelledByVenue": "Cancelled by the venue",
     "changeUntil": "You can move or cancel it until {when}.",
-    "forGameMove": "This court is for your game. To move it, change the game's time.",
+    "forGameMove": "This court is for your game. To move it, change the game's time. You can cancel it until {when}.",
     "openGame": "Open the game",
     "move": "Move booking",
     "cancel": "Cancel booking",

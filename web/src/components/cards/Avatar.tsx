@@ -30,7 +30,12 @@ export type AvatarProps = {
 
 /** The first letter of a name, in capitals ("ștefan" gives "Ș"). */
 export function initialOf(name: string): string {
-  return (Array.from(name.trim())[0] ?? "").toLocaleUpperCase("ro");
+  // As people see it: an emoji is often several characters, which older browsers cannot tell.
+  const letters =
+    "Segmenter" in Intl
+      ? Array.from(new Intl.Segmenter("ro").segment(name.trim()), (one) => one.segment)
+      : Array.from(name.trim());
+  return (letters[0] ?? "").toLocaleUpperCase("ro");
 }
 
 /** A round avatar with the player's photo, or their initial. */

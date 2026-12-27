@@ -374,6 +374,11 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         closeSheet();
       } else if ((error as Problem | undefined)?.type?.endsWith("/spot-taken")) {
         showToast(t.spotTaken);
+      } else if ((error as Problem | undefined)?.type?.endsWith("/game-cancelled")) {
+        myGamesChanged();
+        showToast(messages.gameSheet.gameCancelled);
+      } else if (response.status === 409 && (error as Problem | undefined)?.type?.endsWith("/game-past")) {
+        showToast(messages.gameSheet.gamePast);
       } else if (!courtRefused(error) && (response.status !== 400 || !refused(error))) {
         showToast(response.status === 401 ? t.signIn : t.saveFailed);
       }
@@ -831,7 +836,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
             checked={state.openToEveryone}
             onChange={(on) => act({ type: "openToEveryone", on })}
           />
-          {state.openToEveryone && (
+          {state.openToEveryone && free.some((spots) => spots > 0) && (
             <div role="group" aria-labelledby={`${id}-open`}>
               <p id={`${id}-open`} className={styles.openLabel}>
                 {t.openTheseSpots}

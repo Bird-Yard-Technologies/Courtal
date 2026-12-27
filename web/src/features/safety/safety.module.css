@@ -34,7 +34,7 @@
 }
 
 .blocked {
-  margin: 0;
+  margin: 8px 0 0;
   padding: 4px 14px;
   list-style: none;
   border-radius: var(--radius-group);

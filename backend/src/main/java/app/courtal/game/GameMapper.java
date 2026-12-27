@@ -11,6 +11,7 @@ import app.courtal.api.model.RosterPlayerDto;
 import app.courtal.api.model.RosterPositionDto;
 import app.courtal.api.model.TimeWindowIdDto;
 import app.courtal.api.model.VenueDto;
+import app.courtal.common.text.Initials;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
@@ -134,7 +135,7 @@ public class GameMapper {
         }
         return new RosterPlayerDto(
                         name,
-                        name.substring(0, 1).toUpperCase(),
+                        Initials.of(name),
                         m.getRole() == MembershipRole.organiser,
                         m.getUserId() == null && m.getGuestName() != null)
                 .userId(m.getUserId())

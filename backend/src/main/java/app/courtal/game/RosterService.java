@@ -104,10 +104,7 @@ public class RosterService {
         if (game.getCourt() == Court.find_later) {
             throw conflict("time-not-set", "Time not set yet", "Ask the organiser for the invite link.");
         }
-        boolean turnedDown = game.getMemberships().stream()
-                .anyMatch(m -> userId.equals(m.getUserId())
-                        && (m.getStatus() == MembershipStatus.declined || m.getStatus() == MembershipStatus.removed));
-        if (turnedDown) {
+        if (game.turnedDown(userId)) {
             throw conflict("request-declined", "Already answered", "The organiser already answered your request.");
         }
 

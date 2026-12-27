@@ -37,6 +37,18 @@ export function RowArrows({ row, previous, next }: RowArrowsProps) {
     };
   });
 
+  // A row that opens with something chosen further along starts there, such as the day of the booking you move.
+  useEffect(() => {
+    const list = row.current;
+    const chosen = list?.querySelector('[aria-pressed="true"]');
+    if (!list || !chosen) return;
+    const view = list.getBoundingClientRect();
+    const item = chosen.getBoundingClientRect();
+    if (item.left < view.left || item.right > view.right) {
+      list.scrollBy({ left: item.left + item.width / 2 - (view.left + view.width / 2) });
+    }
+  }, [row]);
+
   function move(direction: 1 | -1) {
     const list = row.current;
     if (!list) return;

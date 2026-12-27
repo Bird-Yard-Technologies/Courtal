@@ -147,8 +147,10 @@ public class InviteService {
             }
         }
 
-        MembershipStatus status =
-                game.getLinkJoin() == LinkJoin.instant ? MembershipStatus.accepted : MembershipStatus.requested;
+        // Someone the organiser said no to does not walk back in through the link: the organiser is asked.
+        MembershipStatus status = game.getLinkJoin() == LinkJoin.instant && !game.turnedDown(userId)
+                ? MembershipStatus.accepted
+                : MembershipStatus.requested;
         Membership m = game.addMembership(MembershipRole.player, MembershipSource.invite_link, status);
         m.setUserId(userId);
         m.setPositionId(position);

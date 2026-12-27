@@ -12,6 +12,7 @@ import app.courtal.api.model.SignUpStateDto;
 import app.courtal.api.model.SubgroupDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Initials;
 import app.courtal.group.GroupEvents;
 import app.courtal.group.GroupSignUp;
 import app.courtal.reference.ReferenceData;
@@ -1162,6 +1163,6 @@ public class SignUps {
     }
 
     private static String initial(String name) {
-        return name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
+        return Initials.of(name);
     }
 }
