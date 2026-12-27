@@ -21,7 +21,9 @@ final class Chat {
         DONE
     }
 
+    /** Without the plus, as WhatsApp writes it; {@code null} in the app. */
     final String phone;
+
     String language;
     String name;
     Step step = Step.VENUE;
@@ -59,6 +61,22 @@ final class Chat {
         this.phone = phone;
         this.language = language;
         this.isNew = isNew;
+    }
+
+    /**
+     * A conversation of a signed-in player in the app, which has no number (COURTAL-302).
+     *
+     * @param name the player's name, for their bookings
+     */
+    static Chat ofAccount(String language, String name) {
+        Chat chat = new Chat(null, language, false);
+        chat.name = name;
+        return chat;
+    }
+
+    /** The number as the calendar keeps it, or {@code null} in the app. */
+    String e164() {
+        return phone == null ? null : "+" + phone;
     }
 
     /** Adds a message to the history, dropping the oldest past {@link #HISTORY}. */
