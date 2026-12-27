@@ -255,10 +255,10 @@ def main():
         admin.token = copy.expect(*admin.call("POST", "/api/v1/auth/sign-in", body), "Enjoy's admin")["accessToken"]
         copy.expect(*admin.call("PUT", "/api/v1/management/app-bookings", {"enabled": True}), "Bookings in the app")
         day = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
-        # Java is slow until it has seen every kind of call a few times, as on a server that has run for a while.
+        # Java compiles what it runs often: a call costs five times as much on a server that has just started.
         print("Warming up", flush=True)
         warm = [Client(random.choice(signed_in), []) for _ in range(30)]
-        until = time.monotonic() + 25
+        until = time.monotonic() + 75
         threads = [threading.Thread(target=person, args=(c, until, day, lambda _: False), daemon=True) for c in warm]
         for t in threads:
             t.start()
