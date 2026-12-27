@@ -127,6 +127,11 @@ class Bot implements MessageHandler {
     private static final Set<String> MINE =
             Set.of("rezervarile mele", "rezervari", "rezervarile", "my bookings", "bookings");
     private static final Set<String> CANCEL = Set.of("anuleaza", "anulare", "anulez", "cancel");
+    private static final Set<String> UNLINK = Set.of("deconectare", "deconecteaza", "disconnect", "unlink");
+    /** The message the app's link types in: "Conectare K7M2Q9XD" (COURTAL-273). */
+    private static final Pattern LINK_CODE = Pattern.compile(
+            "(?:conectare|connect)\\s+([a-z0-9]{" + WhatsAppLinks.CODE_LENGTH + "})", Pattern.CASE_INSENSITIVE);
+
     private static final Set<String> ENGLISH = Set.of("english", "engleza", "en");
     private static final Set<String> ROMANIAN = Set.of("romana", "romanian", "ro");
 
@@ -138,6 +143,7 @@ class Bot implements MessageHandler {
     private final Assistant assistant;
     private final VoiceNotes voice;
     private final AiBudget budget;
+    private final WhatsAppLinks links;
 
     Bot(
             WhatsAppChats chats,
@@ -147,8 +153,10 @@ class Bot implements MessageHandler {
             Clock clock,
             Assistant assistant,
             VoiceNotes voice,
-            AiBudget budget) {
+            AiBudget budget,
+            WhatsAppLinks links) {
         this.budget = budget;
+        this.links = links;
         this.assistant = assistant;
         this.voice = voice;
         this.chats = chats;
@@ -279,6 +287,14 @@ class Bot implements MessageHandler {
                 .replaceAll("\\s+", " ")
                 .trim();
         String choice = m.choice();
+        if (choice == null) {
+            java.util.regex.Matcher code = LINK_CODE.matcher(m.text().trim());
+            if (code.matches()) {
+                // Before the history: a code is never kept, nor sent to the language model.
+                proposeLink(chat, code.group(1));
+                return;
+            }
+        }
         chat.remember(true, m.text());
         if (choice != null) {
             choose(chat, m, choice);
@@ -303,6 +319,10 @@ class Bot implements MessageHandler {
         }
         if (MENU.contains(said)) {
             menu(chat);
+            return;
+        }
+        if (UNLINK.contains(said)) {
+            proposeUnlink(chat);
             return;
         }
         if (BOOK.contains(said) && !assistant.on() && chat.step != Step.CONFIRM) {
@@ -696,6 +716,84 @@ class Bot implements MessageHandler {
         }
     }
 
+    /**
+     * Asks before linking this number to the code's account, by its first name (COURTAL-273). The code may come from
+     * someone else, whose account would get this number's bookings.
+     */
+    private void proposeLink(Chat chat, String code) {
+        Optional<WhatsAppLinks.Account> account = links.accountFor(code, chat.phone);
+        if (account.isEmpty()) {
+            oldCode(chat);
+            return;
+        }
+        String name = account.get().firstName();
+        String whose = name == null || name.isBlank()
+                ? t(chat, "the Courtal account that asked for this code", "contul Courtal care a cerut codul acesta")
+                : t(chat, name + "'s Courtal account", "contul Courtal „" + name + "”");
+        String question = account.get().elsewhere()
+                ? t(
+                        chat,
+                        "This number is linked to another Courtal account. Move it to " + whose + "?",
+                        "Numărul acesta e conectat la alt cont Courtal. Îl mut la " + whose + "?")
+                : t(chat, "Link this number to " + whose + "?", "Conectez numărul acesta la " + whose + "?");
+        sender.buttons(
+                chat.phone,
+                question
+                        + t(
+                                chat,
+                                " That account will see the court bookings made from here, and can cancel them. If you "
+                                        + "didn't ask for this in Courtal, choose No.",
+                                " Contul va vedea rezervările de teren făcute de aici și le va putea anula. Dacă nu ai "
+                                        + "cerut tu asta în Courtal, alege Nu."),
+                List.of(
+                        new Choice("wl:" + code, t(chat, "Yes, link it", "Da, conectează")),
+                        new Choice("wn", t(chat, "No", "Nu"))));
+    }
+
+    private void link(Chat chat, String code) {
+        if (links.link(code, chat.phone).isEmpty()) {
+            oldCode(chat);
+            return;
+        }
+        text(
+                chat,
+                t(
+                        chat,
+                        "Done, this number is linked to your Courtal account. To undo it, write disconnect.",
+                        "Gata, numărul acesta e conectat la contul tău Courtal. Ca să renunți, scrie „deconectare”."));
+    }
+
+    /** The same answer for a code that was used, is too old or never existed. */
+    private void oldCode(Chat chat) {
+        text(
+                chat,
+                t(
+                        chat,
+                        "That code no longer works. Ask for a new one in Courtal, in your profile.",
+                        "Codul acesta nu mai e valabil. Cere altul în Courtal, din profilul tău."));
+    }
+
+    private void proposeUnlink(Chat chat) {
+        if (links.accountOf(chat.phone).isEmpty()) {
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "This number isn't linked to a Courtal account.",
+                            "Numărul acesta nu e conectat la un cont Courtal."));
+            return;
+        }
+        sender.buttons(
+                chat.phone,
+                t(
+                        chat,
+                        "Unlink this number from your Courtal account? Your bookings stay, but the app won't show the "
+                                + "ones made here.",
+                        "Deconectez numărul acesta de la contul tău Courtal? Rezervările rămân, dar aplicația nu le va "
+                                + "mai arăta pe cele făcute de aici."),
+                List.of(new Choice("wu", t(chat, "Unlink it", "Deconectează")), new Choice("wn", t(chat, "No", "Nu"))));
+    }
+
     /** Asks the player to confirm cancelling a booking they or the language model picked (decision D34). */
     private void proposeCancel(Chat chat, UUID bookingId) {
         Optional<Booking> booking = calendar.upcoming("+" + chat.phone).stream()
@@ -824,6 +922,17 @@ class Bot implements MessageHandler {
                     }
                 }
                 case "keep" -> keep(chat);
+                case "wl" -> link(chat, value);
+                case "wu" -> {
+                    links.unlinkPhone(chat.phone);
+                    text(
+                            chat,
+                            t(
+                                    chat,
+                                    "Done. This number is no longer linked to a Courtal account. Your bookings stay.",
+                                    "Gata. Numărul acesta nu mai e conectat la un cont Courtal. Rezervările tale rămân."));
+                }
+                case "wn" -> text(chat, t(chat, "OK, nothing has changed.", "Bine, nu am schimbat nimic."));
                 case "more" -> {
                     if (about.startsAt() == null) {
                         old(chat, m);

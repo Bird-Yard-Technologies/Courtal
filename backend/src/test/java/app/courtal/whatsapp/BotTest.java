@@ -181,7 +181,8 @@ class BotTest {
                     JsonMapper.builder().build(),
                     new FakeBudget()),
             NO_VOICE,
-            new FakeBudget());
+            new FakeBudget(),
+            null);
 
     private Sent say(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));
