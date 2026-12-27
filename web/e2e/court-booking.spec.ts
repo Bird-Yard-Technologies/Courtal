@@ -25,6 +25,15 @@ test("a booking further ahead says from when a game can be on it (COURTAL-353)",
   await opened(page, "booking");
   const mine = sheet(page, "booking");
   await expect(mine.getByText("You can organise a game on it from Monday 14 December.")).toBeVisible();
+  // Into the phone's calendar, and the way there (COURTAL-356).
+  await expect(mine.getByRole("link", { name: "Add to calendar" })).toHaveAttribute(
+    "href",
+    /^\/api\/v1\/me\/court-bookings\/[^/]+\/calendar\.ics$/,
+  );
+  await expect(mine.getByRole("link", { name: /^Open in Google Maps/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.google\.com\/maps\/search\//,
+  );
   await expect(mine.getByRole("button", { name: "Organise a game on it" })).toHaveCount(0);
   await expectAccessible(page, "booking");
 });

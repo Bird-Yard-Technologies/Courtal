@@ -11,11 +11,13 @@ import app.courtal.auth.CurrentUser;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.game.CalendarFiles;
 import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Venue;
 import app.courtal.management.CourtMembers.Member;
 import app.courtal.management.PlayerBookings.Outcome;
 import app.courtal.management.PlayerBookings.Wanted;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -24,8 +26,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -39,12 +45,28 @@ class CourtBookingsController implements CourtBookingsApi {
     private final CalendarStore store;
     private final CourtMembers members;
     private final LinkedPhones phones;
+    private final CalendarFiles files;
+    private final JdbcTemplate jdbc;
+    private final Clock clock;
+    private final String webUrl;
 
-    CourtBookingsController(PlayerBookings bookings, CalendarStore store, CourtMembers members, LinkedPhones phones) {
+    CourtBookingsController(
+            PlayerBookings bookings,
+            CalendarStore store,
+            CourtMembers members,
+            LinkedPhones phones,
+            CalendarFiles files,
+            JdbcTemplate jdbc,
+            Clock clock,
+            @Value("${courtal.web-url}") String webUrl) {
         this.bookings = bookings;
         this.store = store;
         this.members = members;
         this.phones = phones;
+        this.files = files;
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.webUrl = webUrl;
     }
 
     @Override
@@ -114,6 +136,35 @@ class CourtBookingsController implements CourtBookingsApi {
     @Override
     public ResponseEntity<MyCourtBookingDto> getMyCourtBooking(UUID bookingId) {
         return ResponseEntity.ok(booking(own(bookingId)));
+    }
+
+    @Override
+    public ResponseEntity<String> getMyCourtBookingCalendar(UUID bookingId) {
+        Booking b = own(bookingId);
+        Venue v = store.venue(b.venueId()).orElseThrow();
+        String where = jdbc
+                .queryForList(
+                        "SELECT address FROM venues WHERE id = ? AND address IS NOT NULL",
+                        String.class,
+                        v.courtalVenueId())
+                .stream()
+                .findFirst()
+                .map(address -> v.name() + ", " + address)
+                .orElse(v.name());
+        String file = files.render(new CalendarFiles.Event(
+                b.id(),
+                v.name() + ", " + b.courtName(),
+                b.startsAt(),
+                b.endsAt(),
+                where,
+                webUrl + "/games?sheet=booking:" + b.id(),
+                "cancelled".equals(b.status()),
+                b.version(),
+                clock.instant()));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/calendar; charset=utf-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"courtal-booking.ics\"")
+                .body(file);
     }
 
     @Override

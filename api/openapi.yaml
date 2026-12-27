@@ -2915,6 +2915,40 @@ paths:
         "404":
           $ref: "#/components/responses/MyCourtBookingNotFound"
 
+  /api/v1/me/court-bookings/{bookingId}/calendar.ics:
+    parameters:
+      - $ref: "#/components/parameters/MyCourtBookingId"
+    get:
+      tags: [court-bookings]
+      operationId: getMyCourtBookingCalendar
+      summary: One of my court bookings as a calendar file
+      description: |
+        For "Add to calendar" on my booking: the venue, the court, the time and a link to the booking. Adding it again
+        after the booking moved changes the same event.
+      responses:
+        "200":
+          description: The calendar file.
+          content:
+            text/calendar:
+              schema:
+                type: string
+              example: |
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Courtal//Courtal//EN
+                BEGIN:VEVENT
+                UID:7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f@courtal.app
+                DTSTART;TZID=Europe/Bucharest:20261229T190000
+                DTEND;TZID=Europe/Bucharest:20261229T203000
+                SUMMARY:Clubul de Tenis Enjoy\, Teren 2
+                LOCATION:Clubul de Tenis Enjoy
+                END:VEVENT
+                END:VCALENDAR
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MyCourtBookingNotFound"
+
   /api/v1/me/court-bookings/{bookingId}/move:
     parameters:
       - $ref: "#/components/parameters/MyCourtBookingId"
