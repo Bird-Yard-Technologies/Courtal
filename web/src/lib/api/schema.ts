@@ -3235,6 +3235,8 @@ export interface paths {
          *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
          *       number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
          *       until they change it, or go back with `usualPrice`.
+         *     - **The money:** `collected` stays when the price changes, so a paid booking made longer is not `paid` until the
+         *       difference comes in with `paidWith`, or with `paid`. `gaveBack` says that the player has back what is above the price.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
          *     - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
@@ -6737,6 +6739,22 @@ export interface components {
             version: number;
         };
         /**
+         * @description What the venue collected for a booking, in RON. It stays when the price changes and when the booking is
+         *     cancelled: less than `priceRon` leaves the difference to collect, and more, or anything on a cancelled booking,
+         *     is to give back.
+         */
+        CollectedMoney: {
+            /** Format: int32 */
+            cashRon: number;
+            /** Format: int32 */
+            cardRon: number;
+            /**
+             * Format: int32
+             * @description Marked as paid without saying how.
+             */
+            otherRon: number;
+        };
+        /**
          * @description How it was paid, which also marks it as paid.
          * @enum {string}
          */
@@ -6850,10 +6868,11 @@ export interface components {
             /** @description Whether its player made the last change. */
             changedByPlayer: boolean;
             /**
-             * @description How it was paid. `null` when it is not, or when nobody said.
+             * @description How it was paid. `null` when it is not, when it was paid in both ways, or when nobody said.
              * @enum {string|null}
              */
             paidWith: "cash" | "card" | null;
+            collected: components["schemas"]["CollectedMoney"];
             /**
              * @description Whether `priceRon` is the staff's own instead of the venue's price. It stays when the staff move the
              *     booking; when its player does, it is the venue's again.
@@ -6889,6 +6908,7 @@ export interface components {
             /** Format: date-time */
             startsAt?: string;
             lengthMinutes?: components["schemas"]["CourtBookingLength"];
+            /** @description `true`: what was still to collect came in. `false`: nothing was collected after all. */
             paid?: boolean;
             noShow?: boolean;
             note?: components["schemas"]["BookingNote"];
@@ -6896,6 +6916,11 @@ export interface components {
             priceRon?: components["schemas"]["OwnPrice"];
             /** @description Goes back to the venue's price, of today. Not together with `priceRon`. */
             usualPrice?: boolean;
+            /**
+             * @description The player has back what was collected above the price, or all of it when the booking is cancelled. On a
+             *     cancelled booking nothing else can change.
+             */
+            gaveBack?: boolean;
             /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
             following?: boolean;
             skip?: components["schemas"]["SkippedDays"];
@@ -13024,6 +13049,11 @@ export interface operations {
                      *           "changedBy": null,
                      *           "changedByPlayer": false,
                      *           "paidWith": null,
+                     *           "collected": {
+                     *             "cashRon": 0,
+                     *             "cardRon": 0,
+                     *             "otherRon": 0
+                     *           },
                      *           "ownPrice": false
                      *         }
                      *       ]
