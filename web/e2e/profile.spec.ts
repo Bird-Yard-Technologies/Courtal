@@ -461,7 +461,7 @@ test.describe("Profile tab", () => {
     await settings(page).getByRole("button", { name: "Delete account" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Delete your account?" });
     await expect(dialog).toContainText(
-      "Your profile, badges and history are deleted. This cannot be undone.",
+      "Your profile, badges and history are deleted, and your coming court bookings are cancelled. This cannot be undone.",
     );
     await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
     await page.keyboard.press("Escape");
