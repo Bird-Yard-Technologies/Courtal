@@ -90,7 +90,9 @@ class GameNotifications {
     public void on(GameEvents.GameEdited e) {
         safely(e, () -> {
             GameInfo g = game(e.gameId());
-            for (UUID player : people(e.gameId(), e.changedBy())) {
+            List<UUID> players = people(e.gameId(), e.changedBy());
+            players.removeAll(e.added());
+            for (UUID player : players) {
                 notifications.notifyOfChange(
                         player,
                         e.gameId(),
@@ -180,6 +182,22 @@ class GameNotifications {
      * The removed player is told, without a game to open: it is no longer theirs. A friend added by name has no
      * account to tell.
      */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.PlayerAdded e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            notifications.notify(
+                    e.userId(),
+                    NotificationType.added_to_game,
+                    e.gameId(),
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> NotificationTexts.addedToGame(
+                            lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
+        });
+    }
+
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void on(GameEvents.PlayerRemoved e) {

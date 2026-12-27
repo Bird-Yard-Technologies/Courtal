@@ -108,6 +108,12 @@ class ChatLifecycle {
         post(e.gameId(), ChatSystemKeyDto.PLAYER_LEFT, e.userId());
     }
 
+    /** Also when an edit changes nothing but the names. */
+    @EventListener
+    public void on(GameEvents.PlayerAdded e) {
+        sync(e.gameId());
+    }
+
     /** Editing can add or remove friends named by the organiser. */
     @EventListener
     public void on(GameEvents.GameEdited e) {
