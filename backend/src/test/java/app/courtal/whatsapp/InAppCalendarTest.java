@@ -7,6 +7,8 @@ import app.courtal.ai.FakeBudget;
 import app.courtal.management.Availability;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore;
+import app.courtal.management.CourtMembers;
+import app.courtal.management.CourtPrices;
 import app.courtal.whatsapp.VenueCalendar.NewBooking;
 import app.courtal.whatsapp.VenueCalendar.Outcome;
 import java.time.Instant;
@@ -37,6 +39,12 @@ class InAppCalendarTest extends IntegrationTest {
 
     @Autowired
     CalendarStore store;
+
+    @Autowired
+    CourtPrices prices;
+
+    @Autowired
+    CourtMembers members;
 
     private UUID venue;
     private UUID court;
@@ -176,6 +184,20 @@ class InAppCalendarTest extends IntegrationTest {
         return calendar.availability(venue, day, "tennis", 60).stream()
                 .map(s -> s.startsAt().atZone(Availability.ZONE).toLocalTime().toString())
                 .toList();
+    }
+
+    @Test
+    void aMemberIsKnownByTheirNumberAndPaysTheirPrice() {
+        prices.replace(
+                venue,
+                List.of(new CourtPrices.Rule(
+                        false, List.of(), List.of(1, 2, 3, 4, 5, 6, 7), 0, 1440, null, null, 150, 130)));
+        members.add(venue, "Andrei", "+40700000001", day, day);
+        Outcome member = calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID());
+        assertThat(store.booking(member.booking().id()).orElseThrow().priceRon())
+                .isEqualTo(130);
+        Outcome other = calendar.book(venue, tennis("20:00", 60, "+40700000002"), UUID.randomUUID());
+        assertThat(store.booking(other.booking().id()).orElseThrow().priceRon()).isEqualTo(150);
     }
 
     @Test

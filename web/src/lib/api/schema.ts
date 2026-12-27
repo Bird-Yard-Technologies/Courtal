@@ -2875,8 +2875,8 @@ export interface paths {
          *     - **Two admins at once:** `version` is the one on the booking the admin was looking at. When the booking has
          *       changed since, the answer is `409` `booking-changed` and nothing is saved: load the schedule again.
          *     - **Moving it** to another court or time follows the same rules as adding one.
-         *     - **The price** is worked out again only when the court, the time or the length changes, at the venue's prices of
-         *       today.
+         *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
+         *       number makes it a member's or no longer one, at the venue's prices of today.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
          */
@@ -3018,6 +3018,60 @@ export interface paths {
         put: operations["setCourtOrder"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The venue's members
+         * @description Customers with a membership ("abonament"), by name, also those whose membership has ended. Only the venue's
+         *     admins ever see who is a member.
+         */
+        get: operations["getCourtMembers"];
+        put?: never;
+        /**
+         * Add a member
+         * @description From then on, a booking with this phone number costs the member's price when the membership is valid on the
+         *     day it starts, whether an admin, the WhatsApp bot or the player in the app makes it. Bookings already made
+         *     keep their price.
+         */
+        post: operations["addCourtMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a member
+         * @description Replaces the whole row. Renew a membership, or end it early, with its last day. Bookings already made keep
+         *     their price.
+         */
+        put: operations["updateCourtMember"];
+        post?: never;
+        /**
+         * Delete a member
+         * @description For one added by mistake, or who asks for their data to be deleted. Their bookings stay.
+         */
+        delete: operations["deleteCourtMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5601,6 +5655,36 @@ export interface components {
             /** @description Its own hours. Left out or `null` for the venue's. */
             openingHours?: components["schemas"]["OpeningHoursInput"] | null;
         };
+        CourtMembers: {
+            members: components["schemas"]["CourtMember"][];
+        };
+        /** @description A customer with a membership ("abonament") at a venue (COURTAL-298). */
+        CourtMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description With `+` and the country code. A member is known by it. */
+            phone: string;
+            /** Format: date */
+            firstDay: string;
+            /**
+             * Format: date
+             * @description The last day it is valid.
+             */
+            lastDay: string;
+        };
+        CourtMemberInput: {
+            name: components["schemas"]["CustomerName"];
+            /** @description Typed as people write it, as in a booking. */
+            phone: string;
+            /** Format: date */
+            firstDay: string;
+            /**
+             * Format: date
+             * @description Not before `firstDay`.
+             */
+            lastDay: string;
+        };
         /** @description What an hour costs at a venue (COURTAL-269). */
         ManagedPrices: {
             prices: components["schemas"]["ManagedPrice"][];
@@ -5843,6 +5927,8 @@ export interface components {
              * @description In whole RON, kept from when it was booked; a later change of prices does not change it.
              */
             priceRon: number;
+            /** @description Whether the price is a member's ("abonament"). */
+            member: boolean;
             paid: boolean;
             /** @description "Nu a venit". */
             noShow: boolean;
@@ -6075,6 +6161,40 @@ export interface components {
                  *       "title": "Not a venue admin",
                  *       "status": 403,
                  *       "detail": "This account does not manage a venue."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `member-not-found`: no such member at this venue. */
+        CourtMemberNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/member-not-found",
+                 *       "title": "Member not found",
+                 *       "status": 404,
+                 *       "detail": "This member does not exist."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `already-a-member`: someone with this phone number is a member here. Change their dates instead. */
+        AlreadyACourtMember: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/already-a-member",
+                 *       "title": "Already a member",
+                 *       "status": 409,
+                 *       "detail": "Someone with this phone number is already a member. Change their dates instead."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -11490,6 +11610,139 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getCourtMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "members": [
+                     *         {
+                     *           "id": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+                     *           "name": "Ionescu D.",
+                     *           "phone": "+40700000124",
+                     *           "firstDay": "2026-11-01",
+                     *           "lastDay": "2027-04-30"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CourtMembers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    addCourtMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Ionescu D.",
+                 *       "phone": "0700 000 124",
+                 *       "firstDay": "2026-11-01",
+                 *       "lastDay": "2027-04-30"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtMemberInput"];
+            };
+        };
+        responses: {
+            /** @description The member. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtMember"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            409: components["responses"]["AlreadyACourtMember"];
+        };
+    };
+    updateCourtMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Ionescu D.",
+                 *       "phone": "0700 000 124",
+                 *       "firstDay": "2026-11-01",
+                 *       "lastDay": "2027-10-31"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtMemberInput"];
+            };
+        };
+        responses: {
+            /** @description The member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtMember"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtMemberNotFound"];
+            409: components["responses"]["AlreadyACourtMember"];
+        };
+    };
+    deleteCourtMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtMemberNotFound"];
         };
     };
     setManagedPrices: {

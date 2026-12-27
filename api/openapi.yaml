@@ -120,6 +120,8 @@ tags:
     description: The venue calendar's bookings and blocked times.
   - name: management-settings
     description: The venue calendar's courts, opening hours, closed days, booking rules and WhatsApp switch.
+  - name: management-members
+    description: The venue calendar's members, who pay the member's price.
   - name: management-team
     description: |
       For the Courtal team only (the `TEAM_EMAILS` setting): adding venues to the calendar and their admins,
@@ -4695,8 +4697,8 @@ paths:
         - **Two admins at once:** `version` is the one on the booking the admin was looking at. When the booking has
           changed since, the answer is `409` `booking-changed` and nothing is saved: load the schedule again.
         - **Moving it** to another court or time follows the same rules as adding one.
-        - **The price** is worked out again only when the court, the time or the length changes, at the venue's prices of
-          today.
+        - **The price** is worked out again only when the court, the time or the length changes, or when another phone
+          number makes it a member's or no longer one, at the venue's prices of today.
         - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
           for anything else.
       requestBody:
@@ -5038,6 +5040,125 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
+
+  /api/v1/management/members:
+    get:
+      tags: [management-members]
+      operationId: getCourtMembers
+      summary: The venue's members
+      description: |
+        Customers with a membership ("abonament"), by name, also those whose membership has ended. Only the venue's
+        admins ever see who is a member.
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourtMembers"
+              example:
+                members:
+                  - id: 7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    name: Ionescu D.
+                    phone: "+40700000124"
+                    firstDay: "2026-11-01"
+                    lastDay: "2027-04-30"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+    post:
+      tags: [management-members]
+      operationId: addCourtMember
+      summary: Add a member
+      description: |
+        From then on, a booking with this phone number costs the member's price when the membership is valid on the
+        day it starts, whether an admin, the WhatsApp bot or the player in the app makes it. Bookings already made
+        keep their price.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourtMemberInput"
+            example:
+              name: Ionescu D.
+              phone: 0700 000 124
+              firstDay: "2026-11-01"
+              lastDay: "2027-04-30"
+      responses:
+        "201":
+          description: The member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourtMember"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "409":
+          $ref: "#/components/responses/AlreadyACourtMember"
+
+  /api/v1/management/members/{memberId}:
+    parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [management-members]
+      operationId: updateCourtMember
+      summary: Change a member
+      description: |
+        Replaces the whole row. Renew a membership, or end it early, with its last day. Bookings already made keep
+        their price.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourtMemberInput"
+            example:
+              name: Ionescu D.
+              phone: 0700 000 124
+              firstDay: "2026-11-01"
+              lastDay: "2027-10-31"
+      responses:
+        "200":
+          description: The member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourtMember"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "404":
+          $ref: "#/components/responses/CourtMemberNotFound"
+        "409":
+          $ref: "#/components/responses/AlreadyACourtMember"
+    delete:
+      tags: [management-members]
+      operationId: deleteCourtMember
+      summary: Delete a member
+      description: For one added by mistake, or who asks for their data to be deleted. Their bookings stay.
+      responses:
+        "204":
+          description: The member is deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "404":
+          $ref: "#/components/responses/CourtMemberNotFound"
 
   /api/v1/management/prices:
     put:
@@ -9379,6 +9500,55 @@ components:
             - $ref: "#/components/schemas/OpeningHoursInput"
             - type: "null"
 
+    CourtMembers:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourtMember"
+
+    CourtMember:
+      type: object
+      description: A customer with a membership ("abonament") at a venue (COURTAL-298).
+      required: [id, name, phone, firstDay, lastDay]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+          description: With `+` and the country code. A member is known by it.
+        firstDay:
+          type: string
+          format: date
+        lastDay:
+          type: string
+          format: date
+          description: The last day it is valid.
+
+    CourtMemberInput:
+      type: object
+      required: [name, phone, firstDay, lastDay]
+      properties:
+        name:
+          $ref: "#/components/schemas/CustomerName"
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 24
+          description: Typed as people write it, as in a booking.
+        firstDay:
+          type: string
+          format: date
+        lastDay:
+          type: string
+          format: date
+          description: Not before `firstDay`.
+
     ManagedPrices:
       type: object
       description: What an hour costs at a venue (COURTAL-269).
@@ -9769,6 +9939,7 @@ components:
         - customerName
         - customerPhone
         - priceRon
+        - member
         - paid
         - noShow
         - status
@@ -9805,6 +9976,9 @@ components:
           type: integer
           format: int32
           description: In whole RON, kept from when it was booked; a later change of prices does not change it.
+        member:
+          type: boolean
+          description: Whether the price is a member's ("abonament").
         paid:
           type: boolean
         noShow:
@@ -10188,6 +10362,28 @@ components:
             title: Not a venue admin
             status: 403
             detail: This account does not manage a venue.
+    CourtMemberNotFound:
+      description: "`member-not-found`: no such member at this venue."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/member-not-found
+            title: Member not found
+            status: 404
+            detail: This member does not exist.
+    AlreadyACourtMember:
+      description: "`already-a-member`: someone with this phone number is a member here. Change their dates instead."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/already-a-member
+            title: Already a member
+            status: 409
+            detail: Someone with this phone number is already a member. Change their dates instead.
     ManagedCourtNotFound:
       description: No such court at this venue, or it was taken out.
       content:
@@ -10967,6 +11163,7 @@ components:
             customerName: Radu P.
             customerPhone: "+40700000111"
             priceRon: 180
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -10982,6 +11179,7 @@ components:
             customerName: Popescu A.
             customerPhone: "+40700000112"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -10997,6 +11195,7 @@ components:
             customerName: Elena S.
             customerPhone: "+40700000113"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11012,6 +11211,7 @@ components:
             customerName: Club juniori
             customerPhone: null
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11027,6 +11227,7 @@ components:
             customerName: Fam. Mureșan
             customerPhone: "+40700000116"
             priceRon: 240
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11042,6 +11243,7 @@ components:
             customerName: Ionescu D.
             customerPhone: "+40700000124"
             priceRon: 180
+            member: false
             paid: false
             noShow: false
             status: confirmed
@@ -11057,6 +11259,7 @@ components:
             customerName: Iarina
             customerPhone: "+40700000131"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11072,6 +11275,7 @@ components:
             customerName: Vlad T.
             customerPhone: "+40700000118"
             priceRon: 120
+            member: false
             paid: false
             noShow: false
             status: confirmed
@@ -11087,6 +11291,7 @@ components:
             customerName: Andrei M.
             customerPhone: "+40700000119"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11161,6 +11366,7 @@ components:
             customerName: Iarina
             customerPhone: "+40700000131"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11176,6 +11382,7 @@ components:
             customerName: Radu P.
             customerPhone: "+40700000111"
             priceRon: 180
+            member: false
             paid: true
             noShow: true
             status: confirmed
@@ -11191,6 +11398,7 @@ components:
             customerName: Popescu A.
             customerPhone: "+40700000112"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11206,6 +11414,7 @@ components:
             customerName: Club juniori
             customerPhone: null
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11221,6 +11430,7 @@ components:
             customerName: Iarina
             customerPhone: "+40700000131"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11236,6 +11446,7 @@ components:
             customerName: Andrei M.
             customerPhone: "+40700000119"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11251,6 +11462,7 @@ components:
             customerName: Elena S.
             customerPhone: "+40700000113"
             priceRon: 240
+            member: false
             paid: false
             noShow: false
             status: confirmed
@@ -11277,6 +11489,7 @@ components:
         customerName: Ionescu D.
         customerPhone: "+40700000124"
         priceRon: 180
+        member: false
         paid: false
         noShow: false
         status: confirmed
@@ -11295,6 +11508,7 @@ components:
         customerName: Ionescu D.
         customerPhone: "+40700000124"
         priceRon: 180
+        member: false
         paid: true
         noShow: false
         status: confirmed
@@ -11313,6 +11527,7 @@ components:
         customerName: Ionescu D.
         customerPhone: "+40700000124"
         priceRon: 180
+        member: false
         paid: false
         noShow: false
         status: cancelled
@@ -11332,6 +11547,7 @@ components:
             customerName: Ionescu D.
             customerPhone: "+40700000124"
             priceRon: 180
+            member: false
             paid: false
             noShow: false
             status: confirmed
@@ -11347,6 +11563,7 @@ components:
             customerName: Ionescu D.
             customerPhone: "+40700000124"
             priceRon: 120
+            member: false
             paid: true
             noShow: false
             status: confirmed
@@ -11430,6 +11647,7 @@ components:
               customerName: Andrei M.
               customerPhone: "+40700000119"
               priceRon: 120
+              member: false
               paid: true
               noShow: false
               status: confirmed

@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -44,13 +45,21 @@ public class CalendarBookings {
     private final Clock clock;
     private final BookingChanges changes;
     private final CourtPrices prices;
+    private final CourtMembers members;
 
-    CalendarBookings(CalendarStore store, JdbcTemplate jdbc, Clock clock, BookingChanges changes, CourtPrices prices) {
+    CalendarBookings(
+            CalendarStore store,
+            JdbcTemplate jdbc,
+            Clock clock,
+            BookingChanges changes,
+            CourtPrices prices,
+            CourtMembers members) {
         this.store = store;
         this.jdbc = jdbc;
         this.clock = clock;
         this.changes = changes;
         this.prices = prices;
+        this.members = members;
     }
 
     // ---------------------------------------------------------------- bookings
@@ -67,6 +76,7 @@ public class CalendarBookings {
         Court court = activeCourt(venueId, courtId, "court-not-found");
         notBeforeToday("startsAt", startsAt);
         String phone = phone(customerPhone);
+        boolean member = members.on(venueId, phone, startsAt).isPresent();
         return orTaken(() -> store.book(new CalendarStore.NewBooking(
                 venueId,
                 court.id(),
@@ -76,9 +86,10 @@ public class CalendarBookings {
                 "manual",
                 customerName.strip(),
                 phone,
-                prices.price(court, startsAt, lengthMinutes, false),
+                prices.price(court, startsAt, lengthMinutes, member),
                 paid,
-                null)));
+                null,
+                member)));
     }
 
     @Transactional
@@ -104,17 +115,21 @@ public class CalendarBookings {
             sport = sport(
                     court, c.sportId() != null ? c.sportId() : (court.sportIds().size() == 1 ? null : sport));
         }
-        int price = moved ? prices.price(court, starts, length, false) : b.priceRon();
         String name =
                 c.customerName() == null ? b.customerName() : c.customerName().strip();
         String phone = c.customerPhone() == null ? b.customerPhone() : phone(c.customerPhone());
+        // A membership that ended or was added since does not touch a booking that stays where it is.
+        boolean member = moved || !Objects.equals(phone, b.customerPhone())
+                ? members.on(venueId, phone, starts).isPresent()
+                : b.member();
+        int price = moved || member != b.member() ? prices.price(court, starts, length, member) : b.priceRon();
         String finalSport = sport;
         int[] updated = new int[1];
         orTaken(() -> CalendarStore.insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, sport_id = ?, customer_name = ?, customer_phone = ?,
-                    price_ron = ?, paid = ?, no_show = ?, version = version + 1, updated_at = now()
+                    price_ron = ?, member = ?, paid = ?, no_show = ?, version = version + 1, updated_at = now()
                 WHERE id = ? AND version = ? AND status = 'confirmed'
                 """,
                 court.id(),
@@ -124,6 +139,7 @@ public class CalendarBookings {
                 name,
                 phone,
                 price,
+                member,
                 c.paid() == null ? b.paid() : c.paid(),
                 c.noShow() == null ? b.noShow() : c.noShow(),
                 bookingId,
@@ -222,7 +238,7 @@ public class CalendarBookings {
         }
         return jdbc.query(
                 "SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,"
-                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show,"
+                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show,"
                         + " b.cancelled_by, b.block_reason, b.version"
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
                         + " WHERE b.venue_id = ? AND b.status = 'confirmed' AND b.starts_at >= ? AND b.starts_at < ?"
@@ -248,7 +264,7 @@ public class CalendarBookings {
         return jdbc.query(
                 """
                 SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,
-                       b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show,
+                       b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show,
                        b.cancelled_by, b.block_reason, b.version
                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
                 WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'

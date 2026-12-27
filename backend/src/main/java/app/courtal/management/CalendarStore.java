@@ -70,6 +70,7 @@ public class CalendarStore {
             String customerName,
             String customerPhone,
             int priceRon,
+            boolean member,
             boolean paid,
             boolean noShow,
             String cancelledBy,
@@ -92,7 +93,36 @@ public class CalendarStore {
             String customerPhone,
             int priceRon,
             boolean paid,
-            UUID idempotencyKey) {}
+            UUID idempotencyKey,
+            boolean member) {
+
+        public NewBooking(
+                UUID venueId,
+                UUID courtId,
+                String sportId,
+                Instant startsAt,
+                int lengthMinutes,
+                String source,
+                String customerName,
+                String customerPhone,
+                int priceRon,
+                boolean paid,
+                UUID idempotencyKey) {
+            this(
+                    venueId,
+                    courtId,
+                    sportId,
+                    startsAt,
+                    lengthMinutes,
+                    source,
+                    customerName,
+                    customerPhone,
+                    priceRon,
+                    paid,
+                    idempotencyKey,
+                    false);
+        }
+    }
 
     /** The court is taken for some of that time, by a booking or a block. */
     public static final class SlotTaken extends RuntimeException {
@@ -104,7 +134,7 @@ public class CalendarStore {
 
     private static final String BOOKING_COLUMNS = """
             b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status, b.sport_id,
-            b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show, b.cancelled_by,
+            b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show, b.cancelled_by,
             b.block_reason, b.version
             """;
 
@@ -292,8 +322,8 @@ public class CalendarStore {
         insert(() -> jdbc.update(
                 """
                 INSERT INTO court_bookings (id, venue_id, court_id, kind, starts_at, ends_at, sport_id, source,
-                                            customer_name, customer_phone, price_ron, paid, idempotency_key)
-                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            customer_name, customer_phone, price_ron, paid, idempotency_key, member)
+                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id,
                 b.venueId(),
@@ -306,7 +336,8 @@ public class CalendarStore {
                 b.customerPhone(),
                 b.priceRon(),
                 b.paid(),
-                b.idempotencyKey()));
+                b.idempotencyKey(),
+                b.member()));
         return booking(id).orElseThrow();
     }
 
@@ -408,6 +439,7 @@ public class CalendarStore {
             rs.getString("customer_name"),
             rs.getString("customer_phone"),
             rs.getInt("price_ron"),
+            rs.getBoolean("member"),
             rs.getBoolean("paid"),
             rs.getBoolean("no_show"),
             rs.getString("cancelled_by"),
