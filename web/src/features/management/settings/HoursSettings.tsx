@@ -2,17 +2,23 @@
 
 import { useRef, useState, type SyntheticEvent } from "react";
 
+import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import { bucharestToday, dateWithYear, fullDate } from "@/lib/dates";
+import { addDays, bucharestToday, dateWithYear, fullDate } from "@/lib/dates";
 
 import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { closuresOf, type Closure } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { Outside, type BookingsOutside } from "./Outside";
-import { addClosedDay, removeClosedDay, saveHours, type ClosedDay } from "./save";
+import { addClosedDay, removeClosedDay, reopenDays, saveHours, type ClosedDay } from "./save";
 import styles from "./settings.module.css";
+
+/** The longest closure the backend takes. */
+const YEAR = 365;
+
+type ToClose = Parameters<typeof addClosedDay>[0];
 
 /** Soonest first, and the whole venue before one court. */
 const inOrder = (days: ClosedDay[]) =>
@@ -52,17 +58,18 @@ export function HoursSettings() {
     say(messages.management.changesSaved);
   }
 
-  async function close(day: { date: string; courtId?: string; reason?: string }): Promise<boolean> {
+  async function close(day: ToClose): Promise<boolean> {
     setFailed(null);
     const outcome = await addClosedDay(day);
     if (outcome.status !== "done") {
       setFailed("day");
       return false;
     }
-    const { closedDay, outside: left } = outcome.value;
+    const { closedDays, outside: left } = outcome.value;
+    const ids = new Set(closedDays.map(({ id }) => id));
     change((now) => ({
       ...now,
-      closedDays: inOrder([...now.closedDays.filter(({ id }) => id !== closedDay.id), closedDay]),
+      closedDays: inOrder([...now.closedDays.filter(({ id }) => !ids.has(id)), ...closedDays]),
     }));
     setOutside(left.count > 0 ? left : null);
     return true;
@@ -83,6 +90,15 @@ export function HoursSettings() {
           reason: day.reason ?? undefined,
         }),
     });
+  }
+
+  async function openAll(closed: ClosedDay[]) {
+    setFailed(null);
+    const ids = closed.map(({ id }) => id);
+    const outcome = await reopenDays(ids);
+    if (outcome.status !== "done") return setFailed("day");
+    change((now) => ({ ...now, closedDays: now.closedDays.filter(({ id }) => !ids.includes(id)) }));
+    say(t.daysOpened);
   }
 
   return (
@@ -115,30 +131,35 @@ export function HoursSettings() {
         <p role="alert" className={styles.problem}>
           {failed === "day" ? messages.management.actionFailed : ""}
         </p>
-        {venue.closedDays.length > 0 && <ClosedDays onOpen={(day) => void open(day)} />}
+        {venue.closedDays.length > 0 && (
+          <ClosedDays onOpen={(day) => void open(day)} onOpenAll={(all) => void openAll(all)} />
+        )}
       </section>
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </>
   );
 }
 
-function ClosedDays({ onOpen }: { onOpen: (day: ClosedDay) => void }) {
+type Opening = { onOpen: (day: ClosedDay) => void; onOpenAll: (days: ClosedDay[]) => void };
+
+function ClosedDays(opening: Opening) {
   const venue = useVenue();
   return (
     <ul className={styles.list}>
       {closuresOf(venue.closedDays).map((closure) => (
-        <ClosureRow key={closure.days[0].id} closure={closure} onOpen={onOpen} />
+        <ClosureRow key={closure.days[0].id} closure={closure} {...opening} />
       ))}
     </ul>
   );
 }
 
-/** One closed day with its button, or several in a row that unfold to one row each. */
-function ClosureRow({ closure, onOpen }: { closure: Closure; onOpen: (day: ClosedDay) => void }) {
+/** One closed day with its button, or several in a row that open together or unfold to one row each. */
+function ClosureRow({ closure, onOpen, onOpenAll }: { closure: Closure } & Opening) {
   const t = useMessages().venueSettings;
   const language = useLanguage();
   const venue = useVenue();
   const [unfolded, setUnfolded] = useState(false);
+  const [asking, setAsking] = useState(false);
   const { from, to, courtIds, days } = closure;
   const nameOf = (courtId: string | null) =>
     courtId ? venue.courts.find(({ id }) => id === courtId)?.name : t.wholeVenue;
@@ -169,6 +190,11 @@ function ClosureRow({ closure, onOpen }: { closure: Closure; onOpen: (day: Close
           <span>{about}</span>
         </summary>
         {unfolded && (
+          <Button className={styles.openAll} onClick={() => setAsking(true)}>
+            {t.openAll}
+          </Button>
+        )}
+        {unfolded && (
           <ul>
             {days.map((day) => {
               const date = [fullDate(day.date, language), courtIds.length > 1 && nameOf(day.courtId)]
@@ -188,22 +214,32 @@ function ClosureRow({ closure, onOpen }: { closure: Closure; onOpen: (day: Close
           </ul>
         )}
       </details>
+      <ConfirmDialog
+        open={asking}
+        title={t.openAllTitle}
+        body={`${title}. ${about}`}
+        cancelLabel={t.keepClosed}
+        confirmLabel={t.openAll}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onOpenAll(days);
+        }}
+      />
     </li>
   );
 }
 
-function CloseDay({
-  onClose,
-}: {
-  onClose: (day: { date: string; courtId?: string; reason?: string }) => Promise<boolean>;
-}) {
+function CloseDay({ onClose }: { onClose: (day: ToClose) => Promise<boolean> }) {
   const messages = useMessages();
   const t = messages.venueSettings;
   const venue = useVenue();
   const [date, setDate] = useState("");
+  /** The last day, when there are several. */
+  const [until, setUntil] = useState("");
   const [courtId, setCourtId] = useState("");
   const [reason, setReason] = useState("");
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<{ at: "date" | "until"; text: string }>();
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -211,32 +247,50 @@ function CloseDay({
     event.preventDefault();
     if (busy) return;
     // The browser's own field also takes a day that has passed, when it is typed.
-    if (!date || date < bucharestToday()) {
-      setProblem(date ? t.datePassed : t.dateMissing);
-      form.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus();
+    const wrong =
+      !date || date < bucharestToday()
+        ? { at: "date" as const, text: date ? t.datePassed : t.dateMissing }
+        : until && (until < date || until > addDays(date, YEAR))
+          ? { at: "until" as const, text: until < date ? t.untilBefore : t.untilFar }
+          : undefined;
+    setProblem(wrong);
+    if (wrong) {
+      form.current?.querySelector<HTMLInputElement>(`input[name="${wrong.at}"]`)?.focus();
       return;
     }
-    setProblem("");
     setBusy(true);
     const done = await onClose({
       date,
+      until: until || undefined,
       courtId: courtId || undefined,
       reason: reason.trim() || undefined,
     });
     setBusy(false);
-    // The court and the reason stay, for a holiday of several days.
-    if (done) setDate("");
+    if (!done) return;
+    // The court and the reason stay, for the next closure.
+    setDate("");
+    setUntil("");
   }
 
   return (
     <form ref={form} noValidate className={styles.closeDay} onSubmit={(event) => void submit(event)}>
       <TextField
         type="date"
+        name="date"
         label={messages.management.date}
         value={date}
         min={bucharestToday()}
-        error={problem || undefined}
+        error={problem?.at === "date" ? problem.text : undefined}
         onChange={(event) => setDate(event.target.value)}
+      />
+      <TextField
+        type="date"
+        name="until"
+        label={t.closeUntil}
+        value={until}
+        min={date || bucharestToday()}
+        error={problem?.at === "until" ? problem.text : undefined}
+        onChange={(event) => setUntil(event.target.value)}
       />
       <ListField
         label={t.whatCloses}
@@ -256,7 +310,7 @@ function CloseDay({
         onChange={(event) => setReason(event.target.value)}
       />
       <Button type="submit" aria-busy={busy || undefined}>
-        {t.closeDay}
+        {until && until !== date ? t.closeDays : t.closeDay}
       </Button>
     </form>
   );

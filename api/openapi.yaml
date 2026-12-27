@@ -6204,10 +6204,10 @@ paths:
     post:
       tags: [management-settings]
       operationId: addClosedDay
-      summary: Close the venue or one court for a day
+      summary: Close the venue or one court for a day, or for several in a row
       description: |
-        Players cannot book that day. Bookings already made stay and are in the answer. Closing a day that is already
-        closed, for the same court or the whole venue, keeps one entry with the new reason.
+        Players cannot book on those days. Bookings already made stay and are in the answer. Closing a day that is
+        already closed, for the same court or the whole venue, keeps one entry with the new reason.
       requestBody:
         required: true
         content:
@@ -6219,17 +6219,17 @@ paths:
               reason: Crăciun
       responses:
         "201":
-          description: The closed day, and the bookings already made on it.
+          description: The closed days, soonest first, and the bookings already made on them.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClosedDaySaved"
               example:
-                closedDay:
-                  id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
-                  date: "2026-12-25"
-                  courtId: null
-                  reason: Crăciun
+                closedDays:
+                  - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                    date: "2026-12-25"
+                    courtId: null
+                    reason: Crăciun
                 outside:
                   count: 0
                   bookings: []
@@ -6241,6 +6241,30 @@ paths:
           $ref: "#/components/responses/NotAVenueAdmin"
         "404":
           $ref: "#/components/responses/ManagedCourtNotFound"
+
+  /api/v1/management/closed-days/reopen:
+    post:
+      tags: [management-settings]
+      operationId: reopenClosedDays
+      summary: Open several closed days again
+      description: All of them at once. Days that are open already, or are not this venue's, change nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClosedDaysToReopen"
+            example:
+              closedDayIds: [1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f]
+      responses:
+        "204":
+          description: The usual hours count again.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
 
   /api/v1/management/closed-days/{closedDayId}:
     parameters:
@@ -11180,6 +11204,10 @@ components:
           type: string
           format: date
           description: Today or later.
+        until:
+          type: string
+          format: date
+          description: The last day, for several in a row, at most a year after the first. Leave it out for one day.
         courtId:
           type: string
           format: uuid
@@ -11190,12 +11218,26 @@ components:
 
     ClosedDaySaved:
       type: object
-      required: [closedDay, outside]
+      required: [closedDays, outside]
       properties:
-        closedDay:
-          $ref: "#/components/schemas/ClosedDay"
+        closedDays:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClosedDay"
         outside:
           $ref: "#/components/schemas/BookingsOutside"
+
+    ClosedDaysToReopen:
+      type: object
+      required: [closedDayIds]
+      properties:
+        closedDayIds:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: string
+            format: uuid
 
     ManagedBookingRules:
       type: object

@@ -70,6 +70,16 @@ export function addClosedDay(body: Schemas["ClosedDayInput"], api: ApiClient = b
   );
 }
 
+/** Opens a whole closure again. */
+export function reopenDays(closedDayIds: string[], api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.POST("/api/v1/management/closed-days/reopen", {
+      body: { closedDayIds },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
 export function removeClosedDay(closedDayId: string, api: ApiClient = browserApi()) {
   return outcomeOf<unknown>(async () =>
     api.DELETE("/api/v1/management/closed-days/{closedDayId}", {

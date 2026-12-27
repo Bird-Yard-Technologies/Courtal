@@ -132,8 +132,8 @@ class ManagementSettingsTest extends ManagementTestSupport {
         JsonNode again = json.readTree(
                 call(ana.token(), "POST", "/api/v1/management/closed-days", closed.put("reason", "Revelion"))
                         .body());
-        assertThat(again.path("closedDay").path("id").asString())
-                .isEqualTo(c.path("closedDay").path("id").asString());
+        String id = c.path("closedDays").path(0).path("id").asString();
+        assertThat(again.path("closedDays").path(0).path("id").asString()).isEqualTo(id);
         assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
                         .path("closedDays"))
                 .hasSize(1);
@@ -151,12 +151,48 @@ class ManagementSettingsTest extends ManagementTestSupport {
                                                 .toString())),
                 400,
                 "validation");
-        String id = c.path("closedDay").path("id").asString();
         assertThat(call(ana.token(), "DELETE", "/api/v1/management/closed-days/" + id, null)
                         .statusCode())
                 .isEqualTo(204);
         assertProblem(
                 call(ana.token(), "DELETE", "/api/v1/management/closed-days/" + id, null), 404, "closed-day-not-found");
+    }
+
+    @Test
+    void aSeasonIsClosedAndOpenedAtOnce() throws Exception {
+        Admin ana = admin("ana");
+        Admin ion = admin("ion");
+        String path = "/api/v1/management/closed-days";
+        LocalDate last = day.plusDays(150);
+        ObjectNode winter = json.createObjectNode().put("date", day.toString()).put("reason", "Iarna");
+        // A day in the middle is closed already: it stays one entry.
+        store.addClosedDay(ana.venueId(), null, day.plusDays(3), "Turneu");
+        for (String bad : List.of(
+                day.minusDays(1).toString(), day.plusYears(1).plusDays(1).toString())) {
+            assertProblem(call(ana.token(), "POST", path, winter.put("until", bad)), 400, "validation");
+        }
+        HttpResponse<String> r = call(ana.token(), "POST", path, winter.put("until", last.toString()));
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
+        JsonNode closed = json.readTree(r.body()).path("closedDays");
+        assertThat(closed).hasSize(151);
+        assertThat(closed.path(150).path("date").asString()).isEqualTo(last.toString());
+        assertThat(closedDays(ana)).isEqualTo(151);
+
+        // Another venue's days stay closed, whoever asks.
+        ObjectNode ids = json.createObjectNode();
+        closed.forEach(one -> ids.withArray("closedDayIds").add(one.path("id").asString()));
+        assertThat(call(ion.token(), "POST", path + "/reopen", ids).statusCode())
+                .isEqualTo(204);
+        assertThat(closedDays(ana)).isEqualTo(151);
+        assertThat(call(ana.token(), "POST", path + "/reopen", ids).statusCode())
+                .isEqualTo(204);
+        assertThat(closedDays(ana)).isZero();
+    }
+
+    private int closedDays(Admin of) throws Exception {
+        return ok(call(of.token(), "GET", "/api/v1/management/venue", null))
+                .path("closedDays")
+                .size();
     }
 
     @Test
