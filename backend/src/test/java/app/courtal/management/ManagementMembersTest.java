@@ -136,4 +136,30 @@ class ManagementMembersTest extends ManagementTestSupport {
         assertThat(call(ana.token(), "DELETE", one, null).statusCode()).isEqualTo(204);
         assertThat(ok(call(ana.token(), "GET", MEMBERS, null)).path("members")).isEmpty();
     }
+
+    @Test
+    void deletingACustomersDataDeletesTheirMemberships() throws Exception {
+        Admin ana = admin("ana");
+        Admin mihai = admin("mihai");
+        for (String phone : List.of("0700 000 124", "0700 000 125")) {
+            call(ana.token(), "POST", MEMBERS, member(phone, day, day));
+            call(mihai.token(), "POST", MEMBERS, member(phone, day, day));
+        }
+
+        ok(call(
+                team().token(),
+                "POST",
+                "/api/v1/management/customers/anonymise",
+                json.createObjectNode().put("customerPhone", "0700 000 124")));
+        for (Admin a : List.of(ana, mihai)) {
+            JsonNode left = ok(call(a.token(), "GET", MEMBERS, null)).path("members");
+            assertThat(left).hasSize(1);
+            assertThat(left.path(0).path("phone").asString()).isEqualTo("+40700000125");
+        }
+
+        ok(call(team().token(), "POST", "/api/v1/management/venues/" + ana.venueId() + "/anonymise", null));
+        assertThat(ok(call(ana.token(), "GET", MEMBERS, null)).path("members")).isEmpty();
+        assertThat(ok(call(mihai.token(), "GET", MEMBERS, null)).path("members"))
+                .hasSize(1);
+    }
 }

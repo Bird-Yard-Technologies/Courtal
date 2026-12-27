@@ -100,6 +100,16 @@ public class CourtMembers {
         jdbc.update("DELETE FROM court_members WHERE id = ?", id);
     }
 
+    /** Forgets every member of a venue: a member without a name and phone is nobody, so the whole row goes. */
+    public void forgetAll(UUID venueId) {
+        jdbc.update("DELETE FROM court_members WHERE venue_id = ?", venueId);
+    }
+
+    /** Forgets this person's memberships at every venue. */
+    public void forget(String phone) {
+        jdbc.update("DELETE FROM court_members WHERE phone = ?", phone);
+    }
+
     private Member own(UUID venueId, UUID id) {
         return jdbc.query("SELECT * FROM court_members WHERE id = ? AND venue_id = ?", MEMBER, id, venueId).stream()
                 .findFirst()
