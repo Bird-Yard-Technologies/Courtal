@@ -121,6 +121,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           endsAt: at("11:00"),
           lengthMinutes: 120,
           version: 1,
+          seriesId: null,
         },
       ],
       playersToCall: [],
