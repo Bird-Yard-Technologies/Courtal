@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 
+import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
@@ -53,6 +54,11 @@ export type Chosen = Span & { courtId: string; date: string; taken: boolean };
 const IN_A_ROW = 4;
 
 type Reason = CourtBlock["reason"];
+export type PanelHandle = {
+  /** Moves what the panel is about to a free spot, and keeps the rest. False when it does not take it. */
+  take: (spot: Span & { courtId: string; date: string }) => boolean;
+};
+
 type Draft = {
   kind: "booking" | "block";
   name: string;
@@ -139,9 +145,11 @@ function Tiles<T extends string>({
  *   is taken before saving.
  * @param latest the booking or blocked time as the calendar has it now. When someone else changed it, the panel
  *   shows it as it is now and says so, before anything is saved over it (COURTAL-324).
+ * @param ref for a click on a free spot of the calendar while the panel is open.
  * @param onGone it was cancelled, removed or moved to another day meanwhile.
  */
 export function BookingPanel({
+  ref,
   open: opened,
   latest,
   schedule,
@@ -153,6 +161,7 @@ export function BookingPanel({
   onGone,
   onClose,
 }: {
+  ref?: Ref<PanelHandle>;
   open: PanelFor;
   latest?: CourtBooking | CourtBlock;
   schedule?: { dates: string[]; day: Schedule };
@@ -187,6 +196,25 @@ export function BookingPanel({
       setErrors((before) => ({ ...before, time: undefined }));
     }
   };
+
+  // Something that would be lost. A new booking's place and time are a click away, so those do not count.
+  const unsaved = isNew
+    ? Boolean(draft.name.trim() || draft.phone.trim() || draft.paid || draft.reason !== initial.reason)
+    : Object.keys(changes(initial, draft)).length > 0;
+  /** What was asked for with something unsaved, until the question is answered. */
+  const [leaving, setLeaving] = useState<{ then: () => void } | null>(null);
+  const askFirst = (then: () => void) => (unsaved ? setLeaving({ then }) : then());
+  // A booking that is only being looked at does not move: the click starts a new one.
+  const takesSpots = isNew || unsaved;
+  useImperativeHandle(ref, () => ({
+    take({ courtId, date, from, to }) {
+      if (!takesSpots) return false;
+      // A new booking gets the length there is room for, until another length is chosen.
+      const length = isNew && draft.length === initial.length ? to - from : draft.length;
+      if (!busy) set({ courtId, date, from, length });
+      return true;
+    },
+  }));
 
   const span = { courtId: draft.courtId, from: draft.from, to: draft.from + draft.length };
   const known = schedule?.dates.includes(draft.date) ? schedule.day : undefined;
@@ -418,9 +446,12 @@ export function BookingPanel({
             icon={open.booking.noShow ? "check" : undefined}
             onClick={() => {
               const { booking } = open;
-              void run(
-                () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
-                (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
+              askFirst(
+                () =>
+                  void run(
+                    () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
+                    (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
+                  ),
               );
             }}
           >
@@ -461,7 +492,26 @@ export function BookingPanel({
   );
 
   return (
-    <SidePanel title={title} onClose={onClose} footer={footer}>
+    <SidePanel
+      title={title}
+      onClose={() => askFirst(onClose)}
+      footer={footer}
+      unsaved={unsaved}
+      stays={(clicked) => takesSpots && clicked.closest("[data-spots]") !== null}
+    >
+      {/* Inside the panel, so a click in the question is not one outside it. */}
+      <ConfirmDialog
+        open={leaving !== null}
+        title={t.discardTitle}
+        body={t.discardBody}
+        cancelLabel={t.keepEditing}
+        confirmLabel={t.discard}
+        onCancel={() => setLeaving(null)}
+        onConfirm={() => {
+          setLeaving(null);
+          leaving?.then();
+        }}
+      />
       {isNew && (
         <ChoiceRow
           label={t.kind}

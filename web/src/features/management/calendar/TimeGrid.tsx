@@ -214,6 +214,8 @@ export function TimeGrid({
               <div
                 className={styles.spots}
                 data-open={open || undefined}
+                // For the side panel, which stays open and takes the time clicked here (BookingPanel.tsx).
+                data-spots={open || undefined}
                 {...(open
                   ? {
                       onPointerMove: (event: PointerEvent<HTMLElement>) => hover(event, column),

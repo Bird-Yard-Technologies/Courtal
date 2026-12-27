@@ -354,6 +354,80 @@ test("a day far ahead is the date the panel shows and saves (COURTAL-322)", asyn
   expect(calendar.changes).toMatchObject([{ call: "POST", body: { startsAt: "2027-05-04T07:00:00Z" } }]);
 });
 
+test.describe("what was typed is kept (COURTAL-326)", () => {
+  const question = (page: Page) => page.getByRole("alertdialog", { name: "Renunți la ce ai completat?" });
+
+  test("a click on a free spot moves the booking there, and the rest asks first", async ({ page }) => {
+    await setUpCalendar(page);
+    await page.goto("/");
+    await clickSpot(page, 1, "15:15");
+    const open = page.getByRole("dialog", { name: /^(Joi|Vineri), / });
+    await page.keyboard.type("Maria P.");
+    await open.getByRole("textbox", { name: "Telefon" }).fill("0700 000 150");
+    await open.getByRole("radio", { name: "90 min" }).click();
+
+    await clickSpot(page, 3, "14:15");
+    await expect(open).toHaveAccessibleName("Joi, 14:00");
+    await expect(open.getByRole("radio", { name: "Teren 3" })).toBeChecked();
+    await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Maria P.");
+    await expect(open.getByRole("textbox", { name: "Telefon" })).toHaveValue("0700 000 150");
+    await expect(open.getByRole("radio", { name: "90 min" })).toBeChecked();
+
+    // Another day, another booking, Escape and the close button.
+    const ways = {
+      "another day": () => page.getByRole("button", { name: "Ziua următoare" }).click(),
+      "another booking": () => tile(page, "Iarina").click(),
+      Escape: () => page.keyboard.press("Escape"),
+      "the close button": () => open.getByRole("button", { name: "Închide" }).click(),
+    };
+    for (const [way, leave] of Object.entries(ways)) {
+      await leave();
+      await expect(question(page), way).toBeVisible();
+      await question(page).getByRole("button", { name: "Continuă" }).click();
+      await expect(question(page)).toHaveCount(0);
+      await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Maria P.");
+      await expect(page.getByRole("heading", { level: 1, name: "Joi, 17 dec" })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+    expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
+    await question(page).getByRole("button", { name: "Renunță" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("an untouched panel closes at once, and a booking with changes asks", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    await page.goto("/");
+    await clickSpot(page, 1, "15:15");
+    await tile(page, "Iarina").click();
+    await expect(panel(page, "Joi, 15:00")).toHaveCount(0);
+    await page.getByRole("dialog", { name: "Iarina" }).getByRole("button", { name: "Modifică" }).click();
+    const open = panel(page, "Modifică");
+
+    // "Nu a venit" would drop the new name.
+    await open.getByRole("textbox", { name: "Nume" }).fill("Iarina B.");
+    await open.getByRole("button", { name: "Nu a venit" }).click();
+    await question(page).getByRole("button", { name: "Continuă" }).click();
+    expect(calendar.changes).toEqual([]);
+
+    // A free spot moves the booking, with its new name.
+    await clickSpot(page, 3, "14:15");
+    await expect(open.getByRole("combobox", { name: "Ora" })).toHaveValue(String(14 * 60));
+    await open.getByRole("button", { name: "Salvează" }).click();
+    await expect(open).toHaveCount(0);
+    expect(calendar.changes).toMatchObject([
+      { body: { courtId: "court-3", startsAt: "2026-12-17T12:00:00Z", customerName: "Iarina B." } },
+    ]);
+
+    // With nothing changed, a free spot starts a new booking.
+    await tile(page, "Andrei M.").click();
+    await page.getByRole("dialog", { name: "Andrei M." }).getByRole("button", { name: "Modifică" }).click();
+    await clickSpot(page, 1, "15:15");
+    await expect(open).toHaveCount(0);
+    await expect(panel(page, "Joi, 15:00").getByRole("textbox", { name: "Nume" })).toHaveValue("");
+  });
+});
+
 test("a member is quoted the price for members (COURTAL-323)", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.prices = {

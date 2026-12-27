@@ -8,7 +8,7 @@ import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } fro
 
 import { Button, ChoiceRow, IconButton, ListField, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
-import { BookingPanel, type Chosen, type PanelFor } from "./BookingPanel";
+import { BookingPanel, type Chosen, type PanelFor, type PanelHandle } from "./BookingPanel";
 import { BookingSearch } from "./BookingSearch";
 import styles from "./calendar.module.css";
 import { BlockCard, BookingCard } from "./cards";
@@ -72,6 +72,7 @@ export function CalendarView() {
   /** A booking the search found, until its day is here and its card opens. */
   const [found, setFound] = useState<CourtBooking | null>(null);
   const calendar = useRef<HTMLDivElement>(null);
+  const booker = useRef<PanelHandle>(null);
   const notices = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -293,14 +294,17 @@ export function CalendarView() {
           }
           chosen={chosen ?? undefined}
           onOpen={(item, anchor) => setCard({ ...item, anchor })}
-          onSpot={({ courtId, date: day, from, to }) =>
-            openPanel({ mode: "new", courtId, date: day, from, length: to - from })
-          }
+          onSpot={(spot) => {
+            if (booker.current?.take(spot)) return;
+            const { courtId, date: day, from, to } = spot;
+            openPanel({ mode: "new", courtId, date: day, from, length: to - from });
+          }}
         />
       </div>
       {panel && (
         <BookingPanel
           key={panel.key}
+          ref={booker}
           open={panel}
           latest={
             panel.mode === "booking"
