@@ -12,7 +12,8 @@ export type AppNotification = components["schemas"]["Notification"];
  * as being removed from a game.
  */
 export function sheetOf(
-  notification: Pick<AppNotification, "type" | "gameId" | "groupId" | "courtBookingId">,
+  notification: Pick<AppNotification, "type" | "gameId" | "groupId"> &
+    Partial<Pick<AppNotification, "courtBookingId">>,
 ): string | null {
   if (notification.gameId) {
     return `${notification.type === "chat_message" ? "chat" : "game"}:${notification.gameId}`;
