@@ -8,6 +8,7 @@ import { initialOf } from "@/components/cards";
 import { CityPill, ProfileButton, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
+import { MapCredit } from "@/components/shell";
 import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
@@ -235,15 +236,7 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
 
       <WhatsHappening userId={me?.id} mainSport={mainSport} reference={reference} />
 
-      {/* The map behind Home is drawn from OpenStreetMap's data (COURTAL-259). */}
-      <a
-        className={styles.mapCredit}
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {t.mapCredit}
-      </a>
+      <MapCredit />
     </div>
   );
 }

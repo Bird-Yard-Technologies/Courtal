@@ -72,7 +72,7 @@ export const GALLERY: readonly GalleryEntry[] = [
     title: "App shell",
     about:
       "The four tabs with the tab bar, the side rail on desktop, the light map on Home and a sample sheet on each tab.",
-    components: ["AppShell", "MapBackground"],
+    components: ["AppShell", "MapBackground", "MapCredit"],
   },
   {
     href: "/welcome",

@@ -46,6 +46,9 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const filter = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}: `) });
 const menu = (page: Page, name: string) => page.getByRole("menu", { name });
 const matches = (page: Page) => page.getByRole("list", { name: "Matches" });
+/** The drawings on the page: only the map behind it, not the kit's old one over it (COURTAL-263). */
+const maps = (page: Page) => page.locator('img[src*="/media/cluj-"]');
+const credit = (page: Page) => page.getByRole("link", { name: "Map © OpenStreetMap contributors" });
 const yours = (page: Page) => page.getByRole("region", { name: "Your requests" });
 const confirm = (page: Page) => page.getByRole("alertdialog");
 const findSheet = (page: Page) => page.locator('dialog[data-sheet="find"]');
@@ -66,6 +69,8 @@ async function pick(page: Page, name: string, option: string | RegExp) {
 
 test.describe("Find a match: searching and results", () => {
   test("Send request searches over the map, then shows the games that fit", async ({ page }) => {
+    // Two screens, each with a whole-page scan: more than 30 seconds on a busy machine.
+    test.slow();
     const server = await setUp(page, { requests: [] });
     await page.goto("/");
     await expect(yours(page)).toHaveCount(0);
@@ -86,6 +91,9 @@ test.describe("Find a match: searching and results", () => {
     await expect(page.getByRole("button", { name: /^Chats/ })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/\\?request=${server.nextId}$`));
+    await expect(maps(page)).toHaveCount(1);
+    await expect(maps(page)).toHaveAttribute("data-city", "cluj");
+    await expect(credit(page)).toBeVisible();
     await expectLayoutOk(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -98,6 +106,9 @@ test.describe("Find a match: searching and results", () => {
     await expect(first).toContainText("Intermediate");
     await expect(first).toContainText("Join");
     await expect(first).toContainText("19:30");
+    await expect(maps(page)).toHaveCount(1);
+    await expect(maps(page)).toHaveAttribute("data-city", "cluj");
+    await expect(credit(page)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expectLayoutOk(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
