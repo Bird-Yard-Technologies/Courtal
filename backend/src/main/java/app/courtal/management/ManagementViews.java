@@ -39,6 +39,7 @@ import org.springframework.stereotype.Component;
 public class ManagementViews {
 
     static final OpeningDayDto.WeekdayEnum[] WEEKDAYS = OpeningDayDto.WeekdayEnum.values();
+    private static final int WEEK = 7;
 
     private final CalendarStore store;
     private final CourtPrices prices;
@@ -101,14 +102,20 @@ public class ManagementViews {
         return out;
     }
 
-    private VenueCourtBookingDto bookable(Venue v, List<Court> courts, List<String> sports) {
+    /** The number of courts, their prices and surfaces are of those open in the coming week (COURTAL-353). */
+    private VenueCourtBookingDto bookable(Venue v, List<Court> all, List<String> sports) {
+        LocalDate today = LocalDate.now(clock.withZone(Availability.ZONE));
+        List<UUID> closed = store.closedThrough(v.id(), today, WEEK);
+        List<Court> open = all.stream().filter(c -> !closed.contains(c.id())).toList();
+        // With all of them closed for a while, it still says how many there are.
+        List<Court> courts = open.isEmpty() ? all : open;
         Map<Integer, List<Interval>> hours = store.openingHours(v.id(), null);
         Map<Court, Map<Integer, List<Interval>>> byCourt = new LinkedHashMap<>();
         for (Court c : courts) {
             Map<Integer, List<Interval>> own = store.openingHours(v.id(), c.id());
             byCourt.put(c, own.isEmpty() ? hours : own);
         }
-        OptionalInt from = prices.lowest(v.id(), byCourt, LocalDate.now(clock.withZone(Availability.ZONE)), 7);
+        OptionalInt from = prices.lowest(v.id(), byCourt, today, WEEK);
         boolean known = courts.stream().allMatch(c -> c.indoor() != null);
         return new VenueCourtBookingDto(
                 sports,

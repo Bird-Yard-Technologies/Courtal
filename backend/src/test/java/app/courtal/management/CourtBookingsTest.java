@@ -163,6 +163,24 @@ class CourtBookingsTest extends ManagementTestSupport {
         v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
         assertThat(v.path("courtBooking").path("coveredCourts").asInt()).isEqualTo(courts);
 
+        // A court closed for the whole coming week is not counted, and one closed for a day still is.
+        LocalDate today = LocalDate.now(Availability.ZONE);
+        UUID outdoor = store.addCourt(club.venueId(), "Teren de vara", List.of("tennis"), null, false, 50);
+        for (int i = 0; i < 7; i++) {
+            v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+            assertThat(v.path("courtBooking").path("courtCount").asInt()).isEqualTo(courts + 1);
+            store.addClosedDay(club.venueId(), outdoor, today.plusDays(i), "Iarna");
+        }
+        v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+        assertThat(v.path("courtBooking").path("courtCount").asInt()).isEqualTo(courts);
+        assertThat(v.path("courtBooking").path("priceFromRon").asInt()).isEqualTo(100);
+        // With all of them closed, it still says how many there are.
+        jdbc.update("UPDATE closed_days SET court_id = NULL WHERE court_id = ?", outdoor);
+        v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+        assertThat(v.path("courtBooking").path("courtCount").asInt()).isEqualTo(courts + 1);
+        jdbc.update("DELETE FROM closed_days WHERE venue_id = ?", club.venueId());
+        jdbc.update("DELETE FROM managed_courts WHERE id = ?", outdoor);
+
         // Switched off, its courts are not offered, but a booking made stays and can be cancelled.
         String id = booked(ana, "19:00").path("id").asString();
         store.setAppBookings(club.venueId(), false);

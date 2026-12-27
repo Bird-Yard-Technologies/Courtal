@@ -147,6 +147,7 @@
     "cancelBody": "{when}. The court becomes free for others.",
     "cancelGameBody": "Your game stays, without a court.",
     "keep": "Keep it",
+    "organiseLater": "You can organise a game on it from {day}.",
     "organiseHere": "Organise a game on it"
   },
   "games": {
