@@ -53,12 +53,13 @@ def add(number, entry):
         changed.notify_all()
 
 
-def title_of(number, tapped):
+def offered(number, tapped):
+    """The newest button or row with this id, whole or without its part after "@" (what the button is about)."""
     for entry in reversed(chats.get(number, [])):
         for choice in entry.get("choices", []):
-            if choice["id"] == tapped:
-                return choice["title"], bool(entry.get("opens_with"))
-    return None, False
+            if tapped in (choice["id"], choice["id"].split("@")[0]):
+                return choice["id"], choice["title"], bool(entry.get("opens_with"))
+    return None, None, False
 
 
 def deliver(request):
@@ -67,11 +68,11 @@ def deliver(request):
         return 400, {"error": "from must be a phone number with its country code, for example 40700000001"}
     message = {"from": number, "id": f"wamid.test.{uuid.uuid4()}", "timestamp": str(int(time.time()))}
     if "tap" in request:
-        title, from_list = title_of(number, request["tap"])
+        tapped, title, from_list = offered(number, request["tap"])
         if title is None:
             return 400, {"error": f"The bot has not offered {request['tap']!r} to {number}"}
         kind = "list_reply" if from_list else "button_reply"
-        message |= {"type": "interactive", "interactive": {"type": kind, kind: {"id": request["tap"], "title": title}}}
+        message |= {"type": "interactive", "interactive": {"type": kind, kind: {"id": tapped, "title": title}}}
         add(number, {"player": f"[{title}]"})
     elif "voice" in request:
         media_id = str(uuid.uuid4().int)[:15]

@@ -44,7 +44,23 @@ class BotTest {
     private static final String TOM = "447700900123";
 
     /** What the bot sent: the text, and the ids of the buttons or list rows under it. */
-    record Sent(String to, String body, List<String> choices, List<String> titles) {}
+    record Sent(String to, String body, List<String> choices, List<String> titles, List<String> taps) {
+
+        /** {@code taps} are the whole ids; {@code choices} leave out what each one is about (COURTAL-309). */
+        static Sent of(String to, String body, List<Choice> choices) {
+            return new Sent(
+                    to,
+                    body,
+                    choices.stream().map(c -> c.id().replaceAll("@.*", "")).toList(),
+                    choices.stream().map(Choice::title).toList(),
+                    choices.stream().map(Choice::id).toList());
+        }
+
+        /** The whole id of one of this message's buttons. */
+        String tap(String choice) {
+            return taps.get(choices.indexOf(choice));
+        }
+    }
 
     static final class RecordingSender extends WhatsAppSender {
 
@@ -58,32 +74,35 @@ class BotTest {
 
         @Override
         boolean text(String to, String body) {
-            sent.add(new Sent(to, body, List.of(), List.of()));
+            sent.add(Sent.of(to, body, List.of()));
             return true;
         }
 
         @Override
         boolean buttons(String to, String body, List<Choice> choices) {
-            sent.add(new Sent(
-                    to,
-                    body,
-                    choices.stream().map(Choice::id).toList(),
-                    choices.stream().map(Choice::title).toList()));
+            assertThat(choices).allMatch(c -> c.id().length() <= 256);
+            sent.add(Sent.of(to, body, choices));
             return true;
         }
 
         @Override
         boolean list(String to, String body, String button, List<Choice> rows) {
-            sent.add(new Sent(
-                    to,
-                    body,
-                    rows.stream().map(Choice::id).toList(),
-                    rows.stream().map(Choice::title).toList()));
+            assertThat(rows).allMatch(c -> c.id().length() <= 200);
+            sent.add(Sent.of(to, body, rows));
             return true;
         }
 
         Sent last() {
             return sent.getLast();
+        }
+
+        /** The whole id of the newest button like {@code choice}, or {@code choice} itself if none was sent. */
+        String newest(String choice) {
+            return sent.reversed().stream()
+                    .filter(s -> s.choices().contains(choice))
+                    .findFirst()
+                    .map(s -> s.tap(choice))
+                    .orElse(choice);
         }
     }
 
@@ -167,7 +186,7 @@ class BotTest {
     }
 
     private Sent pick(String from, String choice) {
-        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", "", choice));
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", "", sender.newest(choice)));
         return sender.last();
     }
 
@@ -190,6 +209,7 @@ class BotTest {
         Sent times = pick(from, "l:60");
         assertThat(times.titles()).first().isEqualTo("08:00-09:00");
         assertThat(times.choices()).hasSize(10).last().isEqualTo("m:1");
+        pick(from, "m:1");
         Sent later = pick(from, "m:2");
         assertThat(later.titles()).contains("19:00-20:00");
         return pick(from, at("2026-12-18T19:00"));
@@ -276,6 +296,100 @@ class BotTest {
         Sent english = say(ANDREI, "English");
         assertThat(english.titles()).containsExactly("New booking", "My bookings", "Română");
         assertThat(say(ANDREI, "my bookings").body()).isEqualTo("You have no upcoming bookings.");
+    }
+
+    /** Taps exactly this id, from a message further up in the chat. */
+    private Sent tapOld(String from, String wholeId) {
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", "", wholeId));
+        return sender.last();
+    }
+
+    @Test
+    void anOldBookButtonNeverBooksSomethingElse() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent tennis = pick(ANDREI, "n:profile");
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:padel");
+        pick(ANDREI, "d:2026-12-19");
+        pick(ANDREI, "l:90");
+        Sent padel = pick(ANDREI, at("2026-12-19T08:00"));
+        assertThat(padel.body()).startsWith("Padel la");
+
+        int before = sender.sent.size();
+        tapOld(ANDREI, tennis.tap("ok"));
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Mesajul acela e vechi, așa că nu am rezervat nimic în plus.");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+        // The confirmation the chat is at is shown again, and still books what it says.
+        assertThat(sender.last().body()).isEqualTo(padel.body());
+        tapOld(ANDREI, padel.tap("ok"));
+        assertThat(calendar.upcoming("+" + ANDREI))
+                .singleElement()
+                .satisfies(b -> assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-19T06:00:00Z")));
+    }
+
+    @Test
+    void everyOldButtonIsAnsweredAfterABooking() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        List<Sent> all = List.copyOf(sender.sent);
+        tapOld(ANDREI, confirm.tap("ok"));
+        for (Sent message : all) {
+            for (String tap : message.taps()) {
+                int before = sender.sent.size();
+                Sent answer = tapOld(ANDREI, tap);
+                assertThat(sender.sent).as(tap).hasSizeGreaterThan(before);
+                assertThat(answer.body())
+                        .as(tap)
+                        .doesNotContain("Ceva n-a mers")
+                        .doesNotContain("Nu mai sunt ore");
+            }
+        }
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        // "Another time" goes back to the times its message was about.
+        assertThat(tapOld(ANDREI, confirm.tap("chg")).body()).isEqualTo("Ore libere vineri 18 decembrie.");
+    }
+
+    @Test
+    void anOldTimeKeepsTheDayAndLengthOfItsOwnList() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        Sent days = sender.last();
+        pick(ANDREI, "d:2026-12-18");
+        Sent friday = pick(ANDREI, "l:60");
+        tapOld(ANDREI, days.tap("d:2026-12-19"));
+        pick(ANDREI, "l:120");
+
+        tapOld(ANDREI, friday.tap(at("2026-12-18T08:00")));
+        assertThat(pick(ANDREI, "n:profile").body())
+                .startsWith("Tenis la Baza demo Courtal, vineri 18 decembrie, 08:00-09:00,");
+    }
+
+    @Test
+    void bookingFromTheMenuStillWorksAndACancelledBookingIsSaidToBeGone() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        say(ANDREI, "meniu");
+        assertThat(tapOld(ANDREI, confirm.tap("ok")).body()).startsWith("Gata, ai rezervat: Teren 1, vineri 18");
+
+        String cancel = sender.last().taps().getFirst();
+        assertThat(tapOld(ANDREI, cancel).body()).startsWith("Am anulat:");
+        int before = sender.sent.size();
+        tapOld(ANDREI, cancel);
+        assertThat(sender.sent.get(before).body()).isEqualTo("Rezervarea aceea nu mai e printre cele viitoare.");
+    }
+
+    @Test
+    void aButtonFromBeforeThisVersionAsksTheCurrentQuestionAgain() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        for (String bare :
+                List.of("ok", "chg", "l:60", "t:1766077200", "m:1", "n:profile", "d:2026-12-18", "s:padel")) {
+            int before = sender.sent.size();
+            assertThat(tapOld(ANDREI, bare).body()).as(bare).isEqualTo("În ce zi?");
+            assertThat(sender.sent.get(before).body()).as(bare).startsWith("Mesajul acela e vechi");
+        }
     }
 
     @Test

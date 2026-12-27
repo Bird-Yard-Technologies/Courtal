@@ -113,6 +113,20 @@ class Bot implements MessageHandler {
                                 chat,
                                 "Booking isn't working right now. Try again in a few minutes.",
                                 "Rezervările nu merg acum. Încearcă din nou în câteva minute."));
+            } catch (RuntimeException e) {
+                // Never silence. The booking may have been made just before, so the player is sent to look first.
+                log.error("WhatsApp message {} could not be answered", m.id(), e);
+                chat.restart(true);
+                chat.step = Step.DONE;
+                sender.buttons(
+                        chat.phone,
+                        t(
+                                chat,
+                                "Something went wrong on my side. Check your bookings before you try again.",
+                                "Ceva n-a mers la mine. Uită-te la rezervările tale înainte să încerci din nou."),
+                        List.of(
+                                new Choice("menu:mine", t(chat, "My bookings", "Rezervările mele")),
+                                new Choice("menu:new", t(chat, "New booking", "Rezervare nouă"))));
             }
         });
     }
@@ -364,9 +378,12 @@ class Bot implements MessageHandler {
     }
 
     private void choose(Chat chat, IncomingMessage m, String choice) {
-        String value = choice.contains(":") ? choice.substring(choice.indexOf(':') + 1) : "";
+        String id = choice.contains("@") ? choice.substring(0, choice.indexOf('@')) : choice;
+        String kind = id.contains(":") ? id.substring(0, id.indexOf(':')) : id;
+        String value = id.contains(":") ? id.substring(id.indexOf(':') + 1) : "";
         try {
-            switch (choice.contains(":") ? choice.substring(0, choice.indexOf(':')) : choice) {
+            Chat.About about = Chat.About.of(choice);
+            switch (kind) {
                 case "menu" -> {
                     switch (value) {
                         case "mine" -> showMine(chat);
@@ -392,42 +409,77 @@ class Bot implements MessageHandler {
                     ask(chat, m);
                 }
                 case "s" -> {
+                    if (about.venueId() == null) {
+                        old(chat, m);
+                        return;
+                    }
+                    chat.backTo(about, Step.DAY);
                     chat.sportId = value;
-                    chat.step = Step.DAY;
                     ask(chat, m);
                 }
                 case "d" -> {
-                    chat.day = LocalDate.parse(value);
-                    chat.step = Step.LENGTH;
+                    if (about.sportId() == null) {
+                        old(chat, m);
+                        return;
+                    }
+                    LocalDate day = LocalDate.parse(value);
+                    chat.backTo(about, Step.LENGTH);
+                    chat.day = day;
                     ask(chat, m);
                 }
                 case "l" -> {
-                    chat.lengthMinutes = Integer.parseInt(value);
-                    chat.page = 0;
-                    chat.step = Step.TIME;
+                    if (about.day() == null) {
+                        old(chat, m);
+                        return;
+                    }
+                    int minutes = Integer.parseInt(value);
+                    chat.backTo(about, Step.TIME);
+                    chat.lengthMinutes = minutes;
                     ask(chat, m);
                 }
-                case "m" -> {
-                    chat.page = Integer.parseInt(value);
-                    chat.step = Step.TIME;
+                case "m", "chg" -> {
+                    if (about.lengthMinutes() == null) {
+                        old(chat, m);
+                        return;
+                    }
+                    int page = kind.equals("m") ? Integer.parseInt(value) : 0;
+                    chat.backTo(about, Step.TIME);
+                    chat.page = page;
                     ask(chat, m);
                 }
                 case "t" -> {
-                    chat.startsAt = Instant.ofEpochSecond(Long.parseLong(value));
-                    chat.bookingKey = null;
-                    chat.step = chat.name == null ? Step.NAME : Step.CONFIRM;
+                    if (about.lengthMinutes() == null) {
+                        old(chat, m);
+                        return;
+                    }
+                    Instant startsAt = Instant.ofEpochSecond(Long.parseLong(value));
+                    chat.backTo(about, chat.name == null ? Step.NAME : Step.CONFIRM);
+                    chat.startsAt = startsAt;
                     ask(chat, m);
                 }
                 case "n" -> {
+                    if (chat.step != Step.NAME || chat.startsAt == null || !chat.startsAt.equals(about.startsAt())) {
+                        old(chat, m);
+                        return;
+                    }
                     chat.name = m.profileName() == null ? m.text() : m.profileName();
                     chat.step = Step.CONFIRM;
                     ask(chat, m);
                 }
-                case "ok" -> book(chat, m);
-                case "chg" -> {
-                    chat.page = 0;
-                    chat.step = Step.TIME;
-                    ask(chat, m);
+                case "ok" -> {
+                    // Only the booking its own message described: any change since gave the chat another key, or none.
+                    if (chat.bookingKey == null || !chat.bookingKey.equals(about.bookingKey())) {
+                        text(
+                                chat,
+                                t(
+                                        chat,
+                                        "That message is an old one, so nothing more was booked.",
+                                        "Mesajul acela e vechi, așa că nu am rezervat nimic în plus."));
+                        buttons(chat, m);
+                        return;
+                    }
+                    chat.step = Step.CONFIRM;
+                    book(chat, m);
                 }
                 case "c" -> {
                     chat.pendingCancel = null;
@@ -436,9 +488,20 @@ class Bot implements MessageHandler {
                 default -> ask(chat, m);
             }
         } catch (IllegalArgumentException | java.time.DateTimeException e) {
-            // A choice from an old message that no longer makes sense: ask the current question again.
-            ask(chat, m);
+            // An id this version does not know.
+            old(chat, m);
         }
+    }
+
+    /** A button that no longer means anything: says so, and shows where the chat is now. */
+    private void old(Chat chat, IncomingMessage m) {
+        text(
+                chat,
+                t(
+                        chat,
+                        "That message is an old one. Let's go on from here.",
+                        "Mesajul acela e vechi. Continuăm de aici."));
+        buttons(chat, m);
     }
 
     /** Asks the question of the chat's step, skipping a step that has only one answer. */
@@ -473,7 +536,7 @@ class Bot implements MessageHandler {
                     return;
                 }
                 List<Choice> choices = sports.stream()
-                        .map(s -> new Choice("s:" + s, texts.sport(chat, s)))
+                        .map(s -> new Choice(chat.about("s:" + s), texts.sport(chat, s)))
                         .toList();
                 String body = venue.name() + ". " + t(chat, "What would you like to play?", "Ce vrei să joci?");
                 if (choices.size() <= WhatsAppSender.MAX_BUTTONS) {
@@ -494,7 +557,7 @@ class Bot implements MessageHandler {
                     return;
                 }
                 List<Choice> choices = lengths.stream()
-                        .map(l -> new Choice("l:" + l, l + " min"))
+                        .map(l -> new Choice(chat.about("l:" + l), l + " min"))
                         .toList();
                 if (choices.size() <= WhatsAppSender.MAX_BUTTONS) {
                     sender.buttons(chat.phone, t(chat, "How long?", "Cât timp?"), choices);
@@ -514,7 +577,7 @@ class Bot implements MessageHandler {
                     sender.buttons(
                             chat.phone,
                             question + " " + t(chat, "Or write another one.", "Sau scrie altul."),
-                            List.of(new Choice("n:profile", m.profileName())));
+                            List.of(new Choice(chat.about("n:profile"), m.profileName())));
                 } else {
                     text(chat, question);
                 }
@@ -537,8 +600,8 @@ class Bot implements MessageHandler {
                         chat.phone,
                         summary,
                         List.of(
-                                new Choice("ok", t(chat, "Book", "Rezervă")),
-                                new Choice("chg", t(chat, "Another time", "Altă oră"))));
+                                new Choice(chat.about("ok"), t(chat, "Book", "Rezervă")),
+                                new Choice(chat.about("chg"), t(chat, "Another time", "Altă oră"))));
             }
             default -> menu(chat);
         }
@@ -550,7 +613,7 @@ class Bot implements MessageHandler {
         List<Choice> rows = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             LocalDate d = today.plusDays(i);
-            rows.add(new Choice("d:" + d, Texts.dayShort(chat, d, today)));
+            rows.add(new Choice(chat.about("d:" + d), Texts.dayShort(chat, d, today)));
         }
         return rows;
     }
@@ -572,10 +635,10 @@ class Bot implements MessageHandler {
         int from = Math.min(chat.page * TIMES_PER_PAGE, Math.max(0, slots.size() - 1));
         List<Slot> page = slots.subList(from, Math.min(slots.size(), from + TIMES_PER_PAGE));
         List<Choice> rows = new ArrayList<>();
-        page.forEach(
-                s -> rows.add(new Choice("t:" + s.startsAt().getEpochSecond(), Texts.hours(s.startsAt(), s.endsAt()))));
+        page.forEach(s -> rows.add(
+                new Choice(chat.about("t:" + s.startsAt().getEpochSecond()), Texts.hours(s.startsAt(), s.endsAt()))));
         if (from + TIMES_PER_PAGE < slots.size()) {
-            rows.add(new Choice("m:" + (chat.page + 1), t(chat, "Later", "Mai târziu")));
+            rows.add(new Choice(chat.about("m:" + (chat.page + 1)), t(chat, "Later", "Mai târziu")));
         }
         sender.list(
                 chat.phone,
@@ -700,6 +763,13 @@ class Bot implements MessageHandler {
     private void cancel(Chat chat, UUID bookingId) {
         boolean mine = calendar.upcoming("+" + chat.phone).stream().anyMatch(b -> b.id().equals(bookingId));
         if (!mine) {
+            // Cancelled already, over, or not theirs: never said which.
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "That booking isn't among your upcoming ones any more.",
+                            "Rezervarea aceea nu mai e printre cele viitoare."));
             showMine(chat);
             return;
         }

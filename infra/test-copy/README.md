@@ -40,6 +40,8 @@ python infra/test-copy/test-copy.py whatsapp 40700000001 --tap "d:2026-12-28"
 python infra/test-copy/test-copy.py whatsapp 40700000001 --voice note.ogg
 ```
 
+A short id such as `d:2026-12-28` taps the newest button like it. To tap one further up in the chat, give its whole id, with the part after `@`.
+
 A number that starts with 40 is answered in Romanian, any other in English. The whole conversation is at `http://localhost:8389/chat/40700000001`, and scripts can use `POST http://localhost:8389/send` (see `whatsapp.py`).
 
 Without `OPENAI_API_KEY` in your environment the bot uses its buttons. With it, typed and spoken messages go to OpenAI and cost a little: send only made-up ones.
