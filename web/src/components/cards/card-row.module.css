@@ -1,5 +1,7 @@
 .wrapper {
   position: relative;
+  /* The middle of the cards: the row has more room below them than above. */
+  --row-arrows-shift: -7px;
 }
 
 /* Cards 304 px wide that snap to the left edge, running to the screen's edges. */
@@ -28,41 +30,4 @@
 
 .item > * {
   width: 100%;
-}
-
-/* The arrows, over the cards' edges, only where there is a mouse. */
-.arrow {
-  display: none;
-  position: absolute;
-  top: calc(50% - 7px - 22px);
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-button);
-  background: var(--color-white);
-  box-shadow: var(--shadow-control);
-  color: var(--color-abyss);
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .arrow {
-    display: flex;
-  }
-}
-
-.arrow:focus-visible {
-  outline: 2px solid var(--color-green);
-  outline-offset: 2px;
-}
-
-.previous {
-  left: -14px;
-}
-
-.next {
-  right: -14px;
 }

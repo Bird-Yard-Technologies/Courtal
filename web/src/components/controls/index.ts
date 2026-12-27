@@ -4,6 +4,7 @@ export { Chip, type ChipProps } from "./Chip";
 export { DayButton, type DayButtonProps } from "./DayButton";
 export { LoadFailed } from "./LoadFailed";
 export { RadioGroup, type RadioGroupProps, type RadioOption } from "./RadioGroup";
+export { RowArrows, type RowArrowsProps } from "./RowArrows";
 export { RowButton, type RowButtonProps } from "./RowButton";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./SegmentedControl";
 export { Switch, SwitchRow, type SwitchProps, type SwitchRowProps } from "./Switch";
