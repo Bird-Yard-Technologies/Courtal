@@ -305,6 +305,7 @@
     "notPaidLabel": "{name}, not paid",
     "sendRequests": "Send payment requests",
     "sendReminder": "Send a reminder",
+    "shareUpdated": "Whoever has not paid now sees the new amount.",
     "requestsSent": "Requests sent, {method}",
     "sentRevolut": "Revolut",
     "sentTransfer": "bank transfer",

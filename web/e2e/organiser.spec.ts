@@ -859,6 +859,21 @@ test.describe("Split the cost (COURTAL-94)", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("a price with a comma stays that price, and a corrected one reaches the players (COURTAL-381)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = { ...server.cost, method: "cash", requestsSentAt: "2026-12-10T12:00:00Z" };
+    await openSheet(page);
+    await price(page).fill("85,50");
+    await expect(cost(page)).toContainText("29 RON");
+    await price(page).press("Enter");
+    await expect(price(page)).toHaveValue("86");
+    await expect(toast(page, "Whoever has not paid now sees the new amount.")).toBeVisible();
+    expect(server.cost.calls).toEqual(["save 86 cash null"]);
+  });
+
   test("marks players as paid and not paid", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     server.cost = { ...server.cost, priceRon: 120, method: "cash", requestsSentAt: "2026-12-10T12:00:00Z" };

@@ -96,6 +96,17 @@ public class CostSplits {
                         .addValue("details", details)
                         .addValue("now", now())
                         .addValue("game", gameId));
+        // A corrected price: whoever has not paid sees what they owe now, not the old amount (COURTAL-381).
+        jdbc.update(
+                """
+                UPDATE payment_requests r SET amount_ron = :amount, method = :method
+                FROM memberships m
+                WHERE m.id = r.membership_id AND r.game_id = :game AND NOT m.paid AND
+                """ + IN_THE_SPLIT,
+                new MapSqlParameterSource()
+                        .addValue("amount", share(input.getPriceRon(), filledSpots(gameId)))
+                        .addValue("method", input.getMethod().getValue())
+                        .addValue("game", gameId));
         // A repeating game: the next games of its series get the same price and way to pay (E10).
         jdbc.update("""
                 UPDATE game_series s

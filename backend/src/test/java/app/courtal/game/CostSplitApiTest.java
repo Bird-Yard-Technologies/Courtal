@@ -117,6 +117,35 @@ class CostSplitApiTest extends GameTestSupport {
     }
 
     @Test
+    void aCorrectedPriceReachesWhoeverHasNotPaid() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false));
+        ok(joinByLink(mara, game, "mid"));
+        ok(joinByLink(ion, game, "def"));
+        ok(setSplit(andrei, game, 8550, "cash", null));
+        JsonNode sent = ok(call(andrei.token(), "POST", requests(game), null));
+        ok(call(
+                andrei.token(),
+                "PUT",
+                path(game) + "/players/" + membership(sent, "Ion"),
+                json.createObjectNode().put("paid", true)));
+
+        ok(setSplit(andrei, game, 86, "transfer", "RO49AAAA1B31007593840000"));
+        JsonNode hers = ok(call(mara.token(), "GET", myPayment(game), null));
+        assertThat(hers.get("amountRon").asInt()).isEqualTo(22);
+        assertThat(hers.get("method").asString()).isEqualTo("transfer");
+        assertThat(ok(call(ion.token(), "GET", myPayment(game), null))
+                        .get("amountRon")
+                        .asInt())
+                .as("what he paid stays")
+                .isEqualTo(2138);
+        assertThat(notes(mara, "payment_request")).as("nobody is asked twice").hasSize(1);
+        assertThat(notes(mara, "payment_reminder")).isEmpty();
+    }
+
+    @Test
     void aReminderAsksPeopleWhoJoinedAfterTheRequestsForTheCurrentShare() throws Exception {
         Person andrei = person("andrei", "en");
         Person mara = person("mara", "ro");

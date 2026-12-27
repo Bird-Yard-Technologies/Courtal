@@ -21,7 +21,8 @@ import {
   inputOf,
   methodLabel,
   payToLine,
-  priceDigits,
+  priceOf,
+  priceText,
   requestsSentText,
   revolutLink,
   shareOf,
@@ -32,6 +33,7 @@ import {
   type Draft,
   type MyPayment,
   type PaymentMethod,
+  wholeRon,
 } from "./cost-split";
 import type { GameDetail } from "./detail";
 import styles from "./game.module.css";
@@ -116,7 +118,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
     const now = latest.current?.gameId === game.id ? latest.current.split : current;
     const input = inputOf(next);
     if (!input) {
-      if (next.price && Number.parseInt(next.price, 10) > MAX_PRICE) showToast(t.priceTooHigh);
+      if (wholeRon(next.price) > MAX_PRICE) showToast(t.priceTooHigh);
       return now;
     }
     if (!differs(input, now)) return now;
@@ -129,6 +131,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
       });
       if (data) {
         keep(data);
+        if (now.requestsSentAt && data.shareRon !== now.shareRon) showToast(t.shareUpdated);
         return data;
       }
     } catch {
@@ -215,7 +218,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
   async function send() {
     if (busy) return;
     if (!inputOf(shown)) {
-      showToast(Number.parseInt(shown.price, 10) > MAX_PRICE ? t.priceTooHigh : t.noPrice);
+      showToast(wholeRon(shown.price) > MAX_PRICE ? t.priceTooHigh : t.noPrice);
       return;
     }
     setBusy(true);
@@ -262,14 +265,19 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
           <input
             id={`${titleId}-price`}
             className={styles.priceInput}
-            inputMode="numeric"
+            inputMode="decimal"
             enterKeyHint="done"
             autoComplete="off"
-            maxLength={5}
+            maxLength={9}
             value={shown.price}
-            onChange={(event) => setDraft({ ...shown, price: priceDigits(event.target.value) })}
+            onChange={(event) => setDraft({ ...shown, price: priceText(event.target.value) })}
             onKeyDown={blurOnEnter}
-            onBlur={() => void save(shown)}
+            onBlur={() => {
+              // In whole RON, as everybody is asked for it.
+              const next = { ...shown, price: String(priceOf(shown) ?? shown.price) };
+              if (next.price !== shown.price) setDraft(next);
+              void save(next);
+            }}
           />
           <span className={styles.priceUnit} aria-hidden="true">
             {t.ron}
