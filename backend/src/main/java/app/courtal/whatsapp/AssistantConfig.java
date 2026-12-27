@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.ai.AiPrices;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +24,7 @@ class AssistantConfig {
     };
 
     @Bean
-    LanguageModel languageModel(WhatsAppSettings settings, JsonMapper json) {
+    LanguageModel languageModel(WhatsAppSettings settings, JsonMapper json, AiPrices prices) {
         return settings.openaiApiKey().isEmpty()
                 ? OFF
                 : new OpenAIModel(
@@ -31,6 +32,7 @@ class AssistantConfig {
                         settings.openaiModel(),
                         settings.openaiReasoningEffort(),
                         settings.openaiBaseUrl(),
-                        json);
+                        json,
+                        prices);
     }
 }

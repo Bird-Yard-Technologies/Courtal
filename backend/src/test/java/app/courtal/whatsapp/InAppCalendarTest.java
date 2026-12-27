@@ -3,6 +3,7 @@ package app.courtal.whatsapp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.IntegrationTest;
+import app.courtal.ai.FakeBudget;
 import app.courtal.management.Availability;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore;
@@ -217,8 +218,10 @@ class InAppCalendarTest extends IntegrationTest {
                         calendar,
                         new BotTest.SportNames(),
                         java.time.Clock.systemUTC(),
-                        JsonMapper.builder().build()),
-                BotTest.NO_VOICE);
+                        JsonMapper.builder().build(),
+                        new FakeBudget()),
+                BotTest.NO_VOICE,
+                new FakeBudget());
         String phone = "40700000077";
         java.util.function.BiConsumer<String, String> tap = (choice, title) ->
                 bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, choice));

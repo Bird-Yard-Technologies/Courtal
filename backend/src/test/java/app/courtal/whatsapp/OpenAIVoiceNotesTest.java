@@ -2,6 +2,7 @@ package app.courtal.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.courtal.ai.AiPricesTest;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -89,9 +90,10 @@ class OpenAIVoiceNotesTest {
     @Test
     void aVoiceNoteIsDownloadedFromMetaAndWrittenDownByOpenAI() throws IOException {
         String base = startFakes("Vreau tenis mâine la 19.");
-        OpenAIVoiceNotes voice = new OpenAIVoiceNotes(settings(base, base + "/v1", "openai-key"), "", JSON);
+        OpenAIVoiceNotes voice =
+                new OpenAIVoiceNotes(settings(base, base + "/v1", "openai-key"), "", JSON, AiPricesTest.PRICES);
 
-        assertThat(voice.words("1234567890")).contains("Vreau tenis mâine la 19.");
+        assertThat(voice.hear("1234567890").words()).contains("Vreau tenis mâine la 19.");
 
         assertThat(calls)
                 .containsExactly("GET /v23.0/1234567890", "GET /media/voice-1", "POST /v1/audio/transcriptions");
@@ -112,20 +114,21 @@ class OpenAIVoiceNotesTest {
     void aNoteTooLargeIsNotDownloadedAndBadIdsAreNotLookedUp() throws IOException {
         String base = startFakes("x");
         reportedSize = OpenAIVoiceNotes.MAX_BYTES + 1;
-        OpenAIVoiceNotes voice = new OpenAIVoiceNotes(settings(base, base + "/v1", "openai-key"), "", JSON);
+        OpenAIVoiceNotes voice =
+                new OpenAIVoiceNotes(settings(base, base + "/v1", "openai-key"), "", JSON, AiPricesTest.PRICES);
 
-        assertThat(voice.words("1234567890")).isEmpty();
-        assertThat(voice.words("../../me")).isEmpty();
+        assertThat(voice.hear("1234567890").words()).isEmpty();
+        assertThat(voice.hear("../../me").words()).isEmpty();
         assertThat(calls).containsExactly("GET /v23.0/1234567890");
     }
 
     @Test
     void withoutTheOpenAIKeyNothingIsHeard() throws IOException {
         String base = startFakes("x");
-        OpenAIVoiceNotes voice = new OpenAIVoiceNotes(settings(base, base + "/v1", ""), "", JSON);
+        OpenAIVoiceNotes voice = new OpenAIVoiceNotes(settings(base, base + "/v1", ""), "", JSON, AiPricesTest.PRICES);
 
         assertThat(voice.on()).isFalse();
-        assertThat(voice.words("1234567890")).isEmpty();
+        assertThat(voice.hear("1234567890").words()).isEmpty();
         assertThat(calls).isEmpty();
     }
 
@@ -148,9 +151,10 @@ class OpenAIVoiceNotesTest {
         String base = startFakes("unused");
         audio = speech.body();
         reportedSize = audio.length;
-        OpenAIVoiceNotes voice = new OpenAIVoiceNotes(settings(base, "https://api.openai.com/v1", key), "", JSON);
+        OpenAIVoiceNotes voice =
+                new OpenAIVoiceNotes(settings(base, "https://api.openai.com/v1", key), "", JSON, AiPricesTest.PRICES);
 
-        String words = voice.words("1234567890").orElseThrow().toLowerCase();
+        String words = voice.hear("1234567890").words().orElseThrow().toLowerCase();
 
         assertThat(words).contains("tenis").contains("mâine");
         assertThat(words).containsAnyOf("19", "nouăsprezece");

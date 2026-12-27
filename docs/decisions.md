@@ -342,8 +342,23 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - **Voice messages work like typed ones** (COURTAL-255): the bot downloads the note from Meta and OpenAI's speech-to-text writes it down (`OPENAI_TRANSCRIBE_MODEL`, `gpt-4o-mini-transcribe`). The audio is not stored, and neither it nor its words are logged.
   - **The model is a setting** (`OPENAI_MODEL`, `gpt-6-luna`, OpenAI's cheap and fast GPT-6 tier), so another one can replace it without a code change. OpenAI does not keep the conversations (`store: false`).
   - **Fallback:** without the API key, or when the model is down or declines, the bot uses the button flow.
+- **Limits:** what each person may spend, and which topics it answers, are in D36, which replaces "Anything else gets a relevant answer" above.
 - **Still open:** OpenAI becomes a processor of what players type or say to the bot; the privacy policy has to say so (D15).
 - **Decided by:** David Biris
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-253
 
+### D36 · A voice assistant in the app, and limits on what AI may cost
+- **Decision:** the app gets an assistant you can talk to on a phone, like Siri: a button in the middle of the bottom bar opens a sheet, you speak Romanian or English, and it answers aloud and in text. It does what the WhatsApp bot does, with the same functions.
+  - **50 US cents a month per person,** at most, for WhatsApp and the app together, counted by the server from the use OpenAI reports. An account and the WhatsApp number linked to it are one person.
+  - **Voice in the app has its own limit,** 3 minutes per person and week, Monday to Sunday. WhatsApp's voice notes do not use it up, because hearing one costs about a tenth as much; they count towards the 50 cents.
+  - **A limit for everyone together per day,** 5 US dollars, so that many accounts cannot run up a bill.
+  - **At a limit nothing breaks:** the app works by hand and the WhatsApp bot goes on with its buttons. The person is told when they are close, and when it starts again.
+  - **Only Courtal topics:** courts, bookings, games, levels and how Courtal works. Anything else gets one short sentence that leads back, and several tries in a row pause the assistant for a while.
+  - **All the numbers are settings,** and so are OpenAI's prices, which change together with the model.
+  - **Only totals per day are kept,** never what was said, and for two months at most.
+- **Not for the public yet:** the voice assistant stays closed until the privacy policy says that the voice goes to OpenAI (D15).
+- **What this changes:** D34's answers to anything else, and its cost.
+- **Decided by:** David Biris (50 cents, a weekly voice limit, only Courtal topics). The 3 minutes and the 5 dollars are starting values, to be changed once real costs are known.
+- **Date:** 2026-12-27
+- **Jira:** COURTAL-301

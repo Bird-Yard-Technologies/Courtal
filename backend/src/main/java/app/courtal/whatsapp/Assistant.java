@@ -1,5 +1,7 @@
 package app.courtal.whatsapp;
 
+import app.courtal.ai.AiBudget;
+import app.courtal.ai.AiPerson;
 import app.courtal.whatsapp.LanguageModel.Conversation;
 import app.courtal.whatsapp.LanguageModel.Reply;
 import app.courtal.whatsapp.LanguageModel.ToolAnswer;
@@ -56,6 +58,8 @@ class Assistant {
         BOOK,
         /** A cancel is proposed for {@link Result#bookingId()}. */
         PROPOSED_CANCEL,
+        /** The player, or all of Courtal, may spend no more on the model for now (COURTAL-303). */
+        LIMIT_REACHED,
         /** Not handled: the bot uses its buttons. */
         NOT_HANDLED
     }
@@ -63,6 +67,7 @@ class Assistant {
     record Result(Kind kind, String text, UUID bookingId) {
 
         static final Result NOT_HANDLED = new Result(Kind.NOT_HANDLED, null, null);
+        static final Result LIMIT_REACHED = new Result(Kind.LIMIT_REACHED, null, null);
     }
 
     static final String INSTRUCTIONS = """
@@ -188,9 +193,11 @@ class Assistant {
     private final Texts texts;
     private final Clock clock;
     private final JsonMapper json;
+    private final AiBudget budget;
     private final Map<String, Deque<Instant>> recent = new ConcurrentHashMap<>();
 
-    Assistant(LanguageModel model, VenueCalendar calendar, Texts texts, Clock clock, JsonMapper json) {
+    Assistant(LanguageModel model, VenueCalendar calendar, Texts texts, Clock clock, JsonMapper json, AiBudget budget) {
+        this.budget = budget;
         this.model = model;
         this.calendar = calendar;
         this.texts = texts;
@@ -208,6 +215,7 @@ class Assistant {
             return Result.NOT_HANDLED;
         }
         Work work = new Work(chat, m);
+        AiPerson person = AiPerson.ofPhone(chat.phone);
         try {
             // The bot has already added this message to the history; the model gets it as the new message instead.
             List<LanguageModel.Turn> earlier = new ArrayList<>(chat.history);
@@ -218,7 +226,11 @@ class Assistant {
             }
             Conversation c = model.start(INSTRUCTIONS, context(chat), TOOLS, earlier, m.text());
             for (int i = 0; i < MAX_CALLS; i++) {
+                if (!budget.check(person).allowed()) {
+                    return Result.LIMIT_REACHED;
+                }
                 Reply reply = c.next();
+                budget.spend(person, reply.costMicros());
                 if (reply.refused()) {
                     log.info("WhatsApp message {}: the model declined", m.id());
                     return Result.NOT_HANDLED;

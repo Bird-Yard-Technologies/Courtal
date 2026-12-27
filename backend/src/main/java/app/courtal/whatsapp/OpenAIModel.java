@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.ai.AiPrices;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,9 +38,11 @@ class OpenAIModel implements LanguageModel {
 
     private final String baseUrl;
     private final JsonMapper json;
+    private final AiPrices prices;
     private final HttpClient http;
 
-    OpenAIModel(String apiKey, String model, String reasoningEffort, String baseUrl, JsonMapper json) {
+    OpenAIModel(String apiKey, String model, String reasoningEffort, String baseUrl, JsonMapper json, AiPrices prices) {
+        this.prices = prices;
         this.apiKey = apiKey;
         this.model = model;
         this.reasoningEffort = reasoningEffort;
@@ -100,7 +103,8 @@ class OpenAIModel implements LanguageModel {
             }
             body.set("messages", messages);
             body.set("tools", tools);
-            JsonNode message = call(body).path("choices").path(0).path("message");
+            JsonNode answer = call(body);
+            JsonNode message = answer.path("choices").path(0).path("message");
             if (message.isMissingNode()) {
                 throw new Unavailable("OpenAI answered without a message");
             }
@@ -125,7 +129,7 @@ class OpenAIModel implements LanguageModel {
                         function.path("name").asString(""),
                         arguments(function.path("arguments").asString("{}"))));
             }
-            return new Reply(message.path("content").asString("").trim(), calls, refused);
+            return new Reply(message.path("content").asString("").trim(), calls, refused, cost(answer.path("usage")));
         }
 
         @Override
@@ -137,6 +141,14 @@ class OpenAIModel implements LanguageModel {
                         .put("content", a.error() ? "Error: " + a.content() : a.content());
             }
         }
+    }
+
+    /** What the answer cost, from the tokens OpenAI counted; reasoning is part of the completion's. */
+    private long cost(JsonNode usage) {
+        return prices.text(
+                usage.path("prompt_tokens").asLong(0),
+                usage.path("prompt_tokens_details").path("cached_tokens").asLong(0),
+                usage.path("completion_tokens").asLong(0));
     }
 
     private Map<String, Object> arguments(String raw) {

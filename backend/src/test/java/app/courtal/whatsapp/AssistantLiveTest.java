@@ -2,6 +2,8 @@ package app.courtal.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.courtal.ai.AiPricesTest;
+import app.courtal.ai.FakeBudget;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -43,12 +45,15 @@ class AssistantLiveTest {
                             System.getenv().getOrDefault("OPENAI_MODEL", "gpt-6-luna"),
                             System.getenv().getOrDefault("OPENAI_REASONING_EFFORT", "none"),
                             "https://api.openai.com/v1",
-                            JsonMapper.builder().build()),
+                            JsonMapper.builder().build(),
+                            AiPricesTest.PRICES),
                     calendar,
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
-                    JsonMapper.builder().build()),
-            BotTest.NO_VOICE);
+                    JsonMapper.builder().build(),
+                    new FakeBudget()),
+            BotTest.NO_VOICE,
+            new FakeBudget());
 
     private BotTest.Sent write(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));

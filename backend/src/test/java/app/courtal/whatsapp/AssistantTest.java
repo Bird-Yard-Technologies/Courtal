@@ -2,6 +2,8 @@ package app.courtal.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.courtal.ai.AiBudget.Left;
+import app.courtal.ai.FakeBudget;
 import app.courtal.whatsapp.LanguageModel.Reply;
 import app.courtal.whatsapp.LanguageModel.ToolAnswer;
 import app.courtal.whatsapp.LanguageModel.ToolCall;
@@ -64,7 +66,7 @@ class AssistantTest {
                     if (next instanceof RuntimeException e) {
                         throw e;
                     }
-                    return next == null ? new Reply("", List.of(), false) : (Reply) next;
+                    return next == null ? new Reply("", List.of(), false, 0) : (Reply) next;
                 }
 
                 @Override
@@ -77,17 +79,18 @@ class AssistantTest {
     }
 
     private static Reply call(String name, Map<String, Object> input) {
-        return new Reply("", List.of(new ToolCall("call-" + UUID.randomUUID(), name, input)), false);
+        return new Reply("", List.of(new ToolCall("call-" + UUID.randomUUID(), name, input)), false, 0);
     }
 
     private static Reply say(String text) {
-        return new Reply(text, List.of(), false);
+        return new Reply(text, List.of(), false, 0);
     }
 
     private final DemoCalendar calendar = new DemoCalendar(BotTest.CLOCK);
     private final BotTest.RecordingSender sender = new BotTest.RecordingSender();
     private final BotTest.MemoryChats chats = new BotTest.MemoryChats();
     private final ScriptedModel model = new ScriptedModel();
+    private final FakeBudget budget = new FakeBudget();
 
     /** What each voice note says, by its media id; a note not listed cannot be heard. */
     private final Map<String, String> voiceNotes = new java.util.HashMap<>();
@@ -99,8 +102,8 @@ class AssistantTest {
         }
 
         @Override
-        public java.util.Optional<String> words(String audioId) {
-            return java.util.Optional.ofNullable(voiceNotes.get(audioId));
+        public Heard hear(String audioId) {
+            return new Heard(java.util.Optional.ofNullable(voiceNotes.get(audioId)), 0);
         }
     };
     private final Bot bot = new Bot(
@@ -114,8 +117,10 @@ class AssistantTest {
                     calendar,
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
-                    JsonMapper.builder().build()),
-            voice);
+                    JsonMapper.builder().build(),
+                    budget),
+            voice,
+            budget);
 
     private BotTest.Sent write(String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", text, null));
@@ -359,7 +364,7 @@ class AssistantTest {
 
     @Test
     void aDeclinedOrFailedCallFallsBackToTheButtons() {
-        model.then(new Reply("", List.of(), true));
+        model.then(new Reply("", List.of(), true, 0));
         assertThat(write("Rezervare demo").choices()).containsExactly("s:tennis", "s:padel", "s:football");
 
         model.thenFail();
@@ -406,5 +411,89 @@ class AssistantTest {
 
         assertThat(sender.last().body()).isEqualTo("Nu am înțeles mesajul vocal. Scrie-l sau trimite-l din nou.");
         assertThat(model.seen).isEmpty();
+    }
+
+    @Test
+    void whatEachCallCostIsCountedForThePlayer() {
+        model.then(new Reply("", List.of(new ToolCall("c", "my_bookings", Map.of())), false, 300))
+                .then(new Reply("Nu ai rezervări.", List.of(), false, 200));
+        write("ce rezervări am?");
+        assertThat(budget.spent).isEqualTo(500);
+    }
+
+    @Test
+    void atTheMonthlyLimitTheBotSaysSoOnceAndGoesOnWithButtons() {
+        write("Rezervare demo");
+        budget.answers.add(Left.SPENT);
+        model.then(say("Should never be asked."));
+        int before = sender.sent.size();
+
+        write("tenis mâine la 19");
+
+        assertThat(sender.sent.subList(before, sender.sent.size()))
+                .extracting(BotTest.Sent::body)
+                .first()
+                .isEqualTo(
+                        "Ai ajuns la limita lunii pentru mesaje scrise și vocale. Le înțeleg din nou din 1 ianuarie. "
+                                + "Până atunci, totul merge cu butoane.");
+        assertThat(sender.last().choices()).isNotEmpty();
+        // The model was never asked.
+        assertThat(model.script).hasSize(1);
+
+        int after = sender.sent.size();
+        write("alo?");
+        assertThat(sender.sent.subList(after, sender.sent.size()))
+                .extracting(BotTest.Sent::body)
+                .noneMatch(b -> b.contains("limita"));
+        assertThat(sender.last().choices()).isNotEmpty();
+    }
+
+    @Test
+    void aConversationIsCutOffInTheMiddleWhenTheAmountRunsOut() {
+        write("Rezervare demo");
+        // Enough when the message comes and for the first call; nothing left for the second.
+        budget.answers.addAll(List.of(Left.NEARLY_SPENT, Left.NEARLY_SPENT, Left.SPENT));
+        model.then(call(
+                        "free_times",
+                        Map.of("venue_id", VENUE, "date", "2026-12-17", "sport", "tennis", "length_minutes", 60)))
+                .then(say("Should never be asked."));
+
+        write("ce ore ai mâine la tenis?");
+
+        assertThat(model.script).hasSize(1);
+        assertThat(sender.sent).extracting(BotTest.Sent::body).anyMatch(b -> b.startsWith("Ai ajuns la limita lunii"));
+        assertThat(sender.last().choices()).isNotEmpty();
+    }
+
+    @Test
+    void thePlayerIsToldOnceTheyAreCloseToTheLimit() {
+        write("Rezervare demo");
+        budget.answers.addAll(List.of(Left.ENOUGH, Left.ENOUGH, Left.NEARLY_SPENT));
+        model.then(say("Ce sport joci?"));
+        write("vreau să joc");
+        assertThat(sender.last().body()).startsWith("Ești aproape de limita lunii");
+
+        model.then(say("La ce oră?"));
+        write("tenis");
+        assertThat(sender.last().body()).isEqualTo("La ce oră?");
+    }
+
+    @Test
+    void aVoiceNoteIsNotHeardAtTheLimit() {
+        write("Rezervare demo");
+        voiceNotes.put("note-1", "tenis mâine la 19");
+        budget.answers.add(Left.ALL_SPENT_TODAY);
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", "", null, "note-1"));
+        assertThat(sender.sent)
+                .extracting(BotTest.Sent::body)
+                .contains("Azi mai pot răspunde doar cu butoane. De mâine îmi poți scrie din nou.");
+        assertThat(sender.last().choices()).isNotEmpty();
+    }
+
+    @Test
+    void aGreetingWithoutTheModelStartsABooking() {
+        budget.answers.add(Left.SPENT);
+        write("Salut");
+        assertThat(sender.last().body()).startsWith("La ce bază vrei să rezervi?");
     }
 }

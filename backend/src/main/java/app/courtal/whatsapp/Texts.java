@@ -102,6 +102,11 @@ class Texts {
                 : DAYS_EN[w] + " " + d.getDayOfMonth() + " " + MONTHS_EN[m];
     }
 
+    /** "1 January" or "1 ianuarie". */
+    static String date(Chat chat, LocalDate d) {
+        return d.getDayOfMonth() + " " + (chat.romanian() ? MONTHS_RO : MONTHS_EN)[d.getMonthValue() - 1];
+    }
+
     /** "Today", "Tomorrow", then "Fri 18 Dec"; or "Azi", "Mâine", "Vin 18 dec". */
     static String dayShort(Chat chat, LocalDate d, LocalDate today) {
         if (d.equals(today)) {

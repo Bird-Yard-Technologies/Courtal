@@ -3,6 +3,8 @@ package app.courtal.whatsapp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.courtal.ai.AiPricesTest;
+import app.courtal.ai.FakeBudget;
 import app.courtal.whatsapp.LanguageModel.Reply;
 import app.courtal.whatsapp.LanguageModel.ToolAnswer;
 import app.courtal.whatsapp.LanguageModel.Turn;
@@ -89,7 +91,7 @@ class OpenAIModelTest {
 
     private OpenAIModel model(String effort) throws IOException {
         openai = new FakeOpenAI();
-        return new OpenAIModel("test-openai-key", "gpt-6-luna", effort, openai.url(), JSON);
+        return new OpenAIModel("test-openai-key", "gpt-6-luna", effort, openai.url(), JSON, AiPricesTest.PRICES);
     }
 
     @Test
@@ -203,8 +205,9 @@ class OpenAIModelTest {
                 sender,
                 new BotTest.SportNames(),
                 BotTest.CLOCK,
-                new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON),
-                BotTest.NO_VOICE);
+                new Assistant(model, calendar, new BotTest.SportNames(), BotTest.CLOCK, JSON, new FakeBudget()),
+                BotTest.NO_VOICE,
+                new FakeBudget());
         openai.toolCall(
                 "book",
                 "{\"venue_id\":\"" + DemoCalendar.VENUE_ID
@@ -216,5 +219,16 @@ class OpenAIModelTest {
         assertThat(sender.last().body()).startsWith("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00");
         assertThat(openai.requests.getFirst().toString()).doesNotContain("700000001");
         assertThat(calendar.upcoming("+" + BotTest.ANDREI_NUMBER)).hasSize(1);
+    }
+
+    @Test
+    void itSaysWhatEachAnswerCost() throws IOException {
+        OpenAIModel model = model("none");
+        openai.answers.add(new String[] {"200", """
+                {"choices":[{"message":{"role":"assistant","content":"Bine."}}],
+                 "usage":{"prompt_tokens":4000,"completion_tokens":100,"prompt_tokens_details":{"cached_tokens":3000}}}
+                """});
+        assertThat(model.start("I", "C", List.of(), List.of(), "salut").next().costMicros())
+                .isEqualTo(205);
     }
 }

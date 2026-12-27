@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.ai.AiPrices;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -27,8 +28,8 @@ class OpenAIVoiceNotes implements VoiceNotes {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAIVoiceNotes.class);
 
-    /** About two minutes of WhatsApp voice; longer notes are not booking requests. */
-    static final int MAX_BYTES = 2 * 1024 * 1024;
+    /** About four minutes of WhatsApp voice; longer notes are not booking requests, and cost too much to hear. */
+    static final int MAX_BYTES = 512 * 1024;
 
     /** Words the transcription should expect, so sports, days and times come out right. */
     static final String HINT = "Mesaj către un bot de rezervări de terenuri: tenis, padel, fotbal, baschet, volei. "
@@ -38,12 +39,15 @@ class OpenAIVoiceNotes implements VoiceNotes {
     private final WhatsAppSettings settings;
     private final String model;
     private final JsonMapper json;
+    private final AiPrices prices;
     private final HttpClient http;
 
     OpenAIVoiceNotes(
             WhatsAppSettings settings,
             @Value("${courtal.whatsapp.assistant.transcribe-model:gpt-4o-mini-transcribe}") String model,
-            JsonMapper json) {
+            JsonMapper json,
+            AiPrices prices) {
+        this.prices = prices;
         this.settings = settings;
         this.model = model.isBlank() ? "gpt-4o-mini-transcribe" : model.trim();
         this.json = json;
@@ -59,30 +63,32 @@ class OpenAIVoiceNotes implements VoiceNotes {
     }
 
     @Override
-    public Optional<String> words(String audioId) {
+    public Heard hear(String audioId) {
         if (!on() || audioId == null || !audioId.matches("[A-Za-z0-9_-]{1,64}")) {
-            return Optional.empty();
+            return Heard.NOTHING;
         }
         try {
             JsonNode media = json.readTree(get(settings.graphUrl() + "/" + audioId));
             String url = media.path("url").asString("");
             if (media.path("file_size").asLong(0) > MAX_BYTES || !allowed(url)) {
                 log.info("Voice message {} not heard: too large or not from Meta", audioId);
-                return Optional.empty();
+                return Heard.NOTHING;
             }
             byte[] audio = get(url);
             if (audio.length > MAX_BYTES) {
-                return Optional.empty();
+                return Heard.NOTHING;
             }
             String mime = media.path("mime_type").asString("audio/ogg");
-            String words = transcribe(audio, mime.split(";")[0].trim());
-            return words.isBlank() ? Optional.empty() : Optional.of(words.trim());
+            JsonNode answer = transcribe(audio, mime.split(";")[0].trim());
+            String words = answer.path("text").asString("").trim();
+            return new Heard(
+                    words.isEmpty() ? Optional.empty() : Optional.of(words), cost(answer.path("usage"), audio));
         } catch (IOException | RuntimeException e) {
             log.warn("Voice message {} not heard: {}", audioId, e.getMessage());
-            return Optional.empty();
+            return Heard.NOTHING;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
+            return Heard.NOTHING;
         }
     }
 
@@ -105,7 +111,19 @@ class OpenAIVoiceNotes implements VoiceNotes {
         return response.body();
     }
 
-    private String transcribe(byte[] audio, String mime) throws IOException, InterruptedException {
+    /** What hearing the note cost, from the tokens OpenAI counted, or from the note's size when it counted none. */
+    private long cost(JsonNode usage, byte[] audio) {
+        if (usage.path("input_tokens").asLong(0) == 0) {
+            return prices.transcription(audio.length);
+        }
+        long text = usage.path("input_token_details").path("text_tokens").asLong(0);
+        return prices.transcription(
+                usage.path("input_tokens").asLong(0) - text,
+                text,
+                usage.path("output_tokens").asLong(0));
+    }
+
+    private JsonNode transcribe(byte[] audio, String mime) throws IOException, InterruptedException {
         String boundary = "courtal-" + UUID.randomUUID();
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         field(body, boundary, "model", model);
@@ -135,7 +153,7 @@ class OpenAIVoiceNotes implements VoiceNotes {
             }
             throw new IllegalStateException("OpenAI answered " + response.statusCode() + " (" + reason + ")");
         }
-        return json.readTree(response.body()).path("text").asString("");
+        return json.readTree(response.body());
     }
 
     private static void field(ByteArrayOutputStream body, String boundary, String name, String value)

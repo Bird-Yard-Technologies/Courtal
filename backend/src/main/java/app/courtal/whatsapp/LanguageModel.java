@@ -19,8 +19,11 @@ interface LanguageModel {
 
     record ToolAnswer(String id, String content, boolean error) {}
 
-    /** What the model said: its text, the tools it wants to call, and whether it declined to answer. */
-    record Reply(String text, List<ToolCall> calls, boolean refused) {}
+    /**
+     * What the model said: its text, the tools it wants to call, whether it declined to answer, and what the call cost
+     * in millionths of a US dollar (COURTAL-303).
+     */
+    record Reply(String text, List<ToolCall> calls, boolean refused, long costMicros) {}
 
     /** One message of the player, worked through with as many tool calls as the model needs. */
     interface Conversation {
