@@ -477,3 +477,54 @@ test("an extra is added, and a failed save keeps what was typed", async ({ page 
     },
   ]);
 });
+
+const price = (perHourRon: number, fromTime: string) => ({
+  courtIds: [],
+  weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as "mon"[],
+  fromTime,
+  toTime: "23:00",
+  firstDay: null,
+  lastDay: null,
+  perHourRon,
+  memberPerHourRon: null,
+});
+
+test("a price a colleague added meanwhile is not lost (COURTAL-357)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.prices = { version: "v0", prices: [price(150, "16:00")], extras: [] };
+  await page.goto("/settings/prices");
+  const rows = page.getByRole("main").getByRole("listitem");
+  await rows.first().getByRole("button").click();
+  await field(page, "Preț pe oră, lei").fill("160");
+  calendar.venue.prices = {
+    version: "v9",
+    prices: [price(90, "07:00"), ...calendar.venue.prices.prices],
+    extras: [],
+  };
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(
+    page.getByText(
+      "Altcineva a schimbat prețurile între timp. Acum vezi lista nouă. Salvează din nou ce ai scris.",
+    ),
+  ).toBeVisible();
+  await expect(rows.first()).toContainText("90 lei pe oră");
+  await expect(field(page, "Preț pe oră, lei")).toHaveValue("160");
+  await expectGood(page);
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(rows.nth(1)).toContainText("160 lei pe oră");
+  expect(calendar.venue.prices.prices.map(({ perHourRon }) => perHourRon)).toEqual([90, 160]);
+});
+
+test("another price opens with its own values", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.prices = {
+    version: "v0",
+    prices: [price(150, "16:00"), price(90, "07:00")],
+    extras: [],
+  };
+  await page.goto("/settings/prices");
+  await page.getByRole("button", { name: /^Modifică.*150 lei/ }).click();
+  await expect(field(page, "Preț pe oră, lei")).toHaveValue("150");
+  await page.getByRole("button", { name: /^Modifică.*90 lei/ }).click();
+  await expect(field(page, "Preț pe oră, lei")).toHaveValue("90");
+});

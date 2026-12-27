@@ -243,10 +243,11 @@ class ManagementSettingsTest extends ManagementTestSupport {
                 .add(price(all, "08:00", "22:00", day, 60).putNull("memberPerHourRon"));
         in.putArray("extras").add(price(all, "20:00", "22:00", null, 10));
         JsonNode saved = ok(call(ana.token(), "PUT", "/api/v1/management/prices", in));
-        assertThat(saved).isEqualTo(in);
+        assertThat(saved.path("prices")).isEqualTo(in.path("prices"));
+        assertThat(saved.path("extras")).isEqualTo(in.path("extras"));
         assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
                         .path("prices"))
-                .isEqualTo(in);
+                .isEqualTo(saved);
 
         JsonNode b = book(ana, court, day, "15:00", 120, "Ionescu D.");
         assertThat(b.path("priceRon").asInt()).isEqualTo(60 + 70);
@@ -289,6 +290,32 @@ class ManagementSettingsTest extends ManagementTestSupport {
         wrong = in.deepCopy();
         ((ObjectNode) wrong.path("extras").get(0)).put("toTime", "19:00");
         assertProblem(call(ana.token(), "PUT", "/api/v1/management/prices", wrong), 400, "validation");
+    }
+
+    @Test
+    void pricesAColleagueChangedMeanwhileAreNotLost() throws Exception {
+        String prices = "/api/v1/management/prices";
+        List<String> all = List.of("mon", "tue", "wed", "thu", "fri", "sat", "sun");
+        Admin ana = admin("ana");
+        JsonNode read =
+                ok(call(ana.token(), "GET", "/api/v1/management/venue", null)).path("prices");
+        ObjectNode first = (ObjectNode) read.deepCopy();
+        first.withArray("prices").add(price(all, "16:00", "22:00", null, 70).putNull("memberPerHourRon"));
+        JsonNode saved = ok(call(ana.token(), "PUT", prices, first));
+        assertThat(saved.path("version")).isNotEqualTo(read.path("version"));
+
+        // Read before the first was saved.
+        ObjectNode second = (ObjectNode) read.deepCopy();
+        second.withArray("prices").add(price(all, "08:00", "10:00", null, 50).putNull("memberPerHourRon"));
+        assertProblem(call(ana.token(), "PUT", prices, second), 409, "prices-changed");
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
+                        .path("prices"))
+                .isEqualTo(saved);
+        ok(call(
+                ana.token(),
+                "PUT",
+                prices,
+                second.put("version", saved.path("version").asString())));
     }
 
     @Test

@@ -191,7 +191,7 @@ public class ManagementViews {
                         r.memberPerHourRon()));
             }
         }
-        return new ManagedPricesDto(prices, extras);
+        return new ManagedPricesDto(prices, extras).version(CourtPrices.version(rules));
     }
 
     static String time(int minute) {

@@ -6164,7 +6164,8 @@ paths:
       description: |
         Replaces all of them. For each part of a booking, the first price in the list that covers its court, day and
         hour counts, plus the first extra that does. A time no price covers costs the court's own `pricePerHourRon`.
-        Bookings already made keep their price.
+        Bookings already made keep their price. With the `version` they were read with, prices that someone else changed
+        in the meantime are not replaced.
       requestBody:
         required: true
         content:
@@ -6190,6 +6191,17 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
+        "409":
+          description: "`prices-changed`: the prices are not the ones with this `version` any more. Read them again."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/prices-changed
+                title: Prices changed
+                status: 409
+                detail: Someone else changed the prices in the meantime.
 
   /api/v1/management/opening-hours:
     put:
@@ -11006,6 +11018,12 @@ components:
       description: What an hour costs at a venue (COURTAL-269).
       required: [prices, extras]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the prices. Always there when they are read. Send back the one they were read with; without it,
+            they are replaced whatever they are now.
         prices:
           type: array
           maxItems: 60

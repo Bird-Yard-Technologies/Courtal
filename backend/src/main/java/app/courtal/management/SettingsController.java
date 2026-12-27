@@ -220,7 +220,13 @@ class SettingsController implements ManagementSettingsApi {
                             p.getPerHourRon(),
                             null)));
         }
-        prices.replace(venue, rules);
+        if (!prices.replace(venue, rules, in.getVersion())) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "prices-changed",
+                    "Prices changed",
+                    "Someone else changed the prices in the meantime.");
+        }
         return ResponseEntity.ok(ManagementViews.prices(prices.rules(venue)));
     }
 

@@ -26,12 +26,13 @@ import {
   type PriceDraft,
   type Prices,
 } from "./prices";
+import { loadVenue } from "../venue";
 import { savePrices } from "./save";
 import styles from "./settings.module.css";
 
-type Kind = keyof Prices;
-/** `index` is null for a new one. */
-type Editing = { kind: Kind; index: number | null };
+type Kind = "prices" | "extras";
+/** `index` is null for a new one. `id` is another for each form that opens, and stays when its row moves. */
+type Editing = { kind: Kind; index: number | null; id: number };
 
 /** What an hour costs by hour, day and season, and what is added, such as floodlights (COURTAL-335). */
 export function PricesSettings() {
@@ -44,6 +45,7 @@ export function PricesSettings() {
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
+  const forms = useRef(0);
   const page = useRef<HTMLDivElement>(null);
   const form = useRef<FormHandle>(null);
   const { prices } = venue;
@@ -53,18 +55,35 @@ export function PricesSettings() {
     setNotice({ id: notices.current, message, undo });
   }
 
-  async function save(next: Prices): Promise<boolean> {
-    if (busy) return false;
+  /** What was saved, or null when it was not, and then why shows. */
+  async function save(next: Prices): Promise<Prices | null> {
+    if (busy) return null;
     setBusy(true);
     setProblem("");
     const outcome = await savePrices(next);
+    const newer = outcome.status === "changed" ? await loadVenue() : null;
     setBusy(false);
+    if (newer?.status === "ready") {
+      showNewer(newer.venue.prices);
+      return null;
+    }
     if (outcome.status !== "done") {
       setProblem(messages.management.actionFailed);
-      return false;
+      return null;
     }
     change((now) => ({ ...now, prices: outcome.value }));
-    return true;
+    return outcome.value;
+  }
+
+  /** A colleague changed the prices meanwhile (COURTAL-357). What is typed stays open, on its row or as a new one. */
+  function showNewer(newer: Prices) {
+    if (editing && editing.index !== null) {
+      const row = JSON.stringify(prices[editing.kind][editing.index]);
+      const index = newer[editing.kind].findIndex((rule) => JSON.stringify(rule) === row);
+      setEditing({ ...editing, index: index < 0 ? null : index });
+    }
+    change((now) => ({ ...now, prices: newer }));
+    setProblem(editing ? `${t.pricesChanged} ${t.saveAgain}` : t.pricesChanged);
   }
 
   /** The keyboard goes back to the row's pen, or to the button that adds one. */
@@ -75,12 +94,14 @@ export function PricesSettings() {
   }
 
   /** Saves what is open first, so nothing that was typed is lost. */
-  async function edit(next: Editing) {
+  async function edit(next: Omit<Editing, "id">) {
     // A new one goes on top, so the rows under it move down.
     const adding = editing && editing.index === null && editing.kind === next.kind;
     if (form.current && !(await form.current.save())) return;
     setProblem("");
-    setEditing(adding && next.index !== null ? { ...next, index: next.index + 1 } : next);
+    forms.current += 1;
+    const index = adding && next.index !== null ? next.index + 1 : next.index;
+    setEditing({ ...next, index, id: forms.current });
   }
 
   const listOf = (kind: Kind): (Price | Extra)[] => prices[kind];
@@ -94,27 +115,27 @@ export function PricesSettings() {
     const next = index === null ? [rule, ...list] : list.map((one, i) => (i === index ? rule : one));
     const done = await save(withList(kind, next));
     if (done) say(messages.management.changesSaved);
-    return done;
+    return done !== null;
   }
 
   async function remove(kind: Kind, index: number) {
     const before = prices;
     const list = listOf(kind).filter((_, i) => i !== index);
-    if (!(await save(withList(kind, list)))) return;
+    const after = await save(withList(kind, list));
+    if (!after) return;
     close(`[data-add="${kind}"]`);
     say(kind === "prices" ? t.priceRemoved : t.extraRemoved, {
       label: t.undo,
-      onUndo: () => void save(before),
+      onUndo: () => void save({ ...before, version: after.version }),
     });
   }
 
   const section = (kind: Kind) => {
     const list = listOf(kind);
     const open = editing?.kind === kind ? editing : null;
+    const rows = [...(open?.index === null ? [null] : []), ...list.keys()];
     const editor = (index: number | null) => (
       <PriceForm
-        // Moving a row keeps what was typed in it.
-        key={`${kind} ${index === null ? "new" : "row"}`}
         ref={form}
         kind={kind}
         initial={index === null ? newDraft(openHours(venue.openingHours.days)) : draftOfPrice(list[index])}
@@ -122,7 +143,8 @@ export function PricesSettings() {
         problem={problem}
         position={index === null ? undefined : { first: index === 0, last: index === list.length - 1 }}
         onMove={async (by) => {
-          if (await save(withList(kind, moved(list, index!, by)))) setEditing({ kind, index: index! + by });
+          if (open && (await save(withList(kind, moved(list, index!, by)))))
+            setEditing({ ...open, index: index! + by });
         }}
         onSave={(rule) => saveRule(kind, index, rule)}
         onClose={() =>
@@ -136,17 +158,16 @@ export function PricesSettings() {
       <>
         {(list.length > 0 || open) && (
           <ul className={styles.list}>
-            {open?.index === null && <li>{editor(null)}</li>}
-            {list.map((rule, index) =>
-              open?.index === index ? (
-                // The same row after it moves, so what was typed in it stays.
-                <li key="open">{editor(index)}</li>
+            {rows.map((index) =>
+              open && open.index === index ? (
+                // The same form after its row moves, so what was typed in it stays.
+                <li key={`form ${open.id}`}>{editor(index)}</li>
               ) : (
                 <PriceRow
                   key={index}
                   kind={kind}
-                  index={index}
-                  rule={rule}
+                  index={index!}
+                  rule={list[index!]}
                   onEdit={() => void edit({ kind, index })}
                 />
               ),
