@@ -22,7 +22,14 @@ export const surfacesFor = (sportId: string): Surface[] => SURFACES[sportId] ?? 
 /** A court while it is changed: the price as it is typed. */
 export type CourtDraft = Omit<CourtInput, "pricePerHourRon"> & { price: string };
 
-export const draftOf = ({ name, sportIds, surface, indoor, pricePerHourRon, openingHours }: Court): CourtDraft => ({
+export const draftOf = ({
+  name,
+  sportIds,
+  surface,
+  indoor,
+  pricePerHourRon,
+  openingHours,
+}: Court): CourtDraft => ({
   name,
   sportIds,
   surface,
@@ -60,7 +67,9 @@ export function inputOf(draft: CourtDraft): CourtInput | { missing: ("name" | "p
   const name = draft.name.trim();
   const pricePerHourRon = priceFrom(price);
   if (!name || pricePerHourRon === null) {
-    return { missing: [...(name ? [] : ["name" as const]), ...(pricePerHourRon === null ? ["price" as const] : [])] };
+    return {
+      missing: [...(name ? [] : ["name" as const]), ...(pricePerHourRon === null ? ["price" as const] : [])],
+    };
   }
   return { ...rest, name, pricePerHourRon };
 }

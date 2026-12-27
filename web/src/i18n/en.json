@@ -1444,8 +1444,6 @@
     "removeCourt": "Remove the court",
     "removeTitle": "Remove {court}?",
     "removeBody": "It leaves the calendar and can no longer be booked. Its past bookings stay.",
-    "oneComing": "{court} still has one booking. Move or cancel it first.",
-    "coming": "{court} still has {n} bookings. Move or cancel them first.",
     "whichDays": "Days",
     "everyDay": "Every day the same",
     "eachDay": "Day by day",
@@ -1453,8 +1451,6 @@
     "closesAt": "{day}, closes at",
     "addBreak": "Add a break",
     "removeBreak": "{day}, remove the break",
-    "oneOutside": "One booking is now outside the hours",
-    "outside": "{n} bookings are now outside the hours",
     "outsideText": "They stay as they are. Move or cancel the ones that can no longer happen.",
     "outsideMore": "And {n} more.",
     "understood": "Got it",
@@ -1466,6 +1462,12 @@
       "parquet": "Parquet",
       "asphalt": "Asphalt",
       "sand": "Sand"
-    }
+    },
+    "comingOne": "{court} still has one booking. Move or cancel it first.",
+    "comingOther": "{court} still has {n} bookings. Move or cancel them first.",
+    "comingMany": "{court} still has {n} bookings. Move or cancel them first.",
+    "outsideOne": "One booking is now outside the hours",
+    "outsideOther": "{n} bookings are now outside the hours",
+    "outsideMany": "{n} bookings are now outside the hours"
   }
 }

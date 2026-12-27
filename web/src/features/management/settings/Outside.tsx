@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import type { components } from "@/lib/api/schema";
@@ -20,7 +21,12 @@ export function Outside({ outside, onClose }: { outside: BookingsOutside; onClos
   const more = outside.count - outside.bookings.length;
   return (
     <section role="status" className={styles.outside}>
-      <h2>{outside.count === 1 ? t.oneOutside : format(t.outside, { n: outside.count })}</h2>
+      <h2>
+        {format(
+          plural(outside.count, { one: t.outsideOne, other: t.outsideOther, many: t.outsideMany }, language),
+          { n: outside.count },
+        )}
+      </h2>
       <p>{t.outsideText}</p>
       <ul>
         {outside.bookings.map((booking) => (

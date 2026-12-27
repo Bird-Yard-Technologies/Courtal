@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type SyntheticEvent } from "react";
 
 import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
-import { useMessages } from "@/i18n/client";
+import { plural } from "@/features/games/card";
+import { useLanguage, useMessages } from "@/i18n/client";
 
 import { Button, Icon, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
@@ -20,6 +21,7 @@ import {
   withSport,
   type Court,
   type CourtDraft,
+  type CourtInput,
   type Surface,
 } from "./courts";
 import { hoursText } from "./hours";
@@ -40,6 +42,7 @@ export type SportOption = { id: string; label: string };
 export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   const messages = useMessages();
   const t = messages.venueSettings;
+  const language = useLanguage();
   const venue = useVenue();
   const change = useChangeVenue();
   const { courts } = venue;
@@ -51,6 +54,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   const notices = useRef(0);
   const list = useRef<HTMLUListElement>(null);
   const add = useRef<HTMLButtonElement>(null);
+  const open = useRef<FormHandle>(null);
 
   const setCourts = (edit: (courts: Court[]) => Court[]) =>
     change((now) => ({ ...now, courts: edit(now.courts) }));
@@ -90,14 +94,21 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   }
 
   const comingText = (court: Court, n: number) =>
-    n === 1 ? format(t.oneComing, { court: court.name }) : format(t.coming, { court: court.name, n });
+    format(plural(n, { one: t.comingOne, other: t.comingOther, many: t.comingMany }, language), {
+      court: court.name,
+      n,
+    });
 
   function added(court: Court) {
     setCourts((now) => [...now, court]);
     say(format(t.added, { court: court.name }), { label: t.undo, onUndo: () => void takeBack(court) });
   }
 
+  /** Saves the open row before another one opens, so nothing that was typed is lost. */
+  const leave = async () => (open.current ? open.current.save() : true);
+
   async function addNext() {
+    if (!(await leave())) return;
     const last = courts[courts.length - 1];
     const { name: _, id: __, ...copy } = last;
     const outcome = await run(() =>
@@ -135,6 +146,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
               const outcome = await run(() => addCourt(input));
               if (outcome?.status === "done") added(outcome.value);
               else if (outcome) setProblem(messages.management.actionFailed);
+              return outcome?.status === "done";
             }}
           />
         </div>
@@ -150,6 +162,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
           editing === court.id ? (
             <li key={court.id}>
               <CourtForm
+                ref={open}
                 initial={draftOf(court)}
                 sports={sports}
                 focus="name"
@@ -158,7 +171,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                 hourPrices={hasHourPrices(venue, court.id)}
                 position={{ first: index === 0, last: index === courts.length - 1 }}
                 onMove={(by) => void reorder(index, by)}
-                onCancel={() => {
+                onClose={() => {
                   setProblem("");
                   close(court);
                 }}
@@ -169,8 +182,8 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                     setCourts((now) => now.map((one) => (one.id === saved.id ? saved : one)));
                     setOutside(left.count > 0 ? left : null);
                     say(messages.management.changesSaved);
-                    close(court);
                   } else if (outcome) setProblem(messages.management.actionFailed);
+                  return outcome?.status === "done";
                 }}
                 onRemove={async () => {
                   const outcome = await run(() => removeCourt(court.id));
@@ -189,9 +202,8 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
               key={court.id}
               court={court}
               sports={sports}
-              // One row at a time, so nothing that was typed is lost.
-              disabled={editing !== null}
-              onEdit={() => {
+              onEdit={async () => {
+                if (!(await leave())) return;
                 setProblem("");
                 setEditing(court.id);
               }}
@@ -207,7 +219,6 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
         variant="primary"
         size="large"
         icon="plus"
-        disabled={editing !== null && notice === null}
         aria-busy={busy || undefined}
         onClick={() => void addNext()}
       >
@@ -222,13 +233,11 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
 function CourtRow({
   court,
   sports,
-  disabled,
   onEdit,
 }: {
   court: Court;
   sports: SportOption[];
-  disabled: boolean;
-  onEdit: () => void;
+  onEdit: () => Promise<void>;
 }) {
   const messages = useMessages();
   const t = messages.venueSettings;
@@ -260,15 +269,18 @@ function CourtRow({
       <IconButton
         icon="pen"
         label={format(t.editCourt, { court: court.name })}
-        disabled={disabled}
-        onClick={onEdit}
+        onClick={() => void onEdit()}
       />
     </li>
   );
 }
 
+/** Saves what was typed. False when it could not be, and the form says why. */
+type FormHandle = { save: () => Promise<boolean> };
+
 /** A court's row while it is changed. Enter saves and Escape leaves it as it was. */
 function CourtForm({
+  ref,
   initial,
   sports,
   focus,
@@ -278,9 +290,10 @@ function CourtForm({
   position,
   onMove,
   onSave,
-  onCancel,
+  onClose,
   onRemove,
 }: {
+  ref?: Ref<FormHandle>;
   initial: CourtDraft;
   sports: SportOption[];
   /** Where typing starts. */
@@ -291,9 +304,10 @@ function CourtForm({
   hourPrices?: boolean;
   position?: { first: boolean; last: boolean };
   onMove?: (by: -1 | 1) => void;
-  onSave: (input: Exclude<ReturnType<typeof inputOf>, { missing: unknown }>) => Promise<void>;
-  /** Not for the very first court: there is nothing to go back to. */
-  onCancel?: () => void;
+  /** False when it was not saved. */
+  onSave: (input: CourtInput) => Promise<boolean>;
+  /** Not for the very first court: there is no row to go back to. */
+  onClose?: () => void;
   onRemove?: () => Promise<void>;
 }) {
   const messages = useMessages();
@@ -312,16 +326,22 @@ function CourtForm({
     if (focus === "name") input?.select();
   }, [focus]);
 
-  function save(event: SyntheticEvent) {
-    event.preventDefault();
+  async function save(): Promise<boolean> {
+    if (onClose && JSON.stringify(draft) === JSON.stringify(initial)) return true;
     const input = inputOf(draft);
     if ("missing" in input) {
       setMissing(input.missing);
       form.current?.querySelector<HTMLInputElement>(`input[name="${input.missing[0]}"]`)?.focus();
-      return;
+      return false;
     }
     setMissing([]);
-    void onSave(input);
+    return onSave(input);
+  }
+  useImperativeHandle(ref, () => ({ save }));
+
+  async function submit(event: SyntheticEvent) {
+    event.preventDefault();
+    if (await save()) onClose?.();
   }
 
   const [sportId] = draft.sportIds;
@@ -345,9 +365,9 @@ function CourtForm({
       ref={form}
       className={styles.form}
       noValidate
-      onSubmit={save}
+      onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing && !removing) onCancel?.();
+        if (event.key === "Escape" && !event.nativeEvent.isComposing && !removing) onClose?.();
       }}
     >
       <CourtPicture sportId={sportId} surface={draft.surface} />
@@ -415,7 +435,7 @@ function CourtForm({
         <Button type="submit" variant="primary" icon="check" aria-busy={busy || undefined}>
           {t.done}
         </Button>
-        {onCancel && <Button onClick={onCancel}>{t.cancel}</Button>}
+        {onClose && <Button onClick={onClose}>{t.cancel}</Button>}
         {onMove && position && (
           <div className={styles.order}>
             <button

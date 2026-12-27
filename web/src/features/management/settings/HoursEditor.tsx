@@ -54,7 +54,11 @@ export function HoursEditor({ days, onChange }: { days: Day[]; onChange: (days: 
           );
         })
       ) : (
-        <DayHours name={t.everyDay} hours={openHours(days)} onChange={(next) => onChange(everyDay(days, next))} />
+        <DayHours
+          name={t.everyDay}
+          hours={openHours(days)}
+          onChange={(next) => onChange(everyDay(days, next))}
+        />
       )}
     </div>
   );

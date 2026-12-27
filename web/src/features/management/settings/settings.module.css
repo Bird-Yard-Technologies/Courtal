@@ -63,11 +63,6 @@
   font-size: 0.875rem;
 }
 
-.court button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .picture {
   display: block;
   width: 5.25rem;

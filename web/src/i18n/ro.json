@@ -1444,8 +1444,6 @@
     "removeCourt": "Scoate terenul",
     "removeTitle": "Scoți {court}?",
     "removeBody": "Dispare din calendar și nu mai poate fi rezervat. Rezervările trecute rămân.",
-    "oneComing": "{court} mai are o rezervare. Mut-o sau anuleaz-o întâi.",
-    "coming": "{court} mai are {n} rezervări. Mută-le sau anulează-le întâi.",
     "whichDays": "Zile",
     "everyDay": "La fel în fiecare zi",
     "eachDay": "Pe zile",
@@ -1453,8 +1451,6 @@
     "closesAt": "{day}, închide la",
     "addBreak": "Adaugă o pauză",
     "removeBreak": "{day}, scoate pauza",
-    "oneOutside": "O rezervare rămâne în afara programului",
-    "outside": "{n} rezervări rămân în afara programului",
     "outsideText": "Nu le-am schimbat. Mută-le sau anulează-le pe cele care nu se mai pot ține.",
     "outsideMore": "Și încă {n}.",
     "understood": "Am înțeles",
@@ -1466,6 +1462,12 @@
       "parquet": "Parchet",
       "asphalt": "Asfalt",
       "sand": "Nisip"
-    }
+    },
+    "comingOne": "{court} mai are o rezervare. Mut-o sau anuleaz-o întâi.",
+    "comingOther": "{court} mai are {n} rezervări. Mută-le sau anulează-le întâi.",
+    "comingMany": "{court} mai are {n} de rezervări. Mută-le sau anulează-le întâi.",
+    "outsideOne": "O rezervare rămâne în afara programului",
+    "outsideOther": "{n} rezervări rămân în afara programului",
+    "outsideMany": "{n} de rezervări rămân în afara programului"
   }
 }
