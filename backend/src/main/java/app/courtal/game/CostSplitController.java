@@ -55,6 +55,8 @@ class CostSplitController implements PaymentsApi {
 
     @Override
     public ResponseEntity<MyPaymentDto> getMyPayment(UUID gameId) {
-        return ResponseEntity.ok(splits.myPayment(CurrentUser.id(), gameId));
+        return splits.myPayment(CurrentUser.id(), gameId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 }

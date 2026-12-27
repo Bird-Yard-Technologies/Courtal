@@ -12,6 +12,7 @@ import app.courtal.auth.CurrentUser;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.reference.ReferenceData;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import app.courtal.user.UserRepository;
 import java.net.URI;
 import java.time.Clock;
@@ -162,8 +163,10 @@ class GameController implements GamesApi {
                 .toList());
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID userId) {
-        return users.findById(userId).map(u -> u.getLanguage()).orElse(Language.en);
+        return RequestLanguage.or(
+                () -> users.findById(userId).map(u -> u.getLanguage()).orElse(Language.en));
     }
 
     @Override
