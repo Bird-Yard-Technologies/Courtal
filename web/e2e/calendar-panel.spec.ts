@@ -134,7 +134,9 @@ test("a booking is moved to another court and made shorter", async ({ page }) =>
   await expect(open.getByText("Plata, 120 lei")).toBeVisible();
   await open.getByRole("button", { name: "Salvează" }).click();
   await expect(open).toHaveCount(0);
-  await expect(tile(page, "Ionescu D., 120 lei de încasat, 19:00-20:00, Teren 3")).toBeVisible();
+  await expect(
+    tile(page, "Ionescu D., 120 lei de încasat, rezervat de jucător, 19:00-20:00, Teren 3"),
+  ).toBeVisible();
   await expect(page.getByRole("status").getByText("Modificările sunt salvate")).toBeVisible();
   expect(calendar.changes).toEqual([
     { call: "PATCH b-2-19:00", body: { version: 1, courtId: "court-3", lengthMinutes: 60 } },

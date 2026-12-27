@@ -33,6 +33,7 @@ export function CancelledBookings({
   const language = useLanguage();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  const [open, setOpen] = useState(false);
 
   async function restore(booking: CourtBooking) {
     if (busy) return;
@@ -57,38 +58,40 @@ export function CancelledBookings({
     language,
   );
   return (
-    <details className={styles.strip} data-cancelled>
+    <details className={styles.strip} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{count}</summary>
-      <ul>
-        {bookings.map((booking) => {
-          const name = booking.customerName ?? t.noName;
-          const day = bucharestDate(booking.startsAt);
-          const time = `${bucharestTime(booking.startsAt)}-${bucharestTime(booking.endsAt)}`;
-          const by = booking.changedByPlayer
-            ? t.cancelledByPlayer
-            : booking.changedBy && format(t.cancelledBy, { name: booking.changedBy });
-          return (
-            <li key={booking.id}>
-              <span>
-                <b>{name}</b> {week && `${dayTitle(day, language)}, `}
-                {time}, {booking.courtName}
-                {by && `. ${by}`}
-              </span>
-              {day < today ? null : isFree(schedule, booking) ? (
-                <Button
-                  aria-label={format(t.restoreOne, { name })}
-                  aria-busy={busy === booking.id || undefined}
-                  onClick={() => void restore(booking)}
-                >
-                  {t.restore}
-                </Button>
-              ) : (
-                <em>{t.timeTaken}</em>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {open && (
+        <ul>
+          {bookings.map((booking) => {
+            const name = booking.customerName ?? t.noName;
+            const day = bucharestDate(booking.startsAt);
+            const time = `${bucharestTime(booking.startsAt)}-${bucharestTime(booking.endsAt)}`;
+            const by = booking.changedByPlayer
+              ? t.cancelledByPlayer
+              : booking.changedBy && format(t.cancelledBy, { name: booking.changedBy });
+            return (
+              <li key={booking.id}>
+                <span>
+                  <b>{name}</b> {week && `${dayTitle(day, language)}, `}
+                  {time}, {booking.courtName}
+                  {by && `. ${by}`}
+                </span>
+                {day < today ? null : isFree(schedule, booking) ? (
+                  <Button
+                    aria-label={format(t.restoreOne, { name })}
+                    aria-busy={busy === booking.id || undefined}
+                    onClick={() => void restore(booking)}
+                  >
+                    {t.restore}
+                  </Button>
+                ) : (
+                  <em>{t.timeTaken}</em>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <p role="alert" className={styles.toCallProblem}>
         {problem}
       </p>
