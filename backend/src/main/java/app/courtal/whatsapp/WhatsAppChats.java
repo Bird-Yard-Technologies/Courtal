@@ -104,6 +104,8 @@ class WhatsAppChats {
                     c.startsAt = starts == null ? null : starts.toInstant();
                     c.page = rs.getInt("page");
                     c.bookingKey = rs.getObject("booking_key", UUID.class);
+                    c.toldRon = (Integer) rs.getObject("told_ron");
+                    c.toldCourt = rs.getString("told_court");
                     c.pendingCancel = rs.getObject("pending_cancel", UUID.class);
                     String pending = rs.getString("pending_action");
                     c.pending = pending == null ? null : json.readValue(pending, Chat.Pending.class);
@@ -123,15 +125,16 @@ class WhatsAppChats {
                 """
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
-                   last_message_at, history, pending_cancel, pending_action)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb)
+                   last_message_at, history, pending_cancel, pending_action, told_ron, told_court)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
                   length_minutes = EXCLUDED.length_minutes, starts_at = EXCLUDED.starts_at, page = EXCLUDED.page,
                   booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at,
                   history = EXCLUDED.history, pending_cancel = EXCLUDED.pending_cancel,
-                  pending_action = EXCLUDED.pending_action
+                  pending_action = EXCLUDED.pending_action, told_ron = EXCLUDED.told_ron,
+                  told_court = EXCLUDED.told_court
                 """,
                 c.phone,
                 c.language,
@@ -149,7 +152,9 @@ class WhatsAppChats {
                         .map(t -> java.util.Map.of("player", t.fromPlayer(), "text", t.text()))
                         .toList()),
                 c.pendingCancel,
-                c.pending == null ? null : json.writeValueAsString(c.pending));
+                c.pending == null ? null : json.writeValueAsString(c.pending),
+                c.toldRon,
+                c.toldCourt);
     }
 
     @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")

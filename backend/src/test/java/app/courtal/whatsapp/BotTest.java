@@ -151,6 +151,8 @@ class BotTest {
             c.page = s.page;
             c.bookingKey = s.bookingKey;
             c.pendingCancel = s.pendingCancel;
+            c.toldRon = s.toldRon;
+            c.toldCourt = s.toldCourt;
             c.pending = s.pending;
             return c;
         }
@@ -726,6 +728,46 @@ class BotTest {
         assertThat(say(ANDREI, "Andrei").body()).contains("Vineri 18 decembrie, 19:00-20:00");
         assertThat(say(ANDREI, "da").body()).startsWith("Gata, ai rezervat: Teren 1, vineri 18 decembrie");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    /** COURTAL-369. */
+    @Test
+    void aTypedYesBooksOnlyRightAfterTheSummaryAndAtItsPrice() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent summary = pick(ANDREI, "n:profile");
+        say(ANDREI, "rezervările mele");
+        assertThat(say(ANDREI, "ok").body()).as("shown again").isEqualTo(summary.body());
+        say(ANDREI, "mulțumesc");
+        assertThat(say(ANDREI, "da").body()).isEqualTo(summary.body());
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+
+        calendar.perHour = 120;
+        assertThat(say(ANDREI, "da").body()).contains("120 de lei");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+        assertThat(say(ANDREI, "da").body())
+                .startsWith("Gata, ai rezervat: Teren 1,")
+                .contains("120 de lei");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void anotherCourtThanTheOneInTheSummaryIsSaid() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        upToConfirmation(TOM, "Book demo");
+        say(TOM, "Tom");
+        say(TOM, "yes");
+        assertThat(say(ANDREI, "da").body())
+                .startsWith("Teren 1 s-a ocupat între timp, așa că ai primit alt teren.\nGata, ai rezervat: Teren 2,");
+    }
+
+    @Test
+    void theLanguageCanChangeInTheMiddleOfABooking() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        assertThat(say(ANDREI, "english").body())
+                .startsWith("Tennis at Baza demo Courtal, Teren 1\nFriday 18 December");
+        assertThat(say(ANDREI, "yes").body()).startsWith("Booked: Teren 1, Friday 18 December");
     }
 
     @Test

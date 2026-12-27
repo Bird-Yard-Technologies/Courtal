@@ -35,6 +35,12 @@ final class Chat {
     int page;
     UUID bookingKey;
 
+    /** The price in the summary just shown, until the player writes about something else; a typed yes answers it. */
+    Integer toldRon;
+
+    /** The court in the last summary shown. */
+    String toldCourt;
+
     /** A booking the player was asked to confirm cancelling, until they answer. */
     UUID pendingCancel;
 
@@ -164,6 +170,8 @@ final class Chat {
         startsAt = null;
         page = 0;
         bookingKey = null;
+        toldRon = null;
+        toldCourt = null;
         pendingCancel = null;
         pending = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;

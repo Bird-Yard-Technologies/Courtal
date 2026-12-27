@@ -348,6 +348,9 @@ class Bot implements MessageHandler {
                 .replaceAll("\\s+", " ")
                 .trim();
         String choice = m.choice();
+        // A typed yes answers the summary only when nothing else was said in between (COURTAL-369).
+        Integer toldRon = chat.toldRon;
+        chat.toldRon = null;
         if (choice == null) {
             java.util.regex.Matcher code = LINK_CODE.matcher(m.text().trim());
             if (code.matches()) {
@@ -363,7 +366,11 @@ class Bot implements MessageHandler {
         }
         if (ENGLISH.contains(said) || ROMANIAN.contains(said)) {
             chat.language = ENGLISH.contains(said) ? "en" : "ro";
-            menu(chat);
+            if (chat.bookingStarted()) {
+                ask(chat, m);
+            } else {
+                menu(chat);
+            }
             return;
         }
         if (chat.pending != null && (YES.contains(said) || NO.contains(said))) {
@@ -409,7 +416,7 @@ class Bot implements MessageHandler {
             return;
         }
         if (chat.step == Step.NAME && !m.text().isBlank() && assistant.on()) {
-            if (!command(chat, m, said)) {
+            if (!command(chat, m, said, toldRon)) {
                 setName(chat, m);
             }
             return;
@@ -474,7 +481,7 @@ class Bot implements MessageHandler {
                 return;
             }
         }
-        if (command(chat, m, said)) {
+        if (command(chat, m, said, toldRon)) {
             return;
         }
         // "Rezervare demo", "Book demo": the venue's link.
@@ -540,8 +547,9 @@ class Bot implements MessageHandler {
     /**
      * The words that work without the language model, and at the question about the name even with it (COURTAL-311):
      * greetings, thanks, stop, yes and no, going back, and changing one answer. Returns whether it was one of them.
+     * {@code toldRon} is the price in the summary, if that was the last thing said.
      */
-    private boolean command(Chat chat, IncomingMessage m, String said) {
+    private boolean command(Chat chat, IncomingMessage m, String said, Integer toldRon) {
         UUID cancelling = chat.pendingCancel;
         chat.pendingCancel = null;
         if (cancelling != null && YES.contains(said)) {
@@ -586,7 +594,11 @@ class Bot implements MessageHandler {
             return true;
         }
         if (chat.step == Step.CONFIRM && (YES.contains(said) || said.equals("rezerva") || said.equals("book"))) {
-            book(chat, m);
+            if (toldRon == null) {
+                ask(chat, m);
+            } else {
+                book(chat, m, toldRon);
+            }
             return true;
         }
         if (chat.step == Step.CONFIRM && NO.contains(said)) {
@@ -1511,6 +1523,8 @@ class Bot implements MessageHandler {
                                 chat,
                                 venue.name() + " will see your name and phone number.",
                                 venue.name() + " va vedea numele și numărul tău de telefon.");
+                chat.toldRon = quote.priceRon();
+                chat.toldCourt = quote.courtName();
                 chat.remember(false, summary);
                 sender.buttons(
                         chat.phone,
@@ -1645,7 +1659,14 @@ class Bot implements MessageHandler {
             } else {
                 // The venue gets the name and the WhatsApp number with the booking: said with it, and one tap undoes
                 // it.
-                String body = t(
+                boolean another = toldRon != null && chat.toldCourt != null && !chat.toldCourt.equals(b.courtName());
+                String body = !another
+                        ? ""
+                        : t(
+                                chat,
+                                chat.toldCourt + " was taken meanwhile, so you got another court.\n",
+                                chat.toldCourt + " s-a ocupat între timp, așa că ai primit alt teren.\n");
+                body += t(
                         chat,
                         "Booked: " + when + ", at " + venue.name() + ", under the name " + b.customerName() + ".\n"
                                 + terms(chat, venue, b.priceRon(), b.member(), null, b.startsAt()) + venue.name()
