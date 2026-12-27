@@ -57,8 +57,7 @@ class ManagementSettingsTest extends ManagementTestSupport {
                 "validation");
 
         // Two courts with one name cannot be told apart; saving one with its own name is fine.
-        assertProblem(
-                call(ana.token(), "POST", "/api/v1/management/courts", court(" teren 2")), 400, "validation");
+        assertProblem(call(ana.token(), "POST", "/api/v1/management/courts", court(" teren 2")), 400, "validation");
         assertProblem(
                 call(ana.token(), "PUT", "/api/v1/management/courts/" + one, court("TEREN 2")), 400, "validation");
         ok(call(ana.token(), "PUT", "/api/v1/management/courts/" + one, court("teren 1")));
