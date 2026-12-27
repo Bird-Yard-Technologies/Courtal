@@ -151,6 +151,7 @@ class BotTest {
             c.page = s.page;
             c.bookingKey = s.bookingKey;
             c.pendingCancel = s.pendingCancel;
+            c.pending = s.pending;
             return c;
         }
     }

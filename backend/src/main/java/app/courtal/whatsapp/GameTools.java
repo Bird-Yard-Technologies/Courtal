@@ -1,27 +1,43 @@
 package app.courtal.whatsapp;
 
+import app.courtal.api.model.GameDetailDto;
 import app.courtal.api.model.MatchDto;
 import app.courtal.api.model.MatchRequestDto;
 import app.courtal.api.model.MatchRequestInputDto;
 import app.courtal.api.model.MatchesPageDto;
+import app.courtal.api.model.MemberActionDto;
+import app.courtal.api.model.MyGameStatusDto;
 import app.courtal.api.model.OpenGameDto;
 import app.courtal.auth.SuspendedAccounts;
 import app.courtal.common.error.ApiException;
+import app.courtal.game.GameSheet;
+import app.courtal.game.MyGames;
+import app.courtal.game.OpenGames;
 import app.courtal.game.RosterService;
+import app.courtal.game.SignUps;
 import app.courtal.match.MatchRequests;
+import app.courtal.user.Language;
 import app.courtal.whatsapp.LanguageModel.ToolSpec;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,6 +52,12 @@ class GameTools {
     private static final int GAMES = 5;
 
     private static final Map<String, Object> ID = Map.of("type", "string");
+
+    /** Does what {@link Chat#pending} says, once the player agreed. */
+    static final String CONFIRM = "confirm_action";
+
+    /** What cannot be taken back: the bot asks the player before it does these. */
+    static final Set<String> ASKED_FIRST = Set.of("leave_game");
 
     static final List<ToolSpec> TOOLS = List.of(
             new ToolSpec(
@@ -110,12 +132,79 @@ class GameTools {
                                     "string",
                                     "description",
                                     "One of the game's free_positions, when it has any; ask which if unclear")),
-                    List.of("game_id")));
+                    List.of("game_id")),
+            new ToolSpec(
+                    "open_games",
+                    "The open games in a city, soonest first, without a request for a match. Today and the next 6 days "
+                            + "when no days are given.",
+                    Map.of(
+                            "sport", Map.of("type", "string", "description", "A sport id; every sport when left out"),
+                            "from", Map.of("type", "string", "description", "YYYY-MM-DD"),
+                            "to", Map.of("type", "string", "description", "YYYY-MM-DD"),
+                            "city",
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "A city id, only if the player named another city")),
+                    List.of()),
+            new ToolSpec(
+                    "my_games",
+                    "The games ahead that the player is in, waits for, or organises, and how many people wait for an "
+                            + "answer in the ones they organise.",
+                    Map.of(),
+                    List.of()),
+            new ToolSpec(
+                    "game_details",
+                    "One game: its players, free spots, notes and late cancel rule, and for its organiser the requests "
+                            + "to join.",
+                    Map.of("game_id", ID),
+                    List.of("game_id")),
+            new ToolSpec(
+                    "leave_game",
+                    "Leave a game the player is in, or take back their request. The bot asks the player to confirm; "
+                            + "write nothing after it.",
+                    Map.of("game_id", ID),
+                    List.of("game_id")),
+            new ToolSpec(
+                    "answer_sign_up",
+                    "Say whether the player comes to a game of their group, or to one where player_is is to_confirm.",
+                    Map.of(
+                            "game_id",
+                            ID,
+                            "coming",
+                            Map.of("type", "boolean"),
+                            "position_id",
+                            Map.of("type", "string", "description", "When the game has positions")),
+                    List.of("game_id", "coming")),
+            new ToolSpec(
+                    "answer_request",
+                    "For the organiser: accept or decline a player who asked to join.",
+                    Map.of(
+                            "game_id",
+                            ID,
+                            "request_id",
+                            Map.of("type", "string", "description", "From the game's requests in game_details"),
+                            "accept",
+                            Map.of("type", "boolean")),
+                    List.of("game_id", "request_id", "accept")),
+            new ToolSpec(
+                    CONFIRM,
+                    "Do what the context says is waiting for the player's answer, when they agreed. The bot tells the "
+                            + "player; write nothing after it.",
+                    Map.of(),
+                    List.of()));
 
     private final WhatsAppLinks links;
     private final SuspendedAccounts suspended;
     private final MatchRequests requests;
     private final RosterService roster;
+    private final OpenGames openGames;
+    private final MyGames myGames;
+    private final GameSheet sheets;
+    private final SignUps signUps;
+    private final TransactionTemplate reading;
+    private final Clock clock;
     private final Texts texts;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -126,6 +215,12 @@ class GameTools {
             SuspendedAccounts suspended,
             MatchRequests requests,
             RosterService roster,
+            OpenGames openGames,
+            MyGames myGames,
+            GameSheet sheets,
+            SignUps signUps,
+            PlatformTransactionManager transactions,
+            Clock clock,
             Texts texts,
             JdbcTemplate jdbc,
             JsonMapper json,
@@ -134,6 +229,13 @@ class GameTools {
         this.suspended = suspended;
         this.requests = requests;
         this.roster = roster;
+        this.openGames = openGames;
+        this.myGames = myGames;
+        this.sheets = sheets;
+        this.signUps = signUps;
+        this.reading = new TransactionTemplate(transactions);
+        this.reading.setReadOnly(true);
+        this.clock = clock;
         this.texts = texts;
         this.jdbc = jdbc;
         this.json = json;
@@ -179,10 +281,254 @@ class GameTools {
                     yield "Cancelled. Tell the player you stopped looking.";
                 }
                 case "ask_to_join" -> ask(me, in);
+                case "open_games" ->
+                    json.writeValueAsString(openGames
+                            .list(
+                                    me,
+                                    in.get("city") instanceof String c ? c : null,
+                                    in.get("sport") instanceof String s ? s : null,
+                                    day(in, "from"),
+                                    day(in, "to"),
+                                    null,
+                                    GAMES)
+                            .getItems()
+                            .stream()
+                            .map(g -> card(chat, g))
+                            .toList());
+                case "my_games" -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("in_or_waiting", games(me, chat, "joined"));
+                    out.put("organised_by_the_player", games(me, chat, "organised"));
+                    yield json.writeValueAsString(out);
+                }
+                case "game_details" -> json.writeValueAsString(details(chat, sheet(me, chat, id(in, "game_id"))));
+                case "answer_sign_up" -> answerSignUp(me, chat, in);
+                case "answer_request" -> {
+                    if (!(in.get("accept") instanceof Boolean accept)) {
+                        throw new Assistant.Refused("accept must be true or false.");
+                    }
+                    roster.act(
+                            me,
+                            id(in, "game_id"),
+                            id(in, "request_id"),
+                            accept ? MemberActionDto.ACCEPT : MemberActionDto.DECLINE);
+                    yield accept
+                            ? "Accepted. The player gets a notification in Courtal."
+                            : "Declined. The player gets a notification in Courtal.";
+                }
                 default -> throw new Assistant.Refused("There is no tool called " + tool + ".");
             };
         } catch (ApiException e) {
             throw new Assistant.Refused(e.getMessage());
+        }
+    }
+
+    /** Checks what the player wants, and puts the question about it in the chat. */
+    String question(UUID me, Chat chat, String tool, Map<String, Object> in) {
+        try {
+            String question = switch (tool) {
+                case "leave_game" -> askToLeave(chat, sheet(me, chat, id(in, "game_id")));
+                default -> throw new Assistant.Refused("There is no tool called " + tool + ".");
+            };
+            chat.pending = new Chat.Pending(UUID.randomUUID(), tool, in, question);
+            return question;
+        } catch (ApiException e) {
+            throw new Assistant.Refused(e.getMessage());
+        }
+    }
+
+    /** Does what the player agreed to, once, and returns what to tell them. */
+    String perform(UUID me, Chat chat) {
+        Chat.Pending agreed = chat.pending;
+        chat.pending = null;
+        try {
+            return switch (agreed.tool()) {
+                case "leave_game" -> {
+                    UUID game = id(agreed.input(), "game_id");
+                    boolean asked = sheet(me, chat, game).getMyStatus() == MyGameStatusDto.REQUESTED;
+                    roster.leave(me, game);
+                    yield asked
+                            ? Texts.t(chat, "Done, I took back your request.", "Gata, ți-am retras cererea.")
+                            : Texts.t(chat, "Done, you're out of the game.", "Gata, ai ieșit din joc.");
+                }
+                default -> throw new IllegalStateException("Nothing does " + agreed.tool());
+            };
+        } catch (ApiException e) {
+            return Texts.t(
+                    chat,
+                    "That didn't work: the game has changed since. Ask me about it again.",
+                    "Nu a mers: jocul s-a schimbat între timp. Întreabă-mă din nou de el.");
+        }
+    }
+
+    private String askToLeave(Chat chat, GameDetailDto g) {
+        if (g.getMyStatus() == null || g.getMyStatus() == MyGameStatusDto.DECLINED_WEEK) {
+            throw new Assistant.Refused("The player is not in this game and has not asked to join.");
+        }
+        if (g.getMyStatus() == MyGameStatusDto.ORGANISER) {
+            throw new Assistant.Refused("The organiser cannot leave their own game.");
+        }
+        String which = g.getTitle() + ", " + when(chat, g.getStartsAt(), g.getLengthMinutes())
+                + (g.getVenue().getName().isBlank()
+                        ? ""
+                        : Texts.t(chat, ", at ", ", la ") + g.getVenue().getName());
+        if (g.getMyStatus() == MyGameStatusDto.REQUESTED) {
+            return Texts.t(
+                    chat, "Take back your request to join " + which + "?", "Îți retrag cererea pentru " + which + "?");
+        }
+        boolean counts = g.getMyStatus() == MyGameStatusDto.ACCEPTED || g.getMyStatus() == MyGameStatusDto.TO_CONFIRM;
+        return Texts.t(chat, "Leave " + which + "?", "Ieși din " + which + "?")
+                + (counts && late(g)
+                        ? Texts.t(chat, " Cancelling now counts as late.", " Dacă renunți acum, se consideră târziu.")
+                        : "");
+    }
+
+    /** Whether leaving now counts as late: by the game's own rule, or its group's. */
+    private boolean late(GameDetailDto g) {
+        Instant from = g.getSignUp() != null
+                ? g.getSignUp().getLateAfter().toInstant()
+                : g.getLateCancelHours() != null && g.getStartsAt() != null
+                        ? g.getStartsAt()
+                                .toInstant()
+                                .minus(Duration.ofHours(g.getLateCancelHours().getValue()))
+                        : null;
+        return from != null && !clock.instant().isBefore(from);
+    }
+
+    /** The game's sheet as this account sees it in the app. */
+    private GameDetailDto sheet(UUID me, Chat chat, UUID game) {
+        return reading.execute(
+                s -> sheets.of(roster.visible(me, game), me, chat.romanian() ? Language.ro : Language.en));
+    }
+
+    private String answerSignUp(UUID me, Chat chat, Map<String, Object> in) {
+        if (!(in.get("coming") instanceof Boolean coming)) {
+            throw new Assistant.Refused("coming must be true or false.");
+        }
+        UUID id = id(in, "game_id");
+        GameDetailDto g = sheet(me, chat, id);
+        boolean hasSpot = g.getMyStatus() == MyGameStatusDto.ACCEPTED || g.getMyStatus() == MyGameStatusDto.TO_CONFIRM;
+        if (hasSpot && !coming) {
+            throw new Assistant.Refused("The player has a spot in this game. Call leave_game, which asks them first.");
+        }
+        if (g.getMyStatus() == MyGameStatusDto.TO_CONFIRM) {
+            roster.confirm(me, id);
+        } else if (g.getGroupId() == null) {
+            throw new Assistant.Refused("This is not a game of a group. Call ask_to_join.");
+        } else if (coming) {
+            signUps.signUp(me, id, in.get("position_id") instanceof String p && !p.isBlank() ? p : null);
+        } else {
+            signUps.declineThisWeek(me, id);
+        }
+        return json.writeValueAsString(details(chat, sheet(me, chat, id)));
+    }
+
+    private List<Map<String, Object>> games(UUID me, Chat chat, String role) {
+        return myGames.list(me, role, "upcoming", null, 2 * GAMES).getItems().stream()
+                .map(g -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("game_id", g.getId().toString());
+                    out.put("title", g.getTitle());
+                    out.put("when", when(chat, g.getStartsAt(), null));
+                    out.put("venue", g.getVenue().getName());
+                    out.put("players", g.getFilled() + " of " + g.getTotal());
+                    if (role.equals("organised")) {
+                        out.put("waiting_for_an_answer", g.getWaitingRequests());
+                    } else {
+                        out.put("organiser", g.getOrganiserFirstName());
+                        out.put(
+                                "player_is",
+                                g.getMyStatus() == null
+                                        ? "asked whether they come, no answer yet"
+                                        : g.getMyStatus().getValue());
+                    }
+                    return out;
+                })
+                .toList();
+    }
+
+    /** A game's sheet, with first names only. */
+    private Map<String, Object> details(Chat chat, GameDetailDto g) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("game_id", g.getId().toString());
+        out.put("title", g.getTitle());
+        out.put("status", g.getStatus().getValue());
+        out.put("when", when(chat, g.getStartsAt(), g.getLengthMinutes()));
+        out.put("venue", g.getVenue().getName());
+        out.put("organiser", g.getOrganiser().getFirstName());
+        out.put(
+                "player_is",
+                g.getMyStatus() == null ? "not in it" : g.getMyStatus().getValue());
+        if (g.getMyReservePlace() != null) {
+            out.put("place_among_the_reserves", g.getMyReservePlace());
+        }
+        out.put(
+                "players",
+                g.getPlayers().stream()
+                        .filter(p -> !Boolean.TRUE.equals(p.getLeftLate()))
+                        .map(p -> p.getFirstName()
+                                + (p.getPositionId() == null ? "" : ", " + position(chat, p.getPositionId())))
+                        .toList());
+        out.put(
+                "free_spots",
+                g.getOpenPositions().stream()
+                        .map(p -> p.getPositionId() == null
+                                ? Map.of("free", p.getOpen())
+                                : Map.of(
+                                        "position_id",
+                                        p.getPositionId(),
+                                        "name",
+                                        position(chat, p.getPositionId()),
+                                        "free",
+                                        p.getOpen()))
+                        .toList());
+        if (g.getSignUp() != null) {
+            out.put("sign_up", g.getSignUp().getState().getValue());
+        }
+        if (g.getSignUp() != null || g.getLateCancelHours() != null) {
+            out.put("leaving_now_counts_as_late", late(g));
+        }
+        if (g.getNotes() != null) {
+            out.put("notes_from_the_organiser", g.getNotes());
+        }
+        if (g.getRequests() != null) {
+            out.put(
+                    "requests",
+                    g.getRequests().stream()
+                            .map(r -> {
+                                Map<String, Object> one = new LinkedHashMap<>();
+                                one.put("request_id", r.getMembershipId().toString());
+                                one.put("first_name", r.getPlayer().getFirstName());
+                                if (r.getPlayer().getLevel() != null) {
+                                    one.put("level", r.getPlayer().getLevel() + " out of 7");
+                                }
+                                if (r.getPositionId() != null) {
+                                    one.put("position", position(chat, r.getPositionId()));
+                                }
+                                return one;
+                            })
+                            .toList());
+        }
+        return out;
+    }
+
+    private static String when(Chat chat, OffsetDateTime startsAt, Integer minutes) {
+        if (startsAt == null) {
+            return Texts.t(chat, "time not set yet", "ora nu e stabilită încă");
+        }
+        Instant start = startsAt.toInstant();
+        return Texts.day(chat, Texts.localDay(start)) + ", "
+                + (minutes == null ? Texts.time(start) : Texts.hours(start, start.plusSeconds(minutes * 60L)));
+    }
+
+    private static LocalDate day(Map<String, Object> in, String key) {
+        if (in.get(key) == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(String.valueOf(in.get(key)));
+        } catch (DateTimeParseException e) {
+            throw new Assistant.Refused(key + " must be YYYY-MM-DD.");
         }
     }
 

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Where a player's chat with the bot is up to. Changed by {@link Bot}, kept by {@link WhatsAppChats}. */
@@ -34,6 +35,15 @@ final class Chat {
 
     /** A booking the player was asked to confirm cancelling, until they answer. */
     UUID pendingCancel;
+
+    /**
+     * Something about a game the player was asked to confirm, until they answer (COURTAL-285).
+     *
+     * @param key what its buttons carry, so an old question's buttons do nothing
+     */
+    record Pending(UUID key, String tool, Map<String, Object> input, String question) {}
+
+    Pending pending;
 
     final boolean isNew;
 
@@ -137,6 +147,7 @@ final class Chat {
         page = 0;
         bookingKey = null;
         pendingCancel = null;
+        pending = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;
     }
 }
