@@ -9,16 +9,20 @@ import { bucharestDate, bucharestTime } from "@/lib/dates";
 
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
-import { dayTitle, isFree, type CourtBooking, type Schedule } from "./day";
-import { restoreBooking } from "./schedule";
+import { dayTitle, isFree, toReturn, type CourtBooking, type Schedule } from "./day";
+import { gaveBack, restoreBooking } from "./schedule";
 
-/** The cancelled bookings of what is shown, closed until asked for, each with a way back while its time is free. */
+/**
+ * The cancelled bookings of what is shown, closed until asked for, each with a way back while its time is free. One
+ * that was paid says what there is to give back, until someone says that it was (COURTAL-349).
+ */
 export function CancelledBookings({
   bookings,
   schedule,
   today,
   week,
   onRestored,
+  onChanged,
   onStale,
 }: {
   bookings: CourtBooking[];
@@ -27,6 +31,7 @@ export function CancelledBookings({
   /** Several days are shown, so each one says its day. */
   week: boolean;
   onRestored: (booking: CourtBooking) => void;
+  onChanged: (booking: CourtBooking) => void;
   onStale: () => void;
 }) {
   const t = useMessages().management;
@@ -35,13 +40,13 @@ export function CancelledBookings({
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(false);
 
-  async function restore(booking: CourtBooking) {
+  async function run(booking: CourtBooking, call: typeof restoreBooking, done: typeof onRestored) {
     if (busy) return;
     setBusy(booking.id);
     setProblem("");
-    const outcome = await restoreBooking(booking);
+    const outcome = await call(booking);
     setBusy(null);
-    if (outcome.status === "done") return onRestored(outcome.value);
+    if (outcome.status === "done") return done(outcome.value);
     setProblem(
       outcome.status === "taken"
         ? format(t.taken, { court: booking.courtName })
@@ -69,18 +74,40 @@ export function CancelledBookings({
             const by = booking.changedByPlayer
               ? t.cancelledByPlayer
               : booking.changedBy && format(t.cancelledBy, { name: booking.changedBy });
+            const back = format(t.lei, { n: toReturn(booking) });
             return (
               <li key={booking.id}>
                 <span>
                   <b>{name}</b> {week && `${dayTitle(day, language)}, `}
                   {time}, {booking.courtName}
                   {by && `. ${by}`}
+                  {toReturn(booking) > 0 && (
+                    <>
+                      . {t.totalBack} <b>{back}</b>
+                    </>
+                  )}
                 </span>
+                {toReturn(booking) > 0 && (
+                  <Button
+                    aria-label={`${format(t.gaveBack, { sum: back })}, ${name}`}
+                    aria-busy={busy === booking.id || undefined}
+                    onClick={(event) => {
+                      // The button goes away, so the keyboard goes to the list's own.
+                      const list = event.currentTarget.closest("details")?.querySelector("summary");
+                      void run(booking, gaveBack, (settled) => {
+                        list?.focus();
+                        onChanged(settled);
+                      });
+                    }}
+                  >
+                    {format(t.gaveBack, { sum: back })}
+                  </Button>
+                )}
                 {day < today ? null : isFree(schedule, booking) ? (
                   <Button
                     aria-label={format(t.restoreOne, { name })}
                     aria-busy={busy === booking.id || undefined}
-                    onClick={() => void restore(booking)}
+                    onClick={() => void run(booking, restoreBooking, onRestored)}
                   >
                     {t.restore}
                   </Button>

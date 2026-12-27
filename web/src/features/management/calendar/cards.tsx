@@ -9,8 +9,16 @@ import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
 import { Button, SmallCard, TickBox } from "../ui";
 import styles from "./calendar.module.css";
-import { momentOf, phoneText, type CourtBlock, type CourtBooking } from "./day";
-import { cancelBooking, markPaid, removeBlock, type Outcome } from "./schedule";
+import {
+  collectedFor,
+  dueFor,
+  momentOf,
+  phoneText,
+  toReturn,
+  type CourtBlock,
+  type CourtBooking,
+} from "./day";
+import { cancelBooking, gaveBack, markPaid, removeBlock, type Outcome } from "./schedule";
 
 type CardProps = {
   anchor: HTMLElement;
@@ -51,8 +59,8 @@ function Problem({ text }: { text: string | undefined }) {
 }
 
 /**
- * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. For one that
- * repeats, the next weeks can go too.
+ * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. What was
+ * collected for it is said too. For one that repeats, the next weeks can go too.
  */
 export function CancelQuestion({
   booking,
@@ -69,18 +77,22 @@ export function CancelQuestion({
   const language = useLanguage();
   const [following, setFollowing] = useState(false);
   const name = booking.customerName ?? t.noName;
+  const collected = collectedFor(booking);
   const cancelText =
     booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
   return (
     <ConfirmDialog
       open={open}
       title={t.cancelTitle}
-      body={format(cancelText, {
-        name,
-        day: spokenDate(bucharestDate(booking.startsAt), language),
-        time: timesOf(booking),
-        court: booking.courtName,
-      })}
+      body={[
+        format(cancelText, {
+          name,
+          day: spokenDate(bucharestDate(booking.startsAt), language),
+          time: timesOf(booking),
+          court: booking.courtName,
+        }),
+        ...(collected > 0 ? [format(t.cancelPaid, { sum: format(t.lei, { n: collected }) })] : []),
+      ].join(" ")}
       cancelLabel={t.keep}
       confirmLabel={t.cancel}
       onCancel={() => {
@@ -148,6 +160,18 @@ export function BookingCard({
   const name = booking.customerName ?? t.noName;
   const time = timesOf(booking);
   const phone = booking.customerPhone;
+  const lei = (n: number) => format(t.lei, { n });
+  const collected = collectedFor(booking);
+  const back = toReturn(booking);
+
+  /** The button goes away once it is saved, so the keyboard moves to the card it was in. */
+  function settle(button: HTMLElement, call: () => Promise<Outcome<CourtBooking>>) {
+    const card = button.closest<HTMLElement>('[role="dialog"]');
+    void run(call, (settled) => {
+      card?.focus();
+      onChanged(settled);
+    });
+  }
 
   return (
     <SmallCard
@@ -162,7 +186,7 @@ export function BookingCard({
           </b>
         ) : (
           <>
-            <b>{format(t.lei, { n: booking.priceRon })}</b>
+            <b>{lei(dueFor(booking))}</b>
             {t.toCollect}
           </>
         )
@@ -179,6 +203,10 @@ export function BookingCard({
         {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
         {booking.ownPrice ? <p>{t.ownPrice}</p> : booking.member && <p>{t.memberPrice}</p>}
+        {!booking.paid && collected > 0 && (
+          <p>{format(t.collectedPart, { sum: lei(collected), price: lei(booking.priceRon) })}</p>
+        )}
+        {back > 0 && <p>{format(t.costsLess, { price: lei(booking.priceRon), sum: lei(back) })}</p>}
         {booking.note && <p className={styles.staffNote}>{booking.note}</p>}
         <History booking={booking} />
       </div>
@@ -189,22 +217,21 @@ export function BookingCard({
               key={paidWith}
               variant="primary"
               aria-busy={busy || undefined}
-              onClick={(event) => {
-                const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-                void run(
-                  () => markPaid(booking, paidWith),
-                  (paid) => {
-                    // The button goes away, so the keyboard moves to the card it was in.
-                    card?.focus();
-                    onChanged(paid);
-                  },
-                );
-              }}
+              onClick={(event) => settle(event.currentTarget, () => markPaid(booking, paidWith))}
             >
               {paidWith === "cash" ? t.collectedCash : t.collectedCard}
             </Button>
           ))}
         </div>
+      )}
+      {back > 0 && (
+        <Button
+          variant="primary"
+          aria-busy={busy || undefined}
+          onClick={(event) => settle(event.currentTarget, () => gaveBack(booking))}
+        >
+          {format(t.gaveBack, { sum: lei(back) })}
+        </Button>
       )}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>

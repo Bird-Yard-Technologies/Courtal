@@ -1,9 +1,12 @@
 package app.courtal.management;
 
+import app.courtal.api.model.CollectedMoneyDto;
 import app.courtal.api.model.CourtBookingDto;
 import app.courtal.api.model.PlayerChangeDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.management.CalendarStore.Booking;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,7 +32,7 @@ class BookingRecords {
             Instant changedAt,
             String changedBy,
             boolean byPlayer,
-            String paidWith,
+            Collected collected,
             boolean ownPrice) {}
 
     /** More than this at once is not news any more; the calendar has them all. */
@@ -46,14 +49,21 @@ class BookingRecords {
     // ---------------------------------------------------------------- writing
 
     /** The signed-in staff member added it. */
-    void added(UUID bookingId, CalendarBookings.Extras extras) {
+    void added(Booking b, CalendarBookings.Extras extras) {
         jdbc.update(
-                "UPDATE court_bookings SET added_by = ?, note = ?, paid_with = ?, own_price = ? WHERE id = ?",
+                "UPDATE court_bookings SET added_by = ?, note = ?, own_price = ? WHERE id = ?",
                 CurrentUser.idOrNull(),
                 blankToNull(extras.note()),
-                extras.paidWith(),
                 extras.priceRon() != null,
-                bookingId);
+                b.id());
+        collected(b.id(), b.paid() ? Collected.NOTHING.paid(b.priceRon(), extras.paidWith()) : Collected.NOTHING);
+    }
+
+    void collected(UUID bookingId, Collected collected) {
+        jdbc.update("""
+                UPDATE court_bookings
+                SET collected_cash_ron = ?, collected_card_ron = ?, collected_other_ron = ? WHERE id = ?
+                """, collected.cash(), collected.card(), collected.other(), bookingId);
     }
 
     /** The signed-in staff member changed it, so they know what its player did before. */
@@ -85,6 +95,17 @@ class BookingRecords {
                 jdbc.queryForObject("SELECT own_price FROM court_bookings WHERE id = ?", Boolean.class, bookingId));
     }
 
+    Collected collected(UUID bookingId) {
+        return jdbc.queryForObject("""
+                SELECT collected_cash_ron, collected_card_ron, collected_other_ron FROM court_bookings WHERE id = ?
+                """, (rs, i) -> collected(rs), bookingId);
+    }
+
+    private static Collected collected(ResultSet rs) throws SQLException {
+        return new Collected(
+                rs.getInt("collected_cash_ron"), rs.getInt("collected_card_ron"), rs.getInt("collected_other_ron"));
+    }
+
     static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.strip();
     }
@@ -100,7 +121,8 @@ class BookingRecords {
         jdbc.query(
                 """
                 SELECT b.id, b.note, b.created_at, a.first_name AS added_by, b.changed_at, c.first_name AS changed_by,
-                       b.changed_by_player, b.paid_with, b.own_price
+                       b.changed_by_player, b.collected_cash_ron, b.collected_card_ron, b.collected_other_ron,
+                       b.own_price
                 FROM court_bookings b LEFT JOIN users a ON a.id = b.added_by LEFT JOIN users c ON c.id = b.changed_by
                 WHERE b.id = ANY (?)
                 """,
@@ -115,7 +137,7 @@ class BookingRecords {
                                     changed == null ? null : changed.toInstant(),
                                     rs.getString("changed_by"),
                                     rs.getBoolean("changed_by_player"),
-                                    rs.getString("paid_with"),
+                                    collected(rs),
                                     rs.getBoolean("own_price")));
                 },
                 (Object) bookings.stream().map(Booking::id).distinct().toArray(UUID[]::new));
@@ -157,6 +179,7 @@ class BookingRecords {
     }
 
     private static CourtBookingDto view(Booking b, Details d) {
+        String paidWith = b.paid() ? d.collected().with() : null;
         return new CourtBookingDto(
                 b.id(),
                 b.courtId(),
@@ -181,7 +204,11 @@ class BookingRecords {
                 d.changedAt() == null ? null : BookingsController.utc(d.changedAt()),
                 d.changedBy(),
                 d.byPlayer(),
-                d.paidWith() == null ? null : CourtBookingDto.PaidWithEnum.fromValue(d.paidWith()),
+                paidWith == null ? null : CourtBookingDto.PaidWithEnum.fromValue(paidWith),
+                new CollectedMoneyDto(
+                        d.collected().cash(),
+                        d.collected().card(),
+                        d.collected().other()),
                 d.ownPrice());
     }
 }

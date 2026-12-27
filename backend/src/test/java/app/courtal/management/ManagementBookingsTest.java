@@ -121,7 +121,8 @@ class ManagementBookingsTest extends ManagementTestSupport {
                         .put("startsAt", at(day, "19:00"))));
         assertThat(moved.path("courtName").asString()).isEqualTo("Teren 2");
         assertThat(moved.path("priceRon").asInt()).isEqualTo(120);
-        assertThat(moved.path("paid").asBoolean()).isTrue();
+        // It was paid at the other court's price, so 20 are still to collect (COURTAL-349).
+        assertMoney(moved, false, 0, 0, 100);
 
         JsonNode cancelled = ok(call(
                 ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 3)));
@@ -641,6 +642,118 @@ class ManagementBookingsTest extends ManagementTestSupport {
         assertProblem(call(ana.token(), "POST", path, series(day, "day", day.minusDays(1), one)), 400, "validation");
         UUID other = store.addCourt(admin("dan").venueId(), "Teren 1", List.of("tennis"), null, null, 100);
         assertProblem(call(ana.token(), "POST", path, series(day, "day", day, other)), 404, "court-not-found");
+    }
+
+    /** COURTAL-349: money in the till stays there when the booking changes or goes. */
+    @Test
+    void whatWasCollectedStaysWhenTheBookingChanges() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        JsonNode b = json.readTree(call(
+                        ana.token(),
+                        "POST",
+                        "/api/v1/management/bookings",
+                        json.createObjectNode()
+                                .put("customerName", "Pop A.")
+                                .put("courtId", court.toString())
+                                .put("startsAt", at(day, "18:00"))
+                                .put("lengthMinutes", 60)
+                                .put("paidWith", "cash"))
+                .body());
+        assertMoney(b, true, 100, 0, 0);
+        String path = "/api/v1/management/bookings/" + b.path("id").asString();
+
+        // Longer: the difference is still to collect, and it can come in another way.
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 1).put("lengthMinutes", 120)));
+        assertThat(b.path("priceRon").asInt()).isEqualTo(200);
+        assertMoney(b, false, 100, 0, 0);
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 2).put("paidWith", "card")));
+        assertMoney(b, true, 100, 100, 0);
+        assertThat(b.path("paidWith").isNull()).isTrue();
+
+        // Shorter: there is money to give back, until someone says that it was.
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 3).put("lengthMinutes", 60)));
+        assertMoney(b, true, 100, 100, 0);
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 4).put("gaveBack", true)));
+        assertMoney(b, true, 0, 100, 0);
+        // Pressed the wrong one: all of it was in cash.
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 5).put("paidWith", "cash")));
+        assertMoney(b, true, 100, 0, 0);
+
+        // Cancelled: the money is still there, and nothing else can change.
+        b = ok(call(
+                ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 6)));
+        assertMoney(b, true, 100, 0, 0);
+        assertProblem(
+                call(
+                        ana.token(),
+                        "PATCH",
+                        path,
+                        json.createObjectNode().put("version", 7).put("paid", false)),
+                409,
+                "booking-cancelled");
+        assertProblem(
+                call(
+                        ana.token(),
+                        "PATCH",
+                        path,
+                        json.createObjectNode().put("version", 6).put("gaveBack", true)),
+                409,
+                "booking-changed");
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 7).put("gaveBack", true)));
+        assertMoney(b, false, 0, 0, 0);
+        assertThat(b.path("status").asString()).isEqualTo("cancelled");
+
+        // Brought back, it is to be paid again.
+        b = ok(call(
+                ana.token(), "POST", path + "/restore", json.createObjectNode().put("version", 8)));
+        assertMoney(b, false, 0, 0, 0);
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 9).put("paid", true)));
+        assertMoney(b, true, 0, 0, 100);
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 10).put("paid", false)));
+        assertMoney(b, false, 0, 0, 0);
+    }
+
+    private static void assertMoney(JsonNode b, boolean paid, int cash, int card, int other) {
+        assertThat(b.path("paid").asBoolean()).isEqualTo(paid);
+        JsonNode collected = b.path("collected");
+        assertThat(List.of(
+                        collected.path("cashRon").asInt(-1),
+                        collected.path("cardRon").asInt(-1),
+                        collected.path("otherRon").asInt(-1)))
+                .containsExactly(cash, card, other);
     }
 
     @Test

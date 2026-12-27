@@ -19,6 +19,7 @@ import styles from "./calendar.module.css";
 import {
   closedIn,
   openOn,
+  dueFor,
   shownHours,
   spanOn,
   spotAt,
@@ -281,7 +282,7 @@ export function TimeGrid({
         {columns.flatMap((column, index) => [
           ...itemsIn(schedule.bookings, column).map(({ item: booking, span }) => {
             const who = booking.customerName ?? t.noName;
-            const sum = format(t.lei, { n: booking.priceRon });
+            const sum = format(t.lei, { n: dueFor(booking) });
             // What the staff want to know before opening it (COURTAL-332): the icon, and what it says.
             const marks = [
               booking.source !== "manual" && (["phone", t.markPlayer] as const),

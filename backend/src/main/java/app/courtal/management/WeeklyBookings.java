@@ -143,7 +143,8 @@ public class WeeklyBookings {
                     c.note(),
                     null,
                     c.priceRon(),
-                    c.usualPrice());
+                    c.usualPrice(),
+                    false);
             steps.add(() -> bookings.change(venueId, next.id(), same));
         }
         // Moved later, the last one goes first, so none lands on the next one before that has moved.

@@ -350,11 +350,21 @@ export function CalendarView() {
                 cancelled: without(day.cancelled, booking),
               }))
             }
+            onChanged={(booking) =>
+              change((day) => ({
+                ...day,
+                cancelled: day.cancelled.map((one) => (one.id === booking.id ? booking : one)),
+              }))
+            }
             onStale={() => void reload()}
           />
         )}
-        {schedule && view === "day" && schedule.bookings.length > 0 && (
-          <DayTotal bookings={schedule.bookings.filter(({ startsAt }) => bucharestDate(startsAt) === date)} />
+        {schedule && view === "day" && schedule.bookings.length + schedule.cancelled.length > 0 && (
+          <DayTotal
+            bookings={[...schedule.bookings, ...schedule.cancelled].filter(
+              ({ startsAt }) => bucharestDate(startsAt) === date,
+            )}
+          />
         )}
         {failed && !schedule ? (
           // Never an empty grid: that would look like a free day (COURTAL-327).

@@ -31,7 +31,8 @@ public class CalendarBookings {
 
     /**
      * What changes on a booking. {@code paidWith} also makes it paid. {@code priceRon} is the staff's own price, and
-     * {@code usualPrice} goes back to the venue's; null fields stay as they are. An empty phone or note takes it off.
+     * {@code usualPrice} goes back to the venue's; null fields stay as they are. An empty phone or note takes it off. With {@code gaveBack},
+     * the player has back what was collected above the price.
      */
     public record BookingChange(
             int version,
@@ -46,7 +47,8 @@ public class CalendarBookings {
             String note,
             String paidWith,
             Integer priceRon,
-            boolean usualPrice) {
+            boolean usualPrice,
+            boolean gaveBack) {
 
         public BookingChange(
                 int version,
@@ -71,6 +73,7 @@ public class CalendarBookings {
                     null,
                     null,
                     null,
+                    false,
                     false);
         }
     }
@@ -158,7 +161,7 @@ public class CalendarBookings {
                 member,
                 null);
         Booking saved = orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking, extras)));
-        records.added(saved.id(), extras);
+        records.added(saved, extras);
         return saved;
     }
 
@@ -208,6 +211,9 @@ public class CalendarBookings {
     @Transactional
     public Booking change(UUID venueId, UUID bookingId, BookingChange c) {
         Booking b = own(venueId, bookingId, "booking", "booking-not-found");
+        if ("cancelled".equals(b.status()) && c.gaveBack()) {
+            return gaveBack(b, c.version());
+        }
         if ("cancelled".equals(b.status())) {
             throw conflict("booking-cancelled", "Booking cancelled", "This booking was cancelled. Add a new one.");
         }
@@ -242,7 +248,17 @@ public class CalendarBookings {
                 : !ownPrice && (moved || member != b.member() || c.usualPrice())
                         ? prices.price(court, starts, length, member)
                         : b.priceRon();
-        boolean paid = c.paidWith() != null || (c.paid() == null ? b.paid() : c.paid());
+        // What was collected stays what it is: a higher price leaves the difference to collect (COURTAL-349).
+        Collected collected = records.collected(bookingId);
+        if (c.paidWith() != null || Boolean.TRUE.equals(c.paid())) {
+            collected = collected.paid(price, c.paidWith());
+        } else if (c.paid() != null) {
+            collected = Collected.NOTHING;
+        }
+        if (c.gaveBack()) {
+            collected = collected.downTo(price);
+        }
+        boolean paid = c.paidWith() != null || (c.paid() == null ? collected.covers(price, b.paid()) : c.paid());
         String finalSport = sport;
         int[] updated = new int[1];
         orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
@@ -250,7 +266,7 @@ public class CalendarBookings {
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, sport_id = ?, customer_name = ?, customer_phone = ?,
                     price_ron = ?, own_price = ?, member = ?, paid = ?,
-                    paid_with = CASE WHEN ? THEN coalesce(?, paid_with) END, no_show = ?, version = version + 1, updated_at = now()
+                    no_show = ?, version = version + 1, updated_at = now()
                 WHERE id = ? AND version = ? AND status = 'confirmed'
                 """,
                 court.id(),
@@ -263,14 +279,13 @@ public class CalendarBookings {
                 ownPrice,
                 member,
                 paid,
-                paid,
-                c.paidWith(),
                 c.noShow() == null ? b.noShow() : c.noShow(),
                 bookingId,
                 c.version())));
         if (updated[0] == 0) {
             throw changed();
         }
+        records.collected(bookingId, collected);
         records.changed(bookingId);
         if (c.note() != null) {
             records.note(bookingId, c.note());
@@ -280,6 +295,19 @@ public class CalendarBookings {
             changes.moved(b, after);
         }
         return after;
+    }
+
+    /** The player of a cancelled booking has their money back. Who cancelled it stays as it was. */
+    private Booking gaveBack(Booking b, int version) {
+        int updated = jdbc.update("""
+                UPDATE court_bookings SET paid = FALSE, version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ? AND status = 'cancelled'
+                """, b.id(), version);
+        if (updated == 0) {
+            throw changed();
+        }
+        records.collected(b.id(), Collected.NOTHING);
+        return store.booking(b.id()).orElseThrow();
     }
 
     /** Cancels a booking; one already cancelled is fine, whatever its version. */
