@@ -7,7 +7,7 @@ import { format } from "@/i18n";
 import { plural } from "@/features/games/card";
 import { useLanguage, useMessages } from "@/i18n/client";
 
-import { Button, Icon, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { CourtPicture } from "./CourtPicture";
 import {
@@ -26,6 +26,7 @@ import {
 } from "./courts";
 import { hoursText } from "./hours";
 import { HoursEditor } from "./HoursEditor";
+import { MoveButtons } from "./MoveButtons";
 import { Outside, type BookingsOutside } from "./Outside";
 import { addCourt, removeCourt, saveCourt, saveOrder } from "./save";
 import styles from "./settings.module.css";
@@ -177,7 +178,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                 problem={problem}
                 hourPrices={hasHourPrices(venue, court.id)}
                 position={{ first: index === 0, last: index === courts.length - 1 }}
-                onMove={(by) => void reorder(index, by)}
+                onMove={(by) => reorder(index, by)}
                 onClose={() => {
                   setProblem("");
                   close(court);
@@ -310,7 +311,7 @@ function CourtForm({
   /** The court has prices by hour, set for the whole venue. */
   hourPrices?: boolean;
   position?: { first: boolean; last: boolean };
-  onMove?: (by: -1 | 1) => void;
+  onMove?: (by: -1 | 1) => Promise<void>;
   /** False when it was not saved. */
   onSave: (input: CourtInput) => Promise<boolean>;
   /** Not for the very first court: there is no row to go back to. */
@@ -444,24 +445,13 @@ function CourtForm({
         </Button>
         {onClose && <Button onClick={onClose}>{t.cancel}</Button>}
         {onMove && position && (
-          <div className={styles.order}>
-            <button
-              type="button"
-              aria-label={format(t.moveUp, { court: initial.name })}
-              disabled={position.first}
-              onClick={() => onMove(-1)}
-            >
-              <Icon name="up" />
-            </button>
-            <button
-              type="button"
-              aria-label={format(t.moveDown, { court: initial.name })}
-              disabled={position.last}
-              onClick={() => onMove(1)}
-            >
-              <Icon name="down" />
-            </button>
-          </div>
+          <MoveButtons
+            up={format(t.moveUp, { court: initial.name })}
+            down={format(t.moveDown, { court: initial.name })}
+            first={position.first}
+            last={position.last}
+            onMove={onMove}
+          />
         )}
         {onRemove && (
           <Button variant="danger" className={styles.remove} onClick={() => setRemoving(true)}>

@@ -101,6 +101,13 @@ export function fullDate(date: string, language: Language): string {
   return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
 }
 
+/** A date with its year, for one that can be far away: "1 May 2027", "1 mai 2027". */
+export function dateWithYear(date: string, language: Language): string {
+  const day = noonOf(date);
+  const month = formatDate(day, language, { month: "short" }).replace(".", "");
+  return `${day.getUTCDate()} ${month} ${day.getUTCFullYear()}`;
+}
+
 /** The date `days` days after `date`: "YYYY-MM-DD". */
 export function addDays(date: string, days: number): string {
   return noonOf(date, days).toISOString().slice(0, 10);

@@ -7,7 +7,7 @@ import { expectLayoutOk } from "./layout";
 
 /*
  * The calendar's Settings: the courts (designs 9 to 11, COURTAL-241), the opening hours and how players book
- * (COURTAL-242). The backend is a stand-in that keeps what is
+ * (COURTAL-242), and the prices by hour (COURTAL-335). The backend is a stand-in that keeps what is
  * saved (calendar-fixtures.ts).
  */
 const PORT = process.env.E2E_PORT ?? 3100;
@@ -295,6 +295,104 @@ test("the rules start with usual values, and can change", async ({ page }) => {
         maxDaysAhead: 30,
         cancelNoticeMinutes: 720,
       },
+    },
+  ]);
+});
+
+test("prices by hour are added, changed, put in order and removed", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/prices");
+  await expect(page.getByRole("heading", { level: 1, name: "Prețuri" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Prețuri" })).toHaveAttribute("aria-current", "page");
+  await expectGood(page);
+
+  // Nothing typed yet: it says what is missing, at the field.
+  await page.getByRole("button", { name: "Adaugă un preț" }).click();
+  await expect(field(page, "Preț pe oră, lei")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Scrie prețul ca număr întreg.")).toBeVisible();
+  expect(calendar.changes).toEqual([]);
+  await expectGood(page);
+
+  await page.keyboard.type("150");
+  await field(page, "Cu abonament, lei").fill("130");
+  await field(page, "De la ora").selectOption("16:00");
+  await field(page, "Din ziua").fill("2027-05-01");
+  await field(page, "Până în ziua").fill("2027-10-31");
+  await page.getByRole("checkbox", { name: "Sâmbătă" }).uncheck();
+  await page.getByRole("checkbox", { name: "Duminică" }).uncheck();
+  await page.getByRole("button", { name: "Gata" }).click();
+
+  const price = page.getByRole("listitem").filter({ hasText: "150 lei pe oră" });
+  await expect(price).toContainText("130 lei cu abonament");
+  await expect(price).toContainText("Luni-Vineri, 16:00-23:00");
+  await expect(price).toContainText("1 mai 2027 - 31 oct 2027");
+  await expect(price).toContainText("Toate terenurile");
+  await expect(price.getByRole("button")).toBeFocused();
+  expect(calendar.venue.prices.prices).toEqual([
+    {
+      courtIds: [],
+      weekdays: ["mon", "tue", "wed", "thu", "fri"],
+      fromTime: "16:00",
+      toTime: "23:00",
+      firstDay: "2027-05-01",
+      lastDay: "2027-10-31",
+      perHourRon: 150,
+      memberPerHourRon: 130,
+    },
+  ]);
+  await expectGood(page);
+
+  // A second one, only for a court, goes on top. Then it moves under the first.
+  await page.getByRole("button", { name: "Adaugă un preț" }).click();
+  await page.keyboard.type("90");
+  await page.getByRole("radio", { name: "Doar unele" }).click();
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Alege cel puțin un teren.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Teren 2" }).check();
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Dacă două se suprapun, contează cel de mai sus.")).toBeVisible();
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows.first()).toContainText("90 lei pe oră");
+  await rows.first().getByRole("button").click();
+  await page.getByRole("button", { name: "Mută mai jos" }).click();
+  await expect(rows.first()).toContainText("150 lei pe oră");
+  await page.keyboard.press("Escape");
+  await expect(rows.nth(1)).toContainText("Teren 2");
+
+  // Removed, and back.
+  await rows.nth(1).getByRole("button").click();
+  await page.getByRole("button", { name: "Scoate prețul" }).click();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("button", { name: "Renunță" }).click();
+  await expect(rows).toHaveCount(2);
+  expect(calendar.venue.prices.prices).toHaveLength(2);
+});
+
+test("an extra is added, and a failed save keeps what was typed", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/prices");
+  await page.getByRole("button", { name: "Adaugă un supliment" }).click();
+  await page.keyboard.type("10");
+  await field(page, "De la ora").selectOption("20:00");
+  calendar.refuse = 500;
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Nu a mers. Încearcă din nou.")).toBeVisible();
+  await expect(field(page, "Se adaugă pe oră, lei")).toHaveValue("10");
+  calendar.refuse = undefined;
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "+10 lei pe oră" })).toContainText(
+    "În fiecare zi, 20:00-23:00",
+  );
+  expect(calendar.venue.prices.extras).toEqual([
+    {
+      courtIds: [],
+      weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+      fromTime: "20:00",
+      toTime: "23:00",
+      firstDay: null,
+      lastDay: null,
+      perHourRon: 10,
     },
   ]);
 });

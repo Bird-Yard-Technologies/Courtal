@@ -185,11 +185,11 @@
   cursor: pointer;
 }
 
-.order button:hover:enabled {
+.order button:hover:not([aria-disabled]) {
   background: var(--m-sidebar);
 }
 
-.order button:disabled {
+.order button[aria-disabled] {
   opacity: 0.35;
   cursor: default;
 }
@@ -319,6 +319,76 @@
 .save {
   margin-top: 16px;
   min-width: 10rem;
+}
+
+/* ---------- Prices by hour ---------- */
+.prices > .list,
+.prices .part2 .list {
+  margin: 14px 0 12px;
+}
+
+.prices .part2 {
+  max-width: none;
+}
+
+.addPrice {
+  margin-top: 14px;
+}
+
+.price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+
+.price h2,
+.price h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.price span {
+  display: block;
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+.price b {
+  display: block;
+  color: var(--m-danger);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.which {
+  max-width: 24rem;
+}
+
+.hiddenLegend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@container settings (max-width: 44rem) {
+  .price {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .price > div {
+    grid-column: 1;
+  }
+
+  .price > button {
+    grid-row: 1;
+    grid-column: 2;
+  }
 }
 
 /* ---------- Closed days ---------- */

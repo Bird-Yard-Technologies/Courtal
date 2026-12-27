@@ -55,6 +55,13 @@ export function saveHours(body: Schemas["OpeningHoursInput"], api: ApiClient = b
   );
 }
 
+/** All of the venue's prices and extras, in order: the first that covers an hour counts. */
+export function savePrices(body: Schemas["ManagedPrices"], api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["ManagedPrices"]>(async () =>
+    api.PUT("/api/v1/management/prices", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
 export type ClosedDay = Schemas["ClosedDay"];
 
 export function addClosedDay(body: Schemas["ClosedDayInput"], api: ApiClient = browserApi()) {

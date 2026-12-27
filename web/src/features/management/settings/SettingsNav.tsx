@@ -27,6 +27,7 @@ function Tabs({ current }: { current: string | null | undefined }) {
   const t = messages.venueSettings;
   const tabs = [
     { segment: null, label: t.courts },
+    { segment: "prices", label: t.prices },
     { segment: "hours", label: t.hours },
     { segment: "players", label: t.forPlayers },
   ];
