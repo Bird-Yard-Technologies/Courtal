@@ -201,6 +201,35 @@ test("a WhatsApp booking appears by itself within 30 seconds", async ({ page }) 
   await expect(page.getByText("Calendarul nu a putut fi actualizat.")).toHaveCount(0);
 });
 
+test("a day that loads or failed to load never looks free (COURTAL-327)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  await expect(tile(page, "Iarina")).toBeVisible();
+
+  let arrive = () => {};
+  calendar.hold = new Promise((resolve) => (arrive = resolve));
+  await page.getByRole("button", { name: "Ziua următoare" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
+  await expect(page.getByRole("status").getByText("Se încarcă rezervările")).toBeVisible();
+  await expect(page.locator("[data-spots]")).toHaveCount(0);
+  const spot = await spotAt(page, 1, "15:15");
+  await page.mouse.click(spot.x, spot.y);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // It fails: no grid at all, until it works again.
+  calendar.down = true;
+  arrive();
+  await expect(page.getByRole("alert").getByText("Rezervările nu au putut fi încărcate.")).toBeVisible();
+  await expect(page.getByRole("region")).toHaveCount(0);
+  await expectLayoutOk(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  calendar.down = false;
+  await page.getByRole("button", { name: "Încearcă din nou" }).click();
+  await expect(page.locator("[data-spots]")).toHaveCount(3);
+  await expect(page.getByText("Se încarcă rezervările")).toHaveCount(0);
+});
+
 test("the arrows change the day, the address keeps it, and Azi comes back", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   await page.goto("/");

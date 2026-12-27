@@ -1001,6 +1001,8 @@
     "discard": "Renunță",
     "actionFailed": "Nu a mers. Încearcă din nou.",
     "notUpdated": "Calendarul nu a putut fi actualizat.",
+    "loading": "Se încarcă rezervările",
+    "notLoaded": "Rezervările nu au putut fi încărcate.",
     "booking": "Rezervare",
     "block": "Blocare",
     "kind": "Ce adaugi",

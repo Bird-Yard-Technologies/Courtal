@@ -63,6 +63,8 @@ export type Calendar = {
   searched: string[];
   /** While true, the schedule gets no answer. */
   down?: boolean;
+  /** The schedule's answers wait for this. */
+  hold?: Promise<void>;
 };
 
 const courtsOf = (count: number) =>
@@ -136,10 +138,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   };
   await page.route("**/api/v1/management/venue", (route) => route.fulfill({ json: venue }));
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
-  await page.route("**/api/v1/management/schedule?*", (route) => {
+  await page.route("**/api/v1/management/schedule?*", async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const [from, to] = [query.get("from")!, query.get("to")!];
     calendar.asked.push(from);
+    await calendar.hold;
     if (calendar.down) return route.abort();
     const { courts: columns, bookings, blocks } = calendar.schedule;
     const dates: string[] = [];

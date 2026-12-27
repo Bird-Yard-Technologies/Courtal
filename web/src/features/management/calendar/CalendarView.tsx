@@ -262,44 +262,52 @@ export function CalendarView() {
           >
             {t.booking}
           </Button>
-          {failed && (
+          {failed && schedule && (
             <div role="alert" className={styles.failed}>
               {t.notUpdated}
               <Button onClick={() => void reload()}>{t.tryAgain}</Button>
             </div>
           )}
         </div>
-        <TimeGrid
-          // A new day or week starts scrolled to the time now, without the last one's spot under the mouse.
-          key={`${view} ${dates[0]} ${view === "week" ? court.id : ""}`}
-          columns={columns}
-          now={now}
-          label={
-            view === "week" ? `${court.name}, ${weekTitle(dates, language)}` : spokenDate(date, language)
-          }
-          narrow={view === "week"}
-          schedule={schedule ?? emptySchedule(venue, dates)}
-          busy={!schedule}
-          spot={{
-            step: Math.max(30, venue.bookingRules.slotStepMinutes),
-            length: Math.min(...venue.bookingRules.lengthsMinutes),
-          }}
-          opened={
-            card ??
-            (panel?.mode === "booking"
-              ? { kind: "booking", id: panel.booking.id }
-              : panel?.mode === "block"
-                ? { kind: "block", id: panel.block.id }
-                : null)
-          }
-          chosen={chosen ?? undefined}
-          onOpen={(item, anchor) => setCard({ ...item, anchor })}
-          onSpot={(spot) => {
-            if (booker.current?.take(spot)) return;
-            const { courtId, date: day, from, to } = spot;
-            openPanel({ mode: "new", courtId, date: day, from, length: to - from });
-          }}
-        />
+        {failed && !schedule ? (
+          // Never an empty grid: that would look like a free day (COURTAL-327).
+          <div role="alert" className={styles.noDay}>
+            <p>{t.notLoaded}</p>
+            <Button onClick={() => void reload()}>{t.tryAgain}</Button>
+          </div>
+        ) : (
+          <TimeGrid
+            // A new day or week starts scrolled to the time now, without the last one's spot under the mouse.
+            key={`${view} ${dates[0]} ${view === "week" ? court.id : ""}`}
+            columns={columns}
+            now={now}
+            label={
+              view === "week" ? `${court.name}, ${weekTitle(dates, language)}` : spokenDate(date, language)
+            }
+            narrow={view === "week"}
+            schedule={schedule ?? emptySchedule(venue, dates)}
+            busy={!schedule}
+            spot={{
+              step: Math.max(30, venue.bookingRules.slotStepMinutes),
+              length: Math.min(...venue.bookingRules.lengthsMinutes),
+            }}
+            opened={
+              card ??
+              (panel?.mode === "booking"
+                ? { kind: "booking", id: panel.booking.id }
+                : panel?.mode === "block"
+                  ? { kind: "block", id: panel.block.id }
+                  : null)
+            }
+            chosen={chosen ?? undefined}
+            onOpen={(item, anchor) => setCard({ ...item, anchor })}
+            onSpot={(spot) => {
+              if (booker.current?.take(spot)) return;
+              const { courtId, date: day, from, to } = spot;
+              openPanel({ mode: "new", courtId, date: day, from, length: to - from });
+            }}
+          />
+        )}
       </div>
       {panel && (
         <BookingPanel
