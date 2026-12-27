@@ -104,6 +104,11 @@ export function whenText(request: MatchRequest, ref: RequestsReference, t: Texts
  */
 export function whereText(request: MatchRequest, ref: RequestsReference, t: Texts): string {
   if (request.near) return format(t.within, { km: request.distanceKm });
+  return cityText(request, ref, t);
+}
+
+/** "in Cluj-Napoca": the request's city, on its card, so two searches in two cities do not look the same. */
+export function cityText(request: MatchRequest, ref: RequestsReference, t: Texts): string {
   const city = ref.cities.find((c) => c.id === request.cityId)?.label ?? knownCityName(request.cityId);
   return format(t.inCity, { city });
 }

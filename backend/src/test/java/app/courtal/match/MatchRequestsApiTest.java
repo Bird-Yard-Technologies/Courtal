@@ -153,6 +153,36 @@ class MatchRequestsApiTest extends GameTestSupport {
                 .isEmpty();
     }
 
+    /** COURTAL-320: the same search again shows the open request instead of a second card on Home. */
+    @Test
+    void theSameSearchTwiceIsOneRequest() throws Exception {
+        JsonNode first = sent(mara, near(request(List.of(today, tomorrow), "evening", "morning"), 5));
+        String id = first.get("id").asString();
+
+        // The days and times in another order, and a location a few metres away.
+        ObjectNode again = near(request(List.of(tomorrow, today), "morning", "evening"), 5);
+        again.putObject("near").put("lat", CLUJANA_LAT + 0.0004).put("lng", CLUJANA_LNG - 0.0003);
+        HttpResponse<String> r = send(mara, again);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        assertThat(json.readTree(r.body()).get("id").asString()).isEqualTo(id);
+
+        // Anything that changes the search is another request; so is the same one from someone else.
+        sent(mara, near(request(List.of(today, tomorrow), "evening"), 5));
+        sent(mara, near(request(List.of(today, tomorrow), "evening", "morning"), 10));
+        sent(mara, request(List.of(today, tomorrow), "evening", "morning"));
+        ObjectNode elsewhere = near(request(List.of(today, tomorrow), "evening", "morning"), 5);
+        elsewhere.putObject("near").put("lat", CLUJANA_LAT + 0.05).put("lng", CLUJANA_LNG);
+        sent(mara, elsewhere);
+        sent(andrei, near(request(List.of(today, tomorrow), "evening", "morning"), 5));
+
+        // Once it is cancelled, sending it again is a new one.
+        ok(call(mara.token(), "POST", path(first) + "/cancel", null));
+        assertThat(sent(mara, near(request(List.of(today, tomorrow), "evening", "morning"), 5))
+                        .get("id")
+                        .asString())
+                .isNotEqualTo(id);
+    }
+
     @Test
     void eachRuleLeavesOutTheGamesThatDoNotFit() throws Exception {
         // Mara has no level, shares her location at Clujana and asks for tomorrow afternoon within 3 km.
