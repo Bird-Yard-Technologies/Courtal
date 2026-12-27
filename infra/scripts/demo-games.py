@@ -30,6 +30,8 @@ def ascii_name(name):
 
 
 class Api:
+
+    timeout = 30
     def __init__(self, base):
         self.base = base.rstrip("/")
         self.token = None
@@ -42,7 +44,7 @@ class Api:
         for _ in range(10):
             request = urllib.request.Request(self.base + path, data=data, headers=headers, method=method)
             try:
-                with urllib.request.urlopen(request, timeout=30) as response:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
                     text = response.read().decode()
                     return response.status, json.loads(text) if text else None
             except urllib.error.HTTPError as error:
