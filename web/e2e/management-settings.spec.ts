@@ -255,13 +255,46 @@ test("a long closure is one row that unfolds, after the form (COURTAL-351)", asy
   const closure = page.getByRole("listitem").filter({ hasText: "30 dec 2026 până pe 1 ian 2027" });
   await expect(closure).toContainText("Teren 2, Teren 3, Iarna");
   await expect(page.getByRole("listitem")).toHaveCount(1);
-  await closure.getByText("30 dec 2026 până pe 1 ian 2027").click();
+  await closure.getByRole("heading").first().click();
   await expectGood(page);
   await page.getByRole("button", { name: "Deschide din nou Vineri 1 ianuarie, Teren 3" }).click();
   // Teren 2 is still closed that day, so it is a closure of its own.
-  await expect(page.getByText("30 dec 2026 până pe 31 dec 2026")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "30 dec 2026 până pe 31 dec 2026" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vineri 1 ianuarie" })).toBeVisible();
   expect(calendar.changes.map(({ call }) => call)).toEqual(["DELETE 2027-01-01-court-3"]);
+});
+
+test("a season is closed at once, and opened at once (COURTAL-354)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/hours");
+  await field(page, "Data").fill("2026-12-30");
+  await field(page, "Până pe (opțional)").fill("2026-12-20");
+  const close = page.getByRole("button", { name: "Închide zilele" });
+  await close.click();
+  await expect(page.getByText("Ultima zi vine după prima.")).toBeVisible();
+  await expect(page.locator('input[name="until"]')).toBeFocused();
+  await field(page, "Până pe (opțional)").fill("2027-04-30");
+  await field(page, "Ce se închide").selectOption({ label: "Teren 2" });
+  await field(page, "Motiv").fill("Doar vara");
+  await expectGood(page);
+  await close.click();
+  const closure = page.getByRole("listitem").filter({ hasText: "30 dec 2026 până pe 30 apr 2027" });
+  await expect(closure).toContainText("Teren 2, Doar vara");
+  await expect(field(page, "Data")).toHaveValue("");
+
+  await closure.getByRole("heading").first().click();
+  await expectGood(page);
+  await page.getByRole("button", { name: "Deschide toate zilele" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("30 dec 2026 până pe 30 apr 2027. Teren 2, Doar vara");
+  await question.getByRole("button", { name: "Lasă închis" }).click();
+  await expect(question).toHaveCount(0);
+  await page.getByRole("button", { name: "Deschide toate zilele" }).click();
+  await question.getByRole("button", { name: "Deschide toate zilele" }).click();
+  await expect(closure).toHaveCount(0);
+  await expect(page.getByText("Zilele sunt din nou deschise")).toBeVisible();
+  expect(calendar.changes.map(({ call }) => call)).toEqual(["POST closed-days", "POST reopen"]);
+  expect((calendar.changes[1].body as { closedDayIds: string[] }).closedDayIds).toHaveLength(122);
 });
 
 test("a court cannot have the name of another one (COURTAL-351)", async ({ page }) => {

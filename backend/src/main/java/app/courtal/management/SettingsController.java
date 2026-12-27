@@ -5,6 +5,7 @@ import app.courtal.api.model.BookingsOutsideDto;
 import app.courtal.api.model.ClosedDayDto;
 import app.courtal.api.model.ClosedDayInputDto;
 import app.courtal.api.model.ClosedDaySavedDto;
+import app.courtal.api.model.ClosedDaysToReopenDto;
 import app.courtal.api.model.CourtOrderDto;
 import app.courtal.api.model.ManagedBookingRulesDto;
 import app.courtal.api.model.ManagedCourtDto;
@@ -256,28 +257,46 @@ class SettingsController implements ManagementSettingsApi {
         if (in.getDate().isBefore(today())) {
             throw ProblemHandler.fieldProblem("date", "Choose today or a later day.");
         }
+        LocalDate until = in.getUntil() == null ? in.getDate() : in.getUntil();
+        if (until.isBefore(in.getDate()) || until.isAfter(in.getDate().plusYears(1))) {
+            throw ProblemHandler.fieldProblem("until", "Choose a day after the first, within a year.");
+        }
         if (in.getCourtId() != null) {
             bookings.activeCourt(venue, in.getCourtId(), "court-not-found");
         }
         String reason = in.getReason() == null || in.getReason().isBlank()
                 ? null
                 : in.getReason().strip();
+        List<ClosedDayDto> closed = in.getDate()
+                .datesUntil(until.plusDays(1))
+                .map(day -> new ClosedDayDto(close(venue, in.getCourtId(), day, reason), day, in.getCourtId(), reason))
+                .toList();
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ClosedDaySavedDto(closed, outside(venue, null)));
+    }
+
+    /** One entry for each day and court: closing it again only changes the reason. */
+    private UUID close(UUID venue, UUID court, LocalDate day, String reason) {
         List<UUID> same = jdbc.queryForList(
                 "SELECT id FROM closed_days WHERE venue_id = ? AND day = ? AND court_id IS NOT DISTINCT FROM ?",
                 UUID.class,
                 venue,
-                in.getDate(),
-                in.getCourtId());
-        UUID id;
+                day,
+                court);
         if (same.isEmpty()) {
-            id = store.addClosedDay(venue, in.getCourtId(), in.getDate(), reason);
-        } else {
-            id = same.getFirst();
-            jdbc.update("UPDATE closed_days SET reason = ? WHERE id = ?", reason, id);
+            return store.addClosedDay(venue, court, day, reason);
         }
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new ClosedDaySavedDto(
-                        new ClosedDayDto(id, in.getDate(), in.getCourtId(), reason), outside(venue, null)));
+        jdbc.update("UPDATE closed_days SET reason = ? WHERE id = ?", reason, same.getFirst());
+        return same.getFirst();
+    }
+
+    @Override
+    public ResponseEntity<Void> reopenClosedDays(ClosedDaysToReopenDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        jdbc.update(
+                "DELETE FROM closed_days WHERE venue_id = ? AND id = ANY (?)",
+                venue,
+                in.getClosedDayIds().toArray(UUID[]::new));
+        return ResponseEntity.noContent().build();
     }
 
     @Override

@@ -428,6 +428,10 @@
 }
 
 /* Several closed days in a row, which unfold. */
+.openAll {
+  margin: 0 16px 8px;
+}
+
 .closure summary {
   min-height: 60px;
   padding: 10px 16px;

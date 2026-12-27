@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { components } from "../src/lib/api/schema";
+import { addDays } from "../src/lib/dates";
 
 type Schemas = components["schemas"];
 type Booking = Schemas["CourtBooking"];
@@ -538,10 +539,18 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         venue.closedDays = venue.closedDays.filter((day) => day.id !== id);
         return route.fulfill({ status: 204 });
       }
-      added += 1;
-      const closedDay = { courtId: null, reason: null, ...body, id: `closed-${added}` };
-      venue.closedDays = [...venue.closedDays, closedDay];
-      return route.fulfill({ status: 201, json: { closedDay, outside: outside() } });
+      if (id === "reopen") {
+        venue.closedDays = venue.closedDays.filter((day) => !body.closedDayIds.includes(day.id));
+        return route.fulfill({ status: 204 });
+      }
+      const { date, until = date, courtId = null, reason = null } = body as Schemas["ClosedDayInput"];
+      const closedDays: Schemas["ClosedDay"][] = [];
+      for (let day = date; day <= until; day = addDays(day, 1)) {
+        added += 1;
+        closedDays.push({ id: `closed-${added}`, date: day, courtId, reason });
+      }
+      venue.closedDays = [...venue.closedDays, ...closedDays];
+      return route.fulfill({ status: 201, json: { closedDays, outside: outside() } });
     },
   );
   await page.route(/\/api\/v1\/management\/(courts(\/[^/]+)?|court-order)$/, (route) => {
