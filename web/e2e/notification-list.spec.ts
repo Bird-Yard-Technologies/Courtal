@@ -22,6 +22,7 @@ type Item = {
   gameId: string | null;
   chatId: string | null;
   groupId: string | null;
+  courtBookingId: string | null;
   count: number;
   read: boolean;
   createdAt: string;
@@ -41,6 +42,7 @@ const item = (
   gameId: GAME_ID,
   chatId: null,
   groupId: null,
+  courtBookingId: null,
   count: 1,
   read: true,
   createdAt: updatedAt,
