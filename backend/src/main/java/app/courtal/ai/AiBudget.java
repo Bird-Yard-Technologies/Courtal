@@ -79,7 +79,7 @@ public class AiBudget {
             Clock clock,
             @Value("${courtal.ai.monthly-cents-per-person:50}") int monthlyCents,
             @Value("${courtal.ai.daily-cents-for-all:500}") int dailyCents,
-            @Value("${courtal.ai.weekly-voice-seconds-per-person:180}") int weeklyVoiceSeconds) {
+            @Value("${courtal.ai.weekly-voice-seconds-per-person:600}") int weeklyVoiceSeconds) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.monthly = monthlyCents * 10_000L;

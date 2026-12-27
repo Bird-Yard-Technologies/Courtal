@@ -19,7 +19,7 @@ export function AssistantButton() {
       aria-label={t.button}
       aria-haspopup="dialog"
       onClick={() => {
-        startWhenOpen();
+        if (voice.secondsLeft > 0) startWhenOpen();
         openSheet(ASSISTANT_SHEET);
       }}
     >

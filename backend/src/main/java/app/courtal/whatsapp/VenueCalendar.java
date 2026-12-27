@@ -115,6 +115,30 @@ interface VenueCalendar {
     /** The names of all venues that take this player's bookings, at most 500. */
     List<VenueNames.Name> names();
 
+    /**
+     * A venue in Courtal's list that this player cannot book through the calendar, with how people book there.
+     * {@code address} and {@code phone} are null when not known.
+     */
+    record Listed(
+            String id,
+            String name,
+            String shortName,
+            List<String> sportIds,
+            String howEn,
+            String howRo,
+            String address,
+            String phone) {
+
+        String how(boolean romanian) {
+            return romanian ? howRo : howEn;
+        }
+    }
+
+    /** All venues in Courtal's list that {@link #names} does not have. */
+    default List<Listed> listed() {
+        return List.of();
+    }
+
     Optional<Venue> venue(UUID id);
 
     List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes);

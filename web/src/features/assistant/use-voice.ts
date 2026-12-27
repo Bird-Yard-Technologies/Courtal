@@ -39,30 +39,11 @@ export function useVoice(enabled: boolean): Voice | null | undefined {
   );
 }
 
-/* The player agreed that their voice goes to OpenAI: from then on, a tap on the button starts at once. */
-const AGREED_KEY = "courtal.assistant.agreed";
-
-export function hasAgreed(): boolean {
-  try {
-    return localStorage.getItem(AGREED_KEY) === "yes";
-  } catch {
-    return false;
-  }
-}
-
-export function agree() {
-  try {
-    localStorage.setItem(AGREED_KEY, "yes");
-  } catch {
-    // Asked again next time.
-  }
-}
-
 /* Set by a tap on the button and taken by the sheet: a reload with the sheet in its address starts nothing. */
 let tapped = false;
 
 export function startWhenOpen() {
-  tapped = hasAgreed();
+  tapped = true;
 }
 
 export function takeStart(): boolean {

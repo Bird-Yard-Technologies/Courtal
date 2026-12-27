@@ -131,7 +131,7 @@ courtal:
     # for everyone together per day. Talking to the assistant in the app also has a limit per person and week.
     monthly-cents-per-person: ${AI_MONTHLY_CENTS_PER_PERSON:50}
     daily-cents-for-all: ${AI_DAILY_CENTS_FOR_ALL:500}
-    weekly-voice-seconds-per-person: ${AI_WEEKLY_VOICE_SECONDS:180}
+    weekly-voice-seconds-per-person: ${AI_WEEKLY_VOICE_SECONDS:600}
     # OpenAI's prices in US dollars per million tokens (https://developers.openai.com/api/docs/pricing, read on
     # 27 December 2026). They belong to the models set above: change them together.
     prices:

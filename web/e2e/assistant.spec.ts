@@ -193,17 +193,15 @@ test("accounts without the assistant see nothing of it", async ({ page, baseURL 
   await expect(button(page)).toHaveCount(0);
 });
 
-test("says where the voice goes, books after a yes and stops the microphone", async ({ page, baseURL }) => {
+test("starts at once, books after a yes and stops the microphone", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL);
   await open(page);
-  await expectAccessible(page);
-  await expect(sheet(page).getByText("What you say goes to OpenAI")).toBeVisible();
-  await expect(sheet(page).getByText("Left this week: 2:22")).toBeVisible();
-  expect(await pretend(page)).toEqual({ asked: 0, stopped: 0 });
-
-  await sheet(page).getByRole("button", { name: "Talk", exact: true }).click();
   await expect(sheet(page).getByText("Listening")).toBeVisible();
   expect(server.started).toEqual(["v=0 offer"]);
+  expect((await pretend(page)).asked).toBe(1);
+  await expect(sheet(page).getByText("What you say goes to OpenAI")).toBeVisible();
+  await expect(sheet(page).getByText(/Left this week: 2:/)).toBeVisible();
+  await expectAccessible(page);
 
   await asksToBook(page);
   await expect(sheet(page).getByText("Speaking")).toBeVisible();
@@ -233,7 +231,6 @@ test("says where the voice goes, books after a yes and stops the microphone", as
   expect((await pretend(page)).stopped).toBe(1);
   await expect.poll(() => server.ended).toBe(1);
 
-  // Agreed once: the next tap starts at once.
   await button(page).click();
   await expect(sheet(page).getByText("Listening")).toBeVisible();
   expect(server.started).toHaveLength(2);
@@ -245,7 +242,6 @@ test("a no books nothing, and an answer that did not arrive can be given again",
 }) => {
   const server = await setUp(page, baseURL);
   await open(page);
-  await sheet(page).getByRole("button", { name: "Talk", exact: true }).click();
   await expect(sheet(page).getByText("Listening")).toBeVisible();
   await asksToBook(page);
   const card = sheet(page).getByRole("region", { name: "Waiting for your answer" });
@@ -261,7 +257,6 @@ test("a no books nothing, and an answer that did not arrive can be given again",
 test("a player whose microphone is refused types", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL, {}, true);
   await open(page);
-  await sheet(page).getByRole("button", { name: "Talk", exact: true }).click();
   await expect(sheet(page).getByText("Courtal can't use your microphone.")).toBeVisible();
   const field = sheet(page).getByRole("textbox", { name: "Write here" });
   await field.fill("Tennis tomorrow at 19");
@@ -270,6 +265,16 @@ test("a player whose microphone is refused types", async ({ page, baseURL }) => 
   await expect(field).toHaveValue("");
   expect(server.typed).toEqual(["Tennis tomorrow at 19"]);
   await expectAccessible(page);
+});
+
+test("a reload with the sheet open starts nothing", async ({ page, baseURL }) => {
+  const server = await setUp(page, baseURL);
+  await page.goto("/profile?sheet=assistant");
+  await expect(sheet(page).getByRole("button", { name: "Talk", exact: true })).toBeVisible();
+  await expect(sheet(page).getByText("Left this week: 2:22")).toBeVisible();
+  await expectAccessible(page);
+  expect(server.started).toEqual([]);
+  expect(await pretend(page)).toEqual({ asked: 0, stopped: 0 });
 });
 
 test("says when this week's time is used up, and where to book meanwhile", async ({ page, baseURL }) => {
@@ -285,7 +290,6 @@ test("says when this week's time is used up, and where to book meanwhile", async
 test("says why it ended: the time ran out, or the connection was lost", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL);
   await open(page);
-  await sheet(page).getByRole("button", { name: "Talk", exact: true }).click();
   await expect(sheet(page).getByText("Listening")).toBeVisible();
   const drop = () => page.evaluate(() => (window as unknown as PretendWindow).pretend.drop());
   await drop();
@@ -309,7 +313,6 @@ test("closing while it connects leaves nothing on", async ({ page, baseURL }) =>
     return route.fallback();
   });
   await open(page);
-  await sheet(page).getByRole("button", { name: "Talk", exact: true }).click();
   await expect(sheet(page).getByText("Connecting")).toBeVisible();
   await expect.poll(async () => (await pretend(page)).asked).toBe(1);
   await page.keyboard.press("Escape");
