@@ -3117,7 +3117,8 @@ export interface paths {
          *       changed since, the answer is `409` `booking-changed` and nothing is saved: load the schedule again.
          *     - **Moving it** to another court or time follows the same rules as adding one.
          *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
-         *       number makes it a member's or no longer one, at the venue's prices of today.
+         *       number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
+         *       until they change it, or go back with `usualPrice`.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
          *     - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
