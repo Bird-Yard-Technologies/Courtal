@@ -335,7 +335,7 @@ async function setUpSettings(page: Page, calendar: Calendar) {
   let added = 0;
   const outside = () => ({ count: calendar.outside.length, bookings: calendar.outside });
   await page.route(
-    /\/api\/v1\/management\/(opening-hours|closed-days(\/[^/]+)?|booking-rules|whatsapp|app-bookings)$/,
+    /\/api\/v1\/management\/(opening-hours|closed-days(\/[^/]+)?|booking-rules|whatsapp|app-bookings|prices)$/,
     (route) => {
       const request = route.request();
       const [, , , , kind, id] = new URL(request.url()).pathname.split("/");
@@ -348,6 +348,7 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         venue.openingHours = body;
         return route.fulfill({ json: { openingHours: body, outside: outside() } });
       }
+      if (kind === "prices") return route.fulfill({ json: (venue.prices = body) });
       if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
       if (kind === "app-bookings") return route.fulfill({ json: (venue.appBookings = body) });
       if (kind === "whatsapp") {
