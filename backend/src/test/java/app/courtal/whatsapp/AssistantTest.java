@@ -118,7 +118,8 @@ class AssistantTest {
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
                     JsonMapper.builder().build(),
-                    budget),
+                    budget,
+                    null),
             voice,
             budget,
             null);
@@ -489,7 +490,7 @@ class AssistantTest {
                 .first()
                 .isEqualTo(
                         "Ai ajuns la limita lunii pentru mesaje scrise și vocale. Le înțeleg din nou din 1 ianuarie. "
-                                + "Până atunci, totul merge cu butoane.");
+                                + "Până atunci, poți rezerva terenuri cu butoane.");
         assertThat(sender.last().choices()).isNotEmpty();
         // The model was never asked.
         assertThat(model.script).hasSize(1);

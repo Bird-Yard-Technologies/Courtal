@@ -51,7 +51,8 @@ class AssistantLiveTest {
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
                     JsonMapper.builder().build(),
-                    new FakeBudget()),
+                    new FakeBudget(),
+                    null),
             BotTest.NO_VOICE,
             new FakeBudget(),
             null);
