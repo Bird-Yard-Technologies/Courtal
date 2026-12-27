@@ -315,11 +315,11 @@ test("a member is quoted the price for members (COURTAL-323)", async ({ page }) 
   ];
   await page.goto("/");
   await clickSpot(page, 1, "15:15");
-  const open = panel(page, "Joi, 15:00");
+  const open = page.getByRole("dialog");
   await expect(open.getByText("Plata, 150 lei", { exact: true })).toBeVisible();
   await open.getByRole("textbox", { name: "Telefon" }).fill("0700 000 150");
   await expect(open.getByText("Plata, 130 lei, preț cu abonament")).toBeVisible();
-  await open.getByRole("radio", { name: "90 min" }).check({ force: true });
+  await open.getByRole("radio", { name: "90 min" }).click();
   await expect(open.getByText("Plata, 195 lei, preț cu abonament")).toBeVisible();
   // The membership has ended by then.
   await open.getByRole("combobox", { name: "Data" }).selectOption("2027-01-04");
