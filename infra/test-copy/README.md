@@ -25,6 +25,7 @@ Docker needs about 4 GB of memory while it builds and 1 GB while it runs.
 Everyone's password is `test-copy-1234`. `start` prints the accounts:
 - six players, for example `maria@courtal.test`. Tom reads English, the others Romanian;
 - the organisers of the sample games, `<name>.organiser@courtal.test`;
+- Clubul de Tenis Enjoy, as on courtal.ro, with a made-up manager (`radu@courtal.test`), WhatsApp on and no bookings;
 - two venues with staff: Baza Test (`ana@courtal.test`, five tennis courts) and Baza Vecină (`mihai@courtal.test`, padel and football), both with bookings for the next five days and WhatsApp on;
 - the Courtal team, `team@courtal.test`.
 
