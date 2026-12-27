@@ -140,7 +140,7 @@ test("is not in the settings where the site has no WhatsApp", async ({ page, bas
   await setUp(page, baseURL, { available: false });
   await page.goto("/profile");
   await expect(
-    page.getByRole("region", { name: "Settings" }).getByRole("button", { name: "Account" }),
+    page.getByRole("region", { name: "Settings" }).getByRole("button", { name: "Account", exact: true }),
   ).toBeVisible();
   await expect(row(page)).toHaveCount(0);
 });
