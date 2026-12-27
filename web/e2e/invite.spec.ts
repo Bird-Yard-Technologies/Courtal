@@ -301,9 +301,14 @@ test.describe("The invite page, signed in", () => {
   });
 
   test("joins straight away with the spot you pick", async ({ page }) => {
-    await answerInvite(page, () => ({}));
-    const join = await answerJoin(page, () => joined("accepted", "fwd"));
+    let players = [{ firstName: "Andrei" }, { firstName: "Vlad" }] as Invite["players"];
+    await answerInvite(page, () => ({ players }));
+    const join = await answerJoin(page, () => {
+      players = [...players, { firstName: "Ioana" }] as Invite["players"];
+      return joined("accepted", "fwd");
+    });
     await openInvite(page);
+    await expect(page.getByText("Andrei, Vlad", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Football 6v6");
 
     await spots(page)
@@ -312,6 +317,8 @@ test.describe("The invite page, signed in", () => {
     await joinButton(page).click();
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
     expect(join.bodies).toEqual([{ positionId: "fwd" }]);
+    // The names, now with yours (COURTAL-346).
+    await expect(page.getByText("Andrei, Vlad, Ioana", { exact: true })).toBeVisible();
   });
 
   test("joins with the keyboard alone (COURTAL-105)", async ({ page }) => {

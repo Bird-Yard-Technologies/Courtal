@@ -11,6 +11,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { longDate } from "@/lib/dates";
 import { useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
+import { useNow } from "@/lib/use-now";
 import { useToday } from "@/lib/use-today";
 
 import { parseVenueParam } from "../courts/courts";
@@ -18,6 +19,7 @@ import { useVenue } from "../courts/use-venues";
 import styles from "./booking.module.css";
 import {
   BOOKING_SHEET,
+  changeableOnce,
   COURT_SHEET,
   dayOf,
   firstLength,
@@ -97,6 +99,7 @@ function TimesSheet({
   const t = messages.booking;
   const language = useLanguage();
   const today = useToday();
+  const clock = useNow();
   const meState = useMe();
   const mainSport = meState.status === "ready" ? meState.me.mainSport : null;
   const venue = useVenue(open ? venueId : undefined);
@@ -207,6 +210,9 @@ function TimesSheet({
                     {longDate(choice.day, language)}, {span(now)}
                   </strong>{" "}
                   {t.payThere}
+                  {clock && !changeableOnce(now.startsAt, courts.rules.cancelNoticeMinutes, clock)
+                    ? ` ${t.finalOnce}`
+                    : null}
                 </>
               ) : null}
             </p>

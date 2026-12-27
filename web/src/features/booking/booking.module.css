@@ -25,6 +25,12 @@
   margin-top: 16px;
 }
 
+/* The days, with an arrow at each end for a mouse. */
+.days {
+  position: relative;
+  --row-arrows-shift: -2px;
+}
+
 /* One row that scrolls sideways, running to the sheet's edges. */
 .scroller {
   position: relative;
