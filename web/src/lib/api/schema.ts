@@ -1808,6 +1808,12 @@ export interface paths {
          *     - Before it books, moves or cancels anything, the assistant says what and waits for a yes.
          *     - It ends by itself when `secondsLeft` is over, or when the month's amount is spent.
          *     - Neither the sound nor the words are stored here.
+         *
+         *     The browser follows it through the provider's events on its data channel. This server adds to the `metadata` of
+         *     an answer:
+         *     - `question` and `asks` (`book`, `move`, `cancel` or `other`): this sentence is being asked, exactly as here.
+         *       Show it with a yes and a no, for `answerVoiceConversation`.
+         *     - `did`: something was booked, moved, cancelled or made, so load bookings and games again.
          */
         post: operations["startVoiceConversation"];
         delete?: never;
@@ -1837,6 +1843,47 @@ export interface paths {
          * @description Fine when it has already ended.
          */
         delete: operations["endVoiceConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/voice-conversations/{conversationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type to the assistant instead of talking
+         * @description For a player without a microphone, or in a noisy place. It stops what the assistant is saying.
+         */
+        post: operations["typeToVoiceConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/voice-conversations/{conversationId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say yes or no with a button
+         * @description Answers the question that waits, as the spoken yes or no does. A yes does what was asked at once, and the
+         *     assistant says the result.
+         */
+        post: operations["answerVoiceConversation"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6380,6 +6427,12 @@ export interface components {
             /** @description The browser's WebRTC offer. */
             sdp: string;
         };
+        VoiceMessage: {
+            text: string;
+        };
+        VoiceReply: {
+            agreed: boolean;
+        };
         VoiceAnswer: {
             /** Format: uuid */
             id: string;
@@ -10832,14 +10885,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "available": true,
-                     *       "secondsLeft": 142,
-                     *       "limit": null,
-                     *       "resumesOn": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["VoiceAssistant"];
                 };
             };
@@ -10969,6 +11014,104 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    typeToVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "Vreau un teren de tenis mâine la 19"
+                 *     }
+                 */
+                "application/json": components["schemas"]["VoiceMessage"];
+            };
+        };
+        responses: {
+            /** @description Done; the assistant answers in the conversation. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `nothing-asked`: no question waits for an answer; `conversation-ended`: it is over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/conversation-ended",
+                     *       "title": "Conversation ended",
+                     *       "status": 409,
+                     *       "detail": "This conversation is over."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answerVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "agreed": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["VoiceReply"];
+            };
+        };
+        responses: {
+            /** @description Done; the assistant answers in the conversation. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `nothing-asked`: no question waits for an answer; `conversation-ended`: it is over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/nothing-asked",
+                     *       "title": "Nothing asked",
+                     *       "status": 409,
+                     *       "detail": "No question waits for an answer."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getMyStats: {
