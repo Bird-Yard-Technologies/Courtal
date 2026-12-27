@@ -26,6 +26,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -45,6 +46,9 @@ class InAppCalendarTest extends IntegrationTest {
 
     @Autowired
     CourtMembers members;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private UUID venue;
     private UUID court;
@@ -180,6 +184,31 @@ class InAppCalendarTest extends IntegrationTest {
         assertThat(calendar.book(venue, tennis("19:00", 60, "+40700000002"), UUID.randomUUID())
                         .refusal())
                 .isEqualTo("slot-taken");
+    }
+
+    /** One number cannot fill a venue; what the venue books for a player does not count (COURTAL-347). */
+    @Test
+    void aNumberHasAtMostTenComingBookingsAtAVenue() {
+        String phone = "+40700000003";
+        Outcome first = calendar.book(venue, tennis("08:00", 60, phone), UUID.randomUUID());
+        for (int hour = 9; hour < 18; hour++) {
+            assertThat(calendar.book(venue, tennis("%02d:00".formatted(hour), 60, phone), UUID.randomUUID())
+                            .refusal())
+                    .isNull();
+        }
+        assertThat(calendar.book(venue, tennis("18:00", 60, phone), UUID.randomUUID())
+                        .refusal())
+                .isEqualTo("too-many-bookings");
+        assertThat(calendar.book(venue, tennis("19:00", 60, "+40700000004"), UUID.randomUUID())
+                        .refusal())
+                .isNull();
+
+        jdbc.update(
+                "UPDATE court_bookings SET source = 'manual' WHERE id = ?",
+                first.booking().id());
+        assertThat(calendar.book(venue, tennis("18:00", 60, phone), UUID.randomUUID())
+                        .refusal())
+                .isNull();
     }
 
     @Test

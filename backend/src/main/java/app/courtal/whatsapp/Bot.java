@@ -1441,6 +1441,18 @@ class Bot implements MessageHandler {
             ask(chat, m);
             return;
         }
+        if ("too-many-bookings".equals(o.refusal())) {
+            chat.restart(true);
+            menu(
+                    chat,
+                    t(
+                            chat,
+                            "You already have 10 upcoming bookings at " + venue.name()
+                                    + ", so nothing was booked. You can cancel one from My bookings. ",
+                            "Ai deja 10 rezervări viitoare la " + venue.name()
+                                    + ", așa că nu am rezervat nimic. Poți anula una din „Rezervările mele”. "));
+            return;
+        }
         gone(chat, m, "slot-taken".equals(o.refusal()));
     }
 

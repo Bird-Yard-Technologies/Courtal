@@ -177,7 +177,7 @@ public class PlayerBookings {
         if (refusal != null) {
             return Outcome.refused(refusal);
         }
-        if (APP.equals(player.source()) && coming(venueId, player) >= MOST_COMING) {
+        if (coming(venueId, player) >= MOST_COMING) {
             return Outcome.refused("too-many-bookings");
         }
         boolean member = members.on(venueId, player.phone(), w.startsAt()).isPresent();
@@ -409,12 +409,25 @@ public class PlayerBookings {
         return same ? Outcome.of(b) : Outcome.refused("idempotency-key-reused");
     }
 
+    /**
+     * How many coming bookings the player made here themselves, in the app and on WhatsApp together when their number is
+     * linked. Those the venue entered for them, such as a weekly one, do not count.
+     */
     private int coming(UUID venueId, Player player) {
+        UUID userId = player.userId() != null || player.phone() == null
+                ? player.userId()
+                : jdbc
+                        .queryForList(
+                                "SELECT user_id FROM whatsapp_links WHERE '+' || phone = ?", UUID.class, player.phone())
+                        .stream()
+                        .findFirst()
+                        .orElse(null);
         Integer n = jdbc.queryForObject(
                 "SELECT count(*) FROM court_bookings b WHERE" + MINE
+                        + " AND b.source IN ('app', 'whatsapp')"
                         + " AND b.venue_id = ? AND b.status = 'confirmed' AND b.ends_at > ?",
                 Integer.class,
-                player.userId(),
+                userId,
                 player.phone(),
                 venueId,
                 Timestamp.from(clock.instant()));
