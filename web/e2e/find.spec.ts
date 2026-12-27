@@ -466,7 +466,7 @@ test.describe("Find a match", () => {
       sportId: "padel",
       distanceKm: 10,
       // The location is asked for again on opening, and refused here: the old place is not sent back.
-      near: { lat: IN_CLUJ.latitude, lng: IN_CLUJ.longitude },
+      near: null,
       days: ["2026-12-11", "2026-12-13"],
       perDay: true,
       hoursByDay: [
