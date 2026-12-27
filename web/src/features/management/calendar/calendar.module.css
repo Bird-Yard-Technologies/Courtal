@@ -233,7 +233,6 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-block: -8px;
   padding: 0;
   border: 0;
   background: none;
@@ -798,9 +797,19 @@
     padding-inline: 14px;
   }
 
-  /* Unfolded, it is what the phone is for just then. */
+  .strip:has(.fold) {
+    padding-block: 2px;
+  }
+
+  /* Unfolded, it takes the room there is, and leaves some for the bookings under it. */
   .strip:has(.fold[aria-expanded="true"]) {
-    max-height: 60dvh;
+    flex: 0 1 auto;
+    min-height: 96px;
+    max-height: none;
+  }
+
+  .strip:has(.fold[aria-expanded="true"]) ~ .scroller {
+    min-height: 96px;
   }
 
   .total {
