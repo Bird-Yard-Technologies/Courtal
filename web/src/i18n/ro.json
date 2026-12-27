@@ -1597,6 +1597,8 @@
     "editPrice": "Modifică prețul: {price}",
     "removePrice": "Scoate prețul",
     "priceRemoved": "Prețul a fost scos",
+    "pricesChanged": "Altcineva a schimbat prețurile între timp. Acum vezi lista nouă.",
+    "saveAgain": "Salvează din nou ce ai scris.",
     "extras": "Se adaugă la preț",
     "extrasText": "De exemplu nocturna, în orele când e întuneric. Plătesc și cei cu abonament.",
     "addExtra": "Adaugă un supliment",

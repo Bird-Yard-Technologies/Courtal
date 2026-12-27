@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { useMessages } from "@/i18n/client";
 
@@ -35,6 +35,15 @@ export function SidePanel({
   const panel = useRef<HTMLElement>(null);
   const titleId = useId();
   useDismiss(panel, onClose, undefined, { unsaved, stays });
+  useBackGesture(onClose);
+
+  // The page someone goes Back from is kept, hidden, with its panel. Only a panel on screen counts as open, or the
+  // page they come to stays hidden behind it (COURTAL-358).
+  useLayoutEffect(() => {
+    const el = panel.current;
+    el?.setAttribute("data-side-panel", "open");
+    return () => el?.setAttribute("data-side-panel", "");
+  }, []);
 
   return (
     <section
@@ -53,4 +62,35 @@ export function SidePanel({
       {footer && <div className={styles.panelFoot}>{footer}</div>}
     </section>
   );
+}
+
+type Watcher = { onclose: (() => void) | null; destroy: () => void };
+
+/**
+ * On a phone, where the panel is the whole screen, Android's Back closes it instead of leaving the page. Browsers
+ * without CloseWatcher, such as Safari, go back a page, and the panel is still there on the way forward.
+ */
+function useBackGesture(onClose: () => void) {
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const CloseWatcher = (window as { CloseWatcher?: new () => Watcher }).CloseWatcher;
+    if (!CloseWatcher || !window.matchMedia("(max-width: 639.98px)").matches) return;
+    let watcher: Watcher | undefined;
+    const watch = () => {
+      watcher = new CloseWatcher();
+      watcher.onclose = () => {
+        // Still open when it asks about something unsaved. After the next tap, Back is for the panel again.
+        document.addEventListener("click", watch, { once: true });
+        close.current();
+      };
+    };
+    watch();
+    return () => {
+      document.removeEventListener("click", watch);
+      watcher?.destroy();
+    };
+  }, []);
 }

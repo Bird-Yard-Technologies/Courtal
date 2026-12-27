@@ -14,7 +14,7 @@ import { useSyncExternalStore } from "react";
 
 const HOST_SELECTOR = "dialog[data-sheet]";
 
-/** Open sheets, in the order they opened: the last one is on top. */
+/** Open sheets, the top one last. */
 let order: HTMLDialogElement[] = [];
 let observer: MutationObserver | null = null;
 const listeners = new Set<() => void>();
@@ -31,8 +31,9 @@ function isOpenModal(dialog: HTMLDialogElement) {
 
 function update() {
   const open = Array.from(document.querySelectorAll<HTMLDialogElement>(HOST_SELECTOR)).filter(isOpenModal);
-  const next = order.filter((dialog) => open.includes(dialog));
-  for (const dialog of open) if (!next.includes(dialog)) next.push(dialog);
+  // By their place in the stack. One that is closing has none any more, and is still over the others.
+  const level = (dialog: HTMLDialogElement) => Number(dialog.dataset.level ?? Infinity);
+  const next = open.sort((a, b) => (level(a) === level(b) ? 0 : level(a) - level(b)));
   const changed = next.length !== order.length || next.some((dialog, i) => dialog !== order[i]);
   order = next;
   if (changed) for (const listener of listeners) listener();
@@ -46,7 +47,7 @@ function subscribe(listener: () => void) {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["open"],
+      attributeFilter: ["open", "data-level"],
     });
     update();
   }

@@ -3628,7 +3628,8 @@ export interface paths {
          * Set the venue's prices by hour, day and season
          * @description Replaces all of them. For each part of a booking, the first price in the list that covers its court, day and
          *     hour counts, plus the first extra that does. A time no price covers costs the court's own `pricePerHourRon`.
-         *     Bookings already made keep their price.
+         *     Bookings already made keep their price. With the `version` they were read with, prices that someone else changed
+         *     in the meantime are not replaced.
          */
         put: operations["setManagedPrices"];
         post?: never;
@@ -6552,6 +6553,11 @@ export interface components {
         };
         /** @description What an hour costs at a venue (COURTAL-269). */
         ManagedPrices: {
+            /**
+             * @description Changes with the prices. Always there when they are read. Send back the one they were read with; without it,
+             *     they are replaced whatever they are now.
+             */
+            version?: string;
             prices: components["schemas"]["ManagedPrice"][];
             /** @description Added on top of the price, for example for floodlights in the hours after dark. */
             extras: components["schemas"]["ManagedPriceExtra"][];
@@ -14013,6 +14019,23 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+            /** @description `prices-changed`: the prices are not the ones with this `version` any more. Read them again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/prices-changed",
+                     *       "title": "Prices changed",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed the prices in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     setOpeningHours: {

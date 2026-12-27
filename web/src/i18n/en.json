@@ -1597,6 +1597,8 @@
     "editPrice": "Change the price: {price}",
     "removePrice": "Remove the price",
     "priceRemoved": "The price was removed",
+    "pricesChanged": "Someone else changed the prices meanwhile. This is the new list.",
+    "saveAgain": "Save what you typed again.",
     "extras": "Added to the price",
     "extrasText": "For example floodlights, in the hours after dark. Members pay it too.",
     "addExtra": "Add an extra",

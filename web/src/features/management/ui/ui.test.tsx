@@ -68,6 +68,35 @@ describe("the side panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(search);
   });
+
+  it("closes with Android's Back on a phone, and lets go of it when it is closed otherwise", () => {
+    const watchers: { onclose: (() => void) | null; destroy: () => void }[] = [];
+    class CloseWatcher {
+      onclose = null;
+      destroy = vi.fn();
+      constructor() {
+        watchers.push(this);
+      }
+    }
+    vi.stubGlobal("CloseWatcher", CloseWatcher);
+    let phone = false;
+    vi.stubGlobal("matchMedia", () => ({ matches: phone }));
+    open();
+    expect(watchers).toHaveLength(0);
+    cleanup();
+
+    phone = true;
+    open();
+    act(() => watchers[0].onclose!());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText("Calendar"));
+    expect(watchers).toHaveLength(1);
+
+    fireEvent.click(opener());
+    fireEvent.click(screen.getByRole("button", { name: "Închide" }));
+    expect(watchers[1].destroy).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("the small card's place", () => {

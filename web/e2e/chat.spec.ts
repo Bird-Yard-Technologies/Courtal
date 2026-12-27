@@ -583,6 +583,25 @@ test.describe("Chat sheet", () => {
     expect(new URL(page.url()).search).toBe(`?sheet=share:${SHARE_GAME_ID}`);
   });
 
+  test("takes taps after a refresh, over the sheet it was opened from (COURTAL-365)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    await page.goto(`/?sheet=chats&sheet=chat:${GAME_ID}`);
+    for (const refreshed of [false, true]) {
+      if (refreshed) await page.reload();
+      await expect(sheet(page)).toHaveAttribute("data-state", "open");
+      await expect(sheet(page).getByText("Eu aduc mingea.")).toBeVisible();
+      await field(page).click({ timeout: 5_000 });
+      await page.keyboard.type("Vin");
+      await expect(field(page)).toHaveValue("Vin");
+    }
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator('dialog[data-sheet="chats"]')).not.toHaveAttribute("data-covered");
+  });
+
   test("fits the screen and passes axe, open and closed", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openChat(page, server);

@@ -277,6 +277,9 @@ public class GameService {
         if (venue != null && typed != null || venue == null && typed == null && !later) {
             throw field("venueId", "Choose a venue or type where you play.");
         }
+        if (typed != null) {
+            ContactDetails.refuseInName("customVenueName", typed);
+        }
         if (venue != null && !reference.venueHostsSport(venue, sport)) {
             throw field("venueId", "This venue does not host this sport. Choose another one.");
         }

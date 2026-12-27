@@ -173,7 +173,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       maxDaysAhead: 14,
       cancelNoticeMinutes: 240,
     },
-    prices: { prices: [], extras: [] },
+    prices: { version: "v0", prices: [], extras: [] },
     whatsapp: { enabled: true, link: null },
     appBookings: { enabled: false },
     about: null,
@@ -524,7 +524,12 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         venue.openingHours = body;
         return route.fulfill({ json: { openingHours: body, outside: outside() } });
       }
-      if (kind === "prices") return route.fulfill({ json: (venue.prices = body) });
+      if (kind === "prices") {
+        if (body.version !== venue.prices.version)
+          return route.fulfill({ status: 409, json: { status: 409 } });
+        const version = `v${calendar.changes.length}`;
+        return route.fulfill({ json: (venue.prices = { ...body, version }) });
+      }
       if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
       if (kind === "about") {
         venue.about = body.about.trim() || null;
