@@ -30,8 +30,15 @@ public class RefreshTokenService {
     private final AuthProperties props;
     private final Clock clock;
     private final SuspendedAccounts suspended;
+    private final SessionVersions versions;
 
-    RefreshTokenService(RefreshTokenRepository tokens, AuthProperties props, Clock clock, SuspendedAccounts suspended) {
+    RefreshTokenService(
+            RefreshTokenRepository tokens,
+            AuthProperties props,
+            Clock clock,
+            SuspendedAccounts suspended,
+            SessionVersions versions) {
+        this.versions = versions;
         this.tokens = tokens;
         this.props = props;
         this.clock = clock;
@@ -78,10 +85,11 @@ public class RefreshTokenService {
         tokens.findForUpdate(hash(value)).ifPresent(t -> tokens.revokeFamily(t.getFamilyId(), clock.instant()));
     }
 
-    /** Password changed, account suspended or deleted: every session of the user ends. */
+    /** Password changed, account suspended or deleted: every session of the user ends, access tokens included. */
     @Transactional(propagation = Propagation.REQUIRED)
     public void revokeAll(UUID userId) {
         tokens.revokeAllForUser(userId, clock.instant());
+        versions.endAll(userId);
     }
 
     private Issued issue(UUID userId, UUID familyId) {

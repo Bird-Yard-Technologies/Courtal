@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.jwt.JwtValidationException;
 class SuspendedTokenTest {
 
     final Set<UUID> suspended = new HashSet<>();
+    int version = 0;
 
     final TokenService tokens = new TokenService(
             new AuthProperties(
@@ -36,6 +37,12 @@ class SuspendedTokenTest {
                 public boolean isSuspended(UUID userId) {
                     return suspended.contains(userId);
                 }
+            },
+            new SessionVersions(null) {
+                @Override
+                public int of(UUID userId) {
+                    return version;
+                }
             });
 
     @Test
@@ -49,6 +56,18 @@ class SuspendedTokenTest {
 
         suspended.remove(id);
         assertThat(tokens.decoder().decode(token).getSubject()).isEqualTo(id.toString());
+    }
+
+    /** COURTAL-313: a new password ends the sessions from before it at once. */
+    @Test
+    void aTokenFromBeforeAllSessionsEndedIsRefused() {
+        UUID id = UUID.randomUUID();
+        String before = tokens.issue(id).value();
+
+        version++;
+        assertThatThrownBy(() -> tokens.decoder().decode(before)).isInstanceOf(JwtValidationException.class);
+        assertThat(tokens.decoder().decode(tokens.issue(id).value()).getSubject())
+                .isEqualTo(id.toString());
     }
 
     @Test

@@ -304,10 +304,10 @@ class AccountSettingsTest extends IntegrationTest {
         changeEmail(token, "thief@example.com");
         String link = linkToken(emailTo("thief@example.com", "Confirm your new email for Courtal"));
 
-        body(setPassword(token, PASSWORD, NEW_PASSWORD), 200);
+        String newToken = token(body(setPassword(token, PASSWORD, NEW_PASSWORD), 200));
 
         assertProblem(confirm(link), 410, "confirmation-link-expired");
-        assertThat(me(token).get("email").asString()).isEqualTo("ema@example.com");
+        assertThat(me(newToken).get("email").asString()).isEqualTo("ema@example.com");
     }
 
     @Test
@@ -371,6 +371,10 @@ class AccountSettingsTest extends IntegrationTest {
         assertProblem(refresh(phone), 401, "invalid-token");
         assertProblem(refresh(laptop), 401, "invalid-token");
         assertThat(refresh(session).statusCode()).isEqualTo(200);
+        // Their access tokens too, at once and not only when they expire (COURTAL-313).
+        assertProblem(call("GET", "/api/v1/me", token(phone), null), 401, "unauthorized");
+        assertProblem(call("GET", "/api/v1/me", token(laptop), null), 401, "unauthorized");
+        assertThat(me(token(session)).get("email").asString()).isEqualTo("mihai@example.com");
     }
 
     @Test

@@ -26,18 +26,23 @@ import org.springframework.stereotype.Service;
 /**
  * Signs and checks the short-lived access tokens (JWT, HS256). The subject is the user id. A token of a suspended
  * account no longer passes the check, so its sessions end at once (decision D29, Q2) and not only at the next refresh.
+ * Neither does one from before the account's sessions were all ended, by a new password for example (COURTAL-313).
  */
 @Service
 public class TokenService {
 
     static final String ISSUER = "courtal";
 
+    /** {@link SessionVersions}: left out of tokens from before COURTAL-313, which counts as 0. */
+    static final String VERSION = "sv";
+
     private final JwtEncoder encoder;
     private final JwtDecoder decoder;
     private final AuthProperties props;
     private final Clock clock;
+    private final SessionVersions versions;
 
-    public TokenService(AuthProperties props, Clock clock, SuspendedAccounts suspended) {
+    public TokenService(AuthProperties props, Clock clock, SuspendedAccounts suspended, SessionVersions versions) {
         byte[] secret = Base64.getDecoder().decode(props.jwtSecret());
         if (secret.length < 32) {
             throw new IllegalStateException("courtal.auth.jwt-secret must be at least 32 bytes, base64 encoded");
@@ -47,11 +52,12 @@ public class TokenService {
         NimbusJwtDecoder nimbus = NimbusJwtDecoder.withSecretKey(key)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        nimbus.setJwtValidator(
-                new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), notSuspended(suspended)));
+        nimbus.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(), notSuspended(suspended), notEnded(versions)));
         this.decoder = nimbus;
         this.props = props;
         this.clock = clock;
+        this.versions = versions;
     }
 
     public record AccessToken(String value, Instant expiresAt) {}
@@ -62,6 +68,7 @@ public class TokenService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(userId.toString())
+                .claim(VERSION, versions.of(userId))
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .build();
@@ -73,6 +80,22 @@ public class TokenService {
 
     JwtDecoder decoder() {
         return decoder;
+    }
+
+    /** Fails a token from before all the account's sessions were ended; checked on every request that carries one. */
+    static OAuth2TokenValidator<Jwt> notEnded(SessionVersions versions) {
+        OAuth2TokenValidatorResult refused =
+                OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "This session has ended.", null));
+        return jwt -> {
+            try {
+                int issuedWith = jwt.getClaim(VERSION) instanceof Number n ? n.intValue() : 0;
+                return issuedWith == versions.of(UUID.fromString(jwt.getSubject()))
+                        ? OAuth2TokenValidatorResult.success()
+                        : refused;
+            } catch (IllegalArgumentException | NullPointerException e) {
+                return refused;
+            }
+        };
     }
 
     /** Fails the token of an account the team suspended; checked on every request that carries one. */
