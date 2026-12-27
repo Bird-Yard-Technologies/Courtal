@@ -59,6 +59,7 @@ export function AssistantSheet() {
           <TimeLeft endsAt={stage.endsAt} />
           {!microphone ? <p className={styles.note}>{t.noMicrophone}</p> : null}
           <Words talk={talk} />
+          {talk.link ? <VenueLink link={talk.link} /> : null}
           {talk.question ? <Question question={talk.question} onAnswer={answer} /> : null}
           <button type="button" className={styles.stop} onClick={stop}>
             {t.stop}
@@ -70,6 +71,7 @@ export function AssistantSheet() {
         <>
           <Ending stage={stage} />
           {stage.name === "ended" ? <Words talk={talk} /> : null}
+          {stage.name === "ended" && talk.link ? <VenueLink link={talk.link} /> : null}
           {voice.secondsLeft > 0 ? (
             <>
               {stage.name === "ready" ? <p className={styles.text}>{t.intro}</p> : null}
@@ -136,6 +138,21 @@ function Words({ talk }: { talk: Talk }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** A venue that is booked on its own page. */
+function VenueLink({ link }: { link: NonNullable<Talk["link"]> }) {
+  const t = useMessages().assistant;
+  return (
+    <a
+      className={buttonClassName({ variant: "fresh", fullWidth: true })}
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {format(t.bookAt, { venue: link.venue })}
+    </a>
   );
 }
 

@@ -12,11 +12,13 @@ export type Talk = {
   lines: Line[];
   /** What the assistant asks before it does anything, with a yes and a no. */
   question: { text: string; asks: Asks; responseId: string; lineId?: string } | null;
+  /** The booking page of a venue the assistant cannot book, until it speaks of something else. */
+  link: { url: string; venue: string } | null;
   /** Goes up each time something was booked, moved, cancelled or made. */
   changes: number;
 };
 
-export const NEW_TALK: Talk = { phase: "listening", lines: [], question: null, changes: 0 };
+export const NEW_TALK: Talk = { phase: "listening", lines: [], question: null, link: null, changes: 0 };
 
 /** The parts of the provider's events that are used, and the sheet's own two. */
 export type TalkEvent = {
@@ -29,7 +31,13 @@ export type TalkEvent = {
   response?: {
     id?: string;
     status?: string;
-    metadata?: { question?: string; asks?: string; did?: string } | null;
+    metadata?: {
+      question?: string;
+      asks?: string;
+      did?: string;
+      link?: string;
+      venue?: string;
+    } | null;
   };
 };
 
@@ -69,6 +77,11 @@ export function follow(talk: Talk, event: TalkEvent): Talk {
         ...talk,
         phase: "thinking",
         changes: talk.changes + (metadata?.did ? 1 : 0),
+        link: metadata?.link?.startsWith("https://")
+          ? { url: metadata.link, venue: metadata.venue ?? "" }
+          : metadata?.question || metadata?.did
+            ? null
+            : talk.link,
         question: metadata?.question
           ? {
               text: metadata.question,

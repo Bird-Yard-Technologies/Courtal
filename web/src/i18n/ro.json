@@ -1556,6 +1556,7 @@
     "message": "Scrie aici",
     "send": "Trimite",
     "failed": "Nu a mers. Încearcă din nou.",
+    "bookAt": "Rezervă la {venue}",
     "question": "Așteaptă răspunsul tău",
     "yes": {
       "book": "Rezervă",
