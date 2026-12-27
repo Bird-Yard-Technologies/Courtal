@@ -2,7 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { isLanguage, LANGUAGE_COOKIE, pickLanguage } from "@/lib/language";
 import { isManagementHost, isManagementPage, managementPage, needsAccountOn } from "@/lib/management-host";
+import { policyHeader, policyOf } from "@/lib/script-policy";
 import { SESSION_COOKIE, SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "@/lib/session-paths";
+
+function withPolicy(response: NextResponse, page: string) {
+  response.headers.set(policyHeader(), policyOf(page));
+  return response;
+}
 
 /**
  * Runs on the server before every page.
@@ -23,6 +29,8 @@ import { SESSION_COOKIE, SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } f
  * Courtal app, and every other address answers as if those pages did not exist. Its sessions are its own:
  * cookies belong to one address.
  *
+ * Scripts (COURTAL-293): every page is sent with the policy that says which scripts it may run.
+ *
  * Neither cookie is checked here: this only decides which page to show. The pages hold no personal data,
  * and the backend checks the session on every API call.
  */
@@ -38,7 +46,7 @@ export function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     const shown = language ?? chosen ?? pickLanguage(request.headers.get("accept-language"));
     url.pathname = `/${shown}${page}`;
-    return NextResponse.rewrite(url);
+    return withPolicy(NextResponse.rewrite(url), url.pathname);
   };
 
   const host = request.headers.get("host");
@@ -58,7 +66,7 @@ export function proxy(request: NextRequest) {
     response = rewrite(managementPage(pathname));
   } else if (language) {
     // Addresses that already name a language (/en/games) are served as they are.
-    response = NextResponse.next();
+    response = withPolicy(NextResponse.next(), pathname);
   } else {
     response = rewrite(pathname === "/" ? "" : pathname);
   }

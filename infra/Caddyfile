@@ -12,7 +12,8 @@
 # Security headers for every response of every address (COURTAL-103).
 (security) {
 	# "?" keeps a header the backend already set on API answers.
-	# The script and style rules of the Content-Security-Policy belong to the website, which needs nonces for them.
+	# The website sends its own Content-Security-Policy, with its script rules (web/src/lib/script-policy.ts). This one is
+	# for what does not, such as files. Keep its rules in both.
 	header {
 		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		?X-Content-Type-Options "nosniff"

@@ -114,6 +114,7 @@ services:
         condition: service_healthy
     environment:
       COURTAL_API_URL: http://backend:8080
+      COURTAL_SCRIPT_POLICY: enforce
 
   proxy:
     image: caddy:2.10-alpine

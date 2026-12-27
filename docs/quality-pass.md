@@ -104,7 +104,7 @@ The names, numbers and the "already happened" invite come from the mock server's
 Logged on COURTAL-105, for the team to decide or turn into stories:
 
 1. **A description for Welcome.** The public front page has no meta description, which search results show under the name. It needs a text in Romanian and English from the team.
-2. **A script policy with a nonce** (from COURTAL-103). Caddy sends a baseline Content-Security-Policy. A `script-src` with a per-request nonce would also block injected scripts, but Next.js can only add the nonce to pages it renders for each request, so every page would lose its pre-built part. That is a trade of speed for safety for the team to decide.
+2. **A script policy** (from COURTAL-103). Done in COURTAL-293 without a nonce: pages that are wholly built ahead allow their own scripts by hash, so they stay prebuilt. An invite, a group and a single booking still allow inline script elements; see `infra/SECURITY.md`.
 3. **A smaller website image** (from COURTAL-99). `output: "standalone"` would take the image from about 760 MB to about 200 MB, but the Dockerfile must switch to the standalone server in the same change, which is agent A's.
 4. **The bug report's screenshot on a slow phone.** Copying the page waits at most a second for each image and font. On a fully loaded machine the copy sometimes failed and the report went without a screenshot, as designed. Worth trying on a slow Android phone; if it happens there, the wait could be longer.
 5. **The other sizes in CI.** Only Large Android runs on each pull request. A run at every size once a night, or before each release, would catch what this pass had to look for by hand. It costs GitHub Actions minutes, so it is the team's call.

@@ -109,6 +109,8 @@ export default defineConfig<Options>({
       env: {
         COURTAL_API_URL: API_URL,
         COURTAL_GALLERY: "on",
+        // Blocks scripts that do not belong, so every test shows that the ones that do still run.
+        COURTAL_SCRIPT_POLICY: "enforce",
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: "e2e.apps.googleusercontent.com",
         NEXT_PUBLIC_GOOGLE_MAPS_KEY: "e2e-maps-key",
       },
