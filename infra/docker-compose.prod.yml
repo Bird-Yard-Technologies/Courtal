@@ -104,7 +104,7 @@ services:
     environment:
       COURTAL_API_URL: http://backend:8080
       # "enforce" blocks scripts that do not belong to a page; "report" only says so in the browser's console.
-      COURTAL_SCRIPT_POLICY: ${COURTAL_SCRIPT_POLICY:-report}
+      COURTAL_SCRIPT_POLICY: ${COURTAL_SCRIPT_POLICY:-enforce}
 
   # The only service with public ports. HTTPS certificates are kept in the caddy-data volume.
   proxy:

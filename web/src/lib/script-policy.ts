@@ -17,9 +17,8 @@ import path from "node:path";
 /** Google's sign-in and its map: the only scripts from elsewhere (features/auth/google.ts, organise/google-maps.ts). */
 const FROM_GOOGLE = [
   "https://accounts.google.com/gsi/",
-  "https://maps.googleapis.com/maps/api/js",
-  "https://maps.googleapis.com/maps/api/js/",
-  "https://maps.googleapis.com/maps-api-v3/",
+  // All of it: the map loads scripts from several of its folders, also for the names on it (/maps/vt).
+  "https://maps.googleapis.com",
 ];
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g;
