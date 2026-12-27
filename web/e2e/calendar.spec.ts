@@ -285,3 +285,71 @@ test.describe("with a finger", () => {
     );
   });
 });
+
+test("a long reason, a long date and the open panel move nothing (COURTAL-329)", async ({ page }) => {
+  const calendar = await setUpCalendar(page, 5);
+  calendar.closed = "Închis pentru refacerea suprafeței de joc și înlocuirea nocturnei, până la sărbători";
+  const sizes = () =>
+    page.evaluate(() => {
+      const region = document.querySelector<HTMLElement>("[role='region']")!;
+      const title = document.querySelector<HTMLElement>("h1")!;
+      return {
+        // From the top of the calendar to its grid: the bar.
+        bar: Math.round(region.getBoundingClientRect().top),
+        cutTitle: title.scrollWidth > title.clientWidth,
+        columns: [...document.querySelectorAll<HTMLElement>("[class*='column']")].map((column) =>
+          Math.round(column.getBoundingClientRect().width),
+        ),
+      };
+    });
+
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    // Wednesday has the longest name.
+    for (const [address, least] of [
+      ["/?date=2026-12-23", 144],
+      ["/?date=2026-12-23&view=week", 120],
+    ] as const) {
+      await page.goto(address);
+      await expect(page.getByText(calendar.closed).first()).toBeVisible();
+      const before = await sizes();
+      expect(before.bar).toBeLessThanOrEqual(76);
+      expect(before.cutTitle).toBe(false);
+      // All the same, as wide as the room allows and never wider for a text.
+      const wide = Math.max(least, ...before.columns);
+      expect(Math.max(...before.columns) - Math.min(...before.columns)).toBeLessThanOrEqual(1);
+      expect(wide).toBeLessThanOrEqual(width / 5);
+      await expectLayoutOk(page);
+
+      const column = address.includes("week") ? 1 : 3;
+      if (address.includes("week")) {
+        await page.goto(`${address}&court=court-3`);
+        await expect(page.getByRole("region")).toHaveAccessibleName(/^Teren 3/);
+      }
+      const spot = await spotAt(page, column, "15:15");
+      await page.mouse.click(spot.x, spot.y);
+      await expect(page.getByRole("dialog")).toBeVisible();
+      const after = await sizes();
+      expect(after.bar).toBe(before.bar);
+      expect(after.cutTitle).toBe(false);
+      await expectLayoutOk(page);
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+
+test("the message after saving lies on no booking (COURTAL-329)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings.push(booking(1, "22:00", "23:00", "Ultima", { paid: false }));
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto("/");
+  await tile(page, "Ultima").click();
+  await page.getByRole("dialog", { name: "Ultima" }).getByRole("button", { name: "Anulează" }).click();
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  const message = page.getByRole("status").getByText("Rezervarea a fost anulată");
+  await expect(message).toBeVisible();
+  const last = tile(page, "Andrei M.");
+  await last.scrollIntoViewIfNeeded();
+  const [below, above] = [await message.boundingBox(), await last.boundingBox()];
+  expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
+});

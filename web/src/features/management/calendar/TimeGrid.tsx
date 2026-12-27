@@ -200,7 +200,9 @@ export function TimeGrid({
           return (
             <div key={index} className={styles.court} style={{ gridColumn: index + 2 }}>
               {column.head}
-              {day && day.hours.length === 0 && <span>{day.closedReason || t.closed}</span>}
+              {day && day.hours.length === 0 && (
+                <span title={day.closedReason ?? undefined}>{day.closedReason || t.closed}</span>
+              )}
             </div>
           );
         })}

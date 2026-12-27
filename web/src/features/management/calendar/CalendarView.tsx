@@ -195,6 +195,7 @@ export function CalendarView() {
         });
 
   const courts = venue.courts.map(({ id, name }) => ({ value: id, label: name }));
+  const inARow = courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10);
   const step = view === "week" ? 7 : 1;
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
   const block = card?.kind === "block" && schedule?.blocks.find(({ id }) => id === card.id);
@@ -206,7 +207,12 @@ export function CalendarView() {
 
   return (
     <>
-      <div ref={calendar} className={styles.calendar}>
+      <div
+        ref={calendar}
+        className={styles.calendar}
+        data-panel={Boolean(panel) || undefined}
+        data-notice={Boolean(notice) || undefined}
+      >
         <div className={styles.bar} data-view={view}>
           <IconButton
             icon="left"
@@ -221,7 +227,9 @@ export function CalendarView() {
           <h1 ref={title} tabIndex={-1} aria-live="polite">
             {view === "week" ? weekTitle(dates, language) : dayTitle(date, language)}
           </h1>
-          <Button onClick={() => go({ date: today })}>{t.today}</Button>
+          <Button className={styles.today} onClick={() => go({ date: today })}>
+            {t.today}
+          </Button>
           <ChoiceRow
             label={t.view}
             hideLabel
@@ -232,17 +240,21 @@ export function CalendarView() {
             value={view}
             onChange={(next) => go({ view: next })}
           />
-          {view === "week" &&
-            (courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10) ? (
-              <ChoiceRow
-                label={t.court}
-                hideLabel
-                options={courts}
-                value={court.id}
-                onChange={(next) => go({ court: next })}
-              />
-            ) : (
-              <div className={styles.courtList}>
+          {view === "week" && (
+            <>
+              {inARow && (
+                <div className={styles.courtRow}>
+                  <ChoiceRow
+                    label={t.court}
+                    hideLabel
+                    options={courts}
+                    value={court.id}
+                    onChange={(next) => go({ court: next })}
+                  />
+                </div>
+              )}
+              {/* In place of the row where there is no room for it (calendar.module.css). */}
+              <div className={styles.courtList} data-instead={inARow || undefined}>
                 <ListField
                   label={t.court}
                   hideLabel
@@ -251,7 +263,8 @@ export function CalendarView() {
                   onChange={(event) => go({ court: event.target.value })}
                 />
               </div>
-            ))}
+            </>
+          )}
           <BookingSearch onPick={openFound} />
           <Button
             variant="primary"
@@ -260,7 +273,7 @@ export function CalendarView() {
             aria-haspopup="dialog"
             onClick={addNext}
           >
-            {t.booking}
+            <span>{t.booking}</span>
           </Button>
           {failed && schedule && (
             <div role="alert" className={styles.failed}>
