@@ -451,6 +451,8 @@
 
 .gameRow {
   display: flex;
+  /* With large text the button goes under the game. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px;
@@ -459,9 +461,13 @@
   box-shadow: var(--shadow-game-card);
 }
 
+.gameRow > :last-child {
+  margin-left: auto;
+}
+
 .gameOpen {
   display: flex;
-  flex: 1;
+  flex: 1 1 10.5rem;
   align-items: center;
   gap: 12px;
   min-width: 0;
