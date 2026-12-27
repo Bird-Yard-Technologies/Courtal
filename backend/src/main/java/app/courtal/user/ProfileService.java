@@ -6,6 +6,7 @@ import app.courtal.auth.RefreshTokenService;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.common.text.ContactDetails;
+import app.courtal.management.PlayerBookings;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.place.Places;
 import app.courtal.reference.ReferenceData;
@@ -28,6 +29,7 @@ public class ProfileService {
     private final JdbcTemplate jdbc;
     private final Places places;
     private final ProfilePhotos photos;
+    private final PlayerBookings bookings;
 
     ProfileService(
             UserRepository users,
@@ -35,13 +37,15 @@ public class ProfileService {
             RefreshTokenService refreshTokens,
             JdbcTemplate jdbc,
             Places places,
-            ProfilePhotos photos) {
+            ProfilePhotos photos,
+            PlayerBookings bookings) {
         this.users = users;
         this.reference = reference;
         this.refreshTokens = refreshTokens;
         this.jdbc = jdbc;
         this.places = places;
         this.photos = photos;
+        this.bookings = bookings;
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +153,8 @@ public class ProfileService {
      * ways and the reports they made (the foreign keys cascade, V25). Reports about them stay, without the link to the
      * account, until E11-S6's retention rules say how long. Their spots in games stay, marked as a former player and
      * shown as "Former player" (decision D15 settles the details); their attendance records go with the account (V29).
-     * Their photo's file goes too, with the copies kept in reports.
+     * Their photo's file goes too, with the copies kept in reports. Courts they booked in the app and have not played on
+     * yet are cancelled, and the venue keeps neither their name nor their number (COURTAL-274).
      */
     @Transactional
     public void delete(UUID userId) {
@@ -157,6 +162,7 @@ public class ProfileService {
         refreshTokens.revokeAll(userId);
         jdbc.update("UPDATE memberships SET former_player = true WHERE user_id = ?", userId);
         photos.deleteFilesOf(userId);
+        bookings.forget(userId);
         users.delete(user);
     }
 

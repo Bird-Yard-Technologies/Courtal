@@ -73,6 +73,7 @@ class NotificationDelivery {
             UUID gameId,
             UUID chatId,
             UUID groupId,
+            UUID courtBookingId,
             boolean read,
             String address,
             boolean confirmed,
@@ -97,7 +98,7 @@ class NotificationDelivery {
         List<Due> due = jdbc.query(
                 """
                 SELECT d.id, d.channel, d.attempts, n.id AS notification_id, n.user_id, n.type, n.text, n.count,
-                       n.game_id, n.chat_id, n.group_id, n.read_at IS NOT NULL AS read, u.email,
+                       n.game_id, n.chat_id, n.group_id, n.court_booking_id, n.read_at IS NOT NULL AS read, u.email,
                        u.email_confirmed_at IS NOT NULL AS confirmed, u.language, g.invite_code
                 FROM notification_deliveries d
                 JOIN notifications n ON n.id = d.notification_id
@@ -121,6 +122,7 @@ class NotificationDelivery {
                         rs.getObject("game_id", UUID.class),
                         rs.getObject("chat_id", UUID.class),
                         rs.getObject("group_id", UUID.class),
+                        rs.getObject("court_booking_id", UUID.class),
                         rs.getBoolean("read"),
                         rs.getString("email"),
                         rs.getBoolean("confirmed"),
@@ -147,10 +149,13 @@ class NotificationDelivery {
         return finished;
     }
 
-    /** The game's link when there is a game, the group sheet for the group types, otherwise the website. */
+    /** The game's link when there is a game, the group sheet for the group types, the court booking, otherwise the website. */
     private String link(Due d) {
         if (d.inviteCode() != null) {
             return webUrl + "/g/" + d.inviteCode();
+        }
+        if (d.courtBookingId() != null) {
+            return webUrl + "/bookings/" + d.courtBookingId();
         }
         return d.groupId() == null ? webUrl : webUrl + "/groups/" + d.groupId();
     }
@@ -186,6 +191,7 @@ class NotificationDelivery {
                         d.gameId(),
                         d.chatId(),
                         d.groupId(),
+                        d.courtBookingId(),
                         link(d),
                         d.notificationId().toString()))
                 .getBytes(StandardCharsets.UTF_8);

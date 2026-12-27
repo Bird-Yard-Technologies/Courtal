@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -58,10 +59,37 @@ public class Notifications {
         notify(recipient, type, gameId, chatId, null, groupKey, text);
     }
 
+    /** Notifies a player about their court booking (COURTAL-274); a second change before they read it updates the text. */
+    @Transactional
+    public void notifyAboutCourt(
+            UUID recipient, NotificationType type, UUID courtBookingId, Function<Language, String> text) {
+        send(
+                recipient,
+                type,
+                null,
+                null,
+                null,
+                courtBookingId,
+                courtBookingId.toString(),
+                (lang, n) -> text.apply(lang));
+    }
+
     /** The same, for a notification that opens a group sheet ({@code groupId}), such as a group invitation. */
     @Transactional
     public void notify(
             UUID recipient, NotificationType type, UUID gameId, UUID chatId, UUID groupId, String groupKey, Text text) {
+        send(recipient, type, gameId, chatId, groupId, null, groupKey, text);
+    }
+
+    private void send(
+            UUID recipient,
+            NotificationType type,
+            UUID gameId,
+            UUID chatId,
+            UUID groupId,
+            UUID courtBookingId,
+            String groupKey,
+            Text text) {
         List<String> found =
                 jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", recipient), String.class);
         if (found.isEmpty()) {
@@ -77,14 +105,15 @@ public class Notifications {
                 .addValue("game", gameId)
                 .addValue("chat", chatId)
                 .addValue("group", groupId)
+                .addValue("courtBooking", courtBookingId)
                 .addValue("key", groupKey)
                 .addValue("now", now);
         record Upserted(UUID id, int count) {}
         Upserted row = jdbc.queryForObject(
                 """
-                INSERT INTO notifications (id, user_id, type, text, game_id, chat_id, group_id, group_key, created_at,
-                                           updated_at)
-                VALUES (:id, :user, :type, :text, :game, :chat, :group, :key, :now, :now)
+                INSERT INTO notifications (id, user_id, type, text, game_id, chat_id, group_id,
+                                           court_booking_id, group_key, created_at, updated_at)
+                VALUES (:id, :user, :type, :text, :game, :chat, :group, :courtBooking, :key, :now, :now)
                 ON CONFLICT (user_id, type, group_key) WHERE read_at IS NULL
                 DO UPDATE SET count = notifications.count + 1, updated_at = :now
                 RETURNING id, count
@@ -124,8 +153,9 @@ public class Notifications {
         PageCursor after = PageCursor.decode(cursor);
         MapSqlParameterSource p =
                 new MapSqlParameterSource().addValue("user", userId).addValue("limit", limit + 1);
-        String sql = "SELECT id, type, text, game_id, chat_id, group_id, count, read_at, created_at, updated_at"
-                + " FROM notifications WHERE user_id = :user";
+        String sql =
+                "SELECT id, type, text, game_id, chat_id, group_id, court_booking_id, count, read_at, created_at, updated_at"
+                        + " FROM notifications WHERE user_id = :user";
         if (after != null) {
             sql += " AND (updated_at, id) < (:afterAt, :afterId)";
             p.addValue("afterAt", Timestamp.from(after.at())).addValue("afterId", after.id());
@@ -141,6 +171,7 @@ public class Notifications {
                         rs.getObject("game_id", UUID.class),
                         rs.getObject("chat_id", UUID.class),
                         rs.getObject("group_id", UUID.class),
+                        rs.getObject("court_booking_id", UUID.class),
                         rs.getInt("count"),
                         rs.getTimestamp("read_at") != null,
                         rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),

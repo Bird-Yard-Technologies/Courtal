@@ -3,9 +3,11 @@ package app.courtal.venue;
 import app.courtal.api.model.BookingMethodDto;
 import app.courtal.api.model.LocationSourceDto;
 import app.courtal.api.model.PointDto;
+import app.courtal.api.model.VenueCourtBookingDto;
 import app.courtal.api.model.VenueDetailDto;
 import app.courtal.api.model.VenuesListDto;
 import app.courtal.common.error.ApiException;
+import app.courtal.management.ManagementViews;
 import app.courtal.user.Language;
 import app.courtal.user.RequestLanguage;
 import java.net.URI;
@@ -44,9 +46,11 @@ public class Venues {
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final ManagementViews calendar;
 
-    Venues(NamedParameterJdbcTemplate jdbc) {
+    Venues(NamedParameterJdbcTemplate jdbc, ManagementViews calendar) {
         this.jdbc = jdbc;
+        this.calendar = calendar;
     }
 
     /**
@@ -65,7 +69,8 @@ public class Venues {
             p.addValue("sport", sportId);
         }
         sql += " ORDER BY v.name, v.id";
-        List<VenueDetailDto> all = jdbc.query(sql, p, (rs, i) -> venue(rs, lang));
+        Map<String, VenueCourtBookingDto> inApp = calendar.bookableInApp();
+        List<VenueDetailDto> all = jdbc.query(sql, p, (rs, i) -> venue(rs, lang, inApp));
         String needle = fold(q);
         if (needle.isEmpty()) {
             return new VenuesListDto(all, null, all.size());
@@ -82,7 +87,10 @@ public class Venues {
     @Transactional(readOnly = true)
     public VenueDetailDto get(UUID me, String venueId) {
         Language lang = language(me);
-        return jdbc.query(SELECT + " WHERE v.id = :id", Map.of("id", venueId), (rs, i) -> venue(rs, lang)).stream()
+        Map<String, VenueCourtBookingDto> inApp = calendar.bookableInApp();
+        return jdbc
+                .query(SELECT + " WHERE v.id = :id", Map.of("id", venueId), (rs, i) -> venue(rs, lang, inApp))
+                .stream()
                 .findFirst()
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND, "venue-not-found", "Venue not found", "This venue does not exist."));
@@ -97,7 +105,8 @@ public class Venues {
         return MARKS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
 
-    private static VenueDetailDto venue(ResultSet rs, Language lang) throws SQLException {
+    private static VenueDetailDto venue(ResultSet rs, Language lang, Map<String, VenueCourtBookingDto> inApp)
+            throws SQLException {
         Double lat = (Double) rs.getObject("latitude");
         Double lng = (Double) rs.getObject("longitude");
         String url = rs.getString("booking_url");
@@ -119,7 +128,7 @@ public class Venues {
                 url == null ? null : URI.create(url),
                 rs.getString("phone"),
                 strings(rs.getArray("photos")).stream().map(URI::create).toList(),
-                null); // its courts in the calendar (COURTAL-274)
+                inApp.get(rs.getString("id")));
     }
 
     private static List<String> strings(Array array) throws SQLException {

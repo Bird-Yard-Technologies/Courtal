@@ -13,8 +13,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Hands the saved calendar events to the bot, a few seconds after the change (COURTAL-244). An event is marked
- * delivered once the bot took it, so a restart in between delivers it later, and never twice. An event that fails
+ * Hands the saved calendar events to the bot, or to the player's notifications for a booking made in the app, a few seconds after the change (COURTAL-244). An event is marked
+ * delivered once it was taken, so a restart in between delivers it later, and never twice. An event that fails
  * three times is left, with its attempts counted.
  */
 @Component
@@ -26,6 +26,7 @@ public class CalendarEventDispatcher {
     private final JdbcTemplate jdbc;
     private final CalendarStore store;
     private final CalendarEventHandler handler;
+    private final AppBookingNotifications app;
     private final TransactionTemplate transactions;
     private final Clock clock;
 
@@ -33,11 +34,13 @@ public class CalendarEventDispatcher {
             JdbcTemplate jdbc,
             CalendarStore store,
             CalendarEventHandler handler,
+            AppBookingNotifications app,
             TransactionTemplate transactions,
             Clock clock) {
         this.jdbc = jdbc;
         this.store = store;
         this.handler = handler;
+        this.app = app;
         this.transactions = transactions;
         this.clock = clock;
     }
@@ -77,7 +80,11 @@ public class CalendarEventDispatcher {
                                 : rs.getTimestamp("previous_ends_at").toInstant()),
                 id);
         try {
-            handler.handle(event);
+            if (PlayerBookings.APP.equals(event.booking().source())) {
+                app.handle(event);
+            } else {
+                handler.handle(event);
+            }
             jdbc.update(
                     "UPDATE calendar_events SET delivered_at = ?, attempts = attempts + 1 WHERE id = ?",
                     Timestamp.from(clock.instant()),

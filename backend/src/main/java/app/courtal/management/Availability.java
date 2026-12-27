@@ -37,16 +37,25 @@ public final class Availability {
     /** One court on that day: its hours with closed days already taken out, and what is taken. */
     public record CourtDay(UUID courtId, List<Interval> hours, List<Taken> taken) {}
 
-    /** A free start, with every court free for the whole length, in the order the courts were given. */
+    /** A start, with every court free for the whole length, in the order the courts were given. */
     public record FreeStart(Instant startsAt, Instant endsAt, List<UUID> courtIds) {}
 
+    /** The free starts on {@code day}, soonest first; see {@link #starts}. */
+    static List<FreeStart> free(
+            LocalDate day, List<CourtDay> courts, int stepMinutes, int lengthMinutes, Instant earliest) {
+        return starts(day, courts, stepMinutes, lengthMinutes, earliest).stream()
+                .filter(s -> !s.courtIds().isEmpty())
+                .toList();
+    }
+
     /**
-     * The free starts on {@code day}, soonest first.
+     * Every start on {@code day} at which a court is open for the whole length, soonest first; one with no courts is
+     * taken on all of them.
      *
      * @param stepMinutes starts are on this grid, counted from local midnight
      * @param earliest nothing starts before this (now plus the notice)
      */
-    static List<FreeStart> free(
+    static List<FreeStart> starts(
             LocalDate day, List<CourtDay> courts, int stepMinutes, int lengthMinutes, Instant earliest) {
         Map<Instant, FreeStart> byStart = new LinkedHashMap<>();
         for (CourtDay court : courts) {
@@ -60,12 +69,11 @@ public final class Availability {
                     Instant end = start.plusSeconds(lengthMinutes * 60L);
                     boolean taken = court.taken().stream()
                             .anyMatch(t -> t.startsAt().isBefore(end) && start.isBefore(t.endsAt()));
-                    if (taken) {
-                        continue;
-                    }
                     FreeStart known = byStart.get(start);
                     List<UUID> ids = new ArrayList<>(known == null ? List.of() : known.courtIds());
-                    ids.add(court.courtId());
+                    if (!taken) {
+                        ids.add(court.courtId());
+                    }
                     byStart.put(start, new FreeStart(start, end, ids));
                 }
             }

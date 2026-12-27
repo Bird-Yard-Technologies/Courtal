@@ -92,7 +92,8 @@ public class CalendarBookings {
                 prices.price(court, startsAt, lengthMinutes, member),
                 paid,
                 null,
-                member);
+                member,
+                null);
         return orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking)));
     }
 
@@ -286,9 +287,7 @@ public class CalendarBookings {
             args.add(courtId);
         }
         return jdbc.query(
-                "SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,"
-                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show,"
-                        + " b.cancelled_by, b.block_reason, b.version"
+                "SELECT " + CalendarStore.BOOKING_COLUMNS
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
                         + " WHERE b.venue_id = ? AND b.status = 'confirmed' AND b.ends_at > ? AND b.starts_at < ?"
                         + court
@@ -311,10 +310,7 @@ public class CalendarBookings {
         }
         String phone = digits.length() >= 3 ? "%" + digits + "%" : null;
         return jdbc.query(
-                """
-                SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,
-                       b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show,
-                       b.cancelled_by, b.block_reason, b.version
+                "SELECT " + CalendarStore.BOOKING_COLUMNS + """
                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
                 WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'
                   AND (%s LIKE ?

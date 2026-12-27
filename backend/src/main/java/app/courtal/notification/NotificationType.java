@@ -36,5 +36,8 @@ public enum NotificationType {
     /** To a group game's organiser, when sign-up closed below the group's minimum (COURTAL-190). */
     not_enough_players,
     /** To a group's members who have not answered, 3 hours before sign-up closes (COURTAL-190). */
-    sign_up_reminder
+    sign_up_reminder,
+    /** To the player, when the venue moved or cancelled a court they booked in the app (COURTAL-274). */
+    court_booking_moved,
+    court_booking_cancelled
 }
