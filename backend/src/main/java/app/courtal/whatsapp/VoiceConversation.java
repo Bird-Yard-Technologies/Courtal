@@ -436,8 +436,7 @@ final class VoiceConversation {
                 .orElse(t));
         list.addAll(OWN);
         List<String> others = session.calendar.listed().stream()
-                .sorted(Comparator.comparing(
-                        l -> city != null && !city.id().equals(l.cityId())))
+                .sorted(Comparator.comparing(l -> city != null && !city.id().equals(l.cityId())))
                 .limit(MOST_OTHERS)
                 .map(VenueCalendar.Listed::shortName)
                 .toList();

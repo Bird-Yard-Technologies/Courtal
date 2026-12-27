@@ -245,7 +245,9 @@ class VoiceConversationTest extends GameTestSupport {
     @Test
     void theDayAndTheEveningAreNotForgotten() throws Exception {
         started();
-        assertThat(next("Aș prefera să joc tenis mâine seară la ora", Map.of("venue", "Baza de test", "sport", "tennis", "hour", "19:00")))
+        assertThat(next(
+                        "Aș prefera să joc tenis mâine seară la ora",
+                        Map.of("venue", "Baza de test", "sport", "tennis", "hour", "19:00")))
                 .isEqualTo("Mâine seară e liber la 17:00, 19:00 sau 21:00; la ce oră vrei?");
         // It passed on eight in the morning, of today.
         String today = tomorrow.minusDays(1).toString();
@@ -309,10 +311,8 @@ class VoiceConversationTest extends GameTestSupport {
         started();
         assertThat(AI.calls("book", Map.of("venue", "Casa de Padel"))).contains("linkul de rezervare e pe ecran");
         JsonNode told = AI.told();
-        assertThat(told.path("response").path("metadata").path("link").asString())
-                .startsWith("https://");
-        assertThat(told.path("response").path("metadata").path("venue").asString())
-                .isEqualTo("Casa de Padel");
+        assertThat(told.path("metadata").path("link").asString()).startsWith("https://");
+        assertThat(told.path("metadata").path("venue").asString()).isEqualTo("Casa de Padel");
     }
 
     @Test

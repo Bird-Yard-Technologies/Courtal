@@ -1,10 +1,5 @@
 package app.courtal.whatsapp;
 
-import java.util.stream.Collectors;
-import java.util.Map;
-import java.util.HashMap;
-import app.courtal.user.Language;
-import app.courtal.place.Places;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.text.Accents;
 import app.courtal.management.Availability;
@@ -13,12 +8,17 @@ import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
 import app.courtal.management.DemoVenue;
 import app.courtal.management.PlayerBookings;
+import app.courtal.place.Places;
+import app.courtal.user.Language;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -44,7 +44,12 @@ class InAppCalendar implements VenueCalendar {
 
     @Autowired
     InAppCalendar(
-            CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, PlayerBookings players, Places places) {
+            CalendarStore store,
+            CourtPrices prices,
+            CourtMembers members,
+            JdbcTemplate jdbc,
+            PlayerBookings players,
+            Places places) {
         this(store, prices, members, jdbc, players, places, null);
     }
 
@@ -101,7 +106,8 @@ class InAppCalendar implements VenueCalendar {
 
     @Override
     public List<City> cities() {
-        return jdbc.query("""
+        return jdbc.query(
+                """
                 SELECT c.id, c.name_en, c.name_ro FROM cities c JOIN venues v ON v.city_id = c.id
                 GROUP BY c.id, c.name_en, c.name_ro ORDER BY count(*) DESC, c.id
                 """, (rs, i) -> new City(rs.getString("id"), rs.getString("name_en"), rs.getString("name_ro")));
@@ -126,12 +132,13 @@ class InAppCalendar implements VenueCalendar {
             return place;
         }
         // Heard not quite right.
-        Map<UUID, City> byId = withVenues.stream()
-                .collect(Collectors.toMap(c -> UUID.nameUUIDFromBytes(c.id().getBytes()), c -> c));
+        Map<UUID, City> byId =
+                withVenues.stream().collect(Collectors.toMap(c -> UUID.nameUUIDFromBytes(c.id().getBytes()), c -> c));
         return VenueNames.closest(
                         said,
                         byId.entrySet().stream()
-                                .map(e -> new VenueNames.Name(e.getKey(), e.getValue().nameRo()))
+                                .map(e -> new VenueNames.Name(
+                                        e.getKey(), e.getValue().nameRo()))
                                 .toList())
                 .stream()
                 .findFirst()
@@ -151,11 +158,9 @@ class InAppCalendar implements VenueCalendar {
     @Override
     public Map<UUID, String> cityIds() {
         Map<UUID, String> out = new HashMap<>();
-        jdbc.query(
-                "SELECT m.id, v.city_id FROM managed_venues m JOIN venues v ON v.id = m.courtal_venue_id",
-                rs -> {
-                    out.put(rs.getObject("id", UUID.class), rs.getString("city_id"));
-                });
+        jdbc.query("SELECT m.id, v.city_id FROM managed_venues m JOIN venues v ON v.id = m.courtal_venue_id", rs -> {
+            out.put(rs.getObject("id", UUID.class), rs.getString("city_id"));
+        });
         return out;
     }
 

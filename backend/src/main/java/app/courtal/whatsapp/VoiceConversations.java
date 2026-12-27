@@ -111,8 +111,7 @@ class VoiceConversations {
      *
      * @throws VoiceLine.Unavailable when the provider does not answer
      */
-    Started start(
-            UUID userId, String offer, String language, VoiceConversation.Where where, int secondsLeft) {
+    Started start(UUID userId, String offer, String language, VoiceConversation.Where where, int secondsLeft) {
         UUID id = UUID.randomUUID();
         Chat chat = Chat.ofAccount(language, players.inApp(userId).name());
         VoiceConversation c =

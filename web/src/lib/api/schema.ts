@@ -1838,6 +1838,7 @@ export interface paths {
          *     - `question` and `asks` (`book`, `move`, `cancel` or `other`): this sentence is being asked, exactly as here.
          *       Show it with a yes and a no, for `answerVoiceConversation`.
          *     - `did`: something was booked, moved, cancelled or made, so load bookings and games again.
+         *     - `link` and `venue`: the assistant speaks of a venue it cannot book; this is that venue's own booking page.
          */
         post: operations["startVoiceConversation"];
         delete?: never;
@@ -6497,6 +6498,11 @@ export interface components {
         VoiceOffer: {
             /** @description The browser's WebRTC offer. */
             sdp: string;
+            /**
+             * @description Where the player is, when the browser already lets Courtal know: the assistant then looks in that city
+             *     instead of asking which one. Not stored, and not passed on.
+             */
+            location?: components["schemas"]["Point"];
         };
         VoiceMessage: {
             text: string;

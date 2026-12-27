@@ -529,8 +529,8 @@ final class CourtTalk {
     private List<Venue> here(Session session) {
         Map<UUID, String> cities = session.calendar.cityIds();
         return session.calendar.names().stream()
-                .filter(n -> city == null
-                        || cities.getOrDefault(n.id(), city.id()).equals(city.id()))
+                .filter(n ->
+                        city == null || cities.getOrDefault(n.id(), city.id()).equals(city.id()))
                 .limit(MOST)
                 .flatMap(n -> session.calendar.venue(n.id()).stream())
                 .filter(v -> sport == null || v.sportIds().contains(sport))
