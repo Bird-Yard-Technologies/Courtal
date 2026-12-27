@@ -507,7 +507,9 @@ test("the day says what was collected, how, and what is left (COURTAL-333)", asy
   await expect(page.getByText("De încasat: 0 lei")).toBeVisible();
 });
 
-test("what was collected stays when a booking gets longer or is cancelled (COURTAL-349)", async ({ page }) => {
+test("what was collected stays when a booking gets longer or is cancelled (COURTAL-349)", async ({
+  page,
+}) => {
   const calendar = await setUpCalendar(page);
   calendar.schedule.bookings = [
     booking(1, "15:00", "17:00", "Vlad M.", {
