@@ -22,10 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @Order(100)
-class DemoVenue implements ApplicationRunner {
+public class DemoVenue implements ApplicationRunner {
 
     /** The demo venue's id, the same one the bot's tests and examples use. */
-    static final UUID ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
+    public static final UUID ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
 
     private final CalendarStore store;
     private final JdbcTemplate jdbc;

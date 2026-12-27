@@ -5,6 +5,7 @@ import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
+import app.courtal.management.DemoVenue;
 import app.courtal.management.PlayerBookings;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -62,7 +63,9 @@ class InAppCalendar implements VenueCalendar {
 
     /** Whether this player can book there: on WhatsApp or in the app, as the venue turned them on. */
     private boolean takes(CalendarStore.Venue v) {
-        return account == null ? v.whatsappEnabled() : v.appBookingsEnabled() && v.courtalVenueId() != null;
+        return account == null
+                ? v.whatsappEnabled()
+                : v.appBookingsEnabled() && v.courtalVenueId() != null || players.demoFor(v, account);
     }
 
     private PlayerBookings.Player player(String name, String phone) {
@@ -86,10 +89,14 @@ class InAppCalendar implements VenueCalendar {
                 ORDER BY name
                 LIMIT 10
                 """.formatted(
-                        account == null ? "whatsapp_enabled" : "app_bookings_enabled AND courtal_venue_id IS NOT NULL",
-                        Accents.sql("name")),
+                                account == null
+                                        ? "whatsapp_enabled"
+                                        : "(app_bookings_enabled AND courtal_venue_id IS NOT NULL OR id = '"
+                                                + DemoVenue.ID + "')",
+                                Accents.sql("name")),
                 UUID.class,
                 Accents.anywhere(text));
+        // Those this player cannot book, such as the demo venue, fall out here.
         return ids.stream().map(this::venue).flatMap(Optional::stream).toList();
     }
 
@@ -199,7 +206,7 @@ class InAppCalendar implements VenueCalendar {
         if (b == null) {
             return new MovePrice(null, "booking-not-found");
         }
-        String refusal = players.whyNotMove(b, account == null ? PlayerBookings.WHATSAPP : PlayerBookings.APP);
+        String refusal = players.whyNotMove(b, player(b.customerName(), b.customerPhone()));
         if (refusal != null) {
             return new MovePrice(null, refusal);
         }
