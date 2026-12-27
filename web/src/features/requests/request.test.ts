@@ -8,6 +8,7 @@ import { readSeed } from "@/lib/reference/seed";
 import { requestsReference } from "./reference";
 import {
   cardStatus,
+  cityText,
   dayChoiceOf,
   dayChoices,
   daysLabel,
@@ -88,6 +89,11 @@ describe("what a request says about itself", () => {
   it("says where: a distance with a place, else the city", () => {
     expect(whereText(REQUEST, ref, t)).toBe("within 5 km");
     expect(whereText({ ...REQUEST, near: null }, ref, t)).toBe("in Cluj-Napoca");
+  });
+
+  it("names the city on the card, also with a place (COURTAL-320)", () => {
+    expect(cityText(REQUEST, ref, t)).toBe("in Cluj-Napoca");
+    expect(cityText({ ...REQUEST, near: null }, ref, t)).toBe("in Cluj-Napoca");
   });
 
   it("sums it up in one line under Finding your match", () => {

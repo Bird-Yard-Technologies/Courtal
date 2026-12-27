@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.common.text.Accents;
 import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
@@ -51,10 +52,10 @@ class InAppCalendar implements VenueCalendar {
         List<UUID> ids = jdbc.queryForList("""
                 SELECT id FROM managed_venues
                 WHERE whatsapp_enabled
-                  AND lower(translate(name, 'ăâîșşțţĂÂÎȘŞȚŢ', 'aaissttaaisstt')) LIKE ?
+                  AND %s LIKE ?
                 ORDER BY name
                 LIMIT 10
-                """, UUID.class, "%" + Texts.fold(text) + "%");
+                """.formatted(Accents.sql("name")), UUID.class, Accents.anywhere(text));
         return ids.stream().map(this::venue).flatMap(Optional::stream).toList();
     }
 

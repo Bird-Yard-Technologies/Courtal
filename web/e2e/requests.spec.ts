@@ -446,10 +446,10 @@ test.describe("Your requests on Home", () => {
     const cards = yours(page).getByRole("listitem");
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0).getByRole("link")).toHaveText(
-      /Tennis, level 4\.6\s*Thu and Sat in the evening\s*2 matches, request open/,
+      /Tennis, level 4\.6\s*Thu and Sat in the evening, in Cluj-Napoca\s*2 matches, request open/,
     );
     await expect(cards.nth(1).getByRole("link")).toHaveText(
-      /Football, unleveled\s*Sun in the morning or in the evening\s*Request open, no match yet/,
+      /Football, unleveled\s*Sun in the morning or in the evening, in Cluj-Napoca\s*Request open, no match yet/,
     );
     await expect(
       cards.nth(1).getByRole("button", { name: "Cancel the request for Football, unleveled" }),
@@ -525,7 +525,7 @@ test.describe("Your requests on Home", () => {
     await page.goto("/ro");
     const region = page.getByRole("region", { name: "Cererile tale" });
     await expect(region.getByRole("link")).toHaveText(
-      /Tenis, nivel 4,6\s*Joi și Sâm seara\s*2 meciuri, cerere deschisă/,
+      /Tenis, nivel 4,6\s*Joi și Sâm seara, în Cluj-Napoca\s*2 meciuri, cerere deschisă/,
     );
     await expect(
       region.getByRole("button", { name: "Anulează cererea pentru Tenis, nivel 4,6" }),

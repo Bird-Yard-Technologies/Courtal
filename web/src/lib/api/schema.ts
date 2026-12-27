@@ -1295,6 +1295,8 @@ export interface paths {
          * Send a request
          * @description "Send request" on the Find a match sheet. The request stays open until the person cancels it; matches are
          *     listed with `GET /api/v1/me/match-requests/{requestId}/matches`.
+         *     Sending the same search again while its request is open does not make another one: the open one comes back
+         *     with 200.
          */
         post: operations["createMatchRequest"];
         delete?: never;
@@ -9458,6 +9460,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The same request is already open. This is it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequest"];
+                };
+            };
             /** @description Sent. */
             201: {
                 headers: {

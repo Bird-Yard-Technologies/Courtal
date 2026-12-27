@@ -2,6 +2,7 @@ package app.courtal.management;
 
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Accents;
 import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Court;
 import java.sql.Timestamp;
@@ -253,7 +254,7 @@ public class CalendarBookings {
      * Coming ones first, soonest first, then past ones, newest first. Cancelled ones are left out.
      */
     public List<Booking> search(UUID venueId, String text, int offset, int limit) {
-        String name = "%" + fold(text) + "%";
+        String name = Accents.anywhere(text);
         String digits = text.replaceAll("[^0-9]", "");
         if (digits.startsWith("00")) {
             digits = digits.substring(2);
@@ -268,7 +269,7 @@ public class CalendarBookings {
                        b.cancelled_by, b.block_reason, b.version
                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
                 WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'
-                  AND (lower(translate(coalesce(b.customer_name, ''), 'ăâîșşțţĂÂÎȘŞȚŢ', 'aaissttaaisstt')) LIKE ?
+                  AND (%s LIKE ?
                        OR (?::text IS NOT NULL AND regexp_replace(coalesce(b.customer_phone, ''), '[^0-9]', '', 'g')
                                                    LIKE ?::text))
                 ORDER BY (b.ends_at > ?) DESC,
@@ -276,7 +277,7 @@ public class CalendarBookings {
                               ELSE -extract(epoch FROM b.starts_at) END,
                          b.id
                 LIMIT ? OFFSET ?
-                """,
+                """.formatted(Accents.sql("b.customer_name")),
                 CalendarStore.BOOKING,
                 venueId,
                 name,
@@ -286,12 +287,6 @@ public class CalendarBookings {
                 Timestamp.from(clock.instant()),
                 limit,
                 offset);
-    }
-
-    static String fold(String s) {
-        return java.text.Normalizer.normalize(s.strip(), java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase(java.util.Locale.ROOT);
     }
 
     // ---------------------------------------------------------------- checks
