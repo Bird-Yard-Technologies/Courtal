@@ -163,6 +163,20 @@ class CourtBookingsTest extends ManagementTestSupport {
         v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
         assertThat(v.path("courtBooking").path("coveredCourts").asInt()).isEqualTo(courts);
 
+        // A court closed for the whole coming week is not counted, and one closed for a day still is.
+        LocalDate today = LocalDate.now(Availability.ZONE);
+        UUID outdoor = store.courts(club.venueId(), true).getFirst().id();
+        for (int i = 0; i < 6; i++) {
+            store.addClosedDay(club.venueId(), outdoor, today.plusDays(i), "Iarna");
+        }
+        v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+        assertThat(v.path("courtBooking").path("courtCount").asInt()).isEqualTo(courts);
+        store.addClosedDay(club.venueId(), outdoor, today.plusDays(6), "Iarna");
+        v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+        assertThat(v.path("courtBooking").path("courtCount").asInt()).isEqualTo(courts - 1);
+        assertThat(v.path("courtBooking").path("coveredCourts").asInt()).isEqualTo(courts - 1);
+        jdbc.update("DELETE FROM closed_days WHERE venue_id = ? AND court_id = ?", club.venueId(), outdoor);
+
         // Switched off, its courts are not offered, but a booking made stays and can be cancelled.
         String id = booked(ana, "19:00").path("id").asString();
         store.setAppBookings(club.venueId(), false);

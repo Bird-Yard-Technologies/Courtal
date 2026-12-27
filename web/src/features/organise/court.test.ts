@@ -9,6 +9,7 @@ import {
   freeAt,
   gameTimes,
   keepsCourt,
+  organiseFrom,
   organiseOn,
   usableBookings,
   whenOf,
@@ -130,7 +131,17 @@ describe("my bookings", () => {
   it("does not for one a game cannot be on", () => {
     expect(organiseOn(booking, "2026-12-05")).toBeNull();
     expect(organiseOn({ ...booking, gameId: "x" }, "2026-12-10")).toBeNull();
+    expect(organiseFrom({ ...booking, gameId: "x" }, "2026-12-01")).toBeNull();
     expect(organiseOn({ ...booking, venueId: null }, "2026-12-10")).toBeNull();
+  });
+});
+
+describe("organiseFrom", () => {
+  it("is the day a game can first be on a booking further ahead", () => {
+    expect(organiseFrom(booking, "2026-12-01")).toBe("2026-12-06");
+    expect(organiseOn(booking, "2026-12-06")).not.toBeNull();
+    expect(organiseFrom(booking, "2026-12-10")).toBe("2026-12-10");
+    expect(organiseFrom(booking, "2026-12-13")).toBeNull();
   });
 });
 

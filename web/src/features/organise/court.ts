@@ -109,12 +109,22 @@ export function freeAt(times: readonly CourtTime[] | undefined, time: string | n
 /** A game can be today or on one of the next 6 days (GameInput.day). */
 const GAME_DAYS = 7;
 
-/** Opens Organise with a game on this booking; null when a game cannot be there, or there is one already. */
-export function organiseOn(booking: MyCourtBooking, today: string): string | null {
+/**
+ * The first day a game can be organised on this booking, which can be a day to come (COURTAL-353); null when a game
+ * cannot be there, or there is one already.
+ */
+export function organiseFrom(booking: MyCourtBooking, today: string): string | null {
   const { day, time, lengthMinutes } = whenOf(booking);
-  if (booking.status !== "confirmed" || booking.gameId || !booking.venueId) return null;
-  if (day < today || day >= addDays(today, GAME_DAYS)) return null;
+  if (booking.status !== "confirmed" || booking.gameId || !booking.venueId || day < today) return null;
   if (!LENGTHS.includes(lengthMinutes as LengthMinutes) || !GAME_START.test(time)) return null;
+  const first = addDays(day, 1 - GAME_DAYS);
+  return first > today ? first : today;
+}
+
+/** Opens Organise with a game on this booking; null when a game cannot be there today. */
+export function organiseOn(booking: MyCourtBooking, today: string): string | null {
+  if (!booking.venueId || organiseFrom(booking, today) !== today) return null;
+  const { day, time, lengthMinutes } = whenOf(booking);
   return organiseEntry({
     court: "have",
     sportId: booking.sportId,

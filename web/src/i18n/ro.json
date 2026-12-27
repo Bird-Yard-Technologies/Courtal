@@ -147,6 +147,7 @@
     "cancelBody": "{when}. Terenul devine liber pentru alții.",
     "cancelGameBody": "Meciul rămâne, fără teren.",
     "keep": "Păstreaz-o",
+    "organiseLater": "Poți organiza un meci pe el de {day}.",
     "organiseHere": "Organizează un meci pe el"
   },
   "games": {
