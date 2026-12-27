@@ -193,6 +193,22 @@ test("accounts without the assistant see nothing of it", async ({ page, baseURL 
   await expect(button(page)).toHaveCount(0);
 });
 
+test("a venue with its own booking page is one tap away (COURTAL-374)", async ({ page, baseURL }) => {
+  await setUp(page, baseURL);
+  await open(page);
+  await says(page, {
+    type: "response.created",
+    response: {
+      id: "r1",
+      metadata: { says: "1", link: "https://example.com/padel", venue: "Casa de Padel" },
+    },
+  });
+  const link = sheet(page).getByRole("link", { name: "Book at Casa de Padel" });
+  await expect(link).toHaveAttribute("href", "https://example.com/padel");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expectAccessible(page);
+});
+
 test("starts at once, books after a yes and stops the microphone", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL);
   await open(page);

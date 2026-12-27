@@ -1,5 +1,11 @@
 package app.courtal.whatsapp;
 
+import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.HashMap;
+import app.courtal.user.Language;
+import app.courtal.place.Places;
+import app.courtal.common.error.ApiException;
 import app.courtal.common.text.Accents;
 import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
@@ -32,13 +38,14 @@ class InAppCalendar implements VenueCalendar {
     private final CourtMembers members;
     private final JdbcTemplate jdbc;
     private final PlayerBookings players;
+    private final Places places;
     /** The signed-in player, or {@code null} for the bot. */
     private final UUID account;
 
     @Autowired
     InAppCalendar(
-            CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, PlayerBookings players) {
-        this(store, prices, members, jdbc, players, null);
+            CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, PlayerBookings players, Places places) {
+        this(store, prices, members, jdbc, players, places, null);
     }
 
     private InAppCalendar(
@@ -47,18 +54,20 @@ class InAppCalendar implements VenueCalendar {
             CourtMembers members,
             JdbcTemplate jdbc,
             PlayerBookings players,
+            Places places,
             UUID account) {
         this.store = store;
         this.prices = prices;
         this.members = members;
         this.jdbc = jdbc;
         this.players = players;
+        this.places = places;
         this.account = account;
     }
 
     @Override
     public VenueCalendar forAccount(UUID userId) {
-        return new InAppCalendar(store, prices, members, jdbc, players, userId);
+        return new InAppCalendar(store, prices, members, jdbc, players, places, userId);
     }
 
     /** Whether this player can book there: on WhatsApp or in the app, as the venue turned them on. */
@@ -91,16 +100,77 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public List<City> cities() {
+        return jdbc.query("""
+                SELECT c.id, c.name_en, c.name_ro FROM cities c JOIN venues v ON v.city_id = c.id
+                GROUP BY c.id, c.name_en, c.name_ro ORDER BY count(*) DESC, c.id
+                """, (rs, i) -> new City(rs.getString("id"), rs.getString("name_en"), rs.getString("name_ro")));
+    }
+
+    @Override
+    public Optional<City> city(String said) {
+        String plain = Texts.fold(said);
+        List<City> withVenues = cities();
+        // "Cluj" is Cluj-Napoca, not a village with that in its name.
+        for (City c : withVenues) {
+            String name = Texts.fold(c.nameRo());
+            if (name.equals(plain) || Texts.fold(c.nameEn()).equals(plain) || name.startsWith(plain + "-")) {
+                return Optional.of(c);
+            }
+        }
+        Optional<City> place = places.search(said, 1, Language.ro).stream()
+                .findFirst()
+                .flatMap(p -> places.find(p.getId(), Language.en)
+                        .map(en -> new City(p.getCityId(), en.getCityName(), p.getCityName())));
+        if (place.isPresent()) {
+            return place;
+        }
+        // Heard not quite right.
+        Map<UUID, City> byId = withVenues.stream()
+                .collect(Collectors.toMap(c -> UUID.nameUUIDFromBytes(c.id().getBytes()), c -> c));
+        return VenueNames.closest(
+                        said,
+                        byId.entrySet().stream()
+                                .map(e -> new VenueNames.Name(e.getKey(), e.getValue().nameRo()))
+                                .toList())
+                .stream()
+                .findFirst()
+                .map(n -> byId.get(n.id()));
+    }
+
+    @Override
+    public Optional<City> cityAt(double lat, double lng) {
+        try {
+            Places.Entry e = places.at(lat, lng);
+            return Optional.of(new City(e.cityId(), e.cityNameEn(), e.cityNameRo()));
+        } catch (ApiException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Map<UUID, String> cityIds() {
+        Map<UUID, String> out = new HashMap<>();
+        jdbc.query(
+                "SELECT m.id, v.city_id FROM managed_venues m JOIN venues v ON v.id = m.courtal_venue_id",
+                rs -> {
+                    out.put(rs.getObject("id", UUID.class), rs.getString("city_id"));
+                });
+        return out;
+    }
+
+    @Override
     public List<Listed> listed() {
         List<UUID> here = names().stream().map(VenueNames.Name::id).toList();
         return jdbc.query(
                 """
                 SELECT v.id, v.name, v.short_name, v.booking_how, v.booking_how_ro, v.address, v.phone,
+                       v.city_id, v.booking_url,
                        ARRAY(SELECT s.sport_id FROM venue_sports s WHERE s.venue_id = v.id ORDER BY s.sport_id) AS sports
                 FROM venues v
                 WHERE NOT EXISTS (SELECT 1 FROM managed_venues m WHERE m.courtal_venue_id = v.id AND m.id = ANY (?))
                 ORDER BY v.name, v.id
-                LIMIT 500
+                LIMIT 5000
                 """,
                 (rs, i) -> new Listed(
                         rs.getString("id"),
@@ -110,7 +180,9 @@ class InAppCalendar implements VenueCalendar {
                         rs.getString("booking_how"),
                         rs.getString("booking_how_ro"),
                         rs.getString("address"),
-                        rs.getString("phone")),
+                        rs.getString("phone"),
+                        rs.getString("city_id"),
+                        rs.getString("booking_url")),
                 (Object) here.toArray(UUID[]::new));
     }
 

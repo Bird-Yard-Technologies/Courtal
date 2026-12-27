@@ -3,6 +3,7 @@ package app.courtal.whatsapp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -123,7 +124,7 @@ interface VenueCalendar {
 
     /**
      * A venue in Courtal's list that this player cannot book through the calendar, with how people book there.
-     * {@code address} and {@code phone} are null when not known.
+     * {@code address}, {@code phone} and {@code bookingUrl}, its own page for booking, are null when not known.
      */
     record Listed(
             String id,
@@ -133,11 +134,41 @@ interface VenueCalendar {
             String howEn,
             String howRo,
             String address,
-            String phone) {
+            String phone,
+            String cityId,
+            String bookingUrl) {
 
         String how(boolean romanian) {
             return romanian ? howRo : howEn;
         }
+    }
+
+    /** A city of Romania. */
+    record City(String id, String nameEn, String nameRo) {
+
+        String name(boolean romanian) {
+            return romanian ? nameRo : nameEn;
+        }
+    }
+
+    /** The cities with a venue in Courtal, those with the most first. */
+    default List<City> cities() {
+        return List.of();
+    }
+
+    /** The city of the place that was named, a village near it too; also one without venues. */
+    default Optional<City> city(String said) {
+        return Optional.empty();
+    }
+
+    /** The city a location is in or belongs to; empty outside Romania. */
+    default Optional<City> cityAt(double lat, double lng) {
+        return Optional.empty();
+    }
+
+    /** The city id of the venues of {@link #names}; the demo venue has none and is offered in every city. */
+    default Map<UUID, String> cityIds() {
+        return Map.of();
     }
 
     /** All venues in Courtal's list that {@link #names} does not have. */

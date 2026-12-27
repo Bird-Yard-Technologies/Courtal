@@ -3,6 +3,7 @@ package app.courtal.whatsapp;
 import app.courtal.whatsapp.AssistantTools.Session;
 import app.courtal.whatsapp.LanguageModel.ToolSpec;
 import app.courtal.whatsapp.SpokenTime.Part;
+import app.courtal.whatsapp.VenueCalendar.City;
 import app.courtal.whatsapp.VenueCalendar.Listed;
 import app.courtal.whatsapp.VenueCalendar.Venue;
 import java.time.Clock;
@@ -42,8 +43,15 @@ final class CourtTalk {
                             + "made. Say nothing before or after it. When the player agrees to a booking that was read "
                             + "out, call confirm instead.",
                     Map.of(
+                            "city",
+                            Map.of("type", "string", "description", "The city or village, as they said it"),
                             "venue",
-                            Map.of("type", "string", "description", "The venue, as they said it"),
+                            Map.of(
+                                    "type",
+                                    "string",
+                                    "description",
+                                    "The venue, as they said it; \"any\" when they do not mind which one, or want the "
+                                            + "one the assistant can book"),
                             "sport",
                             Map.of(
                                     "type",
@@ -88,16 +96,26 @@ final class CourtTalk {
     /** How many venues are looked at when the player named none. */
     private static final int MOST = 50;
 
-    /** Either what to ask or tell next, or everything needed to prepare the booking. */
-    record Step(String say, Map<String, Object> booking) {
+    /** A venue's own page for booking, for the screen. */
+    record Link(String venue, String url) {}
+
+    /** Either what to ask or tell next, with a link when there is one, or everything needed to prepare the booking. */
+    record Step(String say, Link link, Map<String, Object> booking) {
 
         static Step say(String text) {
-            return new Step(text, null);
+            return new Step(text, null, null);
         }
     }
 
     private final Texts texts;
     private final Clock clock;
+
+    /** From the player's location, or as they said it. */
+    private City city;
+
+    private boolean venuesNamed;
+    /** Where to book what was just named, when it is not here. */
+    private Link link;
 
     private UUID venue;
     private boolean venueSaid;
@@ -110,9 +128,11 @@ final class CourtTalk {
     /** The times named last: "da" or "prima" means one of these. */
     private List<LocalTime> offered = List.of();
 
-    CourtTalk(Texts texts, Clock clock) {
+    /** @param city the player's, from their location; {@code null} when it is not known */
+    CourtTalk(Texts texts, Clock clock, City city) {
         this.texts = texts;
         this.clock = clock;
+        this.city = city;
     }
 
     /** It is booked: the next one is for another time, most likely at the same place. */
@@ -142,10 +162,22 @@ final class CourtTalk {
             length = n.intValue();
         }
 
+        if (text(in, "city") != null) {
+            City named = session.calendar.city(text(in, "city")).orElse(null);
+            if (named != null) {
+                if (city == null || !city.id().equals(named.id())) {
+                    venue = null;
+                    venueSaid = false;
+                    venuesNamed = false;
+                }
+                city = named;
+            }
+        }
         if (text(in, "venue") != null) {
+            link = null;
             String tell = hearVenue(session, text(in, "venue"));
             if (tell != null) {
-                return Step.say(tell);
+                return new Step(tell, link, null);
             }
         }
         if (venue == null || !venueSaid) {
@@ -261,6 +293,7 @@ final class CourtTalk {
         part = Part.of(hour);
         offered = List.of();
         return new Step(
+                null,
                 null,
                 Map.of(
                         "venue_id",
@@ -449,12 +482,27 @@ final class CourtTalk {
     /** Takes the venue that was named. Returns what to say when it is not clear, or not booked here. */
     private String hearVenue(Session session, String said) {
         Chat chat = session.chat;
+        if (Texts.fold(said).equals("any")) {
+            here(session).stream().findFirst().ifPresent(v -> {
+                venue = v.id();
+                venueSaid = true;
+            });
+            return null;
+        }
         List<Known> found = find(session, said);
         List<Known> fitting = found.stream()
                 .filter(k -> sport == null || k.sportIds().contains(sport))
                 .toList();
         if (!fitting.isEmpty()) {
             found = fitting;
+        }
+        List<Known> near = found.stream()
+                .filter(k -> city == null
+                        || k.listed() == null
+                        || city.id().equals(k.listed().cityId()))
+                .toList();
+        if (!near.isEmpty()) {
+            found = near;
         }
         if (found.isEmpty()) {
             // It may have been no venue at all, such as "la terenul acela": go on with what is known.
@@ -468,48 +516,97 @@ final class CourtTalk {
         }
         Known k = found.getFirst();
         if (k.venue() == null) {
-            return elsewhere(chat, k.listed());
+            Listed l = k.listed();
+            link = l.bookingUrl() == null ? null : new Link(l.shortName(), l.bookingUrl());
+            return elsewhere(chat, l);
         }
         venue = k.venue().id();
         venueSaid = true;
         return null;
     }
 
-    /** Takes the only venue that fits. Returns what to say when there are several or none. */
-    private String pickVenue(Session session) {
-        Chat chat = session.chat;
-        List<Venue> here = session.calendar.names().stream()
+    /** The venues in their city, with their sport, that can be booked here. */
+    private List<Venue> here(Session session) {
+        Map<UUID, String> cities = session.calendar.cityIds();
+        return session.calendar.names().stream()
+                .filter(n -> city == null
+                        || cities.getOrDefault(n.id(), city.id()).equals(city.id()))
                 .limit(MOST)
                 .flatMap(n -> session.calendar.venue(n.id()).stream())
-                .toList();
-        List<Venue> fitting = here.stream()
                 .filter(v -> sport == null || v.sportIds().contains(sport))
                 .toList();
-        if (fitting.size() == 1) {
-            venue = fitting.getFirst().id();
-            return null;
-        }
+    }
+
+    /**
+     * The city first, then the venue in it (COURTAL-374). Takes the venue when there is only one; returns what to ask
+     * otherwise, with those that can be booked here first.
+     */
+    private String pickVenue(Session session) {
+        Chat chat = session.chat;
         venue = null;
-        if (!fitting.isEmpty()) {
-            return Texts.t(chat, "Where: ", "Unde: ")
-                    + either(chat, fitting.stream().limit(3).map(Venue::name).toList()) + "?";
+        List<City> cities = session.calendar.cities();
+        if (city == null && !cities.isEmpty()) {
+            return Texts.t(chat, "In which city?", "În ce oraș?");
         }
-        if (sport == null) {
-            return Texts.t(chat, "Which sport?", "Ce sport?");
+        if (city != null && cities.stream().noneMatch(c -> c.id().equals(city.id()))) {
+            String none = city.name(chat.romanian());
+            // The next answer is about the only one there is.
+            city = cities.size() == 1 ? cities.getFirst() : null;
+            return city == null
+                    ? Texts.t(
+                            chat,
+                            "I know no venues in " + none + " yet; in which other city?",
+                            "În " + none + " nu știu încă nicio bază; în ce alt oraș?")
+                    : Texts.t(
+                            chat,
+                            "I know no venues in " + none + " yet, only in " + city.nameEn() + "; shall I look there?",
+                            "În " + none + " nu știu încă nicio bază, doar în " + city.nameRo() + "; caut acolo?");
         }
+        List<Venue> here = here(session);
         List<String> others = session.calendar.listed().stream()
-                .filter(l -> l.sportIds().contains(sport))
-                .limit(3)
+                .filter(l -> city == null || city.id().equals(l.cityId()))
+                .filter(l -> sport == null || l.sportIds().contains(sport))
+                .sorted(Comparator.comparing(l -> l.bookingUrl() == null))
+                .limit(2)
                 .map(Listed::shortName)
                 .toList();
-        String wanted = sport(chat, sport);
-        return others.isEmpty()
-                ? Texts.t(chat, "I can't book " + wanted + " yet.", "Încă nu pot rezerva " + wanted + ".")
+        if (here.size() == 1 && others.isEmpty()) {
+            venue = here.getFirst().id();
+            return null;
+        }
+        if (here.isEmpty() && others.isEmpty()) {
+            if (sport == null) {
+                return Texts.t(chat, "Which sport?", "Ce sport?");
+            }
+            String wanted = sport(chat, sport);
+            sport = null;
+            return Texts.t(
+                    chat,
+                    "I know no place for " + wanted + " there; another sport?",
+                    "Nu știu niciun loc de " + wanted + " acolo; alt sport?");
+        }
+        if (venuesNamed) {
+            return Texts.t(chat, "At which venue?", "La ce bază?");
+        }
+        venuesNamed = true;
+        String in = city == null ? "" : Texts.t(chat, " in ", " din ") + city.name(chat.romanian());
+        String names = either(chat, here.stream().limit(3).map(Venue::name).toList());
+        String more = either(chat, others);
+        if (others.isEmpty()) {
+            return Texts.t(chat, "At which venue" + in + ": ", "La ce bază" + in + ": ") + names + "?";
+        }
+        return here.isEmpty()
+                ? Texts.t(
+                        chat,
+                        "At which venue" + in + "? I can't book there yet, but I'll tell you how, such as at " + more
+                                + ".",
+                        "La ce bază" + in + "? Încă nu pot rezerva eu, dar îți spun cum, de exemplu la " + more + ".")
                 : Texts.t(
                         chat,
-                        "I can't book " + wanted + " yet; shall I tell you how to book at " + either(chat, others)
-                                + "?",
-                        "Încă nu pot rezerva " + wanted + "; îți spun cum rezervi la " + either(chat, others) + "?");
+                        "At which venue" + in + "? I can book at " + names + "; for others, such as " + more
+                                + ", I'll tell you how.",
+                        "La ce bază" + in + "? Rezerv eu la " + names + "; pentru altele, ca " + more
+                                + ", îți spun cum.");
     }
 
     /** A venue whose calendar is not in Courtal: how people book there. */
@@ -517,6 +614,12 @@ final class CourtTalk {
         String how = l.how(chat.romanian());
         how = how.isEmpty() ? how : how.substring(0, 1).toLowerCase() + how.substring(1);
         String phone = l.phone() == null || l.phone().isBlank() ? "" : ", " + l.phone();
+        if (l.bookingUrl() != null) {
+            return Texts.t(
+                    chat,
+                    "I can't book at " + l.shortName() + " yet; the link to book there is on your screen.",
+                    "La " + l.shortName() + " nu pot rezerva încă; linkul de rezervare e pe ecran.");
+        }
         return Texts.t(
                 chat,
                 "I can't book at " + l.shortName() + " yet; you can book there " + how + phone + ".",

@@ -1556,6 +1556,7 @@
     "message": "Write here",
     "send": "Send",
     "failed": "That did not work. Try again.",
+    "bookAt": "Book at {venue}",
     "question": "Waiting for your answer",
     "yes": {
       "book": "Book",

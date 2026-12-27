@@ -107,13 +107,16 @@ class VoiceConversations {
     /**
      * Starts one with the browser's offer; the player's earlier one ends.
      *
+     * @param where the player's location, or {@code null}
+     *
      * @throws VoiceLine.Unavailable when the provider does not answer
      */
-    Started start(UUID userId, String offer, String language, int secondsLeft) {
+    Started start(
+            UUID userId, String offer, String language, VoiceConversation.Where where, int secondsLeft) {
         UUID id = UUID.randomUUID();
         Chat chat = Chat.ofAccount(language, players.inApp(userId).name());
         VoiceConversation c =
-                new VoiceConversation(id, userId, chat, tools, texts, budget, prices, clock, json, this::ended);
+                new VoiceConversation(id, userId, chat, where, tools, texts, budget, prices, clock, json, this::ended);
         VoiceLine.Call call;
         try {
             call = line.start(userId, offer, c.setup(), c::event, c::lost);

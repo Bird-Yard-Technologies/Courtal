@@ -245,7 +245,7 @@ class VoiceConversationTest extends GameTestSupport {
     @Test
     void theDayAndTheEveningAreNotForgotten() throws Exception {
         started();
-        assertThat(next("Aș prefera să joc tenis mâine seară la ora", Map.of("sport", "tennis", "hour", "19:00")))
+        assertThat(next("Aș prefera să joc tenis mâine seară la ora", Map.of("venue", "Baza de test", "sport", "tennis", "hour", "19:00")))
                 .isEqualTo("Mâine seară e liber la 17:00, 19:00 sau 21:00; la ce oră vrei?");
         // It passed on eight in the morning, of today.
         String today = tomorrow.minusDays(1).toString();
@@ -265,13 +265,54 @@ class VoiceConversationTest extends GameTestSupport {
     void anHourThatCanBeBothIsAskedAboutAndNothingElse() throws Exception {
         started();
         // The model made 20 of "opt" by itself.
-        assertThat(next("Vreau un teren de tenis mâine la opt", Map.of("sport", "tennis", "hour", "20:00")))
+        assertThat(next(
+                        "Vreau un teren de tenis mâine la opt",
+                        Map.of("venue", "Baza de test", "sport", "tennis", "hour", "20:00")))
                 .isEqualTo("Dimineața sau seara?");
         assertThat(next("Seara", Map.of("part", "morning"))).contains("mâine, 20:00-21:00");
         assertThat(next("Nu, dimineața", Map.of("part", "morning"))).contains("mâine, 08:00-09:00");
         // Open from 8 to 22: three can only be in the afternoon.
         assertThat(next("La trei", Map.of("hour", "3"))).contains("mâine, 15:00-16:00");
         assertThat(booked()).isEmpty();
+    }
+
+    /** COURTAL-374: the city, then the venue, then the booking as before. */
+    @Test
+    void theCityComesFirstThenTheVenue() throws Exception {
+        started();
+        assertThat(next("Vreau să joc tenis mâine la șapte seara", Map.of("sport", "tennis", "hour", "7")))
+                .isEqualTo("În ce oraș?");
+        assertThat(next("În Brașov", Map.of("city", "Brașov")))
+                .isEqualTo("În Brașov nu știu încă nicio bază, doar în Cluj-Napoca; caut acolo?");
+        assertThat(next("Da, la Cluj", Map.of("city", "Cluj")))
+                .startsWith("La ce bază din Cluj-Napoca? Rezerv eu la Baza de test; pentru altele, ca ")
+                .endsWith(", îți spun cum.");
+        assertThat(next("Nu știu", Map.of())).isEqualTo("La ce bază?");
+        assertThat(next("La baza de test", Map.of("venue", "baza de test"))).contains("mâine, 19:00-20:00");
+    }
+
+    @Test
+    void theLocationIsTheCityAndIsNotPassedOn() throws Exception {
+        ok(call(
+                andrei.token(),
+                "POST",
+                "/api/v1/me/voice-conversations",
+                Map.of("sdp", "v=0 the browser's offer", "location", Map.of("lat", 46.7712, "lng", 23.6236))));
+        assertThat(AI.requests.getFirst().body()).doesNotContain("46.77", "23.62");
+        assertThat(next("Vreau să joc tenis mâine la șapte seara", Map.of("sport", "tennis", "hour", "7")))
+                .startsWith("La ce bază din Cluj-Napoca? Rezerv eu la Baza de test;");
+        assertThat(next("Unde poți tu", Map.of("venue", "any"))).contains("Baza de test, mâine, 19:00-20:00");
+    }
+
+    @Test
+    void aVenueWithItsOwnBookingPageShowsItsLink() throws Exception {
+        started();
+        assertThat(AI.calls("book", Map.of("venue", "Casa de Padel"))).contains("linkul de rezervare e pe ecran");
+        JsonNode told = AI.told();
+        assertThat(told.path("response").path("metadata").path("link").asString())
+                .startsWith("https://");
+        assertThat(told.path("response").path("metadata").path("venue").asString())
+                .isEqualTo("Casa de Padel");
     }
 
     @Test

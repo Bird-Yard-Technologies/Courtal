@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -152,6 +153,8 @@ final class VoiceConversation {
             also when it is only a part, such as "mâine seară" or "de la opt". Do not ask for details yourself and do not \
             repeat earlier ones: the assistant remembers them, asks for what is missing and says it.
             - Pass the hour as they said it, 8 for "opt". The assistant finds out whether it is morning or evening.
+            - Pass a city as they said it. Never ask for the city or the venue yourself: the assistant asks when it does \
+            not know, and tells which venues there are.
             - Pass a venue as they said it, also a part of the name or a name you heard wrong. Never ask for the exact name. \
             Courtal knows many venues; for one it cannot book, the assistant says how to book there.
             - The assistant reads out the booking with its price and asks. When the player agrees in any words, call \
@@ -304,6 +307,9 @@ final class VoiceConversation {
             "week",
             "next");
 
+    /** Where the player is, for the city only: never kept, logged or passed on. */
+    record Where(double lat, double lng) {}
+
     /** What waits for the player's yes. */
     private static final class Question {
 
@@ -350,7 +356,12 @@ final class VoiceConversation {
     /** The model said yes before the player's words were written down. */
     private List<ToolCall> waiting;
 
+    /** Where the player's location is; null when it is not known. */
+    private final VenueCalendar.City city;
+
     private final CourtTalk court;
+    /** The page to book on of the venue that is spoken of next. */
+    private CourtTalk.Link link;
     /** The player's words since the last step towards a booking, never stored. */
     private final List<String> words = new ArrayList<>();
     /** What they have just said, until it is written down. */
@@ -381,6 +392,7 @@ final class VoiceConversation {
             UUID id,
             UUID userId,
             Chat chat,
+            Where where,
             AssistantTools tools,
             Texts texts,
             AiBudget budget,
@@ -399,7 +411,13 @@ final class VoiceConversation {
         this.clock = clock;
         this.json = json;
         this.whenEnded = whenEnded;
-        this.court = new CourtTalk(texts, clock);
+        this.city = where == null
+                ? null
+                : tools.ofAccount(userId, chat, id.toString())
+                        .calendar
+                        .cityAt(where.lat(), where.lng())
+                        .orElse(null);
+        this.court = new CourtTalk(texts, clock, city);
     }
 
     /** What the assistant is told at the start. */
@@ -418,6 +436,8 @@ final class VoiceConversation {
                 .orElse(t));
         list.addAll(OWN);
         List<String> others = session.calendar.listed().stream()
+                .sorted(Comparator.comparing(
+                        l -> city != null && !city.id().equals(l.cityId())))
                 .limit(MOST_OTHERS)
                 .map(VenueCalendar.Listed::shortName)
                 .toList();
@@ -920,6 +940,11 @@ final class VoiceConversation {
             metadata.put("question", text.length() > 500 ? text.substring(0, 499) + "…" : text);
             metadata.put("asks", question.asks);
         }
+        if (link != null) {
+            metadata.put("link", link.url());
+            metadata.put("venue", link.venue());
+            link = null;
+        }
         if (did) {
             metadata.put("did", "yes");
             did = false;
@@ -988,6 +1013,7 @@ final class VoiceConversation {
             forget();
             CourtTalk.Step step = court.next(session, c.input(), said);
             if (step.say() != null) {
+                link = step.link();
                 return new Prepared("Nothing is booked yet. The assistant says: " + step.say(), step.say());
             }
             c = new ToolCall(c.id(), c.name(), step.booking());
