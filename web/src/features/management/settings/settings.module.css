@@ -185,11 +185,11 @@
   cursor: pointer;
 }
 
-.order button:hover:enabled {
+.order button:hover:not([aria-disabled]) {
   background: var(--m-sidebar);
 }
 
-.order button:disabled {
+.order button[aria-disabled] {
   opacity: 0.35;
   cursor: default;
 }
