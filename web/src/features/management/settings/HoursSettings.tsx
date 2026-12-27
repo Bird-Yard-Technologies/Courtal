@@ -9,7 +9,7 @@ import { addDays, bucharestToday, dateWithYear, fullDate } from "@/lib/dates";
 
 import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
-import { closuresOf, type Closure } from "./hours";
+import { closuresOf, hoursFit, type Closure } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { Outside, type BookingsOutside } from "./Outside";
 import { addClosedDay, removeClosedDay, reopenDays, saveHours, type ClosedDay } from "./save";
@@ -36,6 +36,7 @@ export function HoursSettings() {
   const [outside, setOutside] = useState<BookingsOutside | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
+  const hours = useRef<HTMLDivElement>(null);
   const changed = JSON.stringify(days) !== JSON.stringify(venue.openingHours.days);
   const own = venue.courts.filter(({ openingHours }) => openingHours);
 
@@ -46,6 +47,11 @@ export function HoursSettings() {
 
   async function save() {
     if (busy) return;
+    if (!hoursFit(days)) {
+      // The hours already say what is wrong.
+      hours.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     setBusy(true);
     setFailed(null);
     const outcome = await saveHours({ days });
@@ -103,7 +109,9 @@ export function HoursSettings() {
 
   return (
     <>
-      <HoursEditor days={days} onChange={setDays} />
+      <div ref={hours}>
+        <HoursEditor days={days} onChange={setDays} />
+      </div>
       {own.length > 0 && (
         <p className={styles.quiet}>
           {format(t.ownHoursCourts, { courts: own.map(({ name }) => name).join(", ") })}

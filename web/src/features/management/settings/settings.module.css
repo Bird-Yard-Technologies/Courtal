@@ -238,6 +238,10 @@
   gap: 8px 14px;
 }
 
+.hoursProblem {
+  flex-basis: 100%;
+}
+
 .part {
   display: flex;
   align-items: center;

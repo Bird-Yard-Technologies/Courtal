@@ -25,7 +25,7 @@ import {
   type CourtInput,
   type Surface,
 } from "./courts";
-import { hoursText } from "./hours";
+import { hoursFit, hoursText } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { MoveButtons } from "./MoveButtons";
 import { Outside, type BookingsOutside } from "./Outside";
@@ -350,6 +350,11 @@ function CourtForm({
       return false;
     }
     setMissing([]);
+    if (input.openingHours && !hoursFit(input.openingHours.days)) {
+      // The hours already say what is wrong.
+      form.current?.querySelector<HTMLElement>('select[aria-invalid="true"]')?.focus();
+      return false;
+    }
     if (hasName(others, input.name)) {
       setTaken(input.name);
       form.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();

@@ -3,7 +3,7 @@ import { dateWithYear } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import { priceFrom } from "./courts";
-import { weekdayName } from "./hours";
+import { endsAfter, weekdayName } from "./hours";
 
 /** What an hour costs by hour, day and season, and what is added on top (COURTAL-335). */
 
@@ -24,7 +24,7 @@ export type PriceDraft = Omit<Extra, "firstDay" | "lastDay" | "perHourRon"> & {
   member: string;
 };
 
-export type Field = "courts" | "days" | "season" | "price" | "member";
+export type Field = "courts" | "days" | "season" | "hours" | "price" | "member";
 
 /** Every court, every day, from when the venue opens to when it closes. */
 export const newDraft = (hours: { opensAt: string; closesAt: string }[]): PriceDraft => ({
@@ -57,6 +57,7 @@ export function ruleOf(draft: PriceDraft, some: boolean): Price | { wrong: Field
   const wrong: Field[] = [];
   if (perHourRon === null) wrong.push("price");
   if (member.trim() && memberPerHourRon === null) wrong.push("member");
+  if (!endsAfter({ opensAt: rest.fromTime, closesAt: rest.toTime })) wrong.push("hours");
   if (rest.weekdays.length === 0) wrong.push("days");
   if (firstDay && lastDay && lastDay < firstDay) wrong.push("season");
   if (some && rest.courtIds.length === 0) wrong.push("courts");
