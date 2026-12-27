@@ -294,6 +294,7 @@ export interface paths {
          * Delete my account
          * @description Deletes the account and its personal data, and signs out every session. It cannot be undone, so the client
          *     asks the person first and then sends `confirm=true`. In games, the person's name is replaced by "Former player".
+         *     The coming games the person organises are cancelled and their players are told, and their series end.
          *     Courts booked in the app that have not started are cancelled, and the venue keeps neither the name nor the
          *     number of any booking made in the app.
          */
