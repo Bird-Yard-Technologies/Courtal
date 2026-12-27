@@ -140,9 +140,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       .GET("/api/v1/games/{gameId}", { params: { path: { gameId: editId } } })
       .then(({ data }) => {
         if (!current) return;
-        if (data && editable(data)) {
-          dispatch({ type: "reset", state: stateFromGame(reference, data, today) });
-        }
+        if (data) dispatch({ type: "reset", state: stateFromGame(reference, data, today) });
         setFetched({ id: editId, game: data ?? null });
         setScope("this");
       })
@@ -317,7 +315,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     if (!court.on || !steps.refuse({ start: text })) showToast(text);
     return true;
   };
-  const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" || s.kind === "joined" ? [s.userId] : [])));
+  const added = new Set(
+    state.slots.flat().flatMap((s) => (s.kind === "friend" || s.kind === "joined" ? [s.userId] : [])),
+  );
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
     labelId === "player" ? t.players : (reference.positions[labelId]?.label ?? labelId);
@@ -394,9 +394,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   if (edit && !edited) {
     return (
       <Sheet name={sheetName} title={t.editTitle} closeLabel={messages.sheet.close} height={95}>
-        {edited === undefined ? null : (
-          <p className={styles.unavailable}>{t.loadFailed}</p>
-        )}
+        {edited === undefined ? null : <p className={styles.unavailable}>{t.loadFailed}</p>}
       </Sheet>
     );
   }
