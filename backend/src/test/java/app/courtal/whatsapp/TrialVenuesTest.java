@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.GameTestSupport;
 import app.courtal.management.CalendarStore;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,10 +54,8 @@ class TrialVenuesTest extends GameTestSupport {
     }
 
     private VenueCalendar.Outcome book(VenueCalendar mine, UUID venue) {
-        VenueCalendar.Slot slot =
-                calendar.availability(venue, tomorrow.plusDays(1), "padel", 60).getLast();
-        return mine.book(
-                venue, new VenueCalendar.NewBooking("padel", slot.startsAt(), 60, "Proba", null), UUID.randomUUID());
+        Instant ten = tomorrow.plusDays(1).atTime(10, 0).atZone(Texts.ZONE).toInstant();
+        return mine.book(venue, new VenueCalendar.NewBooking("padel", ten, 60, "Proba", null), UUID.randomUUID());
     }
 
     @Test
@@ -65,6 +64,8 @@ class TrialVenuesTest extends GameTestSupport {
         VenueCalendar mine = calendar.forAccount(me.id());
 
         assertThat(mine.listed()).isEmpty();
+        assertThat(mine.availability(trialOf("casapadel"), tomorrow.plusDays(1), "padel", 60))
+                .isNotEmpty();
         assertThat(mine.cityIds()).containsEntry(trialOf("casapadel"), "cluj");
         VenueCalendar.Booking booked = book(mine, trialOf("casapadel")).booking();
         assertThat(booked).isNotNull();
