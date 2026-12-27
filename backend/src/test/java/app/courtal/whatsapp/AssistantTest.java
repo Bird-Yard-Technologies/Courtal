@@ -128,7 +128,7 @@ class AssistantTest {
     }
 
     private BotTest.Sent tap(String choice, String title) {
-        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", title, choice));
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", title, sender.newest(choice)));
         return sender.last();
     }
 
@@ -251,9 +251,12 @@ class AssistantTest {
         model.then(say("Ce vrei să joci?"));
         write("Rezervare demo");
         // The button flow: sport, day, length, time, name, then the confirmation waits.
+        tap("menu:new", "Rezervare nouă");
         tap("s:tennis", "Tenis");
         tap("d:2026-12-17", "Mâine");
         tap("l:60", "60 min");
+        tap("m:1", "Mai târziu");
+        tap("m:2", "Mai târziu");
         tap(
                 "t:"
                         + java.time.LocalDateTime.parse("2026-12-17T19:00")

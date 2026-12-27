@@ -223,8 +223,8 @@ class InAppCalendarTest extends IntegrationTest {
                 BotTest.NO_VOICE,
                 new FakeBudget());
         String phone = "40700000077";
-        java.util.function.BiConsumer<String, String> tap = (choice, title) ->
-                bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, choice));
+        java.util.function.BiConsumer<String, String> tap = (choice, title) -> bot.handle(
+                new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, sender.newest(choice)));
 
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", "Rezervare " + slug, null));
         // One sport: straight to the days.
