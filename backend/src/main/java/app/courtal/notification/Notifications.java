@@ -7,6 +7,7 @@ import app.courtal.common.PageCursor;
 import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -30,6 +31,9 @@ public class Notifications {
     public interface Text {
         String render(Language language, int count);
     }
+
+    /** How long the email about a new time or place waits for more changes. */
+    static final Duration MORE_CHANGES = Duration.ofMinutes(2);
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
@@ -102,7 +106,37 @@ public class Notifications {
         send(recipient, type, gameId, chatId, groupId, null, groupKey, text);
     }
 
-    private void send(
+    /**
+     * Tells a player that a game changed. A new time or place ({@code whenOrWhere}) is emailed every time, also while an
+     * earlier change is still unread (COURTAL-364). The email waits a little, so several changes in a row make one.
+     */
+    @Transactional
+    public void notifyOfChange(UUID recipient, UUID gameId, boolean whenOrWhere, Text text) {
+        UUID sent = send(recipient, NotificationType.game_changed, gameId, null, null, null, gameId.toString(), text);
+        if (sent != null
+                && whenOrWhere
+                && settings.of(recipient, NotificationType.game_changed).email()) {
+            Instant now = clock.instant();
+            // The first notification's own email, due at once, waits too. One already waiting keeps its time.
+            jdbc.update(
+                    "DELETE FROM notification_deliveries"
+                            + " WHERE notification_id = :id AND channel = 'email' AND due_at <= :now",
+                    Map.of("id", sent, "now", Timestamp.from(now)));
+            deliver(sent, "email", Timestamp.from(now.plus(MORE_CHANGES)));
+        }
+    }
+
+    /** They are looking at the game, so its changes are no news any more; an email still waiting is not sent. */
+    @Transactional
+    public void gameOpened(UUID userId, UUID gameId) {
+        jdbc.update(
+                "UPDATE notifications SET read_at = :now WHERE user_id = :user AND game_id = :game"
+                        + " AND type = 'game_changed' AND read_at IS NULL",
+                Map.of("now", Timestamp.from(clock.instant()), "user", userId, "game", gameId));
+    }
+
+    /** The notification's id, or {@code null} when the person does not exist any more. */
+    private UUID send(
             UUID recipient,
             NotificationType type,
             UUID gameId,
@@ -114,7 +148,7 @@ public class Notifications {
         List<String> found =
                 jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", recipient), String.class);
         if (found.isEmpty()) {
-            return;
+            return null;
         }
         Language language = Language.valueOf(found.getFirst());
         Timestamp now = Timestamp.from(clock.instant());
@@ -153,20 +187,22 @@ public class Notifications {
         if (channels.push() && push.enabled() && subscriptions.any(recipient)) {
             deliver(row.id(), "push", now);
         }
+        return row.id();
     }
 
-    private void deliver(UUID notificationId, String channel, Timestamp now) {
+    private void deliver(UUID notificationId, String channel, Timestamp due) {
         jdbc.update(
                 """
                 INSERT INTO notification_deliveries (id, notification_id, channel, due_at, created_at)
-                VALUES (:id, :notification, :channel, :now, :now)
+                VALUES (:id, :notification, :channel, :due, :now)
                 ON CONFLICT (notification_id, channel) DO NOTHING
                 """,
                 new MapSqlParameterSource()
                         .addValue("id", UUID.randomUUID())
                         .addValue("notification", notificationId)
                         .addValue("channel", channel)
-                        .addValue("now", now));
+                        .addValue("due", due)
+                        .addValue("now", Timestamp.from(clock.instant())));
     }
 
     @Transactional(readOnly = true)

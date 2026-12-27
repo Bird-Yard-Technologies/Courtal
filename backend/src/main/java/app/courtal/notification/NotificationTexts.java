@@ -33,7 +33,17 @@ public final class NotificationTexts {
                 : organiser + " declined your request for " + title;
     }
 
-    public static String gameChanged(Language lang, String organiser, String title) {
+    /**
+     * "Andrei changed Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." Always the time and place as they
+     * are now, whatever changed, so the last of several changes in a row leaves out nothing (COURTAL-364). Without a
+     * time yet: "Check the details."
+     */
+    public static String gameChanged(Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+        if (start != null) {
+            return organiser + (lang == Language.ro ? " a schimbat " : " changed ") + title + ": " + day(lang, start)
+                    + (lang == Language.ro ? ", la " : " at ") + time(start) + (venue == null ? "" : ", " + venue)
+                    + ".";
+        }
         return lang == Language.ro
                 ? organiser + " a schimbat " + title + ". Vezi detaliile."
                 : organiser + " changed " + title + ". Check the details.";

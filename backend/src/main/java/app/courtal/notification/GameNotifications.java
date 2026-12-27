@@ -5,8 +5,10 @@ import app.courtal.game.GameService;
 import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +30,9 @@ class GameNotifications {
 
     private static final Logger log = LoggerFactory.getLogger(GameNotifications.class);
 
+    /** The changes that are emailed every time (COURTAL-364), by their names in {@code GameEdited}. */
+    private static final Set<String> WHEN_AND_WHERE = Set.of("startsAt", "lengthMinutes", "venue", "city");
+
     private final Notifications notifications;
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -37,7 +42,8 @@ class GameNotifications {
     }
 
     /** What the texts need about a game. */
-    private record GameInfo(UUID organiserId, String organiserName, String titleEn, String titleRo) {
+    private record GameInfo(
+            UUID organiserId, String organiserName, String titleEn, String titleRo, ZonedDateTime start, String venue) {
         String title(Language lang) {
             return lang == Language.ro ? titleRo : titleEn;
         }
@@ -85,13 +91,12 @@ class GameNotifications {
         safely(e, () -> {
             GameInfo g = game(e.gameId());
             for (UUID player : people(e.gameId(), e.changedBy())) {
-                notifications.notify(
+                notifications.notifyOfChange(
                         player,
-                        NotificationType.game_changed,
                         e.gameId(),
-                        null,
-                        e.gameId().toString(),
-                        (lang, n) -> NotificationTexts.gameChanged(lang, g.organiser(lang), g.title(lang)));
+                        !Collections.disjoint(e.changes().keySet(), WHEN_AND_WHERE),
+                        (lang, n) -> NotificationTexts.gameChanged(
+                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
             }
         });
     }
@@ -233,7 +238,9 @@ class GameNotifications {
 
     private GameInfo game(UUID gameId) {
         return jdbc.queryForObject(
-                "SELECT g.organiser_id, u.first_name, f.title_en, f.title_ro FROM games g"
+                "SELECT g.organiser_id, u.first_name, f.title_en, f.title_ro, g.starts_at,"
+                        + " coalesce(v.name, g.custom_venue_name) AS venue FROM games g"
+                        + " LEFT JOIN venues v ON v.id = g.venue_id"
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
                         + " LEFT JOIN users u ON u.id = g.organiser_id WHERE g.id = :id",
                 Map.of("id", gameId),
@@ -241,7 +248,11 @@ class GameNotifications {
                         rs.getObject("organiser_id", UUID.class),
                         rs.getString("first_name"),
                         rs.getString("title_en"),
-                        rs.getString("title_ro")));
+                        rs.getString("title_ro"),
+                        rs.getTimestamp("starts_at") == null
+                                ? null
+                                : rs.getTimestamp("starts_at").toInstant().atZone(GameService.CLUJ),
+                        rs.getString("venue")));
     }
 
     /** A spot's position by its singular name, or none when the game has no named positions or the spot is generic. */

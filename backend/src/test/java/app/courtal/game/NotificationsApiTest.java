@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.courtal.notification.NotificationTexts;
 import app.courtal.notification.NotificationType;
 import app.courtal.notification.Notifications;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -142,9 +144,24 @@ class NotificationsApiTest extends GameTestSupport {
         ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
         body.put("startTime", "20:30");
         ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
-        assertThat(texts(mara)).containsExactly("game_changed: Andrei a schimbat Fotbal 6v6. Vezi detaliile.");
+        String day = tomorrow.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
+        assertThat(texts(mara))
+                .containsExactly(
+                        "game_changed: Andrei a schimbat Fotbal 6v6: " + day + ", la 20:30, " + venueName(game) + ".");
         assertThat(inbox(mara).get("items").get(0).get("count").asInt()).isEqualTo(2);
-        assertThat(texts(ioana)).containsExactly("game_changed: Andrei changed Football 6v6. Check the details.");
+        assertThat(texts(ioana))
+                .containsExactly("game_changed: Andrei changed Football 6v6: "
+                        + tomorrow.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)) + " at 20:30, "
+                        + venueName(game) + ".");
+        // Seen once the game is open, from the app or from the link in the email (COURTAL-364).
+        ok(detail(mara, game));
+        ok(call(
+                ioana.token(),
+                "GET",
+                "/api/v1/public/invites/" + game.get("code").asString(),
+                null));
+        assertThat(inbox(mara).get("unreadCount").asInt()).isZero();
+        assertThat(inbox(ioana).get("unreadCount").asInt()).isZero();
 
         ok(call(andrei.token(), "POST", "/api/v1/games/" + game.get("id").asString() + "/cancel", null));
         assertThat(texts(mara)).first().isEqualTo("game_cancelled: Andrei a anulat Fotbal 6v6");
@@ -176,6 +193,10 @@ class NotificationsApiTest extends GameTestSupport {
                         String.class,
                         game.get("id").asString()))
                 .isEqualTo("ended");
+    }
+
+    private static String venueName(JsonNode game) {
+        return game.get("venue").get("name").asString();
     }
 
     private String status(JsonNode game) {
