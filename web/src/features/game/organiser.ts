@@ -220,12 +220,3 @@ export function memberProblem(type: string | undefined, name: string, t: Texts):
       return t.memberFailed;
   }
 }
-
-/**
- * Whether the website can edit this game yet. An edit sends the players the organiser added, and the API
- * does not say which players with an account those are (the others joined by themselves and keep their
- * spots). Until it does, a game with such players cannot be edited without losing or doubling someone.
- */
-export function canEditYet(players: readonly { organiser: boolean; guest: boolean }[]): boolean {
-  return players.every((player) => player.organiser || player.guest);
-}

@@ -22,7 +22,6 @@ import { GroupSignUpList } from "./GroupSignUpList";
 import { closedNote, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
 import {
-  canEditYet,
   doneText,
   memberProblem,
   organiserPlayerRows,
@@ -462,8 +461,7 @@ export function OrganiserFooter({ game }: { game: GameDetail }) {
   if (game.status !== "scheduled") return <p className={styles.closed}>{closedNote(game, t)}</p>;
 
   function edit() {
-    if (canEditYet(game.players)) openSheet(`${EDIT_SHEET}:${game.id}`);
-    else showToast(t.editNotYet);
+    openSheet(`${EDIT_SHEET}:${game.id}`);
   }
 
   return (

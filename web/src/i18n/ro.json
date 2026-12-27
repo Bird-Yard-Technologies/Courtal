@@ -260,7 +260,6 @@
     "cancelGameFailed": "Meciul nu a putut fi anulat. Încearcă din nou.",
     "shareInvite": "Trimite invitația",
     "editGame": "Editează meciul",
-    "editNotYet": "Editarea unui meci în care au intrat jucători este în lucru.",
     "whenEvery": "În fiecare {day}",
     "whenEveryOther": "O dată la două săptămâni, {day}",
     "series": "Se repetă",
@@ -519,6 +518,7 @@
     "notThisWeek": "Nu săptămâna asta"
   },
   "organise": {
+    "joinedKeep": "Cine a intrat în meci își păstrează locul.",
     "clear": "Golește formularul",
     "clearTitle": "Golești formularul?",
     "clearBody": "Ce ai completat se șterge.",

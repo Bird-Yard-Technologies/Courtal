@@ -61,7 +61,18 @@ test("an organiser makes a game, a friend joins with the link, and the organiser
   await friend.context().close();
 
   await go(page, `/games?view=list&sheet=game:${game.id}`);
-  await expect(await opened(page, "game")).toContainText("Tom");
+  const mine = await opened(page, "game");
+  await expect(mine).toContainText("Tom");
+
+  // The time still changes, and Tom stays (COURTAL-342).
+  await mine.getByRole("button", { name: "Edit game" }).click();
+  const change = await opened(page, "edit");
+  await expect(change.getByRole("img", { name: "Tom", exact: true })).toBeVisible();
+  await change.getByRole("button", { name: "20:00" }).click();
+  await change.getByRole("button", { name: "Save changes" }).click();
+  await expect(sheet(page, "edit")).toHaveCount(0);
+  await expect(mine).toContainText("20:00");
+  await expect(mine).toContainText("Tom");
 });
 
 test("a player looks for a match", async ({ page }) => {

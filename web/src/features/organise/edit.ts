@@ -46,16 +46,6 @@ export function editInput(input: GameInput, game: Game, scope: EditScope): GameI
 export const EDIT_SHEET = "edit";
 
 /**
- * Whether the website can edit this game yet. An edit sends the players the organiser added, and the API
- * does not say which players with an account those are: the others joined by themselves and keep their
- * spots without being sent. Until it does, only a game whose other players were all added by name can be
- * edited without losing or doubling someone.
- */
-export function editable(game: Game): boolean {
-  return game.roster.every((row) => row.players.every((player) => player.organiser || player.guest));
-}
-
-/**
  * The Organise form filled in from a game, for Edit game. `today` is the day in Cluj, "YYYY-MM-DD": the
  * days of a "Find one later" game that have passed are left out, as the API takes none of them.
  */
@@ -74,6 +64,14 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     const players = game.roster.find((r) => (r.positionId ?? null) === row.positionId)?.players ?? [];
     return players.map((player): Spot => {
       if (player.organiser) return { kind: "you" };
+      if (player.joined) {
+        return {
+          kind: "joined",
+          userId: player.userId ?? null,
+          firstName: player.firstName,
+          positionId: row.positionId,
+        };
+      }
       if (player.userId) return { kind: "friend", userId: player.userId, firstName: player.firstName };
       return { kind: "name", name: player.firstName };
     });

@@ -260,7 +260,6 @@
     "cancelGameFailed": "The game could not be cancelled. Try again.",
     "shareInvite": "Share invite",
     "editGame": "Edit game",
-    "editNotYet": "Editing a game that players have joined is being built.",
     "whenEvery": "Every {day}",
     "whenEveryOther": "Every other {day}",
     "series": "Repeats",
@@ -519,6 +518,7 @@
     "notThisWeek": "Not this week"
   },
   "organise": {
+    "joinedKeep": "People who joined keep their spots.",
     "clear": "Clear the form",
     "clearTitle": "Clear the form?",
     "clearBody": "What you filled in is deleted.",
