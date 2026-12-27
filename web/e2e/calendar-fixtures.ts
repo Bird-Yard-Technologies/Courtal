@@ -155,9 +155,34 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     route.fulfill({ json: { ...calendar.venue, prices: calendar.prices ?? calendar.venue.prices } }),
   );
   await setUpSettings(page, calendar);
-  await page.route("**/api/v1/management/members", (route) =>
-    route.fulfill({ json: { members: calendar.members } }),
-  );
+  let joined = 0;
+  await page.route(/\/api\/v1\/management\/members(\/[^/]+)?$/, (route) => {
+    const request = route.request();
+    const id = new URL(request.url()).pathname.split("/")[5];
+    if (request.method() === "GET") {
+      if (calendar.down) return route.abort();
+      return route.fulfill({ json: { members: calendar.members } });
+    }
+    const body = request.postDataJSON();
+    calendar.changes.push({ call: [request.method(), id ?? "members"].join(" "), body });
+    if (calendar.refuse) return route.fulfill({ status: calendar.refuse, json: { status: calendar.refuse } });
+    const others = calendar.members.filter((member) => member.id !== id);
+    if (request.method() === "DELETE") {
+      calendar.members = others;
+      return route.fulfill({ status: 204 });
+    }
+    const phone = `+40${body.phone.replace(/\D/g, "").replace(/^0/, "")}`;
+    if (others.some((member) => member.phone === phone)) {
+      return route.fulfill({
+        status: 409,
+        json: { type: "https://courtal.app/problems/already-a-member", title: "x", status: 409 },
+      });
+    }
+    joined += 1;
+    const member = { ...body, phone, id: id ?? `member-new-${joined}` };
+    calendar.members = [...others, member];
+    return route.fulfill({ status: id ? 200 : 201, json: member });
+  });
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/v1/management/schedule?*", async (route) => {
     const query = new URL(route.request().url()).searchParams;
@@ -299,10 +324,40 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   return calendar;
 }
 
-/** The settings' side of the backend: the courts and their order (COURTAL-241). */
+/** The settings' side of the backend: the courts, the hours and how players book (COURTAL-241 and COURTAL-242). */
 async function setUpSettings(page: Page, calendar: Calendar) {
   let added = 0;
   const outside = () => ({ count: calendar.outside.length, bookings: calendar.outside });
+  await page.route(
+    /\/api\/v1\/management\/(opening-hours|closed-days(\/[^/]+)?|booking-rules|whatsapp|app-bookings)$/,
+    (route) => {
+      const request = route.request();
+      const [, , , , kind, id] = new URL(request.url()).pathname.split("/");
+      const body = request.postDataJSON();
+      calendar.changes.push({ call: [request.method(), id ?? kind].join(" "), body });
+      if (calendar.refuse)
+        return route.fulfill({ status: calendar.refuse, json: { status: calendar.refuse } });
+      const { venue } = calendar;
+      if (kind === "opening-hours") {
+        venue.openingHours = body;
+        return route.fulfill({ json: { openingHours: body, outside: outside() } });
+      }
+      if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
+      if (kind === "app-bookings") return route.fulfill({ json: (venue.appBookings = body) });
+      if (kind === "whatsapp") {
+        venue.whatsapp = { ...venue.whatsapp, ...body };
+        return route.fulfill({ json: venue.whatsapp });
+      }
+      if (request.method() === "DELETE") {
+        venue.closedDays = venue.closedDays.filter((day) => day.id !== id);
+        return route.fulfill({ status: 204 });
+      }
+      added += 1;
+      const closedDay = { courtId: null, reason: null, ...body, id: `closed-${added}` };
+      venue.closedDays = [...venue.closedDays, closedDay];
+      return route.fulfill({ status: 201, json: { closedDay, outside: outside() } });
+    },
+  );
   await page.route(/\/api\/v1\/management\/(courts(\/[^/]+)?|court-order)$/, (route) => {
     const request = route.request();
     const [, , , , kind, id] = new URL(request.url()).pathname.split("/");

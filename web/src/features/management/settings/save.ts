@@ -47,3 +47,45 @@ export async function removeCourt(
   });
   return count > 0 ? { status: "coming", count } : outcome;
 }
+
+/** The venue's own hours; a court with hours of its own keeps them. */
+export function saveHours(body: Schemas["OpeningHoursInput"], api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["OpeningHoursSaved"]>(async () =>
+    api.PUT("/api/v1/management/opening-hours", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+export type ClosedDay = Schemas["ClosedDay"];
+
+export function addClosedDay(body: Schemas["ClosedDayInput"], api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["ClosedDaySaved"]>(async () =>
+    api.POST("/api/v1/management/closed-days", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+export function removeClosedDay(closedDayId: string, api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.DELETE("/api/v1/management/closed-days/{closedDayId}", {
+      params: { path: { closedDayId } },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+export function saveRules(body: Schemas["ManagedBookingRules"], api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["ManagedBookingRules"]>(async () =>
+    api.PUT("/api/v1/management/booking-rules", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+export function setWhatsApp(enabled: boolean, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["ManagedVenueWhatsApp"]>(async () =>
+    api.PUT("/api/v1/management/whatsapp", { body: { enabled }, headers: await csrfHeaders(api) }),
+  );
+}
+
+export function setAppBookings(enabled: boolean, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["ManagedVenueAppBookings"]>(async () =>
+    api.PUT("/api/v1/management/app-bookings", { body: { enabled }, headers: await csrfHeaders(api) }),
+  );
+}

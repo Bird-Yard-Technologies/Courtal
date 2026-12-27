@@ -8,6 +8,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
 import { Button, ChoiceRow, Icon, ListField, SidePanel, TextField, type IconName } from "../ui";
+import { dayText, memberWith, offersFor } from "../members/members";
 import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
@@ -177,7 +178,8 @@ export function BookingPanel({
   onGone: (message: string) => void;
   onClose: () => void;
 }) {
-  const t = useMessages().management;
+  const messages = useMessages();
+  const t = messages.management;
   const language = useLanguage();
   const venue = useVenue();
   const { slotStepMinutes, lengthsMinutes } = venue.bookingRules;
@@ -273,17 +275,15 @@ export function BookingPanel({
     if (gone) reportGone.current(open.mode === "block" ? t.blockGone : t.bookingGone);
   }, [gone, open.mode, t]);
 
-  // Who is a member matters only where a price is different for members.
-  const memberPrices = venue.prices.prices.some((price) => price.memberPerHourRon !== null);
+  // Members are offered while a name or a number is typed, and pay their own price where there is one.
   const [members, setMembers] = useState<CourtMember[]>([]);
   useEffect(() => {
-    if (!memberPrices) return;
     let current = true;
     void loadMembers().then((loaded) => current && setMembers(loaded));
     return () => {
       current = false;
     };
-  }, [memberPrices]);
+  }, []);
 
   // As the API does it: a booking keeps its price until it moves, or gets the number of someone who pays another.
   const booked = open.mode === "booking" ? open.booking : undefined;
@@ -292,6 +292,16 @@ export function BookingPanel({
     booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone)
       ? booked.member
       : isMember(members, draft.phone, draft.date);
+  const found = memberWith(members, draft.phone);
+  // Valid on the day of the booking, or why it is not.
+  const memberText = !found
+    ? null
+    : draft.date > found.lastDay
+      ? format(messages.members.endedOn, { day: dayText(found.lastDay, language) })
+      : draft.date < found.firstDay
+        ? format(messages.members.startsOn, { day: dayText(found.firstDay, language) })
+        : format(messages.members.validUntil, { day: dayText(found.lastDay, language) });
+  const offers = draft.kind === "booking" ? offersFor(members, draft.name, draft.phone) : [];
   const price =
     booked && stays && member === booked.member
       ? booked.priceRon
@@ -582,6 +592,26 @@ export function BookingPanel({
               setErrors((before) => ({ ...before, phone: undefined }));
             }}
           />
+          {offers.length > 0 && (
+            <div role="group" aria-label={messages.members.title} className={styles.offers}>
+              {offers.map((offer) => (
+                <button
+                  key={offer.id}
+                  type="button"
+                  onClick={() => {
+                    set({ name: offer.name, phone: phoneText(offer.phone) });
+                    setErrors((before) => ({ ...before, name: undefined, phone: undefined }));
+                    nameField.current?.focus();
+                  }}
+                >
+                  <b>{offer.name}</b> {phoneText(offer.phone)}
+                </button>
+              ))}
+            </div>
+          )}
+          <p role="status" className={styles.note}>
+            {memberText}
+          </p>
         </>
       ) : (
         <Tiles
