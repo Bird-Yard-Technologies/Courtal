@@ -74,7 +74,7 @@ describe("what a venue's calendar says", () => {
       hours: (week[i] ?? week[0])
         .split(" ")
         .filter(Boolean)
-        .map((h) => ({ opens: h.split("-")[0], closes: h.split("-")[1] })),
+        .map((h) => ({ opensAt: h.split("-")[0], closesAt: h.split("-")[1] })),
     })),
   });
   const courts = (courtCount: number, coveredCourts: number | null) =>

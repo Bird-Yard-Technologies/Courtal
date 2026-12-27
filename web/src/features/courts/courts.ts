@@ -93,7 +93,7 @@ export function openingLines(
 ): { days: string; hours: string }[] {
   const lines: { from: number; to: number; hours: string }[] = [];
   hours.days.forEach((day, i) => {
-    const text = day.hours.map((h) => `${h.opens}-${h.closes}`).join(", ") || t.closed;
+    const text = day.hours.map((h) => `${h.opensAt}-${h.closesAt}`).join(", ") || t.closed;
     const last = lines.at(-1);
     if (last?.hours === text) last.to = i;
     else lines.push({ from: i, to: i, hours: text });

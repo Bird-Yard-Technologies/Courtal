@@ -59,7 +59,7 @@ export const ENJOY = {
     openingHours: {
       days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((weekday) => ({
         weekday,
-        hours: [{ opens: "07:00", closes: "22:00" }],
+        hours: [{ opensAt: "07:00", closesAt: "22:00" }],
       })),
     },
     about: "Dressing rooms and showers. Free parking.",

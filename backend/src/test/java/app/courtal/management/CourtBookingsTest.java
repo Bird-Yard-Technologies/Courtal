@@ -156,10 +156,10 @@ class CourtBookingsTest extends ManagementTestSupport {
         assertThat(facts.path("about").isNull()).isTrue();
 
         // How many are covered is said only once the club has said it for each court.
-        jdbc.update("UPDATE venue_courts SET indoor = NULL WHERE venue_id = ?", club.venueId());
+        jdbc.update("UPDATE managed_courts SET indoor = NULL WHERE venue_id = ?", club.venueId());
         v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
         assertThat(v.path("courtBooking").path("coveredCourts").isNull()).isTrue();
-        jdbc.update("UPDATE venue_courts SET indoor = true WHERE venue_id = ?", club.venueId());
+        jdbc.update("UPDATE managed_courts SET indoor = true WHERE venue_id = ?", club.venueId());
         v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
         assertThat(v.path("courtBooking").path("coveredCourts").asInt()).isEqualTo(courts);
 
