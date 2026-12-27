@@ -4,11 +4,10 @@ import { useState } from "react";
 
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import { bucharestDate, bucharestTime } from "@/lib/dates";
 
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
-import { dayTitle, phoneText, type PlayerToCall } from "./day";
+import { momentOf, phoneText, type PlayerToCall } from "./day";
 import { playerCalled } from "./schedule";
 
 /**
@@ -38,13 +37,14 @@ export function PlayersToCall({
   }
 
   return (
-    <section aria-label={t.toCall} className={styles.toCall}>
+    <section aria-label={t.toCall} className={styles.strip}>
       <p>{t.toCallText}</p>
       <ul>
         {players.map((player) => {
           const name = player.customerName ?? t.player;
-          const about = format(player.change === "moved" ? t.toCallMoved : t.toCallCancelled, {
-            when: `${dayTitle(bucharestDate(player.startsAt), language)}, ${bucharestTime(player.startsAt)}`,
+          const text = { moved: t.toCallMoved, cancelled: t.toCallCancelled, restored: t.toCallRestored };
+          const about = format(text[player.change], {
+            when: momentOf(player.startsAt, language),
             court: player.courtName,
           });
           return (

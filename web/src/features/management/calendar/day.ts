@@ -13,6 +13,7 @@ export type Schedule = components["schemas"]["Schedule"];
 export type CourtBooking = components["schemas"]["CourtBooking"];
 export type CourtBlock = components["schemas"]["CourtBlock"];
 export type PlayerToCall = components["schemas"]["PlayerToCall"];
+export type PlayerChange = components["schemas"]["PlayerChange"];
 
 /** From and to a time of the day. */
 export type Span = { from: number; to: number };
@@ -40,6 +41,21 @@ export function timeOf(minutes: number): string {
 /** A day for a title: "Joi, 6 nov", "Thursday, 6 Nov". */
 export function dayTitle(date: string, language: Language): string {
   return longDate(date, language).replace(" ", ", ");
+}
+
+/** A moment: "Joi, 6 nov, 19:00". */
+export function momentOf(timestamp: string, language: Language): string {
+  return `${dayTitle(bucharestDate(timestamp), language)}, ${bucharestTime(timestamp)}`;
+}
+
+/** Whether nothing holds a cancelled booking's court for its time, as far as the calendar shows. */
+export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtBooking): boolean {
+  return ![...schedule.bookings, ...schedule.blocks].some(
+    (item) =>
+      item.courtId === courtId &&
+      Date.parse(item.startsAt) < Date.parse(endsAt) &&
+      Date.parse(startsAt) < Date.parse(item.endsAt),
+  );
 }
 
 /** How many days ahead of today the panel's list of dates goes. Players can book fewer; staff can go further. */
@@ -180,6 +196,8 @@ export function emptySchedule(venue: ManagedVenue, dates: string[]): Schedule {
     bookings: [],
     blocks: [],
     playersToCall: [],
+    cancelled: [],
+    playerChanges: [],
   };
 }
 

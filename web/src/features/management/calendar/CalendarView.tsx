@@ -11,6 +11,7 @@ import { useVenue } from "../venue-context";
 import { BookingPanel, type Chosen, type PanelFor, type PanelHandle } from "./BookingPanel";
 import { BookingSearch } from "./BookingSearch";
 import styles from "./calendar.module.css";
+import { CancelledBookings } from "./CancelledBookings";
 import { BlockCard, BookingCard } from "./cards";
 import {
   dateFrom,
@@ -22,8 +23,10 @@ import {
   weekTitle,
   type CourtBlock,
   type CourtBooking,
+  type PlayerChange,
   type Schedule,
 } from "./day";
+import { PlayerNews } from "./PlayerNews";
 import { PlayersToCall } from "./PlayersToCall";
 import { useSchedule } from "./schedule";
 import { TimeGrid, type Column, type Opened } from "./TimeGrid";
@@ -206,6 +209,9 @@ export function CalendarView() {
   const courts = venue.courts.map(({ id, name }) => ({ value: id, label: name }));
   const inARow = courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10);
   const step = view === "week" ? 7 : 1;
+  const cancelled = (schedule?.cancelled ?? []).filter(({ courtId }) =>
+    columns.some((column) => column.courtId === courtId),
+  );
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
   const block = card?.kind === "block" && schedule?.blocks.find(({ id }) => id === card.id);
   const cardProps = card && {
@@ -291,6 +297,18 @@ export function CalendarView() {
             </div>
           )}
         </div>
+        <PlayerNews
+          news={schedule?.playerChanges ?? []}
+          onSeen={(seen) => {
+            const same = (a: PlayerChange, b: PlayerChange) => a.booking.id === b.booking.id && a.at === b.at;
+            change((day) => ({
+              ...day,
+              playerChanges: day.playerChanges.filter((one) => !seen.some((other) => same(one, other))),
+            }));
+            title.current?.focus();
+          }}
+          onShow={openFound}
+        />
         {schedule && schedule.playersToCall.length > 0 && (
           <PlayersToCall
             players={schedule.playersToCall}
@@ -301,6 +319,23 @@ export function CalendarView() {
               }));
               title.current?.focus();
             }}
+          />
+        )}
+        {schedule && cancelled.length > 0 && (
+          <CancelledBookings
+            key={`${dates[0]} ${view}`}
+            bookings={cancelled}
+            schedule={schedule}
+            today={today}
+            week={view === "week"}
+            onRestored={(booking) =>
+              show(booking.source === "manual" ? t.restored : t.restoredPlayer, (day) => ({
+                ...day,
+                bookings: put(day.bookings, booking),
+                cancelled: without(day.cancelled, booking),
+              }))
+            }
+            onStale={() => void reload()}
           />
         )}
         {failed && !schedule ? (
@@ -376,7 +411,11 @@ export function CalendarView() {
           onRemoved={(removed, message) =>
             show(message, (day) =>
               "booking" in removed
-                ? { ...day, bookings: without(day.bookings, removed.booking) }
+                ? {
+                    ...day,
+                    bookings: without(day.bookings, removed.booking),
+                    cancelled: put(day.cancelled, removed.booking),
+                  }
                 : { ...day, blocks: without(day.blocks, removed.block) },
             )
           }
@@ -401,6 +440,7 @@ export function CalendarView() {
             show(following ? t.cancelledFollowing : t.cancelled, (day) => ({
               ...day,
               bookings: without(day.bookings, cancelled),
+              cancelled: put(day.cancelled, cancelled),
             }))
           }
         />

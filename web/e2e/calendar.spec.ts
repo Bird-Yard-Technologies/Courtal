@@ -30,7 +30,9 @@ test("the day shows every court, who has booked and who has paid", async ({ page
     await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
   }
   await expect(tile(page, "Iarina, Plătit, 19:00-20:00, Teren 1")).toBeVisible();
-  await expect(tile(page, "Ionescu D., 180 lei de încasat, 19:00-20:30, Teren 2")).toBeVisible();
+  await expect(
+    tile(page, "Ionescu D., 180 lei de încasat, rezervat de jucător, 19:00-20:30, Teren 2"),
+  ).toBeVisible();
   await expect(tile(page, "Blocat, Întreținere, 09:00-11:00, Teren 2")).toBeVisible();
   await expect(page.getByText("14:30", { exact: true })).toBeVisible();
 
@@ -381,4 +383,109 @@ test("players no message could reach are there to be called (COURTAL-334)", asyn
   await expect(strip.getByRole("listitem")).toHaveCount(1);
   await strip.getByRole("button", { name: "Am sunat: Jucător" }).press("Enter");
   await expect(strip).toHaveCount(0);
+});
+
+/* What happened to the bookings (COURTAL-332). */
+
+test("what a player did shows while the calendar is open, until someone has seen it", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  await expect(tile(page, "Iarina")).toBeVisible();
+  const news = page.getByRole("region", { name: "Ce au făcut jucătorii" });
+  await expect(news).toHaveCount(0);
+
+  const maria = booking(1, "15:00", "16:00", "Maria P.", { source: "whatsapp", addedBy: null });
+  const vlad = booking(2, "16:00", "17:00", "Vlad M.", { source: "app", status: "cancelled", version: 2 });
+  calendar.schedule.bookings = [...calendar.schedule.bookings, maria];
+  calendar.schedule.cancelled = [vlad];
+  calendar.schedule.playerChanges = [
+    { change: "booked", at: "2026-12-17T12:30:10.123456Z", booking: maria },
+    { change: "cancelled", at: "2026-12-17T12:30:05Z", booking: vlad },
+  ];
+  await page.clock.fastForward(30_000);
+  await expect(news.getByText("Maria P. a rezervat: Joi, 17 dec, 15:00, Teren 1")).toBeVisible();
+  await expect(news.getByText("Vlad M. a anulat: Joi, 17 dec, 16:00, Teren 2")).toBeVisible();
+  await expectLayoutOk(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Showing it is seeing it.
+  await news.getByRole("button", { name: "Arată rezervarea: Maria P." }).click();
+  await expect(card(page, "Maria P.")).toBeVisible();
+  await expect(news.getByText("Maria P.")).toHaveCount(0);
+  expect(calendar.changes.at(-1)).toEqual({
+    call: "POST seen",
+    body: { changes: [{ bookingId: "b-1-15:00", at: "2026-12-17T12:30:10.123456Z" }] },
+  });
+  await page.keyboard.press("Escape");
+
+  // One that could not be saved stays.
+  calendar.refuse = 500;
+  await news.getByRole("button", { name: "Am văzut: Vlad M." }).click();
+  await expect(news.getByRole("alert")).toHaveText("Nu a mers. Încearcă din nou.");
+  calendar.refuse = undefined;
+  await news.getByRole("button", { name: "Am văzut: Vlad M." }).click();
+  await expect(news).toHaveCount(0);
+});
+
+test("the tile and the card say who booked, who changed it and what the staff wrote", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [
+    booking(1, "15:00", "16:00", "Maria P.", {
+      source: "whatsapp",
+      addedBy: null,
+      member: true,
+      note: "Vine cu copiii",
+      changedAt: "2026-12-16T16:05:00Z",
+      changedBy: "Dan",
+    }),
+    booking(2, "15:00", "16:00", "Pop A."),
+  ];
+  await page.goto("/");
+  await tile(
+    page,
+    "Maria P., Plătit, rezervat de jucător, cu abonament, cu notă, 15:00-16:00, Teren 1",
+  ).click();
+  const maria = card(page, "Maria P.");
+  await expect(maria.getByText("Vine cu copiii")).toBeVisible();
+  await expect(maria.getByText("Rezervat pe WhatsApp: Luni, 14 dec, 10:12")).toBeVisible();
+  await expect(maria.getByText("Schimbat de Dan: Miercuri, 16 dec, 18:05")).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await page.keyboard.press("Escape");
+
+  await tile(page, "Pop A., Plătit, 15:00").click();
+  await expect(card(page, "Pop A.").getByText("Adăugat de Ana: Luni, 14 dec, 10:12")).toBeVisible();
+  await expect(card(page, "Pop A.").getByText(/^Schimbat/)).toHaveCount(0);
+  await card(page, "Pop A.").getByRole("button", { name: "Modifică" }).click();
+  await page.getByLabel("Notă pentru echipă").fill("Plătește la final");
+  await page.getByRole("button", { name: "Salvează" }).click();
+  await expect(tile(page, "Pop A., Plătit, cu notă, 15:00")).toBeVisible();
+  expect(calendar.changes).toEqual([
+    { call: "PATCH b-2-15:00", body: { version: 1, note: "Plătește la final" } },
+  ]);
+});
+
+test("a cancelled booking comes back while its time is free", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.cancelled = [
+    booking(2, "19:30", "20:30", "Pop A.", { status: "cancelled", version: 2, changedByPlayer: true }),
+  ];
+  await page.goto("/");
+  await tile(page, "Iarina").click();
+  await card(page, "Iarina").getByRole("button", { name: "Anulează" }).click();
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  await expect(tile(page, "Iarina")).toHaveCount(0);
+
+  await page.getByText("2 rezervări anulate").click();
+  await expect(page.getByText("Pop A. 19:30-20:30, Teren 2. Anulată de jucător")).toBeVisible();
+  await expect(page.getByText("Ora e ocupată")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adu înapoi rezervarea: Pop A." })).toHaveCount(0);
+  await expect(page.getByText("Iarina 19:00-20:00, Teren 1. Anulată de Ana")).toBeVisible();
+  await expectLayoutOk(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.getByRole("button", { name: "Adu înapoi rezervarea: Iarina" }).click();
+  await expect(tile(page, "Iarina, Plătit, 19:00-20:00, Teren 1")).toBeVisible();
+  await expect(page.getByText("Rezervarea e din nou în calendar")).toBeVisible();
+  await expect(page.getByText("O rezervare anulată")).toBeVisible();
+  expect(calendar.changes.at(-1)).toEqual({ call: "POST b-1-19:00 restore", body: { version: 2 } });
 });

@@ -9,7 +9,7 @@ import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
 import { Button, SmallCard, TickBox } from "../ui";
 import styles from "./calendar.module.css";
-import { phoneText, type CourtBlock, type CourtBooking } from "./day";
+import { momentOf, phoneText, type CourtBlock, type CourtBooking } from "./day";
 import { cancelBooking, markPaid, removeBlock, type Outcome } from "./schedule";
 
 type CardProps = {
@@ -94,6 +94,38 @@ export function CancelQuestion({
   );
 }
 
+/** Who made a booking and who changed it last, and when (COURTAL-332). */
+function History({ booking }: { booking: CourtBooking }) {
+  const t = useMessages().management;
+  const language = useLanguage();
+  const { source, addedBy, addedAt, changedAt, changedBy, changedByPlayer } = booking;
+  const added =
+    source === "whatsapp"
+      ? t.addedWhatsApp
+      : source === "app"
+        ? t.addedApp
+        : addedBy
+          ? format(t.addedBy, { name: addedBy })
+          : t.added;
+  const changed = changedByPlayer
+    ? t.changedPlayer
+    : changedBy
+      ? format(t.changedBy, { name: changedBy })
+      : t.changed;
+  return (
+    <div className={styles.history}>
+      <p>
+        {added}: {momentOf(addedAt, language)}
+      </p>
+      {changedAt && (
+        <p>
+          {changed}: {momentOf(changedAt, language)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The quick check (designs 4 and 5): who, when, and one button for the money. */
 export function BookingCard({
   booking,
@@ -144,6 +176,9 @@ export function BookingCard({
         <p className={styles.when}>{time}</p>
         {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
+        {booking.member && <p>{t.memberPrice}</p>}
+        {booking.note && <p className={styles.staffNote}>{booking.note}</p>}
+        <History booking={booking} />
       </div>
       {!booking.paid && (
         <Button

@@ -6,7 +6,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-import type { CourtBlock, CourtBooking, CourtMember, Schedule } from "./day";
+import type { CourtBlock, CourtBooking, CourtMember, PlayerChange, Schedule } from "./day";
 
 /** How often an open calendar asks again, so WhatsApp bookings appear by themselves. */
 export const POLL_MS = 30_000;
@@ -98,6 +98,27 @@ export function cancelBooking(
     api.POST("/api/v1/management/bookings/{bookingId}/cancel", {
       params: { path: { bookingId: id } },
       body: following ? { version, following } : { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+/** Brings a cancelled booking back, while its time is free (COURTAL-332). */
+export function restoreBooking({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+  return outcomeOf<CourtBooking>(async () =>
+    api.POST("/api/v1/management/bookings/{bookingId}/restore", {
+      params: { path: { bookingId: id } },
+      body: { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+/** Someone saw what players did, so nobody at the venue is told again. */
+export function changesSeen(changes: PlayerChange[], api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.POST("/api/v1/management/player-changes/seen", {
+      body: { changes: changes.map(({ booking, at }) => ({ bookingId: booking.id, at })) },
       headers: await csrfHeaders(api),
     }),
   );

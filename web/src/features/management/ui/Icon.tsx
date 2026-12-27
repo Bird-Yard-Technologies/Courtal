@@ -16,6 +16,9 @@ const PATHS = {
   check: "M4 12.5l5.5 5.5L20 6.5",
   pen: "M4 20l1-4.5L16 4.5 19.5 8 8.5 19zM13.5 7l3.5 3.5",
   lock: "M5 11h14v9H5zM8 11V7.5a4 4 0 0 1 8 0V11",
+  /** A player's phone: booked on WhatsApp or in the app. */
+  phone: "M7.5 3h9v18h-9zM11 17.8h2",
+  note: "M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h3.5",
   cash: "M3 6.5h18v11H3zM9.4 12a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M6 9.5v5M18 9.5v5",
 } as const;
 

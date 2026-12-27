@@ -44,6 +44,12 @@ export function booking(
     source: "manual",
     version: 1,
     seriesId: null,
+    note: null,
+    addedAt: "2026-12-14T08:12:00Z",
+    addedBy: "Ana",
+    changedAt: null,
+    changedBy: null,
+    changedByPlayer: false,
     ...more,
   };
 }
@@ -97,6 +103,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           customerPhone: "+40700000124",
           paid: false,
           source: "whatsapp",
+          addedBy: null,
         }),
         booking(3, "07:00", "08:30", "Radu P."),
         booking(3, "12:00", "13:00", "Elena S."),
@@ -115,6 +122,8 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         },
       ],
       playersToCall: [],
+      cancelled: [],
+      playerChanges: [],
     },
     elsewhere: [],
     changes: [],
@@ -221,6 +230,8 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         bookings: [...bookings, ...calendar.elsewhere].filter(inRange),
         blocks: blocks.filter(inRange),
         playersToCall: calendar.schedule.playersToCall,
+        cancelled: calendar.schedule.cancelled.filter(inRange),
+        playerChanges: calendar.schedule.playerChanges,
       },
     });
   });
@@ -249,6 +260,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
     return weeks;
   };
+
+  await page.route("**/api/v1/management/player-changes/seen", (route) => {
+    const body = route.request().postDataJSON() as Schemas["SeenPlayerChanges"];
+    calendar.changes.push({ call: "POST seen", body });
+    if (calendar.refuse) return route.fulfill(problem(calendar.refuse, "x"));
+    calendar.schedule.playerChanges = calendar.schedule.playerChanges.filter(
+      ({ booking: { id }, at }) => !body.changes.some((one) => one.bookingId === id && one.at === at),
+    );
+    return route.fulfill({ status: 204 });
+  });
 
   /** Like the backend: one booking or block at a time on a court, and the price from the court and the length. */
   await page.route(/\/api\/v1\/management\/(bookings|blocks)(\/|$)/, async (route) => {
@@ -283,6 +304,17 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       schedule.bookings = [...schedule.bookings, ...bookings];
       return route.fulfill({ status: 201, json: { bookings } });
     }
+    if (action === "restore") {
+      const back = schedule.cancelled.find((one) => one.id === id)!;
+      const held = schedule.bookings.some(
+        (one) => one.courtId === back.courtId && one.startsAt < back.endsAt && back.startsAt < one.endsAt,
+      );
+      if (held) return route.fulfill(problem(409, "slot-taken"));
+      schedule.cancelled = schedule.cancelled.filter((one) => one.id !== id);
+      const booking = { ...back, status: "confirmed" as const, version: back.version + 1 };
+      schedule.bookings = [...schedule.bookings, booking];
+      return route.fulfill({ json: booking });
+    }
     const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
     const before = list.find((one) => one.id === id);
     if (id && !before) return route.fulfill(problem(404, "booking-not-found"));
@@ -301,10 +333,18 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
     if (action === "cancel") {
       schedule.bookings = schedule.bookings.filter((one) => one.id !== id);
-      return route.fulfill({ json: { ...before, status: "cancelled" } });
+      const cancelled = {
+        ...(before as Booking),
+        status: "cancelled" as const,
+        version: before!.version + 1,
+        changedAt: NOW,
+        changedBy: "Ana",
+      };
+      schedule.cancelled = [...schedule.cancelled, cancelled];
+      return route.fulfill({ json: cancelled });
     }
 
-    const { customerPhone, ...rest } = body ?? {};
+    const { customerPhone, note, ...rest } = body ?? {};
     for (const key of ["version", "following", "skip"]) delete (rest as Record<string, unknown>)[key];
     if (customerPhone && /[^\d +]/.test(customerPhone)) {
       return route.fulfill(
@@ -323,8 +363,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         sportId: "tennis",
         seriesId: null,
         customerPhone: null,
+        note: null,
+        addedAt: NOW,
+        addedBy: "Ana",
+        changedBy: null,
+        changedByPlayer: false,
       }),
+      changedAt: before ? NOW : null,
+      ...(before && { changedBy: "Ana", changedByPlayer: false }),
       ...rest,
+      ...(note !== undefined && { note: note || null }),
       ...(customerPhone !== undefined && {
         customerPhone: customerPhone ? `+40${customerPhone.replace(/\D/g, "").replace(/^0/, "")}` : null,
       }),

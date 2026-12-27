@@ -162,6 +162,8 @@ export function TimeGrid({
         data-item={item.id}
         data-tone={tone}
         data-no-show={noShow || undefined}
+        // Too low for a second line: the marks go beside the name.
+        data-short={visible.to - visible.from < 60 || undefined}
         // Half an hour is half as high as a 44 px target, and there is always the search (COURTAL-240).
         data-small-target-ok={small || visible.to - visible.from < 60 || undefined}
         // Both lines: without the second, something placed freely reaches to the last column.
@@ -280,14 +282,32 @@ export function TimeGrid({
           ...itemsIn(schedule.bookings, column).map(({ item: booking, span }) => {
             const who = booking.customerName ?? t.noName;
             const sum = format(t.lei, { n: booking.priceRon });
+            // What the staff want to know before opening it (COURTAL-332): the icon, and what it says.
+            const marks = [
+              booking.source !== "manual" && (["phone", t.markPlayer] as const),
+              booking.member && (["member", t.markMember] as const),
+              booking.note !== null && (["note", t.markNote] as const),
+            ].filter((mark) => mark !== false);
             return tile(index, booking, span, {
               kind: "booking",
               tone: booking.paid ? "paid" : "due",
-              name: `${who}, ${booking.paid ? t.paid : `${sum} ${t.toCollect}`}${booking.noShow ? `, ${t.noShow}` : ""}`,
+              name: [
+                who,
+                booking.paid ? t.paid : `${sum} ${t.toCollect}`,
+                ...(booking.noShow ? [t.noShow] : []),
+                ...marks.map(([, says]) => says),
+              ].join(", "),
               noShow: booking.noShow,
               children: (
                 <>
                   <span className={styles.name}>{who}</span>
+                  {marks.length > 0 && (
+                    <span className={styles.marks}>
+                      {marks.map(([icon]) => (
+                        <Icon key={icon} name={icon} size={14} />
+                      ))}
+                    </span>
+                  )}
                   {booking.paid ? <Icon name="check" size={17} weight={2.4} /> : <span>{sum}</span>}
                 </>
               ),

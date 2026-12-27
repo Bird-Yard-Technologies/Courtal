@@ -57,7 +57,9 @@ test("changing between the day and the week keeps the date and the court", async
   await expect(page.getByRole("heading", { level: 1, name: "14-20 dec" })).toBeVisible();
   await courts(page).getByRole("radio", { name: "Teren 2" }).click();
   await expect(page).toHaveURL(/\?date=2026-12-18&view=week&court=court-2$/);
-  await expect(tile(page, "Ionescu D., 180 lei de încasat, 19:00-20:30, joi, 17 decembrie")).toBeVisible();
+  await expect(
+    tile(page, "Ionescu D., 180 lei de încasat, rezervat de jucător, 19:00-20:30, joi, 17 decembrie"),
+  ).toBeVisible();
   await expect(tile(page, "Blocat, Întreținere, 09:00-11:00, joi")).toBeVisible();
 
   await bar(page).getByRole("radio", { name: "Zi" }).click();

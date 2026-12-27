@@ -3140,11 +3140,55 @@ export interface paths {
         put?: never;
         /**
          * Cancel a booking
-         * @description Frees the court at once and cannot be undone: the screen asks first. The player of a WhatsApp booking gets a
+         * @description Frees the court at once: the screen asks first. The player of a WhatsApp booking gets a
          *     message. Cancelling a booking that is already cancelled is fine, whatever its `version`.
          *     With `following`, the next weeks of a booking that repeats are cancelled too.
          */
         post: operations["cancelCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/{bookingId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a cancelled booking back
+         * @description As it was, at the same price, while its court is still free and its day has not passed. Its player hears it,
+         *     as with any other change. Bringing back one that is not cancelled is fine, whatever its `version`.
+         */
+        post: operations["restoreCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/player-changes/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that what players did was seen
+         * @description Takes them out of the schedule's `playerChanges`, for everyone at the venue. Something the player did after
+         *     `at` stays.
+         */
+        post: operations["playerChangesSeen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6442,12 +6486,44 @@ export interface components {
              *     them, whatever days were asked for. Soonest first. `playerWasCalled` takes one out.
              */
             playersToCall: components["schemas"]["PlayerToCall"][];
+            /** @description The cancelled bookings of these days, soonest first. `restoreCourtBooking` brings one back. */
+            cancelled: components["schemas"]["CourtBooking"][];
+            /**
+             * @description What players did on WhatsApp or in the app that nobody at the venue has seen yet, whatever days were asked
+             *     for: the last thing for each booking, newest first, until its time has passed. `playerChangesSeen` takes
+             *     them out.
+             */
+            playerChanges: components["schemas"]["PlayerChange"][];
         };
+        PlayerChange: {
+            /** @enum {string} */
+            change: "booked" | "moved" | "cancelled";
+            /**
+             * Format: date-time
+             * @description When. Send it back to say it was seen.
+             */
+            at: string;
+            booking: components["schemas"]["CourtBooking"];
+        };
+        SeenPlayerChanges: {
+            changes: {
+                /** Format: uuid */
+                bookingId: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        CourtBookingRestore: {
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description Only for the staff; its player never gets it. An empty text takes it off. */
+        BookingNote: string;
         PlayerToCall: {
             /** Format: uuid */
             bookingId: string;
             /** @enum {string} */
-            change: "moved" | "cancelled";
+            change: "moved" | "cancelled" | "restored";
             customerName: string | null;
             customerPhone: string;
             /** @description Where the booking is now, or was when it was cancelled. */
@@ -6526,6 +6602,24 @@ export interface components {
              * @description The same on every week of a booking that repeats; `null` for one that does not.
              */
             seriesId: string | null;
+            /** @description The staff's own note. The player never gets it. */
+            note: string | null;
+            /** Format: date-time */
+            addedAt: string;
+            /**
+             * @description The first name of the staff member who added it. `null` when its player made it (`source`), and when it is
+             *     not known any more.
+             */
+            addedBy: string | null;
+            /**
+             * Format: date-time
+             * @description The last change, a cancellation included. `null` when nothing changed.
+             */
+            changedAt: string | null;
+            /** @description The first name of the staff member who made the last change, when known. */
+            changedBy: string | null;
+            /** @description Whether its player made the last change. */
+            changedByPlayer: boolean;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
@@ -6539,6 +6633,7 @@ export interface components {
             lengthMinutes: components["schemas"]["CourtBookingLength"];
             /** @description Not paid when left out. */
             paid?: boolean;
+            note?: components["schemas"]["BookingNote"];
         };
         /** @description The `version`, and only what changes. */
         CourtBookingPatch: {
@@ -6555,6 +6650,7 @@ export interface components {
             lengthMinutes?: components["schemas"]["CourtBookingLength"];
             paid?: boolean;
             noShow?: boolean;
+            note?: components["schemas"]["BookingNote"];
             /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
             following?: boolean;
             skip?: components["schemas"]["SkippedDays"];
@@ -6619,6 +6715,7 @@ export interface components {
             lengthMinutes: components["schemas"]["CourtBookingLength"];
             /** @description Whether every week is paid. Not paid when left out. */
             paid?: boolean;
+            note?: components["schemas"]["BookingNote"];
             /**
              * Format: date
              * @description The last day it may be on, from a week to a year after the first one.
@@ -12380,7 +12477,13 @@ export interface operations {
                      *           "status": "confirmed",
                      *           "source": "manual",
                      *           "version": 1,
-                     *           "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e"
+                     *           "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+                     *           "note": null,
+                     *           "addedAt": "2026-12-14T08:12:00Z",
+                     *           "addedBy": "Ana",
+                     *           "changedAt": null,
+                     *           "changedBy": null,
+                     *           "changedByPlayer": false
                      *         }
                      *       ]
                      *     }
@@ -12497,6 +12600,77 @@ export interface operations {
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["CourtBookingNotFound"];
             409: components["responses"]["CourtBookingConflict"];
+        };
+    };
+    restoreCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "version": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtBookingRestore"];
+            };
+        };
+        responses: {
+            /** @description The booking, confirmed again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
+            409: components["responses"]["CourtBookingConflict"];
+        };
+    };
+    playerChangesSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "changes": [
+                 *         {
+                 *           "bookingId": "3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04",
+                 *           "at": "2026-12-18T09:41:12.318Z"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SeenPlayerChanges"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
         };
     };
     playerWasCalled: {
