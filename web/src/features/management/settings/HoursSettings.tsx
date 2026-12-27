@@ -214,18 +214,20 @@ function ClosureRow({ closure, onOpen, onOpenAll }: { closure: Closure } & Openi
           </ul>
         )}
       </details>
-      <ConfirmDialog
-        open={asking}
-        title={t.openAllTitle}
-        body={`${title}. ${about}`}
-        cancelLabel={t.keepClosed}
-        confirmLabel={t.openAll}
-        onCancel={() => setAsking(false)}
-        onConfirm={() => {
-          setAsking(false);
-          onOpenAll(days);
-        }}
-      />
+      {unfolded && (
+        <ConfirmDialog
+          open={asking}
+          title={t.openAllTitle}
+          body={`${title}. ${about}`}
+          cancelLabel={t.keepClosed}
+          confirmLabel={t.openAll}
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            onOpenAll(days);
+          }}
+        />
+      )}
     </li>
   );
 }

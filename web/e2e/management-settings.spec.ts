@@ -255,11 +255,11 @@ test("a long closure is one row that unfolds, after the form (COURTAL-351)", asy
   const closure = page.getByRole("listitem").filter({ hasText: "30 dec 2026 până pe 1 ian 2027" });
   await expect(closure).toContainText("Teren 2, Teren 3, Iarna");
   await expect(page.getByRole("listitem")).toHaveCount(1);
-  await closure.getByText("30 dec 2026 până pe 1 ian 2027").click();
+  await closure.getByRole("heading").first().click();
   await expectGood(page);
   await page.getByRole("button", { name: "Deschide din nou Vineri 1 ianuarie, Teren 3" }).click();
   // Teren 2 is still closed that day, so it is a closure of its own.
-  await expect(page.getByText("30 dec 2026 până pe 31 dec 2026")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "30 dec 2026 până pe 31 dec 2026" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vineri 1 ianuarie" })).toBeVisible();
   expect(calendar.changes.map(({ call }) => call)).toEqual(["DELETE 2027-01-01-court-3"]);
 });
