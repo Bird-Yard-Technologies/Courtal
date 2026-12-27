@@ -24,6 +24,7 @@ import {
   type CourtBooking,
   type Schedule,
 } from "./day";
+import { PlayersToCall } from "./PlayersToCall";
 import { useSchedule } from "./schedule";
 import { TimeGrid, type Column, type Opened } from "./TimeGrid";
 
@@ -284,6 +285,18 @@ export function CalendarView() {
             </div>
           )}
         </div>
+        {schedule && schedule.playersToCall.length > 0 && (
+          <PlayersToCall
+            players={schedule.playersToCall}
+            onCalled={({ bookingId }) => {
+              change((day) => ({
+                ...day,
+                playersToCall: day.playersToCall.filter((one) => one.bookingId !== bookingId),
+              }));
+              title.current?.focus();
+            }}
+          />
+        )}
         {failed && !schedule ? (
           // Never an empty grid: that would look like a free day (COURTAL-327).
           <div role="alert" className={styles.noDay}>
