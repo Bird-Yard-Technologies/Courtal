@@ -1386,5 +1386,29 @@
     "goHome": "Go to Home",
     "failed": "The numbers could not be loaded.",
     "tryAgain": "Try again"
+  },
+  "whatsapp": {
+    "linked": "Linked",
+    "notLinked": "Not linked",
+    "isLinked": "Your WhatsApp is linked",
+    "linkedText": "Message Courtal on WhatsApp to book, move or cancel a court. What you book there shows here too.",
+    "remove": "Remove the link",
+    "removeTitle": "Remove the link?",
+    "removeBody": "Courts you booked on WhatsApp no longer show here. The bookings stay.",
+    "keep": "Keep it",
+    "removed": "WhatsApp is no longer linked.",
+    "removeFailed": "The link could not be removed. Try again.",
+    "loadFailed": "This could not be loaded.",
+    "off": "WhatsApp is not available right now.",
+    "intro": "Book, move and cancel courts by messaging Courtal on WhatsApp, and see the same bookings here.",
+    "stepOpen": "Open WhatsApp from here. The message is already written.",
+    "stepSend": "Send it.",
+    "stepConfirm": "Answer yes when Courtal asks.",
+    "open": "Open WhatsApp",
+    "tryAgain": "Try again",
+    "failed": "That did not work.",
+    "expired": "That code has expired. Open WhatsApp again to send a new one.",
+    "waiting": "Waiting for your message on WhatsApp.",
+    "private": "Other players never see your number."
   }
 }

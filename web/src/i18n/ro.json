@@ -1386,5 +1386,29 @@
     "goHome": "Mergi la Acasă",
     "failed": "Cifrele nu au putut fi încărcate.",
     "tryAgain": "Încearcă din nou"
+  },
+  "whatsapp": {
+    "linked": "Conectat",
+    "notLinked": "Neconectat",
+    "isLinked": "WhatsApp-ul tău e conectat",
+    "linkedText": "Scrie-i lui Courtal pe WhatsApp ca să rezervi, să muți sau să anulezi un teren. Ce rezervi acolo apare și aici.",
+    "remove": "Elimină conexiunea",
+    "removeTitle": "Elimini conexiunea?",
+    "removeBody": "Terenurile rezervate pe WhatsApp nu mai apar aici. Rezervările rămân.",
+    "keep": "Păstreaz-o",
+    "removed": "WhatsApp nu mai e conectat.",
+    "removeFailed": "Conexiunea nu a putut fi eliminată. Încearcă din nou.",
+    "loadFailed": "Nu s-a putut încărca.",
+    "off": "WhatsApp nu e disponibil acum.",
+    "intro": "Rezervă, mută și anulează terenuri scriindu-i lui Courtal pe WhatsApp și vezi aceleași rezervări aici.",
+    "stepOpen": "Deschide WhatsApp de aici. Mesajul e deja scris.",
+    "stepSend": "Trimite-l.",
+    "stepConfirm": "Răspunde da când te întreabă Courtal.",
+    "open": "Deschide WhatsApp",
+    "tryAgain": "Încearcă din nou",
+    "failed": "Nu a mers.",
+    "expired": "Codul a expirat. Deschide din nou WhatsApp ca să trimiți unul nou.",
+    "waiting": "Așteptăm mesajul tău pe WhatsApp.",
+    "private": "Ceilalți jucători nu îți văd niciodată numărul."
   }
 }

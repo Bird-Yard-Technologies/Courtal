@@ -39,7 +39,7 @@ class MyWhatsAppController implements MyWhatsappApi {
     @Override
     public ResponseEntity<MyWhatsAppDto> getMyWhatsApp() {
         return ResponseEntity.ok(new MyWhatsAppDto(
-                links.linkedAt(CurrentUser.id()).map(MyWhatsAppController::utc).orElse(null)));
+                links.linkedAt(CurrentUser.id()).map(MyWhatsAppController::utc).orElse(null), available()));
     }
 
     @Override
@@ -50,7 +50,7 @@ class MyWhatsAppController implements MyWhatsappApi {
 
     @Override
     public ResponseEntity<WhatsAppLinkDto> startWhatsAppLink() {
-        if (!settings.on() || number.isEmpty()) {
+        if (!available()) {
             throw new ApiException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "whatsapp-unavailable",
@@ -67,6 +67,10 @@ class MyWhatsAppController implements MyWhatsappApi {
                 URI.create("https://wa.me/" + number + "?text=" + (english ? "Connect" : "Conectare") + "%20"
                         + code.code()),
                 utc(code.expiresAt())));
+    }
+
+    private boolean available() {
+        return settings.on() && !number.isEmpty();
     }
 
     private static OffsetDateTime utc(Instant i) {

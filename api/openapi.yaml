@@ -2992,6 +2992,7 @@ paths:
                 $ref: "#/components/schemas/MyWhatsApp"
               example:
                 linkedAt: "2026-12-27T10:00:00Z"
+                available: true
         "401":
           $ref: "#/components/responses/Unauthorized"
     delete:
@@ -10124,12 +10125,15 @@ components:
 
     MyWhatsApp:
       type: object
-      required: [linkedAt]
+      required: [linkedAt, available]
       properties:
         linkedAt:
           type: [string, "null"]
           format: date-time
           description: "`null` when no number is linked."
+        available:
+          type: boolean
+          description: Whether a number can be linked now. When `false`, `startWhatsAppLink` answers 503.
 
     WhatsAppLink:
       type: object

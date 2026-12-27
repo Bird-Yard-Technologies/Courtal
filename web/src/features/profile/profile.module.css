@@ -634,6 +634,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.settingsValue {
+  margin-left: auto;
+  color: var(--color-ink-2);
+}
+
 .settingsRow + .settingsDanger,
 .settingsDanger + .settingsDanger {
   border-top: 1px solid var(--color-divider);

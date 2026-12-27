@@ -163,6 +163,7 @@ class WhatsAppLinksTest extends IntegrationTest {
         HttpResponse<String> r = call(p, "GET", "/api/v1/me/whatsapp");
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(r.body()).doesNotContain(PHONE).doesNotContain(OTHER_PHONE);
+        assertThat(json.readTree(r.body()).get("available").asBoolean()).isTrue();
         return !json.readTree(r.body()).get("linkedAt").isNull();
     }
 
