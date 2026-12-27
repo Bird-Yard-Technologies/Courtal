@@ -14,6 +14,8 @@ import {
   dayChoices,
   instantOf,
   isOpen,
+  isMember,
+  phoneNumber,
   phoneText,
   priceOf,
   spotTitle,
@@ -22,6 +24,7 @@ import {
   timeOf,
   type CourtBlock,
   type CourtBooking,
+  type CourtMember,
   type Schedule,
   type Span,
 } from "./day";
@@ -32,6 +35,7 @@ import {
   cancelBooking,
   changeBlock,
   changeBooking,
+  loadMembers,
   removeBlock,
   type BlockPatch,
   type BookingPatch,
@@ -265,15 +269,30 @@ export function BookingPanel({
     if (gone) reportGone.current(open.mode === "block" ? t.blockGone : t.bookingGone);
   }, [gone, open.mode, t]);
 
+  // Who is a member matters only where a price is different for members.
+  const memberPrices = venue.prices.prices.some((price) => price.memberPerHourRon !== null);
+  const [members, setMembers] = useState<CourtMember[]>([]);
+  useEffect(() => {
+    if (!memberPrices) return;
+    let current = true;
+    void loadMembers().then((loaded) => current && setMembers(loaded));
+    return () => {
+      current = false;
+    };
+  }, [memberPrices]);
+
+  // As the API does it: a booking keeps its price until it moves, or gets the number of someone who pays another.
+  const booked = open.mode === "booking" ? open.booking : undefined;
+  const stays = booked !== undefined && !moved;
+  const member =
+    booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone)
+      ? booked.member
+      : isMember(members, draft.phone, draft.date);
   const price =
-    open.mode === "booking" &&
-    draft.courtId === initial.courtId &&
-    draft.date === initial.date &&
-    draft.from === initial.from &&
-    draft.length === initial.length
-      ? open.booking.priceRon
+    booked && stays && member === booked.member
+      ? booked.priceRon
       : court
-        ? priceOf(venue.prices, court, draft.date, span)
+        ? priceOf(venue.prices, court, draft.date, span, member)
         : 0;
 
   async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void) {
@@ -597,7 +616,7 @@ export function BookingPanel({
       {draft.kind === "booking" && (
         <Tiles
           big
-          legend={format(t.payment, { sum: format(t.lei, { n: price }) })}
+          legend={format(member ? t.paymentMember : t.payment, { sum: format(t.lei, { n: price }) })}
           options={[
             { value: "due", label: t.unpaid, icon: "cash", tone: "due" },
             { value: "paid", label: t.paid, icon: "check", tone: "paid" },

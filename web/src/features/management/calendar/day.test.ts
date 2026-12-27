@@ -9,7 +9,9 @@ import {
   emptySchedule,
   instantOf,
   isOpen,
+  isMember,
   nextFree,
+  phoneNumber,
   phoneText,
   priceOf,
   shownHours,
@@ -230,12 +232,17 @@ describe("the side panel's helpers", () => {
       ],
       extras: [{ ...hours, weekdays: [...all], fromTime: "21:00", perHourRon: 10 }],
     };
-    const price = (date: string, from: number, length: number) =>
-      priceOf(summer, { id: "1", pricePerHourRon: 150 }, date, span(from, length));
+    const price = (date: string, from: number, length: number, member = false) =>
+      priceOf(summer, { id: "1", pricePerHourRon: 150 }, date, span(from, length), member);
     expect(price("2026-06-09", 15, 120)).toBe(130);
     expect(price("2026-06-09", 20.5, 90)).toBe(115);
     expect(price("2026-06-13", 18, 60)).toBe(60);
     expect(price("2026-11-01", 18, 90)).toBe(225);
+    // A member pays less where the price has one for members, and the same extras (COURTAL-323).
+    expect(price("2026-06-09", 15, 120, true)).toBe(120);
+    expect(price("2026-06-09", 21, 60, true)).toBe(70);
+    expect(price("2026-06-13", 18, 60, true)).toBe(60);
+    expect(price("2026-11-01", 18, 90, true)).toBe(225);
   });
 
   const day = schedule({
@@ -348,5 +355,31 @@ describe("whether a court is open (COURTAL-328)", () => {
     expect([open(7, 9), open(13, 15), open(14, 16), open(21, 23), open(9, 10, "2")]).toEqual(
       Array(5).fill(false),
     );
+  });
+});
+
+describe("members (COURTAL-323)", () => {
+  const members = [
+    { id: "m", name: "Ionescu D.", phone: "+40700000124", firstDay: "2026-11-01", lastDay: "2027-04-30" },
+  ];
+
+  it("are known by their number, however it is typed", () => {
+    for (const typed of ["0700 000 124", " +40 700 000 124 ", "0040700000124", "0700.000-124"]) {
+      expect(phoneNumber(typed)).toBe("+40700000124");
+      expect(isMember(members, typed, "2026-12-17")).toBe(true);
+    }
+    for (const typed of ["", "0700", "Ionescu", "0700 000 125"]) {
+      expect(isMember(members, typed, "2026-12-17")).toBe(false);
+    }
+  });
+
+  it("are members from the first day to the last", () => {
+    const on = (date: string) => isMember(members, "0700000124", date);
+    expect([on("2026-10-31"), on("2026-11-01"), on("2027-04-30"), on("2027-05-01")]).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });

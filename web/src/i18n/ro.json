@@ -1018,6 +1018,7 @@
     "length": "Durata",
     "minutes": "{n} min",
     "payment": "Plata, {sum}",
+    "paymentMember": "Plata, {sum}, preț cu abonament",
     "unpaid": "Neplătit",
     "save": "Salvează",
     "noShow": "Nu a venit",

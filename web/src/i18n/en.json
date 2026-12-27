@@ -1018,6 +1018,7 @@
     "length": "Length",
     "minutes": "{n} min",
     "payment": "Payment, {sum}",
+    "paymentMember": "Payment, {sum}, member price",
     "unpaid": "Not paid",
     "save": "Save",
     "noShow": "Did not come",
