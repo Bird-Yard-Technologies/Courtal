@@ -133,11 +133,12 @@ export function MembersScreen() {
           member={panel.member}
           today={today}
           onClose={() => setPanel(null)}
+          onNewer={setMembers}
           onSaved={(saved) =>
-            done(panel.member ? messages.management.changesSaved : t.added, (now) => [
-              ...now.filter(({ id }) => id !== saved.id),
-              saved,
-            ])
+            done(
+              members?.some(({ id }) => id === saved.id) ? messages.management.changesSaved : t.added,
+              (now) => [...now.filter(({ id }) => id !== saved.id), saved],
+            )
           }
           onDeleted={() => done(t.deleted, (now) => now.filter(({ id }) => id !== panel.member?.id))}
         />

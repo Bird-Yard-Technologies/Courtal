@@ -186,3 +186,30 @@ test("the same number twice, something unsaved, and no answer", async ({ page })
   await page.getByRole("button", { name: "Încearcă din nou" }).click();
   await expect(page.getByRole("listitem")).toHaveCount(3);
 });
+
+test("a colleague's renewal is not undone, and a member they deleted can be added again (COURTAL-376)", async ({
+  page,
+}) => {
+  const calendar = await start(
+    page,
+    MEMBERS.map((member) => ({ ...member, version: "a" })),
+  );
+  await page.goto("/members");
+  await page.getByRole("button", { name: /^Ionescu D\./ }).click();
+  await field(page, "Nume").fill("Ionescu Dan");
+  calendar.members = calendar.members.map((member) =>
+    member.id === "m-1" ? { ...member, lastDay: "2027-10-31", version: "b" } : member,
+  );
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page).getByText(/^Altcineva a salvat aici între timp\./)).toBeVisible();
+  await expect(field(page, "Nume")).toHaveValue("Ionescu Dan");
+  await expect(panel(page).locator('input[name="lastDay"]')).toHaveValue("2027-10-31");
+  await expectGood(page);
+
+  calendar.members = calendar.members.filter(({ id }) => id !== "m-1");
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page).getByText(/^Altcineva a șters abonatul între timp\./)).toBeVisible();
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page)).toHaveCount(0);
+  expect(calendar.members.at(-1)).toMatchObject({ name: "Ionescu Dan", lastDay: "2027-10-31" });
+});

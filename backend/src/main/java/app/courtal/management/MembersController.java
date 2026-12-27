@@ -40,8 +40,8 @@ class MembersController implements ManagementMembersApi {
     @Override
     public ResponseEntity<CourtMemberDto> updateCourtMember(UUID memberId, CourtMemberInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
-        return ResponseEntity.ok(member(
-                members.change(venue, memberId, in.getName(), in.getPhone(), in.getFirstDay(), in.getLastDay())));
+        return ResponseEntity.ok(member(members.change(
+                venue, memberId, in.getVersion(), in.getName(), in.getPhone(), in.getFirstDay(), in.getLastDay())));
     }
 
     @Override
@@ -51,6 +51,6 @@ class MembersController implements ManagementMembersApi {
     }
 
     private static CourtMemberDto member(Member m) {
-        return new CourtMemberDto(m.id(), m.name(), m.phone(), m.firstDay(), m.lastDay());
+        return new CourtMemberDto(m.id(), m.name(), m.phone(), m.firstDay(), m.lastDay()).version(m.version());
     }
 }

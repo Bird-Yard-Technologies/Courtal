@@ -112,7 +112,10 @@ class SettingsController implements ManagementSettingsApi {
     @Transactional
     public ResponseEntity<ManagedCourtSavedDto> updateManagedCourt(UUID courtId, ManagedCourtInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
+        store.lockSettings(venue);
         bookings.activeCourt(venue, courtId, "court-not-found");
+        Versions.check(
+                in.getVersion(), views.court(store.court(courtId).orElseThrow()).getVersion(), "court-changed");
         checkSports(in.getSportIds());
         checkName(venue, courtId, in.getName());
         jdbc.update("""
@@ -253,8 +256,11 @@ class SettingsController implements ManagementSettingsApi {
     // ---------------------------------------------------------------- hours and closed days
 
     @Override
+    @Transactional
     public ResponseEntity<OpeningHoursSavedDto> setOpeningHours(OpeningHoursInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
+        store.lockSettings(venue);
+        Versions.check(in.getVersion(), Versions.of(store.openingHours(venue, null)), "opening-hours-changed");
         store.setOpeningHours(venue, null, hours(in));
         return ResponseEntity.ok(
                 new OpeningHoursSavedDto(ManagementViews.hours(store.openingHours(venue, null)), outside(venue, null)));
@@ -325,8 +331,14 @@ class SettingsController implements ManagementSettingsApi {
     // ---------------------------------------------------------------- rules and WhatsApp
 
     @Override
+    @Transactional
     public ResponseEntity<ManagedBookingRulesDto> setBookingRules(ManagedBookingRulesDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
+        store.lockSettings(venue);
+        Versions.check(
+                in.getVersion(),
+                ManagementViews.rules(store.venue(venue).orElseThrow()).getVersion(),
+                "booking-rules-changed");
         List<Integer> lengths = new ArrayList<>(new TreeSet<>(in.getLengthsMinutes()));
         jdbc.update("""
                 UPDATE managed_venues

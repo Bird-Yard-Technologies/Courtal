@@ -326,6 +326,62 @@ class ManagementSettingsTest extends ManagementTestSupport {
                 second.put("version", saved.path("version").asString())));
     }
 
+    private JsonNode venue(Admin a) throws Exception {
+        return ok(call(a.token(), "GET", "/api/v1/management/venue", null));
+    }
+
+    /** COURTAL-376: two admins with the same page open; the second to save is told, and nothing is lost. */
+    private void onlyOverWhatWasRead(Admin a, String path, ObjectNode first, ObjectNode second, String code)
+            throws Exception {
+        ok(call(a.token(), "PUT", path, first));
+        JsonNode saved = venue(a);
+        assertProblem(call(a.token(), "PUT", path, second), 409, code);
+        assertThat(venue(a)).isEqualTo(saved);
+    }
+
+    @Test
+    void whatAColleagueSavedMeanwhileIsNotUndone() throws Exception {
+        Admin ana = admin("ana");
+        ok(call(ana.token(), "PUT", "/api/v1/management/opening-hours", hours("08:00", "22:00")));
+        ok(call(ana.token(), "POST", "/api/v1/management/courts", court("Teren 1")));
+        JsonNode read = venue(ana);
+
+        String hours = read.path("openingHours").path("version").asString();
+        onlyOverWhatWasRead(
+                ana,
+                "/api/v1/management/opening-hours",
+                hours("07:00", "22:00").put("version", hours),
+                hours("08:00", "23:00").put("version", hours),
+                "opening-hours-changed");
+        String now = venue(ana).path("openingHours").path("version").asString();
+        ok(call(
+                ana.token(),
+                "PUT",
+                "/api/v1/management/opening-hours",
+                hours("07:00", "23:00").put("version", now)));
+
+        JsonNode one = read.path("courts").path(0);
+        String court = one.path("version").asString();
+        onlyOverWhatWasRead(
+                ana,
+                "/api/v1/management/courts/" + one.path("id").asString(),
+                court("Teren 1").put("pricePerHourRon", 140).put("version", court),
+                court("Terenul mare").put("version", court),
+                "court-changed");
+
+        ObjectNode rules = (ObjectNode) read.path("bookingRules").deepCopy();
+        onlyOverWhatWasRead(
+                ana,
+                "/api/v1/management/booking-rules",
+                rules.deepCopy().put("maxDaysAhead", 30),
+                rules.deepCopy().put("minNoticeMinutes", 120),
+                "booking-rules-changed");
+        // Saved again exactly as it is, it keeps its version.
+        JsonNode kept = venue(ana).path("bookingRules");
+        assertThat(ok(call(ana.token(), "PUT", "/api/v1/management/booking-rules", kept)))
+                .isEqualTo(kept);
+    }
+
     @Test
     void theVenueSaysWhatPlayersShouldKnow() throws Exception {
         Admin ana = admin("ana");
