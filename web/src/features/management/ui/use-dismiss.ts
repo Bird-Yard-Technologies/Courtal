@@ -52,6 +52,8 @@ export function useDismiss(
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // In a question on top, such as "Cancel this booking?", Escape only answers the question.
       if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
+      // Otherwise the browser closes the question this opens with the same press.
+      event.preventDefault();
       close.current();
     }
     // Before the page's own handlers run, while what was clicked is still there.
