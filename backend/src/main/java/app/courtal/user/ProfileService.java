@@ -5,6 +5,7 @@ import app.courtal.api.model.UpdateMeRequestDto;
 import app.courtal.auth.RefreshTokenService;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.ContactDetails;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.place.Places;
 import app.courtal.reference.ReferenceData;
@@ -57,10 +58,12 @@ public class ProfileService {
             if (name.isEmpty()) {
                 throw ProblemHandler.fieldProblem("firstName", "Enter a name.");
             }
+            ContactDetails.refuseInName("firstName", name);
             user.setFirstName(name);
         }
         if (change.getLastName() != null) {
             String last = change.getLastName().trim();
+            ContactDetails.refuseInName("lastName", last);
             user.setLastName(last.isEmpty() ? null : last);
         }
         if (change.getCityId() != null) {

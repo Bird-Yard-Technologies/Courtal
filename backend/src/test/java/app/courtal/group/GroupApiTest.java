@@ -223,6 +223,8 @@ class GroupApiTest extends GameTestSupport {
     @Test
     void creatingAGroupIsValidated() throws Exception {
         assertField(call(andrei.token(), "POST", "/api/v1/groups", groupInput("   ", "volleyball")), "name");
+        assertField(
+                call(andrei.token(), "POST", "/api/v1/groups", groupInput("Volei 0722 123 456", "volleyball")), "name");
         assertProblem(
                 call(andrei.token(), "POST", "/api/v1/groups", groupInput("x".repeat(61), "volleyball")),
                 400,

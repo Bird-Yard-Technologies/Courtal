@@ -5,6 +5,7 @@ import app.courtal.api.model.NamedSpotDto;
 import app.courtal.api.model.TimeWindowIdDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.ContactDetails;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.UserRepository;
@@ -318,6 +319,9 @@ public class GameService {
             if (name != null && name.length() > MAX_NAME) {
                 throw field(at + ".name", "Use at most " + MAX_NAME + " characters.");
             }
+            if (name != null && ContactDetails.in(name)) {
+                throw field(at + ".name", "Leave out phone numbers, email addresses and links.");
+            }
             if (spot.getUserId() != null && (!users.existsById(spot.getUserId()) || !people.add(spot.getUserId()))) {
                 throw field(at + ".userId", "This person cannot be added.");
             }
@@ -370,7 +374,7 @@ public class GameService {
         }
 
         String notes = Notes.clean(in.getNotes());
-        if (notes != null && Notes.hasContactDetails(notes)) {
+        if (notes != null && ContactDetails.in(notes)) {
             throw field("notes", "Leave out phone numbers, email addresses and links.");
         }
 

@@ -7,6 +7,7 @@ import { Button, Chip, TextInput } from "@/components/controls";
 import { closeSheet, replaceSheet, Sheet, useSheetParam } from "@/components/sheet";
 import { useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { fieldErrors } from "@/lib/form-steps";
 import { useMe } from "@/lib/me";
 import type { OrganiseReference } from "@/lib/reference";
 import { CityPicker } from "@/features/organise/OrganiseSheet";
@@ -48,6 +49,8 @@ export function GroupFormSheet({ reference }: { reference: OrganiseReference }) 
   const myGroups = useMyGroups(open && editing);
   const [form, setForm] = useState<Form>();
   const [missing, setMissing] = useState(false);
+  /** The API refused the name: it has a phone number, an email address or a link. */
+  const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // The group to edit, each time the form opens for it.
@@ -117,7 +120,7 @@ export function GroupFormSheet({ reference }: { reference: OrganiseReference }) 
     try {
       const api = browserApi();
       const headers = await csrfHeaders(api);
-      const { data } = editing
+      const { data, error } = editing
         ? await api.PATCH("/api/v1/groups/{groupId}", {
             params: { path: { groupId: param! } },
             body: {
@@ -146,6 +149,9 @@ export function GroupFormSheet({ reference }: { reference: OrganiseReference }) 
         showToast(editing ? t.saved : t.created);
         if (editing) closeSheet();
         else replaceSheet(`${GROUP_SHEET}:${data.id}`);
+      } else if (fieldErrors(error, (field) => (field === "name" ? "name" : null)).name) {
+        setRefused(true);
+        document.getElementById(`${id}-name`)?.focus();
       } else {
         showToast(t.saveFailed);
       }
@@ -179,16 +185,17 @@ export function GroupFormSheet({ reference }: { reference: OrganiseReference }) 
             autoComplete="off"
             enterKeyHint="done"
             value={shown.name}
-            aria-invalid={missing || undefined}
-            aria-describedby={missing ? `${id}-missing` : undefined}
+            aria-invalid={missing || refused || undefined}
+            aria-describedby={missing || refused ? `${id}-missing` : undefined}
             onChange={(event) => {
               setForm({ ...shown, name: event.target.value });
               setMissing(false);
+              setRefused(false);
             }}
           />
-          {missing ? (
-            <p id={`${id}-missing`} className={styles.error}>
-              {t.nameMissing}
+          {missing || refused ? (
+            <p id={`${id}-missing`} role="alert" className={styles.error}>
+              {missing ? t.nameMissing : t.nameContact}
             </p>
           ) : null}
 
