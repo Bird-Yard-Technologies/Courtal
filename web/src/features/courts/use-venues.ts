@@ -131,7 +131,9 @@ export function useVenueList(query: VenueQuery | null): {
 
   // Another city's venues never stay on screen.
   const here =
-    query && loaded?.cityId === query.cityId && (loaded.venues || loaded.again === again) ? loaded : undefined;
+    query && loaded?.cityId === query.cityId && (loaded.venues || loaded.again === again)
+      ? loaded
+      : undefined;
   async function more() {
     if (!here?.venues || !here.nextCursor || here.key !== key) return true;
     try {

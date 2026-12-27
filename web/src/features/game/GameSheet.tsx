@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { Button, RadioGroup } from "@/components/controls";
+import { Button, LoadFailed, RadioGroup } from "@/components/controls";
 import {
   closeSheet,
   closeSheetsThen,
@@ -403,7 +403,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       height={90}
       footer={footer}
     >
-      {detail === null ? <p className={styles.failed}>{t.failed}</p> : null}
+      {detail === null ? (
+        <LoadFailed className={styles.failed} text={t.failed} onRetry={() => void reload()} />
+      ) : null}
       {game ? (
         <>
           {offers.map((offer) => (

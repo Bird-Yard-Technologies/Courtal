@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { ConfirmDialog, showToast } from "@/components/chrome";
+import { LoadFailed } from "@/components/controls";
 import { openSheet, Sheet, useSheetParam } from "@/components/sheet";
 import { format } from "@/i18n";
 import { REPORT_SHEET, rememberReported } from "@/features/safety/ReportSheet";
@@ -11,6 +12,7 @@ import { reportParam, setBlocked } from "@/features/safety/safety-api";
 import { LEVEL_BARS, levelBars, levelText } from "@/features/level/level";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
+import { useLoadVersion } from "@/lib/load-again";
 
 import { positionLine, type PlayerProfile, type PlayerSummary } from "./detail";
 import type { GameSheetReference } from "./reference";
@@ -31,7 +33,8 @@ export function rememberPlayer(sportId: string, player: PlayerSummary) {
  * sheet again then tries again.
  */
 function useProfile(key: string | undefined, open: boolean): PlayerProfile | null | undefined {
-  const [loaded, setLoaded] = useState<{ key: string; profile: PlayerProfile | null }>();
+  const again = useLoadVersion();
+  const [loaded, setLoaded] = useState<{ key: string; again: number; profile: PlayerProfile | null }>();
   const [userId, sportId] = key?.split(":") ?? [];
   const valid = !!userId && !!sportId;
   const have = !!loaded && loaded.key === key && loaded.profile !== null;
@@ -40,14 +43,16 @@ function useProfile(key: string | undefined, open: boolean): PlayerProfile | nul
     let current = true;
     browserApi()
       .GET("/api/v1/players/{userId}", { params: { path: { userId }, query: { sportId } } })
-      .then(({ data }) => current && setLoaded({ key, profile: data ?? null }))
-      .catch(() => current && setLoaded({ key, profile: null }));
+      .then(({ data }) => current && setLoaded({ key, again, profile: data ?? null }))
+      .catch(() => current && setLoaded({ key, again, profile: null }));
     return () => {
       current = false;
     };
-  }, [open, have, key, userId, sportId]);
+  }, [open, have, key, userId, sportId, again]);
   if (key && !valid) return null;
-  return key && loaded?.key === key ? loaded.profile : undefined;
+  if (!key || loaded?.key !== key) return undefined;
+  // It failed, and is on its way again.
+  return loaded.profile || loaded.again === again ? loaded.profile : undefined;
 }
 
 /**
@@ -118,7 +123,7 @@ export function PlayerSheet({ reference }: { reference: GameSheetReference }) {
         </p>
       </div>
 
-      {profile === null ? <p className={styles.failed}>{t.playerFailed}</p> : null}
+      {profile === null ? <LoadFailed className={styles.failed} text={t.playerFailed} /> : null}
 
       {profile ? (
         <>

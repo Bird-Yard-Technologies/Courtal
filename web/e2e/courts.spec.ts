@@ -437,9 +437,7 @@ test.describe("Venue sheet", () => {
 
     await openCourts(page, "/courts?sheet=venue:nowhere");
     await expect(venueSheet(page)).toHaveAttribute("data-state", "open");
-    await expect(
-      venueSheet(page).getByText("This venue could not be loaded."),
-    ).toBeVisible();
+    await expect(venueSheet(page).getByText("This venue could not be loaded.")).toBeVisible();
     await expect(venueSheet(page).getByRole("button", { name: "Organise a game here" })).toHaveCount(0);
   });
 

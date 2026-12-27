@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { RowButton, SegmentedControl } from "@/components/controls";
+import { LoadFailed, RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";

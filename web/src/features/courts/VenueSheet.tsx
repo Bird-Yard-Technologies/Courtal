@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
-import { Button, buttonClassName } from "@/components/controls";
+import { Button, buttonClassName, LoadFailed } from "@/components/controls";
 import { parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { useMessages } from "@/i18n/client";
 import type { HomeReference } from "@/lib/reference";

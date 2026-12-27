@@ -191,12 +191,7 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
       ) : null}
 
       {/* Games of your groups that wait for your answer (COURTAL-162) */}
-      <SignUpCards
-        reference={reference}
-        enabled={!!me}
-        className={styles.section}
-        inARow
-      />
+      <SignUpCards reference={reference} enabled={!!me} className={styles.section} inARow />
 
       <section className={styles.section} aria-labelledby="open-games">
         <div className={styles.sectionHead}>

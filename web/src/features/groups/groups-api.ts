@@ -6,6 +6,7 @@ import { format, type Messages } from "@/i18n";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import type { Language } from "@/lib/language";
+import { useLoadVersion } from "@/lib/load-again";
 
 import { plural } from "../games/card";
 
@@ -55,7 +56,7 @@ function useGroupsVersion(): number {
 
 /** "Your groups": undefined while loading, null when they could not be loaded. */
 export function useMyGroups(enabled: boolean): GroupSummary[] | null | undefined {
-  const changed = useGroupsVersion();
+  const changed = useGroupsVersion() + useLoadVersion();
   const [loaded, setLoaded] = useState<{ version: number; groups: GroupSummary[] | null }>();
   useEffect(() => {
     if (!enabled) return;
@@ -63,7 +64,7 @@ export function useMyGroups(enabled: boolean): GroupSummary[] | null | undefined
     browserApi()
       .GET("/api/v1/me/groups")
       .then(({ data }) => current && setLoaded({ version: changed, groups: data ?? null }))
-      .catch(() => current && setLoaded({ version: changed, groups: null }));
+      .catch(() => current && setLoaded((was) => (was?.groups ? was : { version: changed, groups: null })));
     return () => {
       current = false;
     };
