@@ -30,9 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -57,9 +57,11 @@ class GameTools {
     static final String CONFIRM = "confirm_action";
 
     /** What cannot be taken back: the bot asks the player before it does these. */
-    static final Set<String> ASKED_FIRST = Set.of("leave_game");
+    static boolean askedFirst(String tool) {
+        return tool.equals("leave_game") || OrganiseTools.ASKED_FIRST.contains(tool);
+    }
 
-    static final List<ToolSpec> TOOLS = List.of(
+    private static final List<ToolSpec> OWN = List.of(
             new ToolSpec(
                     "find_match",
                     "Look for open games the player can join, by sport, days and times. Returns the games that fit now, "
@@ -195,6 +197,9 @@ class GameTools {
                     Map.of(),
                     List.of()));
 
+    static final List<ToolSpec> TOOLS =
+            Stream.concat(OWN.stream(), OrganiseTools.TOOLS.stream()).toList();
+
     private final WhatsAppLinks links;
     private final SuspendedAccounts suspended;
     private final MatchRequests requests;
@@ -203,6 +208,7 @@ class GameTools {
     private final MyGames myGames;
     private final GameSheet sheets;
     private final SignUps signUps;
+    private final OrganiseTools organising;
     private final TransactionTemplate reading;
     private final Clock clock;
     private final Texts texts;
@@ -219,6 +225,7 @@ class GameTools {
             MyGames myGames,
             GameSheet sheets,
             SignUps signUps,
+            OrganiseTools organising,
             PlatformTransactionManager transactions,
             Clock clock,
             Texts texts,
@@ -233,6 +240,7 @@ class GameTools {
         this.myGames = myGames;
         this.sheets = sheets;
         this.signUps = signUps;
+        this.organising = organising;
         this.reading = new TransactionTemplate(transactions);
         this.reading.setReadOnly(true);
         this.clock = clock;
@@ -302,6 +310,7 @@ class GameTools {
                     yield json.writeValueAsString(out);
                 }
                 case "game_details" -> json.writeValueAsString(details(chat, sheet(me, chat, id(in, "game_id"))));
+                case "invite_message" -> organising.invite(me, chat, in);
                 case "answer_sign_up" -> answerSignUp(me, chat, in);
                 case "answer_request" -> {
                     if (!(in.get("accept") instanceof Boolean accept)) {
@@ -326,38 +335,39 @@ class GameTools {
     /** Checks what the player wants, and puts the question about it in the chat. */
     String question(UUID me, Chat chat, String tool, Map<String, Object> in) {
         try {
-            String question = switch (tool) {
-                case "leave_game" -> askToLeave(chat, sheet(me, chat, id(in, "game_id")));
-                default -> throw new Assistant.Refused("There is no tool called " + tool + ".");
-            };
-            chat.pending = new Chat.Pending(UUID.randomUUID(), tool, in, question);
-            return question;
+            OrganiseTools.Question question;
+            if (tool.equals("leave_game")) {
+                question = new OrganiseTools.Question(askToLeave(chat, sheet(me, chat, id(in, "game_id"))), in);
+            } else {
+                if (tool.equals("organise_game")) {
+                    checkNamed(me);
+                }
+                question = organising.question(me, chat, tool, in);
+            }
+            chat.pending = new Chat.Pending(UUID.randomUUID(), tool, question.input(), question.text());
+            return question.text();
         } catch (ApiException e) {
             throw new Assistant.Refused(e.getMessage());
         }
     }
 
     /** Does what the player agreed to, once, and returns what to tell them. */
-    String perform(UUID me, Chat chat) {
+    List<String> perform(UUID me, Chat chat) {
         Chat.Pending agreed = chat.pending;
         chat.pending = null;
         try {
-            return switch (agreed.tool()) {
-                case "leave_game" -> {
-                    UUID game = id(agreed.input(), "game_id");
-                    boolean asked = sheet(me, chat, game).getMyStatus() == MyGameStatusDto.REQUESTED;
-                    roster.leave(me, game);
-                    yield asked
+            if (!agreed.tool().equals("leave_game")) {
+                return organising.perform(me, chat, agreed);
+            }
+            UUID game = id(agreed.input(), "game_id");
+            boolean asked = sheet(me, chat, game).getMyStatus() == MyGameStatusDto.REQUESTED;
+            roster.leave(me, game);
+            return List.of(
+                    asked
                             ? Texts.t(chat, "Done, I took back your request.", "Gata, ți-am retras cererea.")
-                            : Texts.t(chat, "Done, you're out of the game.", "Gata, ai ieșit din joc.");
-                }
-                default -> throw new IllegalStateException("Nothing does " + agreed.tool());
-            };
+                            : Texts.t(chat, "Done, you're out of the game.", "Gata, ai ieșit din joc."));
         } catch (ApiException e) {
-            return Texts.t(
-                    chat,
-                    "That didn't work: the game has changed since. Ask me about it again.",
-                    "Nu a mers: jocul s-a schimbat între timp. Întreabă-mă din nou de el.");
+            return List.of(OrganiseTools.failed(chat, e));
         }
     }
 
@@ -666,13 +676,18 @@ class GameTools {
                 id);
     }
 
-    private String ask(UUID me, Map<String, Object> in) {
+    /** The others in a game have to know who it is. */
+    private void checkNamed(UUID me) {
         String name = jdbc.queryForObject("SELECT first_name FROM users WHERE id = ?", String.class, me);
         if (name == null || name.isBlank()) {
             throw new Assistant.Refused(
-                    "Their account has no name yet, so the organiser would not know who asks. Tell the player to add "
+                    "Their account has no name yet, so other players would not know who they are. Tell the player to add "
                             + "it at " + webUrl + "/profile first.");
         }
+    }
+
+    private String ask(UUID me, Map<String, Object> in) {
+        checkNamed(me);
         roster.ask(me, id(in, "game_id"), in.get("position_id") instanceof String p && !p.isBlank() ? p : null);
         return "Asked. The organiser answers in Courtal, and the player gets a notification there.";
     }
@@ -685,7 +700,7 @@ class GameTools {
         return n.intValue();
     }
 
-    private static UUID id(Map<String, Object> in, String key) {
+    static UUID id(Map<String, Object> in, String key) {
         try {
             return UUID.fromString(String.valueOf(in.get(key)));
         } catch (IllegalArgumentException e) {
