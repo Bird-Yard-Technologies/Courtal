@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 import { organiseReference } from "@/lib/reference/seed";
 
 import type { MyCourtBooking } from "../booking/booking";
-import { bookableLengths, bookingAt, freeAt, keepsCourt, organiseOn, usableBookings, whenOf } from "./court";
+import {
+  bookableLengths,
+  bookingAt,
+  freeAt,
+  gameTimes,
+  keepsCourt,
+  organiseOn,
+  usableBookings,
+  whenOf,
+} from "./court";
 import type { Game } from "./edit";
 import { initialState, makeReducer } from "./form";
 import { parsePreset, presetActions } from "./preset";
@@ -116,6 +125,18 @@ describe("my bookings", () => {
     expect(organiseOn(booking, "2026-12-05")).toBeNull();
     expect(organiseOn({ ...booking, gameId: "x" }, "2026-12-10")).toBeNull();
     expect(organiseOn({ ...booking, venueId: null }, "2026-12-10")).toBeNull();
+  });
+});
+
+describe("gameTimes", () => {
+  it("leaves out the starts a game cannot have", () => {
+    const at = (time: string) => ({
+      startsAt: `2026-12-12T${time}:00+02:00`,
+      endsAt: "2026-12-12T23:00:00+02:00",
+      priceRon: 130,
+    });
+    const times = ["05:30", "06:00", "18:15", "18:30", "18:45"].map(at);
+    expect(gameTimes(times)).toEqual([times[1], times[3]]);
   });
 });
 

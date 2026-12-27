@@ -16,6 +16,8 @@ export type CourtInput = components["schemas"]["GameCourtInput"];
 type When = Pick<OrganiseState, "day" | "time" | "lengthMinutes">;
 type Where = Pick<OrganiseState, "court" | "venueId" | "venueText" | "sportId">;
 
+const GAME_START = /^(0[6-9]|1\d|2[0-3]):(00|30)$/;
+
 /** What happens to a court when its game goes elsewhere without it. */
 export type OldCourt = "leave" | "cancel";
 
@@ -94,6 +96,11 @@ export function bookingAt(bookings: readonly MyCourtBooking[], state: When): MyC
   return bookings.find((b) => isAt(state, b)) ?? null;
 }
 
+/** The starts a game can have: from 06:00, on the hour or the half hour. A venue may also start bookings at a quarter. */
+export function gameTimes(times: readonly CourtTime[]): CourtTime[] {
+  return times.filter((time) => GAME_START.test(bucharestTime(time.startsAt)));
+}
+
 /** The free time the form has the start of. */
 export function freeAt(times: readonly CourtTime[] | undefined, time: string | null): CourtTime | null {
   return times?.find((one) => one.priceRon !== null && bucharestTime(one.startsAt) === time) ?? null;
@@ -107,8 +114,7 @@ export function organiseOn(booking: MyCourtBooking, today: string): string | nul
   const { day, time, lengthMinutes } = whenOf(booking);
   if (booking.status !== "confirmed" || booking.gameId || !booking.venueId) return null;
   if (day < today || day >= addDays(today, GAME_DAYS)) return null;
-  if (!LENGTHS.includes(lengthMinutes as LengthMinutes) || !/^(0[6-9]|1\d|2[0-3]):(00|30)$/.test(time))
-    return null;
+  if (!LENGTHS.includes(lengthMinutes as LengthMinutes) || !GAME_START.test(time)) return null;
   return organiseEntry({
     court: "have",
     sportId: booking.sportId,
