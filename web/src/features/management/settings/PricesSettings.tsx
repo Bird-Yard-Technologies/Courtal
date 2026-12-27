@@ -138,7 +138,8 @@ export function PricesSettings() {
             {open?.index === null && <li>{editor(null)}</li>}
             {list.map((rule, index) =>
               open?.index === index ? (
-                <li key={index}>{editor(index)}</li>
+                // The same row after it moves, so what was typed in it stays.
+                <li key="open">{editor(index)}</li>
               ) : (
                 <PriceRow
                   key={index}

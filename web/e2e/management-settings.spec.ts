@@ -346,7 +346,7 @@ test("prices by hour are added, changed, put in order and removed", async ({ pag
   // A second one, only for a court, goes on top. Then it moves under the first.
   await page.getByRole("button", { name: "Adaugă un preț" }).click();
   await page.keyboard.type("90");
-  await page.getByRole("radio", { name: "Doar unele" }).check();
+  await page.getByRole("radio", { name: "Doar unele" }).click();
   await page.getByRole("button", { name: "Gata" }).click();
   await expect(page.getByText("Alege cel puțin un teren.")).toBeVisible();
   await page.getByRole("checkbox", { name: "Teren 2" }).check();

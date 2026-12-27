@@ -73,8 +73,10 @@ export function ruleOf(draft: PriceDraft, some: boolean): Price | { wrong: Field
 }
 
 /** An extra is the same for members. */
-export function extraOf({ memberPerHourRon: _, ...rule }: Price): Extra {
-  return rule;
+export function extraOf(rule: Price): Extra {
+  const { memberPerHourRon, ...extra } = rule;
+  void memberPerHourRon;
+  return extra;
 }
 
 /** The days in a few words: "Luni-Vineri", "Sâmbătă, Duminică", or the words for all of them. */
