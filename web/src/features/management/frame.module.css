@@ -212,8 +212,8 @@
   }
 
   /* The panel covers the whole screen, so what is under it cannot be reached with the keyboard either. */
-  .frame:has([data-side-panel]) .sidebar,
-  .main:has(> [data-side-panel]) > :not([data-side-panel]) {
+  .frame:has([data-side-panel="open"]) .sidebar,
+  .main:has(> [data-side-panel="open"]) > :not([data-side-panel]) {
     visibility: hidden;
   }
 }

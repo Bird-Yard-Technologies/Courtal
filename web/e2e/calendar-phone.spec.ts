@@ -66,6 +66,28 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("navigation")).toBeVisible();
   });
 
+  test("Back with a form open shows the page before, and forward the form (COURTAL-358)", async ({
+    page,
+  }) => {
+    await setUpCalendar(page);
+    await page.goto("/members");
+    await expect(page.getByRole("heading", { level: 1, name: "Abonamente" })).toBeVisible();
+    await page.getByRole("link", { name: "Rezervări" }).click();
+    await expect(tile(page, "Iarina")).toBeVisible();
+    await page.getByRole("button", { name: "Rezervare", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Nume", { exact: true }).fill("Mara T.");
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/members$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Abonamente" })).toBeVisible();
+    await expect(page.getByRole("navigation")).toBeVisible();
+    await expectGood(page);
+
+    await page.goForward();
+    await expect(page.getByRole("dialog").getByLabel("Nume", { exact: true })).toHaveValue("Mara T.");
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+  });
+
   test("the whole week fits, and a booking in it opens", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/?view=week");
