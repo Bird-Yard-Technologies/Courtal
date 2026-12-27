@@ -140,7 +140,8 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
         : t.confirmed;
 
   return (
-    <div className={styles.content}>
+    // With no button in it, the keyboard still has to be able to scroll it.
+    <div className={styles.content} tabIndex={0} role="group" aria-label={t.yourBooking}>
       <div className={styles.hero} data-off={booking.status === "cancelled" || undefined}>
         <Image
           src={SPORT_IMAGES[venueImageSport({ sportIds: [booking.sportId] }, null)]}
