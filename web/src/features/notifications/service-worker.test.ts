@@ -71,6 +71,7 @@ const message = (changes: Record<string, unknown> = {}) => ({
   gameId: GAME,
   chatId: null,
   groupId: null,
+  courtBookingId: null,
   url: "https://courtal.ro/g/EVKA9M",
   tag: "n-4e5f6a7b",
   ...changes,

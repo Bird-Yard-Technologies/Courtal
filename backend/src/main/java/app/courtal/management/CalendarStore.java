@@ -13,12 +13,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
@@ -42,7 +44,8 @@ public class CalendarStore {
             List<Integer> lengthsMinutes,
             int minNoticeMinutes,
             int maxDaysAhead,
-            int cancelNoticeMinutes) {}
+            int cancelNoticeMinutes,
+            boolean appBookingsEnabled) {}
 
     public record Court(
             UUID id,
@@ -75,13 +78,15 @@ public class CalendarStore {
             boolean noShow,
             String cancelledBy,
             String blockReason,
-            int version) {
+            int version,
+            UUID userId) {
 
         public int lengthMinutes() {
             return (int) ((endsAt.getEpochSecond() - startsAt.getEpochSecond()) / 60);
         }
     }
 
+    /** {@code userId} is whose booking it is when it was made in the app. */
     public record NewBooking(
             UUID venueId,
             UUID courtId,
@@ -94,7 +99,8 @@ public class CalendarStore {
             int priceRon,
             boolean paid,
             UUID idempotencyKey,
-            boolean member) {
+            boolean member,
+            UUID userId) {
 
         public NewBooking(
                 UUID venueId,
@@ -120,7 +126,8 @@ public class CalendarStore {
                     priceRon,
                     paid,
                     idempotencyKey,
-                    false);
+                    false,
+                    null);
         }
     }
 
@@ -132,10 +139,10 @@ public class CalendarStore {
         }
     }
 
-    private static final String BOOKING_COLUMNS = """
+    static final String BOOKING_COLUMNS = """
             b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status, b.sport_id,
             b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show, b.cancelled_by,
-            b.block_reason, b.version
+            b.block_reason, b.version, b.user_id
             """;
 
     private final JdbcTemplate jdbc;
@@ -167,6 +174,19 @@ public class CalendarStore {
     public Optional<Venue> venueBySlug(String slug) {
         return jdbc.query("SELECT * FROM managed_venues WHERE slug = ?", CalendarStore::venue, slug).stream()
                 .findFirst();
+    }
+
+    /** The venues whose courts players can book in the app, the oldest first. */
+    public List<Venue> appVenues() {
+        return jdbc.query("""
+                SELECT * FROM managed_venues
+                WHERE app_bookings_enabled AND courtal_venue_id IS NOT NULL
+                ORDER BY created_at, id
+                """, CalendarStore::venue);
+    }
+
+    public void setAppBookings(UUID venueId, boolean enabled) {
+        jdbc.update("UPDATE managed_venues SET app_bookings_enabled = ? WHERE id = ?", enabled, venueId);
     }
 
     public void setWhatsApp(UUID venueId, boolean enabled) {
@@ -284,33 +304,52 @@ public class CalendarStore {
      * the WhatsApp bot offers. Courts taken out, and courts without the sport, are left out.
      */
     public List<FreeStart> free(Venue venue, LocalDate day, String sportId, int lengthMinutes, Instant earliest) {
-        List<Court> courts = courts(venue.id(), true).stream()
-                .filter(c -> c.sportIds().contains(sportId))
+        return starts(venue, day, sportId, lengthMinutes, earliest, null).stream()
+                .filter(f -> !f.courtIds().isEmpty())
                 .toList();
-        if (courts.isEmpty()) {
-            return List.of();
+    }
+
+    /**
+     * Every start at which a court for this sport is open for the whole length, with the courts free then: none when it
+     * is taken. {@code moving} is a booking whose own time counts as free, and whose court comes first.
+     */
+    List<FreeStart> starts(
+            Venue venue, LocalDate day, String sportId, int lengthMinutes, Instant earliest, Booking moving) {
+        List<Court> courts = new ArrayList<>(courts(venue.id(), true).stream()
+                .filter(c -> c.sportIds().contains(sportId))
+                .toList());
+        if (moving != null) {
+            // Stable, so the others stay in the venue's order.
+            courts.sort(Comparator.comparing(c -> !c.id().equals(moving.courtId())));
         }
         Instant from = Availability.at(day, 0);
         Instant to = day.plusDays(1).atStartOfDay(Availability.ZONE).toInstant();
         List<CourtDay> days = new ArrayList<>();
         for (Court court : courts) {
-            days.add(new CourtDay(court.id(), hoursOn(court, day), taken(court.id(), from, to)));
+            days.add(new CourtDay(
+                    court.id(), hoursOn(court, day), taken(court.id(), from, to, moving == null ? null : moving.id())));
         }
-        return Availability.free(day, days, venue.slotStepMinutes(), lengthMinutes, earliest);
+        return Availability.starts(day, days, venue.slotStepMinutes(), lengthMinutes, earliest);
     }
 
     /** What holds a court between two instants: confirmed bookings and blocks. */
     public List<Taken> taken(UUID courtId, Instant from, Instant to) {
+        return taken(courtId, from, to, null);
+    }
+
+    private List<Taken> taken(UUID courtId, Instant from, Instant to, UUID except) {
         return jdbc.query(
                 """
                 SELECT starts_at, ends_at FROM court_bookings
                 WHERE court_id = ? AND status = 'confirmed' AND starts_at < ? AND ends_at > ?
+                  AND id IS DISTINCT FROM ?::uuid
                 """,
                 (rs, i) -> new Taken(
                         rs.getTimestamp(1).toInstant(), rs.getTimestamp(2).toInstant()),
                 courtId,
                 Timestamp.from(to),
-                Timestamp.from(from));
+                Timestamp.from(from),
+                except);
     }
 
     // ---------------------------------------------------------------- bookings and blocks
@@ -322,8 +361,9 @@ public class CalendarStore {
         insert(() -> jdbc.update(
                 """
                 INSERT INTO court_bookings (id, venue_id, court_id, kind, starts_at, ends_at, sport_id, source,
-                                            customer_name, customer_phone, price_ron, paid, idempotency_key, member)
-                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            customer_name, customer_phone, price_ron, paid, idempotency_key, member,
+                                            user_id)
+                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id,
                 b.venueId(),
@@ -337,7 +377,8 @@ public class CalendarStore {
                 b.priceRon(),
                 b.paid(),
                 b.idempotencyKey(),
-                b.member()));
+                b.member(),
+                b.userId()));
         return booking(id).orElseThrow();
     }
 
@@ -356,6 +397,37 @@ public class CalendarStore {
                 Timestamp.from(startsAt.plusSeconds(lengthMinutes * 60L)),
                 reason));
         return booking(id).orElseThrow();
+    }
+
+    /**
+     * Moves a booking as the player asked, in one step, so the old time is free only once the new one is theirs. Empty
+     * when it was changed or cancelled since {@code before} was read. Throws {@link SlotTaken}.
+     */
+    Optional<Booking> move(
+            Booking before,
+            UUID courtId,
+            Instant startsAt,
+            int lengthMinutes,
+            int priceRon,
+            boolean member,
+            String phone) {
+        int[] updated = new int[1];
+        insert(() -> updated[0] = jdbc.update(
+                """
+                UPDATE court_bookings
+                SET court_id = ?, starts_at = ?, ends_at = ?, price_ron = ?, member = ?,
+                    customer_phone = coalesce(customer_phone, ?), version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ? AND status = 'confirmed'
+                """,
+                courtId,
+                Timestamp.from(startsAt),
+                Timestamp.from(startsAt.plusSeconds(lengthMinutes * 60L)),
+                priceRon,
+                member,
+                phone,
+                before.id(),
+                before.version()));
+        return updated[0] == 0 ? Optional.empty() : booking(before.id());
     }
 
     /** Cancels a booking, freeing the court. {@code by} is {@code customer} or {@code venue}. */
@@ -404,12 +476,20 @@ public class CalendarStore {
                         """, BOOKING, phone, Timestamp.from(clock.instant()), limit);
     }
 
-    /** Runs an insert or update and turns the database's overlap refusal into {@link SlotTaken}. */
+    /**
+     * Runs an insert or update and turns the database's overlap refusal into {@link SlotTaken}. Two that want the same
+     * time in the same instant can each wait for the other; the database then stops one, which lost the time too.
+     */
     static void insert(Runnable write) {
         try {
             write.run();
         } catch (DataIntegrityViolationException e) {
             if (isOverlap(e)) {
+                throw new SlotTaken();
+            }
+            throw e;
+        } catch (PessimisticLockingFailureException e) {
+            if (e.getMostSpecificCause() instanceof SQLException sql && "40P01".equals(sql.getSQLState())) {
                 throw new SlotTaken();
             }
             throw e;
@@ -444,7 +524,8 @@ public class CalendarStore {
             rs.getBoolean("no_show"),
             rs.getString("cancelled_by"),
             rs.getString("block_reason"),
-            rs.getInt("version"));
+            rs.getInt("version"),
+            rs.getObject("user_id", UUID.class));
 
     static Venue venue(ResultSet rs, int i) throws SQLException {
         return new Venue(
@@ -457,7 +538,8 @@ public class CalendarStore {
                 ints(rs.getArray("lengths_minutes")),
                 rs.getInt("min_notice_minutes"),
                 rs.getInt("max_days_ahead"),
-                rs.getInt("cancel_notice_minutes"));
+                rs.getInt("cancel_notice_minutes"),
+                rs.getBoolean("app_bookings_enabled"));
     }
 
     static Court court(ResultSet rs, int i) throws SQLException {

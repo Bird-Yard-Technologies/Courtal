@@ -55,6 +55,26 @@ public final class NotificationTexts {
                 : "You still owe " + organiser + " " + amountRon + " RON for " + title;
     }
 
+    /** "Clubul de Tenis Enjoy moved your booking to Tuesday 29 December at 19:00, Teren 1." (COURTAL-274) */
+    public static String courtBookingMoved(Language lang, String venue, ZonedDateTime start, String court) {
+        return lang == Language.ro
+                ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", la " + time(start) + ", " + court + "."
+                : venue + " moved your booking to " + day(lang, start) + " at " + time(start) + ", " + court + ".";
+    }
+
+    public static String courtBookingCancelled(Language lang, String venue, ZonedDateTime start) {
+        return lang == Language.ro
+                ? venue + " ți-a anulat rezervarea de " + day(lang, start) + ", la " + time(start) + "."
+                : venue + " cancelled your booking for " + day(lang, start) + " at " + time(start) + ".";
+    }
+
+    /** "Tuesday 29 December", "marți, 29 decembrie". */
+    private static String day(Language lang, ZonedDateTime start) {
+        return lang == Language.ro
+                ? start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")))
+                : start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+    }
+
     /** D8: "Football 6v6 is on again on Wednesday 17 December at 19:00. Confirm your spot." */
     public static String nextGame(Language lang, String title, ZonedDateTime start) {
         String time = start.format(DateTimeFormatter.ofPattern("HH:mm"));

@@ -1,6 +1,7 @@
 package app.courtal.whatsapp;
 
 import app.courtal.ai.AiBudget;
+import app.courtal.management.LinkedPhones;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -27,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>The number is never in an answer of the API or in a log.
  */
 @Component
-public class WhatsAppLinks {
+public class WhatsAppLinks implements LinkedPhones {
 
     static final Duration CODE_LASTS = Duration.ofMinutes(15);
     static final int CODE_LENGTH = 8;
@@ -157,6 +158,11 @@ public class WhatsAppLinks {
     public Optional<String> phoneOf(UUID userId) {
         return jdbc.queryForList("SELECT phone FROM whatsapp_links WHERE user_id = ?", String.class, userId).stream()
                 .findFirst();
+    }
+
+    @Override
+    public Optional<String> numberOf(UUID userId) {
+        return phoneOf(userId).map(digits -> "+" + digits);
     }
 
     /** The account this number is linked to. */

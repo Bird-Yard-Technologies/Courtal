@@ -294,6 +294,8 @@ export interface paths {
          * Delete my account
          * @description Deletes the account and its personal data, and signs out every session. It cannot be undone, so the client
          *     asks the person first and then sends `confirm=true`. In games, the person's name is replaced by "Former player".
+         *     Courts booked in the app that have not started are cancelled, and the venue keeps neither the name nor the
+         *     number of any booking made in the app.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -4302,6 +4304,8 @@ export interface components {
          *     - `sign_up_reminder`: the members of a group who have not answered (not signed up and not said "Not this
          *       week"), once, 3 hours before sign-up for a game closes (decision D29, Q5). Skipped when sign-up opens later
          *       than that.
+         *     - `court_booking_moved`, `court_booking_cancelled`: the player who booked a court in the app, when the venue
+         *       moved or cancelled it (decision D35). Bookings made on WhatsApp are told there instead.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -4311,9 +4315,11 @@ export interface components {
          *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
          *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
          *       `https://courtal.app/g/{code}`.
+         *     - `court_booking_moved`, `court_booking_cancelled` carry `courtBookingId` and open that booking
+         *       (`getMyCourtBooking`); their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4335,6 +4341,11 @@ export interface components {
              * @description The group to open on tap, for the group types; `null` otherwise.
              */
             groupId: string | null;
+            /**
+             * Format: uuid
+             * @description My court booking to open on tap, for the court booking types; `null` otherwise.
+             */
+            courtBookingId: string | null;
             /** @description How many events this notification groups. */
             count: number;
             read: boolean;
@@ -4402,8 +4413,14 @@ export interface components {
              */
             groupId: string | null;
             /**
+             * Format: uuid
+             * @description The court booking, for the court booking types; `null` otherwise.
+             */
+            courtBookingId: string | null;
+            /**
              * @description Where to go on click: the game's link (`https://courtal.app/g/{code}`) when there is a game, the group
-             *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, otherwise the website.
+             *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, the booking
+             *     (`https://courtal.app/bookings/{courtBookingId}`) for the court booking types, otherwise the website.
              */
             url: string;
             /** @description The same for every update of one notification. */
@@ -6530,6 +6547,7 @@ export interface components {
          *     - `booking-cancelled`: it was cancelled already, so it cannot move.
          *     - `too-many-bookings`: the player already has 10 upcoming bookings at this venue.
          *     - `idempotency-key-reused`: the key was used for a different booking.
+         *     - `app-bookings-off`: the venue takes no bookings in the app any more, so mine cannot move. I can still cancel it.
          */
         CourtBookingRefused: {
             headers: {
@@ -9836,6 +9854,11 @@ export interface operations {
                 sportId: string;
                 /** @description One of `rules.lengthsMinutes`. */
                 lengthMinutes: number;
+                /**
+                 * @description My booking that I want to move: the times are then the ones it can move to. Its own time counts as free,
+                 *     and its own court comes first. `booking-not-found` when it is not mine or not at this venue.
+                 */
+                moving?: string;
             };
             header?: never;
             path: {

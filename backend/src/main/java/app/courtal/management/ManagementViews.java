@@ -13,6 +13,7 @@ import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.OpeningDayDto;
 import app.courtal.api.model.OpeningHoursDto;
 import app.courtal.api.model.OpeningIntervalDto;
+import app.courtal.api.model.VenueCourtBookingDto;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore.Court;
 import app.courtal.management.CalendarStore.Venue;
@@ -21,6 +22,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -72,7 +74,22 @@ public class ManagementViews {
                 rules(v),
                 prices(prices.rules(v.id())),
                 new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())),
-                new ManagedVenueAppBookingsDto(false));
+                new ManagedVenueAppBookingsDto(v.appBookingsEnabled()));
+    }
+
+    /** How courts are booked in the app, by the venue's id in Courtal's list; only the venues that have it on. */
+    public Map<String, VenueCourtBookingDto> bookableInApp() {
+        Map<String, VenueCourtBookingDto> out = new HashMap<>();
+        for (Venue v : store.appVenues()) {
+            List<String> sports = store.courts(v.id(), true).stream()
+                    .flatMap(c -> c.sportIds().stream())
+                    .distinct()
+                    .toList();
+            if (!sports.isEmpty()) {
+                out.putIfAbsent(v.courtalVenueId(), new VenueCourtBookingDto(sports, rules(v)));
+            }
+        }
+        return out;
     }
 
     public ManagedCourtDto court(Court c) {

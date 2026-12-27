@@ -7,8 +7,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * An admin's change to a WhatsApp booking, saved as an event in the same transaction as the change (COURTAL-244), so
- * the player hears it on WhatsApp once it is done. Changes to bookings an admin added, or to a name or a payment, make
+ * An admin's change to a player's own booking, saved as an event in the same transaction as the change (COURTAL-244), so
+ * the player hears it once it is done: on WhatsApp for one made there, in Courtal for one made in the app. Changes to bookings an admin added, or to a name or a payment, make
  * no event.
  */
 @Component
@@ -50,6 +50,6 @@ public class BookingChanges {
     }
 
     private static boolean forThePlayer(Booking b) {
-        return "whatsapp".equals(b.source()) && b.customerPhone() != null;
+        return PlayerBookings.WHATSAPP.equals(b.source()) ? b.customerPhone() != null : b.userId() != null;
     }
 }
