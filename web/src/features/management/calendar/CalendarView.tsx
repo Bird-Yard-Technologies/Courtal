@@ -83,7 +83,8 @@ export function CalendarView() {
   const oneCourt = view === "week" || phone;
   const { schedule, failed, reload, change } = useSchedule(dates[0], dates[dates.length - 1]);
 
-  const [card, setCard] = useState<(Opened & { anchor: HTMLElement }) | null>(null);
+  /** `unsaved`: what was pressed on it was not saved, because someone else had changed the booking. */
+  const [card, setCard] = useState<(Opened & { anchor: HTMLElement; unsaved?: boolean }) | null>(null);
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
@@ -92,8 +93,6 @@ export function CalendarView() {
   const calendar = useRef<HTMLDivElement>(null);
   const booker = useRef<PanelHandle>(null);
   const notices = useRef(0);
-  /** What was pressed on the open card was not saved, because someone else had changed the booking. */
-  const unsaved = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
 
   function go(next: { date?: string; view?: View; court?: string }) {
@@ -228,7 +227,7 @@ export function CalendarView() {
     anchor: card.anchor,
     onClose: () => setCard(null),
     onStale: () => {
-      unsaved.current = true;
+      setCard((now) => now && { ...now, unsaved: true });
       void reload();
     },
   };
@@ -410,10 +409,7 @@ export function CalendarView() {
                   : null)
             }
             chosen={chosen ?? undefined}
-            onOpen={(item, anchor) => {
-              unsaved.current = false;
-              setCard({ ...item, anchor });
-            }}
+            onOpen={(item, anchor) => setCard({ ...item, anchor })}
             onSpot={(spot) => {
               if (booker.current?.take(spot)) return;
               const { courtId, date: day, from, to } = spot;
@@ -473,7 +469,7 @@ export function CalendarView() {
           key={card.id}
           onGone={() => {
             const gone = card.kind === "block" ? t.blockGone : t.bookingGone;
-            show(unsaved.current ? `${gone} ${t.nothingSaved}` : gone);
+            show(card.unsaved ? `${gone} ${t.nothingSaved}` : gone);
           }}
         />
       )}
