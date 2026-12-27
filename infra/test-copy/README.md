@@ -47,6 +47,19 @@ A number that starts with 40 is answered in Romanian, any other in English. The 
 
 Without `OPENAI_API_KEY` in your environment the bot uses its buttons. With it, typed and spoken messages go to OpenAI and cost a little: send only made-up ones.
 
+## How many people it handles
+
+```
+python infra/test-copy/load.py
+```
+
+This gives the running copy as much room as courtal.ro's server has (1 vCPU and 1 GB for the database, the backend, the website and the proxy together, with the server's Java settings), and then:
+- has 25, 50, 100 and 200 made-up people browse, search and read chats, 30 seconds each. A person does something every 5 seconds;
+- has 40 people book the same hour in the same moment;
+- has 50 people write to the bot in the same moment.
+
+It prints how quick the answers were and what failed, and gives the copy its room back. Give it other numbers to try those: `load.py 60 80`. A processor in a laptop is quicker than the server's, so expect the server to manage fewer. Never point it at courtal.ro.
+
 ## What differs from courtal.ro
 
 - No HTTPS, no Google sign-in, no Google Maps and no push notifications.
