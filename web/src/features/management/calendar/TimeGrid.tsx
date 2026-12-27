@@ -297,8 +297,9 @@ export function TimeGrid({
               tone: booking.paid ? "paid" : "due",
               name: [
                 who,
-                booking.paid ? t.paid : due === 0 ? t.nothingToCollect : `${sum} ${t.toCollect}`,
+                // Right after the name, as it is seen.
                 ...(booking.noShow ? [t.noShow] : []),
+                booking.paid ? t.paid : due === 0 ? t.nothingToCollect : `${sum} ${t.toCollect}`,
                 ...marks.map(([, says]) => says),
               ].join(", "),
               noShow: booking.noShow,
