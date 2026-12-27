@@ -133,7 +133,7 @@ function Tiles<T extends string>({
  * The side panel (designs 2, 6 and 7): a new booking, a booking or a blocked time to change, and a new
  * blocked time with the "Blocare" switch at the top.
  *
- * @param schedule the day the calendar shows, which follows the date chosen here. Used to say when the time
+ * @param schedule the days the calendar shows, which follow the date chosen here. Used to say when the time
  *   is taken before saving.
  * @param latest the booking or blocked time as the calendar has it now, for its `version`.
  */
@@ -150,7 +150,7 @@ export function BookingPanel({
 }: {
   open: PanelFor;
   latest?: CourtBooking | CourtBlock;
-  schedule?: { date: string; day: Schedule };
+  schedule?: { dates: string[]; day: Schedule };
   today: string;
   onChoose: (chosen: Chosen) => void;
   onSaved: (saved: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
@@ -181,7 +181,7 @@ export function BookingPanel({
   };
 
   const span = { courtId: draft.courtId, from: draft.from, to: draft.from + draft.length };
-  const known = schedule?.date === draft.date ? schedule.day : undefined;
+  const known = schedule?.dates.includes(draft.date) ? schedule.day : undefined;
   const taken = known ? takenOn(known, draft.date, span, editing?.id) : false;
   const court = venue.courts.find(({ id }) => id === draft.courtId);
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
