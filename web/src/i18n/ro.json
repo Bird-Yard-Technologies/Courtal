@@ -993,6 +993,8 @@
     "closed": "Închis",
     "noName": "Fără nume",
     "changedMeanwhile": "Altcineva a schimbat-o între timp. Acum vezi varianta nouă.",
+    "bookingGone": "Rezervarea nu mai e aici. A fost anulată sau mutată.",
+    "blockGone": "Blocarea nu mai e aici. A fost scoasă sau mutată.",
     "actionFailed": "Nu a mers. Încearcă din nou.",
     "notUpdated": "Calendarul nu a putut fi actualizat.",
     "booking": "Rezervare",
