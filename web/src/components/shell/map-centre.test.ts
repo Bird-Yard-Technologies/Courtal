@@ -31,8 +31,9 @@ describe("the city maps", () => {
     }
   });
 
-  it("each hold their city's centre", () => {
+  it("each hold their city's centre, and nothing beyond their edge", () => {
     for (const [id, centre] of Object.entries(CITY_CENTRES)) expect(cityAt(centre)).toBe(id);
+    expect(cityAt(FLORESTI)).toBeNull();
   });
 
   it("place points as the web's map tiles do", () => {
@@ -43,19 +44,41 @@ describe("the city maps", () => {
 });
 
 describe("the map's choice", () => {
-  it("is the device first, when it is in or near a drawing (Florești, beyond Cluj-Napoca's edge)", () => {
-    expect(mapChoice({ device: FLORESTI, account: CITY_CENTRES.bv, cityId: "bv" })).toEqual({
-      cityId: "cluj",
-      point: FLORESTI,
+  const SIBIU = { lat: 45.7983, lng: 24.1256 };
+
+  it("is the device first, with the drawing that holds it", () => {
+    expect(mapChoice({ device: CITY_CENTRES.tm, account: CITY_CENTRES.bv, cityId: "bv" })).toEqual({
+      cityId: "tm",
+      point: CITY_CENTRES.tm,
     });
   });
 
-  it("is the account's location without the device, or when the device is outside every drawing", () => {
-    const sea = { lat: 43.5, lng: 29.5 };
-    expect(mapChoice({ device: sea, account: CITY_CENTRES.bv, cityId: "cluj" })).toEqual({
+  it("is the device anywhere else too, with no drawing, so the map is drawn from tiles", () => {
+    expect(mapChoice({ device: SIBIU, account: CITY_CENTRES.bv, cityId: "bv" })).toEqual({
+      cityId: null,
+      point: SIBIU,
+    });
+    // Florești lies just beyond Cluj-Napoca's drawing: the tiles centre on it instead of the drawing's edge.
+    expect(mapChoice({ device: FLORESTI })).toEqual({ cityId: null, point: FLORESTI });
+  });
+
+  it("is the account's location without the device", () => {
+    expect(mapChoice({ account: CITY_CENTRES.bv, cityId: "cluj" })).toEqual({
       cityId: "bv",
       point: CITY_CENTRES.bv,
     });
+    expect(mapChoice({ device: null, account: SIBIU, cityId: "cluj" })).toEqual({
+      cityId: null,
+      point: SIBIU,
+    });
+  });
+
+  it("is the middle of the town they picked, without a location", () => {
+    expect(mapChoice({ account: null, town: SIBIU, cityId: "sibiu" })).toEqual({
+      cityId: null,
+      point: SIBIU,
+    });
+    expect(mapChoice({ town: CITY_CENTRES.iasi, cityId: "iasi" }).cityId).toBe("iasi");
   });
 
   it("is the player's city without a location, and Cluj-Napoca for a city it has no drawing of", () => {

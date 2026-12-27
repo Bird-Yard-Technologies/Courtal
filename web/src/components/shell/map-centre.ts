@@ -1,10 +1,13 @@
 /*
- * Which city's map goes behind Welcome and Home, and where it sits on the screen (COURTAL-259).
+ * Which map goes behind Welcome and Home, and where it sits on the screen (COURTAL-259, COURTAL-260).
  *
- * The maps are our own drawings of OpenStreetMap's data around each city in the seed
- * (scripts/generate-city-maps.mjs). The page centres one on the player: on the device's location when the
- * browser already allows it (never asking), else on the location kept on the account, when either is in or near
- * a drawing; else on the player's city; else on Cluj-Napoca. Nothing leaves the browser for this.
+ * The page centres the map on the player: on the device's location when the browser already allows it (never
+ * asking), else on the location kept on the account; else on the middle of the town they picked; else on their
+ * city; else on Cluj-Napoca.
+ *
+ * - **In one of the seed's cities,** the map is our own drawing of OpenStreetMap's data around it
+ *   (scripts/generate-city-maps.mjs), served by Courtal: nothing is asked of anyone else.
+ * - **Anywhere else,** the page draws the same map from OpenFreeMap's tiles (map-tiles.ts).
  */
 
 import drawings from "./city-maps.json";
@@ -36,32 +39,31 @@ export function toPixels(point: Point, zoom: number): { x: number; y: number } {
   };
 }
 
-/**
- * How far outside a drawing a point still belongs to its city, in its pixels: about 6.5 km, so Florești or
- * Apahida (decision D25) show Cluj-Napoca's drawing from its nearest edge.
- */
-const NEARBY_PX = 1000;
-
-/** The city whose drawing holds this point, or is near it, if any. */
+/** The city whose drawing holds this point, if any. */
 export function cityAt(point: Point): string | null {
   for (const [cityId, map] of Object.entries(CITY_MAPS)) {
     const { x, y } = toPixels(point, map.zoom);
-    const inside = (value: number, start: number, size: number) =>
-      value >= start - NEARBY_PX && value <= start + size + NEARBY_PX;
-    if (inside(x, map.x, map.width) && inside(y, map.y, map.height)) return cityId;
+    if (x >= map.x && x <= map.x + map.width && y >= map.y && y <= map.y + map.height) return cityId;
   }
   return null;
 }
 
-/** The drawing to show and the point to centre it on, from what is known, best first. */
-export function mapChoice(known: { device?: Point | null; account?: Point | null; cityId?: string | null }): {
-  cityId: string;
+/**
+ * The point to centre the map on, from what is known, best first, and the city whose drawing holds it: null when
+ * no drawing does, and the map is drawn from tiles.
+ */
+export function mapChoice(known: {
+  device?: Point | null;
+  account?: Point | null;
+  /** The middle of the town the player picked, when they did not share a location. */
+  town?: Point | null;
+  cityId?: string | null;
+}): {
+  cityId: string | null;
   point: Point;
 } {
-  for (const point of [known.device, known.account]) {
-    const cityId = point ? cityAt(point) : null;
-    if (point && cityId) return { cityId, point };
-  }
+  const point = known.device ?? known.account ?? known.town;
+  if (point) return { cityId: cityAt(point), point };
   const cityId =
     known.cityId && CITY_MAPS[known.cityId] && CITY_CENTRES[known.cityId] ? known.cityId : "cluj";
   return { cityId, point: CITY_CENTRES[cityId] };

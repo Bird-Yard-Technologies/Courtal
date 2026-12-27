@@ -39,7 +39,8 @@
     "cheerFailed": "Your cheer could not be saved.",
     "feedMore": "Show more",
     "feedFailed": "What's happening could not be loaded.",
-    "mapCredit": "Map © OpenStreetMap contributors"
+    "mapCredit": "Map © OpenStreetMap contributors",
+    "mapCreditTiles": "Map © OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap"
   },
   "courts": {
     "title": "Courts",
@@ -722,8 +723,7 @@
   "welcome": {
     "tagline": "Find your game.",
     "getStarted": "Get started",
-    "haveAccount": "I have an account",
-    "mapCredit": "Map © OpenStreetMap contributors"
+    "haveAccount": "I have an account"
   },
   "auth": {
     "createAccount": "Create account",

@@ -1,6 +1,7 @@
 package app.courtal.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import app.courtal.game.GameTestSupport;
 import java.util.ArrayList;
@@ -49,6 +50,8 @@ class PlacesApiTest extends GameTestSupport {
         assertThat(bv.get("county").asString()).isEqualTo("Brașov");
         assertThat(bv.get("cityId").asString()).isEqualTo("bv");
         assertThat(bv.get("cityName").asString()).isEqualTo("Brașov");
+        assertThat(bv.get("centre").get("lat").asDouble()).isCloseTo(45.65, within(0.05));
+        assertThat(bv.get("centre").get("lng").asDouble()).isCloseTo(25.6, within(0.05));
 
         assertThat(ids(search(andrei, "q=BRA%C8%98OV")))
                 .first()

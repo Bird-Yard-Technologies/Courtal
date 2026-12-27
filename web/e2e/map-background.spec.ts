@@ -6,9 +6,14 @@ import { expectLayoutOk } from "./layout";
 import { ME } from "./profile-fixtures";
 
 /*
- * The map behind Welcome and Home (COURTAL-259): our drawing of OpenStreetMap's data around the player's city,
- * behind the whole screen, centred on the player, out of the way, and credited.
+ * The map behind Welcome and Home (COURTAL-259, COURTAL-260): behind the whole screen, centred on the player
+ * wherever they are, out of the way, and credited. In our cities it is our own drawing of OpenStreetMap's data;
+ * anywhere else it is drawn from OpenFreeMap's tiles (here, the stand-in in e2e/openfreemap.ts).
  */
+
+/** Sibiu: no drawing of ours holds it. Its tile at zoom 12 is 2322/1460. */
+const SIBIU = { latitude: 45.7983, longitude: 24.1256 };
+const TILES_CREDIT = "Map © OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap";
 
 const drawing = (page: Page) => page.locator("img[data-city]");
 
@@ -24,8 +29,32 @@ async function shown(page: Page) {
   };
 }
 
+const tiles = (page: Page) => page.locator('canvas[data-source="tiles"]');
+
+/** The tiles asked for, as "zoom/x/y". */
+function tilesAsked(page: Page) {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const match = /\/(\d+\/\d+\/\d+)\.pbf$/.exec(request.url());
+    if (match) asked.push(match[1]);
+  });
+  return asked;
+}
+
+/** The map drawn from tiles, once on screen, with how many colours it shows: more than the land's. */
+async function tilesShown(page: Page) {
+  await expect(tiles(page)).toHaveAttribute("data-loaded", { timeout: 15_000 });
+  return tiles(page).evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    const colours = new Set<number>();
+    for (let i = 0; i < data.length; i += 4 * 97)
+      colours.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    return colours.size;
+  });
+}
+
 /** Answers the account with these changes. */
-async function account(page: Page, changes: Partial<typeof ME> & { location?: unknown }) {
+async function account(page: Page, changes: Partial<typeof ME> & { location?: unknown; place?: unknown }) {
   await page.route(/\/api\/v1\/me$/, (route) =>
     route.request().method() === "GET" ? route.fulfill({ json: { ...ME, ...changes } }) : route.fallback(),
   );
@@ -105,6 +134,58 @@ test.describe("The map behind Welcome", () => {
     await page.goto("/welcome");
     expect((await shown(page)).city).toBe("bv");
   });
+
+  test("is drawn from tiles where the device is outside our cities, centred on it, and credited", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // The page, the tiles, the layout check and a whole-page scan: more than 30 seconds on a busy machine.
+    test.slow();
+    const asked = tilesAsked(page);
+    await context.grantPermissions(["geolocation"], { origin: baseURL });
+    await context.setGeolocation(SIBIU);
+    await page.goto("/welcome");
+    expect(await tilesShown(page)).toBeGreaterThan(1);
+    await expect(drawing(page)).toHaveCount(0);
+    // Only the tiles under the screen, Sibiu's among them, at zoom 12.
+    expect(asked).toContain("12/2322/1460");
+    expect(asked.every((tile) => tile.startsWith("12/"))).toBe(true);
+    expect(new Set(asked).size).toBeLessThanOrEqual(6);
+
+    const holder = tiles(page).locator("..");
+    const screen = page.viewportSize()!;
+    expect(await holder.boundingBox()).toEqual({ x: 0, y: 0, width: screen.width, height: screen.height });
+    expect(await tiles(page).boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: screen.width,
+      height: screen.height,
+    });
+    await expect(holder).toHaveAttribute("aria-hidden", "true");
+    await expect(holder).toHaveAttribute("inert", "");
+
+    await expect(page.getByRole("link", { name: TILES_CREDIT })).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/copyright",
+    );
+    await expectLayoutOk(page);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+
+  test("is the plain background when the tiles cannot be loaded", async ({ page, context, baseURL }) => {
+    await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
+    await context.grantPermissions(["geolocation"], { origin: baseURL });
+    await context.setGeolocation(SIBIU);
+    const failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    await page.goto("/welcome");
+    await expect(tiles(page)).toBeAttached({ timeout: 15_000 });
+    await page.waitForTimeout(1000);
+    await expect(tiles(page)).not.toHaveAttribute("data-loaded");
+    await expect(page.getByRole("link", { name: "Map © OpenStreetMap contributors" })).toBeVisible();
+    expect(failures).toEqual([]);
+  });
 });
 
 test.describe("The map behind Home", () => {
@@ -169,6 +250,24 @@ test.describe("The map behind Home", () => {
     await account(page, { cityId: "cluj", location: { lat: 46.7559, lng: 23.5531 } });
     await page.goto("/");
     expect((await shown(page)).city).toBe("tm");
+  });
+
+  test("is drawn from tiles for an account kept outside our cities", async ({ page }) => {
+    await account(page, { cityId: "cluj", location: { lat: SIBIU.latitude, lng: SIBIU.longitude } });
+    await page.goto("/");
+    expect(await tilesShown(page)).toBeGreaterThan(1);
+    await expect(drawing(page)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: TILES_CREDIT })).toBeAttached();
+  });
+
+  test("is drawn around the town the player picked, without a location", async ({ page }) => {
+    const asked = tilesAsked(page);
+    const sibiu = { id: "sibiu", name: "Sibiu", kind: "municipality", county: "Sibiu", cityId: "sibiu" };
+    const centre = { lat: SIBIU.latitude, lng: SIBIU.longitude };
+    await account(page, { cityId: "sibiu", location: null, place: { ...sibiu, cityName: "Sibiu", centre } });
+    await page.goto("/");
+    expect(await tilesShown(page)).toBeGreaterThan(1);
+    expect(asked).toContain("12/2322/1460");
   });
 
   test("is Cluj-Napoca's for a city it has no drawing of", async ({ page }) => {

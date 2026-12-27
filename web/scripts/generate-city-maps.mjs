@@ -164,31 +164,22 @@ const KIND = (tags) => {
   return "park";
 };
 
-const STYLES = {
-  light: {
-    land: "#eceee9",
-    wood: "fill:#d3e7cc",
-    park: "fill:#dbefd4",
-    water: "fill:#c3dde7",
-    river: "fill:none;stroke:#c3dde7;stroke-width:3",
-    rail: "fill:none;stroke:#d4d8d2;stroke-width:1.5",
-    minor: "fill:none;stroke:#ffffff;stroke-width:2",
-    middle: "fill:none;stroke:#ffffff;stroke-width:3.5",
-    major: "fill:none;stroke:#ffffff;stroke-width:5",
-  },
-  dark: {
-    land: "#0f2e2a",
-    wood: "fill:#123832",
-    park: "fill:#13392f",
-    water: "fill:#0b2522",
-    river: "fill:none;stroke:#0b2522;stroke-width:3",
-    rail: "fill:none;stroke:#1a423b;stroke-width:1.5",
-    minor: "fill:none;stroke:#1b4740;stroke-width:2",
-    middle: "fill:none;stroke:#235a51;stroke-width:3.5",
-    major: "fill:none;stroke:#2b6b60;stroke-width:5",
-  },
-};
-const ORDER = ["wood", "park", "water", "river", "rail", "minor", "middle", "major"];
+// The colours, shared with the map the page draws from tiles elsewhere (src/components/shell/map-tiles.ts).
+const MAP_STYLE = JSON.parse(
+  fs.readFileSync(path.join("src", "components", "shell", "map-style.json"), "utf8"),
+);
+const ORDER = MAP_STYLE.order;
+const css = ({ fill, stroke, width }) =>
+  stroke ? `fill:none;stroke:${stroke};stroke-width:${width}` : `fill:${fill}`;
+const STYLES = Object.fromEntries(
+  ["light", "dark"].map((tone) => [
+    tone,
+    {
+      land: MAP_STYLE[tone].land,
+      ...Object.fromEntries(ORDER.map((kind) => [kind, css(MAP_STYLE[tone][kind])])),
+    },
+  ]),
+);
 
 const manifest = fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, "utf8")) : {};
 fs.mkdirSync(OUT, { recursive: true });

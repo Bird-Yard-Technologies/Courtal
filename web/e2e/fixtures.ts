@@ -1,6 +1,7 @@
 import { test as base, type Page } from "@playwright/test";
 
 import { standInForGoogle, standInForGoogleMaps } from "./google";
+import { standInForOpenFreeMap } from "./openfreemap";
 
 export type Options = {
   /**
@@ -27,6 +28,8 @@ export const test = base.extend<Options>({
     await standInForGoogle(page);
     // The venue map in Organise loads Google's map script: no test reaches Google for it either.
     await standInForGoogleMaps(page);
+    // Outside our cities, the map behind Welcome and Home is drawn from OpenFreeMap's tiles: none from there either.
+    await standInForOpenFreeMap(page);
     // What's happening on Home is empty unless a test fills it (e2e/feed.spec.ts): the mock server's
     // examples would otherwise add an achievement and a second row of games to every test that opens Home.
     await page.route(

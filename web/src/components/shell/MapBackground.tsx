@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { type StaticImageData } from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMe } from "@/lib/me";
 
@@ -18,9 +18,9 @@ import iasi from "./maps/iasi-light.svg";
 import iasiDark from "./maps/iasi-dark.svg";
 import tm from "./maps/tm-light.svg";
 import tmDark from "./maps/tm-dark.svg";
+import { setMapSource } from "./map-source";
+import type { Tone } from "./map-tiles";
 import styles from "./shell.module.css";
-
-type Tone = "light" | "dark";
 
 const DRAWINGS: Record<string, Record<Tone, StaticImageData>> = {
   cluj: { light: cluj, dark: clujDark },
@@ -33,11 +33,12 @@ const DRAWINGS: Record<string, Record<Tone, StaticImageData>> = {
 
 /**
  * The map behind the whole of Welcome (dark, under Abyss) and Home (light, under Paper that is solid at the
- * bottom), centred on the player (COURTAL-259, see map-centre.ts). It is our own drawing of OpenStreetMap's
- * streets, water and green, with no names or pins, served by Courtal: nothing is asked of anyone else.
+ * bottom), centred on the player wherever they are (COURTAL-259, COURTAL-260, see map-centre.ts). It shows
+ * OpenStreetMap's streets, water and green, with no names or pins: our own drawing in the seed's cities, served by
+ * Courtal, and the same map drawn from OpenFreeMap's tiles anywhere else.
  *
- * - **Decoration.** It takes no taps or keyboard focus, and screen readers skip it. The pages credit
- *   OpenStreetMap in their own text.
+ * - **Decoration.** It takes no taps or keyboard focus, and screen readers skip it. The pages credit the map
+ *   in their own text (map-source.ts).
  * - **After the page.** It is placed once the page has loaded and is idle, and fades in.
  */
 export function MapBackground({ tone }: { tone: Tone }) {
@@ -51,12 +52,17 @@ function AccountMap() {
   return (
     <Drawing
       tone="light"
-      account={me.status === "ready" ? { location: me.me.location ?? null, cityId: me.me.cityId } : null}
+      account={
+        me.status === "ready"
+          ? { location: me.me.location ?? null, town: me.me.place?.centre ?? null, cityId: me.me.cityId }
+          : null
+      }
     />
   );
 }
 
-type Shown = { cityId: string; point: Point; screen: { width: number; height: number } };
+type Screen = { width: number; height: number };
+type Shown = { cityId: string | null; point: Point; screen: Screen };
 
 /** `account`: undefined while it loads, null without one. */
 function Drawing({
@@ -64,12 +70,13 @@ function Drawing({
   account,
 }: {
   tone: Tone;
-  account: { location: Point | null; cityId: string } | null | undefined;
+  account: { location: Point | null; town: Point | null; cityId: string } | null | undefined;
 }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [loaded, setLoaded] = useState(false);
   const ready = account !== undefined;
   const location = account?.location;
+  const town = account?.town;
   const cityId = account?.cityId ?? null;
 
   useEffect(() => {
@@ -79,7 +86,7 @@ function Drawing({
     const start = async () => {
       const device = await allowedDeviceLocation();
       if (cancelled) return;
-      setShown({ ...mapChoice({ device, account: location, cityId }), screen: screen() });
+      setShown({ ...mapChoice({ device, account: location, town, cityId }), screen: screen() });
     };
     // Once the page has loaded and is idle, so the page never waits for the drawing.
     const idle = typeof window.requestIdleCallback === "function";
@@ -101,12 +108,16 @@ function Drawing({
       if (idle) window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
     };
-  }, [ready, location, cityId]);
+  }, [ready, location, town, cityId]);
 
-  const place = shown ? placement(CITY_MAPS[shown.cityId], shown.point, shown.screen) : null;
+  const place = shown?.cityId ? placement(CITY_MAPS[shown.cityId], shown.point, shown.screen) : null;
+  useEffect(() => {
+    if (shown?.cityId && loaded) setMapSource("drawing");
+  }, [shown?.cityId, loaded]);
+  useEffect(() => () => setMapSource(null), []);
   return (
     <div className={tone === "light" ? styles.lightMap : styles.darkMap} aria-hidden="true" inert>
-      {shown && place ? (
+      {shown?.cityId && place ? (
         <Image
           className={styles.mapImage}
           src={DRAWINGS[shown.cityId][tone]}
@@ -119,7 +130,57 @@ function Drawing({
           data-loaded={loaded || undefined}
           onLoad={() => setLoaded(true)}
         />
+      ) : shown ? (
+        <Tiles tone={tone} point={shown.point} screen={shown.screen} />
       ) : null}
     </div>
+  );
+}
+
+/** The map drawn from tiles, where we have no drawing of our own. Nothing shows if they cannot be loaded. */
+function Tiles({ tone, point, screen }: { tone: Tone; point: Point; screen: Screen }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [painted, setPainted] = useState<Screen | null>(null);
+  const { lat, lng } = point;
+  const { width, height } = screen;
+
+  useEffect(() => {
+    let cancelled = false;
+    // After a resize, once the window has settled.
+    const timer = window.setTimeout(
+      () => {
+        // Its code comes only here: in our cities, where most players are, nobody needs it.
+        const load = async () => {
+          const { loadTiles, paintTiles } = await import("./map-tiles");
+          return { map: await loadTiles({ lat, lng }, { width, height }), paintTiles };
+        };
+        load().then(
+          ({ map, paintTiles }) => {
+            if (cancelled || !canvas.current) return;
+            paintTiles(canvas.current, map, tone, Math.min(2, window.devicePixelRatio || 1));
+            setPainted({ width, height });
+            setMapSource("tiles");
+          },
+          () => undefined,
+        );
+      },
+      painted ? 200 : 0,
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // `painted` only says whether to wait, so a new painting does not start another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tone, lat, lng, width, height]);
+
+  return (
+    <canvas
+      ref={canvas}
+      className={styles.mapImage}
+      style={{ left: 0, top: 0, width: painted?.width ?? width, height: painted?.height ?? height }}
+      data-source="tiles"
+      data-loaded={painted ? true : undefined}
+    />
   );
 }
