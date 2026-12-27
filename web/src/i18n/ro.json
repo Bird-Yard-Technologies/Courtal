@@ -60,14 +60,14 @@
     "noSportVenue": "Încă nu sunt baze sportive de {sport}",
     "emptyBody": "Creează un meci și alege locul împreună cu jucătorii.",
     "organise": "Organizează un meci",
-    "failed": "Nu am putut încărca bazele sportive. Încearcă din nou puțin mai târziu.",
+    "failed": "Bazele sportive nu au putut fi încărcate.",
     "booking": "Rezervare",
     "address": "Adresă",
     "openBooking": "Deschide pagina de rezervare",
     "newTab": "se deschide într-o filă nouă",
     "call": "Sună la bază",
     "organiseHere": "Organizează un meci aici",
-    "venueFailed": "Nu am putut încărca baza sportivă. Încearcă din nou puțin mai târziu."
+    "venueFailed": "Baza sportivă nu a putut fi încărcată."
   },
   "games": {
     "title": "Meciuri deschise",
@@ -308,6 +308,8 @@
     "yourLevel": "Tu: {level}"
   },
   "gameCard": {
+    "previousGames": "Meciurile dinainte",
+    "nextGames": "Meciurile următoare",
     "join": "Intră",
     "pending": "În așteptare",
     "in": "Ești în joc",

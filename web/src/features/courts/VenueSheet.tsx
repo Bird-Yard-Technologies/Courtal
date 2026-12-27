@@ -89,7 +89,7 @@ export function VenueSheet({ reference }: { reference: HomeReference }) {
         ) : undefined
       }
     >
-      {venue === null || !parsed ? <p className={styles.failed}>{t.venueFailed}</p> : null}
+      {venue === null || !parsed ? <LoadFailed className={styles.failed} text={t.venueFailed} /> : null}
       {venue ? (
         // Focusable, so the keyboard can scroll the sheet when it is taller than the screen: its buttons
         // stay below, outside the part that scrolls.

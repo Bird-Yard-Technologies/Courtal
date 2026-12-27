@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
 
-import { initialOf } from "@/components/cards";
+import { CardRow, CardRowItem, initialOf } from "@/components/cards";
 import { CityPill, ProfileButton, showToast } from "@/components/chrome";
-import { Button } from "@/components/controls";
+import { Button, LoadFailed } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { MapCredit } from "@/components/shell";
 import { format } from "@/i18n";
@@ -19,6 +19,7 @@ import { browserApi } from "@/lib/api/browser";
 import { bucharestHour } from "@/lib/dates";
 import { setMainSport, useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
+import { must, useLoaded } from "@/lib/use-loaded";
 import type { RequestsReference } from "@/features/requests/request";
 import { SignUpCards } from "@/features/groups/SignUpCards";
 import { useMyRequests } from "@/features/requests/requests-data";
@@ -49,30 +50,15 @@ function useHour(): number | null {
 
 /** The open games for one city and sport. `null` when they could not be loaded. */
 function useOpenGames(query: { cityId: string; sportId: string } | null): OpenGame[] | null | undefined {
-  const key = query ? `${query.cityId}:${query.sportId}` : "";
-  const [loaded, setLoaded] = useState<{ key: string; games: OpenGame[] | null }>();
-
-  useEffect(() => {
-    if (!query) return;
-    let current = true;
+  return useLoaded(query && `${query.cityId}:${query.sportId}`, async () => {
+    const { cityId, sportId } = query!;
     const askedAt = performance.now();
-    browserApi()
-      .GET("/api/v1/open-games", { params: { query: { cityId: query.cityId, sportId: query.sportId } } })
-      .then(({ data }) => {
-        if (!current) return;
-        setLoaded({ key, games: data?.items ?? null });
-        // The list is newer than what the game sheet saw before it was asked for.
-        if (data) listLoaded(askedAt);
-      })
-      .catch(() => current && setLoaded({ key, games: null }));
-    return () => {
-      current = false;
-    };
-    // The key stands for the query.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  return loaded?.key === key ? loaded.games : undefined;
+    const { data } = await browserApi().GET("/api/v1/open-games", { params: { query: { cityId, sportId } } });
+    const { items } = must(data);
+    // The list is newer than what the game sheet saw before it was asked for.
+    listLoaded(askedAt);
+    return items;
+  });
 }
 
 /** The city, notifications, chats and profile at the top of Home. */
@@ -209,7 +195,7 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
         reference={reference}
         enabled={!!me}
         className={styles.section}
-        listClassName={styles.carousel}
+        inARow
       />
 
       <section className={styles.section} aria-labelledby="open-games">
@@ -221,16 +207,16 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
             {t.seeAll}
           </Link>
         </div>
-        {games === null ? <p className={styles.note}>{t.gamesFailed}</p> : null}
+        {games === null ? <LoadFailed className={styles.note} text={t.gamesFailed} /> : null}
         {games && games.length === 0 ? <p className={styles.note}>{t.noGames}</p> : null}
         {games && games.length > 0 ? (
-          <ul className={styles.carousel}>
+          <CardRow>
             {games.map((game) => (
-              <li key={game.id} className={styles.slide}>
+              <CardRowItem key={game.id}>
                 <OpenGameCard game={game} reference={reference} />
-              </li>
+              </CardRowItem>
             ))}
-          </ul>
+          </CardRow>
         ) : null}
       </section>
 

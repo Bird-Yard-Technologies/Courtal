@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
+import { useLoadVersion } from "@/lib/load-again";
 
 import { withVenues, type Venue } from "./courts";
 
@@ -55,8 +56,10 @@ export function useVenueList(query: VenueQuery | null): {
 } {
   const q = query?.q.trim() ?? "";
   const key = query ? JSON.stringify([query.cityId, query.sportId, q, query.byDistance]) : null;
+  const again = useLoadVersion();
   const [loaded, setLoaded] = useState<{
     key: string;
+    again: number;
     cityId: string;
     venues: Venue[] | null;
     nextCursor: string | null;
@@ -87,11 +90,18 @@ export function useVenueList(query: VenueQuery | null): {
           if (!data) throw new Error("not loaded");
           rememberVenues(data.items);
           if (!current) return;
-          setLoaded({ key, cityId, venues: data.items, nextCursor: data.nextCursor ?? null });
+          setLoaded({ key, again, cityId, venues: data.items, nextCursor: data.nextCursor ?? null });
           // Every venue of the city was asked for: this is the city's own count.
           if (!q && sportId === "all") setCounted({ cityId, total: data.total ?? data.items.length });
         })
-        .catch(() => current && setLoaded({ key, cityId, venues: null, nextCursor: null }));
+        .catch(
+          () =>
+            current &&
+            // What is there stays when loading it again fails.
+            setLoaded((was) =>
+              was?.key === key && was.venues ? was : { key, again, cityId, venues: null, nextCursor: null },
+            ),
+        );
     };
     const timer = window.setTimeout(load, q ? TYPING_PAUSE_MS : 0);
     return () => {
@@ -100,7 +110,7 @@ export function useVenueList(query: VenueQuery | null): {
     };
     // The key stands for the query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, again]);
 
   // With a search or a chip on, the city's count is asked for on its own.
   const cityId = query?.cityId;
@@ -117,10 +127,11 @@ export function useVenueList(query: VenueQuery | null): {
     return () => {
       current = false;
     };
-  }, [needsCount, cityId]);
+  }, [needsCount, cityId, again]);
 
   // Another city's venues never stay on screen.
-  const here = query && loaded?.cityId === query.cityId ? loaded : undefined;
+  const here =
+    query && loaded?.cityId === query.cityId && (loaded.venues || loaded.again === again) ? loaded : undefined;
   async function more() {
     if (!here?.venues || !here.nextCursor || here.key !== key) return true;
     try {
@@ -155,20 +166,22 @@ export function useVenueList(query: VenueQuery | null): {
  * `undefined` while loading, `null` when it could not be loaded.
  */
 export function useVenue(venueId: string | undefined): Venue | null | undefined {
-  const [loaded, setLoaded] = useState<{ id: string; venue: Venue | null }>();
+  const again = useLoadVersion();
+  const [loaded, setLoaded] = useState<{ id: string; again: number; venue: Venue | null }>();
   const cached = venueId ? known.get(venueId) : undefined;
-  const needsLoad = !!venueId && !cached && loaded?.id !== venueId;
+  const here = loaded?.id === venueId && (loaded?.venue || loaded?.again === again) ? loaded : undefined;
+  const needsLoad = !!venueId && !cached && !here;
 
   useEffect(() => {
     if (!needsLoad || !venueId) return;
     let current = true;
-    void loadVenue(venueId).then((venue) => current && setLoaded({ id: venueId, venue }));
+    void loadVenue(venueId).then((venue) => current && setLoaded({ id: venueId, again, venue }));
     return () => {
       current = false;
     };
-  }, [needsLoad, venueId]);
+  }, [needsLoad, venueId, again]);
 
   if (!venueId) return undefined;
   if (cached) return cached;
-  return loaded?.id === venueId ? loaded.venue : undefined;
+  return here?.venue;
 }

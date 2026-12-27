@@ -33,9 +33,11 @@
 
 .greetingRow {
   display: flex;
+  /* With large text the sport button goes under the greeting instead of over it. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 0 10px;
   /* The sport button's height from the start, so nothing moves when it appears. */
   min-height: max(44px, 2.25rem);
   /* Centred where the prototype's 36 px row is, and the headline as close under it. */
@@ -44,6 +46,7 @@
 }
 
 .greeting {
+  flex: 1 1 8rem;
   min-width: 0;
   margin: 0;
   font-size: 0.9375rem;
@@ -92,6 +95,7 @@
 .sportMenu {
   position: relative;
   flex: none;
+  margin-left: auto;
 }
 
 /* A 36 px glass chip in the prototype, inside a 44 px tap target. With larger text the chip grows. */
@@ -243,34 +247,6 @@
   font-size: 0.9375rem;
   font-weight: 500;
   color: var(--color-ink-2);
-}
-
-/* Cards 304 px wide that snap to the left edge, running to the screen's edges. */
-.carousel {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 0 -20px;
-  padding: 4px 20px 18px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding: 0 20px;
-  scrollbar-width: none;
-  list-style: none;
-}
-
-.carousel::-webkit-scrollbar {
-  display: none;
-}
-
-.slide {
-  flex: none;
-  width: min(19rem, calc(100vw - 56px));
-  scroll-snap-align: start;
-}
-
-.slide > * {
-  width: 100%;
 }
 
 /* ---------- What's happening ---------- */

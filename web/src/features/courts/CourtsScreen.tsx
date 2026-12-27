@@ -98,7 +98,7 @@ export function CourtsScreen({ reference }: { reference: HomeReference }) {
         ))}
       </div>
 
-      {venues === null ? <p className={styles.note}>{t.failed}</p> : null}
+      {venues === null ? <LoadFailed className={styles.note} text={t.failed} /> : null}
 
       {shown.length ? (
         <ul className={styles.cards} aria-busy={list.busy || undefined}>

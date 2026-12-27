@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { browserApi, csrfHeaders } from "./api/browser";
 import type { components } from "./api/schema";
+import { onLoadAgain } from "./load-again";
 
 export type Me = components["schemas"]["Me"];
 
@@ -59,6 +60,12 @@ export function useMe(): MeState {
   );
   useEffect(() => {
     void loadMe();
+    return onLoadAgain(() => {
+      // The first screen to hear it asks; the others find it on its way.
+      if (state.status !== "failed") return;
+      resetMe();
+      void loadMe();
+    });
   }, []);
   return current;
 }
