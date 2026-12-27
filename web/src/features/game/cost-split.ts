@@ -26,12 +26,15 @@ export type Draft = {
   details: Record<Exclude<PaymentMethod, "cash">, string>;
 };
 
-/** The draft for a cost split as the API gives it. Revolut is chosen until the organiser picks, as in the prototype. */
-export function draftOf(split: CostSplit): Draft {
+/**
+ * The draft for a cost split as the API gives it. Revolut is chosen until the organiser picks, as in the prototype.
+ * Until a price is saved, it is that of the court booked in Courtal, when there is one.
+ */
+export function draftOf(split: CostSplit, courtPriceRon?: number | null): Draft {
   const method = split.method ?? "revolut";
   const details = { revolut: "", transfer: "" };
   if (method !== "cash" && split.paymentDetails) details[method] = split.paymentDetails;
-  return { price: split.priceRon === null ? "" : String(split.priceRon), method, details };
+  return { price: String(split.priceRon ?? (courtPriceRon || "")), method, details };
 }
 
 /** Only the digits of what was typed, as the prototype's price field keeps it. */
