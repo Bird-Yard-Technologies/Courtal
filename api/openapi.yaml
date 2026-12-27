@@ -59,6 +59,14 @@ tags:
       Courts and the places that have them, for the Courts tab, the venue sheet, the venue search and map in Organise.
       Venues across Romania (decision D5): only Courtal's own data, from OpenStreetMap, Booksport and each venue's
       own pages. Nothing from Google is stored but a place id, and no endpoint returns Google data.
+  - name: court-bookings
+    description: |
+      Booking a court in the app (decision D35), at the venues that use the venue calendar (`VenueDetail.courtBooking`).
+      One calendar for the app, the WhatsApp bot and the venue's own staff: a court is never booked twice. Nobody sees
+      who holds a taken time. The venue sees the player's name, and their phone number only if they linked WhatsApp;
+      the app says so before booking.
+  - name: my-whatsapp
+    description: Linking the player's own WhatsApp number to their account, so the bot and the app show the same bookings.
   - name: places
     description: |
       The towns and communes of Romania (decision D5): searching for one, finding the one a location is in, and the
@@ -2723,6 +2731,277 @@ paths:
         "404":
           $ref: "#/components/responses/VenueNotFound"
 
+  /api/v1/venues/{venueId}/court-times:
+    parameters:
+      - name: venueId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [court-bookings]
+      operationId: getCourtTimes
+      summary: A venue's free and taken times on a day
+      description: |
+        Every start inside the opening hours for this sport and length, soonest first. Times too close to now are left
+        out, and a day the venue is closed has none. A taken time never says who has it or why.
+      parameters:
+        - name: day
+          in: query
+          required: true
+          description: In Europe/Bucharest, from today to `rules.maxDaysAhead` days ahead. Any other day has no times.
+          schema:
+            type: string
+            format: date
+        - name: sportId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: lengthMinutes
+          in: query
+          required: true
+          description: One of `rules.lengthsMinutes`.
+          schema:
+            type: integer
+            format: int32
+            minimum: 30
+            maximum: 480
+      responses:
+        "200":
+          description: The day's times.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourtTimes"
+              examples:
+                evening:
+                  $ref: "#/components/examples/CourtTimes"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/VenueNotBookable"
+
+  /api/v1/me/court-bookings:
+    get:
+      tags: [court-bookings]
+      operationId: getMyCourtBookings
+      summary: My court bookings
+      description: |
+        Made in the app, or from the WhatsApp number linked to my account.
+        - `upcoming`: confirmed ones that have not ended, soonest first.
+        - `past`: ended or cancelled ones, newest first.
+      parameters:
+        - name: when
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [upcoming, past]
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of bookings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyCourtBookingsPage"
+              examples:
+                one:
+                  $ref: "#/components/examples/MyCourtBookingsPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [court-bookings]
+      operationId: bookCourt
+      summary: Book a court
+      description: |
+        Confirmed at once. The first free court in the venue's order is booked. Paid at the venue, never here.
+
+        Send a new `idempotencyKey` for each booking the player makes, and the same one when repeating a request that
+        got no answer: it then returns the booking already made.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyCourtBookingInput"
+            examples:
+              tennis:
+                $ref: "#/components/examples/MyCourtBookingInput"
+      responses:
+        "201":
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyCourtBooking"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MyCourtBooking"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/VenueNotBookable"
+        "409":
+          $ref: "#/components/responses/CourtBookingRefused"
+
+  /api/v1/me/court-bookings/{bookingId}:
+    parameters:
+      - $ref: "#/components/parameters/MyCourtBookingId"
+    get:
+      tags: [court-bookings]
+      operationId: getMyCourtBooking
+      summary: One of my court bookings
+      responses:
+        "200":
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyCourtBooking"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MyCourtBooking"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MyCourtBookingNotFound"
+
+  /api/v1/me/court-bookings/{bookingId}/move:
+    parameters:
+      - $ref: "#/components/parameters/MyCourtBookingId"
+    post:
+      tags: [court-bookings]
+      operationId: moveMyCourtBooking
+      summary: Move my booking to another time
+      description: |
+        At the same venue, for the same sport, following the same rules as a new booking, and until `changeUntil`. The
+        old time is given up only when the new one is booked. The price is the new time's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyCourtBookingMove"
+            example:
+              startsAt: "2026-12-30T17:00:00Z"
+              lengthMinutes: 60
+              priceRon: 150
+      responses:
+        "200":
+          description: The moved booking.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyCourtBooking"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MyCourtBooking"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MyCourtBookingNotFound"
+        "409":
+          $ref: "#/components/responses/CourtBookingRefused"
+
+  /api/v1/me/court-bookings/{bookingId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/MyCourtBookingId"
+    post:
+      tags: [court-bookings]
+      operationId: cancelMyCourtBooking
+      summary: Cancel my booking
+      description: Until `changeUntil`; after that only the venue can. One already cancelled is fine.
+      responses:
+        "200":
+          description: The cancelled booking.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyCourtBooking"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MyCourtBooking"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MyCourtBookingNotFound"
+        "409":
+          $ref: "#/components/responses/CourtBookingRefused"
+
+  /api/v1/me/whatsapp:
+    get:
+      tags: [my-whatsapp]
+      operationId: getMyWhatsApp
+      summary: Whether my WhatsApp is linked
+      description: The number itself is never in an answer.
+      responses:
+        "200":
+          description: The link's state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyWhatsApp"
+              example:
+                linkedAt: "2026-12-27T10:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags: [my-whatsapp]
+      operationId: unlinkMyWhatsApp
+      summary: Unlink my WhatsApp
+      description: |
+        Bookings made from that number no longer show in my account; the venue still has them. Fine when nothing is
+        linked.
+      responses:
+        "204":
+          description: Nothing is linked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/whatsapp/link:
+    post:
+      tags: [my-whatsapp]
+      operationId: startWhatsAppLink
+      summary: Get a WhatsApp link with a one-time code
+      description: |
+        Opens a chat with Courtal's bot with the code typed in. Sending it from their own WhatsApp links that number to
+        this account. The code works once, for 15 minutes, and a new one replaces it. A number linked to another
+        account moves to this one after a confirmation in the chat.
+      responses:
+        "200":
+          description: The link to open.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppLink"
+              example:
+                url: https://wa.me/40700000000?text=Conectare%20K7M2Q9XD
+                expiresAt: "2026-12-27T10:15:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: "`whatsapp-unavailable`: this server has no WhatsApp number."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/whatsapp-unavailable
+                title: WhatsApp unavailable
+                status: 503
+                detail: WhatsApp is not available right now.
+
   /api/v1/me/stats:
     get:
       tags: [stats]
@@ -5041,6 +5320,40 @@ paths:
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
 
+  /api/v1/management/app-bookings:
+    put:
+      tags: [management-settings]
+      operationId: setManagedVenueAppBookings
+      summary: Let players book in the Courtal app, or stop it
+      description: |
+        Off for a new venue: turn it on once the bookings the venue already has are in the calendar, or courts get
+        booked twice. While it is off, the app does not offer the venue's courts. Bookings already made stay, and
+        their players can still cancel them. A venue that is not in Courtal's list (`courtalVenueId`) never shows in
+        the app.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManagedVenueAppBookings"
+            example:
+              enabled: true
+      responses:
+        "200":
+          description: The switch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedVenueAppBookings"
+              example:
+                enabled: true
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+
   /api/v1/management/members:
     get:
       tags: [management-members]
@@ -5821,6 +6134,13 @@ components:
       schema:
         type: string
         format: uuid
+    MyCourtBookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     Cursor:
       name: cursor
       in: query
@@ -6283,7 +6603,7 @@ components:
       description: |
         A venue with everything known about it. Some details are still missing for many venues; they are `null` or
         empty, and the venue sheet leaves them out. Every detail is Courtal's own (D5): none comes from Google.
-      required: [id, cityId, place, name, shortName, sportIds, bookingMethod, bookingNote, address, location, locationSource, distanceKm, bookingUrl, phone, photos]
+      required: [id, cityId, place, name, shortName, sportIds, bookingMethod, bookingNote, address, location, locationSource, distanceKm, bookingUrl, phone, photos, courtBooking]
       properties:
         id:
           type: string
@@ -6341,6 +6661,11 @@ components:
           items:
             type: string
             format: uri
+        courtBooking:
+          description: How its courts are booked in Courtal (decision D35). `null` when they are not.
+          oneOf:
+            - $ref: "#/components/schemas/VenueCourtBooking"
+            - type: "null"
 
     VenuesList:
       type: object
@@ -9399,7 +9724,7 @@ components:
       description: |
         A venue that uses the calendar (decision D31). Not a `Venue`, which is Courtal's public list of places; it can
         point to one.
-      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp]
+      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp, appBookings]
       properties:
         id:
           type: string
@@ -9426,6 +9751,8 @@ components:
           $ref: "#/components/schemas/ManagedPrices"
         whatsapp:
           $ref: "#/components/schemas/ManagedVenueWhatsApp"
+        appBookings:
+          $ref: "#/components/schemas/ManagedVenueAppBookings"
 
     ManagedVenueSlug:
       type: string
@@ -9499,6 +9826,183 @@ components:
           oneOf:
             - $ref: "#/components/schemas/OpeningHoursInput"
             - type: "null"
+
+    ManagedVenueAppBookings:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+
+    VenueCourtBooking:
+      type: object
+      required: [sportIds, rules]
+      properties:
+        sportIds:
+          type: array
+          description: The sports its courts can be booked for.
+          items:
+            type: string
+        rules:
+          $ref: "#/components/schemas/ManagedBookingRules"
+
+    CourtTimes:
+      type: object
+      required: [day, sportId, lengthMinutes, memberUntil, times]
+      properties:
+        day:
+          type: string
+          format: date
+        sportId:
+          type: string
+        lengthMinutes:
+          type: integer
+          format: int32
+        memberUntil:
+          type: [string, "null"]
+          format: date
+          description: |
+            The last day of my membership ("abonament") when it is valid on this day, so the prices are a member's.
+            `null` otherwise.
+        times:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourtTime"
+
+    CourtTime:
+      type: object
+      required: [startsAt, endsAt, priceRon]
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        priceRon:
+          type: [integer, "null"]
+          format: int32
+          description: What this booking costs, in whole RON. `null` when every court is taken then.
+
+    MyCourtBookingInput:
+      type: object
+      required: [venueId, sportId, startsAt, lengthMinutes, priceRon, idempotencyKey]
+      properties:
+        venueId:
+          type: string
+          maxLength: 100
+        sportId:
+          type: string
+          maxLength: 40
+        startsAt:
+          type: string
+          format: date-time
+        lengthMinutes:
+          type: integer
+          format: int32
+          minimum: 30
+          maximum: 480
+        priceRon:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The price the player saw. If it has changed, nothing is booked (`price-changed`).
+        idempotencyKey:
+          type: string
+          format: uuid
+
+    MyCourtBookingMove:
+      type: object
+      required: [startsAt, lengthMinutes, priceRon]
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        lengthMinutes:
+          type: integer
+          format: int32
+          minimum: 30
+          maximum: 480
+        priceRon:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The price the player saw for the new time.
+
+    MyCourtBooking:
+      type: object
+      required: [id, venueId, venueName, courtName, sportId, startsAt, endsAt, lengthMinutes, priceRon, member, status, cancelledBy, changeUntil]
+      properties:
+        id:
+          type: string
+          format: uuid
+        venueId:
+          type: [string, "null"]
+          description: The venue in Courtal's list, for its sheet. `null` when it is not in it.
+        venueName:
+          type: string
+        courtName:
+          type: string
+        sportId:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        lengthMinutes:
+          type: integer
+          format: int32
+        priceRon:
+          type: integer
+          format: int32
+          description: In whole RON, paid at the venue. Kept from when it was booked or last moved.
+        member:
+          type: boolean
+          description: Whether the price is a member's ("abonament").
+        status:
+          type: string
+          enum: [confirmed, cancelled]
+        cancelledBy:
+          type: [string, "null"]
+          enum: [me, venue, null]
+          description: "`null` while it is confirmed."
+        changeUntil:
+          type: string
+          format: date-time
+          description: Until when I can move or cancel it myself.
+
+    MyCourtBookingsPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyCourtBooking"
+        nextCursor:
+          type: [string, "null"]
+
+    MyWhatsApp:
+      type: object
+      required: [linkedAt]
+      properties:
+        linkedAt:
+          type: [string, "null"]
+          format: date-time
+          description: "`null` when no number is linked."
+
+    WhatsAppLink:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
 
     CourtMembers:
       type: object
@@ -9990,8 +10494,8 @@ components:
           description: Only a `confirmed` booking holds the court. More values may come with decision D33.
         source:
           type: string
-          enum: [manual, whatsapp]
-          description: Who made it, an admin or a player through the bot. A `whatsapp` player hears about changes.
+          enum: [manual, whatsapp, app]
+          description: Made by an admin, by a player through the WhatsApp bot, or by a player in the app. Players hear about changes.
         version:
           type: integer
           format: int32
@@ -10362,6 +10866,49 @@ components:
             title: Not a venue admin
             status: 403
             detail: This account does not manage a venue.
+    VenueNotBookable:
+      description: "`venue-not-bookable`: no such venue, or its courts cannot be booked in the app."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/venue-not-bookable
+            title: Venue not bookable
+            status: 404
+            detail: This venue cannot be booked in Courtal.
+    MyCourtBookingNotFound:
+      description: "`booking-not-found`: I have no such booking."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/booking-not-found
+            title: Booking not found
+            status: 404
+            detail: This booking does not exist.
+    CourtBookingRefused:
+      description: |
+        Nothing was changed. `type` says why:
+        - `slot-taken`: someone else has just taken the last free court. Load the times again.
+        - `price-changed`: the price is no longer the one sent. Load the times again and show the new one.
+        - `closed`: the venue is not open for all of that time.
+        - `too-soon`, `too-far-ahead`: outside the venue's rules for how early or late to book.
+        - `length-not-offered`, `sport-not-offered`, `not-on-the-grid`: not something the venue offers.
+        - `too-late-to-change`: `changeUntil` has passed. The venue can still move or cancel it.
+        - `booking-cancelled`: it was cancelled already, so it cannot move.
+        - `too-many-bookings`: the player already has 10 upcoming bookings at this venue.
+        - `idempotency-key-reused`: the key was used for a different booking.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/slot-taken
+            title: Time taken
+            status: 409
+            detail: Someone has just booked this time.
     CourtMemberNotFound:
       description: "`member-not-found`: no such member at this venue."
       content:
@@ -11070,6 +11617,8 @@ components:
         whatsapp:
           enabled: true
           link: https://wa.me/40700000000?text=Rezervare%20demo
+        appBookings:
+          enabled: false
     ManagedVenueNew:
       summary: A new venue, before its first court
       value:
@@ -11120,6 +11669,8 @@ components:
         whatsapp:
           enabled: false
           link: https://wa.me/40700000000?text=Rezervare%20demo
+        appBookings:
+          enabled: false
     ScheduleDay:
       summary: One day, every court
       value:
@@ -11580,6 +12131,61 @@ components:
         endsAt: "2026-12-18T09:00:00Z"
         lengthMinutes: 120
         version: 1
+    CourtTimes:
+      summary: One evening, with a time nobody can book any more
+      value:
+        day: "2026-12-29"
+        sportId: tennis
+        lengthMinutes: 60
+        memberUntil: null
+        times:
+          - { startsAt: "2026-12-29T16:00:00Z", endsAt: "2026-12-29T17:00:00Z", priceRon: 150 }
+          - { startsAt: "2026-12-29T16:30:00Z", endsAt: "2026-12-29T17:30:00Z", priceRon: null }
+          - { startsAt: "2026-12-29T17:00:00Z", endsAt: "2026-12-29T18:00:00Z", priceRon: 150 }
+    MyCourtBookingInput:
+      summary: An hour of tennis
+      value:
+        venueId: enjoy
+        sportId: tennis
+        startsAt: "2026-12-29T17:00:00Z"
+        lengthMinutes: 60
+        priceRon: 150
+        idempotencyKey: 8d1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b
+    MyCourtBooking:
+      summary: An hour of tennis
+      value:
+        id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d10
+        venueId: enjoy
+        venueName: "Clubul de Tenis „Enjoy”"
+        courtName: "Teren 1"
+        sportId: tennis
+        startsAt: "2026-12-29T17:00:00Z"
+        endsAt: "2026-12-29T18:00:00Z"
+        lengthMinutes: 60
+        priceRon: 150
+        member: false
+        status: confirmed
+        cancelledBy: null
+        changeUntil: "2026-12-29T13:00:00Z"
+    MyCourtBookingsPage:
+      summary: One booking
+      value:
+        items:
+          - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d10
+            venueId: enjoy
+            venueName: "Clubul de Tenis „Enjoy”"
+            courtName: "Teren 1"
+            sportId: tennis
+            startsAt: "2026-12-29T17:00:00Z"
+            endsAt: "2026-12-29T18:00:00Z"
+            lengthMinutes: 60
+            priceRon: 150
+            member: false
+            status: confirmed
+            cancelledBy: null
+            changeUntil: "2026-12-29T13:00:00Z"
+        nextCursor: null
+
     ManagedPricesSummer:
       summary: Dearer on weekday evenings, with floodlights
       value:
@@ -12016,6 +12622,7 @@ components:
         bookingUrl: https://complexclujana.ro/terenuri-tenis/
         phone: 0752 253 650
         photos: []
+        courtBooking: null
     VenuesList:
       summary: Tennis venues in Cluj-Napoca, nearest first
       value:
@@ -12046,6 +12653,7 @@ components:
             bookingUrl: https://complexclujana.ro/terenuri-tenis/
             phone: 0752 253 650
             photos: []
+            courtBooking: null
         nextCursor: eyJkIjoxLjgsImlkIjoiY2x1amFuYSJ9
         total: 5
     VenuePins:

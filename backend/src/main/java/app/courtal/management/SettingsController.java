@@ -13,6 +13,7 @@ import app.courtal.api.model.ManagedCourtSavedDto;
 import app.courtal.api.model.ManagedPriceDto;
 import app.courtal.api.model.ManagedPriceExtraDto;
 import app.courtal.api.model.ManagedPricesDto;
+import app.courtal.api.model.ManagedVenueAppBookingsDto;
 import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.ManagedVenueWhatsAppInputDto;
 import app.courtal.api.model.OpeningDayDto;
@@ -305,6 +306,11 @@ class SettingsController implements ManagementSettingsApi {
         store.setWhatsApp(venue, in.getEnabled());
         CalendarStore.Venue v = store.venue(venue).orElseThrow();
         return ResponseEntity.ok(new ManagedVenueWhatsAppDto(v.whatsappEnabled(), views.link(v.slug())));
+    }
+
+    @Override
+    public ResponseEntity<ManagedVenueAppBookingsDto> setManagedVenueAppBookings(ManagedVenueAppBookingsDto in) {
+        throw ApiException.notImplemented("Booking in the app (COURTAL-274)");
     }
 
     // ---------------------------------------------------------------- helpers

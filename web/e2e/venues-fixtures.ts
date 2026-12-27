@@ -97,6 +97,7 @@ const full = (v: FakeVenue, near?: { lat: number; lng: number }) => ({
   bookingUrl: null,
   phone: null,
   photos: [],
+  courtBooking: null,
 });
 
 export async function setUpVenues(page: Page, venues: FakeVenue[] = VENUES): Promise<VenuesServer> {

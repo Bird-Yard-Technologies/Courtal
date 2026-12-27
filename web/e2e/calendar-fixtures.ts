@@ -132,6 +132,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     },
     prices: { prices: [], extras: [] },
     whatsapp: { enabled: true, link: null },
+    appBookings: { enabled: false },
   };
   await page.route("**/api/v1/management/venue", (route) => route.fulfill({ json: venue }));
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
