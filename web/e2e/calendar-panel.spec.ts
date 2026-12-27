@@ -271,7 +271,6 @@ test("a booking changed by someone else first is shown as it is now", async ({ p
     one.customerName === "Ionescu D." ? { ...one, paid: true, version: 2 } : one,
   );
   await open.getByRole("button", { name: "Salvează" }).click();
-  await expect(open.getByRole("alert").first()).toContainText("Altcineva a schimbat-o între timp.");
   // What a colleague changed is said, and what was typed stays (COURTAL-359).
   await expect(open.getByRole("alert").first()).toHaveText(
     "Altcineva a schimbat între timp: Plătit. Ce ai completat tu a rămas, dar nu e salvat încă.",
@@ -332,7 +331,9 @@ test("a booking moved elsewhere shows as it is now before anything is saved (COU
   );
   // The calendar asks again by itself.
   await page.clock.runFor(31_000);
-  await expect(open.getByRole("alert").filter({ hasText: "Altcineva a schimbat-o" })).toBeVisible();
+  await expect(
+    open.getByRole("alert").filter({ hasText: "Altcineva a schimbat între timp: Ora: 14:00." }),
+  ).toBeVisible();
   await expect(open.getByRole("combobox", { name: "Ora" })).toHaveValue(String(14 * 60));
   expect(calendar.changes).toEqual([]);
 
@@ -690,7 +691,7 @@ test("a booking that repeats changes and is cancelled alone, or with the next on
   await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Anulează" }).click();
   const question = page.getByRole("alertdialog", { name: "Anulezi rezervarea?" });
   await question.getByRole("checkbox", { name: "Și în săptămânile următoare" }).check();
-  await expect(question).toContainText("S-au încasat 120 lei pentru toate.");
+  await expect(question).toContainText("S-au încasat 240 lei pentru toate.");
   await expectLayoutOk(page, { within: "dialog[open]" });
   await question.getByRole("button", { name: "Anulează" }).click();
   await expect(page.getByRole("status").getByText("Rezervările au fost anulate")).toBeVisible();
