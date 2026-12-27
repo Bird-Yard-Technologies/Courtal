@@ -2237,6 +2237,8 @@ paths:
       description: |
         "Send request" on the Find a match sheet. The request stays open until the person cancels it; matches are
         listed with `GET /api/v1/me/match-requests/{requestId}/matches`.
+        Sending the same search again while its request is open does not make another one: the open one comes back
+        with 200.
       requestBody:
         required: true
         content:
@@ -2249,6 +2251,12 @@ paths:
               perDay:
                 $ref: "#/components/examples/MatchRequestInputPerDay"
       responses:
+        "200":
+          description: The same request is already open. This is it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchRequest"
         "201":
           description: Sent.
           content:
