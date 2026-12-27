@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 class WhatsAppChats {
 
     static final Duration FORGET_AFTER = Duration.ofDays(30);
+    private static final Duration FREELY = Duration.ofHours(24).minusMinutes(5);
 
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -58,10 +59,16 @@ class WhatsAppChats {
     }
 
     /** When the player last wrote, or {@code null}: Meta takes free messages for 24 hours after it. */
-    Instant lastMessageAt(String phone) {
+    private Instant lastMessageAt(String phone) {
         List<Timestamp> at =
                 jdbc.queryForList("SELECT last_message_at FROM whatsapp_chats WHERE phone = ?", Timestamp.class, phone);
         return at.isEmpty() ? null : at.getFirst().toInstant();
+    }
+
+    /** Whether the bot may write to them without a template: Meta's 24 hours, less a little for a message on its way. */
+    boolean mayWriteFreely(String phone) {
+        Instant last = lastMessageAt(phone);
+        return last != null && last.isAfter(clock.instant().minus(FREELY));
     }
 
     /** Whether this number asked for no reminders (COURTAL-280). */

@@ -14,8 +14,8 @@ class BotCalendarEvents implements CalendarEventHandler {
     }
 
     @Override
-    public void handle(CalendarEvent e) {
-        events.tell(
+    public Answer handle(CalendarEvent e) {
+        return events.tell(
                 e.type(),
                 InAppCalendar.booking(e.booking()),
                 e.previousCourtName(),

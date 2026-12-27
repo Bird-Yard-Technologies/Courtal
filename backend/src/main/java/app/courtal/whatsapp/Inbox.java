@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.management.PlayersToCall;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -25,10 +26,12 @@ class Inbox {
     private final JdbcTemplate jdbc;
     private final MessageHandler handler;
     private final WhatsAppSettings settings;
+    private final PlayersToCall toCall;
     private final Clock clock;
     private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
 
-    Inbox(JdbcTemplate jdbc, MessageHandler handler, WhatsAppSettings settings, Clock clock) {
+    Inbox(JdbcTemplate jdbc, MessageHandler handler, WhatsAppSettings settings, PlayersToCall toCall, Clock clock) {
+        this.toCall = toCall;
         this.jdbc = jdbc;
         this.handler = handler;
         this.settings = settings;
@@ -36,6 +39,7 @@ class Inbox {
     }
 
     void accept(JsonNode body) {
+        WebhookBody.notDelivered(body).forEach(toCall::notDelivered);
         List<IncomingMessage> messages = WebhookBody.messages(body);
         for (IncomingMessage m : messages) {
             if (!firstTime(m.id())) {

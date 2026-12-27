@@ -3,9 +3,6 @@ package app.courtal.whatsapp;
 import app.courtal.management.BookingReminderMessages;
 import app.courtal.management.CalendarStore.Booking;
 import app.courtal.whatsapp.WhatsAppSender.Choice;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -18,29 +15,23 @@ import org.springframework.stereotype.Component;
 @Component
 class BotReminders implements BookingReminderMessages {
 
-    /** Meta's 24 hours, less a little for a message on its way. */
-    static final Duration FREELY = Duration.ofHours(24).minusMinutes(5);
-
     private final WhatsAppSettings settings;
     private final WhatsAppTemplates templates;
     private final WhatsAppChats chats;
     private final WhatsAppSender sender;
     private final Assistant assistant;
-    private final Clock clock;
 
     BotReminders(
             WhatsAppSettings settings,
             WhatsAppTemplates templates,
             WhatsAppChats chats,
             WhatsAppSender sender,
-            Assistant assistant,
-            Clock clock) {
+            Assistant assistant) {
         this.settings = settings;
         this.templates = templates;
         this.chats = chats;
         this.sender = sender;
         this.assistant = assistant;
-        this.clock = clock;
     }
 
     @Override
@@ -57,8 +48,7 @@ class BotReminders implements BookingReminderMessages {
         String venue = r.venue().name();
         String when = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
 
-        Instant last = chats.lastMessageAt(phone);
-        boolean freely = last != null && last.isAfter(clock.instant().minus(FREELY));
+        boolean freely = chats.mayWriteFreely(phone);
         if (freely) {
             String text = Texts.t(chat, "Reminder: you have a booking at ", "Reamintire: ai o rezervare la ") + venue
                     + ". " + when + ".";
@@ -81,7 +71,12 @@ class BotReminders implements BookingReminderMessages {
         }
         // Its buttons are fixed. A cancel that comes too late gets the venue's number as its answer.
         return sender.template(
-                        phone, template, language, List.of(venue, when), List.of("c:" + b.id(), "menu:mine", "roff"))
+                                phone,
+                                template,
+                                language,
+                                List.of(venue, when),
+                                List.of("c:" + b.id(), "menu:mine", "roff"))
+                        != null
                 ? Outcome.SENT
                 : Outcome.FAILED;
     }

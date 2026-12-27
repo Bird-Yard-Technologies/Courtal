@@ -5140,6 +5140,22 @@ paths:
         "409":
           $ref: "#/components/responses/CourtBookingConflict"
 
+  /api/v1/management/bookings/{bookingId}/called:
+    parameters:
+      - $ref: "#/components/parameters/CourtBookingId"
+    post:
+      tags: [management-bookings]
+      operationId: playerWasCalled
+      summary: Say that the player was called
+      description: Takes the booking out of the schedule's `playersToCall`. Fine when it is not in there.
+      responses:
+        "204":
+          description: Saved.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+
   /api/v1/management/blocks:
     post:
       tags: [management-bookings]
@@ -10564,7 +10580,7 @@ components:
 
     Schedule:
       type: object
-      required: [courts, days, bookings, blocks]
+      required: [courts, days, bookings, blocks, playersToCall]
       properties:
         courts:
           type: array
@@ -10588,6 +10604,35 @@ components:
           description: Soonest first.
           items:
             $ref: "#/components/schemas/CourtBlock"
+        playersToCall:
+          type: array
+          description: |
+            Players who do not know that the venue moved or cancelled their booking, because no message could reach
+            them, whatever days were asked for. Soonest first. `playerWasCalled` takes one out.
+          items:
+            $ref: "#/components/schemas/PlayerToCall"
+
+    PlayerToCall:
+      type: object
+      required: [bookingId, change, customerName, customerPhone, courtName, startsAt]
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        change:
+          type: string
+          enum: [moved, cancelled]
+        customerName:
+          type: [string, "null"]
+        customerPhone:
+          type: string
+        courtName:
+          type: string
+          description: Where the booking is now, or was when it was cancelled.
+        startsAt:
+          type: string
+          format: date-time
+          description: When it is now, or was when it was cancelled.
 
     ScheduleCourt:
       type: object
@@ -12053,6 +12098,13 @@ components:
             endsAt: "2026-12-18T09:00:00Z"
             lengthMinutes: 120
             version: 1
+        playersToCall:
+          - bookingId: 7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d77
+            change: moved
+            customerName: Maria P.
+            customerPhone: "+40700000150"
+            courtName: "Teren 2"
+            startsAt: "2026-12-19T17:00:00Z"
     ScheduleWeek:
       summary: One week, one court
       value:
@@ -12224,6 +12276,7 @@ components:
             endsAt: "2026-12-17T10:00:00Z"
             lengthMinutes: 180
             version: 1
+        playersToCall: []
     CourtBookingNotPaid:
       summary: Not paid yet
       value:
