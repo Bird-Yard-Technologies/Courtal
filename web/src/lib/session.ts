@@ -1,5 +1,6 @@
 import { createApiClient, type ApiClient } from "./api/client";
 import { csrfHeadersFor, readCookie } from "./api/csrf";
+import { forgetDrafts } from "./draft";
 import { isLanguage, LANGUAGE_COOKIE } from "./language";
 import { needsAccountOn } from "./management-host";
 import { SIGNED_IN_COOKIE, SIGNED_IN_MAX_AGE, welcomeAddress } from "./session-paths";
@@ -119,6 +120,7 @@ export function forgetSession() {
   // Signed out, the browser's language decides again (decision D4).
   document.cookie = `${LANGUAGE_COOKIE}=; Max-Age=0; ${cookieScope()}`;
   writeStamp(null);
+  forgetDrafts();
 }
 
 /** Runs one refresh at a time across the browser's tabs, where the browser can (Web Locks). */

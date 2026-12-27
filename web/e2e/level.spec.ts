@@ -295,6 +295,46 @@ test.describe("Level survey", () => {
     await expect(sheet.getByRole("button", { name: "Start" })).toBeVisible();
   });
 
+  test("the browser's Back goes one question back, and a refresh keeps the answers (COURTAL-319)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUpProfile(page, baseURL);
+    await openProfile(page);
+    await openSurvey(page);
+    const sheet = sheetOf(page);
+    await sheet.getByRole("button", { name: "Start" }).click();
+    await sheet.getByRole("radio", { name: "Advanced" }).check();
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await sheet.getByRole("radio").nth(1).check();
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await expect(sheet.getByText("Question 3 of 8")).toBeVisible();
+
+    await page.goBack();
+    await expect(sheet.getByText("Question 2 of 8")).toBeVisible();
+    await expect(sheet.getByRole("radio").nth(1)).toBeChecked();
+    await page.reload();
+    await expect(sheet.getByText("Question 2 of 8")).toBeVisible();
+    await expect(sheet.getByRole("radio").nth(1)).toBeChecked();
+    await page.goBack();
+    await expect(sheet.getByRole("radio", { name: "Advanced" })).toBeChecked();
+    await page.goBack();
+    await expect(sheet.getByRole("button", { name: "Start" })).toBeVisible();
+
+    // Closing in the middle closes the whole sheet, and the next Back does not open it again.
+    await sheet.getByRole("button", { name: "Start" }).click();
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await expect(sheet.getByText("Question 2 of 8")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/profile$/);
+
+    // Signing out would forget them; opening it again does not.
+    await openSurvey(page);
+    await sheet.getByRole("button", { name: "Start" }).click();
+    await expect(sheet.getByRole("radio", { name: "Advanced" })).toBeChecked();
+  });
+
   test("works with the keyboard alone", async ({ page, baseURL, isMobile }) => {
     test.skip(isMobile, "Phones have no keyboard to move focus with.");
     await setUpProfile(page, baseURL);

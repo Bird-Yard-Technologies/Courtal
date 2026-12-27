@@ -125,6 +125,40 @@ test.describe("Organise a game", () => {
     await expect(page).toHaveURL("/");
   });
 
+  test("keeps the form after a refresh, until the game is created or the form is cleared (COURTAL-319)", async ({
+    page,
+  }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    await expect(s.getByRole("button", { name: "Clear the form" })).toHaveCount(0);
+    await fillKitGame(page);
+    await page.reload();
+    await expect(s).toHaveAttribute("data-state", "open");
+    await expect(s.getByRole("button", { name: "Remove Vlad" })).toBeVisible();
+    await expect(s.getByRole("button", { name: "19:00" })).toHaveAttribute("aria-pressed", "true");
+    await expect(s.getByRole("combobox")).toHaveValue("Făget Sport Arena");
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
+
+    await s.getByRole("button", { name: "Clear the form" }).click();
+    const question = page.getByRole("alertdialog", { name: "Clear the form?" });
+    await question.getByRole("button", { name: "Keep it" }).click();
+    await expect(s.getByRole("button", { name: "Remove Vlad" })).toBeVisible();
+    await s.getByRole("button", { name: "Clear the form" }).click();
+    await question.getByRole("button", { name: "Clear" }).click();
+    await expect(s.getByRole("button", { name: "Remove Vlad" })).toHaveCount(0);
+    await page.reload();
+    await expect(s).toHaveAttribute("data-state", "open");
+    await expect(s.getByRole("combobox")).toHaveValue("");
+
+    // A created game leaves an empty form behind.
+    await fillKitGame(page);
+    await createAndReadBody(page);
+    await expect(page).toHaveURL(/sheet=share/);
+    await page.goto("/?sheet=organise");
+    await expect(s).toHaveAttribute("data-state", "open");
+    await expect(s.getByRole("combobox")).toHaveValue("");
+  });
+
   test("asks whether to get told about join requests once the game is created", async ({ page }) => {
     await fakePush(page);
     const notifications = await setUpNotifications(page);
