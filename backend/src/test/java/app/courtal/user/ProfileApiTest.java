@@ -100,7 +100,7 @@ class ProfileApiTest extends IntegrationTest {
         JsonNode me = ok(call("GET", "/api/v1/me", null));
 
         assertThat(me.get("id").asString()).isEqualTo(userId);
-        assertThat(me.get("firstName").asString()).isEqualTo("andrei.pop");
+        assertThat(me.get("firstName").asString()).isEqualTo("Andrei");
         assertThat(me.get("cityId").asString()).isEqualTo("cluj");
         assertThat(me.get("mainSport").asString()).isEqualTo("all");
         assertThat(me.get("sports")).isEmpty();

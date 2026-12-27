@@ -151,7 +151,7 @@ class PasswordResetTest extends IntegrationTest {
         assertThat(email.get("Subject").asString()).isEqualTo("Reset your Courtal password");
         String text = email.get("Text").asString();
         assertThat(text)
-                .startsWith("Hi ana,")
+                .startsWith("Hi Ana,")
                 .contains("It works once, for one hour.")
                 .doesNotContain("!");
         String token = tokenFrom(text);
@@ -208,7 +208,7 @@ class PasswordResetTest extends IntegrationTest {
 
         JsonNode email = emailTo("ioana@example.com");
         assertThat(email.get("Subject").asString()).isEqualTo("Resetează parola Courtal");
-        assertThat(email.get("Text").asString()).startsWith("Salut, ioana,");
+        assertThat(email.get("Text").asString()).startsWith("Salut, Ioana,");
     }
 
     @Test
