@@ -14,7 +14,12 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   reporter: [["list"], ["html", { open: "never" }]],
-  use: { baseURL: "http://localhost:8388", locale: "en-GB", actionTimeout: 20_000, trace: "retain-on-failure" },
+  use: {
+    baseURL: "http://localhost:8388",
+    locale: "en-GB",
+    actionTimeout: 20_000,
+    trace: "retain-on-failure",
+  },
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: /calendar/ },
     { name: "calendar", use: { ...devices["Desktop Chrome"], locale: "ro-RO" }, testMatch: /calendar/ },

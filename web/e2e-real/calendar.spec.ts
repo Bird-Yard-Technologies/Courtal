@@ -20,7 +20,10 @@ test("a player books a court in the app, and the club sees it in its calendar", 
   await (await opened(player, "venue")).getByRole("button", { name: "Book a court" }).click();
   const court = await opened(player, "court");
   // In three days, the last time that is still free.
-  await court.getByRole("button", { name: /^\w+day \d+ \w+$/ }).nth(3).click();
+  await court
+    .getByRole("button", { name: /^\w+day \d+ \w+$/ })
+    .nth(3)
+    .click();
   const free = court.locator("button:enabled").filter({ hasText: /^\d\d:\d\d/ });
   await expect(free.first()).toBeVisible();
   await free.last().click();

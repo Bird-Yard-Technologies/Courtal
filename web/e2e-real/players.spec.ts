@@ -26,7 +26,10 @@ test("an organiser makes a game, a friend joins with the link, and the organiser
   await page.getByRole("button", { name: "Organise a game" }).click();
   const form = await opened(page, "organise");
   await form.getByRole("group", { name: "Sport" }).getByRole("button", { name: "Football" }).click();
-  await form.getByRole("radiogroup", { name: "Format" }).getByRole("radio", { name: "6v6", exact: true }).click();
+  await form
+    .getByRole("radiogroup", { name: "Format" })
+    .getByRole("radio", { name: "6v6", exact: true })
+    .click();
   await form.getByRole("combobox", { name: "Venue" }).fill("Făg");
   await form.getByRole("option").filter({ hasText: "Făget Sport Arena" }).first().click();
   await form.getByRole("group", { name: "Day" }).getByRole("button").nth(4).click();
@@ -39,7 +42,9 @@ test("an organiser makes a game, a friend joins with the link, and the organiser
   expect(answer.status()).toBe(201);
   const game = (await answer.json()) as { id: string };
   // The Share sheet opens by itself, with the invite link.
-  const invite = await (await opened(page, "share"))
+  const invite = await (
+    await opened(page, "share")
+  )
     .getByRole("link", { name: "See what players get" })
     .getAttribute("href");
 
