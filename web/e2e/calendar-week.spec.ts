@@ -88,9 +88,10 @@ test("the arrows move a week, and Azi comes back to this one", async ({ page }) 
   await expect(page).toHaveURL(/\/\?view=week$/);
   await page.getByRole("button", { name: "Săptămâna dinainte" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "7-13 dec" })).toBeVisible();
-  expect(calendar.asked).toEqual(
-    expect.arrayContaining(["2026-12-14", "2026-12-21", "2026-12-28", "2026-12-07"]),
-  );
+  // The heading changes at once; the week's bookings are asked for a moment later.
+  await expect
+    .poll(() => calendar.asked)
+    .toEqual(expect.arrayContaining(["2026-12-14", "2026-12-21", "2026-12-28", "2026-12-07"]));
 });
 
 test("a booking is added from the week, in the same panel as in the day", async ({ page }) => {
