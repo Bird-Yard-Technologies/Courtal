@@ -1,0 +1,14 @@
+# The private copy with only as much room as courtal.ro's server has: 1 vCPU and 1 GB of memory for everything together
+# (COURTAL-295). load.py uses it; see README.md.
+services:
+  postgres:
+    cgroup_parent: /courtal-small
+  backend:
+    cgroup_parent: /courtal-small
+    environment:
+      # As on the server (BACKEND_JAVA_OPTIONS in infra/production.env.example).
+      JAVA_TOOL_OPTIONS: -Xmx300m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+  web:
+    cgroup_parent: /courtal-small
+  proxy:
+    cgroup_parent: /courtal-small
