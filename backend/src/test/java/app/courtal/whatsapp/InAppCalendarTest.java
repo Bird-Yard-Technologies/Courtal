@@ -257,6 +257,21 @@ class InAppCalendarTest extends IntegrationTest {
         Outcome other = calendar.book(venue, tennis("20:00", 60, "+40700000002"), UUID.randomUUID());
         assertThat(store.booking(other.booking().id()).orElseThrow().priceRon()).isEqualTo(150);
 
+        // Valid today but over by then: the full price, and why. Closed days and starts off the grid are known.
+        members.add(venue, "Dan", "+40700000003", LocalDate.now(Availability.ZONE), day.minusDays(1));
+        VenueCalendar.Slot free =
+                calendar.availability(venue, day, "tennis", 60).getFirst();
+        assertThat(calendar.quote(venue, free, 60, "+40700000003"))
+                .isEqualTo(new VenueCalendar.Quote("Teren 1", 150, null, day.minusDays(1)));
+        assertThat(calendar.open(venue, "tennis", day)).isTrue();
+        assertThat(calendar.open(venue, "padel", day)).isFalse();
+        assertThat(calendar.canStart(venue, "tennis", 60, at("19:00")))
+                .as("taken")
+                .isTrue();
+        assertThat(calendar.canStart(venue, "tennis", 60, at("19:10"))).isFalse();
+        store.addClosedDay(venue, null, day.plusDays(1), null);
+        assertThat(calendar.open(venue, "tennis", day.plusDays(1))).isFalse();
+
         // The player hears the same price before booking, and another one is refused.
         VenueCalendar.Slot slot =
                 calendar.availability(venue, day, "tennis", 60).getFirst();

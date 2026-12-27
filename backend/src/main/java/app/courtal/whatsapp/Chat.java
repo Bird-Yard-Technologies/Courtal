@@ -55,6 +55,9 @@ final class Chat {
 
     final boolean isNew;
 
+    /** The start the player asked for, when the next list of times should begin close to it; never stored. */
+    Instant near;
+
     /** A greeting for the start of the next question, for a player who just opened a venue's link; never stored. */
     String hello = "";
 
