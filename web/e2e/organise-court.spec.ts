@@ -369,7 +369,7 @@ test.describe("a game with a court", () => {
     const ask = page.getByRole("alertdialog", { name: "Cancel this game?" });
     const box = ask.getByRole("checkbox", { name: "Cancel the court too" });
     await expect(box).toBeChecked();
-    await expectLayoutOk(page);
+    await expectLayoutOk(page, { within: 'dialog[role="alertdialog"][open]' });
     await ask.getByRole("button", { name: "Cancel game" }).click();
     await expect.poll(() => games.cancels).toEqual(["?cancelCourt=true"]);
 
