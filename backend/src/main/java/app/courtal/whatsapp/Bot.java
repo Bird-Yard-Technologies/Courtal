@@ -322,7 +322,7 @@ class Bot implements MessageHandler {
         }
         if (chat.pending != null && (YES.contains(said) || NO.contains(said))) {
             if (YES.contains(said)) {
-                text(chat, assistant.perform(chat));
+                assistant.perform(chat).forEach(body -> text(chat, body));
             } else {
                 chat.pending = null;
                 text(chat, nothingChanged(chat));
@@ -392,6 +392,10 @@ class Bot implements MessageHandler {
                 }
                 case PROPOSED_CANCEL -> {
                     proposeCancel(chat, r.bookingId());
+                    return;
+                }
+                case AGREED -> {
+                    assistant.perform(chat).forEach(body -> text(chat, body));
                     return;
                 }
                 case PROPOSED_ACTION -> {
@@ -993,7 +997,7 @@ class Bot implements MessageHandler {
                         return;
                     }
                     chat.pending = pending;
-                    text(chat, assistant.perform(chat));
+                    assistant.perform(chat).forEach(body -> text(chat, body));
                 }
                 case "gn" -> text(chat, nothingChanged(chat));
                 case "menu" -> {

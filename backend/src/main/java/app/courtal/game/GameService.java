@@ -117,6 +117,12 @@ public class GameService {
         return saved;
     }
 
+    /** Whether a new game could be made of this, without making it; its court is not looked at. */
+    @Transactional(readOnly = true)
+    public void check(UUID organiserId, GameInputDto input) {
+        validate(input, organiserId);
+    }
+
     @Transactional(readOnly = true)
     public Game get(UUID organiserId, UUID gameId) {
         return owned(organiserId, gameId);
