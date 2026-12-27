@@ -17,6 +17,7 @@ import app.courtal.auth.AuthProperties;
 import app.courtal.auth.CurrentUser;
 import app.courtal.auth.OptionalUser;
 import app.courtal.auth.RateLimiter;
+import app.courtal.notification.Notifications;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +42,7 @@ class InviteController implements InvitesApi {
     private final RateLimiter limiter;
     private final AuthProperties props;
     private final HttpServletRequest request;
+    private final Notifications notifications;
 
     InviteController(
             InviteService invites,
@@ -50,7 +52,8 @@ class InviteController implements InvitesApi {
             OptionalUser optionalUser,
             RateLimiter limiter,
             AuthProperties props,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            Notifications notifications) {
         this.invites = invites;
         this.calendars = calendars;
         this.mapper = mapper;
@@ -59,6 +62,7 @@ class InviteController implements InvitesApi {
         this.limiter = limiter;
         this.props = props;
         this.request = request;
+        this.notifications = notifications;
     }
 
     @Override
@@ -68,6 +72,9 @@ class InviteController implements InvitesApi {
         UUID viewer = optionalUser.id(request).orElse(null);
         if (invites.blockedOut(game, viewer)) {
             throw InviteService.notFound();
+        }
+        if (viewer != null) {
+            notifications.gameOpened(viewer, game.getId());
         }
         boolean ro = prefersRomanian(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
 

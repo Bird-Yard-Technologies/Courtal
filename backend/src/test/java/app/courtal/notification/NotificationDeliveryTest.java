@@ -230,6 +230,42 @@ class NotificationDeliveryTest extends GameTestSupport {
                 .isEqualTo(pushes.get(0).get("tag").asString());
     }
 
+    /** Every new time is emailed, also while the notification before it is unread (COURTAL-364). */
+    @Test
+    void changesInARowMakeOneEmailAndALaterOneMakesAnother() throws Exception {
+        ObjectNode body = football(tomorrow, "19:00", true, "def");
+        JsonNode game = create(andrei, body);
+        ok(joinByLink(mara, game, "mid"));
+        delivery.sendDue();
+        clearInbox();
+        String path = "/api/v1/games/" + game.get("id").asString();
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "20:00")));
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "20:30")));
+        delivery.sendDue();
+        assertThat(inbox().get("messages_count").asInt())
+                .as("it waits for more changes")
+                .isZero();
+
+        twoMinutesLater();
+        assertThat(inbox().get("messages_count").asInt()).isEqualTo(1);
+        assertThat(inbox().get("messages").get(0).get("Subject").asString()).contains(", la 20:30, ");
+
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "21:00")));
+        twoMinutesLater();
+        assertThat(inbox().get("messages_count").asInt()).isEqualTo(2);
+
+        // Seen in the app before the email went out: no email.
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "18:00")));
+        ok(call(mara.token(), "GET", path, null));
+        twoMinutesLater();
+        assertThat(inbox().get("messages_count").asInt()).isEqualTo(2);
+    }
+
+    private void twoMinutesLater() {
+        jdbc.update("UPDATE notification_deliveries SET due_at = due_at - interval '2 minutes'");
+        delivery.sendDue();
+    }
+
     @Test
     void emailsAreInTheRecipientsLanguage() throws Exception {
         TestPushService.Browser marasPhone = PUSH_SERVICE.browser("mara-" + mara.id());
