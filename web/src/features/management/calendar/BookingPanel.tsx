@@ -133,10 +133,12 @@ function Tiles<T extends string>({
  *
  * @param schedule the days the calendar shows, which follow the date chosen here. Used to say when the time
  *   is taken before saving.
- * @param latest the booking or blocked time as the calendar has it now, for its `version`.
+ * @param latest the booking or blocked time as the calendar has it now. When someone else changed it, the panel
+ *   shows it as it is now and says so, before anything is saved over it (COURTAL-324).
+ * @param onGone it was cancelled, removed or moved to another day meanwhile.
  */
 export function BookingPanel({
-  open,
+  open: opened,
   latest,
   schedule,
   today,
@@ -144,6 +146,7 @@ export function BookingPanel({
   onSaved,
   onRemoved,
   onStale,
+  onGone,
   onClose,
 }: {
   open: PanelFor;
@@ -154,14 +157,17 @@ export function BookingPanel({
   onSaved: (saved: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onStale: () => void;
+  onGone: (message: string) => void;
   onClose: () => void;
 }) {
   const t = useMessages().management;
   const language = useLanguage();
   const venue = useVenue();
   const { slotStepMinutes, lengthsMinutes } = venue.bookingRules;
-  const [draft, setDraft] = useState(() => draftOf(open, lengthsMinutes[0]));
-  const [initial] = useState(draft);
+  // What is being changed, as the form was filled from it, and the form.
+  const [open, setOpen] = useState(opened);
+  const [initial, setInitial] = useState(() => draftOf(opened, lengthsMinutes[0]));
+  const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<{ name?: string; phone?: string; time?: string; all?: string }>({});
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -195,19 +201,28 @@ export function BookingPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `span` is made from these.
   }, [draft.courtId, draft.date, draft.from, draft.length, timeProblem]);
 
-  // When someone else changed it meanwhile, the panel shows their version once it arrives.
-  const [waiting, setWaiting] = useState(false);
-  if (waiting && latest && editing && latest.version !== editing.version) {
-    setWaiting(false);
-    setDraft(
-      draftOf(
-        open.mode === "booking"
-          ? { mode: "booking", booking: latest as CourtBooking }
-          : { mode: "block", block: latest as CourtBlock },
-        lengthsMinutes[0],
-      ),
-    );
+  // Someone else changed it meanwhile: show it as it is now. While saving, the new version may be this change.
+  if (!busy && latest && editing && latest.version > editing.version) {
+    const now: PanelFor =
+      open.mode === "booking"
+        ? { mode: "booking", booking: latest as CourtBooking }
+        : { mode: "block", block: latest as CourtBlock };
+    const fresh = draftOf(now, lengthsMinutes[0]);
+    setOpen(now);
+    setInitial(fresh);
+    setDraft(fresh);
+    setErrors({ all: t.changedMeanwhile });
   }
+
+  // Someone else cancelled it, or moved it to another day: its day is here, and it is not in it.
+  const gone = !busy && !latest && editing !== undefined && Boolean(schedule?.dates.includes(initial.date));
+  const reportGone = useRef(onGone);
+  useEffect(() => {
+    reportGone.current = onGone;
+  });
+  useEffect(() => {
+    if (gone) reportGone.current(open.mode === "block" ? t.blockGone : t.bookingGone);
+  }, [gone, open.mode, t]);
 
   const price =
     open.mode === "booking" &&
@@ -240,8 +255,9 @@ export function BookingPanel({
         }
         return setErrors({ all: t.actionFailed });
       case "changed":
-        setWaiting(true);
         setErrors({ all: t.changedMeanwhile });
+        // Back to its own day, where the calendar has it as it is now, or no longer has it.
+        setDraft(initial);
         return onStale();
       default:
         setErrors({ all: t.actionFailed });
@@ -273,7 +289,7 @@ export function BookingPanel({
       if (open.mode === "block") {
         const body = changes({ ...before, reason: initial.reason }, { ...where, reason: draft.reason });
         if (Object.keys(body).length === 0) return onClose();
-        const patch: BlockPatch = { version: (latest ?? open.block).version, ...body };
+        const patch: BlockPatch = { version: open.block.version, ...body };
         return void run(
           () => changeBlock(open.block.id, patch),
           (block) => onSaved({ block }, t.changesSaved),
@@ -292,7 +308,7 @@ export function BookingPanel({
         { ...where, ...who },
       );
       if (Object.keys(body).length === 0) return onClose();
-      const patch: BookingPatch = { version: (latest ?? open.booking).version, ...body };
+      const patch: BookingPatch = { version: open.booking.version, ...body };
       return void run(
         () => changeBooking(open.booking.id, patch),
         (booking) => onSaved({ booking }, t.changesSaved),
@@ -374,10 +390,10 @@ export function BookingPanel({
       {open.mode === "booking" && (
         <div className={styles.pair}>
           <Button
-            aria-pressed={(latest as CourtBooking | undefined)?.noShow ?? open.booking.noShow}
-            icon={((latest as CourtBooking | undefined)?.noShow ?? open.booking.noShow) ? "check" : undefined}
+            aria-pressed={open.booking.noShow}
+            icon={open.booking.noShow ? "check" : undefined}
             onClick={() => {
-              const booking = (latest as CourtBooking | undefined) ?? open.booking;
+              const { booking } = open;
               void run(
                 () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
                 (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
@@ -395,7 +411,7 @@ export function BookingPanel({
             onKeep={() => setAsking(false)}
             onConfirm={() => {
               setAsking(false);
-              const booking = (latest as CourtBooking | undefined) ?? open.booking;
+              const { booking } = open;
               void run(
                 () => cancelBooking(booking),
                 () => onRemoved({ booking }, t.cancelled),

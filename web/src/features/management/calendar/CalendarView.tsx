@@ -90,12 +90,12 @@ export function CalendarView() {
 
   /**
    * Changes what the calendar shows after a change was saved, and says so. The card or the panel it was
-   * made in closes, and the keyboard goes to the title.
+   * made in closes, and the keyboard goes to the title. Without `edit`, it only says what happened.
    */
-  function show(message: string, edit: (schedule: Schedule) => Schedule) {
+  function show(message: string, edit?: (schedule: Schedule) => Schedule) {
     setCard(null);
     closePanel();
-    change(edit);
+    if (edit) change(edit);
     notices.current += 1;
     setNotice({ id: notices.current, message });
     title.current?.focus();
@@ -333,6 +333,7 @@ export function CalendarView() {
             )
           }
           onStale={() => void reload()}
+          onGone={(message) => show(message)}
           onClose={closePanel}
         />
       )}
