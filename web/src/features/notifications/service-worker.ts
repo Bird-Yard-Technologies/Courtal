@@ -22,12 +22,15 @@ const APP_PAGE = /^(\/(en|ro))?(\/(courts|games|profile))?\/?$/;
 const OPEN_SHEET = "courtal:open-sheet";
 
 /**
- * The sheet a message is about: the chat for a chat message, otherwise the game, or the group for the group
+ * The sheet a message is about: the chat for a chat message, otherwise the game, my court booking, or the group for the group
  * types. None without either.
  */
 function sheetFor(message) {
   if (typeof message.gameId === "string" && message.gameId) {
     return (message.type === "chat_message" ? "chat:" : "game:") + message.gameId;
+  }
+  if (typeof message.courtBookingId === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(message.courtBookingId)) {
+    return "booking:" + message.courtBookingId;
   }
   if (typeof message.groupId === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(message.groupId)) {
     return "group:" + message.groupId;

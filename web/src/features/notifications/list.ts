@@ -8,13 +8,16 @@ export type AppNotification = components["schemas"]["Notification"];
 
 /**
  * The sheet a notification opens, as a tap on its push does (`sheetFor` in service-worker.ts): the chat for a
- * chat message, otherwise the game, or the group for the group types. Null for one with nothing to open, such
+ * chat message, otherwise the game, my court booking, or the group for the group types. Null for one with nothing to open, such
  * as being removed from a game.
  */
-export function sheetOf(notification: Pick<AppNotification, "type" | "gameId" | "groupId">): string | null {
+export function sheetOf(
+  notification: Pick<AppNotification, "type" | "gameId" | "groupId" | "courtBookingId">,
+): string | null {
   if (notification.gameId) {
     return `${notification.type === "chat_message" ? "chat" : "game"}:${notification.gameId}`;
   }
+  if (notification.courtBookingId) return `booking:${notification.courtBookingId}`;
   return notification.groupId ? `group:${notification.groupId}` : null;
 }
 

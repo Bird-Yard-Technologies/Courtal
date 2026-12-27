@@ -1,0 +1,142 @@
+"use client";
+
+import { Chip, DayButton, LoadFailed, SegmentedControl, TimeTile } from "@/components/controls";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { format } from "@/i18n/messages";
+import { browserApi } from "@/lib/api/browser";
+import { bucharestTime, daysFrom, fullDate, longDate } from "@/lib/dates";
+import { must, useLoaded } from "@/lib/use-loaded";
+
+import styles from "./booking.module.css";
+import { dayState, daysToChoose, price, type CourtTime, type CourtTimes } from "./booking";
+
+export type Choice = { day: string; sportId: string; lengthMinutes: number };
+
+/** A venue's free and taken times for a day, sport and length. `null` when they could not be loaded. */
+export function useCourtTimes(
+  venueId: string | undefined,
+  choice: Choice | null,
+  moving: string | undefined,
+  version: number,
+): CourtTimes | null | undefined {
+  const key =
+    venueId && choice
+      ? [venueId, choice.day, choice.sportId, choice.lengthMinutes, moving ?? ""].join("|")
+      : null;
+  return useLoaded(
+    key,
+    async () => {
+      const { data } = await browserApi().GET("/api/v1/venues/{venueId}/court-times", {
+        params: { path: { venueId: venueId! }, query: { ...choice!, moving } },
+      });
+      return must(data);
+    },
+    version,
+  );
+}
+
+/**
+ * The day, the length and the time of a court booking (COURTAL-276): the days in a row, then every start of the day
+ * with its price. Taken times stay in their place, faded and marked, so the day reads as the club's own calendar.
+ */
+export function TimesPicker({
+  today,
+  maxDaysAhead,
+  sports,
+  lengths,
+  choice,
+  onChoice,
+  times,
+  picked,
+  onPick,
+}: {
+  today: string;
+  maxDaysAhead: number;
+  /** The sports to choose from; none are shown when there is one. */
+  sports: readonly { id: string; label: string }[];
+  lengths: readonly number[];
+  choice: Choice;
+  onChoice: (choice: Choice) => void;
+  times: CourtTimes | null | undefined;
+  picked: CourtTime | null;
+  onPick: (time: CourtTime) => void;
+}) {
+  const t = useMessages().booking;
+  const language = useLanguage();
+  const state = times ? dayState(times.times) : null;
+
+  return (
+    <div className={styles.picker}>
+      {sports.length > 1 ? (
+        <div className={styles.scroller} role="group" aria-label={t.sport}>
+          {sports.map((sport) => (
+            <Chip
+              key={sport.id}
+              pressed={sport.id === choice.sportId}
+              onClick={() => onChoice({ ...choice, sportId: sport.id })}
+            >
+              {sport.label}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+
+      <div className={styles.scroller} role="group" aria-label={t.day}>
+        {daysFrom(today, daysToChoose(maxDaysAhead), language).map((day) => (
+          <DayButton
+            key={day.date}
+            weekday={day.initial}
+            day={day.day}
+            label={day.label}
+            pressed={day.date === choice.day}
+            onClick={() => onChoice({ ...choice, day: day.date })}
+          />
+        ))}
+      </div>
+
+      {lengths.length > 1 ? (
+        <SegmentedControl
+          label={t.length}
+          value={String(choice.lengthMinutes)}
+          onChange={(value) => onChoice({ ...choice, lengthMinutes: Number(value) })}
+          options={lengths.map((minutes) => ({
+            value: String(minutes),
+            label: format(t.minutes, { minutes }),
+          }))}
+        />
+      ) : null}
+
+      <section aria-labelledby="court-times-day" aria-busy={times === undefined || undefined}>
+        <h3 id="court-times-day" className={styles.dayTitle}>
+          {fullDate(choice.day, language)}
+        </h3>
+        {times?.memberUntil ? (
+          <p className={styles.note}>
+            {format(t.memberPrices, { date: longDate(times.memberUntil, language) })}
+          </p>
+        ) : null}
+        <div aria-live="polite">
+          {times === null ? <LoadFailed className={styles.note} text={t.timesFailed} /> : null}
+          {state === "none" ? <p className={styles.note}>{t.noTimes}</p> : null}
+          {state === "taken" ? <p className={styles.note}>{t.allTaken}</p> : null}
+        </div>
+        {times === undefined ? <div className={styles.loading} aria-hidden="true" /> : null}
+        {times && state !== "none" ? (
+          <ul className={styles.times}>
+            {times.times.map((time) => (
+              <li key={time.startsAt}>
+                <TimeTile
+                  title={bucharestTime(time.startsAt)}
+                  detail={time.priceRon === null ? t.takenTile : price(time.priceRon, t)}
+                  pressed={picked?.startsAt === time.startsAt}
+                  disabled={time.priceRon === null}
+                  onClick={() => onPick(time)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+    </div>
+  );
+}

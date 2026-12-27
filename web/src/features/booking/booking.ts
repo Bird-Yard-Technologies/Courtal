@@ -1,0 +1,110 @@
+import { format, type Messages } from "@/i18n/messages";
+import type { components } from "@/lib/api/schema";
+import { bucharestDate, bucharestTime } from "@/lib/dates";
+
+import type { Venue } from "../courts/courts";
+
+export type MyCourtBooking = components["schemas"]["MyCourtBooking"];
+export type CourtTimes = components["schemas"]["CourtTimes"];
+export type CourtTime = components["schemas"]["CourtTime"];
+type Texts = Messages["booking"];
+
+/** The free times of a venue: `?sheet=court:enjoy`, or `court:enjoy:tennis`. */
+export const COURT_SHEET = "court";
+/** One of my bookings: `?sheet=booking:{id}`. */
+export const BOOKING_SHEET = "booking";
+/** The times a booking can move to: `?sheet=court-move:{id}`. */
+export const MOVE_SHEET = "court-move";
+
+/** The most days to choose from; a venue may allow bookings up to a year ahead. */
+const MOST_DAYS = 60;
+
+/** The sheet with a venue's free times, starting on a sport its courts have. */
+export function courtEntry(venue: Pick<Venue, "id" | "courtBooking">, sport: string | null): string {
+  return sport && venue.courtBooking?.sportIds.includes(sport)
+    ? `${COURT_SHEET}:${venue.id}:${sport}`
+    : `${COURT_SHEET}:${venue.id}`;
+}
+
+/** How many days a player can choose from, today included. */
+export function daysToChoose(maxDaysAhead: number): number {
+  return Math.min(maxDaysAhead + 1, MOST_DAYS);
+}
+
+/** The length to start on: an hour when the venue has it, otherwise its shortest. */
+export function firstLength(lengths: readonly number[], wanted?: number): number {
+  if (wanted && lengths.includes(wanted)) return wanted;
+  return lengths.includes(60) ? 60 : lengths[0];
+}
+
+/** "19:00-20:30". */
+export function span(time: Pick<CourtTime, "startsAt" | "endsAt">): string {
+  return `${bucharestTime(time.startsAt)}-${bucharestTime(time.endsAt)}`;
+}
+
+/** Why the API said no, such as "slot-taken"; "" when it did not say. */
+export function refusalOf(error: unknown): string {
+  const type = (error as { type?: unknown } | undefined)?.type;
+  return typeof type === "string" && type.includes("/problems/") ? type.split("/problems/")[1] : "";
+}
+
+/** The refusals after which the times on the screen are no longer right. */
+const STALE = new Set(["slot-taken", "price-changed", "closed", "too-soon"]);
+
+export function timesChanged(refusal: string): boolean {
+  return STALE.has(refusal);
+}
+
+export function refusalText(refusal: string, t: Texts): string {
+  switch (refusal) {
+    case "slot-taken":
+      return t.taken;
+    case "price-changed":
+      return t.priceChanged;
+    case "closed":
+    case "too-soon":
+      return t.notOffered;
+    case "too-many-bookings":
+      return t.tooMany;
+    case "app-bookings-off":
+    case "venue-not-bookable":
+      return t.switchedOff;
+    case "too-late-to-change":
+      return t.tooLate;
+    case "booking-cancelled":
+      return t.alreadyCancelled;
+    case "booked-for-a-game":
+      return t.forGameMove;
+    default:
+      return t.failed;
+  }
+}
+
+/** Whether I can still move or cancel it: before the venue's notice. */
+export function canChange(booking: Pick<MyCourtBooking, "status" | "changeUntil">, now: Date): boolean {
+  return booking.status === "confirmed" && Date.parse(booking.changeUntil) >= now.getTime();
+}
+
+/** Whether these are the booking's own time and length, so there is nothing to move. */
+export function sameTime(
+  booking: Pick<MyCourtBooking, "startsAt" | "lengthMinutes">,
+  time: Pick<CourtTime, "startsAt">,
+  lengthMinutes: number,
+): boolean {
+  return (
+    Date.parse(booking.startsAt) === Date.parse(time.startsAt) && booking.lengthMinutes === lengthMinutes
+  );
+}
+
+/** What a day has to offer: free times, only taken ones, or none at all. */
+export function dayState(times: readonly CourtTime[]): "free" | "taken" | "none" {
+  if (!times.length) return "none";
+  return times.some((time) => time.priceRon !== null) ? "free" : "taken";
+}
+
+/** "130 RON". */
+export function price(ron: number, t: Texts): string {
+  return format(t.price, { amount: ron });
+}
+
+export const dayOf = (booking: Pick<MyCourtBooking, "startsAt">) => bucharestDate(booking.startsAt);

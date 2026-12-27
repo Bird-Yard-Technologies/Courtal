@@ -5,9 +5,10 @@ import { useState } from "react";
 
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { Button, buttonClassName, LoadFailed } from "@/components/controls";
-import { parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
+import { openSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { useMessages } from "@/i18n/client";
 import type { HomeReference } from "@/lib/reference";
+import { courtEntry } from "@/features/booking/booking";
 import { organiseEntry } from "@/features/organise/preset";
 
 import styles from "./courts.module.css";
@@ -46,7 +47,8 @@ export function VenueSheet({ reference }: { reference: HomeReference }) {
   const venue = useVenue(parsed?.venueId);
   const sport = parsed?.sport ?? null;
   const labels = Object.fromEntries(reference.sports.map((s) => [s.id, s.label]));
-  const booking = venue ? bookingAction(venue) : null;
+  // Booked here, a venue needs no other way to be booked.
+  const booking = venue && !venue.courtBooking ? bookingAction(venue) : null;
 
   return (
     <Sheet
@@ -58,6 +60,11 @@ export function VenueSheet({ reference }: { reference: HomeReference }) {
       footer={
         venue ? (
           <div className={styles.actions}>
+            {venue.courtBooking ? (
+              <Button fullWidth onClick={() => openSheet(courtEntry(venue, sport))}>
+                {messages.booking.bookCourt}
+              </Button>
+            ) : null}
             {booking?.kind === "page" ? (
               <a
                 className={buttonClassName({ fullWidth: true })}
@@ -122,7 +129,7 @@ export function VenueSheet({ reference }: { reference: HomeReference }) {
             <dl className={styles.rows}>
               <div className={styles.row}>
                 <dt>{t.booking}</dt>
-                <dd>{venue.bookingNote}</dd>
+                <dd>{venue.courtBooking ? messages.booking.inCourtal : venue.bookingNote}</dd>
               </div>
               {venue.address ? (
                 <div className={styles.row}>
