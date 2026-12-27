@@ -128,6 +128,37 @@ public final class NotificationTexts {
                         + "." + more;
     }
 
+    /**
+     * "Booked: Teren 1, Clubul Enjoy, Tuesday 29 December, 19:00-20:00." On its own line, for the email's subject; then
+     * the price and until when it can be changed, unless it is too late already.
+     */
+    public static String courtBookingMade(
+            Language lang,
+            String venue,
+            String court,
+            ZonedDateTime start,
+            ZonedDateTime end,
+            int priceRon,
+            ZonedDateTime changeUntil) {
+        boolean ro = lang == Language.ro;
+        String first = (ro ? "Ai rezervat: " : "Booked: ") + court + ", " + venue + ", " + day(lang, start) + ", "
+                + time(start) + "-" + time(end) + ".\n";
+        String price = ro ? priceRon + " RON, plătești la bază. " : priceRon + " RON, paid at the venue. ";
+        if (changeUntil == null) {
+            return first
+                    + price
+                    + (ro
+                            ? "Nu o mai poți muta sau anula în Courtal."
+                            : "It is too late to move or cancel it in Courtal.");
+        }
+        return first
+                + price
+                + (ro
+                        ? "O poți muta sau anula până " + day(lang, changeUntil) + ", la " + time(changeUntil) + "."
+                        : "You can move or cancel it until " + day(lang, changeUntil) + " at " + time(changeUntil)
+                                + ".");
+    }
+
     /** "You have a court tomorrow at 19:00: Teren 1, Clubul Enjoy". */
     public static String courtReminder(
             Language lang, String venue, String court, ZonedDateTime start, LocalDate today) {

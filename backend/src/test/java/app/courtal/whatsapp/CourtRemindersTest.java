@@ -147,7 +147,7 @@ class CourtRemindersTest extends IntegrationTest {
 
     private List<String> inCourtal() {
         return jdbc.queryForList(
-                "SELECT type || ': ' || text FROM notifications WHERE user_id = ? ORDER BY created_at",
+                "SELECT type || ': ' || text FROM notifications WHERE type <> 'court_booking_made' AND user_id = ? ORDER BY created_at",
                 String.class,
                 ana);
     }

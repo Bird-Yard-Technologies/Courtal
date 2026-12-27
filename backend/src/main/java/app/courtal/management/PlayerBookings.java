@@ -98,6 +98,7 @@ public class PlayerBookings {
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final AppBookingNotifications confirmations;
 
     PlayerBookings(
             CalendarStore store,
@@ -107,7 +108,9 @@ public class PlayerBookings {
             Team team,
             JdbcTemplate jdbc,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AppBookingNotifications confirmations) {
+        this.confirmations = confirmations;
         this.events = events;
         this.store = store;
         this.prices = prices;
@@ -188,7 +191,7 @@ public class PlayerBookings {
         boolean member = members.on(venueId, player.phone(), w.startsAt()).isPresent();
         return firstCourt(v, w, member, null, (court, price) -> {
             try {
-                return Outcome.of(store.book(new CalendarStore.NewBooking(
+                Booking made = store.book(new CalendarStore.NewBooking(
                         venueId,
                         court,
                         w.sportId(),
@@ -201,7 +204,9 @@ public class PlayerBookings {
                         false,
                         idempotencyKey,
                         member,
-                        player.userId())));
+                        player.userId()));
+                confirm(v, player, made);
+                return Outcome.of(made);
             } catch (DuplicateKeyException e) {
                 // The same request, sent twice at the same instant.
                 return repeated(store.bookingByIdempotencyKey(idempotencyKey).orElseThrow(), venueId, player, w);
@@ -241,6 +246,9 @@ public class PlayerBookings {
                             .map(Outcome::of)
                             .orElse(null));
             if (moved != null) {
+                if (moved.booking() != null) {
+                    confirm(v, player, moved.booking());
+                }
                 return moved;
             }
             b = store.booking(b.id()).orElseThrow();
@@ -262,7 +270,17 @@ public class PlayerBookings {
             return Outcome.refused(late);
         }
         gameOf(b.id()).ifPresent(game -> events.publishEvent(new GameCourtCancelled(game)));
+        confirmations.forget(b);
         return Outcome.of(store.cancel(b.id(), "customer").orElseThrow());
+    }
+
+    /** By email, for what was done in the app; on WhatsApp the bot has just said it. */
+    private void confirm(Venue v, Player player, Booking b) {
+        if (APP.equals(player.source())) {
+            confirmations.confirm(player.userId(), v, b, clock.instant());
+        } else {
+            confirmations.forget(b);
+        }
     }
 
     /** Until when the player can move or cancel it. */

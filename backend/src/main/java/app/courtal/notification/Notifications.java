@@ -33,6 +33,8 @@ public class Notifications {
     }
 
     /** How long the email about a new time or place waits for more changes. */
+    static final Duration SECOND_THOUGHTS = Duration.ofMinutes(1);
+
     static final Duration MORE_CHANGES = Duration.ofMinutes(2);
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -97,6 +99,53 @@ public class Notifications {
                 courtBookingId,
                 courtBookingId + ":" + key,
                 (lang, n) -> text.apply(lang));
+    }
+
+    /**
+     * Confirms a court a player booked themselves (COURTAL-373). They know of it, so it is not unread; the email and
+     * the push wait {@code SECOND_THOUGHTS}, in case they move or cancel it at once. Replaces the booking's earlier confirmation.
+     */
+    @Transactional
+    public void confirmCourt(UUID recipient, UUID courtBookingId, Function<Language, String> text) {
+        forgetCourtConfirmation(courtBookingId);
+        List<String> found =
+                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", recipient), String.class);
+        if (found.isEmpty()) {
+            return;
+        }
+        NotificationType type = NotificationType.court_booking_made;
+        UUID id = UUID.randomUUID();
+        Instant now = clock.instant();
+        jdbc.update(
+                """
+                INSERT INTO notifications (id, user_id, type, text, court_booking_id, group_key, created_at,
+                                           updated_at, read_at)
+                VALUES (:id, :user, :type, :text, :booking, :key, :now, :now, :now)
+                """,
+                new MapSqlParameterSource()
+                        .addValue("id", id)
+                        .addValue("user", recipient)
+                        .addValue("type", type.name())
+                        .addValue("text", text.apply(Language.valueOf(found.getFirst())))
+                        .addValue("booking", courtBookingId)
+                        .addValue("key", courtBookingId.toString())
+                        .addValue("now", Timestamp.from(now)));
+        Timestamp due = Timestamp.from(now.plus(SECOND_THOUGHTS));
+        NotificationSettings.Channels channels = settings.of(recipient, type);
+        if (channels.email()) {
+            deliver(id, "email", due);
+        }
+        if (channels.push() && push.enabled() && subscriptions.any(recipient)) {
+            deliver(id, "push", due);
+        }
+    }
+
+    /** The booking was moved or cancelled: its confirmation is wrong now, and one still waiting is not sent. */
+    @Transactional
+    public void forgetCourtConfirmation(UUID courtBookingId) {
+        jdbc.update(
+                "DELETE FROM notifications WHERE type = 'court_booking_made' AND court_booking_id = :id",
+                Map.of("id", courtBookingId));
     }
 
     /** The same, for a notification that opens a group sheet ({@code groupId}), such as a group invitation. */
