@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 
 import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
@@ -12,6 +12,7 @@ import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
   dayChoices,
+  dayTitle,
   instantOf,
   isOpen,
   isMember,
@@ -42,9 +43,9 @@ import {
   type Outcome,
 } from "./schedule";
 
-/** What the panel is open for. */
+/** What the panel is open for. `instead`: the day on the screen, when a new booking did not fit on it. */
 export type PanelFor =
-  | { mode: "new"; courtId: string; date: string; from: number; length: number }
+  | { mode: "new"; courtId: string; date: string; from: number; length: number; instead?: string }
   | { mode: "booking"; booking: CourtBooking }
   | { mode: "block"; block: CourtBlock };
 
@@ -232,6 +233,7 @@ export function BookingPanel({
   const moved = (["courtId", "date", "from", "length"] as const).some((key) => draft[key] !== initial[key]);
   const tellsPlayer =
     open.mode === "booking" && open.booking.source === "whatsapp" && moved && draft.phone.trim() !== "";
+  const instead = open.mode === "new" && !moved ? open.instead : undefined;
   // Only once it has started, or to take it back.
   const canMiss =
     open.mode === "booking" && (open.booking.noShow || Date.parse(open.booking.startsAt) <= now.getTime());
@@ -378,6 +380,13 @@ export function BookingPanel({
       () => addBooking({ ...where, ...who, customerPhone: who.customerPhone || undefined }),
       (booking) => onSaved({ booking }, t.bookingSaved),
     );
+  }
+
+  // Not while a letter is still being put together, as with accents on some keyboards.
+  function saveOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    save();
   }
 
   // The choices. A booking's own court, date, time and length are kept, even when they are not offered now.
@@ -551,6 +560,7 @@ export function BookingPanel({
             autoComplete="off"
             autoFocus={isNew}
             error={errors.name}
+            onKeyDown={saveOnEnter}
             onChange={(event) => {
               set({ name: event.target.value });
               setErrors((before) => ({ ...before, name: undefined }));
@@ -564,6 +574,7 @@ export function BookingPanel({
             maxLength={24}
             autoComplete="off"
             error={errors.phone}
+            onKeyDown={saveOnEnter}
             onChange={(event) => {
               set({ phone: event.target.value });
               setErrors((before) => ({ ...before, phone: undefined }));
@@ -604,6 +615,11 @@ export function BookingPanel({
         {timeProblem && (
           <p id={timeError} role="alert" className={styles.problem}>
             {timeProblem}
+          </p>
+        )}
+        {instead && (
+          <p role="status" className={styles.note}>
+            {format(t.dayInstead, { day: dayTitle(instead, language) })}
           </p>
         )}
         {closed && (
