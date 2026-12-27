@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class CalendarBookings {
 
-    /** What changes on a booking; null fields stay as they are. An empty phone takes the number off. */
+    /** What changes on a booking; null fields stay as they are. An empty phone or note takes it off. */
     public record BookingChange(
             int version,
             String customerName,
@@ -39,7 +39,22 @@ public class CalendarBookings {
             Instant startsAt,
             Integer lengthMinutes,
             Boolean paid,
-            Boolean noShow) {}
+            Boolean noShow,
+            String note) {
+
+        public BookingChange(
+                int version,
+                String customerName,
+                String customerPhone,
+                UUID courtId,
+                String sportId,
+                Instant startsAt,
+                Integer lengthMinutes,
+                Boolean paid,
+                Boolean noShow) {
+            this(version, customerName, customerPhone, courtId, sportId, startsAt, lengthMinutes, paid, noShow, null);
+        }
+    }
 
     public record BlockChange(int version, UUID courtId, String reason, Instant startsAt, Integer lengthMinutes) {}
 
@@ -49,6 +64,7 @@ public class CalendarBookings {
     private final BookingChanges changes;
     private final CourtPrices prices;
     private final CourtMembers members;
+    private final BookingRecords records;
 
     CalendarBookings(
             CalendarStore store,
@@ -56,7 +72,9 @@ public class CalendarBookings {
             Clock clock,
             BookingChanges changes,
             CourtPrices prices,
-            CourtMembers members) {
+            CourtMembers members,
+            BookingRecords records) {
+        this.records = records;
         this.store = store;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -67,6 +85,7 @@ public class CalendarBookings {
 
     // ---------------------------------------------------------------- bookings
 
+    @Transactional
     public Booking add(
             UUID venueId,
             String customerName,
@@ -76,6 +95,20 @@ public class CalendarBookings {
             Instant startsAt,
             int lengthMinutes,
             boolean paid) {
+        return add(venueId, customerName, customerPhone, courtId, sportId, startsAt, lengthMinutes, paid, null);
+    }
+
+    @Transactional
+    public Booking add(
+            UUID venueId,
+            String customerName,
+            String customerPhone,
+            UUID courtId,
+            String sportId,
+            Instant startsAt,
+            int lengthMinutes,
+            boolean paid,
+            String note) {
         Court court = activeCourt(venueId, courtId, "court-not-found");
         notBeforeToday("startsAt", startsAt);
         String phone = phone(customerPhone);
@@ -94,7 +127,9 @@ public class CalendarBookings {
                 null,
                 member,
                 null);
-        return orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking)));
+        Booking saved = orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking, note)));
+        records.added(saved.id(), note);
+        return saved;
     }
 
     /**
@@ -110,11 +145,12 @@ public class CalendarBookings {
     }
 
     /** The same booking, added a moment ago and not touched since. */
-    private Optional<Booking> justAdded(CalendarStore.NewBooking b) {
+    private Optional<Booking> justAdded(CalendarStore.NewBooking b, String note) {
         return just(
                 """
                 kind = 'booking' AND source = 'manual' AND customer_name = ?
                 AND customer_phone IS NOT DISTINCT FROM ?::text AND sport_id = ? AND paid = ?
+                AND note IS NOT DISTINCT FROM ?::text
                 """,
                 b.courtId(),
                 b.startsAt(),
@@ -122,7 +158,8 @@ public class CalendarBookings {
                 b.customerName(),
                 b.customerPhone(),
                 b.sportId(),
-                b.paid());
+                b.paid(),
+                BookingRecords.blankToNull(note));
     }
 
     private Optional<Booking> just(String same, UUID courtId, Instant startsAt, int lengthMinutes, Object... args) {
@@ -192,6 +229,10 @@ public class CalendarBookings {
         if (updated[0] == 0) {
             throw changed();
         }
+        records.changed(bookingId);
+        if (c.note() != null) {
+            records.note(bookingId, c.note());
+        }
         Booking after = store.booking(bookingId).orElseThrow();
         if (moved) {
             changes.moved(b, after);
@@ -217,8 +258,36 @@ public class CalendarBookings {
         if (updated == 0) {
             throw changed();
         }
+        records.changed(bookingId);
         Booking after = store.booking(bookingId).orElseThrow();
         changes.cancelled(after);
+        return after;
+    }
+
+    /** Brings a cancelled booking back as it was, while its court is still free. One not cancelled is fine. */
+    @Transactional
+    public Booking restore(UUID venueId, UUID bookingId, int version) {
+        Booking b = own(venueId, bookingId, "booking", "booking-not-found");
+        if (!"cancelled".equals(b.status())) {
+            return b;
+        }
+        if (b.version() != version) {
+            throw changed();
+        }
+        activeCourt(venueId, b.courtId(), "court-not-found");
+        notBeforeToday("startsAt", b.startsAt());
+        int[] updated = new int[1];
+        orTaken(() -> store.insert(() -> updated[0] = jdbc.update("""
+                UPDATE court_bookings
+                SET status = 'confirmed', cancelled_by = NULL, version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ? AND status = 'cancelled'
+                """, bookingId, version)));
+        if (updated[0] == 0) {
+            throw changed();
+        }
+        records.changed(bookingId);
+        Booking after = store.booking(bookingId).orElseThrow();
+        changes.restored(after);
         return after;
     }
 
@@ -280,7 +349,16 @@ public class CalendarBookings {
      * past midnight is on both its days.
      */
     public List<Booking> between(UUID venueId, UUID courtId, Instant from, Instant to) {
-        List<Object> args = new ArrayList<>(List.of(venueId, Timestamp.from(from), Timestamp.from(to)));
+        return between(venueId, courtId, from, to, "confirmed");
+    }
+
+    /** The same for cancelled bookings. */
+    List<Booking> cancelledBetween(UUID venueId, UUID courtId, Instant from, Instant to) {
+        return between(venueId, courtId, from, to, "cancelled");
+    }
+
+    private List<Booking> between(UUID venueId, UUID courtId, Instant from, Instant to, String status) {
+        List<Object> args = new ArrayList<>(List.of(venueId, status, Timestamp.from(from), Timestamp.from(to)));
         String court = "";
         if (courtId != null) {
             court = " AND b.court_id = ?";
@@ -289,7 +367,7 @@ public class CalendarBookings {
         return jdbc.query(
                 "SELECT " + CalendarStore.BOOKING_COLUMNS
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
-                        + " WHERE b.venue_id = ? AND b.status = 'confirmed' AND b.ends_at > ? AND b.starts_at < ?"
+                        + " WHERE b.venue_id = ? AND b.status = ? AND b.ends_at > ? AND b.starts_at < ?"
                         + court
                         + " ORDER BY b.starts_at, c.sort_order",
                 CalendarStore.BOOKING,

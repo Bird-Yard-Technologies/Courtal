@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -389,5 +390,175 @@ class ManagementBookingsTest extends ManagementTestSupport {
                         null),
                 404,
                 "court-not-found");
+    }
+
+    // ---------------------------------------------------------------- what happened (COURTAL-332)
+
+    @Autowired
+    private PlayerBookings players;
+
+    @Autowired
+    private PlayersToCall toCall;
+
+    private JsonNode schedule(Admin a) throws Exception {
+        return ok(call(a.token(), "GET", "/api/v1/management/schedule?from=" + day + "&to=" + day, null));
+    }
+
+    private CalendarStore.Booking onWhatsApp(Admin a, String time) {
+        store.setWhatsApp(a.venueId(), true);
+        return players.book(
+                        a.venueId(),
+                        new PlayerBookings.Player(PlayerBookings.WHATSAPP, null, "Maria P.", "+40700000150"),
+                        new PlayerBookings.Wanted(
+                                "tennis",
+                                java.time.OffsetDateTime.parse(at(day, time)).toInstant(),
+                                60,
+                                null),
+                        UUID.randomUUID())
+                .booking();
+    }
+
+    @Test
+    void aBookingSaysWhoAddedAndChangedItAndKeepsTheStaffsNote() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        ObjectNode in = json.createObjectNode()
+                .put("customerName", "Ionescu D.")
+                .put("courtId", court.toString())
+                .put("startsAt", at(day, "18:00"))
+                .put("lengthMinutes", 60)
+                .put("note", "  Vine cu copiii ");
+        JsonNode b = json.readTree(
+                call(ana.token(), "POST", "/api/v1/management/bookings", in).body());
+        assertThat(b.path("note").asString()).isEqualTo("Vine cu copiii");
+        assertThat(b.path("addedBy").asString()).isEqualTo("ana");
+        assertThat(b.path("addedAt").asString()).isNotEmpty();
+        assertThat(b.path("changedAt").isNull()).isTrue();
+        // The same one again, when the first answer was lost, is not a second booking.
+        assertThat(json.readTree(call(ana.token(), "POST", "/api/v1/management/bookings", in)
+                                .body())
+                        .path("id"))
+                .isEqualTo(b.path("id"));
+
+        String path = "/api/v1/management/bookings/" + b.path("id").asString();
+        JsonNode changed = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 1).put("paid", true)));
+        assertThat(changed.path("changedBy").asString()).isEqualTo("ana");
+        assertThat(changed.path("changedByPlayer").asBoolean()).isFalse();
+        assertThat(changed.path("note").asString()).isEqualTo("Vine cu copiii");
+        assertThat(ok(call(
+                                ana.token(),
+                                "PATCH",
+                                path,
+                                json.createObjectNode().put("version", 2).put("note", "")))
+                        .path("note")
+                        .isNull())
+                .isTrue();
+        assertProblem(
+                call(
+                        ana.token(),
+                        "PATCH",
+                        path,
+                        json.createObjectNode().put("version", 3).put("note", "x".repeat(301))),
+                400,
+                "validation");
+    }
+
+    @Test
+    void whatAPlayerDidIsNewsUntilSomeoneSawThatVeryThing() throws Exception {
+        Admin ana = admin("ana");
+        Admin dan = admin("dan");
+        store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        CalendarStore.Booking b = onWhatsApp(ana, "18:00");
+
+        JsonNode news = schedule(ana).path("playerChanges");
+        assertThat(news).hasSize(1);
+        assertThat(news.get(0).path("change").asString()).isEqualTo("booked");
+        assertThat(news.get(0).path("booking").path("customerName").asString()).isEqualTo("Maria P.");
+        assertThat(news.get(0).path("booking").path("addedBy").isNull()).isTrue();
+        assertThat(schedule(dan).path("playerChanges")).isEmpty();
+
+        // The player cancels before anyone looked: what was on the screen is not what happened last.
+        players.cancel(b);
+        see(ana, b.id(), news.get(0).path("at").asString());
+        news = schedule(ana).path("playerChanges");
+        assertThat(news.get(0).path("change").asString()).isEqualTo("cancelled");
+        assertThat(news.get(0).path("booking").path("changedByPlayer").asBoolean())
+                .isTrue();
+
+        // Another venue's admin cannot say it was seen.
+        see(dan, b.id(), news.get(0).path("at").asString());
+        assertThat(schedule(ana).path("playerChanges")).hasSize(1);
+        see(ana, b.id(), news.get(0).path("at").asString());
+        assertThat(schedule(ana).path("playerChanges")).isEmpty();
+
+        // Whoever changes a booking has seen it, and what the staff add is no news.
+        CalendarStore.Booking next = onWhatsApp(ana, "20:00");
+        ok(call(
+                ana.token(),
+                "PATCH",
+                "/api/v1/management/bookings/" + next.id(),
+                json.createObjectNode().put("version", next.version()).put("paid", true)));
+        assertThat(schedule(ana).path("playerChanges")).isEmpty();
+    }
+
+    private void see(Admin a, UUID bookingId, String at) throws Exception {
+        ObjectNode in = json.createObjectNode();
+        in.putArray("changes")
+                .addObject()
+                .put("bookingId", bookingId.toString())
+                .put("at", at);
+        assertThat(call(a.token(), "POST", "/api/v1/management/player-changes/seen", in)
+                        .statusCode())
+                .isEqualTo(204);
+    }
+
+    @Test
+    void aCancelledBookingComesBackWhileItsTimeIsFree() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        CalendarStore.Booking b = onWhatsApp(ana, "18:00");
+        String path = "/api/v1/management/bookings/" + b.id();
+        ok(call(ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 1)));
+
+        JsonNode day = schedule(ana);
+        assertThat(day.path("bookings")).isEmpty();
+        assertThat(day.path("cancelled")).hasSize(1);
+        assertThat(day.path("cancelled").get(0).path("changedBy").asString()).isEqualTo("ana");
+
+        JsonNode other = book(ana, court, this.day, "18:30", 60, "Pop A.");
+        ObjectNode version = json.createObjectNode().put("version", 2);
+        assertProblem(call(ana.token(), "POST", path + "/restore", version), 409, "slot-taken");
+        ok(call(
+                ana.token(),
+                "POST",
+                "/api/v1/management/bookings/" + other.path("id").asString() + "/cancel",
+                json.createObjectNode().put("version", 1)));
+        assertProblem(
+                call(
+                        ana.token(),
+                        "POST",
+                        path + "/restore",
+                        json.createObjectNode().put("version", 1)),
+                409,
+                "booking-changed");
+        assertProblem(call(admin("dan").token(), "POST", path + "/restore", version), 404, "booking-not-found");
+
+        JsonNode back = ok(call(ana.token(), "POST", path + "/restore", version));
+        assertThat(back.path("status").asString()).isEqualTo("confirmed");
+        assertThat(back.path("version").asInt()).isEqualTo(3);
+        assertThat(ok(call(ana.token(), "POST", path + "/restore", version))
+                        .path("version")
+                        .asInt())
+                .isEqualTo(3);
+        assertThat(jdbc.queryForList(
+                        "SELECT type FROM calendar_events WHERE booking_id = ? ORDER BY created_at",
+                        String.class,
+                        b.id()))
+                .containsExactly("booking_cancelled", "booking_restored");
+        assertThat(toCall.of(ana.venueId())).isEmpty();
     }
 }

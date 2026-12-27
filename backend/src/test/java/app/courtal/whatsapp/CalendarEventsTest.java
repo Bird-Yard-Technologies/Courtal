@@ -143,6 +143,26 @@ class CalendarEventsTest extends IntegrationTest {
     }
 
     @Test
+    void aBookingBroughtBackIsToldAndLaterTheStaffCall() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        bookings.cancel(venue, b.id(), b.version());
+        dispatcher.dispatch();
+        bookings.restore(venue, b.id(), b.version() + 1);
+        dispatcher.dispatch();
+        assertThat(texts()).hasSize(2);
+        assertThat(texts().getLast()).startsWith("Rezervarea ta la Baza Gheorgheni e din nou valabilă: Teren 1");
+
+        // A day after the player's last message, only a call reaches them.
+        wrote(Duration.ofHours(30));
+        bookings.cancel(venue, b.id(), b.version() + 2);
+        bookings.restore(venue, b.id(), b.version() + 3);
+        dispatcher.dispatch();
+        assertThat(toCall.of(venue))
+                .singleElement()
+                .satisfies(p -> assertThat(p.change()).isEqualTo("restored"));
+    }
+
+    @Test
     void aCancelReachesThePlayerOnce() {
         CalendarStore.Booking b = whatsappBooking("19:00");
         bookings.cancel(venue, b.id(), b.version());

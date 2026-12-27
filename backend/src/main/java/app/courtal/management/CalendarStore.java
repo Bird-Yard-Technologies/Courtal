@@ -377,12 +377,13 @@ public class CalendarStore {
     public Booking book(NewBooking b) {
         UUID id = UUID.randomUUID();
         Instant end = b.startsAt().plusSeconds(b.lengthMinutes() * 60L);
+        boolean byPlayer = !"manual".equals(b.source());
         insert(() -> jdbc.update(
                 """
                 INSERT INTO court_bookings (id, venue_id, court_id, kind, starts_at, ends_at, sport_id, source,
                                             customer_name, customer_phone, price_ron, paid, idempotency_key, member,
-                                            user_id)
-                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            user_id, player_change, player_change_at)
+                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN now() END)
                 """,
                 id,
                 b.venueId(),
@@ -397,7 +398,9 @@ public class CalendarStore {
                 b.paid(),
                 b.idempotencyKey(),
                 b.member(),
-                b.userId()));
+                b.userId(),
+                byPlayer ? "booked" : null,
+                byPlayer));
         return booking(id).orElseThrow();
     }
 
@@ -435,7 +438,9 @@ public class CalendarStore {
                 """
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, price_ron = ?, member = ?,
-                    customer_phone = coalesce(customer_phone, ?), version = version + 1, updated_at = now()
+                    customer_phone = coalesce(customer_phone, ?), version = version + 1, updated_at = now(),
+                    changed_at = now(), changed_by = NULL, changed_by_player = TRUE, player_change_at = now(),
+                    player_change = CASE player_change WHEN 'booked' THEN 'booked' ELSE 'moved' END
                 WHERE id = ? AND version = ? AND status = 'confirmed'
                 """,
                 courtId,
@@ -451,11 +456,14 @@ public class CalendarStore {
 
     /** Cancels a booking, freeing the court. {@code by} is {@code customer} or {@code venue}. */
     public Optional<Booking> cancel(UUID bookingId, String by) {
+        boolean byPlayer = "customer".equals(by);
         jdbc.update("""
                 UPDATE court_bookings
-                SET status = 'cancelled', cancelled_by = ?, version = version + 1, updated_at = now()
+                SET status = 'cancelled', cancelled_by = ?, version = version + 1, updated_at = now(),
+                    changed_at = now(), changed_by = NULL, changed_by_player = ?,
+                    player_change = CASE WHEN ? THEN 'cancelled' END, player_change_at = CASE WHEN ? THEN now() END
                 WHERE id = ? AND kind = 'booking' AND status = 'confirmed'
-                """, by, bookingId);
+                """, by, byPlayer, byPlayer, byPlayer, bookingId);
         return booking(bookingId);
     }
 

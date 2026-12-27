@@ -6,7 +6,7 @@ import java.util.UUID;
 /** Who hears about an admin's change to a WhatsApp booking: the bot (COURTAL-244). */
 public interface CalendarEventHandler {
 
-    /** An event: {@code booking_cancelled} or {@code booking_moved}, with where and when it was before a move. */
+    /** An event: {@code booking_cancelled}, {@code booking_restored} or {@code booking_moved}, with what it was before. */
     record CalendarEvent(
             UUID id,
             String type,

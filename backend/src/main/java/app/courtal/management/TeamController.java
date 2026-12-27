@@ -128,7 +128,7 @@ class TeamController implements ManagementTeamApi {
     public ResponseEntity<CustomersAnonymisedDto> anonymiseVenueCustomers(UUID venueId) {
         team.require(CurrentUser.id(), ONLY_TEAM);
         int count = jdbc.update("""
-                UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, user_id = NULL,
+                UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, user_id = NULL, note = NULL,
                        updated_at = now()
                 WHERE venue_id = ? AND kind = 'booking' AND (customer_name IS NOT NULL OR customer_phone IS NOT NULL
                                                        OR user_id IS NOT NULL)
@@ -144,7 +144,7 @@ class TeamController implements ManagementTeamApi {
         String phone = Phones.normalize(in.getCustomerPhone())
                 .orElseThrow(() -> ProblemHandler.fieldProblem("customerPhone", "This is not a phone number."));
         int count = jdbc.update("""
-                UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, user_id = NULL,
+                UPDATE court_bookings SET customer_name = NULL, customer_phone = NULL, user_id = NULL, note = NULL,
                        updated_at = now()
                 WHERE kind = 'booking' AND customer_phone = ?
                 """, phone);

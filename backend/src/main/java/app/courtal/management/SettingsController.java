@@ -59,6 +59,7 @@ class SettingsController implements ManagementSettingsApi {
     private final CalendarBookings bookings;
     private final CourtPrices prices;
     private final ManagementViews views;
+    private final BookingRecords records;
     private final ReferenceData reference;
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -69,9 +70,11 @@ class SettingsController implements ManagementSettingsApi {
             CalendarBookings bookings,
             CourtPrices prices,
             ManagementViews views,
+            BookingRecords records,
             ReferenceData reference,
             JdbcTemplate jdbc,
             Clock clock) {
+        this.records = records;
         this.admins = admins;
         this.store = store;
         this.bookings = bookings;
@@ -401,8 +404,7 @@ class SettingsController implements ManagementSettingsApi {
             }
         }
         return new BookingsOutsideDto(
-                out.size(),
-                out.stream().limit(50).map(BookingsController::booking).toList());
+                out.size(), records.views(out.stream().limit(50).toList()));
     }
 
     private LocalDate today() {
