@@ -206,9 +206,7 @@ class InAppCalendar implements VenueCalendar {
         CalendarStore.Venue v = store.venue(b.venueId()).orElseThrow();
         String phone = account == null ? b.customerPhone() : player(null, null).phone();
         boolean member = members.on(v.id(), phone, startsAt).isPresent();
-        return players
-                .times(v, Texts.localDay(startsAt), b.sportId(), lengthMinutes, member, b)
-                .stream()
+        return players.times(v, Texts.localDay(startsAt), b.sportId(), lengthMinutes, member, b).stream()
                 .filter(t -> t.startsAt().equals(startsAt) && t.priceRon() != null)
                 .findFirst()
                 .map(t -> new MovePrice(t.priceRon(), null))

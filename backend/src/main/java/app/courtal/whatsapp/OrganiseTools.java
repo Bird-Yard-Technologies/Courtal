@@ -102,7 +102,7 @@ class OrganiseTools {
                                             "type",
                                             "string",
                                             "description",
-                                            "A city id, only if the player named another city"))),
+                                            "The town's name, only if the player named another town"))),
                     List.of("sport", "day", "start", "place")),
             new ToolSpec(
                     "change_game",
@@ -259,7 +259,7 @@ class OrganiseTools {
         form.put(
                 "cityId",
                 in.get("city") instanceof String c
-                        ? c
+                        ? GameTools.city(jdbc, c)
                         : jdbc.queryForObject("SELECT city_id FROM users WHERE id = ?", String.class, me));
         form.put("levelId", "int");
         form.put("lengthMinutes", 90);

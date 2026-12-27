@@ -41,7 +41,8 @@ public class VoicePrices {
 
     /** One answer of the voice model. */
     public long answer(Tokens text, Tokens audio) {
-        return micros(cost(text, textInput, textCached, textOutput) + cost(audio, audioInput, audioCached, audioOutput));
+        return micros(
+                cost(text, textInput, textCached, textOutput) + cost(audio, audioInput, audioCached, audioOutput));
     }
 
     /** What the player said, written down. */

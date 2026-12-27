@@ -112,12 +112,12 @@ class OpenAIVoiceLine implements VoiceLine {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                throw new Unavailable("OpenAI answered " + response.statusCode() + " (" + reason(response.body()) + ")");
+                throw new Unavailable(
+                        "OpenAI answered " + response.statusCode() + " (" + reason(response.body()) + ")");
             }
             return response;
         } catch (IOException e) {
-            throw new Unavailable(
-                    "OpenAI could not be reached: " + e.getClass().getSimpleName());
+            throw new Unavailable("OpenAI could not be reached: " + e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new Unavailable("Interrupted");

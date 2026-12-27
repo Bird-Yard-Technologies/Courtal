@@ -10719,7 +10719,7 @@ components:
           type: string
           minLength: 10
           maxLength: 20000
-          pattern: "^v=0"
+          pattern: '^v=0[\s\S]*$'
           description: The browser's WebRTC offer.
 
     VoiceAnswer:

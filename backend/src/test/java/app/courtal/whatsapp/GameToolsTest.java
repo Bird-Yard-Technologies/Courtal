@@ -175,6 +175,23 @@ class GameToolsTest extends GameTestSupport {
     }
 
     @Test
+    void aTownIsFoundByItsNameAndIsNotListedToTheModel() {
+        assertThat(GameTools.city(jdbc, "cluj napoca".replace(' ', '-'))).isEqualTo("cluj");
+        assertThat(GameTools.city(jdbc, " BUCURESTI ")).isEqualTo(GameTools.city(jdbc, "Bucharest"));
+        String shared = jdbc.queryForObject(
+                "SELECT name_ro FROM cities GROUP BY name_ro HAVING count(*) > 1 ORDER BY name_ro LIMIT 1",
+                String.class);
+        assertThatThrownBy(() -> GameTools.city(jdbc, shared))
+                .isInstanceOf(Assistant.Refused.class)
+                .hasMessageContaining("which county");
+        String one = jdbc.queryForObject("SELECT min(id) FROM cities WHERE name_ro = ?", String.class, shared);
+        assertThat(GameTools.city(jdbc, one)).isEqualTo(one);
+        assertThat(tools.context(chat, java.util.Optional.of(mara.id())))
+                .contains("City: Cluj-Napoca.")
+                .hasSizeLessThan(600);
+    }
+
+    @Test
     void whatCannotBeSearchedIsExplained() {
         for (Map<String, Object> wrong : List.<Map<String, Object>>of(
                 Map.of("sport", "chess", "days", List.of(tomorrow.toString())),
@@ -209,7 +226,7 @@ class GameToolsTest extends GameTestSupport {
         model.then(search).then(new Reply("Joacă Andrei la 19.", List.of(), false, 0));
         assertThat(assistant.handle(chat, message).text()).isEqualTo("Joacă Andrei la 19.");
         assertThat(model.answers.getLast().error()).isFalse();
-        assertThat(model.lastContext).contains("Courtal account: linked. City: cluj");
+        assertThat(model.lastContext).contains("Courtal account: linked. City: Cluj-Napoca.");
 
         // Not linked: told how, and the tool is not there even if the model tries.
         Chat stranger = new Chat("40733000222", "ro", false);
