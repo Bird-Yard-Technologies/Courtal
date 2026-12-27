@@ -4,13 +4,22 @@ import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 
 import styles from "./calendar.module.css";
-import { totalOf, type CourtBooking } from "./day";
+import { toReturn, totalOf, type CourtBooking } from "./day";
 
 /**
  * What the bookings of a day bring: collected, in cash and by card, and still to collect (COURTAL-333). What was
  * collected for cancelled ones counts until it is given back (COURTAL-349).
  */
-export function DayTotal({ bookings }: { bookings: CourtBooking[] }) {
+export function DayTotal({
+  bookings,
+  elsewhere,
+  onShow,
+}: {
+  bookings: CourtBooking[];
+  /** Bookings with money to give back on a court that is not shown. */
+  elsewhere: CourtBooking[];
+  onShow: (booking: CourtBooking) => void;
+}) {
   const t = useMessages().management;
   const { cash, card, other, due, back } = totalOf(bookings);
   const lei = (n: number) => format(t.lei, { n });
@@ -21,7 +30,7 @@ export function DayTotal({ bookings }: { bookings: CourtBooking[] }) {
     other > 0 && cash + card > 0 && format(t.totalOther, { sum: lei(other) }),
   ].filter(Boolean);
   return (
-    <p className={styles.total}>
+    <div className={styles.total}>
       <span>
         {t.totalCollected} <b>{lei(cash + card + other)}</b>
         {parts.length > 0 && ` (${parts.join(", ")})`}
@@ -34,6 +43,11 @@ export function DayTotal({ bookings }: { bookings: CourtBooking[] }) {
           {t.totalBack} <b>{lei(back)}</b>
         </span>
       )}
-    </p>
+      {elsewhere.map((booking) => (
+        <button key={booking.id} type="button" onClick={() => onShow(booking)}>
+          {booking.customerName ?? t.noName}, {booking.courtName}, {lei(toReturn(booking))}
+        </button>
+      ))}
+    </div>
   );
 }

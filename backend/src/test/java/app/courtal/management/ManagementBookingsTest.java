@@ -315,6 +315,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
         String[][] searches = {
             {"kovacs", "Kovács László"},
             {"Kovács László", "Kovács László"},
+            {"laszlo  kovacs", "Kovács László"},
             {"MULLER", "Müller Jürgen"},
             {"Müller", "Müller Jürgen"},
             {"gergo", "Szőke Gergő"},

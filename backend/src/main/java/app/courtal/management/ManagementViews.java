@@ -83,6 +83,7 @@ public class ManagementViews {
                 prices(prices.rules(v.id())),
                 new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())),
                 new ManagedVenueAppBookingsDto(v.appBookingsEnabled()),
+                v.courtalVenueId() != null,
                 v.about());
     }
 

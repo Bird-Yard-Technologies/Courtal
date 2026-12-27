@@ -133,10 +133,13 @@ class SettingsController implements ManagementSettingsApi {
         return ResponseEntity.ok(new ManagedCourtSavedDto(views.court(court), outside(venue, courtId)));
     }
 
-    /** Two courts in use with one name cannot be told apart, in the calendar or by the bot (COURTAL-351). */
+    /**
+     * Two courts in use with one name cannot be told apart, in the calendar or by the bot (COURTAL-351). Capitals and
+     * spaces make no difference: "Teren 1" is "teren  1" and "Teren1".
+     */
     private void checkName(UUID venue, UUID courtId, String name) {
         boolean taken = store.courts(venue, true).stream()
-                .anyMatch(c -> !c.id().equals(courtId) && c.name().equalsIgnoreCase(name.strip()));
+                .anyMatch(c -> !c.id().equals(courtId) && c.name().replaceAll("\\s", "").equalsIgnoreCase(name.replaceAll("\\s", "")));
         if (taken) {
             throw ProblemHandler.fieldProblem("name", "Another court has this name.");
         }

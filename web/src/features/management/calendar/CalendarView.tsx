@@ -22,6 +22,7 @@ import {
   weekdayAndDay,
   weekOf,
   weekTitle,
+  toReturn,
   type CourtBlock,
   type CourtBooking,
   type PlayerChange,
@@ -111,14 +112,15 @@ export function CalendarView() {
 
   /**
    * Changes what the calendar shows after a change was saved, and says so. The card or the panel it was
-   * made in closes, and the keyboard goes to the title. Without `edit`, it only says what happened.
+   * made in closes, and the keyboard goes to the title. Without `edit`, it only says what happened: that something
+   * is not there any more.
    */
   function show(message: string, edit?: (schedule: Schedule) => Schedule) {
     setCard(null);
     closePanel();
     if (edit) change(edit);
     notices.current += 1;
-    setNotice({ id: notices.current, message });
+    setNotice({ id: notices.current, message, bad: !edit });
     title.current?.focus();
   }
 
@@ -219,9 +221,16 @@ export function CalendarView() {
   const courts = venue.courts.map(({ id, name }) => ({ value: id, label: name }));
   const inARow = courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10);
   const step = view === "week" ? 7 : 1;
-  const cancelled = (schedule?.cancelled ?? []).filter(({ courtId }) =>
-    columns.some((column) => column.courtId === courtId),
+  const isShown = ({ courtId }: CourtBooking) => columns.some((column) => column.courtId === courtId);
+  // A phone's day shows one court, and the day's total counts all of them: money to give back on another court is
+  // said here too (COURTAL-362).
+  const otherCourts = phone && view === "day";
+  const cancelled = (schedule?.cancelled ?? []).filter(
+    (one) => isShown(one) || (otherCourts && toReturn(one) > 0),
   );
+  const backElsewhere = otherCourts
+    ? (schedule?.bookings ?? []).filter((one) => !isShown(one) && toReturn(one) > 0)
+    : [];
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
   const block = card?.kind === "block" && schedule?.blocks.find(({ id }) => id === card.id);
   const cardProps = card && {
@@ -376,6 +385,8 @@ export function CalendarView() {
             bookings={[...schedule.bookings, ...schedule.cancelled].filter(
               ({ startsAt }) => bucharestDate(startsAt) === date,
             )}
+            elsewhere={backElsewhere}
+            onShow={openFound}
           />
         )}
         {failed && !schedule ? (

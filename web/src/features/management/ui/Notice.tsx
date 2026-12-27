@@ -12,6 +12,8 @@ export type NoticeContent = {
   /** New with every message, so the same words shown twice count as two. */
   id: number;
   message: string;
+  /** Something is not there any more, or was not saved: without the tick. */
+  bad?: boolean;
   /** Takes back what was just done. */
   undo?: { label: string; onUndo: () => void };
 };
@@ -48,7 +50,7 @@ export function Notice({ notice, onClose }: { notice: NoticeContent | null; onCl
           onFocus={() => setHeldId(id)}
           onBlur={() => setHeldId(undefined)}
         >
-          <Icon name="check" weight={2.8} />
+          {!notice.bad && <Icon name="check" weight={2.8} />}
           {notice.message}
           {notice.undo && (
             <button

@@ -94,7 +94,7 @@ export function PlayersSettings() {
         )}
         <SwitchRow
           title={t.inApp}
-          description={t.inAppText}
+          description={venue.listed ? t.inAppText : `${t.inAppText} ${t.notListedYet}`}
           checked={appBookings.enabled}
           onChange={(on) => void turn("app", on)}
         />
