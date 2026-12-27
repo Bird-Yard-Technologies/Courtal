@@ -35,6 +35,11 @@ final class Chat {
     /** A booking the player was asked to confirm cancelling, until they answer. */
     UUID pendingCancel;
 
+    /** Messages in a row that were not about Courtal, and until when the model is left out after too many. */
+    int offTopic;
+
+    Instant pausedUntil;
+
     final boolean isNew;
 
     /** The last messages, for the language model (decision D34); at most {@link #HISTORY} turns of 500 characters. */
@@ -57,6 +62,16 @@ final class Chat {
         history.add(new LanguageModel.Turn(fromPlayer, t));
         while (history.size() > HISTORY) {
             history.removeFirst();
+        }
+    }
+
+    /** Takes the player's last message out of what the model reads next, so it cannot steer the chat later. */
+    void forgetLastFromPlayer() {
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if (history.get(i).fromPlayer()) {
+                history.set(i, new LanguageModel.Turn(true, "(not about Courtal)"));
+                return;
+            }
         }
     }
 

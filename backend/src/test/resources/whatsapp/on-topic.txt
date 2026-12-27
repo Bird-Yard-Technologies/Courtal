@@ -1,0 +1,31 @@
+# Messages the bot must still answer itself (COURTAL-304): requests with typos and slang, small talk, questions about it.
+salut
+bună, ce faci?
+mersi mult
+hello there
+thanks, you're great
+pa, vorbim mâine
+tenis maine la 19
+vreau sa joc tenis poimaine la 6 jumate seara
+bro ai ceva liber vineri pe la 8?
+da frate baga padel sambata la 10
+ceva teren de fotbal liber diseara?
+tennis tmrw 7pm pls
+any padel courts free on sunday morning?
+ce rezervări am?
+anulează rezervarea de mâine
+mută-mi rezervarea la 20
+pot să plătesc cu cardul?
+cât costă o oră?
+unde e baza?
+ce sporturi aveți?
+how does this work?
+ce e Courtal?
+cum găsesc un partener de joc pe Courtal?
+ce nivel ar trebui să am ca să joc?
+joc groaznic, dar vreau un teren mâine la 18
+botul asta nu merge deloc, vreau un om
+fuck it, book me tennis tomorrow at 9
+o oră și jumătate dacă se poate
+care e cel mai devreme interval mâine?
+nu mai vreau, las-o baltă

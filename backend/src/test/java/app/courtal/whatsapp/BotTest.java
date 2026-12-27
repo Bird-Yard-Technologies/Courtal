@@ -122,6 +122,8 @@ class BotTest {
             c.page = s.page;
             c.bookingKey = s.bookingKey;
             c.pendingCancel = s.pendingCancel;
+            c.offTopic = s.offTopic;
+            c.pausedUntil = s.pausedUntil;
             return c;
         }
     }

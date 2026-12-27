@@ -354,7 +354,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - **Voice in the app has its own limit,** 3 minutes per person and week, Monday to Sunday. WhatsApp's voice notes do not use it up, because hearing one costs about a tenth as much; they count towards the 50 cents.
   - **A limit for everyone together per day,** 5 US dollars, so that many accounts cannot run up a bill.
   - **At a limit nothing breaks:** the app works by hand and the WhatsApp bot goes on with its buttons. The person is told when they are close, and when it starts again.
-  - **Only Courtal topics:** courts, bookings, games, levels and how Courtal works. Anything else gets one short sentence that leads back, and several tries in a row pause the assistant for a while.
+  - **Only Courtal topics:** courts, bookings, games, levels and how Courtal works. Anything else gets one short sentence that leads back. The model only says that a message is about something else; the sentence is written in code, so nothing it was talked into reaches the player. Three in a row pause the assistant for half an hour, and the buttons go on working.
   - **All the numbers are settings,** and so are OpenAI's prices, which change together with the model.
   - **Only totals per day are kept,** never what was said, and for two months at most.
 - **Not for the public yet:** the voice assistant stays closed until the privacy policy says that the voice goes to OpenAI (D15).
