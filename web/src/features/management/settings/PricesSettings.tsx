@@ -6,7 +6,7 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestToday } from "@/lib/dates";
 
-import { Button, ChoiceRow, Icon, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { Button, ChoiceRow, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { moved } from "./courts";
 import { choicesFor, openHours, setTime, weekdayName } from "./hours";

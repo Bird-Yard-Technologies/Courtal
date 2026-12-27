@@ -7,7 +7,7 @@ import { format } from "@/i18n";
 import { plural } from "@/features/games/card";
 import { useLanguage, useMessages } from "@/i18n/client";
 
-import { Button, Icon, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { CourtPicture } from "./CourtPicture";
 import {
