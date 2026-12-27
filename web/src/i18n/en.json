@@ -437,6 +437,12 @@
     "notThisWeek": "Not this week"
   },
   "organise": {
+    "clear": "Clear the form",
+    "clearTitle": "Clear the form?",
+    "clearBody": "What you filled in is deleted.",
+    "clearKeep": "Keep it",
+    "clearYes": "Clear",
+    "cleared": "The form is empty.",
     "title": "Organise a game",
     "sport": "Sport",
     "format": "Format",
