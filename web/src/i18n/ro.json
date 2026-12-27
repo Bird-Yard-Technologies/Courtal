@@ -492,7 +492,7 @@
     "deleteAccount": "Șterge contul",
     "signOut": "Ieși din cont",
     "deleteTitle": "Ștergi contul?",
-    "deleteBody": "Profilul, insignele și istoricul tău se șterg, iar rezervările tale viitoare se anulează. Nu se poate anula.",
+    "deleteBody": "Profilul, insignele și istoricul tău se șterg. Meciurile pe care le organizezi și rezervările tale viitoare se anulează, iar jucătorii află. Nu te poți răzgândi după.",
     "keep": "Păstrează-l",
     "deleteFailed": "Contul nu a putut fi șters. Încearcă din nou.",
     "signOutFailed": "Nu ai putut ieși din cont. Încearcă din nou.",
