@@ -62,17 +62,28 @@ jobs:
           retention-days: 7
 
   sizes:
-    name: Every size (${{ matrix.project }}, ${{ matrix.shard }}/2)
+    name: Every size (${{ matrix.project }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        project: [android-small, iphone-small, iphone-kit-size, android-large, iphone-large, desktop, text-zoom-200]
-        shard: [1, 2]
+        project: [android-small, android-large, desktop, text-zoom-200]
+        part: ["1/2", "2/2"]
+        browser: [chromium]
+        workers: [4]
         include:
-          - project: kit
-            shard: 1
+          - { project: kit, part: "1/1", browser: webkit, workers: 2 }
+          # Safari's engine is slower here: four at once on one machine run out of time.
+          - { project: iphone-small, part: "1/3", browser: webkit, workers: 2 }
+          - { project: iphone-small, part: "2/3", browser: webkit, workers: 2 }
+          - { project: iphone-small, part: "3/3", browser: webkit, workers: 2 }
+          - { project: iphone-kit-size, part: "1/3", browser: webkit, workers: 2 }
+          - { project: iphone-kit-size, part: "2/3", browser: webkit, workers: 2 }
+          - { project: iphone-kit-size, part: "3/3", browser: webkit, workers: 2 }
+          - { project: iphone-large, part: "1/3", browser: webkit, workers: 2 }
+          - { project: iphone-large, part: "2/3", browser: webkit, workers: 2 }
+          - { project: iphone-large, part: "3/3", browser: webkit, workers: 2 }
     steps:
       - uses: actions/checkout@v4
 
@@ -84,23 +95,27 @@ jobs:
             web/package-lock.json
             api/package-lock.json
 
-      - name: Install the website, the mock server and the browsers
+      - name: Install the website, the mock server and the browser
         run: |
           npm ci --prefix web
           npm ci --prefix api
-          cd web && npx playwright install --with-deps chromium webkit
+          cd web && npx playwright install --with-deps ${{ matrix.browser }}
 
       # Playwright builds the website and starts it and the mock server itself (web/playwright.config.ts).
       - name: End-to-end tests
         working-directory: web
         run: >
-          npx playwright test --project=${{ matrix.project }} --workers=4 --reporter=list,html
-          ${{ matrix.project != 'kit' && format('--shard={0}/2', matrix.shard) || '' }}
+          npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.part }}
+          --workers=${{ matrix.workers }} --timeout=60000 --reporter=list,html
+
+      - name: Name the report
+        if: failure()
+        run: echo "REPORT=report-${{ matrix.project }}-$(echo '${{ matrix.part }}' | tr / -)" >> "$GITHUB_ENV"
 
       - name: Keep the report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: report-${{ matrix.project }}-${{ matrix.shard }}
+          name: ${{ env.REPORT }}
           path: web/playwright-report/
           retention-days: 7

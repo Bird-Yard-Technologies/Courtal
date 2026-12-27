@@ -104,6 +104,41 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("on a computer with text at 200%", () => {
+  test.use({ viewport: { width: 1280, height: 850 }, isMobile: false, hasTouch: false });
+
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== "text-zoom-200", "Only with large text.");
+  });
+
+  for (const [view, path] of [
+    ["day", "/"],
+    ["week", "/?view=week"],
+  ]) {
+    test(`the ${view} is all there, and a booking is added`, async ({ page }) => {
+      const calendar = await setUpCalendar(page);
+      await page.goto(path);
+      await expect(tile(page, "Iarina")).toBeVisible();
+      // The bookings scroll in their own frame, both ways. The page itself does not.
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(wider).toBeLessThanOrEqual(0);
+      await expectLayoutOk(page, { within: "nav" });
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id)).toEqual([]);
+
+      await page.getByRole("button", { name: "Rezervare", exact: true }).click();
+      const panel = page.getByRole("dialog");
+      await expectGood(page, '[role="dialog"]');
+      await panel.getByLabel("Nume", { exact: true }).fill("Mara T.");
+      await panel.getByRole("button", { name: "Salvează" }).click();
+      await expect(panel).toHaveCount(0);
+      expect(calendar.changes).toHaveLength(1);
+      await expect(tile(page, "Mara T.")).toBeVisible();
+    });
+  }
+});
+
 test.describe("on a tablet held upright", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 

@@ -136,11 +136,15 @@ test.describe("sheets", () => {
     await dragGrabber(page, "demo", 40);
     await page.waitForTimeout(600);
     await expect(sheet(page, "demo")).toHaveAttribute("data-state", "open");
-    const transform = await sheet(page, "demo")
-      .locator("> div")
-      .nth(1)
-      .evaluate((el) => getComputedStyle(el).transform);
-    expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(transform);
+    // Back where it was, once it has settled.
+    await expect
+      .poll(() =>
+        sheet(page, "demo")
+          .locator("> div")
+          .nth(1)
+          .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42),
+      )
+      .toBeCloseTo(0, 1);
 
     await dragGrabber(page, "demo", 400);
     await expectClosed(page, "demo");

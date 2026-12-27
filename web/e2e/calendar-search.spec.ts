@@ -15,7 +15,8 @@ test.use({
 });
 
 test.beforeEach(({}, testInfo) => {
-  const projects = ["android-large", "desktop", "iphone-kit-size", "text-zoom-200"];
+  // With text at 200% a computer gets the narrow layout, which calendar-phone.spec.ts looks at.
+  const projects = ["android-large", "desktop", "iphone-kit-size"];
   test.skip(!projects.includes(testInfo.project.name), "Runs at computer sizes, once per browser engine.");
 });
 
