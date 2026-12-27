@@ -47,7 +47,7 @@ The `Server` and `X-Powered-By` headers are removed.
 - **On every page:** scripts only from Courtal, Google sign-in and Google's map. No inline handlers (`onerror="..."`) and no `eval`.
 - **On pages that are wholly built ahead** (the app's tabs, Welcome, the whole venue calendar): no inline script except the page's own, which are allowed by their hashes. The hashes are read from the built page, so these pages stay as fast as they were.
 - **On an invite, a group and a single booking:** inline script elements are still allowed, because Next.js finishes these pages for each request. A nonce would close this, but only by rendering every page for each request.
-- **`COURTAL_SCRIPT_POLICY`:** `enforce` blocks, `report` only writes to the browser's console. The browser tests run with `enforce`.
+- **`COURTAL_SCRIPT_POLICY`:** `enforce` blocks, `report` only writes to the browser's console. Production and the browser tests run with `enforce`. If it ever blocks something of ours, set `COURTAL_SCRIPT_POLICY=report` in the server's `.env` and start `web` again.
 
 ## Secrets
 
