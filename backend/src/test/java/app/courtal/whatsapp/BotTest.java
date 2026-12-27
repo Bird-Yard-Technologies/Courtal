@@ -218,7 +218,12 @@ class BotTest {
         assertThat(sports.body()).contains("Baza demo Courtal.");
         assertThat(sports.choices()).containsExactly("s:tennis", "s:padel", "s:football");
         Sent days = pick(from, "s:tennis");
-        assertThat(days.choices()).hasSize(10).first().isEqualTo("d:2026-12-16");
+        // Not Sunday 20 December, when it is closed.
+        assertThat(days.choices())
+                .hasSize(9)
+                .doesNotContain("d:2026-12-20")
+                .first()
+                .isEqualTo("d:2026-12-16");
         Sent lengths = pick(from, "d:2026-12-18");
         assertThat(lengths.choices()).containsExactly("l:60", "l:90", "l:120");
         Sent times = pick(from, "l:60");
@@ -509,7 +514,7 @@ class BotTest {
     void theLaterDaysCanBePickedAndTyped() {
         say(ANDREI, "Rezervare demo");
         Sent days = pick(ANDREI, "s:tennis");
-        assertThat(days.choices()).hasSize(10).contains("d:2026-12-24").endsWith("dm:1");
+        assertThat(days.choices()).hasSize(9).contains("d:2026-12-24").endsWith("dm:1");
         Sent later = pick(ANDREI, "dm:1");
         assertThat(later.choices()).hasSize(6).startsWith("d:2026-12-25").endsWith("d:2026-12-30");
         assertThat(pick(ANDREI, "d:2026-12-30").body()).isEqualTo("Cât timp?");
@@ -723,11 +728,69 @@ class BotTest {
         assertThat(say(ANDREI, "60 de minute").body()).isEqualTo("Ore libere vineri 18 decembrie.");
         // Not a start time: says so and shows the list again.
         assertThat(say(ANDREI, "la 23:10").body()).isEqualTo("Ore libere vineri 18 decembrie.");
-        assertThat(sender.sent.get(sender.sent.size() - 2).body()).startsWith("Ora aceea nu e liberă.");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body())
+                .isEqualTo("Acolo nu poți începe la 23:10. Acestea sunt orele libere.");
         assertThat(say(ANDREI, "la 19").body()).startsWith("Pe ce nume fac rezervarea?");
         assertThat(say(ANDREI, "Andrei").body()).contains("Vineri 18 decembrie, 19:00-20:00");
         assertThat(say(ANDREI, "da").body()).startsWith("Gata, ai rezervat: Teren 1, vineri 18 decembrie");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    /** COURTAL-372. */
+    @Test
+    void theBotsOwnLabelsAreUnderstoodWhenTyped() {
+        say(ANDREI, "Rezervare demo");
+        say(ANDREI, "Tenis");
+        assertThat(say(ANDREI, "Zilele următoare").choices()).startsWith("d:2026-12-25");
+        assertThat(say(ANDREI, "Dum 20 dec").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body())
+                .isEqualTo("Duminică 20 decembrie e închis la Baza demo Courtal. Alege altă zi.");
+        assertThat(say(ANDREI, "Mie 30 dec").body()).isEqualTo("Cât timp?");
+        say(ANDREI, "60 min");
+        assertThat(say(ANDREI, "Mai târziu").titles()).startsWith("12:00-13:00");
+        assertThat(say(ANDREI, "11:00-12:00").body()).startsWith("Pe ce nume fac rezervarea?");
+        // A day is no name.
+        assertThat(say(ANDREI, "mâine").body()).startsWith("Scrie doar numele");
+        say(ANDREI, "Andrei");
+        assertThat(say(ANDREI, "Schimbă altceva").body()).isEqualTo("Ce vrei să schimbi?");
+        say(ANDREI, "Altă oră");
+        assertThat(say(ANDREI, "18:00-20:00").body()).contains("Miercuri 30 decembrie, 18:00-20:00");
+        say(ANDREI, "da");
+        assertThat(say(ANDREI, "Anulează una").body()).isEqualTo("Ce rezervare vrei să anulezi?");
+    }
+
+    /** COURTAL-372. */
+    @Test
+    void theListStartsNearAHourThatIsTaken() {
+        for (String who : List.of(ANDREI, TOM)) {
+            upToConfirmation(who, "Rezervare demo");
+            pick(who, "n:profile");
+            pick(who, "ok");
+        }
+        String third = "40700000003";
+        say(third, "Rezervare demo");
+        say(third, "Tenis");
+        say(third, "vineri");
+        say(third, "60");
+        Sent near = say(third, "19:00");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body())
+                .isEqualTo("Ora 19:00 e ocupată. Acestea sunt libere.");
+        assertThat(near.titles()).startsWith("17:30-18:30", "18:00-19:00", "20:00-21:00");
+
+        Sent midday = say(third, "12:15");
+        assertThat(midday.titles()).startsWith("11:30-12:30", "12:00-13:00", "12:30-13:30");
+        assertThat(pick(third, "mi:15").titles()).startsWith("15:30-16:30");
+    }
+
+    /** COURTAL-372. */
+    @Test
+    void pricesAndThePhoneNumberAreAnswered() {
+        say(ANDREI, "Rezervare demo");
+        assertThat(answerTo("cât costă?"))
+                .isEqualTo("O oră la Baza demo Courtal, miercuri 16 decembrie:\n"
+                        + "Teren 1, Teren 2, Teren 3: 08:00-18:00 100 de lei, "
+                        + "18:00-22:00 140 de lei (120 de lei cu abonament)");
+        assertThat(answerTo("telefon")).isEqualTo("Sună la Baza demo Courtal: 0264 000 000.");
     }
 
     /** COURTAL-369. */

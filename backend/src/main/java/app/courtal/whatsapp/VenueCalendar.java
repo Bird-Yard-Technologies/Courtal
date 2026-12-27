@@ -38,9 +38,15 @@ interface VenueCalendar {
 
     /**
      * What a player gets for a free time: the first free court, and the price of the whole booking in lei, or 0 when
-     * the venue set none. {@code memberUntil} is the last day of their membership when the price is a member's.
+     * the venue set none. {@code memberUntil} is the last day of their membership when the price is a member's. {@code
+     * membershipEnds} is its last day when they have one now that is over by then, so that they pay more.
      */
-    record Quote(String courtName, int priceRon, LocalDate memberUntil) {}
+    record Quote(String courtName, int priceRon, LocalDate memberUntil, LocalDate membershipEnds) {
+
+        Quote(String courtName, int priceRon, LocalDate memberUntil) {
+            this(courtName, priceRon, memberUntil, null);
+        }
+    }
 
     record Booking(
             UUID id,
@@ -150,6 +156,17 @@ interface VenueCalendar {
     default Optional<Venue> notHere(String slug) {
         return Optional.empty();
     }
+
+    /** Whether a court for this sport opens on that day at all, however booked it is. */
+    default boolean open(UUID venueId, String sportId, LocalDate day) {
+        return info(venueId, day).courts().stream()
+                .filter(c -> c.sportIds().contains(sportId))
+                .flatMap(c -> c.days().stream())
+                .anyMatch(d -> d.day().equals(day) && !d.hours().isEmpty());
+    }
+
+    /** Whether a booking can start then, if a court is free. */
+    boolean canStart(UUID venueId, String sportId, int lengthMinutes, Instant startsAt);
 
     List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes);
 

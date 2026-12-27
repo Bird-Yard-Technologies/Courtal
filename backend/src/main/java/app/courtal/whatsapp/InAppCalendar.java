@@ -153,6 +153,24 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public boolean open(UUID venueId, String sportId, LocalDate day) {
+        return store.courts(venueId, true).stream()
+                .anyMatch(c ->
+                        c.sportIds().contains(sportId) && !store.hoursOn(c, day).isEmpty());
+    }
+
+    @Override
+    public boolean canStart(UUID venueId, String sportId, int lengthMinutes, Instant startsAt) {
+        return store
+                .venue(venueId)
+                .filter(this::takes)
+                .map(v -> players.times(v, Texts.localDay(startsAt), sportId, lengthMinutes, false, null))
+                .orElse(List.of())
+                .stream()
+                .anyMatch(t -> t.startsAt().equals(startsAt));
+    }
+
+    @Override
     public List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes) {
         return store
                 .venue(venueId)
@@ -168,12 +186,18 @@ class InAppCalendar implements VenueCalendar {
     public Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone) {
         CalendarStore.Court court =
                 store.court(slot.courtIds().getFirst()).orElseThrow(() -> new Unavailable("The court is gone"));
-        Optional<CourtMembers.Member> member =
-                members.on(venueId, player(null, phone).phone(), slot.startsAt());
-        return new Quote(
-                court.name(),
-                prices.price(court, slot.startsAt(), lengthMinutes, member.isPresent()),
-                member.map(CourtMembers.Member::lastDay).orElse(null));
+        String number = player(null, phone).phone();
+        Optional<CourtMembers.Member> member = members.on(venueId, number, slot.startsAt());
+        int price = prices.price(court, slot.startsAt(), lengthMinutes, member.isPresent());
+        if (member.isPresent()) {
+            return new Quote(court.name(), price, member.get().lastDay());
+        }
+        LocalDate ends = members.on(venueId, number, Instant.now())
+                .map(CourtMembers.Member::lastDay)
+                .filter(last -> last.isBefore(Texts.localDay(slot.startsAt())))
+                .filter(last -> prices.price(court, slot.startsAt(), lengthMinutes, true) != price)
+                .orElse(null);
+        return new Quote(court.name(), price, null, ends);
     }
 
     @Override

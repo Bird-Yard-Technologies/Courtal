@@ -27,6 +27,7 @@ class DemoCalendar implements VenueCalendar {
     static final UUID VENUE_ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
     private static final LocalTime OPENS = LocalTime.of(8, 0);
     private static final LocalTime CLOSES = LocalTime.of(22, 0);
+    private static final LocalDate CLOSED = LocalDate.of(2026, 12, 20);
 
     static final Venue VENUE = new Venue(
             VENUE_ID,
@@ -70,7 +71,7 @@ class DemoCalendar implements VenueCalendar {
     public Info info(UUID venueId, LocalDate day) {
         List<DayInfo> days = new ArrayList<>();
         for (LocalDate d = day; d.isBefore(day.plusWeeks(1)); d = d.plusDays(1)) {
-            boolean closed = d.equals(LocalDate.of(2026, 12, 20));
+            boolean closed = d.equals(CLOSED);
             days.add(new DayInfo(d, closed ? List.of() : List.of("08:00-22:00"), closed ? "Turneu" : null));
         }
         List<PriceInfo> prices =
@@ -89,13 +90,23 @@ class DemoCalendar implements VenueCalendar {
     }
 
     @Override
+    public boolean canStart(UUID venueId, String sportId, int lengthMinutes, Instant startsAt) {
+        LocalTime t = startsAt.atZone(ZONE).toLocalTime();
+        return t.getMinute() % VENUE.rules().slotStepMinutes() == 0
+                && !t.isBefore(OPENS)
+                && !t.isAfter(CLOSES.minusMinutes(lengthMinutes));
+    }
+
+    @Override
     public synchronized List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes) {
         if (!VENUE_ID.equals(venueId) || !VENUE.rules().lengthsMinutes().contains(lengthMinutes)) {
             return List.of();
         }
         Instant now = clock.instant();
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
-        if (day.isBefore(today) || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
+        if (day.equals(CLOSED)
+                || day.isBefore(today)
+                || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
             return List.of();
         }
         List<Slot> slots = new ArrayList<>();
