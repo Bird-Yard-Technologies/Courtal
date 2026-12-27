@@ -6,7 +6,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-import type { CourtBlock, CourtBooking, Schedule } from "./day";
+import type { CourtBlock, CourtBooking, CourtMember, Schedule } from "./day";
 
 /** How often an open calendar asks again, so WhatsApp bookings appear by themselves. */
 export const POLL_MS = 30_000;
@@ -127,6 +127,16 @@ export async function findBookings(
     return data?.items ?? null;
   } catch {
     return null;
+  }
+}
+
+/** The venue's members, for the price of a booking. None when they could not be loaded: the full price shows. */
+export async function loadMembers(api: ApiClient = browserApi()): Promise<CourtMember[]> {
+  try {
+    const { data } = await api.GET("/api/v1/management/members");
+    return data?.members ?? [];
+  } catch {
+    return [];
   }
 }
 

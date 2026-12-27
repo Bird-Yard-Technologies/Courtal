@@ -353,3 +353,36 @@ test("a day far ahead is the date the panel shows and saves (COURTAL-322)", asyn
   await expect(open).toHaveCount(0);
   expect(calendar.changes).toMatchObject([{ call: "POST", body: { startsAt: "2027-05-04T07:00:00Z" } }]);
 });
+
+test("a member is quoted the price for members (COURTAL-323)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.prices = {
+    prices: [
+      {
+        courtIds: [],
+        weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        fromTime: "07:00",
+        toTime: "23:00",
+        firstDay: null,
+        lastDay: null,
+        perHourRon: 150,
+        memberPerHourRon: 130,
+      },
+    ],
+    extras: [],
+  };
+  calendar.members = [
+    { id: "m-1", name: "Maria P.", phone: "+40700000150", firstDay: "2026-11-01", lastDay: "2026-12-31" },
+  ];
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  const open = page.getByRole("dialog");
+  await expect(open.getByText("Plata, 150 lei", { exact: true })).toBeVisible();
+  await open.getByRole("textbox", { name: "Telefon" }).fill("0700 000 150");
+  await expect(open.getByText("Plata, 130 lei, preț cu abonament")).toBeVisible();
+  await open.getByRole("radio", { name: "90 min" }).click();
+  await expect(open.getByText("Plata, 195 lei, preț cu abonament")).toBeVisible();
+  // The membership has ended by then.
+  await open.getByRole("combobox", { name: "Data" }).selectOption("2027-01-04");
+  await expect(open.getByText("Plata, 225 lei", { exact: true })).toBeVisible();
+});
