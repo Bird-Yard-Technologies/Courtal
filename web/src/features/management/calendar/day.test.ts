@@ -8,6 +8,7 @@ import {
   dayTitle,
   emptySchedule,
   instantOf,
+  isOpen,
   isMember,
   nextFree,
   phoneNumber,
@@ -339,13 +340,38 @@ describe("the days the panel offers (COURTAL-322)", () => {
   });
 });
 
+describe("whether a court is open (COURTAL-328)", () => {
+  it("needs the whole time, and joins opening times that touch", () => {
+    const day = schedule({
+      hours: [
+        ["08:00", "12:00"],
+        ["12:00", "14:00"],
+        ["16:00", "22:00"],
+      ],
+    });
+    const open = (from: number, to: number, courtId = "1") =>
+      isOpen(day, { courtId, date: DATE, from: from * 60, to: to * 60 });
+    expect([open(8, 9), open(11, 13), open(16, 22)]).toEqual([true, true, true]);
+    expect([open(7, 9), open(13, 15), open(14, 16), open(21, 23), open(9, 10, "2")]).toEqual(
+      Array(5).fill(false),
+    );
+  });
+});
+
 describe("members (COURTAL-323)", () => {
   const members = [
     { id: "m", name: "Ionescu D.", phone: "+40700000124", firstDay: "2026-11-01", lastDay: "2027-04-30" },
   ];
 
   it("are known by their number, however it is typed", () => {
-    for (const typed of ["0700 000 124", " +40 700 000 124 ", "0040700000124", "0700.000-124"]) {
+    for (const typed of [
+      "0700 000 124",
+      " +40 700 000 124 ",
+      "0040700000124",
+      "0700.000-124",
+      "700 000 124",
+      "+40 0700 000 124",
+    ]) {
       expect(phoneNumber(typed)).toBe("+40700000124");
       expect(isMember(members, typed, "2026-12-17")).toBe(true);
     }

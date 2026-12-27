@@ -138,7 +138,7 @@ export function CalendarView() {
   }
 
   /**
-   * "Rezervare": the next time a booking fits, from now on, on the day shown or the next one. In the week,
+   * "Rezervare": the next time a booking fits, from now on, on the day shown or one after it. In the week,
    * on the court shown.
    */
   function addNext() {
@@ -148,17 +148,19 @@ export function CalendarView() {
     const start = date < today ? today : date;
     const [hour, minute] = bucharestTime(now.toISOString()).split(":").map(Number);
     const after = start === today ? hour * 60 + minute : 0;
-    const tomorrow = addDays(start, 1);
     const known = (day: string) => (schedule && dates.includes(day) ? schedule : emptySchedule(venue, [day]));
-    const free =
-      nextFree(known(start), start, { after, step, length, courtIds }) ??
-      (({ courtId, from }) => ({ courtId, from, date: tomorrow }))(
-        nextFree(known(tomorrow), tomorrow, { after: 0, step, length, courtIds }) ?? {
-          courtId: court.id,
-          from: 9 * 60,
-        },
-      );
-    openPanel({ mode: "new", date: start, length, ...free });
+    // The first day with room, within two weeks. The bookings of a day that is not shown are not known yet: the
+    // panel says when the time is taken, once they are.
+    for (let i = 0; i < 14; i += 1) {
+      const day = addDays(start, i);
+      const free = nextFree(known(day), day, { after: i === 0 ? after : 0, step, length, courtIds });
+      if (free) {
+        // Another day than the one on the screen is easy to miss (COURTAL-330).
+        const instead = day === date ? undefined : date;
+        return openPanel({ mode: "new", date: day, length, courtId: free.courtId, from: free.from, instead });
+      }
+    }
+    openPanel({ mode: "new", date: start, length, courtId: courtIds?.[0] ?? court.id, from: 9 * 60 });
   }
 
   function edit(item: { booking: CourtBooking } | { block: CourtBlock }) {
@@ -195,6 +197,7 @@ export function CalendarView() {
         });
 
   const courts = venue.courts.map(({ id, name }) => ({ value: id, label: name }));
+  const inARow = courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10);
   const step = view === "week" ? 7 : 1;
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
   const block = card?.kind === "block" && schedule?.blocks.find(({ id }) => id === card.id);
@@ -206,7 +209,12 @@ export function CalendarView() {
 
   return (
     <>
-      <div ref={calendar} className={styles.calendar}>
+      <div
+        ref={calendar}
+        className={styles.calendar}
+        data-panel={Boolean(panel) || undefined}
+        data-notice={Boolean(notice) || undefined}
+      >
         <div className={styles.bar} data-view={view}>
           <IconButton
             icon="left"
@@ -221,7 +229,9 @@ export function CalendarView() {
           <h1 ref={title} tabIndex={-1} aria-live="polite">
             {view === "week" ? weekTitle(dates, language) : dayTitle(date, language)}
           </h1>
-          <Button onClick={() => go({ date: today })}>{t.today}</Button>
+          <Button className={styles.today} onClick={() => go({ date: today })}>
+            {t.today}
+          </Button>
           <ChoiceRow
             label={t.view}
             hideLabel
@@ -232,17 +242,21 @@ export function CalendarView() {
             value={view}
             onChange={(next) => go({ view: next })}
           />
-          {view === "week" &&
-            (courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10) ? (
-              <ChoiceRow
-                label={t.court}
-                hideLabel
-                options={courts}
-                value={court.id}
-                onChange={(next) => go({ court: next })}
-              />
-            ) : (
-              <div className={styles.courtList}>
+          {view === "week" && (
+            <>
+              {inARow && (
+                <div className={styles.courtRow}>
+                  <ChoiceRow
+                    label={t.court}
+                    hideLabel
+                    options={courts}
+                    value={court.id}
+                    onChange={(next) => go({ court: next })}
+                  />
+                </div>
+              )}
+              {/* In place of the row where there is no room for it (calendar.module.css). */}
+              <div className={styles.courtList} data-instead={inARow || undefined}>
                 <ListField
                   label={t.court}
                   hideLabel
@@ -251,7 +265,8 @@ export function CalendarView() {
                   onChange={(event) => go({ court: event.target.value })}
                 />
               </div>
-            ))}
+            </>
+          )}
           <BookingSearch onPick={openFound} />
           <Button
             variant="primary"
@@ -260,46 +275,54 @@ export function CalendarView() {
             aria-haspopup="dialog"
             onClick={addNext}
           >
-            {t.booking}
+            <span>{t.booking}</span>
           </Button>
-          {failed && (
+          {failed && schedule && (
             <div role="alert" className={styles.failed}>
               {t.notUpdated}
               <Button onClick={() => void reload()}>{t.tryAgain}</Button>
             </div>
           )}
         </div>
-        <TimeGrid
-          // A new day or week starts scrolled to the time now, without the last one's spot under the mouse.
-          key={`${view} ${dates[0]} ${view === "week" ? court.id : ""}`}
-          columns={columns}
-          now={now}
-          label={
-            view === "week" ? `${court.name}, ${weekTitle(dates, language)}` : spokenDate(date, language)
-          }
-          narrow={view === "week"}
-          schedule={schedule ?? emptySchedule(venue, dates)}
-          busy={!schedule}
-          spot={{
-            step: Math.max(30, venue.bookingRules.slotStepMinutes),
-            length: Math.min(...venue.bookingRules.lengthsMinutes),
-          }}
-          opened={
-            card ??
-            (panel?.mode === "booking"
-              ? { kind: "booking", id: panel.booking.id }
-              : panel?.mode === "block"
-                ? { kind: "block", id: panel.block.id }
-                : null)
-          }
-          chosen={chosen ?? undefined}
-          onOpen={(item, anchor) => setCard({ ...item, anchor })}
-          onSpot={(spot) => {
-            if (booker.current?.take(spot)) return;
-            const { courtId, date: day, from, to } = spot;
-            openPanel({ mode: "new", courtId, date: day, from, length: to - from });
-          }}
-        />
+        {failed && !schedule ? (
+          // Never an empty grid: that would look like a free day (COURTAL-327).
+          <div role="alert" className={styles.noDay}>
+            <p>{t.notLoaded}</p>
+            <Button onClick={() => void reload()}>{t.tryAgain}</Button>
+          </div>
+        ) : (
+          <TimeGrid
+            // A new day or week starts scrolled to the time now, without the last one's spot under the mouse.
+            key={`${view} ${dates[0]} ${view === "week" ? court.id : ""}`}
+            columns={columns}
+            now={now}
+            label={
+              view === "week" ? `${court.name}, ${weekTitle(dates, language)}` : spokenDate(date, language)
+            }
+            narrow={view === "week"}
+            schedule={schedule ?? emptySchedule(venue, dates)}
+            busy={!schedule}
+            spot={{
+              step: Math.max(30, venue.bookingRules.slotStepMinutes),
+              length: Math.min(...venue.bookingRules.lengthsMinutes),
+            }}
+            opened={
+              card ??
+              (panel?.mode === "booking"
+                ? { kind: "booking", id: panel.booking.id }
+                : panel?.mode === "block"
+                  ? { kind: "block", id: panel.block.id }
+                  : null)
+            }
+            chosen={chosen ?? undefined}
+            onOpen={(item, anchor) => setCard({ ...item, anchor })}
+            onSpot={(spot) => {
+              if (booker.current?.take(spot)) return;
+              const { courtId, date: day, from, to } = spot;
+              openPanel({ mode: "new", courtId, date: day, from, length: to - from });
+            }}
+          />
+        )}
       </div>
       {panel && (
         <BookingPanel
@@ -315,6 +338,7 @@ export function CalendarView() {
           }
           schedule={schedule && { dates, day: schedule }}
           today={today}
+          now={now}
           onChoose={(next) => {
             setChosen(next);
             // The calendar follows what is chosen: its day, and in the week its court too.

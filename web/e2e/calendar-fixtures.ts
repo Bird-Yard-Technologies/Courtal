@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { components } from "../src/lib/api/schema";
 
@@ -66,6 +66,10 @@ export type Calendar = {
   members: Schemas["CourtMember"][];
   /** While true, the schedule gets no answer. */
   down?: boolean;
+  /** Why the first court is closed, on every day. It is open when this is not set. */
+  closed?: string;
+  /** The schedule's answers wait for this. */
+  hold?: Promise<void>;
 };
 
 const courtsOf = (count: number) =>
@@ -145,10 +149,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     route.fulfill({ json: { members: calendar.members } }),
   );
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
-  await page.route("**/api/v1/management/schedule?*", (route) => {
+  await page.route("**/api/v1/management/schedule?*", async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const [from, to] = [query.get("from")!, query.get("to")!];
     calendar.asked.push(from);
+    await calendar.hold;
     if (calendar.down) return route.abort();
     const { courts: columns, bookings, blocks } = calendar.schedule;
     const dates: string[] = [];
@@ -160,12 +165,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       dates.push(day);
     }
     const days = dates.flatMap((date) =>
-      columns.map(({ id }) => ({ courtId: id, date, hours: OPEN, closedReason: null })),
+      columns.map(({ id }, index) =>
+        calendar.closed && index === 0
+          ? { courtId: id, date, hours: [], closedReason: calendar.closed }
+          : { courtId: id, date, hours: OPEN, closedReason: null },
+      ),
     );
     // Winter in Bucharest: two hours ahead.
-    const inRange = ({ startsAt }: { startsAt: string }) => {
-      const date = new Date(Date.parse(startsAt) + 2 * 3_600_000).toISOString().slice(0, 10);
-      return from <= date && date <= to;
+    const inRange = ({ startsAt, endsAt }: { startsAt: string; endsAt: string }) => {
+      const day = (moment: number) => new Date(moment + 2 * 3_600_000).toISOString().slice(0, 10);
+      return from <= day(Date.parse(endsAt) - 1) && day(Date.parse(startsAt)) <= to;
     };
     return route.fulfill({
       json: {
@@ -301,3 +310,9 @@ export async function spotAt(page: Page, court: number, time: string) {
     { court, hour: h + m / 60 },
   );
 }
+
+/** Waits until something has faded in: its colours are only right then. */
+export const fadedIn = (element: Locator) =>
+  element.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );

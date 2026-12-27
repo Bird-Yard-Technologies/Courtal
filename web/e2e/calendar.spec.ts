@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { booking, setUpCalendar, spotAt, tile, TODAY } from "./calendar-fixtures";
+import { booking, fadedIn, setUpCalendar, spotAt, tile, TODAY } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
@@ -83,7 +83,9 @@ test("cancelling asks first, and says when the player gets a message", async ({ 
   // Added by hand: nobody gets a message.
   await tile(page, "Iarina").click();
   await card(page, "Iarina").getByRole("button", { name: "Anulează" }).click();
-  await expect(question(page)).toContainText("Iarina, 19:00-20:00. Terenul devine liber.");
+  await expect(question(page)).toContainText(
+    "Iarina, joi, 17 decembrie, 19:00-20:00, Teren 1. Terenul devine liber.",
+  );
   await expect(question(page)).not.toContainText("mesaj");
   await question(page).getByRole("button", { name: "Păstreaz-o" }).click();
   await expect(question(page)).toHaveCount(0);
@@ -95,10 +97,7 @@ test("cancelling asks first, and says when the player gets a message", async ({ 
   await page.keyboard.press("Enter");
   await card(page, "Ionescu D.").getByRole("button", { name: "Anulează" }).click();
   await expect(question(page)).toContainText("jucătorul primește un mesaj pe WhatsApp");
-  // Colours are only right once it has faded in.
-  await question(page).evaluate((dialog) =>
-    Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)),
-  );
+  await fadedIn(question(page));
   expect((await new AxeBuilder({ page }).include('[role="alertdialog"]').analyze()).violations).toEqual([]);
   await question(page).getByRole("button", { name: "Anulează" }).click();
   await expect(tile(page, "Ionescu D.")).toHaveCount(0);
@@ -201,6 +200,35 @@ test("a WhatsApp booking appears by itself within 30 seconds", async ({ page }) 
   await expect(page.getByText("Calendarul nu a putut fi actualizat.")).toHaveCount(0);
 });
 
+test("a day that loads or failed to load never looks free (COURTAL-327)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  await expect(tile(page, "Iarina")).toBeVisible();
+
+  let arrive = () => {};
+  calendar.hold = new Promise((resolve) => (arrive = resolve));
+  await page.getByRole("button", { name: "Ziua următoare" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
+  await expect(page.getByRole("status").getByText("Se încarcă rezervările")).toBeVisible();
+  await expect(page.locator("[data-spots]")).toHaveCount(0);
+  const spot = await spotAt(page, 1, "15:15");
+  await page.mouse.click(spot.x, spot.y);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // It fails: no grid at all, until it works again.
+  calendar.down = true;
+  arrive();
+  await expect(page.getByRole("alert").getByText("Rezervările nu au putut fi încărcate.")).toBeVisible();
+  await expect(page.getByRole("region")).toHaveCount(0);
+  await expectLayoutOk(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  calendar.down = false;
+  await page.getByRole("button", { name: "Încearcă din nou" }).click();
+  await expect(page.locator("[data-spots]")).toHaveCount(3);
+  await expect(page.getByText("Se încarcă rezervările")).toHaveCount(0);
+});
+
 test("the arrows change the day, the address keeps it, and Azi comes back", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   await page.goto("/");
@@ -253,4 +281,72 @@ test.describe("with a finger", () => {
       "tel:+40700000124",
     );
   });
+});
+
+test("a long reason, a long date and the open panel move nothing (COURTAL-329)", async ({ page }) => {
+  const calendar = await setUpCalendar(page, 5);
+  calendar.closed = "Închis pentru refacerea suprafeței de joc și înlocuirea nocturnei, până la sărbători";
+  const sizes = () =>
+    page.evaluate(() => {
+      const region = document.querySelector<HTMLElement>("[role='region']")!;
+      const title = document.querySelector<HTMLElement>("h1")!;
+      return {
+        // From the top of the calendar to its grid: the bar.
+        bar: Math.round(region.getBoundingClientRect().top),
+        cutTitle: title.scrollWidth > title.clientWidth,
+        columns: [...document.querySelectorAll<HTMLElement>("[class*='column']")].map((column) =>
+          Math.round(column.getBoundingClientRect().width),
+        ),
+      };
+    });
+
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    // Wednesday has the longest name.
+    for (const [address, least] of [
+      ["/?date=2026-12-23", 144],
+      ["/?date=2026-12-23&view=week", 120],
+    ] as const) {
+      await page.goto(address);
+      await expect(page.getByText(calendar.closed).first()).toBeVisible();
+      const before = await sizes();
+      expect(before.bar).toBeLessThanOrEqual(76);
+      expect(before.cutTitle).toBe(false);
+      // All the same, as wide as the room allows and never wider for a text.
+      const wide = Math.max(least, ...before.columns);
+      expect(Math.max(...before.columns) - Math.min(...before.columns)).toBeLessThanOrEqual(1);
+      expect(wide).toBeLessThanOrEqual(width / 5);
+      await expectLayoutOk(page);
+
+      const column = address.includes("week") ? 1 : 3;
+      if (address.includes("week")) {
+        await page.goto(`${address}&court=court-3`);
+        await expect(page.getByRole("region")).toHaveAccessibleName(/^Teren 3/);
+      }
+      const spot = await spotAt(page, column, "15:15");
+      await page.mouse.click(spot.x, spot.y);
+      await expect(page.getByRole("dialog")).toBeVisible();
+      const after = await sizes();
+      expect(after.bar).toBe(before.bar);
+      expect(after.cutTitle).toBe(false);
+      await expectLayoutOk(page);
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+
+test("the message after saving lies on no booking (COURTAL-329)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings.push(booking(1, "22:00", "23:00", "Ultima", { paid: false }));
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto("/");
+  await tile(page, "Ultima").click();
+  await page.getByRole("dialog", { name: "Ultima" }).getByRole("button", { name: "Anulează" }).click();
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  const message = page.getByRole("status").getByText("Rezervarea a fost anulată");
+  await expect(message).toBeVisible();
+  const last = tile(page, "Andrei M.");
+  await last.scrollIntoViewIfNeeded();
+  const [below, above] = [await message.boundingBox(), await last.boundingBox()];
+  expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
 });

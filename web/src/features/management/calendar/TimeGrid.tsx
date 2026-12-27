@@ -76,7 +76,7 @@ export function TimeGrid({
   label: string;
   narrow?: boolean;
   schedule: Schedule;
-  /** The bookings are still on their way. */
+  /** The bookings are still on their way: the grid is grey, and nothing in it can be clicked. */
   busy: boolean;
   /** Empty spots start every `step` minutes and are `length` long where there is room. */
   spot: { step: number; length: number };
@@ -138,7 +138,13 @@ export function TimeGrid({
     index: number,
     item: CourtBooking | CourtBlock,
     span: Span,
-    { kind, tone, name, children }: { kind: Opened["kind"]; tone: string; name: string; children: ReactNode },
+    {
+      kind,
+      tone,
+      name,
+      noShow,
+      children,
+    }: { kind: Opened["kind"]; tone: string; name: string; noShow?: boolean; children: ReactNode },
   ) {
     const visible = { from: Math.max(span.from, shown.from), to: Math.min(span.to, shown.to) };
     if (visible.from >= visible.to) return null;
@@ -152,6 +158,7 @@ export function TimeGrid({
         // For the search, which opens the card of a booking it found (CalendarView.tsx).
         data-item={item.id}
         data-tone={tone}
+        data-no-show={noShow || undefined}
         // Half an hour is half as high as a 44 px target, and there is always the search (COURTAL-240).
         data-small-target-ok={visible.to - visible.from < 60 || undefined}
         // Both lines: without the second, something placed freely reaches to the last column.
@@ -175,8 +182,15 @@ export function TimeGrid({
       aria-busy={busy || undefined}
       tabIndex={0}
     >
+      {/* An empty grid would look like a free day (COURTAL-327). */}
+      {busy && (
+        <p role="status" className={styles.loading}>
+          {t.loading}
+        </p>
+      )}
       <div
         className={styles.grid}
+        data-loading={busy || undefined}
         data-narrow={narrow || undefined}
         style={{ "--courts": columns.length, "--hours": hours } as CSSProperties}
       >
@@ -186,7 +200,9 @@ export function TimeGrid({
           return (
             <div key={index} className={styles.court} style={{ gridColumn: index + 2 }}>
               {column.head}
-              {day && day.hours.length === 0 && <span>{day.closedReason || t.closed}</span>}
+              {day && day.hours.length === 0 && (
+                <span title={day.closedReason ?? undefined}>{day.closedReason || t.closed}</span>
+              )}
             </div>
           );
         })}
@@ -264,7 +280,8 @@ export function TimeGrid({
             return tile(index, booking, span, {
               kind: "booking",
               tone: booking.paid ? "paid" : "due",
-              name: `${who}, ${booking.paid ? t.paid : `${sum} ${t.toCollect}`}`,
+              name: `${who}, ${booking.paid ? t.paid : `${sum} ${t.toCollect}`}${booking.noShow ? `, ${t.noShow}` : ""}`,
+              noShow: booking.noShow,
               children: (
                 <>
                   <span className={styles.name}>{who}</span>
