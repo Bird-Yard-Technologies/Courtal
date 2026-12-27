@@ -76,8 +76,9 @@ class ProfileApiTest extends IntegrationTest {
         HttpResponse<String> r = call("POST", "/api/v1/me/whatsapp/link", null);
         assertThat(r.statusCode()).isEqualTo(503);
         assertThat(r.body()).contains("whatsapp-unavailable");
-        assertThat(ok(call("GET", "/api/v1/me/whatsapp", null)).get("linkedAt").isNull())
-                .isTrue();
+        var mine = ok(call("GET", "/api/v1/me/whatsapp", null));
+        assertThat(mine.get("linkedAt").isNull()).isTrue();
+        assertThat(mine.get("available").asBoolean()).isFalse();
     }
 
     @Test
