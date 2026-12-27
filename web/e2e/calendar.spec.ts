@@ -522,7 +522,7 @@ test("what was collected stays when a booking gets longer or is cancelled (COURT
     }),
   ];
   await page.goto("/");
-  const total = page.getByText("Încasat: ");
+  const total = page.getByText(/^Încasat: /);
   await expect(total).toHaveText("Încasat: 420 lei (numerar 300 lei, card 120 lei)");
   await expect(page.getByText("De încasat: 120 lei")).toBeVisible();
   await expect(page.getByText("De dat înapoi: 60 lei")).toBeVisible();
