@@ -374,15 +374,15 @@ test.describe("what was typed is kept (COURTAL-326)", () => {
     await expect(open.getByRole("radio", { name: "90 min" })).toBeChecked();
 
     // Another day, another booking, Escape and the close button.
-    const ways = [
-      () => page.getByRole("button", { name: "Ziua următoare" }).click(),
-      () => tile(page, "Iarina").click(),
-      () => page.keyboard.press("Escape"),
-      () => open.getByRole("button", { name: "Închide" }).click(),
-    ];
-    for (const leave of ways) {
+    const ways = {
+      "another day": () => page.getByRole("button", { name: "Ziua următoare" }).click(),
+      "another booking": () => tile(page, "Iarina").click(),
+      Escape: () => page.keyboard.press("Escape"),
+      "the close button": () => open.getByRole("button", { name: "Închide" }).click(),
+    };
+    for (const [way, leave] of Object.entries(ways)) {
       await leave();
-      await expect(question(page)).toBeVisible();
+      await expect(question(page), way).toBeVisible();
       await question(page).getByRole("button", { name: "Continuă" }).click();
       await expect(question(page)).toHaveCount(0);
       await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Maria P.");
