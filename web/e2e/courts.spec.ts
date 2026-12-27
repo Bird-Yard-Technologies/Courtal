@@ -82,6 +82,7 @@ const full = (v: Venue) => ({
   locationSource: null,
   distanceKm: null,
   photos: [],
+  courtBooking: null,
   ...v,
 });
 const fold = (text: string) =>

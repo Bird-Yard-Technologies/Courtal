@@ -7,6 +7,7 @@ import app.courtal.api.model.ManagedCourtDto;
 import app.courtal.api.model.ManagedPriceDto;
 import app.courtal.api.model.ManagedPriceExtraDto;
 import app.courtal.api.model.ManagedPricesDto;
+import app.courtal.api.model.ManagedVenueAppBookingsDto;
 import app.courtal.api.model.ManagedVenueDto;
 import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.OpeningDayDto;
@@ -70,7 +71,8 @@ public class ManagementViews {
                 closed,
                 rules(v),
                 prices(prices.rules(v.id())),
-                new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())));
+                new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())),
+                new ManagedVenueAppBookingsDto(false));
     }
 
     public ManagedCourtDto court(Court c) {
