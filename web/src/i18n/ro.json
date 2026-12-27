@@ -1087,6 +1087,8 @@
     "search": "Caută un nume",
     "searchLabel": "Caută o rezervare după nume sau telefon",
     "searchResults": "Rezervări găsite",
+    "searchShort": "Caută",
+    "searchMore": "Sunt mai multe. Scrie mai mult din nume sau din număr.",
     "searchNobody": "Nicio rezervare cu acest nume sau număr.",
     "lei": "{n} lei",
     "toCollect": "de încasat",

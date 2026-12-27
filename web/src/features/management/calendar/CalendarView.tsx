@@ -307,7 +307,7 @@ export function CalendarView() {
               </div>
             </>
           )}
-          <BookingSearch onPick={openFound} />
+          <BookingSearch short={Boolean(panel)} onPick={openFound} />
           <Button
             variant="primary"
             icon="plus"
@@ -482,6 +482,7 @@ export function CalendarView() {
           key={booking.id}
           {...cardProps}
           booking={booking}
+          now={now}
           onEdit={() => edit({ booking })}
           onChanged={(next) =>
             change((day) => ({

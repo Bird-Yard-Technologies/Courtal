@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { setUpCalendar, tile } from "./calendar-fixtures";
+import { booking, setUpCalendar, tile } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
@@ -79,6 +79,29 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("dialog", { name: "Iarina" })).toBeInViewport({ ratio: 1 });
   });
 
+  test("what players did is one line until it is asked for (COURTAL-352)", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    const at = "2026-12-17T12:30:10Z";
+    calendar.schedule.playerChanges = ["Maria P.", "Vlad M.", "Ana T."].map((name, i) => ({
+      change: "booked" as const,
+      at,
+      booking: booking(1, `${10 + i}:00`, `${11 + i}:00`, name, { source: "app", addedBy: null }),
+    }));
+    await page.goto("/");
+    const news = page.getByRole("region", { name: "Ce au făcut jucătorii" });
+    const line = news.getByRole("button", { name: "Ce au făcut jucătorii: 3" });
+    await expect(line).toBeVisible();
+    await expect(news.getByText("Maria P.")).toBeHidden();
+    expect((await news.boundingBox())!.height).toBeLessThanOrEqual(70);
+    await expectGood(page);
+
+    await line.click();
+    await expect(news.getByText("Maria P. a rezervat: Joi, 17 dec, 10:00, Teren 1")).toBeVisible();
+    await expectGood(page);
+    await news.getByRole("button", { name: "Le-am văzut pe toate" }).click();
+    await expect(news).toHaveCount(0);
+  });
+
   test("the other pages fit too", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/");
@@ -153,6 +176,20 @@ test.describe("on a tablet held upright", () => {
     await expect(region.getByRole("heading", { level: 2 })).toHaveCount(5);
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await expectGood(page);
+    // Names have the whole width of their court, and the date and the week are never cut (COURTAL-352).
+    const cut = (of: string) =>
+      page.evaluate(
+        (selector) =>
+          [...document.querySelectorAll<HTMLElement>(selector)]
+            .filter((one) => one.scrollWidth > one.clientWidth)
+            .map((one) => one.textContent),
+        of,
+      );
+    expect(await cut("[role='region'] button > [class*='name'], h1")).toEqual([]);
+    await page.goto("/?view=week&date=2026-12-30");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("28 dec-3 ian");
+    expect(await cut("h1")).toEqual([]);
+    await page.goto("/");
 
     await page.getByRole("button", { name: "Rezervare", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();

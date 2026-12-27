@@ -227,6 +227,39 @@
   display: none;
 }
 
+/* The line that unfolds the news on a phone, with the same mark as the cancelled bookings. */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fold::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.fold[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.strip ul[hidden] {
+  display: none;
+}
+
 .strip em {
   display: inline-flex;
   align-items: center;
@@ -707,6 +740,28 @@
   .grid {
     --column: 7.5rem;
   }
+
+  /* The date and the week are never cut: what does not fit goes on a second line (COURTAL-352). */
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+  }
+
+  .calendar:not([data-panel]) .bar h1 {
+    flex-shrink: 0;
+  }
+}
+
+/* The sum goes under the name, which then has the whole width. */
+@media (min-width: 640px) and (max-width: 959.98px) {
+  .tile:not([data-short]) {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 2px 6px;
+  }
+
+  .tile:not([data-short]) > .name {
+    flex: 1 0 100%;
+  }
 }
 
 /* ---------- A phone: one court at a time (COURTAL-245) ---------- */
@@ -741,6 +796,11 @@
   .strip {
     max-height: min(11rem, 30dvh);
     padding-inline: 14px;
+  }
+
+  /* Unfolded, it is what the phone is for just then. */
+  .strip:has(.fold[aria-expanded="true"]) {
+    max-height: 60dvh;
   }
 
   .total {

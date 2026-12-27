@@ -76,6 +76,23 @@ test("finds a booking by a part of the name and opens its day with its card", as
   expect(addresses.filter((address) => address.includes("muresan"))).toEqual([]);
 });
 
+test("says when there are more than it shows (COURTAL-352)", async ({ page }) => {
+  const { calendar } = await setUp(page);
+  calendar.elsewhere = Array.from({ length: 11 }, (_, i) => ({
+    ...TOMORROW,
+    id: `b-${i}`,
+    customerName: `Ion ${i}`,
+  }));
+  await field(page).fill("ion ");
+  await page.clock.runFor(500);
+  await expect(results(page)).toHaveCount(10);
+  await expect(page.getByText("Sunt mai multe. Scrie mai mult din nume sau din număr.")).toBeVisible();
+  await field(page).fill("ion 10");
+  await page.clock.runFor(500);
+  await expect(results(page)).toHaveCount(1);
+  await expect(page.getByText("Sunt mai multe.")).toHaveCount(0);
+});
+
 test("finds a booking by phone with the keyboard, on the day shown", async ({ page }) => {
   const { calendar, addresses } = await setUp(page);
   await field(page).focus();

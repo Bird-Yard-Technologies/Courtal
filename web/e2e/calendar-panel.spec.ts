@@ -453,6 +453,11 @@ test.describe("the panel says what staff need to know (COURTAL-328)", () => {
   test("a player who did not come, only once the booking has started", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/");
+    await tile(page, "Iarina").click();
+    const soon = page.getByRole("dialog", { name: "Iarina" });
+    await expect(soon.getByRole("button", { name: "Modifică" })).toBeVisible();
+    await expect(soon.getByRole("button", { name: "Nu a venit" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     const coming = await edit(page, "Iarina");
     await expect(coming.getByRole("button", { name: "Anulează" })).toBeVisible();
     await expect(coming.getByRole("button", { name: "Nu a venit" })).toHaveCount(0);
@@ -461,8 +466,15 @@ test.describe("the panel says what staff need to know (COURTAL-328)", () => {
     const started = await edit(page, "Popescu A.");
     await started.getByRole("button", { name: "Nu a venit" }).click();
     await tile(page, "Popescu A., Plătit, Nu a venit, 08:00-09:00").click();
-    await expect(page.getByRole("dialog", { name: "Popescu A." }).getByText("Nu a venit")).toBeVisible();
+    // Also on the card, where it can be taken back (COURTAL-352).
+    const missed = page
+      .getByRole("dialog", { name: "Popescu A." })
+      .getByRole("button", { name: "Nu a venit" });
+    await expect(missed).toHaveAttribute("aria-pressed", "true");
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await missed.click();
+    await expect(missed).toHaveAttribute("aria-pressed", "false");
+    await expect(tile(page, "Popescu A., Plătit, 08:00-09:00")).toBeVisible();
   });
 
   test("a time the court is closed can be saved, after a note", async ({ page }) => {
