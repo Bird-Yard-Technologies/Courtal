@@ -74,12 +74,12 @@ class PlaceSearchTest {
 
     @Test
     void aResultCarriesItsCityInTheReadersLanguage() {
-        Places.Entry floresti =
-                new Places.Entry("floresti-cj", "Florești", "commune", "Cluj", "cluj", "Cluj-Napoca", "Cluj-Napoca", 46.74, 23.5);
+        Places.Entry floresti = new Places.Entry(
+                "floresti-cj", "Florești", "commune", "Cluj", "cluj", "Cluj-Napoca", "Cluj-Napoca", 46.74, 23.5);
         assertThat(floresti.toDto(Language.en).getKind()).isEqualTo(PlaceKindDto.COMMUNE);
         assertThat(floresti.toDto(Language.en).getCityId()).isEqualTo("cluj");
-        Places.Entry voluntari =
-                new Places.Entry("voluntari-if", "Voluntari", "town", "Ilfov", "buc", "Bucharest", "București", 44.49, 26.18);
+        Places.Entry voluntari = new Places.Entry(
+                "voluntari-if", "Voluntari", "town", "Ilfov", "buc", "Bucharest", "București", 44.49, 26.18);
         assertThat(voluntari.toDto(Language.en).getCityName()).isEqualTo("Bucharest");
         assertThat(voluntari.toDto(Language.ro).getCityName()).isEqualTo("București");
     }

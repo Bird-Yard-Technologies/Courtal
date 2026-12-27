@@ -165,13 +165,19 @@ const KIND = (tags) => {
 };
 
 // The colours, shared with the map the page draws from tiles elsewhere (src/components/shell/map-tiles.ts).
-const MAP_STYLE = JSON.parse(fs.readFileSync(path.join("src", "components", "shell", "map-style.json"), "utf8"));
+const MAP_STYLE = JSON.parse(
+  fs.readFileSync(path.join("src", "components", "shell", "map-style.json"), "utf8"),
+);
 const ORDER = MAP_STYLE.order;
-const css = ({ fill, stroke, width }) => (stroke ? `fill:none;stroke:${stroke};stroke-width:${width}` : `fill:${fill}`);
+const css = ({ fill, stroke, width }) =>
+  stroke ? `fill:none;stroke:${stroke};stroke-width:${width}` : `fill:${fill}`;
 const STYLES = Object.fromEntries(
   ["light", "dark"].map((tone) => [
     tone,
-    { land: MAP_STYLE[tone].land, ...Object.fromEntries(ORDER.map((kind) => [kind, css(MAP_STYLE[tone][kind])])) },
+    {
+      land: MAP_STYLE[tone].land,
+      ...Object.fromEntries(ORDER.map((kind) => [kind, css(MAP_STYLE[tone][kind])])),
+    },
   ]),
 );
 
