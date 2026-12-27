@@ -266,7 +266,7 @@ class AssistantTest {
                                 .atZone(Texts.ZONE)
                                 .toEpochSecond(),
                 "19:00");
-        assertThat(tap("n:profile", "Andrei").choices()).containsExactly("ok", "chg");
+        assertThat(tap("n:profile", "Andrei").choices()).containsExactly("ok", "chg", "more");
 
         model.then(call("book", booking("2026-12-17", "19:00")));
         BotTest.Sent booked = write("e ok");
@@ -500,6 +500,6 @@ class AssistantTest {
     void aGreetingWithoutTheModelStartsABooking() {
         budget.answers.add(Left.SPENT);
         write("Salut");
-        assertThat(sender.last().body()).startsWith("La ce bază vrei să rezervi?");
+        assertThat(sender.last().body()).startsWith("Salut. Aici poți rezerva un teren");
     }
 }

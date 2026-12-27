@@ -98,7 +98,7 @@ class WhatsAppApiTest extends IntegrationTest {
         assertThat(sent.body().path("to").asString()).isEqualTo("40700000001");
         // The demo venue's sports, as buttons.
         assertThat(sent.body().path("interactive").path("body").path("text").asString())
-                .isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+                .isEqualTo("Salut. Baza demo Courtal. Ce vrei să joci?");
         assertThat(sent.body().path("interactive").path("action").path("buttons"))
                 .hasSize(3);
 

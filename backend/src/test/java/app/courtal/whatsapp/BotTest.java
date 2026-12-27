@@ -203,7 +203,7 @@ class BotTest {
     /** Takes a player from the venue's link to the confirmation of tennis on Friday at 19:00 for 60 minutes. */
     private Sent upToConfirmation(String from, String link) {
         Sent sports = say(from, link);
-        assertThat(sports.body()).startsWith("Baza demo Courtal.");
+        assertThat(sports.body()).contains("Baza demo Courtal.");
         assertThat(sports.choices()).containsExactly("s:tennis", "s:padel", "s:football");
         Sent days = pick(from, "s:tennis");
         assertThat(days.choices()).hasSize(10).first().isEqualTo("d:2026-12-16");
@@ -211,7 +211,7 @@ class BotTest {
         assertThat(lengths.choices()).containsExactly("l:60", "l:90", "l:120");
         Sent times = pick(from, "l:60");
         assertThat(times.titles()).first().isEqualTo("08:00-09:00");
-        assertThat(times.choices()).hasSize(10).last().isEqualTo("m:1");
+        assertThat(times.choices()).hasSize(10).endsWith("m:1", "e:day");
         pick(from, "m:1");
         Sent later = pick(from, "m:2");
         assertThat(later.titles()).contains("19:00-20:00");
@@ -232,7 +232,7 @@ class BotTest {
                         100 de lei. Plătești la bază.
                         Poți anula aici până vineri 18 decembrie la 15:00.
                         Baza demo Courtal va vedea numele și numărul tău de telefon.""");
-        assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră");
+        assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră", "Schimbă altceva");
 
         Sent booked = pick(ANDREI, "ok");
         assertThat(booked.body()).isEqualTo("""
@@ -413,7 +413,7 @@ class BotTest {
         for (String bare :
                 List.of("ok", "chg", "l:60", "t:1766077200", "m:1", "n:profile", "d:2026-12-18", "s:padel")) {
             int before = sender.sent.size();
-            assertThat(tapOld(ANDREI, bare).body()).as(bare).isEqualTo("În ce zi?");
+            assertThat(tapOld(ANDREI, bare).body()).as(bare).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
             assertThat(sender.sent.get(before).body()).as(bare).startsWith("Mesajul acela e vechi");
         }
     }
@@ -481,9 +481,188 @@ class BotTest {
     @Test
     void anUnknownVenueIsAskedForByName() {
         Sent first = say(ANDREI, "Salut");
-        assertThat(first.body()).isEqualTo("La ce bază vrei să rezervi? Scrie numele ei.");
-        assertThat(say(ANDREI, "Arena nimic").body()).startsWith("Nu am găsit nicio bază cu numele „arena nimic”.");
+        assertThat(first.body())
+                .isEqualTo("Salut. Aici poți rezerva un teren, îți poți vedea rezervările sau poți anula una. La ce "
+                        + "bază vrei să rezervi? Scrie numele ei.");
+        // Quoted as the player wrote it.
+        assertThat(say(ANDREI, "Arena Țintă").body())
+                .isEqualTo("Nu am găsit nicio bază cu numele „Arena Țintă”. Scrie numele așa cum apare pe firma sau "
+                        + "pagina ei.");
+        assertThat(say(ANDREI, "vreau un teren maine").body())
+                .isEqualTo("Scrie doar numele bazei la care vrei să rezervi.");
         assertThat(say(ANDREI, "baza demo").choices()).containsExactly("s:tennis", "s:padel", "s:football");
+    }
+
+    @Test
+    void aFirstMessageThatNamesNoVenueIsGreeted() {
+        for (String first : List.of("Bună ziua", "Bună!", "vreau si eu ceva", "Buna seara", "?")) {
+            chats.chats.clear();
+            assertThat(say(ANDREI, first).body()).as(first).startsWith("Salut. Aici poți rezerva un teren");
+        }
+        for (String first : List.of("Hi", "Good morning", "hello")) {
+            chats.chats.clear();
+            assertThat(say(TOM, first).body()).as(first).startsWith("Hello. Here you can book a court");
+        }
+        chats.chats.clear();
+        assertThat(say(ANDREI, "mulțumesc").body()).startsWith("Cu plăcere.");
+        assertThat(say(ANDREI, "stop").body()).startsWith("Bine. Scrie „meniu”");
+        assertThat(say(ANDREI, "cât costă?").body()).startsWith("La ce bază");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body()).startsWith("Prețul apare lângă fiecare oră");
+        chats.chats.clear();
+        assertThat(say(TOM, "Thanks").body()).startsWith("You're welcome.");
+        assertThat(say(TOM, "stop").body()).startsWith("OK. Write menu");
+    }
+
+    @Test
+    void theVenuesLinkGreetsAndSaysWhere() {
+        assertThat(say(ANDREI, "Rezervare demo").body()).isEqualTo("Salut. Baza demo Courtal. Ce vrei să joci?");
+        assertThat(say(ANDREI, "tenis").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+    }
+
+    @Test
+    void cancelLeavesTheBookingInProgressAtAnyQuestion() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent left = say(ANDREI, "anulare");
+        assertThat(left.body()).isEqualTo("Bine, am renunțat. Nu am rezervat nimic. Ce vrei să faci?");
+        assertThat(left.titles()).containsExactly("Rezervare nouă", "Rezervările mele", "English");
+        assertThat(chats.chats.get(ANDREI).name).isNull();
+        // The next word is not a name any more.
+        assertThat(say(ANDREI, "da").body()).isEqualTo("Nu am înțeles. Ce vrei să faci?");
+        assertThat(chats.chats.get(ANDREI).name).isNull();
+
+        // With a booking already made, it says where to cancel that one; the booking itself stays.
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        pick(ANDREI, "ok");
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:padel");
+        assertThat(say(ANDREI, "stop").body()).contains("Ca să anulezi o rezervare făcută deja");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        upToConfirmation(TOM, "Book demo");
+        assertThat(say(TOM, "cancel").body()).isEqualTo("OK, nothing was booked. What would you like to do?");
+    }
+
+    @Test
+    void onlyANameIsTakenAsAName() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        for (String no : List.of("da", "0722 123 456", "https://example.com", "www.site.ro", "a@b.ro", "7", "ok")) {
+            assertThat(say(ANDREI, no).body()).as(no).startsWith("Scrie doar numele, de exemplu");
+        }
+        assertThat(say(ANDREI, "Ana-Maria Ș. Popescu").body()).contains("Pe numele Ana-Maria Ș. Popescu\n");
+        upToConfirmation(TOM, "Book demo");
+        assertThat(say(TOM, "+44 7700 900123").body()).startsWith("Write only the name, for example");
+    }
+
+    @Test
+    void theDayTheLengthAndTheNameCanBeChanged() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră", "Schimbă altceva");
+        Sent changes = pick(ANDREI, "more");
+        assertThat(changes.titles())
+                .containsExactly(
+                        "Altă oră", "Altă zi", "Altă durată", "Alt sport", "Alt nume", "Altă bază", "Nu mai rezerv");
+
+        // The name, remembered for next time too.
+        assertThat(tapOld(ANDREI, changes.tap("e:name")).body()).startsWith("Pe ce nume fac rezervarea?");
+        assertThat(say(ANDREI, "Maria").body()).contains("Vineri 18 decembrie, 19:00-20:00\nPe numele Maria\n");
+        assertThat(chats.chats.get(ANDREI).name).isEqualTo("Maria");
+
+        // The day: the length stays, so the times come next.
+        assertThat(tapOld(ANDREI, changes.tap("e:day")).body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        Sent saturday = pick(ANDREI, "d:2026-12-19");
+        assertThat(saturday.body()).isEqualTo("Ore libere sâmbătă 19 decembrie.");
+        assertThat(saturday.titles()).first().isEqualTo("08:00-09:00");
+
+        // The length: the day stays.
+        assertThat(tapOld(ANDREI, changes.tap("e:length")).body()).isEqualTo("Cât timp?");
+        assertThat(pick(ANDREI, "l:90").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+
+        assertThat(tapOld(ANDREI, changes.tap("e:sport")).body()).isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+        assertThat(tapOld(ANDREI, changes.tap("e:venue")).body()).startsWith("La ce bază");
+        assertThat(tapOld(ANDREI, changes.tap("e:stop")).body()).startsWith("Bine, am renunțat.");
+        // The old confirmation books nothing now.
+        tapOld(ANDREI, confirm.tap("ok"));
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void goingBackAndChangingWorkInWordsToo() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Cât timp?");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+
+        upToConfirmation(TOM, "Book demo");
+        say(TOM, "Tom");
+        assertThat(say(TOM, "another day").body()).isEqualTo("Tennis at Baza demo Courtal. Which day?");
+        assertThat(say(TOM, "tomorrow").body()).isEqualTo("Free times on Thursday 17 December.");
+        assertThat(say(TOM, "change the length").body()).isEqualTo("How long?");
+    }
+
+    @Test
+    void simpleAnswersCanBeTyped() {
+        say(ANDREI, "Rezervare demo");
+        say(ANDREI, "Tenis");
+        assertThat(say(ANDREI, "vineri").body()).isEqualTo("Cât timp?");
+        assertThat(say(ANDREI, "60 de minute").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        // Not a start time: says so and shows the list again.
+        assertThat(say(ANDREI, "la 23:10").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body()).startsWith("Ora aceea nu e liberă.");
+        assertThat(say(ANDREI, "la 19").body()).startsWith("Pe ce nume fac rezervarea?");
+        assertThat(say(ANDREI, "Andrei").body()).contains("Vineri 18 decembrie, 19:00-20:00");
+        assertThat(say(ANDREI, "da").body()).startsWith("Gata, ai rezervat: Teren 1, vineri 18 decembrie");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void yesOrNoAnswersOnlyTheQuestionAboutCancelling() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        pick(ANDREI, "ok");
+        UUID booking = calendar.upcoming("+" + ANDREI).getFirst().id();
+        pick(ANDREI, "c:" + booking);
+        assertThat(say(ANDREI, "nu").body()).isEqualTo("Bine, rezervarea rămâne.");
+
+        // The question is left behind: a "da" later is not its answer.
+        pick(ANDREI, "c:" + booking);
+        say(ANDREI, "meniu");
+        say(ANDREI, "da");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+        pick(ANDREI, "c:" + booking);
+        pick(ANDREI, "menu:new");
+        say(ANDREI, "da");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        pick(ANDREI, "c:" + booking);
+        assertThat(say(ANDREI, "da").body()).startsWith("Am anulat:");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void whatItDoesNotUnderstandIsSaidWithTheOptions() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        int before = sender.sent.size();
+        assertThat(say(ANDREI, "bla bla").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Nu am înțeles. Alege una dintre variantele de mai jos sau scrie „anulare” ca să renunți.");
+        assertThat(say(ANDREI, "salut").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+
+        // An unknown venue does not lose the booking in progress.
+        before = sender.sent.size();
+        assertThat(say(ANDREI, "rezervare Arena").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Nu am găsit nicio bază cu numele „Arena”. Suntem în continuare la Baza demo Courtal.");
+
+        say(TOM, "Book demo");
+        before = sender.sent.size();
+        say(TOM, "bla bla");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("I didn't get that. Choose one of the options below, or write cancel to stop.");
     }
 
     @Test
