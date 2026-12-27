@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.GameSeries;
 import app.courtal.management.CalendarStore.Booking;
+import app.courtal.notification.GameReminders;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -36,6 +39,12 @@ class GamesWithACourtTest extends ManagementTestSupport {
 
     @Autowired
     GameSeries series;
+
+    @Autowired
+    GameReminders gameReminders;
+
+    @Autowired
+    CourtReminders courtReminders;
 
     private String listed;
     private Admin club;
@@ -178,6 +187,34 @@ class GamesWithACourtTest extends ManagementTestSupport {
         assertThat(seen.path("courtName").asString()).isEqualTo("Teren 1");
         assertThat(seen.path("bookingId").isNull()).isTrue();
         assertProblem(call(vlad.token(), "POST", MINE + "/" + b.id() + "/cancel", null), 404, "booking-not-found");
+    }
+
+    @Test
+    void theGameIsRemindedAtTheCourtsTimesAndTheOneWhoBookedOnce() throws Exception {
+        JsonNode game = create(ana, with(game("19:00").put("linkJoin", "instant"), "book"));
+        ok(joinByLink(vlad, game, null));
+        Instant start = OffsetDateTime.parse(at(day, "19:00")).toInstant();
+        Instant dayBefore = start.atZone(Availability.ZONE).minusDays(1).toInstant();
+        Instant hoursBefore = start.minus(Duration.ofHours(3));
+        for (Instant now : List.of(dayBefore, hoursBefore, start.minus(Duration.ofHours(2)))) {
+            gameReminders.sendDue(now);
+            courtReminders.sendDue(now);
+        }
+        assertThat(reminders(vlad)).hasSize(2).allMatch(t -> t.startsWith("game_reminder: "));
+        assertThat(reminders(vlad).getLast()).endsWith("începe la 19:00, peste 3 ore");
+        assertThat(reminders(ana))
+                .hasSize(2)
+                .allMatch(t -> t.startsWith("court_booking_reminder: Ai teren "))
+                .first()
+                .asString()
+                .contains("mâine la 19:00: Teren 1, ");
+    }
+
+    private List<String> reminders(Person who) {
+        return jdbc.queryForList(
+                "SELECT type || ': ' || text FROM notifications WHERE user_id = ? AND type LIKE '%reminder'"
+                        + " ORDER BY created_at",
+                String.class, who.id());
     }
 
     @Test

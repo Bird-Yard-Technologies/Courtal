@@ -14,6 +14,10 @@
   color: var(--color-ink-2);
 }
 
+.reminders {
+  margin-top: 20px;
+}
+
 .steps {
   display: flex;
   flex-direction: column;

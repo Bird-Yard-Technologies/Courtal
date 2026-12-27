@@ -1729,6 +1729,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/whatsapp/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn reminders on WhatsApp on or off
+         * @description A booked court is reminded 24 hours and 3 hours before (decision D35), on WhatsApp while a number is linked. Off,
+         *     the reminders come in Courtal instead, as the settings for `court_booking_reminder` say. The player can also
+         *     write it to the bot.
+         */
+        put: operations["setWhatsAppReminders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/whatsapp/link": {
         parameters: {
             query?: never;
@@ -4310,6 +4332,9 @@ export interface components {
          *       than that.
          *     - `court_booking_moved`, `court_booking_cancelled`: the player who booked a court in the app, when the venue
          *       moved or cancelled it (decision D35). Bookings made on WhatsApp are told there instead.
+         *     - `court_booking_reminder`: whoever booked a court, 24 hours and 3 hours before (decision D35), unless WhatsApp
+         *       reminds them. One that would go out between 22:00 and 08:00 goes at 20:00 the evening before. A game with a
+         *       booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -4319,11 +4344,11 @@ export interface components {
          *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
          *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
          *       `https://courtal.app/g/{code}`.
-         *     - `court_booking_moved`, `court_booking_cancelled` carry `courtBookingId` and open that booking
+         *     - `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
          *       (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -6053,6 +6078,11 @@ export interface components {
             linkedAt: string | null;
             /** @description Whether a number can be linked now. When `false`, `startWhatsAppLink` answers 503. */
             available: boolean;
+            /** @description Whether bookings are reminded on WhatsApp. `true` while no number is linked. */
+            reminders: boolean;
+        };
+        WhatsAppReminders: {
+            enabled: boolean;
         };
         WhatsAppLink: {
             /** Format: uri */
@@ -10123,7 +10153,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "linkedAt": "2026-12-27T10:00:00Z",
-                     *       "available": true
+                     *       "available": true,
+                     *       "reminders": true
                      *     }
                      */
                     "application/json": components["schemas"]["MyWhatsApp"];
@@ -10149,6 +10180,52 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhatsAppReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "enabled": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["WhatsAppReminders"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `whatsapp-not-linked`: no number is linked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/whatsapp-not-linked",
+                     *       "title": "WhatsApp not linked",
+                     *       "status": 409,
+                     *       "detail": "No WhatsApp number is linked to this account."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     startWhatsAppLink: {

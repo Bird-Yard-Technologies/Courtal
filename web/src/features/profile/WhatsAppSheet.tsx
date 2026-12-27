@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { Button, buttonClassName, LoadFailed } from "@/components/controls";
+import { Button, buttonClassName, LoadFailed, SwitchRow } from "@/components/controls";
 import { Sheet, useSheetStack } from "@/components/sheet";
 import { useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
@@ -55,6 +55,7 @@ export function WhatsAppSheet() {
         <>
           <p className={styles.state}>{t.isLinked}</p>
           <p className={styles.text}>{t.linkedText}</p>
+          <Reminders on={mine.reminders} />
           <button type="button" className={styles.remove} disabled={busy} onClick={() => setAsking(true)}>
             {t.remove}
           </button>
@@ -77,6 +78,40 @@ export function WhatsAppSheet() {
         onConfirm={() => void unlink()}
       />
     </Sheet>
+  );
+}
+
+/** Reminders of booked courts, on WhatsApp or in Courtal (COURTAL-280). It moves at once, and back if it was not saved. */
+function Reminders({ on }: { on: boolean }) {
+  const t = useMessages().whatsapp;
+  const [wanted, setWanted] = useState<boolean | null>(null);
+
+  async function save(next: boolean) {
+    setWanted(next);
+    let saved = false;
+    try {
+      const { response } = await browserApi().PUT("/api/v1/me/whatsapp/reminders", {
+        body: { enabled: next },
+        headers: await csrfHeaders(),
+      });
+      saved = response.ok;
+    } catch {
+      // Said below.
+    }
+    if (!saved) {
+      setWanted(!next);
+      showToast(t.remindersFailed);
+    }
+  }
+
+  return (
+    <SwitchRow
+      className={styles.reminders}
+      title={t.reminders}
+      description={t.remindersText}
+      checked={wanted ?? on}
+      onChange={(next) => void save(next)}
+    />
   );
 }
 

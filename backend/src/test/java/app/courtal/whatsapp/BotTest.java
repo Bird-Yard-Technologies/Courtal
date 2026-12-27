@@ -131,6 +131,13 @@ class BotTest {
             return c == null ? null : c.language;
         }
 
+        final Map<String, Boolean> reminders = new HashMap<>();
+
+        @Override
+        void setReminders(String phone, boolean on) {
+            reminders.put(phone, on);
+        }
+
         private static Chat copy(Chat s) {
             Chat c = new Chat(s.phone, s.language, false);
             c.history.addAll(s.history);

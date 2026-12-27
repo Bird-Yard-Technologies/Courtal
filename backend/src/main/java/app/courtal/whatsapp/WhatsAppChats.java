@@ -4,6 +4,7 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
@@ -54,6 +55,30 @@ class WhatsAppChats {
     String languageOf(String phone) {
         List<String> l = jdbc.queryForList("SELECT language FROM whatsapp_chats WHERE phone = ?", String.class, phone);
         return l.isEmpty() ? null : l.getFirst();
+    }
+
+    /** When the player last wrote, or {@code null}: Meta takes free messages for 24 hours after it. */
+    Instant lastMessageAt(String phone) {
+        List<Timestamp> at =
+                jdbc.queryForList("SELECT last_message_at FROM whatsapp_chats WHERE phone = ?", Timestamp.class, phone);
+        return at.isEmpty() ? null : at.getFirst().toInstant();
+    }
+
+    /** Whether this number asked for no reminders (COURTAL-280). */
+    boolean remindersOff(String phone) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM whatsapp_reminders_off WHERE phone = ?)", Boolean.class, phone));
+    }
+
+    void setReminders(String phone, boolean on) {
+        if (on) {
+            jdbc.update("DELETE FROM whatsapp_reminders_off WHERE phone = ?", phone);
+        } else {
+            jdbc.update(
+                    "INSERT INTO whatsapp_reminders_off (phone, since) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                    phone,
+                    Timestamp.from(clock.instant()));
+        }
     }
 
     private java.util.Optional<Chat> load(String phone) {

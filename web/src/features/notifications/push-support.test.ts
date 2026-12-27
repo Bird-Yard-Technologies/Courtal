@@ -150,6 +150,7 @@ describe("settings", () => {
       "match_found",
       "court_booking_moved",
       "court_booking_cancelled",
+      "court_booking_reminder",
       "payment_request",
       "payment_reminder",
       "chat_message",

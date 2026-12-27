@@ -79,6 +79,13 @@ public final class NotificationTexts {
                 : venue + " cancelled your booking for " + day(lang, start) + " at " + time(start) + "." + more;
     }
 
+    /** "You have a court tomorrow at 19:00: Teren 1, Clubul Enjoy". */
+    public static String courtReminder(
+            Language lang, String venue, String court, ZonedDateTime start, LocalDate today) {
+        return (lang == Language.ro ? "Ai teren " : "You have a court ") + when(lang, start, today) + ": " + court
+                + ", " + venue;
+    }
+
     /** "Tuesday 29 December", "marți, 29 decembrie". */
     private static String day(Language lang, ZonedDateTime start) {
         return lang == Language.ro
@@ -245,15 +252,16 @@ public final class NotificationTexts {
     }
 
     /**
-     * Two hours before (D29, Q5): "Football 6v6 starts at 19:00, in 2 hours". The hours are left out when the reminder
+     * Two hours before (D29, Q5), or three with a booked court (D35): "Football 6v6 starts at 19:00, in 2 hours". The hours are left out when the reminder
      * goes out late, so the text never says more time is left than there is.
      */
     public static String gameStartsSoon(Language lang, String title, ZonedDateTime start, long minutesLeft) {
-        boolean twoHours = minutesLeft > 90;
+        long hours = Math.round(minutesLeft / 60.0);
+        boolean say = minutesLeft > 90;
         if (lang == Language.ro) {
-            return title + " începe la " + time(start) + (twoHours ? ", peste 2 ore" : "");
+            return title + " începe la " + time(start) + (say ? ", peste " + hours + " ore" : "");
         }
-        return title + " starts at " + time(start) + (twoHours ? ", in 2 hours" : "");
+        return title + " starts at " + time(start) + (say ? ", in " + hours + " hours" : "");
     }
 
     /** To a player of a repeating game who has not confirmed this week's spot (D8), once, the evening before. */
@@ -286,6 +294,10 @@ public final class NotificationTexts {
     }
 
     private static String day(Language lang, ZonedDateTime start, LocalDate today) {
+        if (start.toLocalDate().isAfter(today.plusDays(1))) {
+            // An early start with a booked court is reminded two evenings before (D35).
+            return day(lang, start);
+        }
         boolean sameDay = start.toLocalDate().equals(today);
         if (lang == Language.ro) {
             return sameDay ? "azi" : "mâine";

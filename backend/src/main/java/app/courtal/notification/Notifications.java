@@ -77,6 +77,24 @@ public class Notifications {
                 (lang, n) -> text.apply(lang));
     }
 
+    /**
+     * Reminds a player of a booked court (COURTAL-280). {@code key} is one per reminder: the second must not disappear
+     * into the first, unread one, which would send no email.
+     */
+    @Transactional
+    public void remindOfCourt(
+            UUID recipient, UUID gameId, UUID courtBookingId, String key, Function<Language, String> text) {
+        send(
+                recipient,
+                NotificationType.court_booking_reminder,
+                gameId,
+                null,
+                null,
+                courtBookingId,
+                courtBookingId + ":" + key,
+                (lang, n) -> text.apply(lang));
+    }
+
     /** The same, for a notification that opens a group sheet ({@code groupId}), such as a group invitation. */
     @Transactional
     public void notify(

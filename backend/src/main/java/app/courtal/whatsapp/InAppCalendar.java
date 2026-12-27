@@ -102,7 +102,7 @@ class InAppCalendar implements VenueCalendar {
     @Override
     public Outcome cancel(UUID bookingId) {
         return store.booking(bookingId)
-                .filter(b -> b.kind().equals("booking") && b.customerPhone() != null)
+                .filter(b -> b.kind().equals("booking") && (b.customerPhone() != null || b.userId() != null))
                 .map(b -> outcome(players.cancel(b)))
                 .orElse(Outcome.refused("booking-not-found"));
     }

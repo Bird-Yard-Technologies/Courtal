@@ -58,6 +58,9 @@ class Assistant {
         BOOK,
         /** A cancel is proposed for {@link Result#bookingId()}. */
         PROPOSED_CANCEL,
+        /** The player wants reminders of their bookings, or no more of them (COURTAL-280). */
+        REMINDERS_ON,
+        REMINDERS_OFF,
         /** The player, or all of Courtal, may spend no more on the model for now (COURTAL-303). */
         LIMIT_REACHED,
         /** Not handled: the bot uses its buttons. */
@@ -97,6 +100,8 @@ class Assistant {
             ("da", "e ok", "perfect", "sure", "go ahead"), do what is waiting: call book with its details, or \
             cancel_booking with its id. If they want something else, follow that instead.
             - When the player names a venue that is not in the context, call find_venue.
+            - Players are reminded of a booking 24 hours and 3 hours before. To stop the reminders or start them \
+            again, call set_reminders; the bot tells the player, write nothing after it.
             - Never invent venues, courts, times, prices or rules. If a tool says something cannot be done, explain \
             it simply.
 
@@ -182,6 +187,12 @@ class Assistant {
                             + "for that answer. On success the bot tells the player; write nothing after it.",
                     Map.of("booking_id", Map.of("type", "string")),
                     List.of("booking_id")),
+            new ToolSpec(
+                    "set_reminders",
+                    "Turn the reminders of the player's bookings on or off, for all of them. The bot tells the player; "
+                            + "write nothing after it.",
+                    Map.of("on", Map.of("type", "boolean")),
+                    List.of("on")),
             new ToolSpec(
                     "set_language",
                     "Switch the bot to the language the player writes in.",
@@ -358,6 +369,13 @@ class Assistant {
                 case "my_bookings" -> myBookings(work);
                 case "propose_cancel" -> proposeCancel(work, call.input());
                 case "cancel_booking" -> cancelBooking(work, call.input());
+                case "set_reminders" -> {
+                    if (!(call.input().get("on") instanceof Boolean on)) {
+                        throw new Refused("on must be true or false.");
+                    }
+                    work.proposal = new Result(on ? Kind.REMINDERS_ON : Kind.REMINDERS_OFF, null, null);
+                    yield "Done. The bot tells the player. Write nothing.";
+                }
                 case "set_language" -> setLanguage(work, call.input());
                 default -> throw new Refused("There is no tool called " + call.name() + ".");
             };

@@ -235,6 +235,14 @@ class AssistantTest {
     }
 
     @Test
+    void remindersAreTurnedOnInAnyWords() {
+        model.then(call("set_reminders", Map.of("on", true)));
+        assertThat(write("vreau iar să-mi amintești de rezervări").body())
+                .startsWith("Gata. Îți reamintesc aici de fiecare rezervare");
+        assertThat(chats.reminders).containsValue(true);
+    }
+
+    @Test
     void cancelBookingWithoutAWaitingQuestionIsRefused() {
         UUID mine = calendar.book(
                         DemoCalendar.VENUE_ID,

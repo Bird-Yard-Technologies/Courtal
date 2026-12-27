@@ -2993,6 +2993,7 @@ paths:
               example:
                 linkedAt: "2026-12-27T10:00:00Z"
                 available: true
+                reminders: true
         "401":
           $ref: "#/components/responses/Unauthorized"
     delete:
@@ -3007,6 +3008,42 @@ paths:
           description: Nothing is linked.
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/whatsapp/reminders:
+    put:
+      tags: [my-whatsapp]
+      operationId: setWhatsAppReminders
+      summary: Turn reminders on WhatsApp on or off
+      description: |
+        A booked court is reminded 24 hours and 3 hours before (decision D35), on WhatsApp while a number is linked. Off,
+        the reminders come in Courtal instead, as the settings for `court_booking_reminder` say. The player can also
+        write it to the bot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppReminders"
+            example:
+              enabled: false
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: "`whatsapp-not-linked`: no number is linked."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/whatsapp-not-linked
+                title: WhatsApp not linked
+                status: 409
+                detail: No WhatsApp number is linked to this account.
 
   /api/v1/me/whatsapp/link:
     post:
@@ -7389,6 +7426,9 @@ components:
           than that.
         - `court_booking_moved`, `court_booking_cancelled`: the player who booked a court in the app, when the venue
           moved or cancelled it (decision D35). Bookings made on WhatsApp are told there instead.
+        - `court_booking_reminder`: whoever booked a court, 24 hours and 3 hours before (decision D35), unless WhatsApp
+          reminds them. One that would go out between 22:00 and 08:00 goes at 20:00 the evening before. A game with a
+          booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
 
         Where they open:
         - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -7398,9 +7438,9 @@ components:
         - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
           `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
           `https://courtal.app/g/{code}`.
-        - `court_booking_moved`, `court_booking_cancelled` carry `courtBookingId` and open that booking
+        - `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
           (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder, court_booking_moved, court_booking_cancelled]
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder, court_booking_moved, court_booking_cancelled, court_booking_reminder]
 
     Notification:
       type: object
@@ -10125,7 +10165,7 @@ components:
 
     MyWhatsApp:
       type: object
-      required: [linkedAt, available]
+      required: [linkedAt, available, reminders]
       properties:
         linkedAt:
           type: [string, "null"]
@@ -10134,6 +10174,16 @@ components:
         available:
           type: boolean
           description: Whether a number can be linked now. When `false`, `startWhatsAppLink` answers 503.
+        reminders:
+          type: boolean
+          description: Whether bookings are reminded on WhatsApp. `true` while no number is linked.
+
+    WhatsAppReminders:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
 
     WhatsAppLink:
       type: object
@@ -12543,6 +12593,7 @@ components:
           - { type: sign_up_reminder, email: true, push: true }
           - { type: court_booking_moved, email: true, push: true }
           - { type: court_booking_cancelled, email: true, push: true }
+          - { type: court_booking_reminder, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:

@@ -916,7 +916,8 @@
       "spot_filled": "Cineva a luat un loc care ți-a fost oferit",
       "not_enough_players": "Nu sunt destui jucători când se decide lista",
       "court_booking_moved": "O bază îți mută rezervarea",
-      "court_booking_cancelled": "O bază îți anulează rezervarea"
+      "court_booking_cancelled": "O bază îți anulează rezervarea",
+      "court_booking_reminder": "O reamintire înainte de un teren rezervat"
     },
     "turnedOn": "Notificările sunt pornite",
     "turnedOff": "Notificările sunt oprite pe acest dispozitiv",
@@ -1409,7 +1410,10 @@
     "failed": "Nu a mers.",
     "expired": "Codul a expirat. Deschide din nou WhatsApp ca să trimiți unul nou.",
     "waiting": "Așteptăm mesajul tău pe WhatsApp.",
-    "private": "Ceilalți jucători nu îți văd niciodată numărul."
+    "private": "Ceilalți jucători nu îți văd niciodată numărul.",
+    "reminders": "Reamintiri pe WhatsApp",
+    "remindersText": "Cu 24 de ore și cu 3 ore înainte de un teren rezervat. Când e oprit, vin în Courtal.",
+    "remindersFailed": "Nu s-a salvat. Încearcă din nou."
   },
   "venueSettings": {
     "courts": "Terenuri",

@@ -132,6 +132,21 @@ class Bot implements MessageHandler {
     private static final Pattern LINK_CODE = Pattern.compile(
             "(?:conectare|connect)\\s+([a-z0-9]{" + WhatsAppLinks.CODE_LENGTH + "})", Pattern.CASE_INSENSITIVE);
 
+    private static final Set<String> REMINDERS_OFF = Set.of(
+            "fara reamintiri",
+            "opreste reamintirile",
+            "nu mai trimite reamintiri",
+            "stop reminders",
+            "no reminders",
+            "reminders off");
+    private static final Set<String> REMINDERS_ON = Set.of(
+            "reamintiri",
+            "porneste reamintirile",
+            "trimite reamintiri",
+            "reminders",
+            "start reminders",
+            "reminders on");
+
     private static final Set<String> ENGLISH = Set.of("english", "engleza", "en");
     private static final Set<String> ROMANIAN = Set.of("romana", "romanian", "ro");
 
@@ -325,6 +340,10 @@ class Bot implements MessageHandler {
             proposeUnlink(chat);
             return;
         }
+        if (REMINDERS_OFF.contains(said) || REMINDERS_ON.contains(said)) {
+            setReminders(chat, REMINDERS_ON.contains(said));
+            return;
+        }
         if (BOOK.contains(said) && !assistant.on() && chat.step != Step.CONFIRM) {
             chat.restart(true);
             ask(chat, m);
@@ -364,6 +383,10 @@ class Bot implements MessageHandler {
                 }
                 case PROPOSED_CANCEL -> {
                     proposeCancel(chat, r.bookingId());
+                    return;
+                }
+                case REMINDERS_ON, REMINDERS_OFF -> {
+                    setReminders(chat, r.kind() == Assistant.Kind.REMINDERS_ON);
                     return;
                 }
                 case LIMIT_REACHED -> sayLimit(chat);
@@ -794,6 +817,29 @@ class Bot implements MessageHandler {
                 List.of(new Choice("wu", t(chat, "Unlink it", "Deconectează")), new Choice("wn", t(chat, "No", "Nu"))));
     }
 
+    /** Reminders of bookings, here (COURTAL-280). With an account they come in Courtal instead, by its settings. */
+    private void setReminders(Chat chat, boolean on) {
+        chats.setReminders(chat.phone, on);
+        if (on) {
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "Done. I'll remind you here 24 hours and 3 hours before each booking.",
+                            "Gata. Îți reamintesc aici de fiecare rezervare, cu 24 de ore și cu 3 ore înainte."));
+            return;
+        }
+        boolean account = links.accountOf(chat.phone).isPresent();
+        text(
+                chat,
+                t(
+                        chat,
+                        "Done, no more reminders here." + (account ? " You'll get them in Courtal." : "")
+                                + " To turn them on again, write: start reminders.",
+                        "Gata, nu îți mai trimit reamintiri aici." + (account ? " Le primești în Courtal." : "")
+                                + " Ca să le pornești din nou, scrie „pornește reamintirile”."));
+    }
+
     /** Asks the player to confirm cancelling a booking they or the language model picked (decision D34). */
     private void proposeCancel(Chat chat, UUID bookingId) {
         Optional<Booking> booking = calendar.upcoming("+" + chat.phone).stream()
@@ -922,6 +968,7 @@ class Bot implements MessageHandler {
                     }
                 }
                 case "keep" -> keep(chat);
+                case "roff" -> setReminders(chat, false);
                 case "wl" -> link(chat, value);
                 case "wu" -> {
                     links.unlinkPhone(chat.phone);

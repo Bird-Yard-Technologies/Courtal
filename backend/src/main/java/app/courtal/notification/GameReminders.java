@@ -27,6 +27,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * that are not cancelled. Players of a repeating game who have not confirmed this week (D8) are asked once, the evening
  * before, to confirm or leave, instead of being reminded; the organiser hears how many have not confirmed.
  *
+ * <p>A game with a booked court follows the court's times instead, 24 hours and 3 hours before (D35, {@link
+ * CourtReminderTimes}). Whoever booked the court is reminded of the booking, not of the game as well.
+ *
  * <p>A reminder is never late: it is skipped when its time had already passed when the person got their spot or the
  * game got its time ({@code memberships.spot_at} and {@code games.time_set_at}, kept by triggers), and dropped when the
  * job comes more than {@link #AT_MOST_LATE} after it. Each goes once per game time, person and kind, claimed in {@code
@@ -34,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * backends. Email and push follow the person's settings, like every notification.
  */
 @Component
-class GameReminders {
+public class GameReminders {
 
     /** The evening before a game: this local time in Cluj, on the day before. Chosen for COURTAL-175. */
     static final LocalTime EVENING = LocalTime.of(19, 0);
@@ -45,8 +48,8 @@ class GameReminders {
     /** A reminder the job reaches later than this after its time, after a restart for example, is not sent. */
     static final Duration AT_MOST_LATE = Duration.ofHours(1);
 
-    /** The evening before is at most 29 hours before a game, 30 across a clock change. */
-    private static final Duration LOOK_AHEAD = Duration.ofHours(36);
+    /** The evening before is at most 29 hours before a game, 30 across a clock change; with a court it can be more. */
+    private static final Duration LOOK_AHEAD = CourtReminderTimes.LOOK_AHEAD;
 
     private static final Logger log = LoggerFactory.getLogger(GameReminders.class);
 
@@ -67,7 +70,32 @@ class GameReminders {
         not_confirmed
     }
 
-    private record GameRow(UUID id, Instant startsAt, Instant timeSetAt, String titleEn, String titleRo, String venue) {
+    /**
+     * @param court whether a court is booked for it
+     * @param courtBookedBy the account that booked the court, or {@code null}
+     */
+    private record GameRow(
+            UUID id,
+            Instant startsAt,
+            Instant timeSetAt,
+            String titleEn,
+            String titleRo,
+            String venue,
+            boolean court,
+            UUID courtBookedBy) {
+
+        Due due(Instant now) {
+            if (!court) {
+                return GameReminders.due(startsAt, now);
+            }
+            CourtReminderTimes.Due due = CourtReminderTimes.due(startsAt, now);
+            return due == null
+                    ? null
+                    : new Due(
+                            due.moment() == CourtReminderTimes.Moment.day ? Moment.EVENING_BEFORE : Moment.HOURS_BEFORE,
+                            due.at());
+        }
+
         String title(Language lang) {
             return lang == Language.ro ? titleRo : titleEn;
         }
@@ -137,10 +165,13 @@ class GameReminders {
         List<GameRow> games = jdbc.query(
                 """
                 SELECT g.id, g.starts_at, coalesce(g.time_set_at, g.updated_at) AS time_set_at, f.title_en, f.title_ro,
-                       coalesce(v.name, g.custom_venue_name) AS venue
+                       coalesce(v.name, g.custom_venue_name) AS venue, b.id IS NOT NULL AS court,
+                       coalesce(b.user_id, l.user_id) AS court_booked_by
                 FROM games g
                 JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id
                 LEFT JOIN venues v ON v.id = g.venue_id
+                LEFT JOIN court_bookings b ON b.id = g.court_booking_id AND b.status = 'confirmed'
+                LEFT JOIN whatsapp_links l ON b.user_id IS NULL AND '+' || l.phone = b.customer_phone
                 WHERE g.status = 'scheduled' AND g.starts_at > :now AND g.starts_at <= :until
                 ORDER BY g.starts_at
                 """,
@@ -153,10 +184,12 @@ class GameReminders {
                         rs.getTimestamp("time_set_at").toInstant(),
                         rs.getString("title_en"),
                         rs.getString("title_ro"),
-                        rs.getString("venue")));
+                        rs.getString("venue"),
+                        rs.getBoolean("court"),
+                        rs.getObject("court_booked_by", UUID.class)));
         int sent = 0;
         for (GameRow game : games) {
-            Due due = due(game.startsAt(), now);
+            Due due = game.due(now);
             if (due == null || game.timeSetAt().isAfter(due.at())) {
                 continue;
             }
@@ -187,15 +220,21 @@ class GameReminders {
                 continue;
             }
             boolean toConfirm = !m.organiser() && !m.confirmed();
+            boolean remindedOfCourt = m.userId().equals(game.courtBookedBy());
             if (due.moment() == Moment.HOURS_BEFORE) {
-                if (!toConfirm) {
+                if (!toConfirm && !remindedOfCourt) {
                     long minutesLeft = Duration.between(now, game.startsAt()).toMinutes();
+                    // An early game's second reminder goes the evening before (D35).
+                    boolean soon = minutesLeft <= CourtReminderTimes.HOURS_BEFORE.toMinutes();
                     sent += send(
                             game,
                             m.userId(),
                             Kind.two_hours,
                             NotificationType.game_reminder,
-                            (lang, n) -> NotificationTexts.gameStartsSoon(lang, game.title(lang), start, minutesLeft));
+                            (lang, n) -> soon
+                                    ? NotificationTexts.gameStartsSoon(lang, game.title(lang), start, minutesLeft)
+                                    : NotificationTexts.gameReminder(
+                                            lang, game.title(lang), start, today, game.venue()));
                 }
                 continue;
             }
@@ -206,7 +245,7 @@ class GameReminders {
                         Kind.confirm,
                         NotificationType.confirm_reminder,
                         (lang, n) -> NotificationTexts.confirmReminder(lang, game.title(lang), start, today));
-            } else {
+            } else if (!remindedOfCourt) {
                 sent += send(
                         game,
                         m.userId(),

@@ -464,17 +464,23 @@ public class CalendarStore {
                 .findFirst();
     }
 
-    /** A customer's coming confirmed bookings at venues that take WhatsApp bookings, soonest first. */
+    /**
+     * The coming confirmed bookings of a WhatsApp number at venues that take WhatsApp bookings, soonest first: those made
+     * with the number, and those of the account it is linked to. A booking made in the app is its account's alone, so an
+     * unlinked number no longer shows it.
+     */
     public List<Booking> upcomingForPhone(String phone, int limit) {
-        return jdbc.query("SELECT " + BOOKING_COLUMNS + """
+        return jdbc.query(
+                "SELECT " + BOOKING_COLUMNS + """
                          FROM court_bookings b
                         JOIN managed_courts c ON c.id = b.court_id
                         JOIN managed_venues v ON v.id = b.venue_id
-                        WHERE b.kind = 'booking' AND b.status = 'confirmed' AND b.customer_phone = ? AND b.ends_at > ?
-                          AND v.whatsapp_enabled
+                        WHERE b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ? AND v.whatsapp_enabled
+                          AND (b.user_id IS NULL AND b.customer_phone = ?
+                               OR b.user_id = (SELECT l.user_id FROM whatsapp_links l WHERE '+' || l.phone = ?))
                         ORDER BY b.starts_at
                         LIMIT ?
-                        """, BOOKING, phone, Timestamp.from(clock.instant()), limit);
+                        """, BOOKING, Timestamp.from(clock.instant()), phone, phone, limit);
     }
 
     /**
