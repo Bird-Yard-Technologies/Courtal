@@ -507,6 +507,56 @@ test("the day says what was collected, how, and what is left (COURTAL-333)", asy
   await expect(page.getByText("De încasat: 0 lei")).toBeVisible();
 });
 
+test("what was collected stays when a booking gets longer or is cancelled (COURTAL-349)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [
+    booking(1, "15:00", "17:00", "Vlad M.", {
+      paid: false,
+      collected: { cashRon: 120, cardRon: 0, otherRon: 0 },
+    }),
+    booking(2, "15:00", "16:00", "Ana T.", { paidWith: "card" }),
+    booking(3, "19:00", "20:00", "Radu I.", {
+      collected: { cashRon: 180, cardRon: 0, otherRon: 0 },
+    }),
+  ];
+  await page.goto("/");
+  const total = page.getByText("Încasat: ");
+  await expect(total).toHaveText("Încasat: 420 lei (numerar 300 lei, card 120 lei)");
+  await expect(page.getByText("De încasat: 120 lei")).toBeVisible();
+  await expect(page.getByText("De dat înapoi: 60 lei")).toBeVisible();
+
+  // Longer: the difference is still to collect.
+  await tile(page, "Vlad M., 120 lei de încasat").click();
+  const longer = card(page, "Vlad M.");
+  await expect(longer.getByText("Încasat 120 lei din 240 lei.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await longer.getByRole("button", { name: "Încasat cu cardul" }).click();
+  await expect(tile(page, "Vlad M., Plătit")).toBeVisible();
+  await expect(total).toHaveText("Încasat: 540 lei (numerar 300 lei, card 240 lei)");
+  await page.keyboard.press("Escape");
+
+  // Shorter: the card says what to give back, until someone says that they did.
+  await tile(page, "Radu I.").click();
+  const shorter = card(page, "Radu I.");
+  await expect(shorter.getByText("Acum costă 120 lei. De dat înapoi: 60 lei.")).toBeVisible();
+  await shorter.getByRole("button", { name: "Am dat înapoi 60 lei" }).click();
+  await expect(shorter.getByText(/De dat înapoi/)).toHaveCount(0);
+  expect(calendar.changes.at(-1)?.body).toEqual({ version: 1, gaveBack: true });
+  await page.keyboard.press("Escape");
+
+  // Cancelled: said before, kept in the total, and settled in the list.
+  await tile(page, "Ana T.").click();
+  await card(page, "Ana T.").getByRole("button", { name: "Anulează" }).click();
+  await expect(question(page)).toContainText("S-au încasat 120 lei pentru ea.");
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  await expect(page.getByText("De dat înapoi: 120 lei")).toBeVisible();
+  await page.getByText("O rezervare anulată").click();
+  await expectLayoutOk(page);
+  await page.getByRole("button", { name: "Am dat înapoi 120 lei, Ana T." }).click();
+  await expect(page.getByText(/De dat înapoi/)).toHaveCount(0);
+  await expect(page.getByText("O rezervare anulată")).toBeVisible();
+});
+
 test("any day is one choice away (COURTAL-333)", async ({ page }) => {
   await setUpCalendar(page);
   await page.goto("/");

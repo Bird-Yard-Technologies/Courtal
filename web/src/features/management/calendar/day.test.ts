@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ManagedVenue } from "../venue";
 import {
+  dueFor,
   closedIn,
   dateFrom,
   dayChoices,
@@ -24,6 +25,7 @@ import {
   startOptions,
   takenOn,
   timeOf,
+  toReturn,
   totalOf,
   weekdayAndDay,
   weekOf,
@@ -49,6 +51,20 @@ const schedule = (parts: { hours?: [string, string][]; bookings?: object[]; bloc
     bookings: parts.bookings ?? [],
     blocks: parts.blocks ?? [],
   }) as Schedule;
+
+/** A booking and what was collected for it. */
+const taken = (
+  priceRon: number,
+  collected: Partial<CourtBooking["collected"]>,
+  more: Partial<CourtBooking> = {},
+) =>
+  ({
+    priceRon,
+    paid: true,
+    status: "confirmed",
+    collected: { cashRon: 0, cardRon: 0, otherRon: 0, ...collected },
+    ...more,
+  }) as CourtBooking;
 
 describe("a day's times", () => {
   it("are in Bucharest, summer and winter", () => {
@@ -421,8 +437,8 @@ describe("bringing a cancelled booking back (COURTAL-332)", () => {
 
   it("adds up what a day brings, cash and card apart", () => {
     const booking = (priceRon: number, paidWith: "cash" | "card" | null, paid = true) =>
-      ({ priceRon, paid, paidWith }) as CourtBooking;
-    expect(totalOf([])).toEqual({ cash: 0, card: 0, other: 0, due: 0 });
+      taken(priceRon, paid ? { [`${paidWith ?? "other"}Ron`]: priceRon } : {}, { paid });
+    expect(totalOf([])).toEqual({ cash: 0, card: 0, other: 0, due: 0, back: 0 });
     expect(
       totalOf([
         booking(120, "cash"),
@@ -431,7 +447,23 @@ describe("bringing a cancelled booking back (COURTAL-332)", () => {
         booking(90, null),
         booking(70, null, false),
       ]),
-    ).toEqual({ cash: 150, card: 180, other: 90, due: 70 });
+    ).toEqual({ cash: 150, card: 180, other: 90, due: 70, back: 0 });
+  });
+
+  it("keeps what was collected when a booking gets longer, shorter or cancelled (COURTAL-349)", () => {
+    const longer = taken(300, { cashRon: 150 }, { paid: false });
+    const shorter = taken(100, { cardRon: 150 });
+    const cancelled = taken(120, { cashRon: 120 }, { status: "cancelled" });
+    const unpaid = taken(80, {}, { status: "cancelled", paid: false });
+    expect([longer, shorter, cancelled, unpaid].map(dueFor)).toEqual([150, 0, 0, 0]);
+    expect([longer, shorter, cancelled, unpaid].map(toReturn)).toEqual([0, 50, 120, 0]);
+    expect(totalOf([longer, shorter, cancelled, unpaid])).toEqual({
+      cash: 270,
+      card: 150,
+      other: 0,
+      due: 150,
+      back: 170,
+    });
   });
 
   it("knows the days that have 23 and 25 hours", () => {

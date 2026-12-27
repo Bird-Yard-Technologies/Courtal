@@ -5324,6 +5324,7 @@ paths:
                     changedBy: null
                     changedByPlayer: false
                     paidWith: null
+                    collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
                     ownPrice: false
         "400":
           $ref: "#/components/responses/ValidationError"
@@ -5399,6 +5400,8 @@ paths:
         - **The price** is worked out again only when the court, the time or the length changes, or when another phone
           number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
           until they change it, or go back with `usualPrice`.
+        - **The money:** `collected` stays when the price changes, so a paid booking made longer is not `paid` until the
+          difference comes in with `paidWith`, or with `paid`. `gaveBack` says that the player has back what is above the price.
         - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
           for anything else.
         - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
@@ -11343,6 +11346,25 @@ components:
           type: integer
           format: int32
 
+    CollectedMoney:
+      type: object
+      description: |
+        What the venue collected for a booking, in RON. It stays when the price changes and when the booking is
+        cancelled: less than `priceRon` leaves the difference to collect, and more, or anything on a cancelled booking,
+        is to give back.
+      required: [cashRon, cardRon, otherRon]
+      properties:
+        cashRon:
+          type: integer
+          format: int32
+        cardRon:
+          type: integer
+          format: int32
+        otherRon:
+          type: integer
+          format: int32
+          description: Marked as paid without saying how.
+
     PaidWith:
       type: string
       enum: [cash, card]
@@ -11443,6 +11465,7 @@ components:
         - changedBy
         - changedByPlayer
         - paidWith
+        - collected
         - ownPrice
       properties:
         id:
@@ -11523,7 +11546,9 @@ components:
         paidWith:
           type: [string, "null"]
           enum: [cash, card, null]
-          description: How it was paid. `null` when it is not, or when nobody said.
+          description: How it was paid. `null` when it is not, when it was paid in both ways, or when nobody said.
+        collected:
+          $ref: "#/components/schemas/CollectedMoney"
         ownPrice:
           type: boolean
           description: |
@@ -11587,6 +11612,8 @@ components:
           $ref: "#/components/schemas/CourtBookingLength"
         paid:
           type: boolean
+          description: |
+            `true`: what was still to collect came in. `false`: nothing was collected after all.
         noShow:
           type: boolean
         note:
@@ -11598,6 +11625,11 @@ components:
         usualPrice:
           type: boolean
           description: Goes back to the venue's price, of today. Not together with `priceRon`.
+        gaveBack:
+          type: boolean
+          description: |
+            The player has back what was collected above the price, or all of it when the booking is cancelled. On a
+            cancelled booking nothing else can change.
         following:
           type: boolean
           description: Also for the next weeks of a booking that repeats. Only this one when left out.
@@ -12969,6 +13001,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 180 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d02
@@ -12994,6 +13027,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d03
@@ -13019,6 +13053,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d05
@@ -13044,6 +13079,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d06
@@ -13069,6 +13105,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 240 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04
@@ -13094,6 +13131,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d07
@@ -13119,6 +13157,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d08
@@ -13144,6 +13183,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d09
@@ -13169,6 +13209,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
         blocks:
@@ -13215,6 +13256,7 @@ components:
               changedBy: null
               changedByPlayer: false
               paidWith: null
+              collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
               ownPrice: false
               version: 1
     ScheduleWeek:
@@ -13291,6 +13333,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d21
@@ -13316,6 +13359,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 180 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d02
@@ -13341,6 +13385,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d05
@@ -13366,6 +13411,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d07
@@ -13391,6 +13437,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d09
@@ -13416,6 +13463,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d22
@@ -13441,6 +13489,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
             ownPrice: false
             version: 1
         blocks:
@@ -13481,6 +13530,7 @@ components:
         changedBy: null
         changedByPlayer: false
         paidWith: null
+        collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
         ownPrice: false
         version: 1
     CourtBookingPaid:
@@ -13509,6 +13559,7 @@ components:
         changedBy: null
         changedByPlayer: false
         paidWith: null
+        collected: { cashRon: 0, cardRon: 0, otherRon: 180 }
         ownPrice: false
         version: 2
     CourtBookingCancelled:
@@ -13537,6 +13588,7 @@ components:
         changedBy: null
         changedByPlayer: false
         paidWith: null
+        collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
         ownPrice: false
         version: 2
     CourtBookingsPage:
@@ -13566,6 +13618,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 0 }
             ownPrice: false
             version: 1
           - id: 3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d23
@@ -13591,6 +13644,7 @@ components:
             changedBy: null
             changedByPlayer: false
             paidWith: null
+            collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
             ownPrice: false
             version: 1
         nextCursor: null
@@ -13742,6 +13796,7 @@ components:
               changedBy: null
               changedByPlayer: false
               paidWith: null
+              collected: { cashRon: 0, cardRon: 0, otherRon: 120 }
               ownPrice: false
               version: 1
     Chat:

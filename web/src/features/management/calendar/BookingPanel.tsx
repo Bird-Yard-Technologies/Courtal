@@ -23,6 +23,7 @@ import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
   DAY,
+  collectedFor,
   dayChoices,
   dayTitle,
   instantOf,
@@ -411,6 +412,7 @@ export function BookingPanel({
 
   // As the API does it: a booking keeps its price until it moves, or gets the number of someone who pays another.
   const booked = open.mode === "booking" ? open.booking : undefined;
+  const collected = booked ? collectedFor(booked) : 0;
   const stays = booked !== undefined && !moved;
   const member =
     booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone)
@@ -952,6 +954,11 @@ export function BookingPanel({
           value={draft.pay}
           onChange={(pay) => set({ pay })}
         />
+      )}
+      {collected > 0 && draft.pay === initial.pay && price !== collected && (
+        <p role="status" className={styles.note}>
+          {format(price > collected ? t.paidMore : t.paidLess, { sum: format(t.lei, { n: collected }) })}
+        </p>
       )}
       {draft.kind === "booking" && (
         <TextField
