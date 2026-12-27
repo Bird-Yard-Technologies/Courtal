@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,7 +38,7 @@ class AssistantTools {
     static final List<ToolSpec> TOOLS = List.of(
             new ToolSpec(
                     "find_venue",
-                    "Find venues that take bookings by WhatsApp, by name or part of it. Returns each venue's id, "
+                    "Find venues that take bookings by WhatsApp, by name, also a part of it or one with mistakes. Returns each venue's id, "
                             + "name, sports, lengths in minutes and how many days ahead it can be booked.",
                     Map.of("name", Map.of("type", "string", "description", "The venue's name as the player wrote it")),
                     List.of("name")),
@@ -116,6 +117,12 @@ class AssistantTools {
                     "Switch the bot to the language the player writes in.",
                     Map.of("language", Map.of("type", "string", "enum", List.of("ro", "en"))),
                     List.of("language")));
+
+    /** How many venues are named at once; with more, the assistant looks them up. */
+    private static final int MOST_NAMES = 20;
+
+    private static final String NONE_YET =
+            "No venue takes bookings here yet. When the player wants a court, say so plainly.";
 
     /** One player and what one request of theirs found and decided. */
     static final class Session {
@@ -241,6 +248,17 @@ class AssistantTools {
                     .append(chat.pending.question())
                     .append("\" If they agree in any words, call confirm_action.");
         }
+        List<VenueNames.Name> names = calendar.names();
+        s.append('\n');
+        if (names.isEmpty()) {
+            s.append(NONE_YET);
+        } else if (names.size() <= MOST_NAMES) {
+            s.append("Venues that can be booked here: ")
+                    .append(names.stream().map(VenueNames.Name::name).collect(Collectors.joining("; ")))
+                    .append('.');
+        } else {
+            s.append(names.size()).append(" venues can be booked here; find_venue finds them by name.");
+        }
         s.append("\nVenue in this chat: ")
                 .append(venue.map(v -> json.writeValueAsString(describe(chat, v)))
                         .orElse("none yet"));
@@ -248,6 +266,14 @@ class AssistantTools {
             s.append('\n').append(games.context(chat, session.account));
         }
         return s.toString();
+    }
+
+    /** The names the player may say, so that they are written down right. */
+    List<String> venueNames(Session session) {
+        return session.calendar.names().stream()
+                .limit(MOST_NAMES)
+                .map(VenueNames.Name::name)
+                .toList();
     }
 
     private Map<String, Object> describe(Chat chat, Venue v) {
@@ -319,15 +345,33 @@ class AssistantTools {
                 found.add(v);
             }
         }
-        if (found.isEmpty()) {
-            return "No venue that takes bookings here matches \"" + name
-                    + "\". Ask the player to write the venue's name as it appears on its sign or page.";
+        boolean guessed = found.isEmpty();
+        if (guessed) {
+            List<VenueNames.Name> all = session.calendar.names();
+            if (all.isEmpty()) {
+                return NONE_YET;
+            }
+            VenueNames.closest(name, all)
+                    .forEach(n -> session.calendar.venue(n.id()).ifPresent(found::add));
+            if (found.isEmpty()) {
+                return "No venue here is called anything like \"" + name + "\". These can be booked: "
+                        + all.stream()
+                                .limit(MOST_NAMES)
+                                .map(VenueNames.Name::name)
+                                .collect(Collectors.joining("; "))
+                        + ". Tell the player at most three of them and ask which one they mean. Never ask for the "
+                        + "exact name.";
+            }
         }
         if (found.size() == 1) {
             session.chat.venueId = found.getFirst().id();
         }
-        return json.writeValueAsString(
+        String venues = json.writeValueAsString(
                 found.stream().limit(10).map(v -> describe(session.chat, v)).toList());
+        return guessed
+                ? "The closest to what they said. Go on with it and say its name, or ask which one if several fit: "
+                        + venues
+                : venues;
     }
 
     private String freeTimes(Session session, Map<String, Object> in) {

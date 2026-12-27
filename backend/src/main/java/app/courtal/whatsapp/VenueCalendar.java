@@ -112,6 +112,9 @@ interface VenueCalendar {
     /** At most 10 venues whose name contains the text. */
     List<Venue> searchVenues(String text);
 
+    /** The names of all venues that take this player's bookings, at most 500. */
+    List<VenueNames.Name> names();
+
     Optional<Venue> venue(UUID id);
 
     List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes);

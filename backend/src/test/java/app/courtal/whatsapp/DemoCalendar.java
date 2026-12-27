@@ -56,6 +56,11 @@ class DemoCalendar implements VenueCalendar {
     }
 
     @Override
+    public List<VenueNames.Name> names() {
+        return List.of(new VenueNames.Name(VENUE.id(), VENUE.name()));
+    }
+
+    @Override
     public List<Venue> searchVenues(String text) {
         return fold(VENUE.name()).contains(fold(text)) ? List.of(VENUE) : List.of();
     }
