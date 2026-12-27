@@ -40,7 +40,7 @@ Checked on the server (then staging.courtal.ro) on 2026-12-11: 11 failed sign-in
 | `Permissions-Policy` | | camera, payment and USB off; location only for Courtal itself, and the microphone too, on the public address, for the assistant |
 | `Cache-Control` | `no-store` | the website's own |
 
-The `Server` and `X-Powered-By` headers are removed.
+The `Server` and `X-Powered-By` headers are removed. `infra/scripts/check-headers.sh` checks all of this with the real proxy settings, on every pull request.
 
 **Scripts (COURTAL-293):** the website sends a policy of its own with each page, from `web/src/lib/script-policy.ts`:
 
