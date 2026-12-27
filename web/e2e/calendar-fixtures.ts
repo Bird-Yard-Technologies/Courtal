@@ -88,6 +88,8 @@ export type Calendar = {
   members: Schemas["CourtMember"][];
   /** What Settings reads and changes. */
   venue: Schemas["ManagedVenue"];
+  /** Days the venue is closed, for a booking that repeats. */
+  closedDays?: string[];
   /** Answers taking a court out with this many bookings in the way. */
   coming?: number;
   /** Bookings that the next saved hours leave outside. */
@@ -272,7 +274,18 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           Date.parse(one.startsAt) < time + check.lengthMinutes * 60_000 &&
           time < Date.parse(one.endsAt),
       );
-      weeks.push({ day: utc(time).slice(0, 10), startsAt: utc(time), free });
+      const day = utc(time).slice(0, 10);
+      const its = [...calendar.schedule.bookings, ...calendar.elsewhere].find(
+        (one) => check.bookingId && one.seriesId && Date.parse(one.startsAt) === time,
+      );
+      const { cashRon, cardRon, otherRon } = its?.collected ?? NOTHING;
+      weeks.push({
+        day,
+        startsAt: utc(time),
+        free,
+        open: !calendar.closedDays?.includes(day),
+        collectedRon: cashRon + cardRon + otherRon,
+      });
     }
     return weeks;
   };

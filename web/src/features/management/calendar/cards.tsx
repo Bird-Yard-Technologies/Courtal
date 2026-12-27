@@ -18,6 +18,7 @@ import {
   type CourtBlock,
   type CourtBooking,
 } from "./day";
+import { useWeeks } from "./weekly";
 import { cancelBooking, changeBooking, gaveBack, markPaid, removeBlock, type Outcome } from "./schedule";
 
 type CardProps = {
@@ -60,7 +61,7 @@ function Problem({ text }: { text: string | undefined }) {
 
 /**
  * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. What was
- * collected for it is said too. For one that repeats, the next weeks can go too.
+ * collected for it is said too. For one that repeats, the next weeks can go too, with what was collected for them.
  */
 export function CancelQuestion({
   booking,
@@ -77,7 +78,18 @@ export function CancelQuestion({
   const language = useLanguage();
   const [following, setFollowing] = useState(false);
   const name = booking.customerName ?? t.noName;
+  const { weeks, failed } = useWeeks(
+    open && following
+      ? {
+          bookingId: booking.id,
+          courtId: booking.courtId,
+          startsAt: booking.startsAt,
+          lengthMinutes: booking.lengthMinutes,
+        }
+      : null,
+  );
   const collected = collectedFor(booking);
+  const collectedAll = weeks?.reduce((sum, week) => sum + week.collectedRon, 0) ?? 0;
   const cancelText =
     booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
   return (
@@ -91,7 +103,9 @@ export function CancelQuestion({
           time: timesOf(booking),
           court: booking.courtName,
         }),
-        ...(collected > 0 ? [format(t.cancelPaid, { sum: format(t.lei, { n: collected }) })] : []),
+        ...(collected > 0 && !following
+          ? [format(t.cancelPaid, { sum: format(t.lei, { n: collected }) })]
+          : []),
       ].join(" ")}
       cancelLabel={t.keep}
       confirmLabel={t.cancel}
@@ -101,7 +115,17 @@ export function CancelQuestion({
       }}
       onConfirm={() => onConfirm(following)}
     >
-      {booking.seriesId && <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />}
+      {booking.seriesId && (
+        <>
+          <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />
+          <p role="status" className={styles.collectedAll}>
+            {collectedAll > 0 && format(t.cancelPaidAll, { sum: format(t.lei, { n: collectedAll }) })}
+          </p>
+          <p role="alert" className={styles.collectedAll}>
+            {failed && t.cancelPaidUnknown}
+          </p>
+        </>
+      )}
     </ConfirmDialog>
   );
 }

@@ -968,3 +968,15 @@
 .problem:empty {
   display: none;
 }
+
+/* In the question about cancelling: what was collected for all the weeks. */
+.collectedAll {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.collectedAll:empty {
+  display: none;
+}

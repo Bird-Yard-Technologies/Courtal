@@ -135,7 +135,10 @@ test("a membership that has ended says so, and can be renewed", async ({ page })
   await page.goto("/members");
   await page.getByRole("button", { name: /Radu P./ }).click();
   await expect(panel(page).getByRole("button", { name: "Încheie azi" })).toHaveCount(0);
-  await field(page, "Prima zi").fill("2026-12-17");
+  // Renewed from today, not from its old first day (COURTAL-359).
+  await page.getByRole("button", { name: "3 luni" }).click();
+  await expect(field(page, "Prima zi")).toHaveValue("2026-12-17");
+  await expect(field(page, "Ultima zi")).toHaveValue("2027-03-16");
   await field(page, "Ultima zi").fill("2026-12-01");
   await panel(page).getByRole("button", { name: "Salvează" }).click();
   await expect(page.getByText("Ultima zi e înaintea primei.")).toBeVisible();
