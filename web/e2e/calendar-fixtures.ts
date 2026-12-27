@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { components } from "../src/lib/api/schema";
 
@@ -310,3 +310,9 @@ export async function spotAt(page: Page, court: number, time: string) {
     { court, hour: h + m / 60 },
   );
 }
+
+/** Waits until something has faded in: its colours are only right then. */
+export const fadedIn = (element: Locator) =>
+  element.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
