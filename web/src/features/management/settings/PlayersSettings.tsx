@@ -118,6 +118,7 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
   const [rules, setRules] = useState(venue.bookingRules);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
   const set = (next: Partial<Rules>) => setRules((now) => ({ ...now, ...next }));
   const changed = JSON.stringify(rules) !== JSON.stringify(venue.bookingRules);
 
@@ -152,7 +153,7 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
 
   const saved = venue.bookingRules;
   return (
-    <details className={styles.rules}>
+    <details className={styles.rules} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         <span>
           <b>{t.rules}</b>
@@ -165,66 +166,68 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
         </span>
         <Icon name="down" />
       </summary>
-      <div className={styles.rulesBody}>
-        <p className={styles.quiet}>{t.rulesText}</p>
-        <fieldset className={styles.lengths}>
-          <legend>{t.lengths}</legend>
-          {lengthChoices(rules.lengthsMinutes).map((length) => (
-            <label key={length} className={styles.tick}>
-              <input
-                type="checkbox"
-                data-small-target-ok // The whole label is 44 px.
-                checked={rules.lengthsMinutes.includes(length)}
-                onChange={() => set({ lengthsMinutes: toggleLength(rules.lengthsMinutes, length) })}
-              />
-              {format(messages.management.minutes, { n: length })}
-            </label>
-          ))}
-        </fieldset>
-        <ChoiceRow
-          label={t.startsEvery}
-          options={STEPS.map((step) => ({
-            value: String(step),
-            label: format(messages.management.minutes, { n: step }),
-          }))}
-          value={String(rules.slotStepMinutes)}
-          onChange={(step) => set({ slotStepMinutes: Number(step) as Rules["slotStepMinutes"] })}
-        />
-        <ListField
-          label={t.maxAhead}
-          options={aheadChoices(rules.maxDaysAhead).map((days) => ({
-            value: String(days),
-            label: days === 0 ? t.onlyToday : amount(days * 1440),
-          }))}
-          value={String(rules.maxDaysAhead)}
-          onChange={(event) => set({ maxDaysAhead: Number(event.target.value) })}
-        />
-        <ListField
-          label={t.minNotice}
-          options={before(noticeChoices(rules.minNoticeMinutes), t.untilStart)}
-          value={String(rules.minNoticeMinutes)}
-          onChange={(event) => set({ minNoticeMinutes: Number(event.target.value) })}
-        />
-        <ListField
-          label={t.cancelNotice}
-          options={before(cancelChoices(rules.cancelNoticeMinutes), t.untilStart)}
-          value={String(rules.cancelNoticeMinutes)}
-          onChange={(event) => set({ cancelNoticeMinutes: Number(event.target.value) })}
-        />
-        <p role="alert" className={styles.problem}>
-          {failed ? messages.management.actionFailed : ""}
-        </p>
-        <Button
-          variant="primary"
-          size="large"
-          className={styles.save}
-          disabled={!changed}
-          aria-busy={busy || undefined}
-          onClick={() => void save()}
-        >
-          {messages.management.save}
-        </Button>
-      </div>
+      {open && (
+        <div className={styles.rulesBody}>
+          <p className={styles.quiet}>{t.rulesText}</p>
+          <fieldset className={styles.lengths}>
+            <legend>{t.lengths}</legend>
+            {lengthChoices(rules.lengthsMinutes).map((length) => (
+              <label key={length} className={styles.tick}>
+                <input
+                  type="checkbox"
+                  data-small-target-ok // The whole label is 44 px.
+                  checked={rules.lengthsMinutes.includes(length)}
+                  onChange={() => set({ lengthsMinutes: toggleLength(rules.lengthsMinutes, length) })}
+                />
+                {format(messages.management.minutes, { n: length })}
+              </label>
+            ))}
+          </fieldset>
+          <ChoiceRow
+            label={t.startsEvery}
+            options={STEPS.map((step) => ({
+              value: String(step),
+              label: format(messages.management.minutes, { n: step }),
+            }))}
+            value={String(rules.slotStepMinutes)}
+            onChange={(step) => set({ slotStepMinutes: Number(step) as Rules["slotStepMinutes"] })}
+          />
+          <ListField
+            label={t.maxAhead}
+            options={aheadChoices(rules.maxDaysAhead).map((days) => ({
+              value: String(days),
+              label: days === 0 ? t.onlyToday : amount(days * 1440),
+            }))}
+            value={String(rules.maxDaysAhead)}
+            onChange={(event) => set({ maxDaysAhead: Number(event.target.value) })}
+          />
+          <ListField
+            label={t.minNotice}
+            options={before(noticeChoices(rules.minNoticeMinutes), t.untilStart)}
+            value={String(rules.minNoticeMinutes)}
+            onChange={(event) => set({ minNoticeMinutes: Number(event.target.value) })}
+          />
+          <ListField
+            label={t.cancelNotice}
+            options={before(cancelChoices(rules.cancelNoticeMinutes), t.untilStart)}
+            value={String(rules.cancelNoticeMinutes)}
+            onChange={(event) => set({ cancelNoticeMinutes: Number(event.target.value) })}
+          />
+          <p role="alert" className={styles.problem}>
+            {failed ? messages.management.actionFailed : ""}
+          </p>
+          <Button
+            variant="primary"
+            size="large"
+            className={styles.save}
+            disabled={!changed}
+            aria-busy={busy || undefined}
+            onClick={() => void save()}
+          >
+            {messages.management.save}
+          </Button>
+        </div>
+      )}
     </details>
   );
 }
