@@ -266,6 +266,22 @@ public class PlayerBookings {
                 .findFirst();
     }
 
+    /** The game this court is booked for, if it is still to be played: then only the game can be moved. */
+    public Optional<UUID> gameOf(UUID bookingId) {
+        return jdbc
+                .queryForList(
+                        "SELECT id FROM games WHERE court_booking_id = ? AND status = 'scheduled'",
+                        UUID.class,
+                        bookingId)
+                .stream()
+                .findFirst();
+    }
+
+    /** The player's coming bookings, soonest first. */
+    public List<Booking> coming(UUID userId, String phone, int limit) {
+        return mine(userId, phone, true, null, null, limit);
+    }
+
     /**
      * The player's bookings after {@code afterStart} and {@code afterId}, when given: coming ones soonest first, or the
      * ended and cancelled ones newest first.

@@ -6,11 +6,13 @@ import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
 import app.courtal.management.PlayerBookings;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +20,8 @@ import org.springframework.stereotype.Component;
  * The venue calendar inside the app (COURTAL-243, decision D31): the bot asks it what its {@link VenueCalendar} asks,
  * and books into the same tables the venue's admins see. Only venues with WhatsApp turned on exist for the bot, and
  * bookings without a phone number are never given to it.
+ *
+ * <p>{@link #forAccount} is the same for a signed-in player (COURTAL-302), with the venues that take bookings in the app.
  */
 @Component
 class InAppCalendar implements VenueCalendar {
@@ -27,45 +31,78 @@ class InAppCalendar implements VenueCalendar {
     private final CourtMembers members;
     private final JdbcTemplate jdbc;
     private final PlayerBookings players;
+    /** The signed-in player, or {@code null} for the bot. */
+    private final UUID account;
 
+    @Autowired
     InAppCalendar(
             CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, PlayerBookings players) {
+        this(store, prices, members, jdbc, players, null);
+    }
+
+    private InAppCalendar(
+            CalendarStore store,
+            CourtPrices prices,
+            CourtMembers members,
+            JdbcTemplate jdbc,
+            PlayerBookings players,
+            UUID account) {
         this.store = store;
         this.prices = prices;
         this.members = members;
         this.jdbc = jdbc;
         this.players = players;
+        this.account = account;
+    }
+
+    @Override
+    public VenueCalendar forAccount(UUID userId) {
+        return new InAppCalendar(store, prices, members, jdbc, players, userId);
+    }
+
+    /** Whether this player can book there: on WhatsApp or in the app, as the venue turned them on. */
+    private boolean takes(CalendarStore.Venue v) {
+        return account == null ? v.whatsappEnabled() : v.appBookingsEnabled() && v.courtalVenueId() != null;
+    }
+
+    private PlayerBookings.Player player(String name, String phone) {
+        return account == null
+                ? new PlayerBookings.Player(PlayerBookings.WHATSAPP, null, name, phone)
+                : players.inApp(account);
     }
 
     @Override
     public Optional<Venue> venueBySlug(String slug) {
-        return store.venueBySlug(slug)
-                .filter(CalendarStore.Venue::whatsappEnabled)
-                .map(this::venue);
+        return store.venueBySlug(slug).filter(this::takes).map(this::venue);
     }
 
     @Override
     public List<Venue> searchVenues(String text) {
-        List<UUID> ids = jdbc.queryForList("""
+        List<UUID> ids = jdbc.queryForList(
+                """
                 SELECT id FROM managed_venues
-                WHERE whatsapp_enabled
+                WHERE %s
                   AND %s LIKE ?
                 ORDER BY name
                 LIMIT 10
-                """.formatted(Accents.sql("name")), UUID.class, Accents.anywhere(text));
+                """.formatted(
+                        account == null ? "whatsapp_enabled" : "app_bookings_enabled AND courtal_venue_id IS NOT NULL",
+                        Accents.sql("name")),
+                UUID.class,
+                Accents.anywhere(text));
         return ids.stream().map(this::venue).flatMap(Optional::stream).toList();
     }
 
     @Override
     public Optional<Venue> venue(UUID id) {
-        return store.venue(id).filter(CalendarStore.Venue::whatsappEnabled).map(this::venue);
+        return store.venue(id).filter(this::takes).map(this::venue);
     }
 
     @Override
     public List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes) {
         return store
                 .venue(venueId)
-                .filter(CalendarStore.Venue::whatsappEnabled)
+                .filter(this::takes)
                 .map(v -> players.free(v, day, sportId, lengthMinutes))
                 .orElse(List.of())
                 .stream()
@@ -77,7 +114,8 @@ class InAppCalendar implements VenueCalendar {
     public Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone) {
         CalendarStore.Court court =
                 store.court(slot.courtIds().getFirst()).orElseThrow(() -> new Unavailable("The court is gone"));
-        Optional<CourtMembers.Member> member = members.on(venueId, phone, slot.startsAt());
+        Optional<CourtMembers.Member> member =
+                members.on(venueId, player(null, phone).phone(), slot.startsAt());
         return new Quote(
                 court.name(),
                 prices.price(court, slot.startsAt(), lengthMinutes, member.isPresent()),
@@ -123,24 +161,43 @@ class InAppCalendar implements VenueCalendar {
     public Outcome book(UUID venueId, NewBooking b, UUID idempotencyKey) {
         return outcome(players.book(
                 venueId,
-                new PlayerBookings.Player(PlayerBookings.WHATSAPP, null, b.customerName(), b.customerPhone()),
+                player(b.customerName(), b.customerPhone()),
                 new PlayerBookings.Wanted(b.sportId(), b.startsAt(), b.lengthMinutes(), b.priceRon()),
                 idempotencyKey));
     }
 
     @Override
     public List<Booking> upcoming(String phone) {
-        return store.upcomingForPhone(phone, 20).stream()
-                .map(InAppCalendar::booking)
-                .toList();
+        List<CalendarStore.Booking> mine = account == null
+                ? store.upcomingForPhone(phone, 20)
+                : players.coming(account, player(null, null).phone(), 20);
+        return mine.stream().map(InAppCalendar::booking).toList();
     }
 
     @Override
     public Outcome cancel(UUID bookingId) {
-        return store.booking(bookingId)
-                .filter(b -> b.kind().equals("booking") && (b.customerPhone() != null || b.userId() != null))
-                .map(b -> outcome(players.cancel(b)))
+        return own(bookingId).map(b -> outcome(players.cancel(b))).orElse(Outcome.refused("booking-not-found"));
+    }
+
+    @Override
+    public Outcome move(Booking old, Instant startsAt, int lengthMinutes, String phone, UUID idempotencyKey) {
+        if (players.gameOf(old.id()).isPresent()) {
+            return Outcome.refused("booked-for-a-game");
+        }
+        return own(old.id())
+                .map(b -> outcome(players.move(
+                        b,
+                        player(old.customerName(), phone),
+                        new PlayerBookings.Wanted(b.sportId(), startsAt, lengthMinutes, null))))
                 .orElse(Outcome.refused("booking-not-found"));
+    }
+
+    /** A player's booking; for a signed-in player only their own. */
+    private Optional<CalendarStore.Booking> own(UUID id) {
+        return (account == null
+                        ? store.booking(id)
+                        : players.mine(id, account, player(null, null).phone()))
+                .filter(b -> b.kind().equals("booking") && (b.customerPhone() != null || b.userId() != null));
     }
 
     private static Outcome outcome(PlayerBookings.Outcome o) {

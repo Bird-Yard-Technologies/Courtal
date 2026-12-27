@@ -103,7 +103,7 @@ class OpenAIModelTest {
         LanguageModel.Conversation c = model.start(
                 "INSTRUCTIONS",
                 "CONTEXT",
-                Assistant.TOOLS,
+                AssistantTools.TOOLS,
                 List.of(new Turn(true, "Rezervare demo"), new Turn(false, "Ce vrei să joci?")),
                 "tenis mâine");
         Reply first = c.next();
@@ -122,7 +122,7 @@ class OpenAIModelTest {
         assertThat(request.path("model").asString()).isEqualTo("gpt-6-luna");
         assertThat(request.path("store").asBoolean()).isFalse();
         assertThat(request.path("reasoning_effort").asString()).isEqualTo("low");
-        assertThat(request.path("tools")).hasSize(Assistant.TOOLS.size());
+        assertThat(request.path("tools")).hasSize(AssistantTools.TOOLS.size());
         assertThat(request.path("tools")
                         .path(0)
                         .path("function")
@@ -150,7 +150,7 @@ class OpenAIModelTest {
     void noReasoningEffortIsSentWhenItIsEmpty() throws IOException {
         OpenAIModel model = model("");
         openai.text("Salut.");
-        model.start("I", "C", Assistant.TOOLS, List.of(), "salut").next();
+        model.start("I", "C", AssistantTools.TOOLS, List.of(), "salut").next();
         assertThat(openai.requests.getFirst().has("reasoning_effort")).isFalse();
     }
 
@@ -164,11 +164,11 @@ class OpenAIModelTest {
         });
         openai.text("Ce vrei să joci?").text("Salut.");
 
-        assertThat(model.start("I", "C", Assistant.TOOLS, List.of(), "salut")
+        assertThat(model.start("I", "C", AssistantTools.TOOLS, List.of(), "salut")
                         .next()
                         .text())
                 .isEqualTo("Ce vrei să joci?");
-        model.start("I", "C", Assistant.TOOLS, List.of(), "salut").next();
+        model.start("I", "C", AssistantTools.TOOLS, List.of(), "salut").next();
 
         assertThat(openai.requests)
                 .extracting(r -> r.path("reasoning_effort").asString())
@@ -185,10 +185,12 @@ class OpenAIModelTest {
             "404", "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"model_not_found\",\"param\":null}}"
         });
 
-        assertThat(model.start("I", "C", Assistant.TOOLS, List.of(), "x").next().refused())
+        assertThat(model.start("I", "C", AssistantTools.TOOLS, List.of(), "x")
+                        .next()
+                        .refused())
                 .isTrue();
-        assertThatThrownBy(() ->
-                        model.start("I", "C", Assistant.TOOLS, List.of(), "x").next())
+        assertThatThrownBy(() -> model.start("I", "C", AssistantTools.TOOLS, List.of(), "x")
+                        .next())
                 .isInstanceOf(LanguageModel.Unavailable.class)
                 .hasMessage("OpenAI answered 404 (invalid_request_error, model_not_found, param -)");
     }

@@ -327,7 +327,7 @@ class OrganiseTools {
         if (booked != null && !sameTime) {
             CalendarStore.Booking own = store.booking(booked.getBookingId()).orElseThrow();
             CalendarStore.Venue venue = store.venue(own.venueId()).orElseThrow();
-            int price = price(chat, venue, input, own);
+            int price = price(me, venue, input, own);
             form.put("courtBooking", Map.of("action", "move", "priceRon", price));
             court = Texts.t(chat, " The court moves too: ", " Mut și terenul: ") + Texts.lei(chat, price) + ".";
         }
@@ -493,7 +493,7 @@ class OrganiseTools {
             return "";
         }
         Instant start = startOf(input);
-        Optional<VenueCalendar.Booking> mine = calendar.upcoming("+" + chat.phone).stream()
+        Optional<VenueCalendar.Booking> mine = calendar.forAccount(me).upcoming(null).stream()
                 .filter(b -> b.startsAt().equals(start)
                         && b.endsAt()
                                 .equals(start.plusSeconds(
@@ -528,7 +528,7 @@ class OrganiseTools {
         if (!wanted) {
             return Texts.t(chat, " Without a court booked.", " Fără teren rezervat.");
         }
-        int price = price(chat, venue.get(), input, null);
+        int price = price(me, venue.get(), input, null);
         form.put(
                 "courtBooking",
                 Map.of(
@@ -550,13 +550,14 @@ class OrganiseTools {
     }
 
     /** What the court costs at the game's time, if one is free then. */
-    private int price(Chat chat, CalendarStore.Venue venue, GameInputDto input, CalendarStore.Booking moving) {
+    private int price(UUID me, CalendarStore.Venue venue, GameInputDto input, CalendarStore.Booking moving) {
         int length = input.getLengthMinutes().getValue();
         if (!venue.lengthsMinutes().contains(length)) {
             throw new Assistant.Refused("Lengths at " + venue.name() + " are " + venue.lengthsMinutes() + " minutes.");
         }
         Instant start = startOf(input);
-        boolean member = members.on(venue.id(), "+" + chat.phone, start).isPresent();
+        boolean member =
+                members.on(venue.id(), bookings.inApp(me).phone(), start).isPresent();
         List<Time> times = bookings.times(venue, input.getDay(), input.getSportId(), length, member, moving);
         return times.stream()
                 .filter(t -> t.startsAt().equals(start) && t.priceRon() != null)

@@ -26,7 +26,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -40,19 +39,12 @@ class CourtBookingsController implements CourtBookingsApi {
     private final CalendarStore store;
     private final CourtMembers members;
     private final LinkedPhones phones;
-    private final JdbcTemplate jdbc;
 
-    CourtBookingsController(
-            PlayerBookings bookings,
-            CalendarStore store,
-            CourtMembers members,
-            LinkedPhones phones,
-            JdbcTemplate jdbc) {
+    CourtBookingsController(PlayerBookings bookings, CalendarStore store, CourtMembers members, LinkedPhones phones) {
         this.bookings = bookings;
         this.store = store;
         this.members = members;
         this.phones = phones;
-        this.jdbc = jdbc;
     }
 
     @Override
@@ -127,7 +119,7 @@ class CourtBookingsController implements CourtBookingsApi {
     @Override
     public ResponseEntity<MyCourtBookingDto> moveMyCourtBooking(UUID bookingId, MyCourtBookingMoveDto in) {
         Booking b = own(bookingId);
-        if (gameOf(b.id()) != null) {
+        if (bookings.gameOf(b.id()).isPresent()) {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "booked-for-a-game",
@@ -174,18 +166,6 @@ class CourtBookingsController implements CourtBookingsApi {
         return booking(b, store.venue(b.venueId()).orElseThrow());
     }
 
-    /** The game this court is booked for, if it is still to be played. */
-    private UUID gameOf(UUID bookingId) {
-        return jdbc
-                .queryForList(
-                        "SELECT id FROM games WHERE court_booking_id = ? AND status = 'scheduled'",
-                        UUID.class,
-                        bookingId)
-                .stream()
-                .findFirst()
-                .orElse(null);
-    }
-
     private MyCourtBookingDto booking(Booking b, Venue v) {
         Instant until = PlayerBookings.changeUntil(v, b);
         return new MyCourtBookingDto(
@@ -206,6 +186,6 @@ class CourtBookingsController implements CourtBookingsApi {
                                 ? MyCourtBookingDto.CancelledByEnum.VENUE
                                 : MyCourtBookingDto.CancelledByEnum.ME,
                 until.atOffset(ZoneOffset.UTC),
-                gameOf(b.id()));
+                bookings.gameOf(b.id()).orElse(null));
     }
 }

@@ -128,4 +128,32 @@ interface VenueCalendar {
     List<Booking> upcoming(String phone);
 
     Outcome cancel(UUID bookingId);
+
+    /**
+     * Moves a booking of the player with this number to another time at its venue. The old time is given up only when
+     * the new one is theirs: here by booking first and cancelling then.
+     */
+    default Outcome move(Booking old, Instant startsAt, int lengthMinutes, String phone, UUID idempotencyKey) {
+        Outcome made = book(
+                old.venueId(),
+                new NewBooking(old.sportId(), startsAt, lengthMinutes, old.customerName(), phone),
+                idempotencyKey);
+        if (made.booking() == null) {
+            return made;
+        }
+        Outcome cancelled = cancel(old.id());
+        if (cancelled.booking() == null) {
+            cancel(made.booking().id());
+            return cancelled;
+        }
+        return made;
+    }
+
+    /**
+     * The same calendar for a signed-in player: the venues that take bookings in the app, and the player's bookings
+     * and prices by their account. The phone numbers given to it are not used.
+     */
+    default VenueCalendar forAccount(UUID userId) {
+        throw new UnsupportedOperationException();
+    }
 }
