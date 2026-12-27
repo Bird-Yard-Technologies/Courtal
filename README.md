@@ -51,6 +51,8 @@ You need Docker and Java 21. Node comes with the website (COURTAL-37).
 | S3 web console | http://localhost:9001 | same as above |
 | Mailpit (caught emails) | http://localhost:8025 | |
 
+**The whole product with made-up people,** including the venue calendar and a pretend WhatsApp, starts with one command: see [`infra/test-copy/README.md`](infra/test-copy/README.md).
+
 ## How work is tracked
 
 - **Jira:** all work is in the `COURTAL` project, board 34, ranked in build order.
