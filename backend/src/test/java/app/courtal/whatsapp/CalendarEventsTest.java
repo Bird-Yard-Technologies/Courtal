@@ -91,7 +91,7 @@ class CalendarEventsTest extends IntegrationTest {
 
     private List<String> texts() {
         return META.sent().stream()
-                .map(s -> s.body().path("text").path("body").asString())
+                .map(s -> s.body().path("interactive").path("body").path("text").asString())
                 .toList();
     }
 
@@ -106,6 +106,8 @@ class CalendarEventsTest extends IntegrationTest {
         assertThat(texts()).hasSize(1);
         assertThat(texts().getFirst()).startsWith("Baza Gheorgheni a anulat rezervarea pentru Teren 1");
         assertThat(META.sent().getFirst().body().path("to").asString()).isEqualTo("40700000001");
+        // The next step is one tap away: another time there, or what they still have.
+        assertThat(buttons()).containsExactly("v:" + venue, "menu:mine");
     }
 
     @Test
@@ -125,6 +127,19 @@ class CalendarEventsTest extends IntegrationTest {
                         .contains("20:00-21:00")
                         .contains("Înainte era Teren 1,")
                         .contains("19:00-20:00"));
+        assertThat(buttons()).containsExactly("c:" + b.id(), "menu:mine");
+    }
+
+    private List<String> buttons() {
+        List<String> ids = new java.util.ArrayList<>();
+        META.sent()
+                .getFirst()
+                .body()
+                .path("interactive")
+                .path("action")
+                .path("buttons")
+                .forEach(x -> ids.add(x.path("reply").path("id").asString()));
+        return ids;
     }
 
     @Test

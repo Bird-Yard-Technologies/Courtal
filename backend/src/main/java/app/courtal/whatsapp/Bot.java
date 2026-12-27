@@ -315,18 +315,25 @@ class Bot implements MessageHandler {
         }
     }
 
-    /** Asks the player to confirm cancelling a booking the language model picked (decision D34). */
+    /** Asks the player to confirm cancelling a booking they or the language model picked (decision D34). */
     private void proposeCancel(Chat chat, UUID bookingId) {
         Optional<Booking> booking = calendar.upcoming("+" + chat.phone).stream()
                 .filter(b -> b.id().equals(bookingId))
                 .findFirst();
         if (booking.isEmpty()) {
-            showMine(chat);
+            notUpcoming(chat);
             return;
         }
         Booking b = booking.get();
+        Optional<Venue> venue = calendar.venue(b.venueId());
+        if (venue.isPresent()
+                && Texts.cancelUntil(venue.get(), b.startsAt()).isBefore(clock.instant())
+                && b.startsAt().isAfter(clock.instant())) {
+            text(chat, Texts.tooLateToCancel(chat, venue.get(), b.startsAt()));
+            return;
+        }
         chat.pendingCancel = b.id();
-        String where = calendar.venue(b.venueId()).map(Venue::name).orElse("");
+        String where = venue.map(Venue::name).orElse("");
         String body = t(chat, "Cancel this booking: ", "Anulez rezervarea: ")
                 + Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt())
                 + (where.isEmpty() ? "" : t(chat, ", at ", ", la ") + where) + "?";
@@ -335,7 +342,7 @@ class Bot implements MessageHandler {
                 chat.phone,
                 body,
                 List.of(
-                        new Choice("c:" + b.id(), t(chat, "Cancel it", "Anulează")),
+                        new Choice("cy:" + b.id(), t(chat, "Cancel it", "Anulează")),
                         new Choice("keep", t(chat, "Keep it", "Păstrează"))));
     }
 
@@ -479,9 +486,10 @@ class Bot implements MessageHandler {
                         return;
                     }
                     chat.step = Step.CONFIRM;
-                    book(chat, m);
+                    book(chat, m, value.isEmpty() ? null : Integer.valueOf(value));
                 }
-                case "c" -> {
+                case "c" -> proposeCancel(chat, UUID.fromString(value));
+                case "cy" -> {
                     chat.pendingCancel = null;
                     cancel(chat, UUID.fromString(value));
                 }
@@ -583,13 +591,33 @@ class Bot implements MessageHandler {
                 }
             }
             case CONFIRM -> {
+                Optional<Slot> slot = calendar
+                        .availability(venue.id(), Texts.localDay(chat.startsAt), chat.sportId, chat.lengthMinutes)
+                        .stream()
+                        .filter(s -> s.startsAt().equals(chat.startsAt))
+                        .findFirst();
+                if (slot.isEmpty()) {
+                    gone(chat, m, false);
+                    return;
+                }
+                VenueCalendar.Quote quote =
+                        calendar.quote(venue.id(), slot.get(), chat.lengthMinutes, "+" + chat.phone);
                 if (chat.bookingKey == null) {
                     chat.bookingKey = UUID.randomUUID();
                 }
                 Instant end = chat.startsAt.plusSeconds(chat.lengthMinutes * 60L);
                 String summary = texts.sport(chat, chat.sportId) + t(chat, " at ", " la ") + venue.name() + ", "
-                        + Texts.day(chat, Texts.localDay(chat.startsAt)) + ", " + Texts.hours(chat.startsAt, end)
-                        + t(chat, ", under the name ", ", pe numele ") + chat.name + ". "
+                        + quote.courtName() + "\n"
+                        + Texts.capital(Texts.day(chat, Texts.localDay(chat.startsAt))) + ", "
+                        + Texts.hours(chat.startsAt, end) + "\n"
+                        + t(chat, "Under the name ", "Pe numele ") + chat.name + "\n"
+                        + terms(
+                                chat,
+                                venue,
+                                quote.priceRon(),
+                                quote.memberUntil() != null,
+                                quote.memberUntil(),
+                                chat.startsAt)
                         // The venue gets the name and the WhatsApp number with the booking; the player is told first.
                         + t(
                                 chat,
@@ -600,11 +628,39 @@ class Bot implements MessageHandler {
                         chat.phone,
                         summary,
                         List.of(
-                                new Choice(chat.about("ok"), t(chat, "Book", "Rezervă")),
+                                new Choice(chat.about("ok:" + quote.priceRon()), t(chat, "Book", "Rezervă")),
                                 new Choice(chat.about("chg"), t(chat, "Another time", "Altă oră"))));
             }
             default -> menu(chat);
         }
+    }
+
+    /** The price and until when it can be cancelled, one line each. */
+    private String terms(
+            Chat chat, Venue venue, int priceRon, boolean member, LocalDate memberUntil, Instant startsAt) {
+        StringBuilder s = new StringBuilder();
+        if (priceRon > 0) {
+            s.append(Texts.lei(chat, priceRon));
+            if (member) {
+                s.append(t(chat, " with your membership", " cu abonamentul tău"));
+            }
+            if (memberUntil != null) {
+                s.append(t(chat, ", valid until ", ", valabil până pe ")).append(Texts.date(chat, memberUntil));
+            }
+            s.append(t(chat, ". You pay at the venue.\n", ". Plătești la bază.\n"));
+        }
+        Instant until = Texts.cancelUntil(venue, startsAt);
+        return s.append(
+                        until.isAfter(clock.instant())
+                                ? t(
+                                        chat,
+                                        "You can cancel here until " + Texts.moment(chat, until) + ".\n",
+                                        "Poți anula aici până " + Texts.moment(chat, until) + ".\n")
+                                : t(
+                                        chat,
+                                        "It's too close to the start to cancel here afterwards.\n",
+                                        "E prea aproape de începere ca să o mai poți anula aici.\n"))
+                .toString();
     }
 
     private List<Choice> days(Chat chat, Venue venue) {
@@ -635,8 +691,14 @@ class Bot implements MessageHandler {
         int from = Math.min(chat.page * TIMES_PER_PAGE, Math.max(0, slots.size() - 1));
         List<Slot> page = slots.subList(from, Math.min(slots.size(), from + TIMES_PER_PAGE));
         List<Choice> rows = new ArrayList<>();
-        page.forEach(s -> rows.add(
-                new Choice(chat.about("t:" + s.startsAt().getEpochSecond()), Texts.hours(s.startsAt(), s.endsAt()))));
+        for (Slot s : page) {
+            int price = calendar.quote(venue.id(), s, chat.lengthMinutes, "+" + chat.phone)
+                    .priceRon();
+            rows.add(new Choice(
+                    chat.about("t:" + s.startsAt().getEpochSecond()),
+                    Texts.hours(s.startsAt(), s.endsAt()),
+                    price > 0 ? Texts.lei(chat, price) : null));
+        }
         if (from + TIMES_PER_PAGE < slots.size()) {
             rows.add(new Choice(chat.about("m:" + (chat.page + 1)), t(chat, "Later", "Mai târziu")));
         }
@@ -651,6 +713,11 @@ class Bot implements MessageHandler {
     }
 
     private void book(Chat chat, IncomingMessage m) {
+        book(chat, m, null);
+    }
+
+    /** Books what the chat is at. {@code toldRon} is the price the player agreed to, if they were told one. */
+    private void book(Chat chat, IncomingMessage m, Integer toldRon) {
         if (chat.step != Step.CONFIRM || chat.startsAt == null || chat.bookingKey == null) {
             ask(chat, m);
             return;
@@ -664,7 +731,7 @@ class Bot implements MessageHandler {
         Outcome o = calendar.book(
                 venue.id(),
                 new VenueCalendar.NewBooking(
-                        chat.sportId, chat.startsAt, chat.lengthMinutes, chat.name, "+" + chat.phone),
+                        chat.sportId, chat.startsAt, chat.lengthMinutes, chat.name, "+" + chat.phone, toldRon),
                 chat.bookingKey);
         if (o.booking() != null) {
             Booking b = o.booking();
@@ -682,10 +749,13 @@ class Bot implements MessageHandler {
                 // it.
                 String body = t(
                         chat,
-                        "Booked: " + when + ", at " + venue.name() + ", under the name " + b.customerName() + ". "
-                                + venue.name() + " sees your name and phone number.",
-                        "Gata, ai rezervat: " + when + ", la " + venue.name() + ", pe numele " + b.customerName() + ". "
-                                + venue.name() + " vede numele și numărul tău de telefon.");
+                        "Booked: " + when + ", at " + venue.name() + ", under the name " + b.customerName() + ".\n"
+                                + terms(chat, venue, b.priceRon(), b.member(), null, b.startsAt()) + venue.name()
+                                + " sees your name and phone number.",
+                        "Gata, ai rezervat: " + when + ", la " + venue.name() + ", pe numele " + b.customerName()
+                                + ".\n" + terms(chat, venue, b.priceRon(), b.member(), null, b.startsAt())
+                                + venue.name()
+                                + " vede numele și numărul tău de telefon.");
                 chat.remember(false, body);
                 sender.buttons(chat.phone, body, List.of(new Choice("c:" + b.id(), t(chat, "Cancel it", "Anulează"))));
             }
@@ -693,12 +763,28 @@ class Bot implements MessageHandler {
             chat.step = Step.DONE;
             return;
         }
+        if ("price-changed".equals(o.refusal())) {
+            chat.bookingKey = null;
+            text(
+                    chat,
+                    t(
+                            chat,
+                            "The price has changed meanwhile, so nothing was booked. This is the new one.",
+                            "Prețul s-a schimbat între timp, așa că nu am rezervat nimic. Acesta e cel nou."));
+            ask(chat, m);
+            return;
+        }
+        gone(chat, m, "slot-taken".equals(o.refusal()));
+    }
+
+    /** The time cannot be booked: says why, and shows the ones that can. */
+    private void gone(Chat chat, IncomingMessage m, boolean taken) {
         chat.bookingKey = null;
         chat.page = 0;
         chat.step = Step.TIME;
         text(
                 chat,
-                "slot-taken".equals(o.refusal())
+                taken
                         ? t(
                                 chat,
                                 "Someone just took that time. Pick another one.",
@@ -726,6 +812,9 @@ class Bot implements MessageHandler {
                     .append(Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt()))
                     .append(", ")
                     .append(venueName(venues, b.venueId()));
+            if (b.priceRon() > 0) {
+                s.append(", ").append(Texts.lei(chat, b.priceRon()));
+            }
             if ("pending".equals(b.status())) {
                 s.append(t(chat, " (waiting for the venue)", " (așteaptă confirmarea bazei)"));
             }
@@ -761,19 +850,15 @@ class Bot implements MessageHandler {
     }
 
     private void cancel(Chat chat, UUID bookingId) {
-        boolean mine = calendar.upcoming("+" + chat.phone).stream().anyMatch(b -> b.id().equals(bookingId));
-        if (!mine) {
-            // Cancelled already, over, or not theirs: never said which.
-            text(
-                    chat,
-                    t(
-                            chat,
-                            "That booking isn't among your upcoming ones any more.",
-                            "Rezervarea aceea nu mai e printre cele viitoare."));
-            showMine(chat);
+        Optional<Booking> mine = calendar.upcoming("+" + chat.phone).stream()
+                .filter(b -> b.id().equals(bookingId))
+                .findFirst();
+        if (mine.isEmpty()) {
+            notUpcoming(chat);
             return;
         }
         Outcome o = calendar.cancel(bookingId);
+        Optional<Venue> venue = calendar.venue(mine.get().venueId());
         if (o.booking() != null) {
             Booking b = o.booking();
             text(
@@ -788,10 +873,11 @@ class Bot implements MessageHandler {
                 chat,
                 switch (o.refusal()) {
                     case "too-late-to-cancel" ->
-                        t(
-                                chat,
-                                "It's too late to cancel here. Call the venue.",
-                                "E prea târziu să anulezi aici. Sună la bază.");
+                        venue.map(v -> Texts.tooLateToCancel(chat, v, mine.get().startsAt()))
+                                .orElse(t(
+                                        chat,
+                                        "It's too late to cancel here. Call the venue.",
+                                        "E prea târziu să anulezi aici. Sună la bază."));
                     case "booking-past" -> t(chat, "That booking has already started.", "Rezervarea a început deja.");
                     default ->
                         t(
@@ -799,6 +885,17 @@ class Bot implements MessageHandler {
                                 "That booking can't be cancelled here. Call the venue.",
                                 "Rezervarea asta nu poate fi anulată aici. Sună la bază.");
                 });
+    }
+
+    /** Cancelled already, over, or not theirs: never said which. */
+    private void notUpcoming(Chat chat) {
+        text(
+                chat,
+                t(
+                        chat,
+                        "That booking isn't among your upcoming ones any more.",
+                        "Rezervarea aceea nu mai e printre cele viitoare."));
+        showMine(chat);
     }
 
     private void menu(Chat chat) {

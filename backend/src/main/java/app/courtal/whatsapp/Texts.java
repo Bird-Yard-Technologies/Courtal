@@ -122,6 +122,45 @@ class Texts {
                 : DAYS_EN_SHORT[w] + " " + d.getDayOfMonth() + " " + MONTHS_EN_SHORT[m];
     }
 
+    /** "150 lei", or in Romanian "150 de lei", "15 lei" and "1 leu". */
+    static String lei(Chat chat, int ron) {
+        if (!chat.romanian()) {
+            return ron + (ron == 1 ? " leu" : " lei");
+        }
+        int lastTwo = ron % 100;
+        return ron == 1 ? "1 leu" : ron + (ron >= 20 && (lastTwo == 0 || lastTwo >= 20) ? " de lei" : " lei");
+    }
+
+    /** "Friday 18 December at 15:00" or "vineri 18 decembrie la 15:00". */
+    static String moment(Chat chat, Instant i) {
+        return day(chat, localDay(i)) + t(chat, " at ", " la ") + time(i);
+    }
+
+    /** Until when the player can cancel by themselves. */
+    static Instant cancelUntil(VenueCalendar.Venue venue, Instant startsAt) {
+        return startsAt.minus(java.time.Duration.ofMinutes(venue.rules().cancelNoticeMinutes()));
+    }
+
+    /** Too late to cancel here: until when it was possible, and whom to call. */
+    static String tooLateToCancel(Chat chat, VenueCalendar.Venue venue, Instant startsAt) {
+        String until = moment(chat, cancelUntil(venue, startsAt));
+        return t(
+                        chat,
+                        "It's too late to cancel here: that was possible until " + until + ". ",
+                        "E prea târziu să anulezi aici: se putea până " + until + ". ")
+                + call(chat, venue);
+    }
+
+    /** "Sună la Baza demo Courtal: 0264 000 000.", without the number when Courtal has none. */
+    static String call(Chat chat, VenueCalendar.Venue venue) {
+        String number = venue.phone() == null ? "" : ": " + venue.phone();
+        return t(chat, "Call " + venue.name() + number + ".", "Sună la " + venue.name() + number + ".");
+    }
+
+    static String capital(String s) {
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + s.substring(1);
+    }
+
     /** "19:00-20:00". */
     static String hours(Instant start, Instant end) {
         return time(start) + "-" + time(end);

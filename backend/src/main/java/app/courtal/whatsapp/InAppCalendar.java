@@ -77,6 +77,17 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone) {
+        CalendarStore.Court court =
+                store.court(slot.courtIds().getFirst()).orElseThrow(() -> new Unavailable("The court is gone"));
+        Optional<CourtMembers.Member> member = members.on(venueId, phone, slot.startsAt());
+        return new Quote(
+                court.name(),
+                prices.price(court, slot.startsAt(), lengthMinutes, member.isPresent()),
+                member.map(CourtMembers.Member::lastDay).orElse(null));
+    }
+
+    @Override
     public Outcome book(UUID venueId, NewBooking b, UUID idempotencyKey) {
         Optional<CalendarStore.Booking> earlier = store.bookingByIdempotencyKey(idempotencyKey);
         if (earlier.isPresent()) {
@@ -118,8 +129,14 @@ class InAppCalendar implements VenueCalendar {
         }
         // The first free court in the venue's order; another player may take it in the same instant.
         boolean member = members.on(venueId, b.customerPhone(), b.startsAt()).isPresent();
+        boolean otherPrice = false;
         for (UUID courtId : free.get().courtIds()) {
             CalendarStore.Court court = store.court(courtId).orElseThrow();
+            int price = prices.price(court, b.startsAt(), b.lengthMinutes(), member);
+            if (b.priceRon() != null && b.priceRon() != price) {
+                otherPrice = true;
+                continue;
+            }
             try {
                 return Outcome.of(booking(store.book(new CalendarStore.NewBooking(
                         venueId,
@@ -130,7 +147,7 @@ class InAppCalendar implements VenueCalendar {
                         "whatsapp",
                         b.customerName(),
                         b.customerPhone(),
-                        prices.price(court, b.startsAt(), b.lengthMinutes(), member),
+                        price,
                         false,
                         idempotencyKey,
                         member))));
@@ -143,7 +160,7 @@ class InAppCalendar implements VenueCalendar {
                 return Outcome.of(booking(same));
             }
         }
-        return Outcome.refused("slot-taken");
+        return Outcome.refused(otherPrice ? "price-changed" : "slot-taken");
     }
 
     @Override
@@ -184,6 +201,7 @@ class InAppCalendar implements VenueCalendar {
                 v.id(),
                 v.slug(),
                 v.name(),
+                phone(v),
                 courts,
                 new Rules(
                         "instant",
@@ -192,6 +210,16 @@ class InAppCalendar implements VenueCalendar {
                         v.minNoticeMinutes(),
                         v.maxDaysAhead(),
                         v.cancelNoticeMinutes()));
+    }
+
+    /** The number people book at, from the venue's page in Courtal's list. */
+    private String phone(CalendarStore.Venue v) {
+        return v.courtalVenueId() == null
+                ? null
+                : jdbc.queryForList("SELECT phone FROM venues WHERE id = ?", String.class, v.courtalVenueId()).stream()
+                        .filter(p -> p != null && !p.isBlank())
+                        .findFirst()
+                        .orElse(null);
     }
 
     private Instant earliest(CalendarStore.Venue v) {
@@ -227,6 +255,8 @@ class InAppCalendar implements VenueCalendar {
                 b.endsAt(),
                 b.status(),
                 b.customerName(),
-                b.customerPhone());
+                b.customerPhone(),
+                b.priceRon(),
+                b.member());
     }
 }
