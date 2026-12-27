@@ -55,7 +55,7 @@ export interface paths {
         /**
          * Create an account with email and password
          * @description Creates the account and signs the person in. There is no "About you" step (decision D3):
-         *     - the first name starts as the part of the email before "@", and can be changed with `PATCH /api/v1/me`;
+         *     - the first name starts as the first word of the email before "@", and can be changed with `PATCH /api/v1/me`;
          *     - sports and level are set later, in Profile.
          *
          *     The language comes from `language`, or else from `Accept-Language` (Romanian if it is Romanian, otherwise English).
@@ -5514,7 +5514,7 @@ export interface components {
              *     Google. While it is `null`, no notification email is sent and Google sign-in is not linked to the account.
              */
             emailConfirmedAt: string | null;
-            /** @description Starts as the name from Google or Apple, or the part of the email before "@" (decision D3). */
+            /** @description Starts as the name from Google or Apple, or the first word of the email before "@" (decision D3). */
             firstName: string;
             /** @description Never shown to other players. */
             lastName: string | null;

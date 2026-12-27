@@ -145,7 +145,7 @@ class GameApiTest extends IntegrationTest {
         assertThat(rows.get("def").get("players").get(0).get("guest").asBoolean())
                 .isTrue();
         assertThat(rows.get("fwd").get("players").get(0).get("firstName").asString())
-                .isEqualTo("ioana");
+                .isEqualTo("Ioana");
         assertThat(rows.get("mid").get("filled").asInt()).isZero();
         assertThat(game.get("spotsOpen").asInt()).isEqualTo(9);
         assertThat(r.body()).doesNotContain("@example.com");

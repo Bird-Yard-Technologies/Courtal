@@ -138,7 +138,7 @@ class AuthTest extends IntegrationTest {
                 .isTrue();
         JsonNode user = session.get("user");
         assertThat(user.get("email").asString()).isEqualTo("andrei.pop@example.com");
-        assertThat(user.get("firstName").asString()).isEqualTo("andrei.pop"); // decision D3
+        assertThat(user.get("firstName").asString()).isEqualTo("Andrei"); // decision D3, without the last name
         assertThat(user.get("mainSport").asString()).isEqualTo("all");
         assertThat(user.get("sports")).isEmpty();
         assertThat(user.get("signInMethods").get(0).asString()).isEqualTo("email");
@@ -178,7 +178,7 @@ class AuthTest extends IntegrationTest {
             assertThat(refused.statusCode()).as("token: %s", sent).isEqualTo(403);
             assertThat(body(refused).path("type").asString()).endsWith("/forbidden");
         }
-        assertThat(body(browser.get("/api/v1/me")).path("firstName").asString()).isEqualTo("ana");
+        assertThat(body(browser.get("/api/v1/me")).path("firstName").asString()).isEqualTo("Ana");
 
         HttpResponse<String> accepted = send(browser.builder("/api/v1/me")
                 .header("Content-Type", "application/json")
@@ -353,14 +353,16 @@ class AuthTest extends IntegrationTest {
         return parts[0] + "." + parts[1] + "." + new StringBuilder(parts[2]).reverse();
     }
 
-    /** The name other players see is never a phone number, also when the email starts with one (COURTAL-318). */
+    /** The name other players see is never a phone number or a last name from the email (COURTAL-318, COURTAL-343). */
     @Test
-    void aPhoneNumberInTheEmailDoesNotBecomeTheName() {
+    void onlyTheFirstWordOfTheEmailBecomesTheName() {
         assertThat(AuthService.nameFrom("0722123456@example.com", app.courtal.user.Language.ro))
                 .isEqualTo("Jucător");
         assertThat(AuthService.nameFrom("40722.123.456@example.com", app.courtal.user.Language.en))
                 .isEqualTo("Player");
         assertThat(AuthService.nameFrom("andrei.pop1990@example.com", app.courtal.user.Language.ro))
-                .isEqualTo("andrei.pop1990");
+                .isEqualTo("Andrei");
+        assertThat(AuthService.nameFrom("2ion_popescu+tenis@example.com", app.courtal.user.Language.ro))
+                .isEqualTo("Ion");
     }
 }

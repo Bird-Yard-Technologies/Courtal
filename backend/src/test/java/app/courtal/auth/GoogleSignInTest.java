@@ -141,7 +141,7 @@ class GoogleSignInTest extends IntegrationTest {
                 .extracting(JsonNode::asString)
                 .containsExactly("email", "google");
         // The name the person had stays; Google does not overwrite it.
-        assertThat(session.get("user").get("firstName").asString()).isEqualTo("ioana.m");
+        assertThat(session.get("user").get("firstName").asString()).isEqualTo("Ioana");
     }
 
     @Test

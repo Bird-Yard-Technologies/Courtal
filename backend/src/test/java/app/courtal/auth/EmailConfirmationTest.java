@@ -167,7 +167,7 @@ class EmailConfirmationTest extends IntegrationTest {
         assertThat(email.get("Subject").asString()).isEqualTo("Confirm your email for Courtal");
         String text = email.get("Text").asString();
         assertThat(text)
-                .startsWith("Hi ana,")
+                .startsWith("Hi Ana,")
                 .contains("Use the link below to confirm your email. It works once, for one hour.")
                 .contains("Until you do, Courtal sends you no notification emails.")
                 .doesNotContain("!", "·", "—", "–");
@@ -205,7 +205,7 @@ class EmailConfirmationTest extends IntegrationTest {
         JsonNode email = emailTo("ioana@example.com");
         assertThat(email.get("Subject").asString()).isEqualTo("Confirmă adresa de email pentru Courtal");
         assertThat(email.get("Text").asString())
-                .startsWith("Salut, ioana,")
+                .startsWith("Salut, Ioana,")
                 .contains("Funcționează o singură dată, timp de o oră.")
                 .contains("https://courtal.test/confirm-email?token=")
                 .doesNotContain("!", "·", "—", "–");
