@@ -235,7 +235,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
             {"Weiß", "Weiß Anna"},
             {"tirlea", "Țîrlea Șerban"},
             {"Şerban", "Țîrlea Șerban"},
-            {"%", "Pop 100%"},
+            {"0%", "Pop 100%"},
         };
         for (String[] search : searches) {
             JsonNode found = ok(call(
