@@ -49,7 +49,15 @@ public class BookingChanges {
                 booking.id());
     }
 
-    private static boolean forThePlayer(Booking b) {
+    /** Whether someone has to hear it: the player who booked it, or the organiser of the game it is for. */
+    private boolean forThePlayer(Booking b) {
+        Integer games = jdbc.queryForObject(
+                "SELECT count(*) FROM games WHERE court_booking_id = ? AND status = 'scheduled'",
+                Integer.class,
+                b.id());
+        if (games != null && games > 0) {
+            return true;
+        }
         return PlayerBookings.WHATSAPP.equals(b.source()) ? b.customerPhone() != null : b.userId() != null;
     }
 }

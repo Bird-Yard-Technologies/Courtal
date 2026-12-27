@@ -135,6 +135,10 @@ public class Game {
     @Column
     private String notes;
 
+    /** The court booked for this game in a venue's calendar (COURTAL-275), or {@code null}. */
+    @Column(name = "court_booking_id")
+    private UUID courtBookingId;
+
     /** When the members were told sign-up is open, and when the list was decided. */
     @Column(name = "sign_up_opened_at")
     private Instant signUpOpenedAt;
@@ -394,6 +398,14 @@ public class Game {
 
     public void setSignUpRemindedAt(Instant at) {
         this.signUpRemindedAt = at;
+    }
+
+    public UUID getCourtBookingId() {
+        return courtBookingId;
+    }
+
+    public void setCourtBookingId(UUID courtBookingId) {
+        this.courtBookingId = courtBookingId;
     }
 
     public String getNotes() {

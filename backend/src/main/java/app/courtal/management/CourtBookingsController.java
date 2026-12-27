@@ -15,7 +15,6 @@ import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Venue;
 import app.courtal.management.CourtMembers.Member;
 import app.courtal.management.PlayerBookings.Outcome;
-import app.courtal.management.PlayerBookings.Player;
 import app.courtal.management.PlayerBookings.Wanted;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -114,10 +113,10 @@ class CourtBookingsController implements CourtBookingsApi {
         Venue v = venue(in.getVenueId());
         Outcome o = bookings.book(
                 v.id(),
-                player(CurrentUser.id()),
+                bookings.inApp(CurrentUser.id()),
                 new Wanted(in.getSportId(), in.getStartsAt().toInstant(), in.getLengthMinutes(), in.getPriceRon()),
                 in.getIdempotencyKey());
-        return ResponseEntity.status(HttpStatus.CREATED).body(done(o));
+        return ResponseEntity.status(HttpStatus.CREATED).body(booking(o.orProblem()));
     }
 
     @Override
@@ -128,15 +127,23 @@ class CourtBookingsController implements CourtBookingsApi {
     @Override
     public ResponseEntity<MyCourtBookingDto> moveMyCourtBooking(UUID bookingId, MyCourtBookingMoveDto in) {
         Booking b = own(bookingId);
-        return ResponseEntity.ok(done(bookings.move(
+        if (gameOf(b.id()) != null) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "booked-for-a-game",
+                    "Booked for a game",
+                    "This court is booked for a game. Change the game's time instead.");
+        }
+        Outcome o = bookings.move(
                 b,
-                player(CurrentUser.id()),
-                new Wanted(b.sportId(), in.getStartsAt().toInstant(), in.getLengthMinutes(), in.getPriceRon()))));
+                bookings.inApp(CurrentUser.id()),
+                new Wanted(b.sportId(), in.getStartsAt().toInstant(), in.getLengthMinutes(), in.getPriceRon()));
+        return ResponseEntity.ok(booking(o.orProblem()));
     }
 
     @Override
     public ResponseEntity<MyCourtBookingDto> cancelMyCourtBooking(UUID bookingId) {
-        return ResponseEntity.ok(done(bookings.cancel(own(bookingId))));
+        return ResponseEntity.ok(booking(bookings.cancel(own(bookingId)).orProblem()));
     }
 
     // ---------------------------------------------------------------- helpers
@@ -163,50 +170,23 @@ class CourtBookingsController implements CourtBookingsApi {
                 HttpStatus.NOT_FOUND, "booking-not-found", "Booking not found", "This booking does not exist.");
     }
 
-    /** What the venue sees of the player: their name, and their number if they linked it. */
-    private Player player(UUID me) {
-        String name = jdbc.queryForObject(
-                "SELECT trim(concat_ws(' ', first_name, last_name)) FROM users WHERE id = ?", String.class, me);
-        return new Player(
-                PlayerBookings.APP,
-                me,
-                name == null || name.isEmpty() ? "Courtal" : name,
-                phones.numberOf(me).orElse(null));
-    }
-
-    private MyCourtBookingDto done(Outcome o) {
-        if (o.refusal() == null) {
-            return booking(o.booking());
-        }
-        String type = switch (o.refusal()) {
-            case "booking-past", "too-late-to-cancel" -> "too-late-to-change";
-            default -> o.refusal();
-        };
-        String detail = switch (type) {
-            case "slot-taken" -> "Someone has just booked this time.";
-            case "price-changed" -> "The price has changed. Load the times again.";
-            case "closed" -> "The venue is not open for all of that time.";
-            case "too-soon" -> "This time is too close to now.";
-            case "too-far-ahead" -> "This day cannot be booked yet.";
-            case "length-not-offered" -> "This venue does not take bookings of this length.";
-            case "sport-not-offered" -> "This venue has no court for this sport.";
-            case "not-on-the-grid" -> "Bookings do not start at this minute.";
-            case "too-late-to-change" -> "It is too late to change this booking here. Call the venue.";
-            case "booking-cancelled" -> "This booking was cancelled.";
-            case "too-many-bookings" -> "You already have 10 upcoming bookings at this venue.";
-            case "idempotency-key-reused" -> "This key was used for a different booking.";
-            case "app-bookings-off" -> "This venue takes no bookings in Courtal now.";
-            default -> "Nothing was changed.";
-        };
-        throw new ApiException(
-                HttpStatus.CONFLICT, type, "slot-taken".equals(type) ? "Time taken" : "Not booked", detail);
-    }
-
     private MyCourtBookingDto booking(Booking b) {
         return booking(b, store.venue(b.venueId()).orElseThrow());
     }
 
-    private static MyCourtBookingDto booking(Booking b, Venue v) {
+    /** The game this court is booked for, if it is still to be played. */
+    private UUID gameOf(UUID bookingId) {
+        return jdbc
+                .queryForList(
+                        "SELECT id FROM games WHERE court_booking_id = ? AND status = 'scheduled'",
+                        UUID.class,
+                        bookingId)
+                .stream()
+                .findFirst()
+                .orElse(null);
+    }
+
+    private MyCourtBookingDto booking(Booking b, Venue v) {
         Instant until = PlayerBookings.changeUntil(v, b);
         return new MyCourtBookingDto(
                 b.id(),
@@ -225,6 +205,7 @@ class CourtBookingsController implements CourtBookingsApi {
                         : "venue".equals(b.cancelledBy())
                                 ? MyCourtBookingDto.CancelledByEnum.VENUE
                                 : MyCourtBookingDto.CancelledByEnum.ME,
-                until.atOffset(ZoneOffset.UTC));
+                until.atOffset(ZoneOffset.UTC),
+                gameOf(b.id()));
     }
 }

@@ -1,5 +1,6 @@
 package app.courtal.management;
 
+import app.courtal.common.error.ApiException;
 import app.courtal.management.Availability.FreeStart;
 import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Court;
@@ -16,6 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -42,6 +44,37 @@ public class PlayerBookings {
     /** The booking, or why not. */
     public record Outcome(Booking booking, String refusal) {
 
+        /** The booking, or the app's 409 that says why not. */
+        public Booking orProblem() {
+            if (refusal == null) {
+                return booking;
+            }
+            String type = switch (refusal) {
+                case "booking-past", "too-late-to-cancel" -> "too-late-to-change";
+                default -> refusal;
+            };
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    type,
+                    "slot-taken".equals(type) ? "Time taken" : "Not booked",
+                    switch (type) {
+                        case "slot-taken" -> "Someone has just booked this time.";
+                        case "price-changed" -> "The price has changed. Load the times again.";
+                        case "closed" -> "The venue is not open for all of that time.";
+                        case "too-soon" -> "This time is too close to now.";
+                        case "too-far-ahead" -> "This day cannot be booked yet.";
+                        case "length-not-offered" -> "This venue does not take bookings of this length.";
+                        case "sport-not-offered" -> "This venue has no court for this sport.";
+                        case "not-on-the-grid" -> "Bookings do not start at this minute.";
+                        case "too-late-to-change" -> "It is too late to change this booking here. Call the venue.";
+                        case "booking-cancelled" -> "This booking was cancelled.";
+                        case "too-many-bookings" -> "You already have 10 upcoming bookings at this venue.";
+                        case "idempotency-key-reused" -> "This key was used for a different booking.";
+                        case "app-bookings-off" -> "This venue takes no bookings in Courtal now.";
+                        default -> "Nothing was changed.";
+                    });
+        }
+
         static Outcome of(Booking booking) {
             return new Outcome(booking, null);
         }
@@ -57,15 +90,34 @@ public class PlayerBookings {
     private final CalendarStore store;
     private final CourtPrices prices;
     private final CourtMembers members;
+    private final LinkedPhones phones;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    PlayerBookings(CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, Clock clock) {
+    PlayerBookings(
+            CalendarStore store,
+            CourtPrices prices,
+            CourtMembers members,
+            LinkedPhones phones,
+            JdbcTemplate jdbc,
+            Clock clock) {
         this.store = store;
         this.prices = prices;
         this.members = members;
+        this.phones = phones;
         this.jdbc = jdbc;
         this.clock = clock;
+    }
+
+    /** The signed-in player, as a venue sees them: their name, and their number if they linked it. */
+    public Player inApp(UUID userId) {
+        String name = jdbc.queryForObject(
+                "SELECT trim(concat_ws(' ', first_name, last_name)) FROM users WHERE id = ?", String.class, userId);
+        return new Player(
+                APP,
+                userId,
+                name == null || name.isEmpty() ? "Courtal" : name,
+                phones.numberOf(userId).orElse(null));
     }
 
     // ---------------------------------------------------------------- times
@@ -209,7 +261,7 @@ public class PlayerBookings {
             " b.kind = 'booking' AND (b.user_id = ? OR (b.user_id IS NULL AND b.customer_phone = ?::text))";
 
     /** One of the player's bookings: made in the app by them, or with their linked number. */
-    Optional<Booking> mine(UUID id, UUID userId, String phone) {
+    public Optional<Booking> mine(UUID id, UUID userId, String phone) {
         return jdbc.query(select(MINE + " AND b.id = ?"), CalendarStore.BOOKING, userId, phone, id).stream()
                 .findFirst();
     }

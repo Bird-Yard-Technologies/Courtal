@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.api.model.GameCourtInputDto;
 import app.courtal.api.model.GameInputDto;
 import app.courtal.api.model.NamedSpotDto;
 import app.courtal.api.model.TimeWindowIdDto;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,6 +54,7 @@ public class GameService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final GameSeries series;
+    private final GameCourts courts;
 
     GameService(
             GameRepository games,
@@ -61,7 +64,8 @@ public class GameService {
             JsonMapper json,
             ApplicationEventPublisher events,
             Clock clock,
-            GameSeries series) {
+            GameSeries series,
+            GameCourts courts) {
         this.games = games;
         this.users = users;
         this.reference = reference;
@@ -70,10 +74,22 @@ public class GameService {
         this.events = events;
         this.clock = clock;
         this.series = series;
+        this.courts = courts;
     }
 
+    /**
+     * Makes the game, with its court when the organiser asked for one: a court that cannot be had leaves no game. The
+     * same court request sent again gives the game already made.
+     */
     @Transactional
     public Game create(UUID organiserId, GameInputDto input) {
+        if (input.getCourtBooking() != null) {
+            Optional<UUID> made = courts.madeWith(organiserId, input.getCourtBooking());
+            if (made.isPresent()) {
+                return owned(organiserId, made.get());
+            }
+            onlyWhenNew(input.getCourtBooking());
+        }
         Plan plan = validate(input, organiserId);
         String code = InviteCodes.next();
         while (games.existsByInviteCode(code)) {
@@ -90,6 +106,11 @@ public class GameService {
         Game saved = games.saveAndFlush(game);
         if (saved.getRepeat() != Repeat.once) {
             series.start(saved);
+            saved = games.saveAndFlush(saved);
+        }
+        // Last, so other players wait for this court only a moment.
+        if (input.getCourtBooking() != null) {
+            courts.set(organiserId, saved, input.getCourtBooking(), null);
             saved = games.saveAndFlush(saved);
         }
         events.publishEvent(new GameEvents.GameCreated(saved.getId(), organiserId));
@@ -130,6 +151,7 @@ public class GameService {
             throw field("repeat", "To change how it repeats, edit this game and the next ones.");
         }
         Map<String, Object> before = snapshot(game);
+        GameCourts.Place place = GameCourts.Place.of(game);
 
         // Spots the organiser filled are replaced by the new list; everyone else keeps theirs.
         List<Membership> keep = game.getMemberships().stream()
@@ -177,6 +199,8 @@ public class GameService {
         } else if (game.getSeriesId() != null && scope == Scope.following) {
             series.follow(game);
         }
+        courts.set(organiserId, game, input.getCourtBooking(), place);
+        games.saveAndFlush(game);
 
         Map<String, Map<String, Object>> changes = diff(before, snapshot(game));
         if (!changes.isEmpty()) {
@@ -186,17 +210,34 @@ public class GameService {
         return game;
     }
 
-    /** The game leaves every list and its link says it is cancelled. Cancelling twice changes nothing. */
+    /** The court it may have booked stays the organiser's. */
     @Transactional
     public Game cancel(UUID organiserId, UUID gameId) {
+        return cancel(organiserId, gameId, false);
+    }
+
+    /**
+     * The game leaves every list and its link says it is cancelled. Cancelling twice changes nothing. Its court is
+     * cancelled too with {@code cancelCourt}, or stays the organiser's booking.
+     */
+    @Transactional
+    public Game cancel(UUID organiserId, UUID gameId, boolean cancelCourt) {
         Game game = owned(organiserId, gameId);
         if (game.getStatus() == GameStatus.scheduled) {
+            courts.gameCancelled(game, cancelCourt);
             game.cancel(clock.instant());
             games.saveAndFlush(game);
             record(game.getId(), organiserId, "cancelled", Map.of());
             events.publishEvent(new GameEvents.GameCancelled(game.getId(), organiserId));
         }
         return game;
+    }
+
+    /** A new game has no court to move, leave or cancel. */
+    private static void onlyWhenNew(GameCourtInputDto in) {
+        if (in.getAction() != GameCourtInputDto.ActionEnum.BOOK && in.getAction() != GameCourtInputDto.ActionEnum.USE) {
+            throw field("courtBooking.action", "A new game can only book a court or use a booking.");
+        }
     }
 
     // ---------------------------------------------------------------- rules

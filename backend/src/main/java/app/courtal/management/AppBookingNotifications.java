@@ -5,36 +5,67 @@ import app.courtal.management.CalendarStore.Booking;
 import app.courtal.notification.NotificationTexts;
 import app.courtal.notification.NotificationType;
 import app.courtal.notification.Notifications;
+import java.time.Instant;
 import java.time.ZonedDateTime;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** Tells a player in Courtal what the venue did to a booking they made in the app (COURTAL-274). */
+/**
+ * Tells a player in Courtal what the venue did to a court they booked in the app (COURTAL-274), or to the court of a
+ * game they organise, wherever it was booked (COURTAL-275).
+ */
 @Component
 class AppBookingNotifications {
 
+    private record Game(UUID id, UUID organiserId, Instant startsAt, int lengthMinutes) {}
+
     private final Notifications notifications;
     private final CalendarStore store;
+    private final JdbcTemplate jdbc;
 
-    AppBookingNotifications(Notifications notifications, CalendarStore store) {
+    AppBookingNotifications(Notifications notifications, CalendarStore store, JdbcTemplate jdbc) {
         this.notifications = notifications;
         this.store = store;
+        this.jdbc = jdbc;
     }
 
     void handle(CalendarEvent event) {
         Booking b = event.booking();
-        if (b.userId() == null) {
-            // The account was deleted meanwhile.
+        Game game = jdbc
+                .query(
+                        """
+                        SELECT id, organiser_id, starts_at, length_minutes FROM games
+                        WHERE court_booking_id = ? AND status = 'scheduled' AND organiser_id IS NOT NULL
+                        """,
+                        (rs, i) -> new Game(
+                                rs.getObject("id", UUID.class),
+                                rs.getObject("organiser_id", UUID.class),
+                                rs.getTimestamp("starts_at") == null
+                                        ? null
+                                        : rs.getTimestamp("starts_at").toInstant(),
+                                rs.getInt("length_minutes")),
+                        b.id())
+                .stream()
+                .findFirst()
+                .orElse(null);
+        UUID player = game != null ? game.organiserId() : b.userId();
+        if (player == null) {
+            // Booked on WhatsApp, or the account was deleted meanwhile.
             return;
         }
         String venue = store.venue(b.venueId()).orElseThrow().name();
         ZonedDateTime start = b.startsAt().atZone(Availability.ZONE);
         boolean moved = event.type().equals("booking_moved");
+        boolean gameIsOff = game != null
+                && (!moved || !b.startsAt().equals(game.startsAt()) || b.lengthMinutes() != game.lengthMinutes());
         notifications.notifyAboutCourt(
-                b.userId(),
+                player,
                 moved ? NotificationType.court_booking_moved : NotificationType.court_booking_cancelled,
+                game == null ? null : game.id(),
                 b.id(),
                 lang -> moved
-                        ? NotificationTexts.courtBookingMoved(lang, venue, start, b.courtName())
-                        : NotificationTexts.courtBookingCancelled(lang, venue, start));
+                        ? NotificationTexts.courtBookingMoved(lang, venue, start, b.courtName(), gameIsOff)
+                        : NotificationTexts.courtBookingCancelled(lang, venue, start, gameIsOff));
     }
 }

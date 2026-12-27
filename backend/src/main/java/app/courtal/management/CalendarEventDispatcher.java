@@ -80,9 +80,8 @@ public class CalendarEventDispatcher {
                                 : rs.getTimestamp("previous_ends_at").toInstant()),
                 id);
         try {
-            if (PlayerBookings.APP.equals(event.booking().source())) {
-                app.handle(event);
-            } else {
+            app.handle(event);
+            if (PlayerBookings.WHATSAPP.equals(event.booking().source())) {
                 handler.handle(event);
             }
             jdbc.update(

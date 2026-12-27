@@ -55,17 +55,28 @@ public final class NotificationTexts {
                 : "You still owe " + organiser + " " + amountRon + " RON for " + title;
     }
 
-    /** "Clubul de Tenis Enjoy moved your booking to Tuesday 29 December at 19:00, Teren 1." (COURTAL-274) */
-    public static String courtBookingMoved(Language lang, String venue, ZonedDateTime start, String court) {
+    /**
+     * "Clubul de Tenis Enjoy moved your booking to Tuesday 29 December at 19:00, Teren 1." (COURTAL-274), and for the
+     * court of a game that is now at another time: "Change your game's time too."
+     */
+    public static String courtBookingMoved(
+            Language lang, String venue, ZonedDateTime start, String court, boolean gameIsOff) {
+        String more =
+                !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
         return lang == Language.ro
                 ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", la " + time(start) + ", " + court + "."
-                : venue + " moved your booking to " + day(lang, start) + " at " + time(start) + ", " + court + ".";
+                        + more
+                : venue + " moved your booking to " + day(lang, start) + " at " + time(start) + ", " + court + "."
+                        + more;
     }
 
-    public static String courtBookingCancelled(Language lang, String venue, ZonedDateTime start) {
+    public static String courtBookingCancelled(Language lang, String venue, ZonedDateTime start, boolean gameIsOff) {
+        String more = !gameIsOff
+                ? ""
+                : lang == Language.ro ? " Meciul tău nu mai are teren." : " Your game has no court now.";
         return lang == Language.ro
-                ? venue + " ți-a anulat rezervarea de " + day(lang, start) + ", la " + time(start) + "."
-                : venue + " cancelled your booking for " + day(lang, start) + " at " + time(start) + ".";
+                ? venue + " ți-a anulat rezervarea de " + day(lang, start) + ", la " + time(start) + "." + more
+                : venue + " cancelled your booking for " + day(lang, start) + " at " + time(start) + "." + more;
     }
 
     /** "Tuesday 29 December", "marți, 29 decembrie". */

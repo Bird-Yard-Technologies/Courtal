@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * The venue calendar's data (COURTAL-233, decisions D30 and D31): venues, courts, opening hours, closed days, and the
@@ -479,20 +480,37 @@ public class CalendarStore {
     /**
      * Runs an insert or update and turns the database's overlap refusal into {@link SlotTaken}. Two that want the same
      * time in the same instant can each wait for the other; the database then stops one, which lost the time too.
+     *
+     * <p>Inside a transaction the refusal undoes only this write, so the next court can be tried.
      */
-    static void insert(Runnable write) {
+    void insert(Runnable write) {
+        boolean inside = TransactionSynchronizationManager.isActualTransactionActive();
+        if (inside) {
+            jdbc.execute("SAVEPOINT court_write");
+        }
         try {
             write.run();
-        } catch (DataIntegrityViolationException e) {
-            if (isOverlap(e)) {
-                throw new SlotTaken();
+            if (inside) {
+                jdbc.execute("RELEASE SAVEPOINT court_write");
             }
-            throw e;
+        } catch (RuntimeException e) {
+            if (inside) {
+                jdbc.execute("ROLLBACK TO SAVEPOINT court_write");
+            }
+            throw refused(e);
+        }
+    }
+
+    private static RuntimeException refused(RuntimeException thrown) {
+        try {
+            throw thrown;
+        } catch (DataIntegrityViolationException e) {
+            return isOverlap(e) ? new SlotTaken() : e;
         } catch (PessimisticLockingFailureException e) {
             if (e.getMostSpecificCause() instanceof SQLException sql && "40P01".equals(sql.getSQLState())) {
-                throw new SlotTaken();
+                return new SlotTaken();
             }
-            throw e;
+            return e;
         }
     }
 
