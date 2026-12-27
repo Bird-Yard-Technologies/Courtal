@@ -113,6 +113,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           version: 1,
         },
       ],
+      playersToCall: [],
     },
     elsewhere: [],
     changes: [],
