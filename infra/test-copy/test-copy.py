@@ -38,6 +38,8 @@ WHATSAPP = "http://localhost:8389"
 # Made-up accounts on this computer only.
 PASSWORD = "test-copy-1234"
 TEAM = "team@courtal.test"
+# Added by the backend itself, as on courtal.ro (EnjoyVenue.java), without an admin.
+ENJOY = {"id": "e2b1f0a4-7c3d-4f6e-8a95-1d2c3b4a5f60", "name": "Clubul de Tenis Enjoy", "admin": "Radu"}
 PLAYERS = [("Maria", "ro"), ("Andrei", "ro"), ("Elena", "ro"), ("Vlad", "ro"), ("Ioana", "ro"), ("Tom", "en")]
 VENUES = [
     {"name": "Baza Test", "slug": "test", "admin": "Ana", "courts": [("Teren " + str(n), ["tennis"], 150) for n in range(1, 6)]},
@@ -105,6 +107,10 @@ def fill():
             organisers[name] = account(f"{demo_games.ascii_name(name)}.organiser@courtal.test", name, "ro")
         game = demo_games.game_input(sample, seed, today)
         expect(*organisers[name].call("POST", "/api/v1/games", game), f"Game {sample['id']}")
+    enjoy = account(email_of(ENJOY["admin"]), ENJOY["admin"], "ro")
+    invited = {"firstName": ENJOY["admin"], "email": email_of(ENJOY["admin"]), "language": "ro"}
+    expect(*team.call("POST", f"/api/v1/management/venues/{ENJOY['id']}/admins", invited), "Enjoy's admin")
+    expect(*enjoy.call("PUT", "/api/v1/management/whatsapp", {"enabled": True}), "Enjoy's WhatsApp")
     for venue in VENUES:
         admin = account(email_of(venue["admin"]), venue["admin"], "ro")
         invited = {"firstName": venue["admin"], "email": email_of(venue["admin"]), "language": "ro"}
@@ -172,7 +178,7 @@ The venue calendar   {CALENDAR}
 Caught emails        {MAIL}
 Everyone's password  {PASSWORD}
 Players              {", ".join(email_of(name) for name, _ in PLAYERS)}
-Venue admins         {", ".join(f"{email_of(v['admin'])} ({v['name']})" for v in VENUES)}
+Venue admins         {", ".join(f"{email_of(v['admin'])} ({v['name']})" for v in [*VENUES, ENJOY])}
 The Courtal team     {TEAM}
 WhatsApp             python infra/test-copy/test-copy.py whatsapp 40700000001 "Rezervare test\""""
     )
