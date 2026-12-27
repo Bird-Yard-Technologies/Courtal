@@ -6254,7 +6254,7 @@ components:
     Place:
       type: object
       description: A town or commune of Romania, from OpenStreetMap (decision D5).
-      required: [id, name, kind, county, cityId, cityName]
+      required: [id, name, kind, county, cityId, cityName, centre]
       properties:
         id:
           type: string
@@ -6277,6 +6277,10 @@ components:
             `GET /api/v1/places/{placeId}` with a `cityId` gives that city's name.
         cityName:
           type: string
+        centre:
+          allOf:
+            - $ref: "#/components/schemas/Point"
+          description: The middle of the place, to centre a map on. The same for everyone, so it says nothing about a player.
 
     PlacesList:
       type: object
@@ -11604,6 +11608,9 @@ components:
           county: Cluj
           cityId: cluj
           cityName: Cluj-Napoca
+          centre:
+            lat: 46.7712
+            lng: 23.6236
         name: Terenuri tenis Clujana
         shortName: Clujana
         sportIds: [tennis]
@@ -11631,6 +11638,9 @@ components:
               county: Cluj
               cityId: cluj
               cityName: Cluj-Napoca
+              centre:
+                lat: 46.7712
+                lng: 23.6236
             name: Terenuri tenis Clujana
             shortName: Clujana
             sportIds: [tennis]
@@ -11677,6 +11687,9 @@ components:
         county: Cluj
         cityId: cluj
         cityName: Cluj-Napoca
+        centre:
+          lat: 46.738791
+          lng: 23.500972
     PlacesList:
       summary: Searching "flor"
       value:
@@ -11687,6 +11700,9 @@ components:
             county: Cluj
             cityId: cluj
             cityName: Cluj-Napoca
+            centre:
+              lat: 46.738791
+              lng: 23.500972
     MyStats:
       summary: A player with games in two sports
       value:
@@ -12431,6 +12447,9 @@ components:
           county: Cluj
           cityId: cluj
           cityName: Cluj-Napoca
+          centre:
+            lat: 46.738791
+            lng: 23.500972
         location:
           lat: 46.738791
           lng: 23.500972

@@ -1,0 +1,25 @@
+{
+  "order": ["wood", "park", "water", "river", "rail", "minor", "middle", "major"],
+  "light": {
+    "land": "#eceee9",
+    "wood": { "fill": "#d3e7cc" },
+    "park": { "fill": "#dbefd4" },
+    "water": { "fill": "#c3dde7" },
+    "river": { "stroke": "#c3dde7", "width": 3 },
+    "rail": { "stroke": "#d4d8d2", "width": 1.5 },
+    "minor": { "stroke": "#ffffff", "width": 2 },
+    "middle": { "stroke": "#ffffff", "width": 3.5 },
+    "major": { "stroke": "#ffffff", "width": 5 }
+  },
+  "dark": {
+    "land": "#0f2e2a",
+    "wood": { "fill": "#123832" },
+    "park": { "fill": "#13392f" },
+    "water": { "fill": "#0b2522" },
+    "river": { "stroke": "#0b2522", "width": 3 },
+    "rail": { "stroke": "#1a423b", "width": 1.5 },
+    "minor": { "stroke": "#1b4740", "width": 2 },
+    "middle": { "stroke": "#235a51", "width": 3.5 },
+    "major": { "stroke": "#2b6b60", "width": 5 }
+  }
+}

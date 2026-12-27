@@ -3672,6 +3672,8 @@ export interface components {
              */
             cityId: string;
             cityName: string;
+            /** @description The middle of the place, to centre a map on. The same for everyone, so it says nothing about a player. */
+            centre: components["schemas"]["Point"];
         };
         PlacesList: {
             items: components["schemas"]["Place"][];
