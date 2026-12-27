@@ -66,6 +66,8 @@ export type Calendar = {
   members: Schemas["CourtMember"][];
   /** While true, the schedule gets no answer. */
   down?: boolean;
+  /** Why the first court is closed, on every day. It is open when this is not set. */
+  closed?: string;
   /** The schedule's answers wait for this. */
   hold?: Promise<void>;
 };
@@ -163,7 +165,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       dates.push(day);
     }
     const days = dates.flatMap((date) =>
-      columns.map(({ id }) => ({ courtId: id, date, hours: OPEN, closedReason: null })),
+      columns.map(({ id }, index) =>
+        calendar.closed && index === 0
+          ? { courtId: id, date, hours: [], closedReason: calendar.closed }
+          : { courtId: id, date, hours: OPEN, closedReason: null },
+      ),
     );
     // Winter in Bucharest: two hours ahead.
     const inRange = ({ startsAt }: { startsAt: string }) => {

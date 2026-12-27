@@ -3,12 +3,14 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  /* The bar fits the room it has, which is less with the side panel open. */
+  container: calendar / inline-size;
 }
 
+/* One line, whatever the date and the court are called, so the grid under it never moves (COURTAL-329). */
 .bar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-height: 74px;
@@ -20,6 +22,23 @@
   font-size: 1.4375rem;
   font-weight: 600;
   line-height: 1.2;
+}
+
+.bar > :not(h1, [role="search"], .failed) {
+  flex: none;
+}
+
+/* The search gives up its room first, and the title last. */
+.bar > [role="search"] {
+  flex-shrink: 1000;
+}
+
+.bar h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bar.bar h1:focus {
@@ -38,6 +57,69 @@
 /* The week's bar has the court as well: the search starts at its narrowest, so a laptop keeps one line. */
 .bar[data-view="week"] > [role="search"] {
   flex-basis: 10rem;
+}
+
+.courtList[data-instead] {
+  display: none;
+}
+
+@container calendar (width < 65rem) {
+  .bar h1 {
+    font-size: 1.25rem;
+  }
+
+  .bar > [role="search"] {
+    flex-basis: 9rem;
+    min-width: 7rem;
+  }
+
+  .courtRow {
+    display: none;
+  }
+
+  .courtList.courtList {
+    display: block;
+    width: 7rem;
+  }
+
+  /* Only its plus: the name stays for screen readers. */
+  .add span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* The panel has the court as well, and is already adding or changing something. */
+@container calendar (width < 50rem) {
+  .calendar[data-panel] .courtList.courtList,
+  .calendar[data-panel] .add {
+    display: none;
+  }
+}
+
+/* A small tablet: two lines, or what fits next to the panel, which has the date too. */
+@container calendar (width < 40rem) {
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+  }
+
+  .calendar[data-panel] .bar h1 {
+    margin: 0 6px 0 4px;
+    font-size: 1.0625rem;
+  }
+
+  .calendar[data-panel] .bar > [role="search"],
+  .calendar[data-panel] .today {
+    display: none;
+  }
+}
+
+/* It says something went wrong, which matters more than one line. */
+.bar:has(> .failed) {
+  flex-wrap: wrap;
 }
 
 .failed {
@@ -66,6 +148,11 @@
   border-bottom: 1px solid var(--m-line);
 }
 
+/* Room for the message after saving, which would lie on the bookings at the bottom. */
+.calendar[data-notice] .scroller {
+  margin-bottom: 96px;
+}
+
 .scroller.scroller:focus-visible {
   outline-offset: -2px;
 }
@@ -77,16 +164,17 @@
 
   position: relative;
   display: grid;
-  /* As wide as its columns, so the hours and the courts' names stay in place however far it scrolls. */
-  width: max-content;
-  min-width: 100%;
+  --column: 9rem;
+  /* As wide as its columns, so the hours and the courts' names stay in place however far it scrolls. Not as
+     wide as what is written in them. */
+  width: max(100%, calc(4rem + var(--courts) * var(--column)));
   grid-template-rows: auto calc(var(--hour) * var(--hours) + 2 * var(--edge));
-  grid-template-columns: 4rem repeat(var(--courts), minmax(9rem, 1fr));
+  grid-template-columns: 4rem repeat(var(--courts), minmax(var(--column), 1fr));
 }
 
 /* The week's seven days fit a laptop's width. */
 .grid[data-narrow] {
-  grid-template-columns: 4rem repeat(var(--courts), minmax(7.5rem, 1fr));
+  --column: 7.5rem;
 }
 
 .corner,
@@ -146,7 +234,12 @@
   background: var(--m-green);
 }
 
+/* Why it is closed: two lines at most, and the rest under the mouse. */
 .court > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--m-muted);
   font-size: 0.875rem;
 }

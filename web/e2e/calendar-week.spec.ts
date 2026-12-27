@@ -128,7 +128,7 @@ test("the week follows the court and the date chosen in the panel", async ({ pag
   await page.getByRole("dialog", { name: "Iarina" }).getByRole("button", { name: "Modifică" }).click();
   const open = page.getByRole("dialog", { name: "Modifică" });
   await open.getByRole("radio", { name: "Teren 2" }).click();
-  await expect(courts(page).getByRole("radio", { name: "Teren 2" })).toBeChecked();
+  await expect(page.getByRole("region")).toHaveAccessibleName("Teren 2, 14-20 dec");
   // Teren 2 has Ionescu D. at 19:00.
   await expect(open.getByRole("combobox", { name: "Ora" })).toHaveAccessibleDescription(
     "Teren 2 e ocupat atunci.",
