@@ -133,6 +133,26 @@ test.describe("The map behind Home", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("still covers the whole window with a side panel open", async ({ page }) => {
+    test.skip(page.viewportSize()!.width < 1024, "Side panels are desktop only.");
+    await page.goto("/");
+    await shown(page);
+    await page.getByRole("button", { name: "Organise a game" }).click();
+    await expect(page.locator('dialog[data-sheet="organise"]')).toHaveAttribute("data-state", "open");
+
+    // The column has moved out of the panel's way, and the map has not moved with it.
+    const screen = page.viewportSize()!;
+    await expect
+      .poll(async () => (await page.locator("main").boundingBox())!.x)
+      .toBeLessThan((screen.width - 640) / 2 - 100);
+    expect(await drawing(page).locator("..").boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: screen.width,
+      height: screen.height,
+    });
+  });
+
   test("is the player's city without a location", async ({ page }) => {
     await account(page, { cityId: "iasi", location: null });
     await page.goto("/");

@@ -17,7 +17,8 @@
   min-height: 100dvh;
   margin: 0 auto;
   padding-bottom: var(--tab-bar-clearance);
-  transition: transform var(--duration-sheet) var(--ease-sheet);
+  left: 0;
+  transition: left var(--duration-sheet) var(--ease-sheet);
 }
 
 @media (min-width: 1024px) {
@@ -29,9 +30,10 @@
   /*
    * With a side panel open, the column moves left so it stays fully visible between the rail and the
    * panel: to the middle of the free space, from the rail's edge (16 + 84 px) to the panel's (440 + 8 px).
+   * Not with a transform: that would make the map behind the page as narrow as the column (COURTAL-261).
    */
   :global(body:has(dialog[data-desktop="panel"][data-state="open"])) .column {
-    transform: translateX(calc((100px + (100vw - 448px)) / 2 - 50vw));
+    left: calc((100px + (100vw - 448px)) / 2 - 50vw);
   }
 }
 
