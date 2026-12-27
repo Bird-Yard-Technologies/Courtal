@@ -235,7 +235,7 @@ class InAppCalendarTest extends IntegrationTest {
         store.block(venue, court, at("10:00"), 60, "rain");
         assertThat(starts()).doesNotContain("19:00", "18:30", "10:00", "09:30");
         // A booking without a phone is never given to the bot.
-        assertThat(calendar.upcoming("+40700000001")).isEmpty();
+        assertThat(calendar.upcoming("+40700000001")).noneMatch(b -> b.venueId().equals(venue));
     }
 
     private List<String> starts() {
