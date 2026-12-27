@@ -4634,7 +4634,9 @@ export interface components {
          * @description Who gets which (from `kit/docs/03-data-model.md`):
          *     - `join_request`: the organiser, when someone asks to join.
          *     - `request_accepted`, `request_declined`: the person who asked.
-         *     - `game_changed`, `game_cancelled`: everyone in the game or waiting to be, except the organiser.
+         *     - `game_changed`, `game_cancelled`: everyone in the game or waiting to be, except the organiser. A new time or
+         *       place is emailed every time, two minutes after the first of several changes in a row. Opening the game or its
+         *       invite link marks `game_changed` as read.
          *     - `chat_message`: the chat's members (group chat, E5).
          *     - `match_found`: the person whose match request it fits (E6).
          *     - `payment_request`, `payment_reminder`: the player asked to pay (E10).
