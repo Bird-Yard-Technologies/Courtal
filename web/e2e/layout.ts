@@ -107,6 +107,8 @@ export async function expectLayoutOk(page: Page, options: LayoutCheckOptions = {
         if (insideFixedChrome(el)) continue;
         el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         await new Promise((resolve) => requestAnimationFrame(resolve));
+        // Gone meanwhile: a row's arrow leaves once the row was scrolled to its end, to look at the cards in it.
+        if (!el.isConnected) continue;
         const rect = el.getBoundingClientRect();
         if (rect.height <= viewportHeight && (rect.top < -1 || rect.bottom > viewportHeight + 1)) {
           found.push(`Cannot be scrolled fully into view: ${describe(el)}`);
