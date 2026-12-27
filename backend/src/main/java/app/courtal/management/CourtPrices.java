@@ -1,6 +1,7 @@
 package app.courtal.management;
 
 import app.courtal.management.CalendarStore.Court;
+import java.nio.charset.StandardCharsets;
 import java.sql.Array;
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -146,8 +147,30 @@ public class CourtPrices {
                 "SELECT * FROM court_price_rules WHERE venue_id = ? ORDER BY position", CourtPrices::rule, venueId);
     }
 
+    /** The same for the same prices in the same order, and another when anything about them changed (COURTAL-357). */
+    static String version(List<Rule> rules) {
+        return UUID.nameUUIDFromBytes(rules.toString().getBytes(StandardCharsets.UTF_8))
+                .toString();
+    }
+
+    /** Replaces the prices, whatever they are now. */
     @Transactional
     public void replace(UUID venueId, List<Rule> rules) {
+        replace(venueId, rules, null);
+    }
+
+    /**
+     * Replaces the prices, if they are still the ones with {@code version}; {@code null} replaces whatever is there.
+     *
+     * @return false when someone else changed them in the meantime, and nothing was saved
+     */
+    @Transactional
+    public boolean replace(UUID venueId, List<Rule> rules, String version) {
+        // One at a time for each venue, so the second to save sees what the first did.
+        jdbc.queryForList("SELECT id FROM managed_venues WHERE id = ? FOR UPDATE", UUID.class, venueId);
+        if (version != null && !version.equals(version(rules(venueId)))) {
+            return false;
+        }
         jdbc.update("DELETE FROM court_price_rules WHERE venue_id = ?", venueId);
         for (int i = 0; i < rules.size(); i++) {
             Rule r = rules.get(i);
@@ -173,6 +196,7 @@ public class CourtPrices {
                 ps.setObject(11, r.memberPerHourRon());
             });
         }
+        return true;
     }
 
     private static Rule rule(ResultSet rs, int row) throws SQLException {
