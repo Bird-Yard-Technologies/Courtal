@@ -303,6 +303,29 @@ button.spot {
   outline-offset: -2px;
 }
 
+/* A quiet line under the form, 44 px to tap. */
+.clear {
+  display: block;
+  min-height: 44px;
+  margin: 12px auto 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
 /* Court */
 /*
  * The venue map (COURTAL-130): Google's map in a card above the search, and under it the credit for the

@@ -59,4 +59,31 @@ describe("the sheet stack in the URL", () => {
     expect(result.current).toEqual(["share:7"]);
     expect(window.history.length).toBe(length);
   });
+
+  it("gives each step of a sheet its own entry, and closes the sheet from any of them (COURTAL-319)", async () => {
+    const { backSheetSteps, closeSheet, openSheet, pushSheetStep, useSheetStack, useSheetStep } =
+      await freshStore();
+    const { result } = renderHook(() => ({ step: useSheetStep(), stack: useSheetStack() }));
+    const moved = async (go: () => void) => {
+      const there = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      await act(async () => {
+        go();
+        await there;
+      });
+    };
+    act(() => openSheet("level:tennis"));
+    act(() => pushSheetStep(1));
+    act(() => pushSheetStep(2));
+    expect(window.location.search).toBe("?sheet=level:tennis");
+    expect(result.current).toEqual({ step: 2, stack: ["level:tennis"] });
+    await moved(() => window.history.back());
+    expect(result.current.step).toBe(1);
+    await moved(() => backSheetSteps());
+    expect(result.current).toEqual({ step: 0, stack: ["level:tennis"] });
+
+    act(() => pushSheetStep(1));
+    act(() => pushSheetStep(2));
+    await moved(closeSheet);
+    expect(result.current).toEqual({ step: 0, stack: [] });
+  });
 });

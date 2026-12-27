@@ -81,17 +81,59 @@ export function openSheet(entry: string) {
   changed(next);
 }
 
+/*
+ * A sheet can have steps, such as the questions of the level survey, each with its own history entry, so the
+ * back button goes one step back (COURTAL-319). The step is kept in the entry's state and not in the URL: a
+ * reload stays on it, and a link to the sheet opens its start.
+ */
+type StepState = { courtalStep?: number; courtalDepth?: number };
+
+const stepState = () => (window.history.state ?? {}) as StepState;
+/** How many entries the top sheet's steps added. */
+const stepDepth = () => stepState().courtalDepth ?? 0;
+
+/** The step the top sheet is on: 0 at its start. */
+export function useSheetStep(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => stepState().courtalStep ?? 0,
+    () => 0,
+  );
+}
+
+/** Goes to a later step of the top sheet. */
+export function pushSheetStep(step: number) {
+  const state: StepState = { courtalStep: step, courtalDepth: stepDepth() + 1 };
+  window.history.pushState(state, "", window.location.href);
+  changed(read());
+}
+
+/** Goes back through the top sheet's steps: by some, or without a number to its start. */
+export function backSheetSteps(by?: number) {
+  const back = Math.min(by ?? Infinity, stepDepth());
+  if (back > 0) window.history.go(-back);
+}
+
 /** Closes the top sheet, uncovering the one below it, if any. */
 export function closeSheet() {
-  const stack = read();
-  if (!stack.length) return;
+  if (!read().length) return;
+  const steps = stepDepth();
   if (pushed > 0) {
-    window.history.back();
+    window.history.go(-(steps + 1));
     return;
   }
-  const next = stack.slice(0, -1);
-  window.history.replaceState(null, "", urlWith(next));
-  changed(next);
+  const close = () => {
+    const next = read().slice(0, -1);
+    window.history.replaceState(null, "", urlWith(next));
+    changed(next);
+  };
+  if (!steps) {
+    close();
+    return;
+  }
+  // After a reload on a step: back to the sheet's own entry first, which came with the page.
+  window.addEventListener("popstate", close, { once: true });
+  window.history.go(-steps);
 }
 
 /** The top sheet's entry as it is now, such as "game:42": for code that must check before it closes one. */
@@ -113,7 +155,7 @@ export function closeSheetsThen(then: () => void) {
     }
     then();
   };
-  const back = Math.min(pushed, open);
+  const back = Math.min(pushed, open) + stepDepth();
   if (!back) {
     finish();
     return;

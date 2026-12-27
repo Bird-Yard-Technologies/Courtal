@@ -437,6 +437,12 @@
     "notThisWeek": "Nu săptămâna asta"
   },
   "organise": {
+    "clear": "Golește formularul",
+    "clearTitle": "Golești formularul?",
+    "clearBody": "Ce ai completat se șterge.",
+    "clearKeep": "Păstrează",
+    "clearYes": "Golește",
+    "cleared": "Formularul e gol.",
     "title": "Organizează un meci",
     "sport": "Sport",
     "format": "Format",

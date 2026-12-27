@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 
-import { showToast } from "@/components/chrome";
+import { ConfirmDialog, showToast } from "@/components/chrome";
 import {
   Button,
   CheckboxRow,
@@ -20,6 +20,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { daysFrom, weekdayOf } from "@/lib/dates";
+import { keepDraft, readDraft } from "@/lib/draft";
 import { fieldErrors, type Missing } from "@/lib/form-steps";
 import { useMe } from "@/lib/me";
 import { useFormSteps } from "@/lib/use-form-steps";
@@ -32,6 +33,7 @@ import { rememberGame } from "@/features/share/game-cache";
 import { PlaceSearch } from "@/features/place/PlaceSearch";
 import { useCityName } from "@/features/place/place-api";
 
+import { isFilledIn, ORGANISE_DRAFT, usableDraft, type OrganiseDraft } from "./draft";
 import {
   asksScope,
   EDIT_SHEET,
@@ -84,7 +86,7 @@ type Problem = { type?: string };
 
 /**
  * The Organise a game sheet (screenshot 09-organise). The form stays filled in while the sheet is closed
- * and opened again; Create game sends it to the API, then the Share sheet takes its place.
+ * and opened again, and after a refresh (COURTAL-319); Create game sends it to the API, then the Share sheet takes its place.
  *
  * From the venue down, the form is filled in one part at a time (COURTAL-130): a part is greyed out until
  * the part above it is complete. Create game can always be pressed: with something missing it sends
@@ -153,6 +155,23 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   // "For a group" (COURTAL-161): the groups I organise, for a game of their sport.
   const myGroups = useMyGroups(open && !!me);
   const homeCity = me?.cityId;
+
+  /** The choices the sheet was last opened with, once they are in the form. */
+  const appliedPreset = useRef<string | undefined>(undefined);
+  // What was filled in before a refresh, once it is known whose it is. The effects after this one wait for it.
+  const userId = me?.id;
+  const known = !!today && meState.status !== "loading";
+  const restored = useRef(false);
+  useEffect(() => {
+    if (edit || !open || !known || restored.current) return;
+    restored.current = true;
+    const kept = userId ? usableDraft(reference, readDraft(ORGANISE_DRAFT, userId), today) : null;
+    if (!kept) return;
+    touched.current = true;
+    appliedPreset.current = kept.preset;
+    dispatch({ type: "reset", state: kept.state });
+  }, [edit, open, known, userId, today, reference]);
+
   useEffect(() => {
     if (edit || !open || !mainSport || touched.current) return;
     const sport = mainSport === "all" ? undefined : mainSport;
@@ -161,28 +180,44 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
 
   // Choices made where the sheet was opened from, such as Organise a game here on the venue sheet
   // (see preset.ts). They apply once each time the sheet opens with them.
-  const appliedPreset = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!open) {
       appliedPreset.current = undefined;
       return;
     }
+    if (!edit && !known) return;
     const preset = parsePreset(presetParam);
     if (!preset || appliedPreset.current === presetParam) return;
     appliedPreset.current = presetParam;
     touched.current = true;
     const { venueId } = preset;
-    const known = venueId ? (knownVenue(venueId) ?? factsOf(reference, venueId)) : null;
-    for (const action of presetActions(preset, known && venueFacts(known))) dispatch(action);
+    const facts = venueId ? (knownVenue(venueId) ?? factsOf(reference, venueId)) : null;
+    for (const action of presetActions(preset, facts && venueFacts(facts))) dispatch(action);
     // A venue the page has not seen yet, as after a reload: picked once the API gives it.
-    if (venueId && !known) {
+    if (venueId && !facts) {
       void loadVenue(venueId).then((venue) => {
         if (venue && appliedPreset.current === presetParam) {
           dispatch({ type: "venue", venueId, ...venueFacts(venue) });
         }
       });
     }
-  }, [open, presetParam, reference]);
+  }, [edit, open, known, presetParam, reference]);
+
+  // Kept in this browser while it is filled in, and forgotten once the game is made or the form is cleared.
+  useEffect(() => {
+    if (edit || !userId || !restored.current) return;
+    const draft: OrganiseDraft = { state, preset: open ? appliedPreset.current : undefined };
+    keepDraft(ORGANISE_DRAFT, userId, touched.current && isFilledIn(reference, state) ? draft : null);
+  }, [edit, userId, state, open, presetParam, reference]);
+
+  const [clearing, setClearing] = useState(false);
+  function clear() {
+    setClearing(false);
+    touched.current = false;
+    const favourite = !mainSport || mainSport === "all" ? undefined : mainSport;
+    dispatch({ type: "reset", state: initialState(reference, favourite, homeCity) });
+    showToast(t.cleared);
+  }
 
   // The people they played with, once the sheet opens.
   const loaded = useRef(false);
@@ -776,6 +811,22 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           {t.notesHint}
         </p>
       </FormPart>
+
+      {/* The form keeps what you fill in, so there is a way to start from an empty one (COURTAL-319). */}
+      {!edit && isFilledIn(reference, state) ? (
+        <button type="button" className={styles.clear} onClick={() => setClearing(true)}>
+          {t.clear}
+        </button>
+      ) : null}
+      <ConfirmDialog
+        open={clearing}
+        title={t.clearTitle}
+        body={t.clearBody}
+        cancelLabel={t.clearKeep}
+        confirmLabel={t.clearYes}
+        onCancel={() => setClearing(false)}
+        onConfirm={clear}
+      />
     </Sheet>
   );
 }
