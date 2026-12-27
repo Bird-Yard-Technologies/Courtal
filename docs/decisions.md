@@ -376,3 +376,16 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris (50 cents, a weekly voice limit, only Courtal topics). The 3 minutes and the 5 dollars are starting values, to be changed once real costs are known.
 - **Date:** 2026-12-27
 - **Jira:** COURTAL-301
+
+### D37 · Which missing details come before the launch
+- **Why:** in the first test round (COURTAL-289), agents acting as players, club staff, WhatsApp players and a troublemaker used a private copy of Courtal and listed what they expected and did not find.
+- **Before the launch:**
+  - **Players (COURTAL-331):** the next game on Home; spots left on the invite page; times in chats; a venue's map, hours, price, courts and surface, only when known; how far courts are; grey shapes while something loads.
+  - **Staff, what happened (COURTAL-332):** a sign for new WhatsApp and app bookings; marks for players' bookings and members; who made and changed a booking; notes; cancelled bookings and bringing one back.
+  - **Staff, a real day (COURTAL-333):** long and repeating blocks; a price of their own on one booking; the day's total; a date picker.
+  - **Already planned:** repeating bookings (COURTAL-249), and opening hours, courts and the phone layout (COURTAL-241, 242 and 245).
+- **After the launch:** dragging a booking to move or resize it; messages to players who booked by phone, which need their consent and a template approved by Meta; suggestions from past customers; printing a day.
+- **Not until there are pictures we may use:** real venue photos.
+- **Decided by:** the agent, as David Biris asked on 2026-12-27 ("you can decide the rest alone"). David can change it.
+- **Date:** 2026-12-27
+- **Jira:** COURTAL-290

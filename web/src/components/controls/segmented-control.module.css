@@ -34,7 +34,8 @@
   justify-content: center;
   min-width: 0;
   min-height: var(--shape);
-  padding: 0.25rem 0.5rem;
+  /* The sides do not grow with large text, which needs the room for the words. */
+  padding: 0.25rem 8px;
   border-radius: var(--radius-seg);
   font-size: 0.875rem;
   font-weight: 500;

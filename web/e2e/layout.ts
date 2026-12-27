@@ -142,7 +142,12 @@ export function brokenWords(page: Page, within: string): Promise<string[]> {
         const range = document.createRange();
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word[0].length);
-        if (range.getClientRects().length > 1) broken.push(word[0]);
+        // A word cut short with "..." has two boxes too, on one line.
+        const lines = new Set(
+          Array.from(range.getClientRects(), (box) => (box.width > 0 ? Math.round(box.top) : null)),
+        );
+        lines.delete(null);
+        if (lines.size > 1) broken.push(word[0]);
       }
     }
     return broken;
