@@ -38,6 +38,7 @@ The browser never calls the backend directly. It calls `/api/...` on the website
 | `npm run format`, `npm run format:check` | Prettier |
 | `npm test` | Unit tests (Vitest), `src/**/*.test.ts(x)` |
 | `npm run e2e` | End-to-end tests (Playwright). Starts the mock server and a production build itself |
+| `npm run e2e:real` | The main journeys against the real backend, on the private test copy (`infra/test-copy`), which must be running |
 | `npm run e2e:install` | Downloads the Chromium and WebKit browsers Playwright needs, once |
 | `npm run api:generate` | Regenerates `src/lib/api/schema.ts` from `api/openapi.yaml` |
 | `npm run api:check` | Fails if `src/lib/api/schema.ts` is out of date with the contract (for CI) |
@@ -435,4 +436,5 @@ Playwright runs every test at each size in `AGENTS.md` section 7, plus one run a
 - **What's happening is empty by default.** `e2e/fixtures.ts` answers the two feed lists with nothing, so the mock server's examples do not add an achievement and a second row of games to every test that opens Home. `e2e/feed.spec.ts` answers them itself.
 - **Venues in Organise:** `e2e/venues-fixtures.ts` stands in for `GET /api/v1/venues`, searching as the API does, because the mock server always answers with its one example venue.
 - Screen comparisons with the kit go in `*.kit.spec.ts` files. They run only in the `kit` project.
+- **Every night** GitHub runs `e2e:real` and every test at every size (`.github/workflows/nightly.yml`). Start it by hand before a release: Actions, Nightly, Run workflow.
 - To test against a running backend instead of the mock: `E2E_API_URL=http://localhost:8080 npm run e2e`.
