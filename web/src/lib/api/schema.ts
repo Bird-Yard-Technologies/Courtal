@@ -3313,6 +3313,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say what players should know about the venue
+         * @description A short text in the venue's own words, such as parking, changing rooms and rackets to rent. The WhatsApp bot
+         *     answers players' questions with it, in their language.
+         */
+        put: operations["setManagedVenueAbout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/members": {
         parameters: {
             query?: never;
@@ -6001,6 +6022,8 @@ export interface components {
             prices: components["schemas"]["ManagedPrices"];
             whatsapp: components["schemas"]["ManagedVenueWhatsApp"];
             appBookings: components["schemas"]["ManagedVenueAppBookings"];
+            /** @description What the venue tells players about itself. `null` when it wrote nothing. */
+            about: string | null;
         };
         /**
          * @description The venue's link name, unique among the venues that use the calendar: the word in its WhatsApp message
@@ -6037,6 +6060,10 @@ export interface components {
             pricePerHourRon: number;
             /** @description Its own hours. Left out or `null` for the venue's. */
             openingHours?: components["schemas"]["OpeningHoursInput"] | null;
+        };
+        ManagedVenueAbout: {
+            /** @description Empty takes it away. */
+            about: string;
         };
         ManagedVenueAppBookings: {
             enabled: boolean;
@@ -12799,6 +12826,43 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ManagedVenueAppBookings"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    setManagedVenueAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "about": "Parcare gratuită în fața bazei. Vestiare cu dușuri. Rachete de închiriat, 20 de lei."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ManagedVenueAbout"];
+            };
+        };
+        responses: {
+            /** @description The text as it was saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "about": "Parcare gratuită în fața bazei. Vestiare cu dușuri. Rachete de închiriat, 20 de lei."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ManagedVenueAbout"];
                 };
             };
             400: components["responses"]["ValidationError"];
