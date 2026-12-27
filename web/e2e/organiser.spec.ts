@@ -695,6 +695,9 @@ test.describe("Organiser sheet", () => {
         const body = route.request().postDataJSON() as { notes: string | null };
         server.saved.push(body);
         notes = body.notes;
+      } else {
+        // Slow, so a form shown before the game is here would lose what is typed into it (COURTAL-336).
+        await new Promise((resolve) => setTimeout(resolve, 400));
       }
       return route.fulfill({ json: { ...game(server), notes } });
     });

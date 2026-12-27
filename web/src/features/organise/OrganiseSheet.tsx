@@ -125,6 +125,13 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
 
   // Edit game: the game is loaded each time the sheet opens, and the form starts from it.
   const [fetched, setFetched] = useState<{ id: string; game: Game | null }>();
+  // Opened again: the form waits for the game as it is now. Shown with the last one, it would start again under the
+  // player's hands when the new one arrives, and lose what they typed (COURTAL-336).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setFetched(undefined);
+  }
   // A game of a series: what the edit changes. It starts on "Only this game" each time the sheet opens.
   const [scope, setScope] = useState<EditScope>("this");
   useEffect(() => {
