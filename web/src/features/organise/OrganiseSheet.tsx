@@ -889,20 +889,24 @@ const venueFacts = ({ name, cityId, sportIds }: VenueFacts): VenueFacts => ({ na
 /**
  * "Where": the city, which opens the place search (decision D5, COURTAL-140) in place of the prototype's
  * list of six cities. "Use my location" sets the player's place and picks its city; a town or commune
- * found in the search picks its city for this form only. The Find a match sheet uses it too.
+ * found in the search picks its city for this form only. The Find a match sheet uses it too, with `once`:
+ * there "Use my location" keeps nothing either.
  */
 export function CityPicker({
   labelledBy,
   cities,
   cityId,
   sub,
+  once = false,
   onPick,
 }: {
   labelledBy: string;
   cities: OrganiseReference["cities"];
   cityId: string;
   sub: string;
-  onPick: (cityId: string) => void;
+  once?: boolean;
+  /** `location` is the device's, when the city was found from it. */
+  onPick: (cityId: string, location?: { lat: number; lng: number }) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
@@ -954,10 +958,10 @@ export function CityPicker({
       {expanded && (
         <div id={panelId} className={styles.cityPanel}>
           <PlaceSearch
-            mode="choose"
+            mode={once ? "once" : "choose"}
             autoFocus
-            onPicked={(place) => {
-              onPick(place.cityId);
+            onPicked={(place, location) => {
+              onPick(place.cityId, location);
               setExpanded(false);
             }}
           />

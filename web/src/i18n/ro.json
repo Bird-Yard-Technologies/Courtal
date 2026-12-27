@@ -532,7 +532,7 @@
     "title": "Găsește un meci",
     "sport": "Sport",
     "where": "Unde",
-    "nearYou": "Lângă tine",
+    "locating": "Verificăm unde ești",
     "otherCity": "Jucători și terenuri din acest oraș",
     "surveyTitle": "Nu ai încă un nivel la {sport}",
     "surveyBody": "Ceilalți jucători pot avea mai puțină încredere într-un jucător fără nivel. Până faci chestionarul, primești doar meciuri de nivel {level}.",

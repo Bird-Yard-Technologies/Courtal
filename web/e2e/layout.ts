@@ -24,6 +24,14 @@ export async function expectLayoutOk(page: Page, options: LayoutCheckOptions = {
   const problems = await page.evaluate(
     async ({ min, within }) => {
       const found: string[] = [];
+      // A sheet that is still opening is a little smaller than it will be: wait for what ends by itself.
+      const ending = document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+      await Promise.race([
+        Promise.allSettled(ending.map((animation) => animation.finished)),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
       const root = document.documentElement;
       const viewportWidth = root.clientWidth;
       const viewportHeight = window.innerHeight;

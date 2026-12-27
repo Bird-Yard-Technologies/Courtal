@@ -174,12 +174,13 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - is matched as a beginner: the games that match them are the Beginner ones;
   - is told that they are matched only with Beginner games until they take the survey. For a better player, that is the reason to take it.
 - **Location** (2026-12-14):
-  - Find a match asks for the device's location every time.
-  - When the player shares it, distance is measured from it.
-  - When the player refuses, the distance rule is left out and the match is on the city.
+  - Find a match asks for the device's location every time it opens (changed on 2026-12-27 from when the request is sent).
+  - When the player shares it, the city they are in is searched, not the one in their profile, and distance is measured from where they are (2026-12-27). The profile does not change.
+  - The player can pick another city. All of it is searched, because a distance from the player means nothing there (2026-12-27).
+  - When the player refuses, the distance rule is left out and the match is on the city in their profile.
   - A game at a place with no map location (a place the organiser typed, or a venue without coordinates) is matched on the city too, even when the player shared their location.
-- **Date:** 2026-12-11, changed 2026-12-14
-- **Jira:** COURTAL-21
+- **Date:** 2026-12-11, changed 2026-12-14 and 2026-12-27
+- **Jira:** COURTAL-21, COURTAL-262
 
 ### D25 · Which venues Courtal lists, and picking one
 - **Decision:**

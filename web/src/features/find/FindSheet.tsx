@@ -35,20 +35,25 @@ import {
   partValues,
   startFrom,
   toInput,
+  whereIn,
   type DistanceKm,
   type FindPart,
   type FindReference,
 } from "./form";
 import styles from "./find.module.css";
 import { HourGrid, type GridDay } from "./HourGrid";
-import { askLocation } from "./location";
+import { useHere } from "./use-here";
 
 /** The sheet's name in the URL: `?sheet=find`, or `?sheet=find:<requestId>` to edit an open request. */
 export const FIND_SHEET = "find";
 
 /**
  * The Find a match sheet (screenshots 05-find and 06-findperday): sport, where, the days and times someone
- * can play, and how far they will go. Send request asks for the device's location and sends it to the API.
+ * can play, and how far they will go.
+ *
+ * Where is the city the player is in now, unless they pick another (D7): the sheet asks for the device's
+ * location when it opens. Distance is measured from there, so it shows only while that city is searched.
+ * Nothing about the place is kept in the profile.
  *
  * There is no level to pick: a game matches when the player's own level for the sport is inside the game's
  * range (decisions D7 and D24). A player with no level for the sport is offered its survey first, and told
@@ -116,6 +121,12 @@ export function FindSheet({ reference }: { reference: FindReference }) {
     });
   }, [open, requestId, startSport, startCity, reference]);
 
+  // Until the device answers, Where shows the player's own city, and Distance stays as it may be needed.
+  const { here, known, set: setHere } = useHere(open);
+  const where = whereIn(state, here ?? null);
+  const locating = open && here === undefined && !state.cityPicked;
+  const measured = here === undefined || where.near !== null;
+
   // An open request to edit: load it and fill the form with it, each time the sheet opens on it.
   useEffect(() => {
     if (!requestId || !hasWeek) return;
@@ -171,10 +182,11 @@ export function FindSheet({ reference }: { reference: FindReference }) {
     if (busy || loading || !hasWeek || !steps.check()) return;
     setBusy(true);
     try {
-      // Asked every time (D7). A refusal sends the request without a place, and games match on the city.
-      const near = await askLocation();
+      // The city on screen is the one searched, also when the device answers only now.
+      const place = await known();
+      const near = place?.cityId === where.cityId ? place.near : null;
       const api = browserApi();
-      const body = toInput(reference, state, weekDates, near);
+      const body = toInput(reference, state, weekDates, { cityId: where.cityId, near });
       const headers = await csrfHeaders(api);
       const { data, error, response } = editingNow
         ? await api.PUT("/api/v1/me/match-requests/{requestId}", {
@@ -276,9 +288,13 @@ export function FindSheet({ reference }: { reference: FindReference }) {
         <CityPicker
           labelledBy={`${id}-where`}
           cities={reference.cities}
-          cityId={state.cityId}
-          sub={state.cityId === (me?.cityId ?? "cluj") ? t.nearYou : t.otherCity}
-          onPick={(cityId) => act({ type: "city", cityId })}
+          cityId={where.cityId}
+          sub={locating ? t.locating : t.otherCity}
+          once
+          onPick={(cityId, location) => {
+            if (location) setHere({ near: location, cityId });
+            act({ type: "city", cityId });
+          }}
         />
 
         <FormPart
@@ -366,25 +382,27 @@ export function FindSheet({ reference }: { reference: FindReference }) {
           )}
         </FormPart>
 
-        <FormPart
-          ref={steps.ref("distance")}
-          labelledBy={`${id}-distance`}
-          locked={steps.locked("distance")}
-          lockedHint={t.timesFirst}
-          error={steps.error("distance")}
-          head={
-            <h3 id={`${id}-distance`} className={organise.label}>
-              {t.distance}
-            </h3>
-          }
-        >
-          <SegmentedControl
+        {measured ? (
+          <FormPart
+            ref={steps.ref("distance")}
             labelledBy={`${id}-distance`}
-            options={DISTANCES.map((km) => ({ value: String(km), label: format(t.km, { km }) }))}
-            value={String(state.distanceKm)}
-            onChange={(km) => act({ type: "distance", distanceKm: Number(km) as DistanceKm })}
-          />
-        </FormPart>
+            locked={steps.locked("distance")}
+            lockedHint={t.timesFirst}
+            error={steps.error("distance")}
+            head={
+              <h3 id={`${id}-distance`} className={organise.label}>
+                {t.distance}
+              </h3>
+            }
+          >
+            <SegmentedControl
+              labelledBy={`${id}-distance`}
+              options={DISTANCES.map((km) => ({ value: String(km), label: format(t.km, { km }) }))}
+              value={String(state.distanceKm)}
+              onChange={(km) => act({ type: "distance", distanceKm: Number(km) as DistanceKm })}
+            />
+          </FormPart>
+        ) : null}
       </div>
     </Sheet>
   );

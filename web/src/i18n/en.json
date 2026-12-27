@@ -532,7 +532,7 @@
     "title": "Find a match",
     "sport": "Sport",
     "where": "Where",
-    "nearYou": "Near you",
+    "locating": "Checking where you are",
     "otherCity": "Players and courts in this city",
     "surveyTitle": "You have no {sport} level yet",
     "surveyBody": "Other players may trust an unleveled player less. Until you take the survey, you only match {level} games.",
