@@ -80,22 +80,33 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public List<VenueNames.Name> names() {
+        return jdbc
+                .query(
+                        "SELECT id, name FROM managed_venues WHERE " + bookable() + " ORDER BY name LIMIT 500",
+                        (rs, i) -> new VenueNames.Name(rs.getObject("id", UUID.class), rs.getString("name")))
+                .stream()
+                .filter(n -> !DemoVenue.ID.equals(n.id()) || venue(n.id()).isPresent())
+                .toList();
+    }
+
+    /** The venues this player may be able to book, in SQL; the demo venue only if {@link #takes} says so too. */
+    private String bookable() {
+        return account == null
+                ? "whatsapp_enabled"
+                : "(app_bookings_enabled AND courtal_venue_id IS NOT NULL OR id = '" + DemoVenue.ID + "')";
+    }
+
+    @Override
     public List<Venue> searchVenues(String text) {
-        List<UUID> ids = jdbc.queryForList(
-                """
+        List<UUID> ids =
+                jdbc.queryForList("""
                 SELECT id FROM managed_venues
                 WHERE %s
                   AND %s LIKE ?
                 ORDER BY name
                 LIMIT 10
-                """.formatted(
-                                account == null
-                                        ? "whatsapp_enabled"
-                                        : "(app_bookings_enabled AND courtal_venue_id IS NOT NULL OR id = '"
-                                                + DemoVenue.ID + "')",
-                                Accents.sql("name")),
-                UUID.class,
-                Accents.anywhere(text));
+                """.formatted(bookable(), Accents.sql("name")), UUID.class, Accents.anywhere(text));
         // Those this player cannot book, such as the demo venue, fall out here.
         return ids.stream().map(this::venue).flatMap(Optional::stream).toList();
     }

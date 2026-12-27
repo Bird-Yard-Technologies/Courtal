@@ -155,6 +155,10 @@ class OpenAIVoiceLine implements VoiceLine {
         // the player's screen is no hint: many who speak Romanian have it in English.
         if (transcribeModel.startsWith("gpt-transcribe") || transcribeModel.startsWith("gpt-live-transcribe")) {
             transcription.putArray("languages").add("ro").add("en");
+            if (!setup.names().isEmpty()) {
+                ArrayNode names = transcription.putArray("keywords");
+                setup.names().forEach(names::add);
+            }
         }
         input.putObject("turn_detection")
                 .put("type", "server_vad")

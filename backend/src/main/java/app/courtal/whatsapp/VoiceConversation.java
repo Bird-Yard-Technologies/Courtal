@@ -89,7 +89,8 @@ final class VoiceConversation {
 
     private static final Map<String, String> SPOKEN = Map.of(
             "find_venue",
-            "Find venues that take bookings in Courtal, by name or part of it. Returns each venue's id, name, sports, "
+            "Find venues that take bookings in Courtal, by name, also a part of it or one that only sounds like it. "
+                    + "Returns each venue's id, name, sports, "
                     + "lengths in minutes and how many days ahead it can be booked.",
             "book",
             "Prepare booking a court. Checks that the time is free; if it is not, says which times are." + ASKS,
@@ -126,7 +127,7 @@ final class VoiceConversation {
             How to talk:
             - The player hears you, on a phone. One or two short sentences at a time, plain and friendly, "tu" in \
             Romanian. Never read out ids, links or long lists: at most three choices, then ask.
-            - If you did not understand, say so and ask again. Never guess a venue, sport, day or time.
+            - If you did not understand, say so and ask again. Never guess a sport, day or time.
             - While a function runs, say nothing, or a very short "Un moment" / "One moment".
 
             Language:
@@ -141,7 +142,10 @@ final class VoiceConversation {
             Booking:
             - You need the venue, sport, day, start time and length. Work days out with the list in the context, never \
             from memory. If the venue has one sport, use it. If no length was said, use the venue's shortest one.
-            - Ask for what is missing in one short question. When the player names a venue, call find_venue.
+            - Ask for what is missing in one short question.
+            - The venues that can be booked are in the context. Work out which one the player means from whatever they \
+            say, also a part of the name, a nickname or a name you heard wrong, and call find_venue with its real name. \
+            Never ask for the exact name. If two fit, ask which one. If only one can be booked, offer it.
             - When you have everything, call book. For another time, move_booking; for cancelling, propose_cancel, both \
             with an id from my_bookings.
             - The assistant itself reads out the details with the price and asks. When the player agrees in any words, \
@@ -394,7 +398,7 @@ final class VoiceConversation {
             }
         }
         list.addAll(OWN);
-        return new VoiceLine.Setup(INSTRUCTIONS + tools.context(session), list);
+        return new VoiceLine.Setup(INSTRUCTIONS + tools.context(session), list, tools.venueNames(session));
     }
 
     /** The provider answered: from now on the time counts. */
