@@ -138,6 +138,30 @@ class ManagementMembersTest extends ManagementTestSupport {
     }
 
     @Test
+    void aRenewalAColleagueSavedMeanwhileIsNotUndone() throws Exception {
+        Admin ana = admin("ana");
+        JsonNode read = json.readTree(call(ana.token(), "POST", MEMBERS, member("0700 000 124", day, day.plusDays(30)))
+                .body());
+        String one = MEMBERS + "/" + read.path("id").asString();
+        String version = read.path("version").asString();
+        JsonNode renewed = ok(call(
+                ana.token(),
+                "PUT",
+                one,
+                member("0700 000 124", day, day.plusDays(90)).put("version", version)));
+        ObjectNode renamed = member("0700 000 124", day, day.plusDays(30)).put("name", "Ionescu Dan");
+        assertProblem(call(ana.token(), "PUT", one, renamed.put("version", version)), 409, "member-changed");
+        assertThat(ok(call(ana.token(), "GET", MEMBERS, null)).path("members").path(0))
+                .isEqualTo(renewed);
+        ok(call(
+                ana.token(),
+                "PUT",
+                one,
+                renamed.put("lastDay", day.plusDays(90).toString())
+                        .put("version", renewed.path("version").asString())));
+    }
+
+    @Test
     void deletingACustomersDataDeletesTheirMemberships() throws Exception {
         Admin ana = admin("ana");
         Admin mihai = admin("mihai");

@@ -1,7 +1,6 @@
 package app.courtal.management;
 
 import app.courtal.management.CalendarStore.Court;
-import java.nio.charset.StandardCharsets;
 import java.sql.Array;
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -149,8 +148,7 @@ public class CourtPrices {
 
     /** The same for the same prices in the same order, and another when anything about them changed (COURTAL-357). */
     static String version(List<Rule> rules) {
-        return UUID.nameUUIDFromBytes(rules.toString().getBytes(StandardCharsets.UTF_8))
-                .toString();
+        return Versions.of(rules);
     }
 
     /** Replaces the prices, whatever they are now. */

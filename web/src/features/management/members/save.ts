@@ -5,6 +5,8 @@ import type { CourtMember } from "../calendar/day";
 import { outcomeOf } from "../calendar/schedule";
 import type { MemberInput } from "./members";
 
+type Problem = { type?: string };
+
 /** The members, or null when they could not be loaded: an empty list would say there are none. */
 export async function loadAllMembers(api: ApiClient = browserApi()): Promise<CourtMember[] | null> {
   try {
@@ -15,7 +17,10 @@ export async function loadAllMembers(api: ApiClient = browserApi()): Promise<Cou
   }
 }
 
-/** Adds a member, or saves one. `already`: another member has this phone number. */
+/**
+ * Adds a member, or saves one. `already`: another member has this phone number. `changed`: a colleague changed or
+ * deleted the member meanwhile.
+ */
 export async function saveMember(memberId: string | null, body: MemberInput, api: ApiClient = browserApi()) {
   let already = false;
   const outcome = await outcomeOf<CourtMember>(async () => {
@@ -27,7 +32,7 @@ export async function saveMember(memberId: string | null, body: MemberInput, api
           headers,
         })
       : await api.POST("/api/v1/management/members", { body, headers });
-    already = answer.response.status === 409;
+    already = Boolean((answer.error as Problem | undefined)?.type?.endsWith("/already-a-member"));
     return answer;
   });
   return already ? { status: "already" as const } : outcome;

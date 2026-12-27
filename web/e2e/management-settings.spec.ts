@@ -547,3 +547,79 @@ test("another price opens with its own values", async ({ page }) => {
   await page.getByRole("button", { name: /^Modifică.*90 lei/ }).click();
   await expect(field(page, "Preț pe oră, lei")).toHaveValue("90");
 });
+
+const MEANWHILE =
+  "Altcineva a salvat aici între timp. Ce ai scris a rămas, iar restul e varianta nouă. Verifică și salvează din nou.";
+
+test("a colleague's change to a court is not undone (COURTAL-376)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const { venue } = calendar;
+  venue.courts = venue.courts.map((court) => ({ ...court, version: "a" }));
+  await page.goto("/settings");
+  const [first] = venue.courts;
+  await page.getByRole("button", { name: `Modifică ${first.name}` }).click();
+  await page.locator('input[name="name"]').fill("Terenul mare");
+  venue.courts = venue.courts.map((court) =>
+    court.id === first.id ? { ...court, pricePerHourRon: 175, version: "b" } : court,
+  );
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText(MEANWHILE)).toBeVisible();
+  await expect(page.locator('input[name="name"]')).toHaveValue("Terenul mare");
+  await expect(page.locator('input[name="price"]')).toHaveValue("175");
+  await expectGood(page);
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
+  expect(calendar.venue.courts[0]).toMatchObject({ name: "Terenul mare", pricePerHourRon: 175 });
+});
+
+test("a court a colleague removed meanwhile leaves the list, and says so", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings");
+  const [first, ...rest] = calendar.venue.courts;
+  await page.getByRole("button", { name: `Modifică ${first.name}` }).click();
+  await page.locator('input[name="name"]').fill("Terenul mare");
+  calendar.venue.courts = rest;
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText(`Altcineva a scos „${first.name}” între timp.`)).toBeVisible();
+  await expect(page.locator('input[name="name"]')).toHaveCount(0);
+});
+
+test("a colleague's change to the hours and the rules is not undone (COURTAL-376)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const { venue } = calendar;
+  venue.openingHours = { ...venue.openingHours, version: "a" };
+  venue.bookingRules = { ...venue.bookingRules, version: "a" };
+  await page.goto("/settings/hours");
+  await page.getByText("Pe zile", { exact: true }).click();
+  const opens = (day: string) => field(page, `${day}, deschide la`);
+  await opens("Luni").selectOption("09:00");
+  venue.openingHours = {
+    version: "b",
+    days: venue.openingHours.days.map((day) =>
+      day.weekday === "tue" ? { ...day, hours: [{ opensAt: "10:00", closesAt: "20:00" }] } : day,
+    ),
+  };
+  await page.getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByText(MEANWHILE)).toBeVisible();
+  await expect(opens("Luni")).toHaveValue("09:00");
+  await expect(opens("Marți")).toHaveValue("10:00");
+  await expectGood(page);
+  await page.getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
+  expect(calendar.venue.openingHours.days.slice(0, 2).map(({ hours }) => hours[0].opensAt)).toEqual([
+    "09:00",
+    "10:00",
+  ]);
+
+  await page.goto("/settings/players");
+  await page.getByText("60, 90, 120 min, cu cel mult 14 zile înainte").click();
+  await field(page, "Cu cât timp înainte").selectOption({ label: "30 de zile" });
+  venue.bookingRules = { ...venue.bookingRules, slotStepMinutes: 60, version: "b" };
+  // The first one saves what players ask about.
+  await page.getByRole("button", { name: "Salvează" }).last().click();
+  await expect(page.getByText(MEANWHILE)).toBeVisible();
+  await expect(page.getByRole("radio", { name: "60 min" })).toBeChecked();
+  await page.getByRole("button", { name: "Salvează" }).last().click();
+  await expect(page.getByText("60, 90, 120 min, cu cel mult 30 de zile înainte")).toBeVisible();
+  expect(calendar.venue.bookingRules).toMatchObject({ slotStepMinutes: 60, maxDaysAhead: 30 });
+});

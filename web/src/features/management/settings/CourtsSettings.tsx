@@ -8,6 +8,8 @@ import { plural } from "@/features/games/card";
 import { useLanguage, useMessages } from "@/i18n/client";
 
 import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { merged } from "../merge";
+import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { CourtPicture } from "./CourtPicture";
 import {
@@ -106,6 +108,17 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
     say(format(t.added, { court: court.name }), { label: t.undo, onUndo: () => void takeBack(court) });
   }
 
+  /** A colleague saved or removed this court meanwhile (COURTAL-376). What was typed stays, on the court as it is now. */
+  async function showNewer(court: Court) {
+    const answer = await run(loadVenue);
+    if (answer?.status !== "ready") return setProblem(messages.management.actionFailed);
+    const { courts: newer } = answer.venue;
+    setCourts(() => newer);
+    if (newer.some(({ id }) => id === court.id)) return setProblem(messages.management.savedMeanwhile);
+    setEditing(null);
+    setProblem(format(t.removedMeanwhile, { court: court.name }));
+  }
+
   /** Saves the open row before another one opens, so nothing that was typed is lost. */
   const leave = async () => (open.current ? open.current.save() : true);
 
@@ -192,7 +205,8 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                     setCourts((now) => now.map((one) => (one.id === saved.id ? saved : one)));
                     setOutside(left.count > 0 ? left : null);
                     say(messages.management.changesSaved);
-                  } else if (outcome) setProblem(messages.management.actionFailed);
+                  } else if (outcome?.status === "changed") await showNewer(court);
+                  else if (outcome) setProblem(messages.management.actionFailed);
                   return outcome?.status === "done";
                 }}
                 onRemove={async () => {
@@ -327,6 +341,12 @@ function CourtForm({
   const t = messages.venueSettings;
   const venue = useVenue();
   const [draft, setDraft] = useState(initial);
+  /** What the draft started from. Another one: a colleague changed the court meanwhile. */
+  const [read, setRead] = useState(initial);
+  if (JSON.stringify(read) !== JSON.stringify(initial)) {
+    setRead(initial);
+    setDraft(merged(read, draft, initial));
+  }
   const [missing, setMissing] = useState<("name" | "price")[]>([]);
   /** The name another court has, which was turned down. */
   const [taken, setTaken] = useState("");

@@ -8,6 +8,8 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 
 import { Button, ChoiceRow, Icon, ListField, Notice, TextArea, type NoticeContent } from "../ui";
+import { merged } from "../merge";
+import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
 import {
   aheadChoices,
@@ -166,7 +168,7 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
   const change = useChangeVenue();
   const [rules, setRules] = useState(venue.bookingRules);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const [open, setOpen] = useState(false);
   const set = (next: Partial<Rules>) => setRules((now) => ({ ...now, ...next }));
   const changed = JSON.stringify(rules) !== JSON.stringify(venue.bookingRules);
@@ -191,10 +193,17 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
   async function save() {
     if (busy) return;
     setBusy(true);
-    setFailed(false);
+    setFailed("");
     const outcome = await saveRules(rules);
+    const newer = outcome.status === "changed" ? await loadVenue() : null;
     setBusy(false);
-    if (outcome.status !== "done") return setFailed(true);
+    if (newer?.status === "ready") {
+      const { bookingRules } = newer.venue;
+      setRules(merged(venue.bookingRules, rules, bookingRules));
+      change((now) => ({ ...now, bookingRules }));
+      return setFailed(messages.management.savedMeanwhile);
+    }
+    if (outcome.status !== "done") return setFailed(messages.management.actionFailed);
     change((now) => ({ ...now, bookingRules: outcome.value }));
     setRules(outcome.value);
     onSaved();
@@ -263,7 +272,7 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
             onChange={(event) => set({ cancelNoticeMinutes: Number(event.target.value) })}
           />
           <p role="alert" className={styles.problem}>
-            {failed ? messages.management.actionFailed : ""}
+            {failed}
           </p>
           <Button
             variant="primary"

@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -137,13 +138,19 @@ public class ManagementViews {
     public ManagedCourtDto court(Court c) {
         Map<Integer, List<Interval>> own = store.openingHours(c.venueId(), c.id());
         return new ManagedCourtDto(
-                c.id(),
-                c.name(),
-                c.sportIds(),
-                c.surface() == null ? null : CourtSurfaceDto.fromValue(c.surface()),
-                c.indoor(),
-                c.pricePerHourRon(),
-                own.isEmpty() ? null : hours(own));
+                        c.id(),
+                        c.name(),
+                        c.sportIds(),
+                        c.surface() == null ? null : CourtSurfaceDto.fromValue(c.surface()),
+                        c.indoor(),
+                        c.pricePerHourRon(),
+                        own.isEmpty() ? null : hours(own))
+                .version(version(c, own));
+    }
+
+    /** Of the court's whole row in Settings. Not its place in the order, which is saved on its own. */
+    private static String version(Court c, Map<Integer, List<Interval>> own) {
+        return Versions.of(Arrays.asList(c.name(), c.sportIds(), c.surface(), c.indoor(), c.pricePerHourRon(), own));
     }
 
     public static OpeningHoursDto hours(Map<Integer, List<Interval>> byWeekday) {
@@ -155,7 +162,7 @@ public class ManagementViews {
                             .map(ManagementViews::interval)
                             .toList()));
         }
-        return new OpeningHoursDto(days);
+        return new OpeningHoursDto(days).version(Versions.of(byWeekday));
     }
 
     public static OpeningIntervalDto interval(Interval i) {
@@ -201,11 +208,17 @@ public class ManagementViews {
 
     public static ManagedBookingRulesDto rules(Venue v) {
         return new ManagedBookingRulesDto(
-                ManagedBookingRulesDto.SlotStepMinutesEnum.fromValue(v.slotStepMinutes()),
-                v.lengthsMinutes(),
-                v.minNoticeMinutes(),
-                v.maxDaysAhead(),
-                v.cancelNoticeMinutes());
+                        ManagedBookingRulesDto.SlotStepMinutesEnum.fromValue(v.slotStepMinutes()),
+                        v.lengthsMinutes(),
+                        v.minNoticeMinutes(),
+                        v.maxDaysAhead(),
+                        v.cancelNoticeMinutes())
+                .version(Versions.of(List.of(
+                        v.slotStepMinutes(),
+                        v.lengthsMinutes(),
+                        v.minNoticeMinutes(),
+                        v.maxDaysAhead(),
+                        v.cancelNoticeMinutes())));
     }
 
     /** The venue's WhatsApp link, with its message typed in; null while the server has no WhatsApp number set. */
