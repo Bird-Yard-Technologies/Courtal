@@ -116,6 +116,7 @@
     "bookFor": "Book for {price}",
     "moveFor": "Move for {price}",
     "payThere": "You pay at the venue.",
+    "finalOnce": "It is too close to the start to move or cancel it here afterwards.",
     "booked": "Court booked",
     "moved": "Booking moved",
     "cancelled": "Booking cancelled",
