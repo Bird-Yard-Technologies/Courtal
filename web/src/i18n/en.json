@@ -993,6 +993,8 @@
     "closed": "Closed",
     "noName": "No name",
     "changedMeanwhile": "Someone else changed it meanwhile. This is the new version.",
+    "bookingGone": "The booking is no longer here. It was cancelled or moved.",
+    "blockGone": "The blocked time is no longer here. It was removed or moved.",
     "actionFailed": "That did not work. Try again.",
     "notUpdated": "The calendar could not be updated.",
     "booking": "Booking",
