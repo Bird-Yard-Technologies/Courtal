@@ -1,0 +1,51 @@
+# How many people at once Courtal handles on a server as small as courtal.ro's (COURTAL-295, infra/test-copy/README.md).
+# By hand only: Actions, "Load test", Run workflow. It runs on GitHub's own machine and never touches courtal.ro.
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      people:
+        description: How many people at once, one step after the other
+        default: "25 50 100 200"
+  # Only to try this file out before it is merged.
+  push:
+    branches: [COURTAL-295-load-test]
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: Load test on a small server
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # The limits are for the whole of Courtal together, which Docker allows only when it manages the groups itself.
+      - name: Let Docker keep Courtal in one group
+        run: |
+          sudo python3 - <<'PY'
+          import json, os
+          path = "/etc/docker/daemon.json"
+          settings = json.load(open(path)) if os.path.exists(path) else {}
+          settings["exec-opts"] = ["native.cgroupdriver=cgroupfs"]
+          json.dump(settings, open(path, "w"))
+          PY
+          sudo systemctl restart docker
+          docker info --format '{{.CgroupDriver}} {{.CgroupVersion}}'
+          grep -m1 'model name' /proc/cpuinfo
+          free -m
+
+      - name: Build and start the private copy
+        run: python3 infra/test-copy/test-copy.py start
+
+      - name: Load test
+        env:
+          PEOPLE: ${{ inputs.people || '25 50 100 200' }}
+        run: python3 -u infra/test-copy/load.py $PEOPLE
+
+      - name: What the servers said
+        if: always()
+        run: docker compose -f infra/test-copy/docker-compose.yml logs --tail 60 backend web proxy

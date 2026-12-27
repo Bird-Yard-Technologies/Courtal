@@ -1,6 +1,6 @@
 """How many people at once the private copy handles with as much room as courtal.ro's server has (COURTAL-295).
 
-    python infra/test-copy/load.py                  the whole run, about four minutes
+    python infra/test-copy/load.py                  the whole run, about eight minutes
     python infra/test-copy/load.py 50 100           only with 50 and 100 people
 
 Start the copy first (test-copy.py start). This gives it 1 vCPU and 1 GB of memory, has made-up people browse, search and
@@ -179,6 +179,19 @@ def crowd(people, signed_in, day):
     return at(every, 0.95) <= QUICK and not bad
 
 
+def recovered(signed_in):
+    """How long until a person who comes now is served quickly again. The next step starts from a calm server."""
+    began = time.monotonic()
+    quick = 0
+    while time.monotonic() - began < 120 and quick < 3:
+        seen = []
+        Client(signed_in[0], seen).call("home", "GET", "/api/v1/me")
+        quick = quick + 1 if seen[0][2] and seen[0][1] < 0.3 else 0
+        time.sleep(0.2)
+    took = time.monotonic() - began
+    print("            " + (f"calm again after {took:.0f} s" if quick == 3 else "NOT CALM AGAIN after two minutes"))
+
+
 def race(signed_in, day):
     """Many people book the same hour at once: as many get a court as there are courts, never more."""
     seen = []
@@ -266,6 +279,7 @@ def main():
             t.join(60)
         for people in steps:
             crowd(people, signed_in, day)
+            recovered(signed_in)
         race(signed_in, day)
         burst(50)
         health = host("dmesg 2>/dev/null | grep -c 'courtal-small.*oom' || true").stdout.strip()
