@@ -32,6 +32,7 @@
 -- Everything the players made, everyone's, the admins' who also play included. Without CASCADE: a new table that
 -- points to one of these and is not listed stops the reset, instead of being emptied unseen.
 TRUNCATE TABLE
+    ai_usage,
     attendance_records,
     blocks,
     bug_reports,

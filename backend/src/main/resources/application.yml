@@ -103,6 +103,24 @@ courtal:
       reasoning-effort: ${OPENAI_REASONING_EFFORT:none}
       # Voice messages are written down with this OpenAI speech-to-text model (COURTAL-255).
       transcribe-model: ${OPENAI_TRANSCRIBE_MODEL:gpt-4o-mini-transcribe}
+  ai:
+    # Limits on what may be spent on OpenAI (COURTAL-303, decision D36), in US cents: per person and calendar month, and
+    # for everyone together per day. Talking to the assistant in the app also has a limit per person and week.
+    monthly-cents-per-person: ${AI_MONTHLY_CENTS_PER_PERSON:50}
+    daily-cents-for-all: ${AI_DAILY_CENTS_FOR_ALL:500}
+    weekly-voice-seconds-per-person: ${AI_WEEKLY_VOICE_SECONDS:180}
+    # OpenAI's prices in US dollars per million tokens (https://developers.openai.com/api/docs/pricing, read on
+    # 27 December 2026). They belong to the models set above: change them together.
+    prices:
+      # gpt-6-luna. Input is counted at the price for writing to the cache (0.125, not 0.10), so never too low.
+      input: ${OPENAI_PRICE_INPUT:0.125}
+      cached-input: ${OPENAI_PRICE_CACHED_INPUT:0.01}
+      output: ${OPENAI_PRICE_OUTPUT:0.50}
+      # gpt-4o-mini-transcribe; the last is per minute, for a note whose tokens OpenAI did not report.
+      transcribe-audio: ${OPENAI_PRICE_TRANSCRIBE_AUDIO:3.00}
+      transcribe-text: ${OPENAI_PRICE_TRANSCRIBE_TEXT:1.25}
+      transcribe-output: ${OPENAI_PRICE_TRANSCRIBE_OUTPUT:5.00}
+      transcribe-minute: ${OPENAI_PRICE_TRANSCRIBE_MINUTE:0.003}
   places:
     # Romania's towns and communes and their boundaries, built by tools/places/build_places.py (COURTAL-134).
     list: classpath:places/places.csv

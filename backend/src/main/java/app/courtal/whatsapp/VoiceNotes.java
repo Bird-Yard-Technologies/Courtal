@@ -8,6 +8,12 @@ interface VoiceNotes {
     /** Whether voice messages can be heard (the OpenAI key is set). */
     boolean on();
 
-    /** The words of the voice message with this Meta media id, or nothing if it could not be heard. */
-    Optional<String> words(String audioId);
+    /** The words, or nothing if it could not be heard, and what hearing it cost in millionths of a US dollar. */
+    record Heard(Optional<String> words, long costMicros) {
+
+        static final Heard NOTHING = new Heard(Optional.empty(), 0);
+    }
+
+    /** Hears the voice message with this Meta media id. */
+    Heard hear(String audioId);
 }

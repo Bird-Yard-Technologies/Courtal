@@ -2,6 +2,7 @@ package app.courtal.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.courtal.ai.FakeBudget;
 import app.courtal.whatsapp.WhatsAppSender.Choice;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,8 +32,8 @@ class BotTest {
         }
 
         @Override
-        public java.util.Optional<String> words(String audioId) {
-            return java.util.Optional.empty();
+        public Heard hear(String audioId) {
+            return Heard.NOTHING;
         }
     };
 
@@ -155,8 +156,10 @@ class BotTest {
                     calendar,
                     new SportNames(),
                     CLOCK,
-                    JsonMapper.builder().build()),
-            NO_VOICE);
+                    JsonMapper.builder().build(),
+                    new FakeBudget()),
+            NO_VOICE,
+            new FakeBudget());
 
     private Sent say(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));

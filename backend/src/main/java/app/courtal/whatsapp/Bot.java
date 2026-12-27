@@ -2,6 +2,9 @@ package app.courtal.whatsapp;
 
 import static app.courtal.whatsapp.Texts.t;
 
+import app.courtal.ai.AiBudget;
+import app.courtal.ai.AiBudget.Left;
+import app.courtal.ai.AiPerson;
 import app.courtal.whatsapp.Chat.Step;
 import app.courtal.whatsapp.VenueCalendar.Booking;
 import app.courtal.whatsapp.VenueCalendar.Outcome;
@@ -62,6 +65,7 @@ class Bot implements MessageHandler {
     private final Clock clock;
     private final Assistant assistant;
     private final VoiceNotes voice;
+    private final AiBudget budget;
 
     Bot(
             WhatsAppChats chats,
@@ -70,7 +74,9 @@ class Bot implements MessageHandler {
             Texts texts,
             Clock clock,
             Assistant assistant,
-            VoiceNotes voice) {
+            VoiceNotes voice,
+            AiBudget budget) {
+        this.budget = budget;
         this.assistant = assistant;
         this.voice = voice;
         this.chats = chats;
@@ -84,6 +90,8 @@ class Bot implements MessageHandler {
     public void handle(IncomingMessage m) {
         chats.with(m.from(), m.language(), chat -> {
             try {
+                boolean mayUseModel = m.choice() == null && (assistant.on() || voice.on());
+                Left before = mayUseModel ? budget.check(AiPerson.ofPhone(chat.phone)) : Left.ENOUGH;
                 if (m.audioId() == null) {
                     answer(chat, m);
                 } else {
@@ -91,6 +99,11 @@ class Bot implements MessageHandler {
                     if (heard != null) {
                         answer(chat, heard);
                     }
+                }
+                if (mayUseModel
+                        && before == Left.ENOUGH
+                        && budget.check(AiPerson.ofPhone(chat.phone)) == Left.NEARLY_SPENT) {
+                    text(chat, nearlySpent(chat));
                 }
             } catch (VenueCalendar.Unavailable e) {
                 log.warn("WhatsApp message {}: {}", m.id(), e.getMessage());
@@ -115,7 +128,15 @@ class Bot implements MessageHandler {
                             "Nu pot asculta mesaje vocale aici. Scrie-mi, de exemplu: tenis mâine la 19."));
             return null;
         }
-        Optional<String> words = voice.words(m.audioId());
+        AiPerson person = AiPerson.ofPhone(chat.phone);
+        if (!budget.check(person).allowed()) {
+            sayLimit(chat);
+            buttons(chat, m);
+            return null;
+        }
+        VoiceNotes.Heard heard = voice.hear(m.audioId());
+        budget.spend(person, heard.costMicros());
+        Optional<String> words = heard.words();
         if (words.isEmpty()) {
             text(
                     chat,
@@ -126,6 +147,44 @@ class Bot implements MessageHandler {
             return null;
         }
         return m.heard(words.get());
+    }
+
+    /** Says once why the bot no longer understands messages, and until when; the buttons work as always. */
+    private void sayLimit(Chat chat) {
+        String why = budget.check(AiPerson.ofPhone(chat.phone)) == Left.ALL_SPENT_TODAY
+                ? t(
+                        chat,
+                        "For the rest of today I can only use buttons. You can write to me again tomorrow.",
+                        "Azi mai pot răspunde doar cu butoane. De mâine îmi poți scrie din nou.")
+                : t(
+                        chat,
+                        "You've reached this month's limit for written and voice messages. I'll understand them again "
+                                + "from " + Texts.date(chat, budget.nextMonth())
+                                + ". Until then, everything works with buttons.",
+                        "Ai ajuns la limita lunii pentru mesaje scrise și vocale. Le înțeleg din nou din "
+                                + Texts.date(chat, budget.nextMonth())
+                                + ". Până atunci, totul merge cu butoane.");
+        if (chat.history.stream().noneMatch(turn -> turn.text().equals(why))) {
+            text(chat, why);
+        }
+    }
+
+    private static String nearlySpent(Chat chat) {
+        return t(
+                chat,
+                "You're close to this month's limit for written and voice messages. After it, everything still works "
+                        + "with buttons.",
+                "Ești aproape de limita lunii pentru mesaje scrise și vocale. După ea, totul merge în continuare cu "
+                        + "butoane.");
+    }
+
+    /** The buttons for where the chat is: the booking in progress, or the menu. */
+    private void buttons(Chat chat, IncomingMessage m) {
+        if (chat.step == Step.DONE) {
+            menu(chat);
+        } else {
+            ask(chat, m);
+        }
     }
 
     private void answer(Chat chat, IncomingMessage m) {
@@ -195,9 +254,16 @@ class Bot implements MessageHandler {
                     proposeCancel(chat, r.bookingId());
                     return;
                 }
+                case LIMIT_REACHED -> sayLimit(chat);
                 case NOT_HANDLED -> {
                     // The buttons below.
                 }
+            }
+            if (BOOK.contains(said)) {
+                // "Salut" is no venue's name: without the model, it starts a booking.
+                chat.restart(true);
+                ask(chat, m);
+                return;
             }
         }
         // "Rezervare demo", "Book demo": the venue's link.
