@@ -208,6 +208,17 @@ public class CalendarStore {
                 .findFirst();
     }
 
+    /** The courts that are closed on every one of these days, such as outdoor ones in winter. */
+    public List<UUID> closedThrough(UUID venueId, LocalDate first, int days) {
+        return jdbc.queryForList("""
+                SELECT c.id FROM managed_courts c
+                WHERE c.venue_id = ?
+                  AND (SELECT count(DISTINCT d.day) FROM closed_days d
+                       WHERE d.venue_id = c.venue_id AND (d.court_id IS NULL OR d.court_id = c.id)
+                         AND d.day >= ? AND d.day < ?) = ?
+                """, UUID.class, venueId, first, first.plusDays(days), days);
+    }
+
     public void setWhatsApp(UUID venueId, boolean enabled) {
         jdbc.update("UPDATE managed_venues SET whatsapp_enabled = ? WHERE id = ?", enabled, venueId);
     }

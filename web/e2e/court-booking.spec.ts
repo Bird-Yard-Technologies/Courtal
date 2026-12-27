@@ -16,6 +16,19 @@ import {
  * tab, moving and cancelling. The venue's calendar is a stand-in (court-fixtures.ts).
  */
 
+test("a booking further ahead says from when a game can be on it (COURTAL-353)", async ({
+  page,
+  baseURL,
+}) => {
+  await setUp(page, baseURL, [booking("01", "2026-12-20T17:00:00Z")]);
+  await page.goto(`/games?sheet=booking:${booking("01", "2026-12-20T17:00:00Z").id}`);
+  await opened(page, "booking");
+  const mine = sheet(page, "booking");
+  await expect(mine.getByText("You can organise a game on it from Monday 14 December.")).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Organise a game on it" })).toHaveCount(0);
+  await expectAccessible(page, "booking");
+});
+
 test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL, [], ["2026-12-11T17:00:00Z"]);
   await page.goto("/courts?sheet=venue:enjoy");
