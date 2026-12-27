@@ -59,9 +59,11 @@ class ManagementSettingsTest extends ManagementTestSupport {
         // Its own hours, 08:00 to 12:00, leave an evening booking outside; the booking stays.
         book(ana, one, day, "19:00", 60, "Ionescu D.");
         ObjectNode saved = court("Teren 1 nou");
+        saved.put("surface", "artificial_grass");
         saved.set("openingHours", hours("08:00", "12:00"));
         JsonNode s = ok(call(ana.token(), "PUT", "/api/v1/management/courts/" + one, saved));
         assertThat(s.path("court").path("name").asString()).isEqualTo("Teren 1 nou");
+        assertThat(s.path("court").path("surface").asString()).isEqualTo("artificial_grass");
         assertThat(s.path("court").path("openingHours").path("days")).hasSize(7);
         assertThat(s.path("outside").path("count").asInt()).isEqualTo(1);
         assertThat(store.taken(

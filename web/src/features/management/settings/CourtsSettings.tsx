@@ -110,9 +110,16 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   async function addNext() {
     if (!(await leave())) return;
     const last = courts[courts.length - 1];
-    const { name: _, id: __, ...copy } = last;
+    const { sportIds, surface, indoor, pricePerHourRon, openingHours } = last;
     const outcome = await run(() =>
-      addCourt({ ...copy, name: nextName(courts, (n) => format(t.courtName, { n })) }),
+      addCourt({
+        name: nextName(courts, (n) => format(t.courtName, { n })),
+        sportIds,
+        surface,
+        indoor,
+        pricePerHourRon,
+        openingHours,
+      }),
     );
     if (outcome?.status === "done") {
       added(outcome.value);
