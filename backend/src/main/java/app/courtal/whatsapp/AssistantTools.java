@@ -674,8 +674,7 @@ class AssistantTools {
             text = session.calendar.upcoming(chat.e164()).stream()
                     .filter(b -> b.id().equals(id))
                     .findFirst()
-                    .flatMap(b ->
-                            session.calendar.venueOf(b).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
+                    .flatMap(b -> session.calendar.venueOf(b).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
                     .orElse(Texts.t(
                             chat,
                             "It's too late to cancel here. Call the venue.",
