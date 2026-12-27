@@ -361,7 +361,7 @@ test.describe("a game with a court", () => {
     expect(games.saves[0]).toMatchObject({ startTime: "21:00", courtBooking: { action: "cancel" } });
   });
 
-  test("cancelling the game cancels the court too, unless it is kept", async ({ page, baseURL }) => {
+  test("cancelling the game cancels the court too", async ({ page, baseURL }) => {
     const games = await start(page, baseURL);
     await page.goto(`/games?sheet=game:${GAME_ID}`);
     await opened(page, "game");
@@ -372,14 +372,19 @@ test.describe("a game with a court", () => {
     await expectLayoutOk(page, { within: 'dialog[role="alertdialog"][open]' });
     await ask.getByRole("button", { name: "Cancel game" }).click();
     await expect.poll(() => games.cancels).toEqual(["?cancelCourt=true"]);
+  });
 
+  test("cancelling the game can keep the court", async ({ page, baseURL }) => {
+    const games = await start(page, baseURL);
     await page.goto(`/games?sheet=game:${GAME_ID}`);
     await opened(page, "game");
     await sheet(page, "game").getByRole("button", { name: "Cancel game" }).click();
+    const ask = page.getByRole("alertdialog", { name: "Cancel this game?" });
+    const box = ask.getByRole("checkbox", { name: "Cancel the court too" });
     await ask.getByText("Cancel the court too").click();
     await expect(box).not.toBeChecked();
     await ask.getByRole("button", { name: "Cancel game" }).click();
-    await expect.poll(() => games.cancels).toEqual(["?cancelCourt=true", ""]);
+    await expect.poll(() => games.cancels).toEqual([""]);
   });
 
   test("too late to cancel the court: it stays booked", async ({ page, baseURL }) => {

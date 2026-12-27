@@ -322,6 +322,8 @@ test("a long reason, a long date and the open panel move nothing (COURTAL-329)",
       if (address.includes("week")) {
         await page.goto(`${address}&court=court-3`);
         await expect(page.getByRole("region")).toHaveAccessibleName(/^Teren 3/);
+        // A click does nothing until the bookings are here.
+        await expect(page.getByRole("region")).not.toHaveAttribute("aria-busy", "true");
       }
       const spot = await spotAt(page, column, "15:15");
       await page.mouse.click(spot.x, spot.y);
