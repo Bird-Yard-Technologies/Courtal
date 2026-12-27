@@ -4,6 +4,7 @@ import type { ManagedVenue } from "../venue";
 import {
   closedIn,
   dateFrom,
+  dayChoices,
   dayTitle,
   emptySchedule,
   instantOf,
@@ -308,5 +309,25 @@ describe("the week", () => {
     });
     const days = [ONE[0], { courtId: "1", date: "2026-12-19" }];
     expect(shownHours(week, days)).toEqual({ from: 420, to: 1320 });
+  });
+});
+
+describe("the days the panel offers (COURTAL-322)", () => {
+  it("goes 90 days ahead, and keeps a day in the past that is being changed", () => {
+    const days = dayChoices("2026-12-27", "2026-12-28");
+    expect(days[0]).toBe("2026-12-27");
+    expect(days.at(-1)).toBe("2027-03-27");
+    expect(days).toHaveLength(91);
+    expect(dayChoices("2026-12-27", "2026-12-20").slice(0, 2)).toEqual(["2026-12-20", "2026-12-27"]);
+  });
+
+  it("offers a day further ahead, and the days around it, once each and in order", () => {
+    const days = dayChoices("2026-12-27", "2027-04-26");
+    expect(days).toContain("2027-04-26");
+    expect(days).toContain("2027-04-27");
+    expect(days.at(-1)).toBe("2027-05-26");
+    expect(new Set(days).size).toBe(days.length);
+    expect([...days].sort()).toEqual(days);
+    expect(dayChoices("2026-12-27", "2030-06-01")).toContain("2030-06-01");
   });
 });

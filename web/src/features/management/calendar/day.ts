@@ -41,6 +41,24 @@ export function dayTitle(date: string, language: Language): string {
   return longDate(date, language).replace(" ", ", ");
 }
 
+/** How many days ahead of today the panel's list of dates goes. Players can book fewer; staff can go further. */
+const DAYS_AHEAD = 90;
+/** Around a day further ahead than that, the days before and after it in the list. */
+const DAYS_AROUND = 30;
+
+/**
+ * The days the panel offers, given the one it opened on: from today on, and the days around that one when it is
+ * further ahead than the list goes. The panel's own day is always there, also one in the past (COURTAL-322).
+ */
+export function dayChoices(today: string, opened: string): string[] {
+  const days = new Set([opened]);
+  for (let i = 0; i <= DAYS_AHEAD; i += 1) days.add(addDays(today, i));
+  if (opened > addDays(today, DAYS_AHEAD)) {
+    for (let i = -DAYS_AROUND; i <= DAYS_AROUND; i += 1) days.add(addDays(opened, i));
+  }
+  return [...days].sort();
+}
+
 /** The date an address asks for (?date=2026-12-18), or `null` when it is not one. */
 export function dateFrom(value: string | null): string | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
