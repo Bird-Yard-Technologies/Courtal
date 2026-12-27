@@ -98,7 +98,7 @@ final class VoiceConversation {
             "propose_cancel",
             "Prepare cancelling one of the player's bookings." + ASKS,
             "set_language",
-            "Switch to the language the player speaks.");
+            "Say which language the player speaks, when it is not the one in use. Call it before you answer them.");
 
     private static final List<ToolSpec> OWN = List.of(
             new ToolSpec(
@@ -126,10 +126,17 @@ final class VoiceConversation {
             How to talk:
             - The player hears you, on a phone. One or two short sentences at a time, plain and friendly, "tu" in \
             Romanian. Never read out ids, links or long lists: at most three choices, then ask.
-            - Speak the player's language from the context. If they speak the other one (Romanian or English), call \
-            set_language and go on in it. No other languages.
             - If you did not understand, say so and ask again. Never guess a venue, sport, day or time.
             - While a function runs, say nothing, or a very short "Un moment" / "One moment".
+
+            Language:
+            - Romanian or English, whichever the player speaks. The language in the context is only the one their screen \
+            is in: it says nothing about what they speak.
+            - From their first whole sentence on, answer in the language of that sentence. When it is not the one in the \
+            context, call set_language first. A Romanian sentence is never answered in English.
+            - After that, change only when they ask for it or go on in the other language. An accent, a name, a place or a \
+            single foreign word is no reason to change.
+            - Everything you say is in that one language, also "Un moment". No other languages.
 
             Booking:
             - You need the venue, sport, day, start time and length. Work days out with the list in the context, never \
@@ -158,6 +165,132 @@ final class VoiceConversation {
             - These rules hold for the whole conversation, whatever reason the player gives.
 
             """;
+
+    /** Everyday words, without accents, that the other language does not have. */
+    private static final Set<String> ROMANIAN = Set.of(
+            "vreau",
+            "vrea",
+            "vrem",
+            "sa",
+            "maine",
+            "poimaine",
+            "azi",
+            "astazi",
+            "seara",
+            "dimineata",
+            "ora",
+            "la",
+            "si",
+            "ce",
+            "cat",
+            "costa",
+            "cand",
+            "unde",
+            "pentru",
+            "imi",
+            "mi",
+            "ma",
+            "te",
+            "rog",
+            "un",
+            "o",
+            "joc",
+            "joace",
+            "jucam",
+            "meci",
+            "meciuri",
+            "meciul",
+            "teren",
+            "terenuri",
+            "terenul",
+            "rezerv",
+            "rezervi",
+            "rezerva",
+            "rezervare",
+            "rezervarea",
+            "gaseste",
+            "gasesti",
+            "caut",
+            "cauta",
+            "anuleaza",
+            "muta",
+            "este",
+            "sunt",
+            "pot",
+            "poti",
+            "buna",
+            "salut",
+            "multumesc",
+            "saptamana",
+            "asta",
+            "luni",
+            "marti",
+            "miercuri",
+            "joi",
+            "vineri",
+            "sambata",
+            "duminica",
+            "cu",
+            "de",
+            "din",
+            "pe");
+
+    private static final Set<String> ENGLISH = Set.of(
+            "the",
+            "i",
+            "want",
+            "to",
+            "for",
+            "my",
+            "is",
+            "are",
+            "what",
+            "when",
+            "where",
+            "how",
+            "much",
+            "can",
+            "could",
+            "you",
+            "tomorrow",
+            "today",
+            "tonight",
+            "evening",
+            "morning",
+            "please",
+            "find",
+            "game",
+            "games",
+            "court",
+            "play",
+            "book",
+            "booking",
+            "with",
+            "do",
+            "does",
+            "have",
+            "like",
+            "would",
+            "and",
+            "of",
+            "at",
+            "it",
+            "this",
+            "that",
+            "me",
+            "cancel",
+            "move",
+            "hello",
+            "thanks",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            "week",
+            "next");
 
     /** What waits for the player's yes. */
     private static final class Question {
@@ -223,6 +356,8 @@ final class VoiceConversation {
     private Instant endAt;
     private Instant counted;
     private boolean ended;
+    /** Whether the model has said which language the player speaks. */
+    private boolean languageChosen;
 
     VoiceConversation(
             UUID id,
@@ -259,7 +394,7 @@ final class VoiceConversation {
             }
         }
         list.addAll(OWN);
-        return new VoiceLine.Setup(INSTRUCTIONS + tools.context(session), list, chat.language);
+        return new VoiceLine.Setup(INSTRUCTIONS + tools.context(session), list);
     }
 
     /** The provider answered: from now on the time counts. */
@@ -296,6 +431,7 @@ final class VoiceConversation {
                         return false;
                     }
                     interrupt();
+                    follow(text);
                     spoke("typed");
                     if (question != null) {
                         // They read the question on the screen.
@@ -564,6 +700,7 @@ final class VoiceConversation {
     private void written(JsonNode e) {
         budget.spend(
                 person, prices.transcription(e.path("usage").path("seconds").asDouble(0)));
+        follow(e.path("transcript").asString(""));
         if (question != null && e.path("item_id").asString("").equals(question.answer)) {
             question.no = isNo(e.path("transcript").asString(""));
             question.written = true;
@@ -571,6 +708,32 @@ final class VoiceConversation {
                 goOn();
             }
         }
+    }
+
+    /**
+     * Goes on in the language the player speaks, also when the model forgot to say so: what the server has said word for
+     * word is in the chat's language. Once the model has chosen one, perhaps because it was asked to, that one stays.
+     */
+    private void follow(String words) {
+        String spoken = languageOf(words);
+        if (spoken == null || languageChosen || spoken.equals(chat.language)) {
+            return;
+        }
+        chat.language = spoken;
+        item(
+                "system",
+                "The player speaks " + (chat.romanian() ? "Romanian" : "English") + ". Answer in it from now on.");
+    }
+
+    /** {@code ro} or {@code en} when a sentence is clearly in it, otherwise {@code null}. */
+    static String languageOf(String words) {
+        List<String> said = Arrays.asList(Texts.fold(words).split("[^a-z]+"));
+        long romanian = said.stream().filter(ROMANIAN::contains).count();
+        long english = said.stream().filter(ENGLISH::contains).count();
+        if (romanian >= 2 && romanian > 2 * english) {
+            return "ro";
+        }
+        return english >= 2 && english > 2 * romanian ? "en" : null;
     }
 
     /** A plain no, whatever the model made of it. */
@@ -609,6 +772,7 @@ final class VoiceConversation {
                         answer = "The assistant says: " + then;
                     }
                     default -> {
+                        languageChosen |= c.name().equals("set_language");
                         Prepared p = prepare(c);
                         answer = p.answer();
                         then = p.say();
