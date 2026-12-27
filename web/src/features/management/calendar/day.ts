@@ -210,7 +210,7 @@ export function phoneText(phone: string): string {
 
 /**
  * A phone number as the backend saves it (`Phones`), or `null` when it is not one: "0700 000 124",
- * "+40 700 000 124" and "0040700000124" are all "+40700000124".
+ * "+40 700 000 124" and "0040700000124" are all "+40700000124", and so are "700 000 124" and "+40 0700 000 124".
  */
 export function phoneNumber(typed: string): string | null {
   const text = typed.trim();
@@ -222,8 +222,11 @@ export function phoneNumber(typed: string): string | null {
       ? `+${digits.slice(2)}`
       : digits.startsWith("0")
         ? `+40${digits.slice(1)}`
-        : `+${digits}`;
-  return /^\+[1-9][0-9]{6,14}$/.test(number) ? number : null;
+        : /^7\d{8}$/.test(digits)
+          ? `+40${digits}`
+          : `+${digits}`;
+  const clean = number.replace(/^\+400([237]\d{8})$/, "+40$1");
+  return /^\+[1-9][0-9]{6,14}$/.test(clean) ? clean : null;
 }
 
 export type CourtMember = components["schemas"]["CourtMember"];

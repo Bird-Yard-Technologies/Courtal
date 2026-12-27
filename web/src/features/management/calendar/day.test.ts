@@ -364,7 +364,14 @@ describe("members (COURTAL-323)", () => {
   ];
 
   it("are known by their number, however it is typed", () => {
-    for (const typed of ["0700 000 124", " +40 700 000 124 ", "0040700000124", "0700.000-124"]) {
+    for (const typed of [
+      "0700 000 124",
+      " +40 700 000 124 ",
+      "0040700000124",
+      "0700.000-124",
+      "700 000 124",
+      "+40 0700 000 124",
+    ]) {
       expect(phoneNumber(typed)).toBe("+40700000124");
       expect(isMember(members, typed, "2026-12-17")).toBe(true);
     }

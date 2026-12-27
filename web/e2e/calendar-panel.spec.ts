@@ -526,3 +526,37 @@ test("a member is quoted the price for members (COURTAL-323)", async ({ page }) 
   await open.getByRole("combobox", { name: "Data" }).selectOption("2027-01-04");
   await expect(open.getByText("Plata, 225 lei", { exact: true })).toBeVisible();
 });
+
+test("Rezervare says when it is on another day, and Enter saves (COURTAL-330)", async ({ page }) => {
+  const calendar = await setUpCalendar(page, 1);
+  calendar.closed = "Sărbătoare";
+  await page.goto("/");
+  await expect(page.getByText("Sărbătoare")).toBeVisible();
+  await page.getByRole("button", { name: "Rezervare" }).click();
+  const open = page.getByRole("dialog");
+  await expect(open).toHaveAccessibleName("Vineri, 07:00");
+  const note = open.getByText("Joi, 17 dec: nu se mai poate rezerva. Aceasta e următoarea oră liberă.");
+  await expect(note).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
+  await open.getByRole("combobox", { name: "Ora" }).selectOption(String(10 * 60));
+  await expect(note).toHaveCount(0);
+
+  await open.getByRole("textbox", { name: "Nume" }).press("Enter");
+  await expect(open.getByText("Scrie cine a rezervat.")).toBeVisible();
+  expect(calendar.changes).toEqual([]);
+  await open.getByRole("textbox", { name: "Nume" }).fill("Maria P.");
+  await open.getByRole("textbox", { name: "Nume" }).press("Enter");
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes).toHaveLength(1);
+});
+
+test("a booking past midnight shows on both its days (COURTAL-330)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings.push(
+    booking(1, "22:30", "23:30", "Târziu", { endsAt: "2026-12-17T23:30:00Z", lengthMinutes: 180 }),
+  );
+  await page.goto("/");
+  await expect(tile(page, "Târziu")).toBeVisible();
+  await page.getByRole("button", { name: "Ziua următoare" }).click();
+  await expect(tile(page, "Târziu, Plătit, 22:30-01:30")).toBeVisible();
+});

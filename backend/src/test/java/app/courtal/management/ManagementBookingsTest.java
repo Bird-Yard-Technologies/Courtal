@@ -216,6 +216,59 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 "validation");
     }
 
+    /** COURTAL-330: the connection dropped after the first try was saved. */
+    @Test
+    void savingTheSameThingAgainFindsTheFirstOne() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        JsonNode first = book(ana, court, day, "10:00", 60, "Pop A.");
+        JsonNode again = book(ana, court, day, "10:00", 60, "Pop A.");
+        assertThat(again.path("id")).isEqualTo(first.path("id"));
+
+        // Someone else then, or the same person for longer, is another booking.
+        for (ObjectNode other : List.of(
+                booking(court, "10:00", 60, "Pop B."),
+                booking(court, "10:00", 90, "Pop A."),
+                booking(court, "10:00", 60, "Pop A.").put("customerPhone", "0700 000 124"))) {
+            assertProblem(call(ana.token(), "POST", "/api/v1/management/bookings", other), 409, "slot-taken");
+        }
+
+        ObjectNode block = json.createObjectNode()
+                .put("courtId", court.toString())
+                .put("reason", "rain")
+                .put("startsAt", at(day, "12:00"))
+                .put("lengthMinutes", 60);
+        JsonNode blocked = ok(call(ana.token(), "POST", "/api/v1/management/blocks", block));
+        assertThat(ok(call(ana.token(), "POST", "/api/v1/management/blocks", block))
+                        .path("id"))
+                .isEqualTo(blocked.path("id"));
+        assertProblem(
+                call(ana.token(), "POST", "/api/v1/management/blocks", block.put("reason", "other")),
+                409,
+                "slot-taken");
+    }
+
+    private ObjectNode booking(UUID court, String time, int minutes, String name) {
+        return json.createObjectNode()
+                .put("customerName", name)
+                .put("courtId", court.toString())
+                .put("startsAt", at(day, time))
+                .put("lengthMinutes", minutes);
+    }
+
+    @Test
+    void aBookingPastMidnightIsOnBothItsDays() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        book(ana, court, day, "23:30", 120, "Pop A.");
+        for (int after = -1; after <= 2; after++) {
+            LocalDate on = day.plusDays(after);
+            JsonNode schedule =
+                    ok(call(ana.token(), "GET", "/api/v1/management/schedule?from=" + on + "&to=" + on, null));
+            assertThat(schedule.path("bookings")).as(on.toString()).hasSize(after == 0 || after == 1 ? 1 : 0);
+        }
+    }
+
     /** COURTAL-325: names in Cluj are also Hungarian and German. */
     @Test
     void searchIgnoresEveryAccentOnBothSides() throws Exception {

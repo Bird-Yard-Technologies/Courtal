@@ -172,9 +172,9 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       ),
     );
     // Winter in Bucharest: two hours ahead.
-    const inRange = ({ startsAt }: { startsAt: string }) => {
-      const date = new Date(Date.parse(startsAt) + 2 * 3_600_000).toISOString().slice(0, 10);
-      return from <= date && date <= to;
+    const inRange = ({ startsAt, endsAt }: { startsAt: string; endsAt: string }) => {
+      const day = (moment: number) => new Date(moment + 2 * 3_600_000).toISOString().slice(0, 10);
+      return from <= day(Date.parse(endsAt) - 1) && day(Date.parse(startsAt)) <= to;
     };
     return route.fulfill({
       json: {

@@ -1000,6 +1000,7 @@
     "keepEditing": "Continuă",
     "discard": "Renunță",
     "closedThen": "{court} e închis atunci. Poți salva oricum.",
+    "dayInstead": "{day}: nu se mai poate rezerva. Aceasta e următoarea oră liberă.",
     "moveWhatsApp": "Jucătorul primește un mesaj pe WhatsApp cu schimbarea.",
     "actionFailed": "Nu a mers. Încearcă din nou.",
     "notUpdated": "Calendarul nu a putut fi actualizat.",

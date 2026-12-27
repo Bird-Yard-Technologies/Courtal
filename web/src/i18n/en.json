@@ -1000,6 +1000,7 @@
     "keepEditing": "Keep editing",
     "discard": "Discard",
     "closedThen": "{court} is closed then. You can still save.",
+    "dayInstead": "{day}: no more bookings. This is the next free time.",
     "moveWhatsApp": "The player gets a WhatsApp message about the change.",
     "actionFailed": "That did not work. Try again.",
     "notUpdated": "The calendar could not be updated.",
