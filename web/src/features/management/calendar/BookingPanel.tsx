@@ -4,13 +4,13 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import { addDays, bucharestDate, bucharestTime } from "@/lib/dates";
+import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
 import { Button, ChoiceRow, Icon, ListField, SidePanel, TextField, type IconName } from "../ui";
 import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
-  dayTitle,
+  dayChoices,
   instantOf,
   phoneText,
   priceOf,
@@ -45,8 +45,6 @@ export type PanelFor =
 /** The time the panel is choosing, for the calendar to show while it changes. */
 export type Chosen = Span & { courtId: string; date: string; taken: boolean };
 
-/** How far ahead the date can go. The API takes bookings up to 90 days ahead. */
-const DAYS_AHEAD = 90;
 /** More choices than this go in a list, so they still fit in the panel. */
 const IN_A_ROW = 4;
 
@@ -311,12 +309,11 @@ export function BookingPanel({
   if (editing && !courts.some(({ value }) => value === initial.courtId)) {
     courts.push({ value: initial.courtId, label: courtName });
   }
-  const firstDay = initial.date < today ? initial.date : today;
-  const days = Array.from({ length: DAYS_AHEAD + 1 + (today > firstDay ? 1 : 0) }, (_, i) =>
-    addDays(firstDay, i),
-  )
-    .filter((date) => date >= today || date === initial.date)
-    .map((date) => ({ value: date, label: dayTitle(date, language) }));
+  // Short, so the month is never cut off: "Mar 4 mai".
+  const days = dayChoices(today, initial.date).map((date) => ({
+    value: date,
+    label: shortDate(date, language),
+  }));
   const starts = startOptions(slotStepMinutes, [initial.from]).map((from) => ({
     value: String(from),
     label: timeOf(from),
