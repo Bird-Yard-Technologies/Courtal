@@ -407,9 +407,11 @@ class CourtBookingsTest extends ManagementTestSupport {
                     .contains(", 18:00-19:00.\n100 RON, plătești la bază. O poți muta sau anula până ")
                     .endsWith(", la 14:00.");
         });
-        String waiting = "SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id"
-                + " WHERE n.user_id = ? AND d.channel = 'email'";
-        assertThat(jdbc.queryForObject(waiting + " AND d.due_at > now() + interval '30 seconds'", Integer.class, ana.id()))
+        String waiting =
+                "SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id"
+                        + " WHERE n.user_id = ? AND d.channel = 'email'";
+        assertThat(jdbc.queryForObject(
+                        waiting + " AND d.due_at > now() + interval '30 seconds'", Integer.class, ana.id()))
                 .isEqualTo(1);
 
         // Cancelled before the email went out: nothing is sent.

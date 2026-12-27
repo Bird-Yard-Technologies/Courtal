@@ -1,18 +1,18 @@
 package app.courtal.notification;
 
-import java.util.UUID;
-import java.time.ZoneId;
-import app.courtal.management.CalendarStore;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.GameTestSupport;
+import app.courtal.management.CalendarStore;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -168,7 +168,9 @@ class NotificationDeliveryTest extends GameTestSupport {
                         venue,
                         court,
                         "tennis",
-                        tomorrow.atTime(18, 0).atZone(ZoneId.of("Europe/Bucharest")).toInstant(),
+                        tomorrow.atTime(18, 0)
+                                .atZone(ZoneId.of("Europe/Bucharest"))
+                                .toInstant(),
                         60,
                         "app",
                         "Mara",
