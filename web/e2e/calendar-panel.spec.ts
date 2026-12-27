@@ -692,10 +692,7 @@ test("a tournament closes every court for whole days (COURTAL-333)", async ({ pa
   const open = panel(page, "Joi, 15:00");
   await open.getByRole("radio", { name: "Blocare" }).click();
   await open.getByRole("combobox", { name: "Data" }).selectOption("2026-12-19");
-  await page
-    .getByRole("dialog")
-    .getByRole("checkbox", { name: "Toată ziua" })
-    .click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "Toată ziua" }).click();
   const now = page.getByRole("dialog");
   await expect(now.getByRole("combobox", { name: "De la" })).toHaveCount(0);
   await now.getByRole("checkbox", { name: "Pe toate terenurile" }).click();
@@ -714,7 +711,9 @@ test("a tournament closes every court for whole days (COURTAL-333)", async ({ pa
   });
 });
 
-test("a booking can have a price of its own, and go back to the usual one (COURTAL-333)", async ({ page }) => {
+test("a booking can have a price of its own, and go back to the usual one (COURTAL-333)", async ({
+  page,
+}) => {
   const calendar = await setUpCalendar(page);
   await page.goto("/");
   let open = await editIonescu(page);

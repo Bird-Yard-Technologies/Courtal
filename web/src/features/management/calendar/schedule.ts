@@ -87,11 +87,7 @@ export function changeBooking(id: string, body: BookingPatch, api: ApiClient = b
 }
 
 /** "Încasat", in cash or by card. */
-export function markPaid(
-  { id, version }: CourtBooking,
-  paidWith: PaidWith,
-  api: ApiClient = browserApi(),
-) {
+export function markPaid({ id, version }: CourtBooking, paidWith: PaidWith, api: ApiClient = browserApi()) {
   return changeBooking(id, { version, paidWith }, api);
 }
 

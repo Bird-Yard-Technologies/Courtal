@@ -281,7 +281,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       const day = new Date(time + 2 * 3_600_000).toISOString().slice(0, 10);
       if (day > input.until) return times;
       for (const courtId of input.courtIds) {
-        const free = ![...calendar.schedule.bookings, ...calendar.schedule.blocks, ...calendar.elsewhere].some(
+        const free = ![
+          ...calendar.schedule.bookings,
+          ...calendar.schedule.blocks,
+          ...calendar.elsewhere,
+        ].some(
           (one) =>
             one.courtId === courtId &&
             Date.parse(one.startsAt) < time + input.lengthMinutes * 60_000 &&
@@ -389,7 +393,8 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
 
     const { customerPhone, note, ...rest } = body ?? {};
-    for (const key of ["version", "following", "skip", "usualPrice"]) delete (rest as Record<string, unknown>)[key];
+    for (const key of ["version", "following", "skip", "usualPrice"])
+      delete (rest as Record<string, unknown>)[key];
     if (customerPhone && /[^\d +]/.test(customerPhone)) {
       return route.fulfill(
         problem(400, "validation", { errors: [{ field: "customerPhone", message: "x" }] }),

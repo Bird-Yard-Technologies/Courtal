@@ -261,7 +261,9 @@ export function BlockCard({
         <Button icon="pen" onClick={onEdit}>
           {t.edit}
         </Button>
-        <Button aria-busy={busy || undefined} onClick={() =>
+        <Button
+          aria-busy={busy || undefined}
+          onClick={() =>
             void run(
               () => removeBlock(block, following),
               () => onRemoved(following),

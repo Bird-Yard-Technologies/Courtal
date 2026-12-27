@@ -18,7 +18,8 @@ export type Every = "no" | "day" | "week";
 const MOST = { day: 62, week: 366 };
 
 export const firstLast = (every: Every, date: string) => addDays(date, every === "week" ? 7 : 1);
-export const lastLast = (every: Every, date: string) => addDays(date, every === "week" ? MOST.week : MOST.day);
+export const lastLast = (every: Every, date: string) =>
+  addDays(date, every === "week" ? MOST.week : MOST.day);
 /** A weekend for one that goes on every day, and two months of weeks. */
 export const usualLast = (every: Every, date: string) => addDays(date, every === "week" ? 56 : 1);
 export const lastFits = (every: Every, date: string, until: string) =>

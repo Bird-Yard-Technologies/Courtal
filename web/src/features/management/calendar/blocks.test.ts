@@ -4,7 +4,12 @@ import { lastFits, takenDays, usualLast } from "./blocks";
 
 describe("a repeating block", () => {
   it("lists the taken courts day by day", () => {
-    const time = (day: string, courtId: string, free: boolean) => ({ day, courtId, free, startsAt: `${day}T13:00:00Z` });
+    const time = (day: string, courtId: string, free: boolean) => ({
+      day,
+      courtId,
+      free,
+      startsAt: `${day}T13:00:00Z`,
+    });
     expect(
       takenDays([
         time("2026-12-18", "1", true),

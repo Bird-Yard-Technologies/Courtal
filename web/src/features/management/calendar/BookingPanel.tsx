@@ -7,7 +7,17 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
-import { Button, ChoiceRow, Icon, ListField, SidePanel, TextArea, TextField, TickBox, type IconName } from "../ui";
+import {
+  Button,
+  ChoiceRow,
+  Icon,
+  ListField,
+  SidePanel,
+  TextArea,
+  TextField,
+  TickBox,
+  type IconName,
+} from "../ui";
 import { dayText, memberWith, offersFor } from "../members/members";
 import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
@@ -91,7 +101,14 @@ type Draft = {
 };
 
 function draftOf(open: PanelFor, firstLength: number): Draft {
-  const blank = { name: "", phone: "", pay: "due" as Pay, price: "", note: "", reason: "maintenance" as Reason };
+  const blank = {
+    name: "",
+    phone: "",
+    pay: "due" as Pay,
+    price: "",
+    note: "",
+    reason: "maintenance" as Reason,
+  };
   if (open.mode === "new") return { kind: "booking", ...blank, ...open };
   const item = open.mode === "booking" ? open.booking : open.block;
   const at = {
@@ -302,7 +319,8 @@ export function BookingPanel({
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
   const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
 
-  const until = chosenUntil ?? (draft.kind === "block" ? usualLast(every, draft.date) : usualUntil(draft.date));
+  const until =
+    chosenUntil ?? (draft.kind === "block" ? usualLast(every, draft.date) : usualUntil(draft.date));
   const weekly = isNew && draft.kind === "booking" && repeats;
   const inSeries = open.mode === "booking" && open.booking.seriesId !== null;
   const allMove =
@@ -839,15 +857,15 @@ export function BookingPanel({
             onChange={(event) => set({ date: event.target.value })}
           />
           {!allDay && (
-          <ListField
-            ref={timeField}
-            label={draft.kind === "block" ? t.fromTime : t.time}
-            options={starts}
-            value={String(draft.from)}
-            aria-invalid={timeProblem ? true : undefined}
-            aria-describedby={timeProblem ? timeError : undefined}
-            onChange={(event) => set({ from: Number(event.target.value) })}
-          />
+            <ListField
+              ref={timeField}
+              label={draft.kind === "block" ? t.fromTime : t.time}
+              options={starts}
+              value={String(draft.from)}
+              aria-invalid={timeProblem ? true : undefined}
+              aria-describedby={timeProblem ? timeError : undefined}
+              onChange={(event) => set({ from: Number(event.target.value) })}
+            />
           )}
         </div>
         {timeProblem && (

@@ -61,7 +61,8 @@ export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtB
 /** What bookings bring: collected in cash, by card or without saying how, and still to collect. In whole lei. */
 export function totalOf(bookings: readonly CourtBooking[]) {
   const total = { cash: 0, card: 0, other: 0, due: 0 };
-  for (const { paid, paidWith, priceRon } of bookings) total[paid ? (paidWith ?? "other") : "due"] += priceRon;
+  for (const { paid, paidWith, priceRon } of bookings)
+    total[paid ? (paidWith ?? "other") : "due"] += priceRon;
   return total;
 }
 

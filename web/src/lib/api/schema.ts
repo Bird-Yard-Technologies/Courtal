@@ -3110,7 +3110,7 @@ export interface paths {
         head?: never;
         /**
          * Change a booking, or mark it
-         * @description Everything on the booking can change, also after it has passed. "Am încasat" sends only `paid`, and "Nu a
+         * @description Everything on the booking can change, also after it has passed. "Încasat numerar" sends only `paidWith`, and "Nu a
          *     venit" only `noShow`, next to the `version`.
          *
          *     - **Two admins at once:** `version` is the one on the booking the admin was looking at. When the booking has
