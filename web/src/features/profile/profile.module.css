@@ -668,6 +668,14 @@
   color: var(--color-ink-2);
 }
 
+.sheetError {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-danger);
+}
+
+.sheetForm .sheetError,
 .sheetForm .sheetNote {
   margin-bottom: 8px;
 }

@@ -1,6 +1,7 @@
 package app.courtal.auth;
 
 import app.courtal.common.error.ApiException;
+import app.courtal.common.text.ContactDetails;
 import app.courtal.user.Language;
 import app.courtal.user.SignInProvider;
 import app.courtal.user.User;
@@ -55,7 +56,7 @@ public class AuthService {
                     "Email already used",
                     "An account with this email already exists. Sign in instead.");
         }
-        User user = new User(normalized, normalized.substring(0, normalized.indexOf('@')), language);
+        User user = new User(normalized, nameFrom(normalized, language), language);
         UserIdentity identity = user.addIdentity(SignInProvider.email, normalized);
         identity.setPasswordHash(passwords.encode(password));
         identity.setLastUsedAt(clock.instant());
@@ -90,6 +91,16 @@ public class AuthService {
         User user = identity.getUser();
         user.getSports().size(); // load inside the transaction, for the response
         return user;
+    }
+
+    /**
+     * The first name of an account that gave none: the email's part before the "@" (decision D3), unless that is a
+     * phone number, which other players would see.
+     */
+    static String nameFrom(String email, Language language) {
+        String name = email.substring(0, email.indexOf('@'));
+        long digits = name.chars().filter(Character::isDigit).count();
+        return digits >= 9 ? language == Language.ro ? "Jucător" : "Player" : name;
     }
 
     /** The result of signing in with an outside provider. */
@@ -152,9 +163,8 @@ public class AuthService {
             existing.getSports().size();
             return new ProviderSignIn(existing, false);
         }
-        String firstName = google.givenName() != null && !google.givenName().isBlank()
-                ? google.givenName().trim()
-                : email.substring(0, email.indexOf('@'));
+        String given = google.givenName() == null ? "" : google.givenName().trim();
+        String firstName = given.isEmpty() || ContactDetails.in(given) ? nameFrom(email, language) : given;
         User user = new User(email, firstName, language);
         if (google.familyName() != null && !google.familyName().isBlank()) {
             user.setLastName(google.familyName().trim());

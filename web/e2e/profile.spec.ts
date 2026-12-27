@@ -390,6 +390,39 @@ test.describe("Profile tab", () => {
     await expect(sheet).toHaveAttribute("data-state", "open");
   });
 
+  test("says why a name with a phone number is refused", async ({ page, baseURL }) => {
+    await setUpProfile(page, baseURL);
+    await openProfile(page);
+    await page.route("**/api/v1/me", (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 400,
+            contentType: "application/problem+json",
+            json: {
+              type: "https://courtal.app/problems/validation",
+              title: "Validation failed",
+              status: 400,
+              errors: [
+                { field: "firstName", message: "Leave out phone numbers, email addresses and links." },
+              ],
+            },
+          })
+        : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Change your name" }).click();
+    const sheet = page.locator('dialog[data-sheet="profile-name"]');
+    const field = sheet.getByRole("textbox", { name: "Name" });
+    await field.fill("Iri 0722 123 456");
+    await sheet.getByRole("button", { name: "Save" }).press("Enter");
+    await expect(sheet.getByRole("alert")).toHaveText("Leave out phone numbers, emails and links.");
+    await expect(field).toHaveAccessibleDescription("Leave out phone numbers, emails and links.");
+    await expect(field).toBeFocused();
+    // Changing it takes the line away.
+    await field.fill("Iri");
+    await expect(sheet.getByRole("alert")).toHaveCount(0);
+    await expect(field).toHaveAccessibleDescription("Other players see this name.");
+  });
+
   test("lists the settings, and asks before deleting your account", async ({ page, baseURL }) => {
     const server = await setUpProfile(page, baseURL);
     await openProfile(page);

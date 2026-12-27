@@ -255,6 +255,11 @@ class GameApiTest extends IntegrationTest {
         ObjectNode badPosition = football();
         ((ObjectNode) badPosition.get("namedPlayers").get(0)).put("positionId", "setter");
         assertField(call(andrei, "POST", "/api/v1/games", badPosition), "namedPlayers[0].positionId");
+        ObjectNode phone = football();
+        ((ObjectNode) phone.get("namedPlayers").get(0))
+                .put("name", "Vlad 0722 123 456")
+                .remove("userId");
+        assertField(call(andrei, "POST", "/api/v1/games", phone), "namedPlayers[0].name");
     }
 
     @Test
