@@ -158,8 +158,9 @@
   left: 0;
   z-index: 3;
   width: 100%;
-  height: 0;
-  margin: 0;
+  height: 1.5rem;
+  /* Over the grid, without moving it down. */
+  margin: 0 0 -1.5rem;
   font-weight: 600;
   text-align: center;
   animation: appear 1ms 200ms both;
