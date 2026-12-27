@@ -19,7 +19,7 @@ import { format, type Messages } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { daysFrom, weekdayOf } from "@/lib/dates";
+import { bucharestTime, daysFrom, longDate, weekdayOf } from "@/lib/dates";
 import { keepDraft, readDraft } from "@/lib/draft";
 import { fieldErrors, type Missing } from "@/lib/form-steps";
 import { useMe } from "@/lib/me";
@@ -72,6 +72,10 @@ import {
 import styles from "./organise.module.css";
 import { parsePreset, presetActions } from "./preset";
 import { knownVenue, loadVenue } from "@/features/courts/use-venues";
+import { useGameCourt, type GameCourt } from "./use-game-court";
+import { whenOf, type OldCourt } from "./court";
+import { price, span } from "@/features/booking/booking";
+import { TimesList } from "@/features/booking/TimesPicker";
 import { VenueMap } from "./VenueMap";
 import { VenueSearch } from "./VenueSearch";
 
@@ -250,17 +254,31 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     (group) => group.myRole === "organiser" && group.sportId === state.sportId,
   );
 
+  // The court, at a venue that takes bookings in Courtal (COURTAL-277).
+  const court = useGameCourt({
+    open,
+    state,
+    game: edited,
+    days: week.map((d) => d.date),
+    signedIn: meState.status === "ready",
+  });
+
+  // How often a free time was tapped, so what was wrong with it goes away also when it is the same one again.
+  const [picks, setPicks] = useState(0);
+
   const needs = missingIn(state);
   const missing: Missing<OrganisePart> = {};
   if (needs.venue) missing.venue = t.missingVenue;
   if (needs.day) missing.day = t.missingDay;
   if (needs.start) missing.start = t.missingStart;
+  else if (court.noTime) missing.start = t.missingFree;
   if (needs.days) missing.days = t.missingDays;
   if (needs.times) missing.times = t.missingTimes;
   const steps = useFormSteps({
-    order: partsOf(state, noRepeat),
+    // With the free times, the length comes before them, and a group has its own late time.
+    order: partsOf(state, noRepeat).filter((part) => part !== "length" || !court.on || !state.groupId),
     missing,
-    values: partValues(state),
+    values: { ...partValues(state), start: `${state.time ?? ""}:${picks}` },
     active: open && (!edit || !!(edited && editable(edited))),
   });
   /** A 400 that names fields marks their parts, each with the API's message. */
@@ -268,6 +286,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     const errors = fieldErrors(problem, (field) => partOfField(field, state));
     // The form keeps the notes short, so what is refused in them is a phone number, an email or a link.
     if (errors.notes) errors.notes = t.notesContact;
+    if (errors.start && fieldErrors(problem, (field) => (/^courtBooking/.test(field) ? "court" : null)).court)
+      errors.start = messages.booking.failed;
     if (steps.refuse(errors)) return true;
     // A name typed for a player: the form has no line for it.
     if (fieldErrors(problem, (field) => (/^namedPlayers.*\.name$/.test(field) ? "name" : null)).name) {
@@ -276,6 +296,21 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     }
     return false;
   };
+  /** The game with its court. */
+  const input = () => {
+    const courtBooking = court.input();
+    return {
+      ...toGameInput(reference, { ...state, lengthMinutes: court.lengthMinutes }),
+      ...(courtBooking ? { courtBooking } : {}),
+    };
+  };
+  /** The court could not be had, so there is no game either: said at the times, or as a message. */
+  const courtRefused = (problem: unknown) => {
+    const text = court.refused(problem, messages.booking);
+    if (!text) return false;
+    if (!court.on || !steps.refuse({ start: text })) showToast(text);
+    return true;
+  };
   const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
@@ -283,23 +318,24 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const firstPosition = reference.positions[fmt.positions[0].id]?.label ?? "";
 
   async function create() {
-    if (busy || !steps.check()) return;
+    if (busy || !steps.check() || court.loading) return;
     setBusy(true);
     try {
       const api = browserApi();
       const { data, error, response } = await api.POST("/api/v1/games", {
-        body: toGameInput(reference, state),
+        body: input(),
         headers: await csrfHeaders(api),
       });
       if (data) {
         rememberGame(data);
         touched.current = false;
         dispatch({ type: "reset", state: initialState(reference, state.sportId, state.cityId) });
-        showToast(t.created);
+        showToast(data.courtBooking ? t.createdWithCourt : t.created);
+        court.done();
         // The Share sheet asks "Get told when people ask to join?" (COURTAL-80).
         offerPush("created", data.id);
         replaceSheet(`share:${data.id}`);
-      } else if (response.status !== 400 || !refused(error)) {
+      } else if (!courtRefused(error) && (response.status !== 400 || !refused(error))) {
         showToast(response.status === 401 ? t.signIn : t.failed);
       }
     } catch {
@@ -310,25 +346,26 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   }
 
   async function save() {
-    if (busy || !editId || !edited || !steps.check()) return;
+    if (busy || !editId || !edited || !steps.check() || court.loading) return;
     setBusy(true);
     try {
       const api = browserApi();
       const { data, error, response } = await api.PUT("/api/v1/games/{gameId}", {
         params: { path: { gameId: editId }, query: scoped ? { scope } : undefined },
-        body: editInput(toGameInput(reference, state), edited, scope),
+        body: editInput(input(), edited, scope),
         headers: await csrfHeaders(api),
       });
       if (data) {
         // The Share sheet shows the game from here, so it must be the game as it is now.
         rememberGame(data);
         myGamesChanged();
+        court.done();
         showToast(t.saved);
         // Back to the organiser sheet, which loads the game again.
         closeSheet();
       } else if ((error as Problem | undefined)?.type?.endsWith("/spot-taken")) {
         showToast(t.spotTaken);
-      } else if (response.status !== 400 || !refused(error)) {
+      } else if (!courtRefused(error) && (response.status !== 400 || !refused(error))) {
         showToast(response.status === 401 ? t.signIn : t.saveFailed);
       }
     } catch {
@@ -366,7 +403,13 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       height={95}
       footer={
         <Button fullWidth disabled={busy} aria-busy={busy || undefined} onClick={edit ? save : create}>
-          {edit ? t.save : t.create}
+          {court.picked?.priceRon != null && !(court.has && !court.moving)
+            ? format(edit ? (court.has ? t.saveAndMove : t.saveAndBook) : t.createAndBook, {
+                price: price(court.picked.priceRon, messages.booking),
+              })
+            : edit
+              ? t.save
+              : t.create}
         </Button>
       }
     >
@@ -515,6 +558,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       {later ? (
         <>
           <p className={styles.hint}>{t.laterHint}</p>
+          <OldCourtChoice court={court} />
           <FormPart
             ref={steps.ref("days")}
             labelledBy={`${id}-days`}
@@ -596,6 +640,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               onType={(value) => act({ type: "venueText", value })}
               onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
+            <CourtChoice court={court} state={state} act={act} />
           </FormPart>
 
           <FormPart
@@ -636,70 +681,88 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               </h3>
             }
           >
-            <StartTimes time={state.time} act={act} />
-            <div className={styles.minutes}>
-              <span id={`${id}-minutes`} className={styles.hintLabel}>
-                {t.minutes}
-              </span>
-              <SegmentedControl
-                className={styles.minutesControl}
-                labelledBy={`${id}-minutes`}
-                options={[
-                  { value: "00", label: ":00" },
-                  { value: "30", label: ":30" },
-                ]}
-                value={(state.time?.split(":")[1] ?? "00") as "00" | "30"}
-                onChange={(minutes) => act({ type: "minutes", minutes })}
-              />
-            </div>
-          </FormPart>
-
-          <FormPart
-            ref={steps.ref("length")}
-            labelledBy={`${id}-length`}
-            locked={steps.locked("length")}
-            lockedHint={t.startFirst}
-            error={steps.error("length")}
-            head={
-              <h3 id={`${id}-length`} className={styles.label}>
-                {t.length}
-              </h3>
-            }
-          >
-            <SegmentedControl
-              labelledBy={`${id}-length`}
-              options={LENGTHS.map((m) => ({
-                value: String(m),
-                label: format(t.lengthOption, { minutes: m }),
-              }))}
-              value={String(state.lengthMinutes)}
-              onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
-            />
-            {/* A group's game uses the group's late time (COURTAL-192). */}
-            {state.groupId ? null : (
+            {court.on ? (
+              <FreeTimes court={court} state={state} act={act} onPicked={() => setPicks(picks + 1)} />
+            ) : (
               <>
-                <p id={`${id}-late`} className={`${styles.hintLabel} ${styles.lateLabel}`}>
-                  {t.lateCancel}
-                </p>
-                <div className={styles.lateChips} role="group" aria-labelledby={`${id}-late`}>
-                  {[null, ...LATE_HOURS].map((hours) => (
-                    <Chip
-                      key={hours ?? "none"}
-                      pressed={state.lateCancelHours === hours}
-                      onClick={() => act({ type: "lateCancel", hours })}
-                    >
-                      {hours === null ? t.lateNone : format(t.lateHours, { hours })}
-                    </Chip>
-                  ))}
+                <StartTimes time={state.time} act={act} />
+                <div className={styles.minutes}>
+                  <span id={`${id}-minutes`} className={styles.hintLabel}>
+                    {t.minutes}
+                  </span>
+                  <SegmentedControl
+                    className={styles.minutesControl}
+                    labelledBy={`${id}-minutes`}
+                    options={[
+                      { value: "00", label: ":00" },
+                      { value: "30", label: ":30" },
+                    ]}
+                    value={(state.time?.split(":")[1] ?? "00") as "00" | "30"}
+                    onChange={(minutes) => act({ type: "minutes", minutes })}
+                  />
                 </div>
-                <p className={styles.repeatLine}>
-                  {state.lateCancelHours === null
-                    ? t.lateNoneLine
-                    : format(t.lateLine, { hours: state.lateCancelHours })}
-                </p>
               </>
             )}
           </FormPart>
+
+          {court.on && state.groupId ? null : (
+            <FormPart
+              ref={steps.ref("length")}
+              labelledBy={`${id}-length`}
+              locked={steps.locked("length")}
+              lockedHint={t.startFirst}
+              error={steps.error("length")}
+              head={
+                <h3 id={`${id}-length`} className={styles.label}>
+                  {court.on ? t.lateCancel : t.length}
+                </h3>
+              }
+            >
+              {court.on ? null : (
+                <SegmentedControl
+                  labelledBy={`${id}-length`}
+                  options={LENGTHS.map((m) => ({
+                    value: String(m),
+                    label: format(t.lengthOption, { minutes: m }),
+                  }))}
+                  value={String(state.lengthMinutes)}
+                  onChange={(m) =>
+                    act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })
+                  }
+                />
+              )}
+              {/* A group's game uses the group's late time (COURTAL-192). */}
+              {state.groupId ? null : (
+                <>
+                  {court.on ? null : (
+                    <p id={`${id}-late`} className={`${styles.hintLabel} ${styles.lateLabel}`}>
+                      {t.lateCancel}
+                    </p>
+                  )}
+                  <div
+                    className={styles.lateChips}
+                    role="group"
+                    aria-labelledby={court.on ? `${id}-length` : `${id}-late`}
+                  >
+                    {[null, ...LATE_HOURS].map((hours) => (
+                      <Chip
+                        key={hours ?? "none"}
+                        pressed={state.lateCancelHours === hours}
+                        onClick={() => act({ type: "lateCancel", hours })}
+                      >
+                        {hours === null ? t.lateNone : format(t.lateHours, { hours })}
+                      </Chip>
+                    ))}
+                  </div>
+                  <p className={styles.repeatLine}>
+                    {state.lateCancelHours === null
+                      ? t.lateNoneLine
+                      : format(t.lateLine, { hours: state.lateCancelHours })}
+                  </p>
+                </>
+              )}
+            </FormPart>
+          )}
 
           {noRepeat ? null : (
             <FormPart
@@ -730,6 +793,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
                     : t.pickDay}
                 </p>
               )}
+              {state.repeat !== "once" && (court.on || court.using) ? (
+                <p className={styles.repeatLine}>{t.courtOnce}</p>
+              ) : null}
             </FormPart>
           )}
         </>
@@ -828,6 +894,145 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         onConfirm={clear}
       />
     </Sheet>
+  );
+}
+
+/** Under the venue, when it takes bookings in Courtal: whether the court is booked with the game (COURTAL-277). */
+function CourtChoice({ court, state, act }: { court: GameCourt; state: OrganiseState; act: Act }) {
+  const messages = useMessages();
+  const t = messages.organise;
+  const language = useLanguage();
+  const id = useId();
+  const { using } = court;
+  return (
+    <>
+      {court.offered ? (
+        <div className={`${styles.card} ${styles.courtCard}`}>
+          <SwitchRow
+            className={styles.cardSwitch}
+            title={court.has ? t.moveCourt : t.bookCourt}
+            description={
+              state.bookCourt
+                ? court.has
+                  ? t.moveCourtOn
+                  : t.bookCourtOn
+                : court.has
+                  ? t.moveCourtOff
+                  : using
+                    ? format(t.usesBooking, { court: using.courtName })
+                    : t.bookCourtOff
+            }
+            checked={state.bookCourt}
+            onChange={(on) => act({ type: "bookCourt", on })}
+          />
+        </div>
+      ) : null}
+      {court.mine.length ? (
+        <>
+          <h4 id={`${id}-mine`} className={styles.smallLabel}>
+            {t.yourBookings}
+          </h4>
+          <div className={styles.chipScroller} role="group" aria-labelledby={`${id}-mine`}>
+            {court.mine.map((booking) => {
+              const { day, time, lengthMinutes } = whenOf(booking);
+              return (
+                <Chip
+                  key={booking.id}
+                  pressed={using?.id === booking.id}
+                  onClick={() =>
+                    act({
+                      type: "slot",
+                      day,
+                      time,
+                      lengthMinutes: lengthMinutes as OrganiseState["lengthMinutes"],
+                      bookCourt: false,
+                    })
+                  }
+                >
+                  {`${longDate(day, language)}, ${span(booking)}`}
+                </Chip>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+      <OldCourtChoice court={court} />
+    </>
+  );
+}
+
+/** An edited game that leaves its court behind: keep the booking, or cancel it. */
+function OldCourtChoice({ court }: { court: GameCourt }) {
+  const t = useMessages().organise;
+  const language = useLanguage();
+  const id = useId();
+  if (!court.leaving || !court.has) return null;
+  return (
+    <div className={styles.oldCourt}>
+      <h4 id={`${id}-old`} className={styles.smallLabel}>
+        {t.oldCourt}
+      </h4>
+      <p className={styles.repeatLine}>
+        {`${court.has.courtName}, ${longDate(whenOf(court.has).day, language)}, ${span(court.has)}`}
+      </p>
+      <SegmentedControl<OldCourt>
+        labelledBy={`${id}-old`}
+        options={[
+          { value: "leave", label: t.oldKeep },
+          { value: "cancel", label: t.oldCancel },
+        ]}
+        value={court.old}
+        onChange={court.setOld}
+      />
+    </div>
+  );
+}
+
+/** "Start" when the court is booked with the game: how long, then the venue's free times with their prices. */
+function FreeTimes({
+  court,
+  state,
+  act,
+  onPicked,
+}: {
+  court: GameCourt;
+  state: OrganiseState;
+  act: Act;
+  onPicked: () => void;
+}) {
+  const messages = useMessages();
+  const t = messages.organise;
+  return (
+    <>
+      {court.lengths.length > 1 ? (
+        <SegmentedControl
+          label={t.length}
+          options={court.lengths.map((m) => ({
+            value: String(m),
+            label: format(t.lengthOption, { minutes: m }),
+          }))}
+          value={String(court.lengthMinutes)}
+          onChange={(m) => act({ type: "length", minutes: Number(m) as OrganiseState["lengthMinutes"] })}
+        />
+      ) : null}
+      {state.day ? (
+        <TimesList
+          times={court.times}
+          picked={court.picked}
+          onPick={(time) => {
+            onPicked();
+            act({
+              type: "slot",
+              day: state.day!,
+              time: bucharestTime(time.startsAt),
+              lengthMinutes: court.lengthMinutes,
+              bookCourt: true,
+            });
+          }}
+        />
+      ) : null}
+      <p className={styles.repeatLine}>{messages.booking.payThere}</p>
+    </>
   );
 }
 

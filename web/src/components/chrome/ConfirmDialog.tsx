@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import styles from "./chrome.module.css";
 
@@ -10,6 +10,8 @@ export type ConfirmDialogProps = {
   title: string;
   /** One line: "Everyone who joined gets a message." */
   body: string;
+  /** Under the line, such as a box to tick. */
+  children?: ReactNode;
   /** The neutral button: "Keep it", "Stay". Escape does the same. */
   cancelLabel: string;
   /** The destructive action, in danger red: "Cancel game", "Leave". */
@@ -30,6 +32,7 @@ export function ConfirmDialog({
   open,
   title,
   body,
+  children,
   cancelLabel,
   confirmLabel,
   onCancel,
@@ -77,6 +80,7 @@ export function ConfirmDialog({
         <p id={bodyId} className={styles.confirmBody}>
           {body}
         </p>
+        {children}
       </div>
       <div className={styles.confirmButtons}>
         <button ref={cancelButton} type="button" className={styles.confirmCancel} onClick={onCancel}>

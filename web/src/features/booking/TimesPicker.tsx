@@ -63,7 +63,6 @@ export function TimesPicker({
 }) {
   const t = useMessages().booking;
   const language = useLanguage();
-  const state = times ? dayState(times.times) : null;
 
   return (
     <div className={styles.picker}>
@@ -115,28 +114,47 @@ export function TimesPicker({
             {format(t.memberPrices, { date: spokenDate(times.memberUntil, language) })}
           </p>
         ) : null}
-        <div aria-live="polite">
-          {times === null ? <LoadFailed className={styles.note} text={t.timesFailed} /> : null}
-          {state === "none" ? <p className={styles.note}>{t.noTimes}</p> : null}
-          {state === "taken" ? <p className={styles.note}>{t.allTaken}</p> : null}
-        </div>
-        {times === undefined ? <div className={styles.loading} aria-hidden="true" /> : null}
-        {times && state !== "none" ? (
-          <ul className={styles.times}>
-            {times.times.map((time) => (
-              <li key={time.startsAt}>
-                <TimeTile
-                  title={bucharestTime(time.startsAt)}
-                  detail={time.priceRon === null ? t.takenTile : price(time.priceRon, t)}
-                  pressed={picked?.startsAt === time.startsAt}
-                  disabled={time.priceRon === null}
-                  onClick={() => onPick(time)}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <TimesList times={times} picked={picked} onPick={onPick} />
       </section>
     </div>
+  );
+}
+
+/** Every start of the day with its price; taken ones are marked, and never by whom. */
+export function TimesList({
+  times,
+  picked,
+  onPick,
+}: {
+  times: CourtTimes | null | undefined;
+  picked: CourtTime | null;
+  onPick: (time: CourtTime) => void;
+}) {
+  const t = useMessages().booking;
+  const state = times ? dayState(times.times) : null;
+  return (
+    <>
+      <div aria-live="polite">
+        {times === null ? <LoadFailed className={styles.note} text={t.timesFailed} /> : null}
+        {state === "none" ? <p className={styles.note}>{t.noTimes}</p> : null}
+        {state === "taken" ? <p className={styles.note}>{t.allTaken}</p> : null}
+      </div>
+      {times === undefined ? <div className={styles.loading} aria-hidden="true" /> : null}
+      {times && state !== "none" ? (
+        <ul className={styles.times}>
+          {times.times.map((time) => (
+            <li key={time.startsAt}>
+              <TimeTile
+                title={bucharestTime(time.startsAt)}
+                detail={time.priceRon === null ? t.takenTile : price(time.priceRon, t)}
+                pressed={picked?.startsAt === time.startsAt}
+                disabled={time.priceRon === null}
+                onClick={() => onPick(time)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }

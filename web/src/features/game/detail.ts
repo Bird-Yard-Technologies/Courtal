@@ -83,6 +83,15 @@ export function playerLevel(level: number | null | undefined, t: Texts, language
   return level == null ? t.unleveled : format(t.levelNumber, { level: levelText(level, language) });
 }
 
+/** Whether the venue moved the game's court, so that it no longer starts or ends with the game. */
+export function courtMoved(
+  game: Pick<GameDetail, "startsAt" | "endsAt">,
+  court: { startsAt: string; endsAt: string },
+): boolean {
+  const same = (a: string | null | undefined, b: string) => !!a && Date.parse(a) === Date.parse(b);
+  return !same(game.startsAt, court.startsAt) || !same(game.endsAt, court.endsAt);
+}
+
 /** The prototype's Google Maps search: the venue's name and the city. */
 export function mapsUrl(venueName: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venueName}, Cluj-Napoca`)}`;

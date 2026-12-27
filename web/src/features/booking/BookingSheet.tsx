@@ -12,10 +12,12 @@ import { format } from "@/i18n/messages";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { bucharestDate, bucharestTime, fullDate, longDate, spokenDate } from "@/lib/dates";
 import { useNow } from "@/lib/use-now";
+import { useToday } from "@/lib/use-today";
 
 import { bookingAction, venueImageSport } from "../courts/courts";
 import { useVenue } from "../courts/use-venues";
 import { GAME_SHEET } from "../game/GameSheet";
+import { organiseOn } from "../organise/court";
 import styles from "./booking.module.css";
 import {
   BOOKING_SHEET,
@@ -125,6 +127,8 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
     : null;
   const over = Date.parse(booking.endsAt) <= now.getTime();
   const until = booking.changeUntil;
+  const today = useToday();
+  const organise = over || !today ? null : organiseOn(booking, today);
   const status =
     booking.status === "cancelled"
       ? booking.cancelledBy === "venue"
@@ -177,6 +181,11 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
                   when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
                 })}
         </p>
+      ) : null}
+      {organise ? (
+        <Button variant="white" fullWidth className={styles.organise} onClick={() => openSheet(organise)}>
+          {t.organiseHere}
+        </Button>
       ) : null}
       {booking.status === "confirmed" && !over && !changeable && call ? (
         <a className={buttonClassName({ variant: "white", fullWidth: true })} href={call.href}>

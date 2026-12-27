@@ -21,8 +21,10 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
+import { bucharestDate, longDate } from "@/lib/dates";
 import { useToday } from "@/lib/use-today";
 
+import { BOOKING_SHEET, span } from "../booking/booking";
 import { openChat } from "../chat/open-chat";
 import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
 import { reportParam } from "../safety/safety-api";
@@ -33,6 +35,7 @@ import {
   askLabel,
   calendarUrl,
   closedNote,
+  courtMoved,
   heroDate,
   infoGrid,
   leavingIsLate,
@@ -473,6 +476,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 {t.addToCalendar}
               </a>
             ) : null}
+            {game.courtBooking && game.status === "scheduled" ? (
+              <CourtLine game={game} court={game.courtBooking} />
+            ) : null}
             {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
             {game.notes ? (
               <section className={styles.notes} aria-labelledby={`notes-${game.id}`}>
@@ -713,6 +719,54 @@ function PlayerRowView({ row, onOpen }: { row: PlayerRow; onOpen: () => void }) 
         />
       </svg>
     </button>
+  );
+}
+
+/** The court booked for the game (COURTAL-277). The organiser opens the booking from here. */
+function CourtLine({ game, court }: { game: GameDetail; court: NonNullable<GameDetail["courtBooking"]> }) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const moved = courtMoved(game, court);
+  const when = `${longDate(bucharestDate(court.startsAt), language)}, ${span(court)}`;
+  const text = format(t.courtBooked, { court: court.courtName });
+  return (
+    <>
+      {court.bookingId ? (
+        <button
+          type="button"
+          className={styles.maps}
+          onClick={() => openSheet(`${BOOKING_SHEET}:${court.bookingId}`)}
+        >
+          <CourtIcon />
+          {text}
+        </button>
+      ) : (
+        <p className={`${styles.maps} ${styles.courtLine}`}>
+          <CourtIcon />
+          {text}
+        </p>
+      )}
+      {moved ? (
+        <p className={styles.courtMoved}>
+          {format(court.bookingId ? t.courtMovedYours : t.courtMoved, { when })}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function CourtIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="m5 12.5 4.5 4.5L19 7.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

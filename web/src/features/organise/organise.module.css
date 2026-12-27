@@ -529,3 +529,12 @@ button.spot {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* The court booked with the game (COURTAL-277). */
+.courtCard {
+  margin-top: 12px;
+}
+
+.oldCourt > :last-child {
+  margin-top: 10px;
+}

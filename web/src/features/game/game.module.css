@@ -151,6 +151,24 @@
   text-decoration: none;
 }
 
+button.maps {
+  width: 100%;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.courtLine {
+  margin-bottom: 0;
+}
+
+.courtMoved {
+  margin: 8px 4px 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
 .maps svg {
   flex: none;
 }
