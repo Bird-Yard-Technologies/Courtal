@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -67,23 +68,54 @@ public class CourtPrices {
         long total = 0;
         for (int done = 0; done < lengthMinutes; done += STEP) {
             LocalDateTime at = LocalDateTime.ofInstant(startsAt.plusSeconds(done * 60L), Availability.ZONE);
-            int minute = at.getHour() * 60 + at.getMinute();
-            int perHour = court.pricePerHourRon();
-            for (Rule r : rules) {
-                if (!r.extra() && r.covers(court.id(), at.toLocalDate(), minute)) {
-                    perHour = member && r.memberPerHourRon() != null ? r.memberPerHourRon() : r.perHourRon();
-                    break;
-                }
-            }
-            for (Rule r : rules) {
-                if (r.extra() && r.covers(court.id(), at.toLocalDate(), minute)) {
-                    perHour += r.perHourRon();
-                    break;
-                }
-            }
+            int perHour = perHour(rules, court, at.toLocalDate(), at.getHour() * 60 + at.getMinute(), member);
             total += (long) perHour * Math.min(STEP, lengthMinutes - done);
         }
         return (int) ((total + 59) / 60);
+    }
+
+    /** What an hour costs at that minute of the day, extras included. */
+    private static int perHour(List<Rule> rules, Court court, LocalDate day, int minute, boolean member) {
+        int perHour = court.pricePerHourRon();
+        for (Rule r : rules) {
+            if (!r.extra() && r.covers(court.id(), day, minute)) {
+                perHour = member && r.memberPerHourRon() != null ? r.memberPerHourRon() : r.perHourRon();
+                break;
+            }
+        }
+        for (Rule r : rules) {
+            if (r.extra() && r.covers(court.id(), day, minute)) {
+                perHour += r.perHourRon();
+                break;
+            }
+        }
+        return perHour;
+    }
+
+    /** What an hour costs between two minutes of a day, extras included. */
+    public record DayPrice(int fromMinute, int toMinute, int perHourRon, int memberPerHourRon) {}
+
+    /** What an hour of a court costs through a day, for the hours it is open. */
+    public List<DayPrice> onDay(Court court, LocalDate day, List<Availability.Interval> open) {
+        List<Rule> rules = rules(court.venueId());
+        List<DayPrice> out = new ArrayList<>();
+        for (Availability.Interval hours : open) {
+            for (int minute = hours.opens(); minute < hours.closes(); minute += STEP) {
+                int full = perHour(rules, court, day, minute, false);
+                int member = perHour(rules, court, day, minute, true);
+                DayPrice last = out.isEmpty() ? null : out.getLast();
+                int to = Math.min(minute + STEP, hours.closes());
+                if (last != null
+                        && last.toMinute() == minute
+                        && last.perHourRon() == full
+                        && last.memberPerHourRon() == member) {
+                    out.set(out.size() - 1, new DayPrice(last.fromMinute(), to, full, member));
+                } else {
+                    out.add(new DayPrice(minute, to, full, member));
+                }
+            }
+        }
+        return out;
     }
 
     /** The venue's prices and extras, in its order. */

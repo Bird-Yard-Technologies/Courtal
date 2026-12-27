@@ -5566,6 +5566,38 @@ paths:
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
 
+  /api/v1/management/about:
+    put:
+      tags: [management-settings]
+      operationId: setManagedVenueAbout
+      summary: Say what players should know about the venue
+      description: |
+        A short text in the venue's own words, such as parking, changing rooms and rackets to rent. The WhatsApp bot
+        answers players' questions with it, in their language.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManagedVenueAbout"
+            example:
+              about: Parcare gratuită în fața bazei. Vestiare cu dușuri. Rachete de închiriat, 20 de lei.
+      responses:
+        "200":
+          description: The text as it was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedVenueAbout"
+              example:
+                about: Parcare gratuită în fața bazei. Vestiare cu dușuri. Rachete de închiriat, 20 de lei.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+
   /api/v1/management/members:
     get:
       tags: [management-members]
@@ -10029,7 +10061,7 @@ components:
       description: |
         A venue that uses the calendar (decision D31). Not a `Venue`, which is Courtal's public list of places; it can
         point to one.
-      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp, appBookings]
+      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp, appBookings, about]
       properties:
         id:
           type: string
@@ -10058,6 +10090,9 @@ components:
           $ref: "#/components/schemas/ManagedVenueWhatsApp"
         appBookings:
           $ref: "#/components/schemas/ManagedVenueAppBookings"
+        about:
+          type: [string, "null"]
+          description: What the venue tells players about itself. `null` when it wrote nothing.
 
     ManagedVenueSlug:
       type: string
@@ -10131,6 +10166,15 @@ components:
           oneOf:
             - $ref: "#/components/schemas/OpeningHoursInput"
             - type: "null"
+
+    ManagedVenueAbout:
+      type: object
+      required: [about]
+      properties:
+        about:
+          type: string
+          maxLength: 1000
+          description: Empty takes it away.
 
     ManagedVenueAppBookings:
       type: object
@@ -12087,6 +12131,7 @@ components:
           link: https://wa.me/40700000000?text=Rezervare%20demo
         appBookings:
           enabled: false
+        about: null
     ManagedVenueNew:
       summary: A new venue, before its first court
       value:
@@ -12139,6 +12184,7 @@ components:
           link: https://wa.me/40700000000?text=Rezervare%20demo
         appBookings:
           enabled: false
+        about: null
     ScheduleDay:
       summary: One day, every court
       value:

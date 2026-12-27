@@ -196,3 +196,14 @@
   margin: 0;
   accent-color: #0f2e2a;
 }
+
+.description {
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+.area {
+  resize: vertical;
+  font-weight: 400;
+  line-height: 1.4;
+}

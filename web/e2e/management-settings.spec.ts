@@ -272,6 +272,21 @@ test("one switch opens the venue for WhatsApp, and one for the app", async ({ pa
   await expect(whatsapp).toBeChecked();
 });
 
+test("the club writes what players ask about", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/players");
+  const about = field(page, "Ce întreabă jucătorii");
+  await expect(about).toHaveAccessibleDescription(/^Asistentul de pe WhatsApp răspunde/);
+  await about.fill("Parcare gratuită. ");
+  const save = page.getByRole("button", { name: "Salvează" });
+  await save.click();
+  await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
+  await expect(about).toHaveValue("Parcare gratuită.");
+  await expect(save).toBeDisabled();
+  await expectGood(page);
+  expect(calendar.changes).toEqual([{ call: "PUT about", body: { about: "Parcare gratuită. " } }]);
+});
+
 test("the rules start with usual values, and can change", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   await page.goto("/settings/players");
@@ -283,7 +298,8 @@ test("the rules start with usual values, and can change", async ({ page }) => {
   await field(page, "Cu cât timp înainte").selectOption({ label: "30 de zile" });
   await field(page, "Jucătorii pot anula până la").selectOption({ label: "12 ore înainte" });
   await expectGood(page);
-  await page.getByRole("button", { name: "Salvează" }).click();
+  // The first one saves what players ask about.
+  await page.getByRole("button", { name: "Salvează" }).last().click();
   await expect(page.getByText("60, 120 min, cu cel mult 30 de zile înainte")).toBeVisible();
   expect(calendar.changes).toEqual([
     {

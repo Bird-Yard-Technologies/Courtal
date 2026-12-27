@@ -60,6 +60,24 @@ class DemoCalendar implements VenueCalendar {
         return fold(VENUE.name()).contains(fold(text)) ? List.of(VENUE) : List.of();
     }
 
+    /** 100 lei an hour, 140 from 18:00 and 120 for members then; closed on the Sunday of the tests' week. */
+    @Override
+    public Info info(UUID venueId, LocalDate day) {
+        List<DayInfo> days = new ArrayList<>();
+        for (LocalDate d = day; d.isBefore(day.plusWeeks(1)); d = d.plusDays(1)) {
+            boolean closed = d.equals(LocalDate.of(2026, 12, 20));
+            days.add(new DayInfo(d, closed ? List.of() : List.of("08:00-22:00"), closed ? "Turneu" : null));
+        }
+        List<PriceInfo> prices =
+                List.of(new PriceInfo("08:00-18:00", 100, 100), new PriceInfo("18:00-22:00", 140, 120));
+        return new Info(
+                "Strada Exemplu 1, Cluj-Napoca",
+                "Parcare gratuită.",
+                VENUE.courts().stream()
+                        .map(c -> new CourtInfo(c.name(), c.sportIds(), "clay", null, days, prices))
+                        .toList());
+    }
+
     @Override
     public Optional<Venue> venue(UUID id) {
         return VENUE_ID.equals(id) ? Optional.of(VENUE) : Optional.empty();

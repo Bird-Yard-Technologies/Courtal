@@ -81,6 +81,24 @@ interface VenueCalendar {
         }
     }
 
+    /** What a player may ask about a venue. {@code address} and {@code about}, its own words, are null when not known. */
+    record Info(String address, String about, List<CourtInfo> courts) {}
+
+    /** {@code surface} and {@code indoor} are null when the venue did not say. {@code days} are a week. */
+    record CourtInfo(
+            String name,
+            List<String> sportIds,
+            String surface,
+            Boolean indoor,
+            List<DayInfo> days,
+            List<PriceInfo> prices) {}
+
+    /** When it is open: "08:00-22:00". With no hours it is closed, for {@code reason} when the venue gave one. */
+    record DayInfo(LocalDate day, List<String> hours, String reason) {}
+
+    /** What an hour costs on the first of the days, extras such as floodlights included. */
+    record PriceInfo(String hours, int perHourRon, int memberPerHourRon) {}
+
     /** Thrown when the calendar cannot be reached or answers something unexpected. */
     class Unavailable extends RuntimeException {
 
@@ -100,6 +118,9 @@ interface VenueCalendar {
 
     /** The court and price of one of {@link #availability}'s times, for the player with this phone number. */
     Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone);
+
+    /** The hours of the week from {@code day} on, the prices of that day, and what else is known about a venue. */
+    Info info(UUID venueId, LocalDate day);
 
     Outcome book(UUID venueId, NewBooking booking, UUID idempotencyKey);
 

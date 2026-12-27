@@ -533,3 +533,17 @@
 .lengths .tick {
   min-width: 6.5rem;
 }
+
+/* ---------- What players should know (COURTAL-279) ---------- */
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 44rem;
+  margin-top: 24px;
+}
+
+.about > :first-child {
+  width: 100%;
+}

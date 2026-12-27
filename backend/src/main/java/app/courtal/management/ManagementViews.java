@@ -74,7 +74,8 @@ public class ManagementViews {
                 rules(v),
                 prices(prices.rules(v.id())),
                 new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())),
-                new ManagedVenueAppBookingsDto(v.appBookingsEnabled()));
+                new ManagedVenueAppBookingsDto(v.appBookingsEnabled()),
+                v.about());
     }
 
     /** How courts are booked in the app, by the venue's id in Courtal's list; only the venues that have it on. */

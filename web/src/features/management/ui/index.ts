@@ -1,4 +1,4 @@
-export { Button, ChoiceRow, IconButton, ListField, TextField, TickBox, type ButtonProps } from "./controls";
+export { Button, ChoiceRow, IconButton, ListField, TextArea, TextField, TickBox, type ButtonProps } from "./controls";
 export { Icon, type IconName } from "./Icon";
 export { Notice, type NoticeContent } from "./Notice";
 export { SidePanel } from "./SidePanel";

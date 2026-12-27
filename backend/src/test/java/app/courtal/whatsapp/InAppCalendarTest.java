@@ -88,6 +88,35 @@ class InAppCalendarTest extends IntegrationTest {
     }
 
     @Test
+    void whatAPlayerMayAskAboutTheVenueComesFromTheCalendar() {
+        int weekday = day.getDayOfWeek().getValue();
+        prices.replace(
+                venue,
+                List.of(
+                        new CourtPrices.Rule(
+                                false, List.of(), List.of(weekday), 16 * 60, 22 * 60, null, null, 150, 130),
+                        new CourtPrices.Rule(
+                                true, List.of(), List.of(weekday), 20 * 60, 22 * 60, null, null, 10, null)));
+        store.addClosedDay(venue, null, day.plusDays(1), "Turneu");
+        store.setAbout(venue, "Parcare gratuită.");
+
+        VenueCalendar.Info info = calendar.info(venue, day);
+
+        assertThat(info.address()).as("not in Courtal's list").isNull();
+        assertThat(info.about()).isEqualTo("Parcare gratuită.");
+        VenueCalendar.CourtInfo one = info.courts().getFirst();
+        assertThat(one.indoor()).isFalse();
+        assertThat(one.days()).hasSize(7);
+        assertThat(one.days().get(0)).isEqualTo(new VenueCalendar.DayInfo(day, List.of("08:00-22:00"), null));
+        assertThat(one.days().get(1)).isEqualTo(new VenueCalendar.DayInfo(day.plusDays(1), List.of(), "Turneu"));
+        assertThat(one.prices())
+                .containsExactly(
+                        new VenueCalendar.PriceInfo("08:00-16:00", 100, 100),
+                        new VenueCalendar.PriceInfo("16:00-20:00", 150, 130),
+                        new VenueCalendar.PriceInfo("20:00-22:00", 160, 140));
+    }
+
+    @Test
     void aBookingAppearsInTheCalendarAtTheCourtsPriceNotPaid() {
         Outcome o = calendar.book(venue, tennis("19:00", 90, "+40700000001"), UUID.randomUUID());
         assertThat(o.refusal()).isNull();

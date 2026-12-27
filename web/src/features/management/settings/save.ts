@@ -91,6 +91,13 @@ export function setWhatsApp(enabled: boolean, api: ApiClient = browserApi()) {
   );
 }
 
+/** What the venue tells players about itself. Empty takes it away. */
+export function saveAbout(about: string, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["ManagedVenueAbout"]>(async () =>
+    api.PUT("/api/v1/management/about", { body: { about }, headers: await csrfHeaders(api) }),
+  );
+}
+
 export function setAppBookings(enabled: boolean, api: ApiClient = browserApi()) {
   return outcomeOf<Schemas["ManagedVenueAppBookings"]>(async () =>
     api.PUT("/api/v1/management/app-bookings", { body: { enabled }, headers: await csrfHeaders(api) }),

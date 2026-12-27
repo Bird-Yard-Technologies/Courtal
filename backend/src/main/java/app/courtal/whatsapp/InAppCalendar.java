@@ -1,6 +1,7 @@
 package app.courtal.whatsapp;
 
 import app.courtal.common.text.Accents;
+import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
@@ -84,6 +85,41 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public Info info(UUID venueId, LocalDate day) {
+        CalendarStore.Venue v = store.venue(venueId).orElseThrow(() -> new Unavailable("The venue is gone"));
+        List<CourtInfo> courts = new ArrayList<>();
+        for (CalendarStore.Court c : store.courts(venueId, true)) {
+            List<DayInfo> days = new ArrayList<>();
+            for (LocalDate d = day; d.isBefore(day.plusWeeks(1)); d = d.plusDays(1)) {
+                List<Availability.Interval> open = store.hoursOn(c, d);
+                days.add(new DayInfo(
+                        d,
+                        open.stream().map(i -> hours(i.opens(), i.closes())).toList(),
+                        open.isEmpty()
+                                ? store.closedReason(c, d)
+                                        .filter(r -> !r.isBlank())
+                                        .orElse(null)
+                                : null));
+            }
+            courts.add(new CourtInfo(
+                    c.name(),
+                    c.sportIds(),
+                    c.surface(),
+                    c.indoor(),
+                    days,
+                    prices.onDay(c, day, store.hoursOn(c, day)).stream()
+                            .map(p -> new PriceInfo(
+                                    hours(p.fromMinute(), p.toMinute()), p.perHourRon(), p.memberPerHourRon()))
+                            .toList()));
+        }
+        return new Info(listed(v, "address"), v.about(), courts);
+    }
+
+    private static String hours(int from, int to) {
+        return "%02d:%02d-%02d:%02d".formatted(from / 60, from % 60, to / 60, to % 60);
+    }
+
+    @Override
     public Outcome book(UUID venueId, NewBooking b, UUID idempotencyKey) {
         return outcome(players.book(
                 venueId,
@@ -120,7 +156,7 @@ class InAppCalendar implements VenueCalendar {
                 v.id(),
                 v.slug(),
                 v.name(),
-                phone(v),
+                listed(v, "phone"),
                 courts,
                 new Rules(
                         "instant",
@@ -131,11 +167,14 @@ class InAppCalendar implements VenueCalendar {
                         v.cancelNoticeMinutes()));
     }
 
-    /** The number people book at, from the venue's page in Courtal's list. */
-    private String phone(CalendarStore.Venue v) {
+    /** The number people book at, or the address, from the venue's page in Courtal's list. */
+    private String listed(CalendarStore.Venue v, String column) {
         return v.courtalVenueId() == null
                 ? null
-                : jdbc.queryForList("SELECT phone FROM venues WHERE id = ?", String.class, v.courtalVenueId()).stream()
+                : jdbc
+                        .queryForList(
+                                "SELECT " + column + " FROM venues WHERE id = ?", String.class, v.courtalVenueId())
+                        .stream()
                         .filter(p -> p != null && !p.isBlank())
                         .findFirst()
                         .orElse(null);
