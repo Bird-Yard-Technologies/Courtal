@@ -10,7 +10,6 @@ import app.courtal.api.model.SeriesDto;
 import app.courtal.api.model.SeriesUpdateDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.error.ProblemHandler;
-import app.courtal.notification.Notifications;
 import app.courtal.user.Language;
 import app.courtal.user.RequestLanguage;
 import app.courtal.user.UserRepository;
@@ -31,7 +30,6 @@ class GameController implements GamesApi {
     private final PlayedWith playedWith;
     private final GameSeries series;
     private final GameCalendars calendars;
-    private final Notifications notifications;
 
     GameController(
             GameService service,
@@ -40,8 +38,7 @@ class GameController implements GamesApi {
             GameForms forms,
             PlayedWith playedWith,
             GameSeries series,
-            GameCalendars calendars,
-            Notifications notifications) {
+            GameCalendars calendars) {
         this.service = service;
         this.mapper = mapper;
         this.users = users;
@@ -49,7 +46,6 @@ class GameController implements GamesApi {
         this.playedWith = playedWith;
         this.series = series;
         this.calendars = calendars;
-        this.notifications = notifications;
     }
 
     @Override
@@ -63,9 +59,7 @@ class GameController implements GamesApi {
     @Override
     public ResponseEntity<GameDto> getGame(UUID gameId) {
         UUID me = CurrentUser.id();
-        Game game = service.get(me, gameId);
-        notifications.gameOpened(me, gameId);
-        return ResponseEntity.ok(mapper.toDto(game, language(me)));
+        return ResponseEntity.ok(mapper.toDto(service.get(me, gameId), language(me)));
     }
 
     @Override

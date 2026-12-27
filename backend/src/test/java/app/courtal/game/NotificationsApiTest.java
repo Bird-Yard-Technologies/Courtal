@@ -154,7 +154,7 @@ class NotificationsApiTest extends GameTestSupport {
                         + tomorrow.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)) + " at 20:30, "
                         + venueName(game) + ".");
         // Seen once the game is open, from the app or from the link in the email (COURTAL-364).
-        ok(call(mara.token(), "GET", "/api/v1/games/" + game.get("id").asString(), null));
+        ok(detail(mara, game));
         ok(call(
                 ioana.token(),
                 "GET",

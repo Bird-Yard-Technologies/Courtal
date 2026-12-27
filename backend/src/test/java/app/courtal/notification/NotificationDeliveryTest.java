@@ -256,7 +256,7 @@ class NotificationDeliveryTest extends GameTestSupport {
 
         // Seen in the app before the email went out: no email.
         ok(call(andrei.token(), "PUT", path, body.put("startTime", "18:00")));
-        ok(call(mara.token(), "GET", path, null));
+        ok(detail(mara, game));
         twoMinutesLater();
         assertThat(inbox().get("messages_count").asInt()).isEqualTo(2);
     }
