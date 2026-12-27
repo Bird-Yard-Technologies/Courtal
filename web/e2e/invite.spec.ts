@@ -392,7 +392,7 @@ test.describe("The invite page, signed in", () => {
       },
     ]);
     // No time and no court yet: nothing for a calendar or a map.
-    await expect(page.getByRole("link")).toHaveCount(0);
+    await expect(page.getByRole("link")).toHaveText(["Open the game"]);
   });
 
   test("shows You're in when you already are, and that you asked when you wait", async ({ page }) => {
