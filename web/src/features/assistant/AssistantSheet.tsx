@@ -60,7 +60,10 @@ export function AssistantSheet() {
       ) : null}
       {voice?.available && talking ? (
         <>
-          <Orb phase={talk.phase} label={microphone || talk.phase !== "listening" ? t[talk.phase] : t.typeHere} />
+          <Orb
+            phase={talk.phase}
+            label={microphone || talk.phase !== "listening" ? t[talk.phase] : t.typeHere}
+          />
           <TimeLeft endsAt={stage.endsAt} />
           {!microphone ? <p className={styles.note}>{t.noMicrophone}</p> : null}
           <Words talk={talk} />
@@ -168,7 +171,12 @@ function Question({
     <section ref={card} className={styles.question} aria-label={t.question}>
       <p className={styles.questionText}>{question.text}</p>
       <div className={styles.answers}>
-        <Button size="medium" variant="fresh" aria-disabled={busy || undefined} onClick={() => void send(false)}>
+        <Button
+          size="medium"
+          variant="fresh"
+          aria-disabled={busy || undefined}
+          onClick={() => void send(false)}
+        >
           {t.no}
         </Button>
         <Button size="medium" aria-disabled={busy || undefined} onClick={() => void send(true)}>

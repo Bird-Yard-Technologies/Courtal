@@ -85,7 +85,11 @@ export function follow(talk: Talk, event: TalkEvent): Talk {
     case "response.done":
       return event.response?.status === "cancelled" ? { ...talk, phase: "listening" } : talk;
     case "typed":
-      return { ...talk, phase: "thinking", lines: [...talk.lines, { id, who: "you", text: event.text ?? "" }] };
+      return {
+        ...talk,
+        phase: "thinking",
+        lines: [...talk.lines, { id, who: "you", text: event.text ?? "" }],
+      };
     case "answered":
       return { ...talk, phase: "thinking", question: null };
     default:

@@ -54,8 +54,7 @@ export const test = base.extend<Options>({
     // No voice assistant on this server unless a test turns it on (e2e/assistant.spec.ts).
     await page.route(
       (url) => url.pathname === "/api/v1/me/voice",
-      (route) =>
-        route.fulfill({ json: { available: false, secondsLeft: 0, limit: null, resumesOn: null } }),
+      (route) => route.fulfill({ json: { available: false, secondsLeft: 0, limit: null, resumesOn: null } }),
     );
     // No notifications unless a test has some (e2e/notification-list.spec.ts): the mock server's examples would
     // put a badge on Home's bell in every test.

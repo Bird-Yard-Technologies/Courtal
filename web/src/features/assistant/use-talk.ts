@@ -80,11 +80,14 @@ export function useTalk(open: boolean) {
   async function type(text: string): Promise<boolean> {
     if (stage.name !== "talking") return false;
     try {
-      const { response } = await browserApi().POST("/api/v1/me/voice-conversations/{conversationId}/messages", {
-        params: { path: { conversationId: stage.id } },
-        body: { text },
-        headers: await csrfHeaders(),
-      });
+      const { response } = await browserApi().POST(
+        "/api/v1/me/voice-conversations/{conversationId}/messages",
+        {
+          params: { path: { conversationId: stage.id } },
+          body: { text },
+          headers: await csrfHeaders(),
+        },
+      );
       if (!response.ok) return false;
       setTalk((before) => follow(before, { type: "typed", item_id: `typed-${before.lines.length}`, text }));
       return true;
@@ -110,5 +113,13 @@ export function useTalk(open: boolean) {
     }
   }
 
-  return { stage, talk, microphone, start, stop: () => finish({ name: "ended", because: "finished" }), type, answer };
+  return {
+    stage,
+    talk,
+    microphone,
+    start,
+    stop: () => finish({ name: "ended", because: "finished" }),
+    type,
+    answer,
+  };
 }

@@ -32,7 +32,11 @@ export function useVoice(enabled: boolean): Voice | null | undefined {
     () => version,
     () => 0,
   );
-  return useLoaded(enabled ? "voice" : null, async () => must((await browserApi().GET("/api/v1/me/voice")).data), now);
+  return useLoaded(
+    enabled ? "voice" : null,
+    async () => must((await browserApi().GET("/api/v1/me/voice")).data),
+    now,
+  );
 }
 
 /* The player agreed that their voice goes to OpenAI: from then on, a tap on the button starts at once. */

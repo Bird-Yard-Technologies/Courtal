@@ -31,10 +31,12 @@ describe("a conversation with the assistant", () => {
     expect(NEW_TALK.phase).toBe("listening");
     expect(after({ type: "input_audio_buffer.committed", item_id: "a" }).phase).toBe("thinking");
     expect(after({ type: "output_audio_buffer.started" }).phase).toBe("speaking");
-    expect(after({ type: "output_audio_buffer.started" }, { type: "output_audio_buffer.stopped" }).phase).toBe(
+    expect(
+      after({ type: "output_audio_buffer.started" }, { type: "output_audio_buffer.stopped" }).phase,
+    ).toBe("listening");
+    expect(after(asked, { type: "response.done", response: { status: "cancelled" } }).phase).toBe(
       "listening",
     );
-    expect(after(asked, { type: "response.done", response: { status: "cancelled" } }).phase).toBe("listening");
   });
 
   test("the question stays while it is said, and goes when it is answered or left behind", () => {

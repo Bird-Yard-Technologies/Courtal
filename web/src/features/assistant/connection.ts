@@ -100,7 +100,8 @@ export function talk(withMicrophone: boolean, handlers: Handlers): () => void {
     peer.onconnectionstatechange = () => {
       window.clearTimeout(losing);
       if (peer.connectionState === "failed" || peer.connectionState === "closed") void lost();
-      if (peer.connectionState === "disconnected") losing = window.setTimeout(() => void lost(), RECONNECT_MS);
+      if (peer.connectionState === "disconnected")
+        losing = window.setTimeout(() => void lost(), RECONNECT_MS);
     };
     if (microphone) for (const track of microphone.getTracks()) peer.addTrack(track, microphone);
     else peer.addTransceiver("audio", { direction: "recvonly" });
