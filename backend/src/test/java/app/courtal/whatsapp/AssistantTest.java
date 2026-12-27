@@ -237,8 +237,8 @@ class AssistantTest {
     @Test
     void remindersAreTurnedOnInAnyWords() {
         model.then(call("set_reminders", Map.of("on", true)));
-        Sent s = say("vreau iar să-mi amintești de rezervări");
-        assertThat(s.body()).startsWith("Gata. Îți reamintesc aici de fiecare rezervare");
+        assertThat(write("vreau iar să-mi amintești de rezervări").body())
+                .startsWith("Gata. Îți reamintesc aici de fiecare rezervare");
         assertThat(chats.reminders).containsValue(true);
     }
 

@@ -191,7 +191,7 @@ class GamesWithACourtTest extends ManagementTestSupport {
 
     @Test
     void theGameIsRemindedAtTheCourtsTimesAndTheOneWhoBookedOnce() throws Exception {
-        JsonNode game = create(ana, with(game("19:00"), "book"));
+        JsonNode game = create(ana, with(game("19:00").put("linkJoin", "instant"), "book"));
         ok(joinByLink(vlad, game, null));
         Instant start = OffsetDateTime.parse(at(day, "19:00")).toInstant();
         Instant dayBefore = start.atZone(Availability.ZONE).minusDays(1).toInstant();
@@ -214,8 +214,7 @@ class GamesWithACourtTest extends ManagementTestSupport {
         return jdbc.queryForList(
                 "SELECT type || ': ' || text FROM notifications WHERE user_id = ? AND type LIKE '%reminder'"
                         + " ORDER BY created_at",
-                String.class,
-                who.id());
+                String.class, who.id());
     }
 
     @Test
