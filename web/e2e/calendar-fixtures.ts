@@ -299,10 +299,40 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   return calendar;
 }
 
-/** The settings' side of the backend: the courts and their order (COURTAL-241). */
+/** The settings' side of the backend: the courts, the hours and how players book (COURTAL-241 and COURTAL-242). */
 async function setUpSettings(page: Page, calendar: Calendar) {
   let added = 0;
   const outside = () => ({ count: calendar.outside.length, bookings: calendar.outside });
+  await page.route(
+    /\/api\/v1\/management\/(opening-hours|closed-days(\/[^/]+)?|booking-rules|whatsapp|app-bookings)$/,
+    (route) => {
+      const request = route.request();
+      const [, , , , kind, id] = new URL(request.url()).pathname.split("/");
+      const body = request.postDataJSON();
+      calendar.changes.push({ call: [request.method(), id ?? kind].join(" "), body });
+      if (calendar.refuse)
+        return route.fulfill({ status: calendar.refuse, json: { status: calendar.refuse } });
+      const { venue } = calendar;
+      if (kind === "opening-hours") {
+        venue.openingHours = body;
+        return route.fulfill({ json: { openingHours: body, outside: outside() } });
+      }
+      if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
+      if (kind === "app-bookings") return route.fulfill({ json: (venue.appBookings = body) });
+      if (kind === "whatsapp") {
+        venue.whatsapp = { ...venue.whatsapp, ...body };
+        return route.fulfill({ json: venue.whatsapp });
+      }
+      if (request.method() === "DELETE") {
+        venue.closedDays = venue.closedDays.filter((day) => day.id !== id);
+        return route.fulfill({ status: 204 });
+      }
+      added += 1;
+      const closedDay = { courtId: null, reason: null, ...body, id: `closed-${added}` };
+      venue.closedDays = [...venue.closedDays, closedDay];
+      return route.fulfill({ status: 201, json: { closedDay, outside: outside() } });
+    },
+  );
   await page.route(/\/api\/v1\/management\/(courts(\/[^/]+)?|court-order)$/, (route) => {
     const request = route.request();
     const [, , , , kind, id] = new URL(request.url()).pathname.split("/");
