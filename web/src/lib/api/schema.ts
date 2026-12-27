@@ -6256,6 +6256,7 @@ export interface components {
             openingHours: components["schemas"]["OpeningHours"] | null;
         };
         ManagedCourtInput: {
+            /** @description Not the name of another court in use, whatever its capitals. */
             name: string;
             /** @description Ids from the reference data, each once. */
             sportIds: string[];

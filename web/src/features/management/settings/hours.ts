@@ -2,6 +2,8 @@ import type { components } from "@/lib/api/schema";
 import { addDays, weekdayOf } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
+import type { ClosedDay } from "./save";
+
 /*
  * Opening hours, for a venue or for a court with its own. Every change here keeps them right: a day's hours never
  * overlap, each ends after it starts, and all are on the hour or the half hour.
@@ -53,6 +55,36 @@ export const setDay = (days: readonly Day[], weekday: Day["weekday"], hours: Int
 /** The hours for a day that opens again: those of the first open day. */
 export const openHours = (days: readonly Day[]): Interval[] =>
   days.find(({ hours }) => hours.length > 0)?.hours ?? USUAL;
+
+/** Days in a row on which the same is closed, for the same reason. */
+export type Closure = { from: string; to: string; courtIds: (string | null)[]; days: ClosedDay[] };
+
+/** The closed days as closures, soonest first: a court closed all winter is one, not one for each day (COURTAL-351). */
+export function closuresOf(closedDays: readonly ClosedDay[]): Closure[] {
+  // What closes on one day for one reason.
+  const byDay = new Map<string, ClosedDay[]>();
+  for (const day of [...closedDays].sort((a, b) => a.date.localeCompare(b.date))) {
+    const key = `${day.date} ${day.reason ?? ""}`;
+    byDay.set(key, [...(byDay.get(key) ?? []), day]);
+  }
+  const closures: Closure[] = [];
+  const last = new Map<string, Closure>();
+  for (const days of byDay.values()) {
+    const { date, reason } = days[0];
+    const courtIds = days.map(({ courtId }) => courtId).sort();
+    const same = `${courtIds.join()} ${reason ?? ""}`;
+    const before = last.get(same);
+    if (before && addDays(before.to, 1) === date) {
+      before.to = date;
+      before.days.push(...days);
+    } else {
+      const closure = { from: date, to: date, courtIds, days: [...days] };
+      last.set(same, closure);
+      closures.push(closure);
+    }
+  }
+  return closures;
+}
 
 const range = (from: number, to: number) => {
   const times: string[] = [];

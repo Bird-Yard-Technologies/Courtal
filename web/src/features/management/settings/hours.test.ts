@@ -12,6 +12,7 @@ import {
   setTime,
   weekdayName,
   type Day,
+  closuresOf,
 } from "./hours";
 
 const at = (opensAt: string, closesAt: string) => ({ opensAt, closesAt });
@@ -68,5 +69,40 @@ describe("a day", () => {
     // An evening only: half an hour in the middle.
     expect(addBreak([at("18:00", "22:00")])).toEqual([at("18:00", "19:30"), at("20:00", "22:00")]);
     expect(addBreak([at("18:00", "19:00")])).toBeNull();
+  });
+});
+
+describe("the closed days", () => {
+  const day = (date: string, courtId: string | null = null, reason: string | null = null) => ({
+    id: `${date} ${courtId}`,
+    date,
+    courtId,
+    reason,
+  });
+
+  it("are one closure while the same courts stay closed for the same reason (COURTAL-351)", () => {
+    const winter = ["2026-12-30", "2026-12-31", "2027-01-01"].flatMap((date) => [
+      day(date, "court-5", "Iarna"),
+      day(date, "court-4", "Iarna"),
+    ]);
+    const closures = closuresOf([
+      ...winter,
+      day("2026-12-31", null, "Revelion"),
+      day("2027-01-03", "court-4", "Iarna"),
+    ]);
+    expect(closures.map(({ from, to, courtIds, days }) => [from, to, courtIds, days.length])).toEqual([
+      ["2026-12-30", "2027-01-01", ["court-4", "court-5"], 6],
+      ["2026-12-31", "2026-12-31", [null], 1],
+      ["2027-01-03", "2027-01-03", ["court-4"], 1],
+    ]);
+    expect(closuresOf([])).toEqual([]);
+  });
+
+  it("start again after a day that is open", () => {
+    const closures = closuresOf([day("2026-12-24"), day("2026-12-26"), day("2026-12-27")]);
+    expect(closures.map(({ from, to }) => [from, to])).toEqual([
+      ["2026-12-24", "2026-12-24"],
+      ["2026-12-26", "2026-12-27"],
+    ]);
   });
 });

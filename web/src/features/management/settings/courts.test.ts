@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstCourt, inputOf, moved, nextName, priceFrom, withSport } from "./courts";
+import { firstCourt, hasName, inputOf, moved, nextName, priceFrom, withSport } from "./courts";
 
 describe("the next court's name", () => {
   const usual = (n: number) => `Teren ${n}`;
@@ -40,4 +40,10 @@ it("brings the sport's usual surface, and keeps one it is played on too", () => 
 it("moves a court by one", () => {
   expect(moved(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
   expect(moved(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+});
+
+it("knows a name another court has, whatever its capitals", () => {
+  const courts = [{ name: "Teren 1" }, { name: "Terenul mic" }];
+  expect(hasName(courts, " terenul MIC ")).toBe(true);
+  expect(hasName(courts, "Teren 2")).toBe(false);
 });

@@ -4,10 +4,11 @@ import { useRef, useState, type SyntheticEvent } from "react";
 
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import { bucharestToday, fullDate } from "@/lib/dates";
+import { bucharestToday, dateWithYear, fullDate } from "@/lib/dates";
 
 import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
+import { closuresOf, type Closure } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { Outside, type BookingsOutside } from "./Outside";
 import { addClosedDay, removeClosedDay, saveHours, type ClosedDay } from "./save";
@@ -110,11 +111,11 @@ export function HoursSettings() {
       <section className={styles.part2}>
         <h2>{t.closedDays}</h2>
         <p className={styles.quiet}>{t.closedDaysText}</p>
-        {venue.closedDays.length > 0 && <ClosedDays onOpen={(day) => void open(day)} />}
         <CloseDay onClose={close} />
         <p role="alert" className={styles.problem}>
           {failed === "day" ? messages.management.actionFailed : ""}
         </p>
+        {venue.closedDays.length > 0 && <ClosedDays onOpen={(day) => void open(day)} />}
       </section>
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </>
@@ -122,26 +123,72 @@ export function HoursSettings() {
 }
 
 function ClosedDays({ onOpen }: { onOpen: (day: ClosedDay) => void }) {
-  const t = useMessages().venueSettings;
-  const language = useLanguage();
   const venue = useVenue();
   return (
     <ul className={styles.list}>
-      {venue.closedDays.map((day) => {
-        const court = venue.courts.find(({ id }) => id === day.courtId);
-        const date = fullDate(day.date, language);
-        const about = [day.courtId ? court?.name : t.wholeVenue, day.reason].filter(Boolean).join(", ");
-        return (
-          <li key={day.id} className={styles.closedDay}>
-            <div>
-              <h3>{date}</h3>
-              <span>{about}</span>
-            </div>
-            <IconButton icon="close" label={format(t.openDay, { day: date })} onClick={() => onOpen(day)} />
-          </li>
-        );
-      })}
+      {closuresOf(venue.closedDays).map((closure) => (
+        <ClosureRow key={closure.days[0].id} closure={closure} onOpen={onOpen} />
+      ))}
     </ul>
+  );
+}
+
+/** One closed day with its button, or several in a row that unfold to one row each. */
+function ClosureRow({ closure, onOpen }: { closure: Closure; onOpen: (day: ClosedDay) => void }) {
+  const t = useMessages().venueSettings;
+  const language = useLanguage();
+  const venue = useVenue();
+  const [unfolded, setUnfolded] = useState(false);
+  const { from, to, courtIds, days } = closure;
+  const nameOf = (courtId: string | null) =>
+    courtId ? venue.courts.find(({ id }) => id === courtId)?.name : t.wholeVenue;
+  // In the venue's order, not that of their ids.
+  const names = [null, ...venue.courts.map(({ id }) => id)].filter((id) => courtIds.includes(id)).map(nameOf);
+  const about = [...names, days[0].reason].filter(Boolean).join(", ");
+  if (days.length === 1) {
+    const date = fullDate(from, language);
+    return (
+      <li className={styles.closedDay}>
+        <div>
+          <h3>{date}</h3>
+          <span>{about}</span>
+        </div>
+        <IconButton icon="close" label={format(t.openDay, { day: date })} onClick={() => onOpen(days[0])} />
+      </li>
+    );
+  }
+  const title =
+    from === to
+      ? fullDate(from, language)
+      : format(t.closedFromTo, { from: dateWithYear(from, language), to: dateWithYear(to, language) });
+  return (
+    <li>
+      <details className={styles.closure} onToggle={(event) => setUnfolded(event.currentTarget.open)}>
+        <summary>
+          <h3>{title}</h3>
+          <span>{about}</span>
+        </summary>
+        {unfolded && (
+          <ul>
+            {days.map((day) => {
+              const date = [fullDate(day.date, language), courtIds.length > 1 && nameOf(day.courtId)]
+                .filter(Boolean)
+                .join(", ");
+              return (
+                <li key={day.id} className={styles.closedDay}>
+                  <span>{date}</span>
+                  <IconButton
+                    icon="close"
+                    label={format(t.openDay, { day: date })}
+                    onClick={() => onOpen(day)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </details>
+    </li>
   );
 }
 

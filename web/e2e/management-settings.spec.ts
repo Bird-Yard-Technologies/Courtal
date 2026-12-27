@@ -246,6 +246,38 @@ test("closing a day, and opening it again", async ({ page }) => {
   ]);
 });
 
+test("a long closure is one row that unfolds, after the form (COURTAL-351)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.closedDays = ["2026-12-30", "2026-12-31", "2027-01-01"].flatMap((date) =>
+    ["court-2", "court-3"].map((courtId) => ({ id: `${date}-${courtId}`, date, courtId, reason: "Iarna" })),
+  );
+  await page.goto("/settings/hours");
+  const closure = page.getByRole("listitem").filter({ hasText: "30 dec 2026 până pe 1 ian 2027" });
+  await expect(closure).toContainText("Teren 2, Teren 3, Iarna");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await closure.getByText("30 dec 2026 până pe 1 ian 2027").click();
+  await expectGood(page);
+  await page.getByRole("button", { name: "Deschide din nou Vineri 1 ianuarie, Teren 3" }).click();
+  // Teren 2 is still closed that day, so it is a closure of its own.
+  await expect(page.getByText("30 dec 2026 până pe 31 dec 2026")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vineri 1 ianuarie" })).toBeVisible();
+  expect(calendar.changes.map(({ call }) => call)).toEqual(["DELETE 2027-01-01-court-3"]);
+});
+
+test("a court cannot have the name of another one (COURTAL-351)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Modifică Teren 1" }).click();
+  await field(page, "Nume").fill("teren 2");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Alt teren are deja numele acesta.")).toBeVisible();
+  await expect(field(page, "Nume")).toBeFocused();
+  expect(calendar.changes).toEqual([]);
+  await field(page, "Nume").fill("Teren 9");
+  await page.keyboard.press("Enter");
+  await expect(row(page, "Teren 9")).toBeVisible();
+});
+
 test("one switch opens the venue for WhatsApp, and one for the app", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.venue.whatsapp = { enabled: false, link: "https://wa.me/40700000000?text=Rezervare%20demo" };
