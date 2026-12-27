@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api/schema";
 import { format, type Messages } from "@/i18n/messages";
+import { addDays, bucharestDate, longDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 export type Chat = components["schemas"]["Chat"];
@@ -28,8 +29,11 @@ export function mergeMessages(
 
 export type ChatRow =
   | { kind: "system"; id: string; text: string }
-  | { kind: "mine"; id: string; text: string }
-  | { kind: "other"; id: string; name: string; text: string };
+  | { kind: "mine"; id: string; text: string; sentAt: string }
+  | { kind: "other"; id: string; name: string; text: string; sentAt: string };
+
+/** A chat with the days between its messages: "Yesterday", then that day's. */
+export type DayRow = { kind: "day"; id: string; text: string };
 
 /** The text of each system message (the `ChatSystemKey` list in the API contract). */
 export function systemText(
@@ -71,12 +75,45 @@ export function chatRows(
       const text = systemText(m.systemKey, organiser, t, m.about);
       if (text) rows.push({ kind: "system", id: m.id, text });
     } else if (myId && m.sender?.userId === myId) {
-      rows.push({ kind: "mine", id: m.id, text: m.text ?? "" });
+      rows.push({ kind: "mine", id: m.id, text: m.text ?? "", sentAt: m.sentAt });
     } else {
-      rows.push({ kind: "other", id: m.id, name: m.sender?.firstName ?? "", text: m.text ?? "" });
+      rows.push({
+        kind: "other",
+        id: m.id,
+        name: m.sender?.firstName ?? "",
+        text: m.text ?? "",
+        sentAt: m.sentAt,
+      });
     }
   }
   return rows;
+}
+
+/**
+ * Puts the day before its first message, in Cluj's time: "Today", "Yesterday", "Sat 12 December". Lines from the
+ * system have no time of their own and stay with the messages around them.
+ */
+export function withDays(
+  rows: readonly ChatRow[],
+  today: string,
+  t: Messages["chat"],
+  language: Language,
+): (ChatRow | DayRow)[] {
+  const out: (ChatRow | DayRow)[] = [];
+  let day: string | null = null;
+  for (const row of rows) {
+    if (row.kind !== "system") {
+      const its = bucharestDate(row.sentAt);
+      if (its !== day) {
+        const text =
+          its === today ? t.today : its === addDays(today, -1) ? t.yesterday : longDate(its, language);
+        out.push({ kind: "day", id: `day-${its}`, text });
+        day = its;
+      }
+    }
+    out.push(row);
+  }
+  return out;
 }
 
 /**

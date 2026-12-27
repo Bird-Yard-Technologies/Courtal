@@ -11,7 +11,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +54,8 @@ public class CourtPrices {
 
     /** Rules, opening hours and bookings by players are all on the half hour; an admin's booking may not be. */
     private static final int STEP = 5;
+
+    private static final int HALF_HOUR = 30;
 
     private final JdbcTemplate jdbc;
 
@@ -116,6 +121,23 @@ public class CourtPrices {
             }
         }
         return out;
+    }
+
+    /** The least an hour costs without a membership in the days from {@code first}, while the courts are open. */
+    public OptionalInt lowest(
+            UUID venueId,
+            Map<Court, Map<Integer, List<Availability.Interval>>> hoursByCourt,
+            LocalDate first,
+            int days) {
+        List<Rule> rules = rules(venueId);
+        return hoursByCourt.entrySet().stream()
+                .flatMapToInt(court -> first.datesUntil(first.plusDays(days))
+                        .flatMapToInt(day ->
+                                court.getValue().getOrDefault(day.getDayOfWeek().getValue(), List.of()).stream()
+                                        .flatMapToInt(open -> IntStream.iterate(
+                                                        open.opens(), m -> m < open.closes(), m -> m + HALF_HOUR)
+                                                .map(m -> perHour(rules, court.getKey(), day, m, false)))))
+                .min();
     }
 
     /** The venue's prices and extras, in its order. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { GameCard } from "@/components/cards";
+import { CardPlaceholders, GameCard } from "@/components/cards";
 import { Chip, LoadFailed, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
@@ -295,6 +295,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
             <h2 className={styles.dayTitle}>{dayTitle(day, today, t, language)}</h2>
             {dayTotal ? <span className={styles.dayCount}>{gamesCount(dayTotal, t, language)}</span> : null}
           </div>
+          {open === undefined && dayTotal === 0 ? <CardPlaceholders /> : null}
           {open === null ? <LoadFailed className={styles.empty} text={t.failed} /> : null}
           {open && dayTotal === 0 ? <p className={styles.empty}>{t.noGamesDay}</p> : null}
           {dayTotal > 0 ? (
@@ -348,6 +349,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
             <h2 id="players-needed" className={`text-section-title ${styles.listTitle}`}>
               {t.playersNeeded}
             </h2>
+            {open === undefined ? <CardPlaceholders /> : null}
             {open === null ? <LoadFailed className={styles.note} text={t.failed} /> : null}
             {open && forFilter.length === 0 ? <p className={styles.note}>{t.noGamesWeek}</p> : null}
             {forFilter.length ? (

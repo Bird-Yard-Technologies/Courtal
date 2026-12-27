@@ -61,6 +61,37 @@ class VenuesApiTest extends GameTestSupport {
     }
 
     @Test
+    void theNearestComeFirstOnlyWhenThePlayersLocationIsSaved() throws Exception {
+        aVenueWithNoDetails();
+        Person andrei = person("andrei", "en");
+        String byDistance = "/api/v1/venues?sportId=tennis&sort=distance";
+        JsonNode byName = ok(call(andrei.token(), "GET", "/api/v1/venues?sportId=tennis", null));
+        JsonNode unknown = ok(call(andrei.token(), "GET", byDistance, null));
+        assertThat(ids(unknown)).isEqualTo(ids(byName));
+        assertThat(unknown.get("items"))
+                .allSatisfy(v -> assertThat(v.get("distanceKm").isNull()).isTrue());
+
+        jdbc.update(
+                "UPDATE users SET place_id = 'cluj', location_lat = 46.789972, location_lng = 23.611365 WHERE id = ?",
+                andrei.id());
+        JsonNode near = ok(call(andrei.token(), "GET", byDistance, null)).get("items");
+        List<Double> distances = new ArrayList<>();
+        near.forEach(v -> {
+            if (!v.get("distanceKm").isNull()) {
+                distances.add(v.get("distanceKm").asDouble());
+            }
+        });
+        assertThat(near.get(0).get("id").asString()).isEqualTo("clujana");
+        assertThat(distances).isSorted().hasSizeGreaterThan(1).startsWith(0.0);
+        assertThat(near.get(near.size() - 1).get("distanceKm").isNull())
+                .as("a venue with no location comes last")
+                .isTrue();
+        assertThat(ok(call(andrei.token(), "GET", "/api/v1/venues?sportId=tennis", null))
+                        .get("items"))
+                .allSatisfy(v -> assertThat(v.get("distanceKm").isNull()).isTrue());
+    }
+
+    @Test
     void theCityDefaultsToThePlayersOwnAndAllMeansTheWholeCountry() throws Exception {
         Person andrei = person("andrei", "en");
         List<String> cluj = ids(ok(call(andrei.token(), "GET", "/api/v1/venues", null)));

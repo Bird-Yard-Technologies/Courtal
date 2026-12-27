@@ -1,0 +1,46 @@
+.column,
+.row {
+  display: flex;
+  gap: 14px;
+}
+
+.column {
+  flex-direction: column;
+}
+
+/* What does not fit is cut off, so the page never scrolls sideways. */
+.row {
+  overflow: hidden;
+}
+
+.game,
+.venue {
+  border-radius: var(--radius-card);
+  background: var(--color-divider);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.game {
+  height: 8.25rem;
+}
+
+.venue {
+  height: 15rem;
+}
+
+.row > * {
+  flex: 0 0 min(300px, 85%);
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game,
+  .venue {
+    animation: none;
+  }
+}

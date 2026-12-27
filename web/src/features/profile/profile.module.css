@@ -729,3 +729,12 @@
   cursor: default;
   opacity: 0.4;
 }
+
+/* A number on its way. */
+.waiting {
+  display: inline-block;
+  width: 1.5em;
+  height: 0.8em;
+  border-radius: 6px;
+  background: var(--color-divider);
+}

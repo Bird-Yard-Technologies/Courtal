@@ -1,35 +1,15 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { useMe } from "@/lib/me";
 
 import { allowedDeviceLocation, CITY_MAPS, mapChoice, placement, type Point } from "./map-centre";
-import bm from "./maps/bm-light.svg";
-import bmDark from "./maps/bm-dark.svg";
-import buc from "./maps/buc-light.svg";
-import bucDark from "./maps/buc-dark.svg";
-import bv from "./maps/bv-light.svg";
-import bvDark from "./maps/bv-dark.svg";
-import cluj from "./maps/cluj-light.svg";
-import clujDark from "./maps/cluj-dark.svg";
-import iasi from "./maps/iasi-light.svg";
-import iasiDark from "./maps/iasi-dark.svg";
-import tm from "./maps/tm-light.svg";
-import tmDark from "./maps/tm-dark.svg";
+import { DRAWINGS } from "./drawings";
 import { setMapSource } from "./map-source";
 import type { Tone } from "./map-tiles";
 import styles from "./shell.module.css";
-
-const DRAWINGS: Record<string, Record<Tone, StaticImageData>> = {
-  cluj: { light: cluj, dark: clujDark },
-  buc: { light: buc, dark: bucDark },
-  bv: { light: bv, dark: bvDark },
-  tm: { light: tm, dark: tmDark },
-  iasi: { light: iasi, dark: iasiDark },
-  bm: { light: bm, dark: bmDark },
-};
 
 /**
  * The map behind the whole of Welcome (dark, under Abyss) and Home (light, under Paper that is solid at the

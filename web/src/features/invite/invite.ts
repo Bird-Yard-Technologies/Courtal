@@ -80,6 +80,12 @@ export function venueLine(invite: Invite, ref: InviteReference, t: ShareTexts): 
 
 export type SpotRow = { positionId: string; label: string; detail: string; full: boolean };
 
+/** "3 spots left", over every position; null when the game is full. */
+export function spotsLeft(invite: Invite, t: Texts, language: Language): string | null {
+  const open = invite.openPositions.reduce((sum, row) => sum + Math.max(0, row.open), 0);
+  return open ? plural(open, { one: t.spotsOne, other: t.spotsOther, many: t.spotsMany }, language) : null;
+}
+
 /**
  * The rows of "Pick your spot": every position of the game with "{n} open", or "Full". Empty when there is
  * nothing to choose: positions are off, or the game has one kind of spot.

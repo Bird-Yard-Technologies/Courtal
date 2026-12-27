@@ -52,6 +52,17 @@ export const ENJOY = {
       maxDaysAhead: 14,
       cancelNoticeMinutes: 240,
     },
+    courtCount: 5,
+    coveredCourts: 3,
+    surfaces: ["clay"],
+    priceFromRon: 120,
+    openingHours: {
+      days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((weekday) => ({
+        weekday,
+        hours: [{ opens: "07:00", closes: "22:00" }],
+      })),
+    },
+    about: "Dressing rooms and showers. Free parking.",
   },
 };
 const OTHER = { ...ENJOY, id: "porumb", name: "Tenis Club „Ciprian Porumb”", courtBooking: null };

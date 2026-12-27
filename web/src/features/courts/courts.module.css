@@ -296,3 +296,33 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* ---------- What the venue's calendar and the map add to its sheet (COURTAL-331) ---------- */
+
+.hours {
+  display: block;
+}
+
+.about {
+  margin-top: 18px;
+}
+
+.about p {
+  margin: 6px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.map {
+  margin-top: 16px;
+}
+
+.map .credit {
+  margin-top: 0;
+}
+
+.directions {
+  margin-top: 8px;
+}

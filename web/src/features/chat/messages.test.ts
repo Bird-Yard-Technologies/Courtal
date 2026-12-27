@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import en from "@/i18n/en.json";
 import ro from "@/i18n/ro.json";
 
-import { chatRows, chatSubtitle, mergeMessages, type ChatMessage } from "./messages";
+import { chatRows, chatSubtitle, mergeMessages, withDays, type ChatMessage } from "./messages";
 
 const ME = "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63";
 
@@ -65,9 +65,9 @@ describe("chatRows", () => {
   it("puts yours on the right, others' with their name, and the system message in the organiser's words", () => {
     expect(chatRows(messages, ME, true, en.chat)).toEqual([
       { kind: "system", id: "0", text: "Group chat for your game. It closes when the game ends." },
-      { kind: "other", id: "a", name: "Vlad", text: "Eu aduc mingea." },
-      { kind: "mine", id: "b", text: "Bine." },
-      { kind: "other", id: "c", name: "Dan", text: "Cont șters" },
+      { kind: "other", id: "a", name: "Vlad", text: "Eu aduc mingea.", sentAt: "2026-12-10T15:00:00Z" },
+      { kind: "mine", id: "b", text: "Bine.", sentAt: "2026-12-10T15:01:00Z" },
+      { kind: "other", id: "c", name: "Dan", text: "Cont șters", sentAt: "2026-12-10T15:02:00Z" },
     ]);
   });
 
@@ -121,6 +121,31 @@ describe("chatRows", () => {
 
   it("shows nothing as yours before it knows who you are", () => {
     expect(chatRows(messages, undefined, true, en.chat).some((r) => r.kind === "mine")).toBe(false);
+  });
+});
+
+describe("withDays", () => {
+  it("puts the day before its first message, in Cluj's time", () => {
+    const rows = chatRows(
+      [
+        OPENED,
+        text("a", "2026-12-08T15:00:00Z", "x", "Vlad", "1"),
+        // Half past midnight in Cluj, still the day before in UTC.
+        text("b", "2026-12-08T22:30:00Z", ME, "Iarina", "2"),
+        text("c", "2026-12-09T10:00:00Z", "x", "Vlad", "3"),
+        text("d", "2026-12-10T07:00:00Z", "x", "Vlad", "4"),
+      ],
+      ME,
+      false,
+      en.chat,
+    );
+    const days = (language: "en" | "ro") =>
+      withDays(rows, "2026-12-10", (language === "ro" ? ro : en).chat, language).map((r) =>
+        r.kind === "day" ? r.text : r.id,
+      );
+    expect(days("en").slice(2)).toEqual(["a", "Yesterday", "b", "c", "Today", "d"]);
+    expect(days("en")[1]).toContain("8");
+    expect(days("ro").slice(3)).toEqual(["Ieri", "b", "c", "Azi", "d"]);
   });
 });
 

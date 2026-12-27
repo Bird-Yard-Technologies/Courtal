@@ -20,11 +20,15 @@ import app.courtal.management.CalendarStore.Venue;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,16 +43,19 @@ public class ManagementViews {
     private final CalendarStore store;
     private final CourtPrices prices;
     private final JdbcTemplate jdbc;
+    private final Clock clock;
     private final String whatsappNumber;
 
     ManagementViews(
             CalendarStore store,
             CourtPrices prices,
             JdbcTemplate jdbc,
+            Clock clock,
             @Value("${courtal.whatsapp.display-number:}") String whatsappNumber) {
         this.store = store;
         this.prices = prices;
         this.jdbc = jdbc;
+        this.clock = clock;
         this.whatsappNumber = whatsappNumber.replaceAll("[^0-9]", "");
     }
 
@@ -82,15 +89,41 @@ public class ManagementViews {
     public Map<String, VenueCourtBookingDto> bookableInApp() {
         Map<String, VenueCourtBookingDto> out = new HashMap<>();
         for (Venue v : store.appVenues()) {
-            List<String> sports = store.courts(v.id(), true).stream()
+            List<Court> courts = store.courts(v.id(), true);
+            List<String> sports = courts.stream()
                     .flatMap(c -> c.sportIds().stream())
                     .distinct()
                     .toList();
             if (!sports.isEmpty()) {
-                out.putIfAbsent(v.courtalVenueId(), new VenueCourtBookingDto(sports, rules(v)));
+                out.putIfAbsent(v.courtalVenueId(), bookable(v, courts, sports));
             }
         }
         return out;
+    }
+
+    private VenueCourtBookingDto bookable(Venue v, List<Court> courts, List<String> sports) {
+        Map<Integer, List<Interval>> hours = store.openingHours(v.id(), null);
+        Map<Court, Map<Integer, List<Interval>>> byCourt = new LinkedHashMap<>();
+        for (Court c : courts) {
+            Map<Integer, List<Interval>> own = store.openingHours(v.id(), c.id());
+            byCourt.put(c, own.isEmpty() ? hours : own);
+        }
+        OptionalInt from = prices.lowest(v.id(), byCourt, LocalDate.now(clock.withZone(Availability.ZONE)), 7);
+        boolean known = courts.stream().allMatch(c -> c.indoor() != null);
+        return new VenueCourtBookingDto(
+                sports,
+                rules(v),
+                courts.size(),
+                known ? (int) courts.stream().filter(Court::indoor).count() : null,
+                courts.stream()
+                        .map(Court::surface)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .map(CourtSurfaceDto::fromValue)
+                        .toList(),
+                from.isPresent() ? from.getAsInt() : null,
+                hours(hours),
+                v.about());
     }
 
     public ManagedCourtDto court(Court c) {
