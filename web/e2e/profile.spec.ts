@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { expectLayoutOk } from "./layout";
+import { brokenWords, expectLayoutOk } from "./layout";
 import { ACCEPTED_ID, ME, profileLoaded, REQUESTED_ID, setUpProfile } from "./profile-fixtures";
 
 /*
@@ -267,9 +267,30 @@ test.describe("Profile tab", () => {
     await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
     await expectLayoutOk(page);
 
+    status = 200;
+    await page.unroute(/\/api\/v1\/me$/);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
+
     status = 401;
+    await page.route(/\/api\/v1\/me$/, (route) =>
+      route.fulfill({ status, contentType: "application/problem+json", json: { status } }),
+    );
     await page.reload();
     await expect(page.getByText("Sign in to see your profile.")).toBeVisible();
+  });
+
+  test.describe("with text at 200%", () => {
+    for (const width of [360, 390]) {
+      test(`no word is broken at ${width} px (COURTAL-321)`, async ({ page, baseURL }) => {
+        await page.setViewportSize({ width, height: 724 });
+        await setUpProfile(page, baseURL, { me: { ...ME, firstName: "Alexandra" } });
+        await openProfile(page);
+        expect(await brokenWords(page, "main")).toEqual([]);
+        await expectLayoutOk(page);
+      });
+    }
+    test.use({ textZoom: 2 });
   });
 
   test("loads every page of your history", async ({ page, baseURL }) => {

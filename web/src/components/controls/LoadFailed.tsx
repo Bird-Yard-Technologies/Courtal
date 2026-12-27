@@ -18,7 +18,7 @@ export function LoadFailed({
 }) {
   const t = useMessages().requests;
   return (
-    <div className={className} role="status">
+    <div className={className}>
       {text}
       <button type="button" className={styles.again} onClick={() => onRetry()}>
         {t.tryAgain}

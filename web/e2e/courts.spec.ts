@@ -285,6 +285,8 @@ test.describe("Courts tab", () => {
     await expect(page.getByText("The venues could not be loaded.")).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Organise a game" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expectLayoutOk(page);
   });
 
   test("works with the keyboard", async ({ page, baseURL }) => {
