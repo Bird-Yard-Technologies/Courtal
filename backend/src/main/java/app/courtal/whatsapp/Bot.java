@@ -320,6 +320,15 @@ class Bot implements MessageHandler {
             menu(chat);
             return;
         }
+        if (chat.pending != null && (YES.contains(said) || NO.contains(said))) {
+            if (YES.contains(said)) {
+                text(chat, assistant.perform(chat));
+            } else {
+                chat.pending = null;
+                text(chat, nothingChanged(chat));
+            }
+            return;
+        }
         if (MINE.contains(said)) {
             showMine(chat);
             return;
@@ -385,6 +394,16 @@ class Bot implements MessageHandler {
                     proposeCancel(chat, r.bookingId());
                     return;
                 }
+                case PROPOSED_ACTION -> {
+                    chat.remember(false, r.text());
+                    sender.buttons(
+                            chat.phone,
+                            r.text(),
+                            List.of(
+                                    new Choice("ga:" + chat.pending.key(), t(chat, "Yes", "Da")),
+                                    new Choice("gn", t(chat, "No", "Nu"))));
+                    return;
+                }
                 case REMINDERS_ON, REMINDERS_OFF -> {
                     setReminders(chat, r.kind() == Assistant.Kind.REMINDERS_ON);
                     return;
@@ -438,6 +457,10 @@ class Bot implements MessageHandler {
                         "I didn't get that. Choose one of the options below, or write cancel to stop.",
                         "Nu am înțeles. Alege una dintre variantele de mai jos sau scrie „anulare” ca să renunți."));
         ask(chat, m);
+    }
+
+    private static String nothingChanged(Chat chat) {
+        return t(chat, "OK, nothing has changed.", "Bine, nu am schimbat nimic.");
     }
 
     private static String hello(Chat chat) {
@@ -956,7 +979,23 @@ class Bot implements MessageHandler {
                 // Going on to something else leaves the question about cancelling.
                 chat.pendingCancel = null;
             }
+            Chat.Pending pending = chat.pending;
+            chat.pending = null;
             switch (kind) {
+                case "ga" -> {
+                    if (pending == null || !pending.key().toString().equals(value)) {
+                        text(
+                                chat,
+                                t(
+                                        chat,
+                                        "That question is an old one. Tell me again what you want to do.",
+                                        "Întrebarea asta e veche. Spune-mi din nou ce vrei să faci."));
+                        return;
+                    }
+                    chat.pending = pending;
+                    text(chat, assistant.perform(chat));
+                }
+                case "gn" -> text(chat, nothingChanged(chat));
                 case "menu" -> {
                     switch (value) {
                         case "mine" -> showMine(chat);
@@ -979,7 +1018,7 @@ class Bot implements MessageHandler {
                                     "Done. This number is no longer linked to a Courtal account. Your bookings stay.",
                                     "Gata. Numărul acesta nu mai e conectat la un cont Courtal. Rezervările tale rămân."));
                 }
-                case "wn" -> text(chat, t(chat, "OK, nothing has changed.", "Bine, nu am schimbat nimic."));
+                case "wn" -> text(chat, nothingChanged(chat));
                 case "more" -> {
                     if (about.startsAt() == null) {
                         old(chat, m);

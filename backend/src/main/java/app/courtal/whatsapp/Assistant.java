@@ -59,6 +59,8 @@ class Assistant {
         BOOK,
         /** A cancel is proposed for {@link Result#bookingId()}. */
         PROPOSED_CANCEL,
+        /** Something about a game waits for the player's yes: {@link Chat#pending}. */
+        PROPOSED_ACTION,
         /** The player wants reminders of their bookings, or no more of them (COURTAL-280). */
         REMINDERS_ON,
         REMINDERS_OFF,
@@ -118,6 +120,13 @@ class Assistant {
             say so, and that Courtal tells them when one does.
             - When they choose one, call ask_to_join. To see, change or stop a request, call my_match_requests first; \
             it has the ids and the games again.
+            - Their games: my_games. Open games in a city without a search: open_games. One game, its players and, for \
+            its organiser, who asked to join: game_details.
+            - Leaving a game or taking back a request: call leave_game; the bot asks the player to confirm. Write \
+            nothing after it.
+            - "Vin" or "nu vin" to a game of their group, or to one they are to confirm: call answer_sign_up.
+            - An organiser accepts or declines a request with answer_request, only when they said which player and \
+            what to answer.
             - When the context says that no account is linked, tell them how to link one. Booking a court needs none.
 
             Anything else:
@@ -325,6 +334,19 @@ class Assistant {
         }
     }
 
+    /** Does what the player was asked about and agreed to, and returns what to tell them. */
+    String perform(Chat chat) {
+        Optional<UUID> account = games == null ? Optional.empty() : games.account(chat.phone);
+        if (account.isEmpty()) {
+            chat.pending = null;
+            return Texts.t(
+                    chat,
+                    "This number isn't linked to a Courtal account any more.",
+                    "Numărul acesta nu mai e conectat la un cont Courtal.");
+        }
+        return games.perform(account.get(), chat);
+    }
+
     /** What the model needs that changes: the next days with their weekdays, the language and the chat's venue. */
     String context(Chat chat) {
         ZonedDateTime now = clock.instant().atZone(Texts.ZONE);
@@ -369,6 +391,11 @@ class Assistant {
             s.append("\nWaiting for the player's answer to cancelling booking ")
                     .append(chat.pendingCancel)
                     .append(". If they agree in any words, call cancel_booking with it.");
+        }
+        if (chat.pending != null) {
+            s.append("\nWaiting for the player's answer to: \"")
+                    .append(chat.pending.question())
+                    .append("\" If they agree in any words, call confirm_action.");
         }
         s.append("\nVenue in this chat: ")
                 .append(venue.map(v -> json.writeValueAsString(describe(chat, v)))
@@ -428,7 +455,20 @@ class Assistant {
                     if (work.account.isEmpty() || !games.has(call.name())) {
                         throw new Refused("There is no tool called " + call.name() + ".");
                     }
-                    yield games.run(work.account.get(), work.chat, call.name(), call.input());
+                    UUID account = work.account.get();
+                    if (GameTools.CONFIRM.equals(call.name())) {
+                        if (work.chat.pending == null) {
+                            throw new Refused("Nothing waits for an answer.");
+                        }
+                        work.proposal = new Result(Kind.REPLY, games.perform(account, work.chat), null);
+                        yield "Done. The bot tells the player. Write nothing.";
+                    }
+                    if (GameTools.ASKED_FIRST.contains(call.name())) {
+                        String question = games.question(account, work.chat, call.name(), call.input());
+                        work.proposal = new Result(Kind.PROPOSED_ACTION, question, null);
+                        yield "Proposed. The bot asks the player to confirm. Write nothing.";
+                    }
+                    yield games.run(account, work.chat, call.name(), call.input());
                 }
             };
             return new ToolAnswer(call.id(), answer, false);
