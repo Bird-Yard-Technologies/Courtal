@@ -11,7 +11,7 @@ import styles from "./frame.module.css";
 import { SignOutButton } from "./SignOutButton";
 import { Icon, SmallCard } from "./ui";
 
-type Section = "bookings" | "settings" | null;
+type Section = "bookings" | "members" | "settings" | null;
 
 function Menu({ current }: { current: Section }) {
   const t = useMessages();
@@ -20,6 +20,10 @@ function Menu({ current }: { current: Section }) {
       <Link href="/" aria-current={current === "bookings" ? "page" : undefined}>
         <Icon name="calendar" size={21} />
         {t.management.bookings}
+      </Link>
+      <Link href="/members" aria-current={current === "members" ? "page" : undefined}>
+        <Icon name="member" size={21} />
+        {t.members.title}
       </Link>
       <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
         <Icon name="settings" size={21} />
@@ -33,7 +37,8 @@ function Menu({ current }: { current: Section }) {
 function PageMenu() {
   // From the folders, not the address, which the proxy changes (src/proxy.ts).
   const segment = useSelectedLayoutSegment();
-  return <Menu current={segment === null ? "bookings" : segment === "settings" ? "settings" : null} />;
+  const page = segment === "settings" || segment === "members" ? segment : null;
+  return <Menu current={segment === null ? "bookings" : page} />;
 }
 
 /**

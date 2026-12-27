@@ -1,0 +1,135 @@
+/* The members (COURTAL-299). */
+
+.lead {
+  max-width: 44rem;
+  margin: 0 0 18px;
+  color: var(--m-muted);
+}
+
+.failed p {
+  margin: 0 0 12px;
+}
+
+.problem {
+  margin: 0;
+  color: var(--m-danger);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.problem:empty {
+  display: none;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.search {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.none {
+  margin: 0 0 12px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-card);
+  list-style: none;
+}
+
+.list:empty {
+  display: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--m-line);
+}
+
+.list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(8.5rem, auto);
+  align-items: center;
+  gap: 2px 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
+  border: 0;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.list button:hover {
+  background: var(--m-sidebar);
+}
+
+.list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.list b {
+  font-weight: 600;
+}
+
+.standing {
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: var(--m-radius-booking);
+  background: var(--m-paid);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.standing[data-standing="ending"] {
+  background: var(--m-due);
+}
+
+.standing[data-standing="ended"],
+.standing[data-standing="coming"] {
+  background: var(--m-blocked-stripe);
+}
+
+/* One member under the other's facts, where the page is narrow. */
+@container settings (max-width: 46rem) {
+  .list button {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .standing {
+    margin-top: 4px;
+  }
+}
+
+/* ---------- The panel ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pair > * {
+  flex: 1 1 6.5rem;
+}
+
+.pair button[aria-pressed="true"] {
+  border-color: var(--m-green);
+  box-shadow: inset 0 0 0 1px var(--m-green);
+}
