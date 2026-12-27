@@ -90,6 +90,30 @@ class InAppCalendar implements VenueCalendar {
                 .toList();
     }
 
+    @Override
+    public List<Listed> listed() {
+        List<UUID> here = names().stream().map(VenueNames.Name::id).toList();
+        return jdbc.query(
+                """
+                SELECT v.id, v.name, v.short_name, v.booking_how, v.booking_how_ro, v.address, v.phone,
+                       ARRAY(SELECT s.sport_id FROM venue_sports s WHERE s.venue_id = v.id ORDER BY s.sport_id) AS sports
+                FROM venues v
+                WHERE NOT EXISTS (SELECT 1 FROM managed_venues m WHERE m.courtal_venue_id = v.id AND m.id = ANY (?))
+                ORDER BY v.name, v.id
+                LIMIT 500
+                """,
+                (rs, i) -> new Listed(
+                        rs.getString("id"),
+                        rs.getString("name"),
+                        rs.getString("short_name"),
+                        List.of((String[]) rs.getArray("sports").getArray()),
+                        rs.getString("booking_how"),
+                        rs.getString("booking_how_ro"),
+                        rs.getString("address"),
+                        rs.getString("phone")),
+                (Object) here.toArray(UUID[]::new));
+    }
+
     /** The venues this player may be able to book, in SQL; the demo venue only if {@link #takes} says so too. */
     private String bookable() {
         return account == null

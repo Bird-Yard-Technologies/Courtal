@@ -161,7 +161,8 @@ class OpenAIVoiceLine implements VoiceLine {
             }
         }
         input.putObject("turn_detection")
-                .put("type", "server_vad")
+                // Waits when a sentence is not finished ("mâine seară la ora..."), which a pause alone would cut off.
+                .put("type", "semantic_vad")
                 .put("create_response", true)
                 .put("interrupt_response", true);
         audio.putObject("output").put("voice", voice);

@@ -365,7 +365,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 ### D36 · A voice assistant in the app, and limits on what AI may cost
 - **Decision:** the app gets an assistant you can talk to on a phone, like Siri: a button in the middle of the bottom bar opens a sheet, you speak Romanian or English, and it answers aloud and in text. It does what the WhatsApp bot does, with the same functions.
   - **50 US cents a month per person,** at most, for WhatsApp and the app together, counted by the server from the use OpenAI reports. An account and the WhatsApp number linked to it are one person.
-  - **Voice in the app has its own limit,** 3 minutes per person and week, Monday to Sunday. WhatsApp's voice notes do not use it up, because hearing one costs about a tenth as much; they count towards the 50 cents.
+  - **Voice in the app has its own limit,** 10 minutes per person and week, Monday to Sunday (3 until 27 December 2026). WhatsApp's voice notes do not use it up, because hearing one costs about a tenth as much; they count towards the 50 cents.
   - **A limit for everyone together per day,** 5 US dollars, so that many accounts cannot run up a bill.
   - **At a limit nothing breaks:** the app works by hand and the WhatsApp bot goes on with its buttons. The person is told when they are close, and when it starts again.
   - **Only Courtal topics:** courts, bookings, games, levels and how Courtal works. Anything else gets one short sentence that leads back, and several tries in a row pause the assistant for a while.
