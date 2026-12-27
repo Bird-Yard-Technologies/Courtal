@@ -3645,11 +3645,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Close the venue or one court for a day
-         * @description Players cannot book that day. Bookings already made stay and are in the answer. Closing a day that is already
-         *     closed, for the same court or the whole venue, keeps one entry with the new reason.
+         * Close the venue or one court for a day, or for several in a row
+         * @description Players cannot book on those days. Bookings already made stay and are in the answer. Closing a day that is
+         *     already closed, for the same court or the whole venue, keeps one entry with the new reason.
          */
         post: operations["addClosedDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/closed-days/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several closed days again
+         * @description All of them at once. Days that are open already, or are not this venue's, change nothing.
+         */
+        post: operations["reopenClosedDays"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6639,6 +6659,11 @@ export interface components {
              */
             date: string;
             /**
+             * Format: date
+             * @description The last day, for several in a row, at most a year after the first. Leave it out for one day.
+             */
+            until?: string;
+            /**
              * Format: uuid
              * @description Only this court. Leave it out for the whole venue.
              */
@@ -6646,8 +6671,11 @@ export interface components {
             reason?: string;
         };
         ClosedDaySaved: {
-            closedDay: components["schemas"]["ClosedDay"];
+            closedDays: components["schemas"]["ClosedDay"][];
             outside: components["schemas"]["BookingsOutside"];
+        };
+        ClosedDaysToReopen: {
+            closedDayIds: string[];
         };
         /**
          * @description For players' bookings, not for admins. A new venue starts with 60, 90 and 120 minutes, a start every 30
@@ -13970,7 +13998,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The closed day, and the bookings already made on it. */
+            /** @description The closed days, soonest first, and the bookings already made on them. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -13978,12 +14006,14 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "closedDay": {
-                     *         "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
-                     *         "date": "2026-12-25",
-                     *         "courtId": null,
-                     *         "reason": "Crăciun"
-                     *       },
+                     *       "closedDays": [
+                     *         {
+                     *           "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                     *           "date": "2026-12-25",
+                     *           "courtId": null,
+                     *           "reason": "Crăciun"
+                     *         }
+                     *       ],
                      *       "outside": {
                      *         "count": 0,
                      *         "bookings": []
@@ -13997,6 +14027,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["ManagedCourtNotFound"];
+        };
+    };
+    reopenClosedDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "closedDayIds": [
+                 *         "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ClosedDaysToReopen"];
+            };
+        };
+        responses: {
+            /** @description The usual hours count again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
         };
     };
     deleteClosedDay: {
