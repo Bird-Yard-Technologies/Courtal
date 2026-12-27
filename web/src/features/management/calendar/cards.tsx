@@ -126,7 +126,7 @@ function History({ booking }: { booking: CourtBooking }) {
   );
 }
 
-/** The quick check (designs 4 and 5): who, when, and one button for the money. */
+/** The quick check (designs 4 and 5): who, when, and two for the money: cash or card. */
 export function BookingCard({
   booking,
   anchor,
@@ -157,7 +157,9 @@ export function BookingCard({
       icon={booking.paid ? "check" : "cash"}
       band={
         booking.paid ? (
-          <b>{t.paid}</b>
+          <b>
+            {booking.paidWith === "cash" ? t.paidCash : booking.paidWith === "card" ? t.paidCard : t.paid}
+          </b>
         ) : (
           <>
             <b>{format(t.lei, { n: booking.priceRon })}</b>
@@ -176,30 +178,33 @@ export function BookingCard({
         <p className={styles.when}>{time}</p>
         {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
-        {booking.member && <p>{t.memberPrice}</p>}
+        {booking.ownPrice ? <p>{t.ownPrice}</p> : booking.member && <p>{t.memberPrice}</p>}
         {booking.note && <p className={styles.staffNote}>{booking.note}</p>}
         <History booking={booking} />
       </div>
       {!booking.paid && (
-        <Button
-          variant="primary"
-          icon="check"
-          fullWidth
-          aria-busy={busy || undefined}
-          onClick={(event) => {
-            const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-            void run(
-              () => markPaid(booking),
-              (paid) => {
-                // The button goes away, so the keyboard moves to the card it was in.
-                card?.focus();
-                onChanged(paid);
-              },
-            );
-          }}
-        >
-          {t.collected}
-        </Button>
+        <div className={styles.pair}>
+          {(["cash", "card"] as const).map((paidWith) => (
+            <Button
+              key={paidWith}
+              variant="primary"
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
+                void run(
+                  () => markPaid(booking, paidWith),
+                  (paid) => {
+                    // The button goes away, so the keyboard moves to the card it was in.
+                    card?.focus();
+                    onChanged(paid);
+                  },
+                );
+              }}
+            >
+              {paidWith === "cash" ? t.collectedCash : t.collectedCard}
+            </Button>
+          ))}
+        </div>
       )}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>
@@ -235,10 +240,11 @@ export function BlockCard({
   onEdit,
   onStale,
   onRemoved,
-}: CardProps & { block: CourtBlock; onRemoved: () => void }) {
+}: CardProps & { block: CourtBlock; onRemoved: (following: boolean) => void }) {
   const t = useMessages().management;
   const { busy, problem, run } = useChange(onStale);
   const reason = t[block.reason];
+  const [following, setFollowing] = useState(false);
 
   return (
     <SmallCard
@@ -250,11 +256,20 @@ export function BlockCard({
       onClose={onClose}
     >
       <p className={styles.when}>{timesOf(block)}</p>
+      {block.seriesId && <TickBox label={t.unblockFollowing} checked={following} onChange={setFollowing} />}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>
           {t.edit}
         </Button>
-        <Button aria-busy={busy || undefined} onClick={() => void run(() => removeBlock(block), onRemoved)}>
+        <Button
+          aria-busy={busy || undefined}
+          onClick={() =>
+            void run(
+              () => removeBlock(block, following),
+              () => onRemoved(following),
+            )
+          }
+        >
           {t.unblock}
         </Button>
       </div>

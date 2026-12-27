@@ -19,6 +19,9 @@ export type WeeksCheck = Schemas["BookingWeeksCheck"];
 export type BookingWeek = Schemas["BookingWeek"];
 export type BlockInput = Schemas["CourtBlockInput"];
 export type BlockPatch = Schemas["CourtBlockPatch"];
+export type BlockSeriesInput = Schemas["BlockSeriesInput"];
+export type BlockTime = Schemas["BlockTime"];
+export type PaidWith = Schemas["PaidWith"];
 
 /**
  * How a change went:
@@ -83,9 +86,9 @@ export function changeBooking(id: string, body: BookingPatch, api: ApiClient = b
   );
 }
 
-/** "Am încasat". */
-export function markPaid({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
-  return changeBooking(id, { version, paid: true }, api);
+/** "Încasat", in cash or by card. */
+export function markPaid({ id, version }: CourtBooking, paidWith: PaidWith, api: ApiClient = browserApi()) {
+  return changeBooking(id, { version, paidWith }, api);
 }
 
 /** `following`: the next weeks of a booking that repeats too. */
@@ -150,11 +153,25 @@ export function changeBlock(id: string, body: BlockPatch, api: ApiClient = brows
   );
 }
 
-/** "Deblochează". */
-export function removeBlock({ id }: CourtBlock, api: ApiClient = browserApi()) {
+/** Which times of a repeating block are free (COURTAL-333). Nothing is saved. */
+export function checkBlockSeries(body: BlockSeriesInput, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["BlockTimes"]>(async () =>
+    api.POST("/api/v1/management/blocks/series/check", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** Blocks every time that is free, and says which were not. */
+export function addBlockSeries(body: BlockSeriesInput, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["SavedBlockSeries"]>(async () =>
+    api.POST("/api/v1/management/blocks/series", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** "Deblochează". `following`: the rest of its series from then on too, on all its courts. */
+export function removeBlock({ id }: CourtBlock, following = false, api: ApiClient = browserApi()) {
   return outcomeOf<unknown>(async () =>
     api.DELETE("/api/v1/management/blocks/{blockId}", {
-      params: { path: { blockId: id } },
+      params: { path: { blockId: id }, ...(following && { query: { following } }) },
       headers: await csrfHeaders(api),
     }),
   );

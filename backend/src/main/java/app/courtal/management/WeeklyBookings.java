@@ -45,7 +45,7 @@ public class WeeklyBookings {
             int lengthMinutes,
             boolean paid,
             LocalDate until,
-            String note) {}
+            CalendarBookings.Extras extras) {}
 
     private final CalendarStore store;
     private final CalendarBookings bookings;
@@ -107,7 +107,7 @@ public class WeeklyBookings {
                     start,
                     s.lengthMinutes(),
                     s.paid(),
-                    s.note());
+                    s.extras());
             // One just added on its own is found instead of saved again: it becomes this series' week.
             jdbc.update("UPDATE court_bookings SET series_id = ? WHERE id = ?", s.id(), b.id());
         }
@@ -140,7 +140,10 @@ public class WeeklyBookings {
                     c.lengthMinutes(),
                     null,
                     null,
-                    c.note());
+                    c.note(),
+                    null,
+                    c.priceRon(),
+                    c.usualPrice());
             steps.add(() -> bookings.change(venueId, next.id(), same));
         }
         // Moved later, the last one goes first, so none lands on the next one before that has moved.

@@ -16,14 +16,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * What only the venue's staff see about a booking (COURTAL-332): their note, who added and last changed it, and what
+ * What only the venue's staff see about a booking (COURTAL-332): their note, how it was paid, who added and last changed it, and what
  * its player did that nobody has seen yet. Kept out of {@link Booking}, which the player's side reads too.
  */
 @Component
 class BookingRecords {
 
     private record Details(
-            String note, Instant addedAt, String addedBy, Instant changedAt, String changedBy, boolean byPlayer) {}
+            String note,
+            Instant addedAt,
+            String addedBy,
+            Instant changedAt,
+            String changedBy,
+            boolean byPlayer,
+            String paidWith,
+            boolean ownPrice) {}
 
     /** More than this at once is not news any more; the calendar has them all. */
     private static final int MOST = 50;
@@ -39,11 +46,13 @@ class BookingRecords {
     // ---------------------------------------------------------------- writing
 
     /** The signed-in staff member added it. */
-    void added(UUID bookingId, String note) {
+    void added(UUID bookingId, CalendarBookings.Extras extras) {
         jdbc.update(
-                "UPDATE court_bookings SET added_by = ?, note = ? WHERE id = ?",
+                "UPDATE court_bookings SET added_by = ?, note = ?, paid_with = ?, own_price = ? WHERE id = ?",
                 CurrentUser.idOrNull(),
-                blankToNull(note),
+                blankToNull(extras.note()),
+                extras.paidWith(),
+                extras.priceRon() != null,
                 bookingId);
     }
 
@@ -70,6 +79,12 @@ class BookingRecords {
                 """, bookingId, venueId, Timestamp.from(at));
     }
 
+    /** Whether the staff gave it a price of its own. */
+    boolean ownPrice(UUID bookingId) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT own_price FROM court_bookings WHERE id = ?", Boolean.class, bookingId));
+    }
+
     static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.strip();
     }
@@ -85,7 +100,7 @@ class BookingRecords {
         jdbc.query(
                 """
                 SELECT b.id, b.note, b.created_at, a.first_name AS added_by, b.changed_at, c.first_name AS changed_by,
-                       b.changed_by_player
+                       b.changed_by_player, b.paid_with, b.own_price
                 FROM court_bookings b LEFT JOIN users a ON a.id = b.added_by LEFT JOIN users c ON c.id = b.changed_by
                 WHERE b.id = ANY (?)
                 """,
@@ -99,7 +114,9 @@ class BookingRecords {
                                     rs.getString("added_by"),
                                     changed == null ? null : changed.toInstant(),
                                     rs.getString("changed_by"),
-                                    rs.getBoolean("changed_by_player")));
+                                    rs.getBoolean("changed_by_player"),
+                                    rs.getString("paid_with"),
+                                    rs.getBoolean("own_price")));
                 },
                 (Object) bookings.stream().map(Booking::id).distinct().toArray(UUID[]::new));
         return bookings.stream().map(b -> view(b, details.get(b.id()))).toList();
@@ -163,6 +180,8 @@ class BookingRecords {
                 d.addedBy(),
                 d.changedAt() == null ? null : BookingsController.utc(d.changedAt()),
                 d.changedBy(),
-                d.byPlayer());
+                d.byPlayer(),
+                d.paidWith() == null ? null : CourtBookingDto.PaidWithEnum.fromValue(d.paidWith()),
+                d.ownPrice());
     }
 }

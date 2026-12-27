@@ -3110,14 +3110,15 @@ export interface paths {
         head?: never;
         /**
          * Change a booking, or mark it
-         * @description Everything on the booking can change, also after it has passed. "Am încasat" sends only `paid`, and "Nu a
+         * @description Everything on the booking can change, also after it has passed. "Încasat numerar" sends only `paidWith`, and "Nu a
          *     venit" only `noShow`, next to the `version`.
          *
          *     - **Two admins at once:** `version` is the one on the booking the admin was looking at. When the booking has
          *       changed since, the answer is `409` `booking-changed` and nothing is saved: load the schedule again.
          *     - **Moving it** to another court or time follows the same rules as adding one.
          *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
-         *       number makes it a member's or no longer one, at the venue's prices of today.
+         *       number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
+         *       until they change it, or go back with `usualPrice`.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
          *     - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
@@ -3232,6 +3233,47 @@ export interface paths {
          *     another block (`409` `slot-taken`), and not on a day before today.
          */
         post: operations["createCourtBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/blocks/series/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See which times of a repeating block are free
+         * @description Nothing is saved. For the screen to list the days it could not take.
+         */
+        post: operations["checkBlockSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/blocks/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block a time on several courts or days
+         * @description For a tournament over several days, or a lesson every week. A booking is never covered: a court and day that
+         *     is taken is left out and comes back in `taken`. At most 500 times at once.
+         */
+        post: operations["createBlockSeries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6517,6 +6559,16 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        /**
+         * @description How it was paid, which also marks it as paid.
+         * @enum {string}
+         */
+        PaidWith: "cash" | "card";
+        /**
+         * Format: int32
+         * @description The staff's own price for the whole booking, in RON, instead of the venue's.
+         */
+        OwnPrice: number;
         /** @description Only for the staff; its player never gets it. An empty text takes it off. */
         BookingNote: string;
         PlayerToCall: {
@@ -6620,6 +6672,16 @@ export interface components {
             changedBy: string | null;
             /** @description Whether its player made the last change. */
             changedByPlayer: boolean;
+            /**
+             * @description How it was paid. `null` when it is not, or when nobody said.
+             * @enum {string|null}
+             */
+            paidWith: "cash" | "card" | null;
+            /**
+             * @description Whether `priceRon` is the staff's own instead of the venue's price. It stays when the staff move the
+             *     booking; when its player does, it is the venue's again.
+             */
+            ownPrice: boolean;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
@@ -6634,6 +6696,8 @@ export interface components {
             /** @description Not paid when left out. */
             paid?: boolean;
             note?: components["schemas"]["BookingNote"];
+            paidWith?: components["schemas"]["PaidWith"];
+            priceRon?: components["schemas"]["OwnPrice"];
         };
         /** @description The `version`, and only what changes. */
         CourtBookingPatch: {
@@ -6651,6 +6715,10 @@ export interface components {
             paid?: boolean;
             noShow?: boolean;
             note?: components["schemas"]["BookingNote"];
+            paidWith?: components["schemas"]["PaidWith"];
+            priceRon?: components["schemas"]["OwnPrice"];
+            /** @description Goes back to the venue's price, of today. Not together with `priceRon`. */
+            usualPrice?: boolean;
             /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
             following?: boolean;
             skip?: components["schemas"]["SkippedDays"];
@@ -6716,6 +6784,8 @@ export interface components {
             /** @description Whether every week is paid. Not paid when left out. */
             paid?: boolean;
             note?: components["schemas"]["BookingNote"];
+            paidWith?: components["schemas"]["PaidWith"];
+            priceRon?: components["schemas"]["OwnPrice"];
             /**
              * Format: date
              * @description The last day it may be on, from a week to a year after the first one.
@@ -6768,6 +6838,11 @@ export interface components {
              * @description Goes up with every change. Send it back when changing the block.
              */
             version: number;
+            /**
+             * Format: uuid
+             * @description The same on every blocked time saved together; `null` for one on its own.
+             */
+            seriesId: string | null;
         };
         CourtBlockInput: {
             /** Format: uuid */
@@ -6776,6 +6851,49 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             lengthMinutes: components["schemas"]["CourtBlockLength"];
+        };
+        BlockSeriesInput: {
+            /**
+             * Format: uuid
+             * @description Made by the caller. Sending the same one again answers with what it saved.
+             */
+            seriesId: string;
+            courtIds: string[];
+            reason: components["schemas"]["CourtBlockReason"];
+            /**
+             * Format: date-time
+             * @description On the first day. The others have the same local times, also when the clocks change.
+             */
+            startsAt: string;
+            lengthMinutes: components["schemas"]["CourtBlockLength"];
+            /** @enum {string} */
+            every: "day" | "week";
+            /**
+             * Format: date
+             * @description The last day it may be on. The first day itself for one day on several courts; at most 62 days after it
+             *     for every day, and 366 for every week.
+             */
+            until: string;
+        };
+        BlockTime: {
+            /** Format: uuid */
+            courtId: string;
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @description Whether nothing holds the court for any part of it. */
+            free: boolean;
+        };
+        BlockTimes: {
+            /** @description By day, then by court. */
+            times: components["schemas"]["BlockTime"][];
+        };
+        SavedBlockSeries: {
+            /** @description Soonest first. */
+            blocks: components["schemas"]["CourtBlock"][];
+            /** @description The times that were not blocked, because a booking or another block holds them. */
+            taken: components["schemas"]["BlockTime"][];
         };
         /** @description The `version`, and only what changes. */
         CourtBlockPatch: {
@@ -6790,7 +6908,7 @@ export interface components {
         };
         /**
          * Format: int32
-         * @description Up to a whole day.
+         * @description Up to a whole day, also the one that has 25 hours.
          */
         CourtBlockLength: number;
         /** @description A `Problem` that also says how many bookings are in the way. */
@@ -12483,7 +12601,9 @@ export interface operations {
                      *           "addedBy": "Ana",
                      *           "changedAt": null,
                      *           "changedBy": null,
-                     *           "changedByPlayer": false
+                     *           "changedByPlayer": false,
+                     *           "paidWith": null,
+                     *           "ownPrice": false
                      *         }
                      *       ]
                      *     }
@@ -12732,9 +12852,136 @@ export interface operations {
             409: components["responses"]["SlotTaken"];
         };
     };
-    deleteCourtBlock: {
+    checkBlockSeries: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seriesId": "5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5",
+                 *       "courtIds": [
+                 *         "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d"
+                 *       ],
+                 *       "reason": "other",
+                 *       "startsAt": "2026-12-22T15:00:00Z",
+                 *       "lengthMinutes": 60,
+                 *       "every": "week",
+                 *       "until": "2027-01-05"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BlockSeriesInput"];
+            };
+        };
+        responses: {
+            /** @description Every time it would block. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "times": [
+                     *         {
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "day": "2026-12-22",
+                     *           "startsAt": "2026-12-22T15:00:00Z",
+                     *           "free": true
+                     *         },
+                     *         {
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "day": "2026-12-29",
+                     *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "free": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BlockTimes"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["ManagedCourtNotFound"];
+        };
+    };
+    createBlockSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seriesId": "5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5",
+                 *       "courtIds": [
+                 *         "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d"
+                 *       ],
+                 *       "reason": "other",
+                 *       "startsAt": "2026-12-22T15:00:00Z",
+                 *       "lengthMinutes": 60,
+                 *       "every": "week",
+                 *       "until": "2027-01-05"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BlockSeriesInput"];
+            };
+        };
+        responses: {
+            /** @description What was blocked and what was not. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "blocks": [
+                     *         {
+                     *           "id": "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d11",
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "reason": "other",
+                     *           "startsAt": "2026-12-22T15:00:00Z",
+                     *           "endsAt": "2026-12-22T16:00:00Z",
+                     *           "lengthMinutes": 60,
+                     *           "version": 1,
+                     *           "seriesId": "5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5"
+                     *         }
+                     *       ],
+                     *       "taken": [
+                     *         {
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "day": "2026-12-29",
+                     *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "free": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedBlockSeries"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["ManagedCourtNotFound"];
+        };
+    };
+    deleteCourtBlock: {
+        parameters: {
+            query?: {
+                /** @description Also the rest of its series from then on, on all its courts. */
+                following?: boolean;
+            };
             header?: never;
             path: {
                 blockId: string;

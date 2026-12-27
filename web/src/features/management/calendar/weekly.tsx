@@ -25,32 +25,43 @@ export const untilFits = (date: string, until: string) =>
   until >= firstUntil(date) && until <= lastUntil(date);
 
 /**
- * Which weeks are free for a booking that repeats, asked for again whenever the choices change. `weeks` is
- * undefined until the answer for the choices as they are now is here, and `again` asks once more.
+ * What the API says about the choices, asked for again whenever they change. `answer` is undefined until the one
+ * for the choices as they are now is here, and `again` asks once more. `ask` must stay the same function.
  */
-export function useWeeks(check: WeeksCheck | null) {
-  const asked = check ? JSON.stringify(check) : null;
-  const [answer, setAnswer] = useState<{ asked: string; weeks: BookingWeek[] | null }>();
+export function useAnswer<Body, Answer>(body: Body | null, ask: (body: Body) => Promise<Answer | null>) {
+  const asked = body ? JSON.stringify(body) : null;
+  const [got, setGot] = useState<{ asked: string; answer: Answer | null }>();
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (!asked) return;
     let current = true;
     const timer = setTimeout(() => {
-      void checkWeeks(JSON.parse(asked) as WeeksCheck).then((outcome) => {
-        if (current) setAnswer({ asked, weeks: outcome.status === "done" ? outcome.value.weeks : null });
+      void ask(JSON.parse(asked) as Body).then((answer) => {
+        if (current) setGot({ asked, answer });
       });
     }, PAUSE_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [asked, turn]);
-  const mine = asked && answer?.asked === asked ? answer : undefined;
+  }, [asked, turn, ask]);
+  const mine = asked && got?.asked === asked ? got : undefined;
   return {
-    weeks: mine?.weeks ?? undefined,
-    failed: mine?.weeks === null,
+    answer: mine?.answer ?? undefined,
+    failed: mine?.answer === null,
     again: () => setTurn((n) => n + 1),
   };
+}
+
+const weeksOf = async (check: WeeksCheck): Promise<BookingWeek[] | null> => {
+  const outcome = await checkWeeks(check);
+  return outcome.status === "done" ? outcome.value.weeks : null;
+};
+
+/** Which weeks are free for a booking that repeats. */
+export function useWeeks(check: WeeksCheck | null) {
+  const { answer, ...rest } = useAnswer(check, weeksOf);
+  return { weeks: answer, ...rest };
 }
 
 /** The weeks the court is taken in, by day. The first one is what the panel is about, which says so itself. */
