@@ -149,3 +149,7 @@ export const removeBreak = (hours: readonly Interval[], index: number): Interval
   { opensAt: hours[index - 1].opensAt, closesAt: hours[index].closesAt },
   ...hours.slice(index + 1),
 ];
+
+/** The week after a colleague saved it meanwhile: the days changed here stay, the others are as they are now. */
+export const mergedDays = (read: readonly Day[], typed: readonly Day[], newer: readonly Day[]): Day[] =>
+  newer.map((day, i) => (JSON.stringify(read[i]) === JSON.stringify(typed[i]) ? day : typed[i]));

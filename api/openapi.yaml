@@ -5921,6 +5921,17 @@ paths:
           $ref: "#/components/responses/NotAVenueAdmin"
         "404":
           $ref: "#/components/responses/ManagedCourtNotFound"
+        "409":
+          description: "`court-changed`: the court is no longer as read with this `version`. Read again."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/court-changed
+                title: Changed meanwhile
+                status: 409
+                detail: Someone else changed this in the meantime.
     delete:
       tags: [management-settings]
       operationId: deleteManagedCourt
@@ -6157,7 +6168,18 @@ paths:
         "404":
           $ref: "#/components/responses/CourtMemberNotFound"
         "409":
-          $ref: "#/components/responses/AlreadyACourtMember"
+          description: |
+            `already-a-member`: someone else with this phone number is a member here. `member-changed`: the member is no
+            longer as read with this `version`. Read them again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/member-changed
+                title: Changed meanwhile
+                status: 409
+                detail: Someone else changed this in the meantime.
     delete:
       tags: [management-members]
       operationId: deleteCourtMember
@@ -6262,6 +6284,17 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
+        "409":
+          description: "`opening-hours-changed`: the hours are no longer as read with this `version`. Read again."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/opening-hours-changed
+                title: Changed meanwhile
+                status: 409
+                detail: Someone else changed this in the meantime.
 
   /api/v1/management/closed-days:
     post:
@@ -6397,6 +6430,17 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotAVenueAdmin"
+        "409":
+          description: "`booking-rules-changed`: the rules are no longer as read with this `version`. Read again."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/booking-rules-changed
+                title: Changed meanwhile
+                status: 409
+                detail: Someone else changed this in the meantime.
 
   /api/v1/management/whatsapp:
     put:
@@ -10621,6 +10665,12 @@ components:
       type: object
       required: [id, name, sportIds, surface, indoor, pricePerHourRon, openingHours]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the court. Always there when read. Send back the one it was read with; without it, the
+            change is saved whatever is there now (COURTAL-376).
         id:
           type: string
           format: uuid
@@ -10652,6 +10702,12 @@ components:
       type: object
       required: [name, sportIds, pricePerHourRon]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the court. Always there when read. Send back the one it was read with; without it, the
+            change is saved whatever is there now (COURTAL-376).
         name:
           type: string
           minLength: 1
@@ -11018,6 +11074,12 @@ components:
       description: A customer with a membership ("abonament") at a venue (COURTAL-298).
       required: [id, name, phone, firstDay, lastDay]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the member. Always there when read. Send back the one it was read with; without it, the
+            change is saved whatever is there now (COURTAL-376).
         id:
           type: string
           format: uuid
@@ -11038,6 +11100,12 @@ components:
       type: object
       required: [name, phone, firstDay, lastDay]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the member. Always there when read. Ignored for a new one. Send back the one it was read
+            with; without it, the change is saved whatever is there now (COURTAL-376).
         name:
           $ref: "#/components/schemas/CustomerName"
         phone:
@@ -11198,6 +11266,12 @@ components:
       description: Local times in Romania, which stay the same when the clocks change.
       required: [days]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the hours. Always there when read. Send back the one it was read with; without it, the
+            change is saved whatever is there now (COURTAL-376).
         days:
           type: array
           description: The seven days, Monday first.
@@ -11208,6 +11282,12 @@ components:
       type: object
       required: [days]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the hours. Always there when read. Ignored in a court's own hours: the court's counts. Send
+            back the one it was read with; without it, the change is saved whatever is there now (COURTAL-376).
         days:
           type: array
           description: Each of the seven days exactly once.
@@ -11340,6 +11420,12 @@ components:
         confirmed at once; a venue that approves each one waits for decision D33.
       required: [slotStepMinutes, lengthsMinutes, minNoticeMinutes, maxDaysAhead, cancelNoticeMinutes]
       properties:
+        version:
+          type: string
+          maxLength: 64
+          description: |
+            Changes with the rules. Always there when read. Send back the one it was read with; without it, the
+            change is saved whatever is there now (COURTAL-376).
         slotStepMinutes:
           type: integer
           format: int32

@@ -6307,6 +6307,11 @@ export interface components {
          */
         ManagedVenueSlug: string;
         ManagedCourt: {
+            /**
+             * @description Changes with the court. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** Format: uuid */
             id: string;
             name: string;
@@ -6322,6 +6327,11 @@ export interface components {
             openingHours: components["schemas"]["OpeningHours"] | null;
         };
         ManagedCourtInput: {
+            /**
+             * @description Changes with the court. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** @description Not the name of another court in use, whatever its capitals. */
             name: string;
             /** @description Ids from the reference data, each once. */
@@ -6550,6 +6560,11 @@ export interface components {
         };
         /** @description A customer with a membership ("abonament") at a venue (COURTAL-298). */
         CourtMember: {
+            /**
+             * @description Changes with the member. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** Format: uuid */
             id: string;
             name: string;
@@ -6564,6 +6579,11 @@ export interface components {
             lastDay: string;
         };
         CourtMemberInput: {
+            /**
+             * @description Changes with the member. Always there when read. Ignored for a new one. Send back the one it was read
+             *     with; without it, the change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             name: components["schemas"]["CustomerName"];
             /** @description Typed as people write it, as in a booking. */
             phone: string;
@@ -6657,10 +6677,20 @@ export interface components {
         };
         /** @description Local times in Romania, which stay the same when the clocks change. */
         OpeningHours: {
+            /**
+             * @description Changes with the hours. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** @description The seven days, Monday first. */
             days: components["schemas"]["OpeningDay"][];
         };
         OpeningHoursInput: {
+            /**
+             * @description Changes with the hours. Always there when read. Ignored in a court's own hours: the court's counts. Send
+             *     back the one it was read with; without it, the change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** @description Each of the seven days exactly once. */
             days: components["schemas"]["OpeningDay"][];
         };
@@ -6739,6 +6769,11 @@ export interface components {
          *     confirmed at once; a venue that approves each one waits for decision D33.
          */
         ManagedBookingRules: {
+            /**
+             * @description Changes with the rules. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /**
              * Format: int32
              * @description Bookings start on this grid, counted from midnight. 30 means 18:00, 18:30, 19:00.
@@ -13744,6 +13779,23 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["ManagedCourtNotFound"];
+            /** @description `court-changed`: the court is no longer as read with this `version`. Read again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/court-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteManagedCourt: {
@@ -14013,7 +14065,26 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["CourtMemberNotFound"];
-            409: components["responses"]["AlreadyACourtMember"];
+            /**
+             * @description `already-a-member`: someone else with this phone number is a member here. `member-changed`: the member is no
+             *     longer as read with this `version`. Read them again.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/member-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteCourtMember: {
@@ -14108,6 +14179,23 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+            /** @description `opening-hours-changed`: the hours are no longer as read with this `version`. Read again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/opening-hours-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     addClosedDay: {
@@ -14282,6 +14370,23 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+            /** @description `booking-rules-changed`: the rules are no longer as read with this `version`. Read again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/booking-rules-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     setManagedVenueWhatsApp: {

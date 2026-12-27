@@ -268,6 +268,11 @@ public class CalendarStore {
 
     // ---------------------------------------------------------------- opening hours and closed days
 
+    /** Until the transaction ends, nobody else changes this venue's settings: they wait, and then see this change. */
+    public void lockSettings(UUID venueId) {
+        jdbc.queryForList("SELECT id FROM managed_venues WHERE id = ? FOR UPDATE", UUID.class, venueId);
+    }
+
     /**
      * Replaces the opening hours of the venue ({@code courtId} null) or of one court. A weekday missing from the map,
      * or with no intervals, is closed. {@code null} hours for a court remove its own, so it has the venue's again.

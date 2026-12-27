@@ -8,8 +8,9 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { addDays, bucharestToday, dateWithYear, fullDate } from "@/lib/dates";
 
 import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
-import { closuresOf, hoursFit, type Closure } from "./hours";
+import { closuresOf, hoursFit, mergedDays, type Closure } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { Outside, type BookingsOutside } from "./Outside";
 import { addClosedDay, removeClosedDay, reopenDays, saveHours, type ClosedDay } from "./save";
@@ -32,7 +33,7 @@ export function HoursSettings() {
   const change = useChangeVenue();
   const [days, setDays] = useState(venue.openingHours.days);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<"hours" | "day" | null>(null);
+  const [failed, setFailed] = useState<"hours" | "newer" | "day" | null>(null);
   const [outside, setOutside] = useState<BookingsOutside | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
@@ -54,8 +55,16 @@ export function HoursSettings() {
     }
     setBusy(true);
     setFailed(null);
-    const outcome = await saveHours({ days });
+    const { version } = venue.openingHours;
+    const outcome = await saveHours({ days, version });
+    const newer = outcome.status === "changed" ? await loadVenue() : null;
     setBusy(false);
+    if (newer?.status === "ready") {
+      const { openingHours } = newer.venue;
+      setDays(mergedDays(venue.openingHours.days, days, openingHours.days));
+      change((now) => ({ ...now, openingHours }));
+      return setFailed("newer");
+    }
     if (outcome.status !== "done") return setFailed("hours");
     const { openingHours, outside: left } = outcome.value;
     change((now) => ({ ...now, openingHours }));
@@ -118,7 +127,11 @@ export function HoursSettings() {
         </p>
       )}
       <p role="alert" className={styles.problem}>
-        {failed === "hours" ? messages.management.actionFailed : ""}
+        {failed === "newer"
+          ? messages.management.savedMeanwhile
+          : failed === "hours"
+            ? messages.management.actionFailed
+            : ""}
       </p>
       <Button
         variant="primary"

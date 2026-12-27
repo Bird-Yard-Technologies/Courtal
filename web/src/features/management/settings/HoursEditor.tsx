@@ -26,7 +26,8 @@ import styles from "./settings.module.css";
 export function HoursEditor({ days, onChange }: { days: Day[]; onChange: (days: Day[]) => void }) {
   const t = useMessages().venueSettings;
   const language = useLanguage();
-  const [each, setEach] = useState(() => !sameEveryDay(days));
+  const [chosen, setChosen] = useState(false);
+  const each = chosen || !sameEveryDay(days);
   return (
     <div className={styles.hours}>
       <ChoiceRow
@@ -37,7 +38,7 @@ export function HoursEditor({ days, onChange }: { days: Day[]; onChange: (days: 
         ]}
         value={each ? "each" : "same"}
         onChange={(next) => {
-          setEach(next === "each");
+          setChosen(next === "each");
           if (next === "same") onChange(everyDay(days, openHours(days)));
         }}
       />

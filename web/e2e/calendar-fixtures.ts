@@ -209,8 +209,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         json: { type: "https://courtal.app/problems/already-a-member", title: "x", status: 409 },
       });
     }
+    const now = calendar.members.find((member) => member.id === id);
+    if (id && !now) return route.fulfill({ status: 404, json: { status: 404 } });
+    if (id && isStale(body, now)) {
+      return route.fulfill({
+        status: 409,
+        json: { type: "https://courtal.app/problems/member-changed", title: "x", status: 409 },
+      });
+    }
     joined += 1;
-    const member = { ...body, phone, id: id ?? `member-new-${joined}` };
+    const member = { ...next(body, calendar), phone, id: id ?? `member-new-${joined}` };
     calendar.members = [...others, member];
     return route.fulfill({ status: id ? 200 : 201, json: member });
   });
@@ -526,6 +534,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   return calendar;
 }
 
+type Versioned = { version?: string };
+
+/** Like the backend: a change to something that is no longer as it was read is refused (COURTAL-376). */
+const isStale = (sent: Versioned, now: Versioned | undefined) =>
+  sent.version !== undefined && now?.version !== sent.version;
+
+/** Another version after each change, for a test that gave it one. */
+const next = <T extends Versioned>(sent: T, calendar: Calendar): T =>
+  sent.version === undefined ? sent : { ...sent, version: `v${calendar.changes.length}` };
+
 /** The settings' side of the backend: the courts, the hours and how players book (COURTAL-241 and COURTAL-242). */
 async function setUpSettings(page: Page, calendar: Calendar) {
   let added = 0;
@@ -541,8 +559,9 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         return route.fulfill({ status: calendar.refuse, json: { status: calendar.refuse } });
       const { venue } = calendar;
       if (kind === "opening-hours") {
-        venue.openingHours = body;
-        return route.fulfill({ json: { openingHours: body, outside: outside() } });
+        if (isStale(body, venue.openingHours)) return route.fulfill({ status: 409, json: { status: 409 } });
+        venue.openingHours = next(body, calendar);
+        return route.fulfill({ json: { openingHours: venue.openingHours, outside: outside() } });
       }
       if (kind === "prices") {
         if (body.version !== venue.prices.version)
@@ -550,7 +569,10 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         const version = `v${calendar.changes.length}`;
         return route.fulfill({ json: (venue.prices = { ...body, version }) });
       }
-      if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
+      if (kind === "booking-rules") {
+        if (isStale(body, venue.bookingRules)) return route.fulfill({ status: 409, json: { status: 409 } });
+        return route.fulfill({ json: (venue.bookingRules = next(body, calendar)) });
+      }
       if (kind === "about") {
         venue.about = body.about.trim() || null;
         return route.fulfill({ json: { about: body.about.trim() } });
@@ -603,12 +625,15 @@ async function setUpSettings(page: Page, calendar: Calendar) {
       }
       venue.courts = venue.courts.filter((court) => court.id !== id);
     } else {
+      const now = venue.courts.find((court) => court.id === id);
+      if (id && !now) return route.fulfill({ status: 404, json: { status: 404 } });
+      if (id && isStale(body, now)) return route.fulfill({ status: 409, json: { status: 409 } });
       added += request.method() === "POST" ? 1 : 0;
       const saved = {
         surface: null,
         indoor: null,
         openingHours: null,
-        ...body,
+        ...next(body, calendar),
         id: id ?? `court-new-${added}`,
       } as Schemas["ManagedCourt"];
       venue.courts = id

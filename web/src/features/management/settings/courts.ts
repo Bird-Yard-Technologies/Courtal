@@ -29,12 +29,14 @@ export const draftOf = ({
   indoor,
   pricePerHourRon,
   openingHours,
+  version,
 }: Court): CourtDraft => ({
   name,
   sportIds,
   surface,
   indoor,
   openingHours,
+  version,
   price: String(pricePerHourRon),
 });
 
