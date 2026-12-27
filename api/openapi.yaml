@@ -10185,7 +10185,7 @@ components:
 
     VenueCourtBooking:
       type: object
-      required: [sportIds, rules]
+      required: [sportIds, rules, courtCount, coveredCourts, surfaces, priceFromRon, openingHours, about]
       properties:
         sportIds:
           type: array
@@ -10194,6 +10194,30 @@ components:
             type: string
         rules:
           $ref: "#/components/schemas/ManagedBookingRules"
+        courtCount:
+          type: integer
+          format: int32
+          description: How many courts can be booked.
+        coveredCourts:
+          type: [integer, "null"]
+          format: int32
+          description: How many of them are covered. `null` while the venue has not said so for each one.
+        surfaces:
+          type: array
+          description: The courts' surfaces, each once. Empty while the venue has not said.
+          items:
+            $ref: "#/components/schemas/CourtSurface"
+        priceFromRon:
+          type: [integer, "null"]
+          format: int32
+          description: |
+            The lowest price of an hour in the next seven days, without a membership. `null` when no court is open in
+            them.
+        openingHours:
+          $ref: "#/components/schemas/OpeningHours"
+        about:
+          type: [string, "null"]
+          description: The venue's own words about itself, as plain text. `null` when it wrote none.
 
     CourtTimes:
       type: object

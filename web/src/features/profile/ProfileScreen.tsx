@@ -228,7 +228,10 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           { n: data.stats?.newPlayers, label: t.newPlayers },
         ].map((stat) => (
           <li key={stat.label} className={styles.stat}>
-            <span className={styles.statNumber}>{stat.n ?? " "}</span>
+            <span className={styles.statNumber}>
+              {stat.n ??
+                (data.stats === undefined ? <span className={styles.waiting} aria-hidden="true" /> : " ")}
+            </span>
             <span className={styles.statLabel}>{stat.label}</span>
           </li>
         ))}

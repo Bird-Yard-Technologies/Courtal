@@ -6072,6 +6072,27 @@ export interface components {
             /** @description The sports its courts can be booked for. */
             sportIds: string[];
             rules: components["schemas"]["ManagedBookingRules"];
+            /**
+             * Format: int32
+             * @description How many courts can be booked.
+             */
+            courtCount: number;
+            /**
+             * Format: int32
+             * @description How many of them are covered. `null` while the venue has not said so for each one.
+             */
+            coveredCourts: number | null;
+            /** @description The courts' surfaces, each once. Empty while the venue has not said. */
+            surfaces: components["schemas"]["CourtSurface"][];
+            /**
+             * Format: int32
+             * @description The lowest price of an hour in the next seven days, without a membership. `null` when no court is open in
+             *     them.
+             */
+            priceFromRon: number | null;
+            openingHours: components["schemas"]["OpeningHours"];
+            /** @description The venue's own words about itself, as plain text. `null` when it wrote none. */
+            about: string | null;
         };
         CourtTimes: {
             /** Format: date */

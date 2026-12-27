@@ -9,6 +9,7 @@ import {
   dotsFor,
   gamesCount,
   joinedGames,
+  nextGame,
   onDay,
   organisedLater,
   organisedThisWeek,
@@ -29,6 +30,24 @@ const WEEK = [
 
 const mine = (startsAt: string | null, status = "scheduled") =>
   ({ id: startsAt ?? "later", startsAt, status }) as unknown as MyGame;
+
+describe("nextGame", () => {
+  const now = new Date("2026-12-10T13:00:00Z");
+  const joined = (startsAt: string, myStatus: string) => ({ ...mine(startsAt), myStatus }) as MyGame;
+
+  it("is the first with a time that you organise or are in", () => {
+    const own = mine("2026-12-12T17:00:00Z");
+    expect(nextGame([own, mine(null)], [joined("2026-12-11T17:00:00Z", "accepted")], now)?.id).toBe(
+      "2026-12-11T17:00:00Z",
+    );
+    expect(nextGame([own], [joined("2026-12-11T17:00:00Z", "requested")], now)?.id).toBe(own.id);
+  });
+
+  it("is never one that has started or was cancelled", () => {
+    expect(nextGame([mine("2026-12-10T12:59:00Z")], [], now)).toBeNull();
+    expect(nextGame([mine("2026-12-11T12:00:00Z", "cancelled"), mine(null)], [], now)).toBeNull();
+  });
+});
 
 describe("the Games tab", () => {
   it("titles the day as today, tomorrow or in full", () => {

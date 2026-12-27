@@ -61,6 +61,12 @@ describe("bookableLengths", () => {
         maxDaysAhead: 14,
         cancelNoticeMinutes: 240,
       },
+      courtCount: 5,
+      coveredCourts: null,
+      surfaces: [],
+      priceFromRon: 130,
+      openingHours: { days: [] },
+      about: null,
     },
   });
 

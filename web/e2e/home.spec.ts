@@ -59,6 +59,8 @@ type Server = {
   games: typeof GAMES;
   /** The sports on your profile. */
   sports: Sport[];
+  /** A game you are in. */
+  next?: object;
 };
 
 /** Signs in, fixes the time at 15:00 in Cluj, and answers /me and the open games. */
@@ -89,6 +91,12 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
     (url) => url.pathname === "/api/v1/chats",
     (route) => route.fulfill({ json: { items: [], nextCursor: null, unreadCount: 0 } }),
   );
+  await page.route("**/api/v1/me/games?*", (route: Route) => {
+    const role = new URL(route.request().url()).searchParams.get("role");
+    return route.fulfill({
+      json: { items: role === "joined" && server.next ? [server.next] : [], nextCursor: null },
+    });
+  });
   await page.route("**/api/v1/open-games?*", async (route: Route) => {
     const sportId = new URL(route.request().url()).searchParams.get("sportId") ?? "all";
     server.sportsAsked.push(sportId);
@@ -108,6 +116,44 @@ async function openHome(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^(Your main sport|Sportul tău principal):/ })).toBeVisible();
 }
+
+test("Home starts with your next game, which opens (COURTAL-331)", async ({ page, baseURL }) => {
+  await setUp(page, baseURL, {
+    next: {
+      ...GAMES[1],
+      id: "4d6f8a0c-1e3b-4c5d-8e7f-9a0b1c2d3e4f",
+      status: "scheduled",
+      myStatus: "accepted",
+      waitingRequests: 0,
+      myReservePlace: null,
+      signUpClosesAt: null,
+    },
+  });
+  await openHome(page);
+  const next = page.getByRole("region", { name: "Your next game" });
+  await expect(next.getByRole("button", { name: /Football 6v6/ })).toContainText("Făget Sport Arena");
+  await expect(cardTitles(page)).toHaveCount(3);
+  await expect(page.locator("[data-placeholders]")).toHaveCount(0);
+  await expectLayoutOk(page);
+  await next.getByRole("button").click();
+  await expect(page).toHaveURL(/sheet=game:4d6f8a0c/);
+});
+
+test("Home shows grey shapes until the games are there", async ({ page, baseURL }) => {
+  await setUp(page, baseURL);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/open-games?*", async (route: Route) => {
+    await held;
+    await route.fallback();
+  });
+  await openHome(page);
+  await expect(page.locator("[data-placeholders]")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your next game" })).toHaveCount(0);
+  answer();
+  await expect(cardTitles(page)).toHaveCount(3);
+  await expect(page.locator("[data-placeholders]")).toHaveCount(0);
+});
 
 test.describe("Home", () => {
   test("shows the greeting, the main sport, the actions and the open games, as in the screenshot", async ({

@@ -5,9 +5,11 @@ import { messagesFor } from "@/i18n/messages";
 import {
   bookingAction,
   bookingBadge,
+  courtsText,
   creditsOpenStreetMap,
   distanceText,
   emptyTitle,
+  openingLines,
   organiseSport,
   parseVenueParam,
   sportsLine,
@@ -63,6 +65,41 @@ const PORUMB = venue({
   name: "Tenis Club „Ciprian Porumb”",
   shortName: "Ciprian Porumb",
   bookingMethod: "phone",
+});
+
+describe("what a venue's calendar says", () => {
+  const hours = (...week: string[]) => ({
+    days: (["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const).map((weekday, i) => ({
+      weekday,
+      hours: (week[i] ?? week[0])
+        .split(" ")
+        .filter(Boolean)
+        .map((h) => ({ opensAt: h.split("-")[0], closesAt: h.split("-")[1] })),
+    })),
+  });
+  const courts = (courtCount: number, coveredCourts: number | null) =>
+    ({ courtCount, coveredCourts }) as NonNullable<Venue["courtBooking"]>;
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+  it("counts the courts and the covered ones, when it knows", () => {
+    expect(courtsText(courts(5, 3), en, "en")).toBe("5 courts, 3 covered");
+    expect(courtsText(courts(5, 5), en, "en")).toBe("5 courts, all covered");
+    expect(courtsText(courts(5, null), en, "en")).toBe("5 courts");
+    expect(courtsText(courts(1, 0), en, "en")).toBe("1 court");
+    expect(courtsText(courts(20, 2), ro, "ro")).toBe("20 de terenuri, 2 acoperite");
+  });
+
+  it("puts days in a row with the same hours together", () => {
+    expect(openingLines(hours("07:00-22:00"), days, en)).toEqual([
+      { days: "Every day", hours: "07:00-22:00" },
+    ]);
+    const f = "08:00-22:00";
+    expect(openingLines(hours(f, f, f, f, f, "09:00-13:00 15:00-20:00", ""), days, en)).toEqual([
+      { days: "Mon to Fri", hours: "08:00-22:00" },
+      { days: "Sat", hours: "09:00-13:00, 15:00-20:00" },
+      { days: "Sun", hours: "Closed" },
+    ]);
+  });
 });
 
 describe("withVenues", () => {

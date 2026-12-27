@@ -26,6 +26,7 @@ import {
   joinLabel,
   mapsUrl,
   spotRows,
+  spotsLeft,
   timeTiles,
   venueLine,
   whenLine,
@@ -79,6 +80,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   const now = useNow();
   const timesHeading = useId();
   const notesHeading = useId();
+  const playersHeading = useId();
 
   const [invite, setInvite] = useState(initial);
   const [gone, setGone] = useState(false);
@@ -137,6 +139,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   // Anything else the API calls my place in the game counts as being in.
   const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
   const rows = spotRows(invite, reference, t, language);
+  const left = spotsLeft(invite, t, language);
   const tiles = timeTiles(invite, reference);
   const closed = state === "cancelled" || state === "past";
   const choosing = !closed && !place && (state === "open" || organiser);
@@ -217,6 +220,19 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
         {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
         {state === "full" && !place && !organiser ? <p className={styles.notice}>{t.gameFull}</p> : null}
+
+        {/* Who plays already, by first name, and how much room there is (COURTAL-331) */}
+        {!closed && invite.players.length > 0 ? (
+          <section className={styles.section} aria-labelledby={playersHeading}>
+            <div className={styles.playersHead}>
+              <h2 id={playersHeading} className={`text-label ${styles.sectionTitle}`}>
+                {t.whosIn}
+              </h2>
+              {left ? <p className={styles.left}>{left}</p> : null}
+            </div>
+            <p className={styles.notes}>{invite.players.map((p) => p.firstName).join(", ")}</p>
+          </section>
+        ) : null}
 
         {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
         {!closed && invite.notes ? (

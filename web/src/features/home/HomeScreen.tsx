@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState, useSyncExternalStore } from "react";
 
-import { CardRow, CardRowItem, initialOf } from "@/components/cards";
+import { CardPlaceholders, CardRow, CardRowItem, initialOf } from "@/components/cards";
 import { CityPill, ProfileButton, showToast } from "@/components/chrome";
 import { Button, LoadFailed } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
@@ -34,6 +34,7 @@ import type { OpenGame } from "../games/card";
 
 import { greeting } from "./home";
 import styles from "./home.module.css";
+import { NextGame } from "./NextGame";
 import { SportMenu } from "./SportMenu";
 import { WhatsHappening } from "./WhatsHappening";
 
@@ -186,6 +187,8 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
         </section>
       ) : null}
 
+      <NextGame userId={me?.id} reference={reference} />
+
       {listed === null || (listed && listed.length > 0) ? (
         <YourRequests requests={listed} reference={requestsReference} />
       ) : null}
@@ -202,6 +205,7 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
             {t.seeAll}
           </Link>
         </div>
+        {games === undefined ? <CardPlaceholders inARow /> : null}
         {games === null ? <LoadFailed className={styles.note} text={t.gamesFailed} /> : null}
         {games && games.length === 0 ? <p className={styles.note}>{t.noGames}</p> : null}
         {games && games.length > 0 ? (

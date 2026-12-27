@@ -1,6 +1,15 @@
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
-import { booking, day, expectAccessible, opened, setUpCourts as setUp, sheet, time } from "./court-fixtures";
+import {
+  booking,
+  day,
+  ENJOY,
+  expectAccessible,
+  opened,
+  setUpCourts as setUp,
+  sheet,
+  time,
+} from "./court-fixtures";
 
 /*
  * Booking a court in the app (COURTAL-276): a venue's free and taken times, booking one, "Your courts" on the Games
@@ -51,6 +60,45 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
     priceRon: 195,
   });
   expect(server.posts[0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test("the venue sheet says what its calendar knows, and shows where it is (COURTAL-331)", async ({
+  page,
+  baseURL,
+}) => {
+  await setUp(page, baseURL);
+  await page.route("**/api/v1/venues/enjoy", (route) =>
+    route.fulfill({
+      json: { ...ENJOY, location: { lat: 46.770424, lng: 23.631182 }, locationSource: "openstreetmap" },
+    }),
+  );
+  await page.route("**/api/v1/venues?*", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null, total: 0 } }),
+  );
+  await page.goto("/courts?sheet=venue:enjoy");
+  const venue = sheet(page, "venue");
+  for (const text of [
+    "From 120 RON an hour",
+    "5 courts, 3 covered",
+    "Clay",
+    "Every day 07:00-22:00",
+    "Dressing rooms and showers. Free parking.",
+  ]) {
+    await expect(venue.getByText(text, { exact: true })).toBeVisible();
+  }
+  await expect(venue.getByRole("img", { name: /^Map: / })).toBeAttached();
+  await expect(venue.getByRole("link", { name: /Open in Google Maps/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.google\.com\/maps\/search/,
+  );
+  await expectLayoutOk(page, { within: 'dialog[data-sheet="venue"]' });
+
+  // Nothing is made up for a venue that has no calendar here.
+  await page.goto("/courts?sheet=venue:porumb");
+  await expect(venue.getByText("Address")).toBeVisible();
+  await expect(venue.getByText("Opening hours")).toHaveCount(0);
+  await expect(venue.getByText("Price", { exact: true })).toHaveCount(0);
+  await expect(venue.getByRole("img", { name: /^Map: / })).toHaveCount(0);
 });
 
 test("says when a time was just taken and shows the ones still free", async ({ page, baseURL }) => {

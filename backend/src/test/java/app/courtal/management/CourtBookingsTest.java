@@ -148,6 +148,20 @@ class CourtBookingsTest extends ManagementTestSupport {
         assertThat(v.path("courtBooking").path("sportIds").get(0).asString()).isEqualTo("tennis");
         assertThat(v.path("courtBooking").path("rules").path("maxDaysAhead").asInt())
                 .isEqualTo(14);
+        JsonNode facts = v.path("courtBooking");
+        int courts = store.courts(club.venueId(), true).size();
+        assertThat(facts.path("courtCount").asInt()).isEqualTo(courts);
+        assertThat(facts.path("priceFromRon").asInt()).isEqualTo(100);
+        assertThat(facts.path("openingHours").path("days")).hasSize(7);
+        assertThat(facts.path("about").isNull()).isTrue();
+
+        // How many are covered is said only once the club has said it for each court.
+        jdbc.update("UPDATE managed_courts SET indoor = NULL WHERE venue_id = ?", club.venueId());
+        v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+        assertThat(v.path("courtBooking").path("coveredCourts").isNull()).isTrue();
+        jdbc.update("UPDATE managed_courts SET indoor = true WHERE venue_id = ?", club.venueId());
+        v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));
+        assertThat(v.path("courtBooking").path("coveredCourts").asInt()).isEqualTo(courts);
 
         // Switched off, its courts are not offered, but a booking made stays and can be cancelled.
         String id = booked(ana, "19:00").path("id").asString();

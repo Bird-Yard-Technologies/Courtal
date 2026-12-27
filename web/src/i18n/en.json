@@ -40,7 +40,8 @@
     "feedMore": "Show more",
     "feedFailed": "What's happening could not be loaded.",
     "mapCredit": "Map © OpenStreetMap contributors",
-    "mapCreditTiles": "Map © OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap"
+    "mapCreditTiles": "Map © OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap",
+    "nextGame": "Your next game"
   },
   "courts": {
     "title": "Courts",
@@ -67,7 +68,32 @@
     "newTab": "opens in a new tab",
     "call": "Call venue",
     "organiseHere": "Organise a game here",
-    "venueFailed": "This venue could not be loaded."
+    "venueFailed": "This venue could not be loaded.",
+    "courts": "Courts",
+    "courtsOne": "1 court",
+    "courtsOther": "{n} courts",
+    "courtsMany": "{n} courts",
+    "covered": "{courts}, {n} covered",
+    "allCovered": "{courts}, all covered",
+    "surface": "Surface",
+    "price": "Price",
+    "priceFrom": "From {price} RON an hour",
+    "hours": "Opening hours",
+    "everyDay": "Every day",
+    "days": "{from} to {to}",
+    "closed": "Closed",
+    "about": "About",
+    "map": "Map",
+    "directions": "Open in Google Maps",
+    "surfaces": {
+      "clay": "Clay",
+      "hard": "Hard",
+      "grass": "Grass",
+      "artificial_grass": "Artificial grass",
+      "parquet": "Parquet",
+      "asphalt": "Asphalt",
+      "sand": "Sand"
+    }
   },
   "booking": {
     "title": "Book a court",
@@ -764,7 +790,11 @@
     "failed": "You could not join the game. Try again.",
     "yours": "This is your game. Your players see this page.",
     "openGame": "Open the game",
-    "openApp": "Open Courtal"
+    "openApp": "Open Courtal",
+    "whosIn": "Who's in",
+    "spotsOne": "1 spot left",
+    "spotsOther": "{n} spots left",
+    "spotsMany": "{n} spots left"
   },
   "chat": {
     "title": "Group chat",
@@ -798,7 +828,8 @@
     "today": "Today",
     "tomorrow": "Tomorrow",
     "playerLeft": "{name} left",
-    "playerJoined": "{name} joined"
+    "playerJoined": "{name} joined",
+    "yesterday": "Yesterday"
   },
   "comingSoon": {
     "body": "This screen is being built.",

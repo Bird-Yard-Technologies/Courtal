@@ -32,6 +32,12 @@ describe("courtEntry", () => {
       maxDaysAhead: 14,
       cancelNoticeMinutes: 240,
     },
+    courtCount: 5,
+    coveredCourts: null,
+    surfaces: [],
+    priceFromRon: 130,
+    openingHours: { days: [] },
+    about: null,
   };
 
   it("keeps the sport only when a court can be booked for it", () => {

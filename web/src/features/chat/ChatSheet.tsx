@@ -6,6 +6,7 @@ import { parseEntry, Sheet, useSheetStack } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { csrfHeaders } from "@/lib/api/browser";
+import { bucharestTime, bucharestToday } from "@/lib/dates";
 import { useMe } from "@/lib/me";
 
 import { loadGameChat, loadMessages, loadMissed, markRead, refreshSession, sendMessage } from "./chat-api";
@@ -17,6 +18,7 @@ import {
   compareMessages,
   MAX_MESSAGE_LENGTH,
   mergeMessages,
+  withDays,
   type Chat,
   type ChatMessage,
 } from "./messages";
@@ -373,8 +375,8 @@ function ChatRoom({ chat }: { chat: Chat }) {
   }
 
   const rows = useMemo(
-    () => (shown ? chatRows(messages, myId, chat.organiser, t) : []),
-    [shown, messages, myId, chat.organiser, t],
+    () => (shown ? withDays(chatRows(messages, myId, chat.organiser, t), bucharestToday(), t, language) : []),
+    [shown, messages, myId, chat.organiser, t, language],
   );
 
   if (gone) {
@@ -413,7 +415,11 @@ function ChatRoom({ chat }: { chat: Chat }) {
         {status === "failed" ? <p className={styles.failed}>{t.failed}</p> : null}
         <ol className={styles.list}>
           {rows.map((row) =>
-            row.kind === "system" ? (
+            row.kind === "day" ? (
+              <li key={row.id} className={styles.day} data-day>
+                {row.text}
+              </li>
+            ) : row.kind === "system" ? (
               <li key={row.id} className={styles.system}>
                 {row.text}
               </li>
@@ -423,6 +429,7 @@ function ChatRoom({ chat }: { chat: Chat }) {
                   <span className={styles.srOnly}>{t.you}: </span>
                   {row.text}
                 </p>
+                <SentAt at={row.sentAt} />
               </li>
             ) : (
               <li key={row.id} className={styles.other}>
@@ -432,6 +439,7 @@ function ChatRoom({ chat }: { chat: Chat }) {
                   {/* Report, from the message's menu (COURTAL-171) */}
                   <MessageMenu messageId={row.id} name={row.name} text={row.text} />
                 </div>
+                <SentAt at={row.sentAt} />
               </li>
             ),
           )}
@@ -489,5 +497,14 @@ function ChatRoom({ chat }: { chat: Chat }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** "18:05", under a message. */
+function SentAt({ at }: { at: string }) {
+  return (
+    <time className={styles.time} dateTime={at}>
+      {bucharestTime(at)}
+    </time>
   );
 }

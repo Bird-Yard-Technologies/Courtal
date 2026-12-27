@@ -40,7 +40,8 @@
     "feedMore": "Arată mai multe",
     "feedFailed": "Noutățile nu au putut fi încărcate.",
     "mapCredit": "Hartă © contribuitorii OpenStreetMap",
-    "mapCreditTiles": "Hartă © contribuitorii OpenStreetMap, © OpenMapTiles, OpenFreeMap"
+    "mapCreditTiles": "Hartă © contribuitorii OpenStreetMap, © OpenMapTiles, OpenFreeMap",
+    "nextGame": "Următorul tău meci"
   },
   "courts": {
     "title": "Terenuri",
@@ -67,7 +68,32 @@
     "newTab": "se deschide într-o filă nouă",
     "call": "Sună la bază",
     "organiseHere": "Organizează un meci aici",
-    "venueFailed": "Baza sportivă nu a putut fi încărcată."
+    "venueFailed": "Baza sportivă nu a putut fi încărcată.",
+    "courts": "Terenuri",
+    "courtsOne": "1 teren",
+    "courtsOther": "{n} terenuri",
+    "courtsMany": "{n} de terenuri",
+    "covered": "{courts}, {n} acoperite",
+    "allCovered": "{courts}, toate acoperite",
+    "surface": "Suprafață",
+    "price": "Preț",
+    "priceFrom": "De la {price} RON pe oră",
+    "hours": "Program",
+    "everyDay": "Zilnic",
+    "days": "{from} până {to}",
+    "closed": "Închis",
+    "about": "Despre",
+    "map": "Hartă",
+    "directions": "Deschide în Google Maps",
+    "surfaces": {
+      "clay": "Zgură",
+      "hard": "Hard",
+      "grass": "Iarbă",
+      "artificial_grass": "Gazon sintetic",
+      "parquet": "Parchet",
+      "asphalt": "Asfalt",
+      "sand": "Nisip"
+    }
   },
   "booking": {
     "title": "Rezervă un teren",
@@ -764,7 +790,11 @@
     "failed": "Nu ai putut intra în meci. Încearcă din nou.",
     "yours": "Acesta este meciul tău. Jucătorii tăi văd pagina aceasta.",
     "openGame": "Deschide meciul",
-    "openApp": "Deschide Courtal"
+    "openApp": "Deschide Courtal",
+    "whosIn": "Cine joacă",
+    "spotsOne": "1 loc liber",
+    "spotsOther": "{n} locuri libere",
+    "spotsMany": "{n} de locuri libere"
   },
   "chat": {
     "title": "Chat de grup",
@@ -798,7 +828,8 @@
     "today": "Azi",
     "tomorrow": "Mâine",
     "playerLeft": "{name} a plecat",
-    "playerJoined": "{name} a intrat"
+    "playerJoined": "{name} a intrat",
+    "yesterday": "Ieri"
   },
   "comingSoon": {
     "body": "Ecranul acesta e în lucru.",

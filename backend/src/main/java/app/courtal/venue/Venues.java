@@ -17,6 +17,7 @@ import java.sql.SQLException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -55,11 +56,11 @@ public class Venues {
 
     /**
      * The venues of a city, or of the whole country with {@code cityId} {@code all}. Left out, the city is the
-     * player's own. Paging and the distance order come with the venues across the country (COURTAL-138); until then
-     * every match comes in one page, by name.
+     * player's own. Paging comes with the venues across the country (COURTAL-138); until then every match comes in one
+     * page: by name, or the nearest first when asked for and the player's location is saved.
      */
     @Transactional(readOnly = true)
-    public VenuesListDto list(UUID me, String cityId, String sportId, String q) {
+    public VenuesListDto list(UUID me, String cityId, String sportId, String q, boolean byDistance) {
         Language lang = language(me);
         String city = cityId == null || cityId.isBlank() ? ownCity(me) : cityId;
         MapSqlParameterSource p = new MapSqlParameterSource().addValue("city", city);
@@ -71,6 +72,13 @@ public class Venues {
         sql += " ORDER BY v.name, v.id";
         Map<String, VenueCourtBookingDto> inApp = calendar.bookableInApp();
         List<VenueDetailDto> all = jdbc.query(sql, p, (rs, i) -> venue(rs, lang, inApp));
+        PointDto here = byDistance ? savedLocation(me) : null;
+        if (here != null) {
+            all.forEach(v -> v.setDistanceKm(v.getLocation() == null ? null : km(here, v.getLocation())));
+            // The sort keeps the order by name where there is no location, and between equals.
+            all.sort(Comparator.comparing(
+                    VenueDetailDto::getDistanceKm, Comparator.nullsLast(Comparator.naturalOrder())));
+        }
         String needle = fold(q);
         if (needle.isEmpty()) {
             return new VenuesListDto(all, null, all.size());
@@ -124,11 +132,33 @@ public class Venues {
                 location,
                 // Every location in the seed is from OpenStreetMap (decision D25).
                 location == null ? null : LocationSourceDto.OPENSTREETMAP,
-                null, // distances come with sorting by distance (COURTAL-138)
+                null, // set when the list is by distance
                 url == null ? null : URI.create(url),
                 rs.getString("phone"),
                 strings(rs.getArray("photos")).stream().map(URI::create).toList(),
                 inApp.get(rs.getString("id")));
+    }
+
+    private PointDto savedLocation(UUID me) {
+        return jdbc
+                .query(
+                        "SELECT location_lat, location_lng FROM users WHERE id = :id AND location_lat IS NOT NULL",
+                        Map.of("id", me),
+                        (rs, i) -> new PointDto(rs.getDouble(1), rs.getDouble(2)))
+                .stream()
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** As the crow flies, to 0.1 km. */
+    private static double km(PointDto a, PointDto b) {
+        double lat = Math.toRadians(b.getLat() - a.getLat());
+        double lng = Math.toRadians(b.getLng() - a.getLng());
+        double h = Math.pow(Math.sin(lat / 2), 2)
+                + Math.cos(Math.toRadians(a.getLat()))
+                        * Math.cos(Math.toRadians(b.getLat()))
+                        * Math.pow(Math.sin(lng / 2), 2);
+        return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 10) / 10.0;
     }
 
     private static List<String> strings(Array array) throws SQLException {
