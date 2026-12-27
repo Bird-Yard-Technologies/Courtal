@@ -99,7 +99,7 @@ function Reminders({ on }: { on: boolean }) {
       // Said below.
     }
     if (!saved) {
-      setWanted(null);
+      setWanted(!next);
       showToast(t.remindersFailed);
     }
   }
