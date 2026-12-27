@@ -4,6 +4,7 @@ import app.courtal.management.CalendarEventHandler.Answer;
 import app.courtal.management.CalendarEventHandler.Result;
 import app.courtal.whatsapp.VenueCalendar.Booking;
 import app.courtal.whatsapp.WhatsAppSender.Choice;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,8 +24,15 @@ class CalendarEvents {
     private final WhatsAppChats chats;
     private final WhatsAppSender sender;
     private final WhatsAppTemplates templates;
+    private final Clock clock;
 
-    CalendarEvents(VenueCalendar calendar, WhatsAppChats chats, WhatsAppSender sender, WhatsAppTemplates templates) {
+    CalendarEvents(
+            VenueCalendar calendar,
+            WhatsAppChats chats,
+            WhatsAppSender sender,
+            WhatsAppTemplates templates,
+            Clock clock) {
+        this.clock = clock;
         this.templates = templates;
         this.calendar = calendar;
         this.chats = chats;
@@ -33,9 +41,16 @@ class CalendarEvents {
 
     /**
      * Tells the player of a WhatsApp booking what the venue did: {@code booking_confirmed}, {@code booking_declined},
-     * {@code booking_cancelled}, {@code booking_restored} or {@code booking_moved}, with where and when it was before for a move.
+     * {@code booking_cancelled}, {@code booking_restored} or {@code booking_moved}, with where and when it was before for a move, and
+     * its new price if the move changed it.
      */
-    Answer tell(String type, Booking b, String previousCourt, Instant previousStartsAt, Instant previousEndsAt) {
+    Answer tell(
+            String type,
+            Booking b,
+            String previousCourt,
+            Instant previousStartsAt,
+            Instant previousEndsAt,
+            Integer newPriceRon) {
         String phone = b.customerPhone() == null ? "" : b.customerPhone().replaceAll("\\D", "");
         if (phone.isEmpty()) {
             return new Answer(Result.NOT_POSSIBLE, null);
@@ -49,7 +64,9 @@ class CalendarEvents {
         String was =
                 previousStartsAt == null ? null : Texts.when(chat, previousCourt, previousStartsAt, previousEndsAt);
         if (!chats.mayWriteFreely(phone)) {
-            return template(type, b, chat, who, when, was);
+            // The approved words have no place for a price of its own: it goes with the new time.
+            String at = newPriceRon == null ? when : when + ", " + Texts.lei(chat, newPriceRon);
+            return template(type, b, chat, who, at, was);
         }
         String text = switch (type) {
             case "booking_confirmed" ->
@@ -83,14 +100,29 @@ class CalendarEvents {
         if (text == null) {
             return new Answer(Result.NOT_POSSIBLE, null);
         }
-        if (place != null && place.phone() != null) {
+        if (newPriceRon != null) {
+            text += Texts.t(
+                    chat,
+                    " The price is now " + Texts.lei(chat, newPriceRon) + ".",
+                    " Prețul e acum " + Texts.lei(chat, newPriceRon) + ".");
+        }
+        boolean stays = !type.equals("booking_cancelled") && !type.equals("booking_declined");
+        boolean canCancel =
+                place == null || Texts.cancelUntil(place, b.startsAt()).isAfter(clock.instant());
+        if (stays && !canCancel) {
+            text += Texts.t(
+                            chat,
+                            " It's too close to the start to cancel it here. ",
+                            " E prea aproape de începere ca să o poți anula aici. ")
+                    + Texts.call(chat, place);
+        } else if (place != null && place.phone() != null) {
             text += Texts.t(chat, " Questions? ", " Ai întrebări? ") + Texts.call(chat, place);
         }
         // The next step, one tap away: another booking there, or what the player has now.
         List<Choice> next = new ArrayList<>();
-        if (!type.equals("booking_cancelled") && !type.equals("booking_declined")) {
+        if (stays && canCancel) {
             next.add(new Choice("c:" + b.id(), Texts.t(chat, "Cancel it", "Anulează")));
-        } else if (calendar.venue(b.venueId()).isPresent()) {
+        } else if (!stays && calendar.venue(b.venueId()).isPresent()) {
             next.add(new Choice("v:" + b.venueId(), Texts.t(chat, "Pick another time", "Alege altă oră")));
         }
         next.add(new Choice("menu:mine", Texts.t(chat, "My bookings", "Rezervările mele")));

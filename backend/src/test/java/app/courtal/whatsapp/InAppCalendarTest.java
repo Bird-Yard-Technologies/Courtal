@@ -310,7 +310,9 @@ class InAppCalendarTest extends IntegrationTest {
                 bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", text, choice));
 
         send.accept("rezervările mele", null);
-        assertThat(sender.last().body()).startsWith("Rezervările tale:\nTeren 1,").contains("Baza Vânătorul");
+        assertThat(sender.last().body())
+                .startsWith("Rezervările tale:\nTeren 1,")
+                .contains("Baza Vânătorul");
         send.accept("", "c:" + id);
         assertThat(sender.last().body()).startsWith("Anulez rezervarea: Teren 1,");
         send.accept("", "cy:" + id);

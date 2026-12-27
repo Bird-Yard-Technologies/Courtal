@@ -79,12 +79,17 @@ public final class NotificationTexts {
 
     /**
      * "Clubul de Tenis Enjoy moved your booking to Tuesday 29 December at 19:00, Teren 1." (COURTAL-274), and for the
-     * court of a game that is now at another time: "Change your game's time too."
+     * court of a game that is now at another time: "Change your game's time too." {@code newPriceRon} is what it costs
+     * now, when the move changed that.
      */
     public static String courtBookingMoved(
-            Language lang, String venue, ZonedDateTime start, String court, boolean gameIsOff) {
-        String more =
-                !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
+            Language lang, String venue, ZonedDateTime start, String court, Integer newPriceRon, boolean gameIsOff) {
+        String more = newPriceRon == null
+                ? ""
+                : lang == Language.ro
+                        ? " Prețul e acum " + newPriceRon + " RON."
+                        : " The price is now " + newPriceRon + " RON.";
+        more += !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
         return lang == Language.ro
                 ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", la " + time(start) + ", " + court + "."
                         + more

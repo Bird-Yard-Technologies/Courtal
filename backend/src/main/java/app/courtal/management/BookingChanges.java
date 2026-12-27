@@ -28,14 +28,15 @@ public class BookingChanges {
         jdbc.update(
                 """
                 INSERT INTO calendar_events (id, booking_id, type, previous_court_name, previous_starts_at,
-                                             previous_ends_at)
-                VALUES (?, ?, 'booking_moved', ?, ?, ?)
+                                             previous_ends_at, previous_price_ron)
+                VALUES (?, ?, 'booking_moved', ?, ?, ?, ?)
                 """,
                 UUID.randomUUID(),
                 after.id(),
                 before.courtName(),
                 Timestamp.from(before.startsAt()),
-                Timestamp.from(before.endsAt()));
+                Timestamp.from(before.endsAt()),
+                before.priceRon());
     }
 
     /** The venue cancelled a booking. */
