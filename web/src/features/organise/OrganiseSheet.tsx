@@ -290,6 +290,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     const errors = fieldErrors(problem, (field) => partOfField(field, state));
     // The form keeps the notes short, so what is refused in them is a phone number, an email or a link.
     if (errors.notes) errors.notes = t.notesContact;
+    // The same for a place typed by hand, whose length the form limits too.
+    if (fieldErrors(problem, (field) => (field === "customVenueName" ? "typed" : null)).typed && errors.venue)
+      errors.venue = t.notesContact;
     if (errors.start && fieldErrors(problem, (field) => (/^courtBooking/.test(field) ? "court" : null)).court)
       errors.start = messages.booking.failed;
     if (steps.refuse(errors)) return true;

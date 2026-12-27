@@ -264,6 +264,35 @@ test.describe("Organise a game", () => {
     expect(body.notes).toBe("No slide tackles.\nBring a light and a dark shirt.");
   });
 
+  test("a typed place cannot hold a phone number either (COURTAL-367)", async ({ page }) => {
+    await openOrganise(page);
+    const s = sheet(page);
+    await fillKitGame(page);
+    const place = s.getByRole("combobox");
+    await place.fill("Teren, 0700 000 124");
+    await page.route("**/api/v1/games", (route) => {
+      const body = route.request().postDataJSON() as { customVenueName: string | null };
+      if (route.request().method() !== "POST" || !body.customVenueName?.includes("0700"))
+        return route.fallback();
+      return route.fulfill({
+        status: 400,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://courtal.app/problems/validation",
+          status: 400,
+          errors: [{ field: "customVenueName", message: "Leave out phone numbers." }],
+        }),
+      });
+    });
+    await createButton(page).click();
+    await expect(s.getByText("Leave out phone numbers, emails and links.")).toBeVisible();
+    await expect(place).toHaveAttribute("aria-invalid", "true");
+    await place.fill("Teren în parc");
+    await expect(s.getByText("Leave out phone numbers, emails and links.")).toHaveCount(0);
+    const body = await createAndReadBody(page);
+    expect(body.customVenueName).toBe("Teren în parc");
+  });
+
   test("tennis has no positions and suggests the tennis venues", async ({ page }) => {
     await openOrganise(page);
     const s = sheet(page);
