@@ -381,8 +381,7 @@ test.describe("a game with a court", () => {
     await sheet(page, "game").getByRole("button", { name: "Cancel game" }).click();
     const ask = page.getByRole("alertdialog", { name: "Cancel this game?" });
     const box = ask.getByRole("checkbox", { name: "Cancel the court too" });
-    await ask.getByText("Cancel the court too").click();
-    await expect(box).not.toBeChecked();
+    await box.uncheck();
     await ask.getByRole("button", { name: "Cancel game" }).click();
     await expect.poll(() => games.cancels).toEqual([""]);
   });
