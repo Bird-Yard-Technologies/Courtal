@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react";
 
 import { GameCard } from "@/components/cards";
-import { Chip, SegmentedControl } from "@/components/controls";
+import { Chip, LoadFailed, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi } from "@/lib/api/browser";
 import { addDays, daysFrom, spokenDate } from "@/lib/dates";
+import { useLoadVersion } from "@/lib/load-again";
 import { useMe } from "@/lib/me";
 import type { HomeReference, LevelId } from "@/lib/reference";
+import { must, useLoaded } from "@/lib/use-loaded";
 import { useToday } from "@/lib/use-today";
 
 import {
@@ -51,41 +53,31 @@ type Loaded<T> = T[] | null | undefined;
 
 /** This week's open games in a city, every sport. `null` when they could not be loaded. */
 function useOpenGames(cityId: string | undefined, today: string | null): Loaded<OpenGame> {
-  const key = cityId && today ? `${cityId}:${today}` : "";
-  const [loaded, setLoaded] = useState<{ key: string; games: OpenGame[] | null }>();
-  useEffect(() => {
-    if (!cityId || !today) return;
-    let current = true;
+  return useLoaded(cityId && today ? `${cityId}:${today}` : null, async () => {
     const askedAt = performance.now();
-    (async () => {
-      const games: OpenGame[] = [];
-      let cursor: string | undefined;
-      for (let page = 0; page < MAX_PAGES; page += 1) {
-        const { data } = await browserApi().GET("/api/v1/open-games", {
-          params: {
-            query: { cityId, sportId: "all", from: today, to: addDays(today, 6), limit: 100, cursor },
+    const games: OpenGame[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const { data } = await browserApi().GET("/api/v1/open-games", {
+        params: {
+          query: {
+            cityId: cityId!,
+            sportId: "all",
+            from: today!,
+            to: addDays(today!, 6),
+            limit: 100,
+            cursor,
           },
-        });
-        if (!data) throw new Error("not loaded");
-        games.push(...data.items);
-        if (!data.nextCursor) break;
-        cursor = data.nextCursor;
-      }
-      return games;
-    })()
-      .then((games) => {
-        if (!current) return;
-        setLoaded({ key, games });
-        listLoaded(askedAt);
-      })
-      .catch(() => current && setLoaded({ key, games: null }));
-    return () => {
-      current = false;
-    };
-    // The key stands for the city and the day.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return loaded?.key === key ? loaded.games : undefined;
+        },
+      });
+      const { items, nextCursor } = must(data);
+      games.push(...items);
+      if (!nextCursor) break;
+      cursor = nextCursor;
+    }
+    listLoaded(askedAt);
+    return games;
+  });
 }
 
 /**
@@ -100,7 +92,7 @@ type Details = { levelId: LevelId; candidateDays: string[]; repeats: boolean };
  */
 function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<string, Details> } {
   // Goes up when a game of yours changes on the organiser sheet: accepted, edited, cancelled.
-  const version = useMyGamesVersion();
+  const version = useMyGamesVersion() + useLoadVersion();
   const [games, setGames] = useState<MyGame[]>([]);
   const [details, setDetails] = useState<Record<string, Details>>({});
   useEffect(() => {
@@ -143,7 +135,7 @@ function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<str
 
 /** The coming games you are in or asked to join (COURTAL-316). Empty when they could not be loaded. */
 function useJoined(signedIn: boolean): MyGame[] {
-  const version = useMyGamesVersion();
+  const version = useMyGamesVersion() + useLoadVersion();
   const [games, setGames] = useState<MyGame[]>([]);
   useEffect(() => {
     if (!signedIn) return;
@@ -302,7 +294,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
             <h2 className={styles.dayTitle}>{dayTitle(day, today, t, language)}</h2>
             {dayTotal ? <span className={styles.dayCount}>{gamesCount(dayTotal, t, language)}</span> : null}
           </div>
-          {open === null ? <p className={styles.empty}>{t.failed}</p> : null}
+          {open === null ? <LoadFailed className={styles.empty} text={t.failed} /> : null}
           {open && dayTotal === 0 ? <p className={styles.empty}>{t.noGamesDay}</p> : null}
           {dayTotal > 0 ? (
             <ul className={styles.cards}>
@@ -355,7 +347,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
             <h2 id="players-needed" className={`text-section-title ${styles.listTitle}`}>
               {t.playersNeeded}
             </h2>
-            {open === null ? <p className={styles.note}>{t.failed}</p> : null}
+            {open === null ? <LoadFailed className={styles.note} text={t.failed} /> : null}
             {open && forFilter.length === 0 ? <p className={styles.note}>{t.noGamesWeek}</p> : null}
             {forFilter.length ? (
               <ul className={styles.cards}>

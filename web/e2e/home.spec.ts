@@ -297,6 +297,83 @@ test.describe("Home", () => {
     await expect(page).toHaveURL("/games");
   });
 
+  test("loads the games again with Try again, and when the connection is back (COURTAL-321)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    let failing = true;
+    await page.route("**/api/v1/open-games?*", (route: Route) =>
+      failing ? route.abort() : route.fallback(),
+    );
+    await openHome(page);
+    const section = page.getByRole("region", { name: "Open games near you" });
+    await expect(section.getByText("Open games could not be loaded.")).toBeVisible();
+    await expectLayoutOk(page);
+    await section.getByRole("button", { name: "Try again" }).click();
+    await expect(section.getByText("Open games could not be loaded.")).toBeVisible();
+
+    failing = false;
+    await section.getByRole("button", { name: "Try again" }).click();
+    await expect(cardTitles(page)).toHaveCount(3);
+
+    // A connection that comes and goes leaves the games on the screen.
+    failing = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(cardTitles(page)).toHaveCount(3);
+    await page.reload();
+    await expect(section.getByText("Open games could not be loaded.")).toBeVisible();
+    failing = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(cardTitles(page)).toHaveCount(3);
+  });
+
+  test("asks for the games in the language of the page (COURTAL-321)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    const asked = page.waitForRequest("**/api/v1/open-games?*");
+    await openHome(page);
+    expect(await (await asked).headerValue("accept-language")).toBe("en");
+  });
+
+  test.describe("with a mouse", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+    test("moves the row of games with its arrows (COURTAL-321)", async ({ page, baseURL }) => {
+      await setUp(page, baseURL);
+      await openHome(page);
+      await expect(cardTitles(page)).toHaveCount(3);
+      const next = page.getByRole("button", { name: "Next games" });
+      const previous = page.getByRole("button", { name: "Previous games" });
+      await expect(previous).toHaveCount(0);
+      await expect(cardTitles(page).nth(2)).not.toBeInViewport({ ratio: 0.9 });
+      await expect(async () => {
+        if (await next.count()) await next.click();
+        await expect(next).toHaveCount(0, { timeout: 1000 });
+      }).toPass();
+      await expect(cardTitles(page).nth(2)).toBeInViewport({ ratio: 0.9 });
+      await expect(previous).toBeVisible();
+      await expectLayoutOk(page);
+    });
+  });
+
+  test.describe("with text at 200%", () => {
+    test.use({ textZoom: 2, viewport: { width: 360, height: 724 } });
+
+    test("the sport button does not cover the greeting (COURTAL-321)", async ({ page, baseURL }) => {
+      await setUp(page, baseURL);
+      await openHome(page);
+      const words = await page.getByText("Good afternoon, Iarina").evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const { right, bottom } = range.getBoundingClientRect();
+        return { right, bottom };
+      });
+      const button = (await sportButton(page).boundingBox())!;
+      expect(button.x >= words.right || button.y >= words.bottom - 1).toBe(true);
+      await expectLayoutOk(page);
+    });
+  });
+
   test.describe("in a Romanian browser", () => {
     test.use({ locale: "ro-RO" });
 

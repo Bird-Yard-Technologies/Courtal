@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { useMyGamesVersion } from "@/features/game/my-games";
 import { signOut as endSession } from "@/features/auth/auth-api";
@@ -8,6 +8,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { fieldErrors } from "@/lib/form-steps";
 import { endPushSignUp, turnPushOff } from "@/features/notifications/push";
 import { setMe } from "@/lib/me";
+import { must, useLoaded } from "@/lib/use-loaded";
 
 import type { Badge, HistoryGame, MyGame, MySport, MyStats } from "./profile";
 
@@ -36,39 +37,6 @@ function useJoinedVersion(): number {
 export function reloadJoined() {
   joinedVersion += 1;
   for (const listener of listeners) listener();
-}
-
-/**
- * Something loaded from the API once per key: undefined while loading, null when it could not be loaded.
- * A null key loads nothing. A new `version` loads it again and keeps showing what there is meanwhile; if
- * that fails, what there is stays.
- */
-function useLoaded<T>(key: string | null, load: () => Promise<T>, version = 0): T | null | undefined {
-  const [loaded, setLoaded] = useState<{ key: string; value: T | null }>();
-  useEffect(() => {
-    if (!key) return;
-    let current = true;
-    load()
-      .then((value) => current && setLoaded({ key, value }))
-      .catch(
-        () =>
-          current &&
-          setLoaded((before) =>
-            before?.key === key && before.value !== null ? before : { key, value: null },
-          ),
-      );
-    return () => {
-      current = false;
-    };
-    // The key and the version stand for everything the load depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version]);
-  return key && loaded?.key === key ? loaded.value : undefined;
-}
-
-function must<T>(data: T | undefined): T {
-  if (data === undefined) throw new Error("not loaded");
-  return data;
 }
 
 /** Every page of a list that pages with a cursor, up to MAX_PAGES. */

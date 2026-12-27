@@ -35,6 +35,7 @@ export const GALLERY: readonly GalleryEntry[] = [
       "DayButton",
       "TimeTile",
       "FormPart",
+      "LoadFailed",
     ],
   },
   {
@@ -65,7 +66,7 @@ export const GALLERY: readonly GalleryEntry[] = [
     href: "/gallery/cards",
     title: "Cards",
     about: "The game card in each state, the venue card and the avatars.",
-    components: ["GameCard", "VenueCard", "Avatar", "Photo"],
+    components: ["GameCard", "CardRow", "CardRowItem", "VenueCard", "Avatar", "Photo"],
   },
   {
     href: "/",

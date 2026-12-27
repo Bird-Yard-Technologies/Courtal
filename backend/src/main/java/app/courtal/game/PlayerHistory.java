@@ -8,6 +8,7 @@ import app.courtal.api.model.SportStatsDto;
 import app.courtal.api.model.VenueDto;
 import app.courtal.common.PageCursor;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -135,9 +136,12 @@ public class PlayerHistory {
         return new MapSqlParameterSource().addValue("me", me).addValue("now", Timestamp.from(clock.instant()));
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID me) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 }

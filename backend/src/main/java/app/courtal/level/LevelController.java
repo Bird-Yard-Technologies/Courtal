@@ -7,6 +7,7 @@ import app.courtal.api.model.LevelSurveyDto;
 import app.courtal.api.model.PlayerLevelDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import app.courtal.user.UserRepository;
 import java.util.List;
 import java.util.UUID;
@@ -51,7 +52,9 @@ class LevelController implements LevelsApi {
         return ResponseEntity.ok(levels.adjust(me, sportId, body.getAdjustment(), language(me)));
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID userId) {
-        return users.findById(userId).map(u -> u.getLanguage()).orElse(Language.en);
+        return RequestLanguage.or(
+                () -> users.findById(userId).map(u -> u.getLanguage()).orElse(Language.en));
     }
 }

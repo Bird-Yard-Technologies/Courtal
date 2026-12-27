@@ -8,6 +8,7 @@ import app.courtal.api.model.MyPaymentDto;
 import app.courtal.api.model.PaymentMethodDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -214,9 +216,9 @@ public class CostSplits {
     }
 
     @Transactional(readOnly = true)
-    public MyPaymentDto myPayment(UUID me, UUID gameId) {
+    public Optional<MyPaymentDto> myPayment(UUID me, UUID gameId) {
         Language lang = language(me);
-        return jdbc
+        Optional<MyPaymentDto> mine = jdbc
                 .query(
                         """
                         SELECT r.amount_ron, r.method, r.requested_at, m.paid, g.payment_details,
@@ -239,12 +241,21 @@ public class CostSplits {
                                 rs.getBoolean("paid"),
                                 rs.getTimestamp("requested_at").toInstant().atOffset(ZoneOffset.UTC)))
                 .stream()
-                .findFirst()
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "payment-not-found",
-                        "No payment request",
-                        "You have no payment request for this game."));
+                .findFirst();
+        // Having none is normal for someone in the game. A stranger must not learn that the game exists.
+        if (mine.isEmpty()
+                && jdbc.queryForList(
+                                "SELECT 1 FROM memberships WHERE game_id = :game AND user_id = :me LIMIT 1",
+                                Map.of("game", gameId, "me", me),
+                                Integer.class)
+                        .isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "payment-not-found",
+                    "No payment request",
+                    "You have no payment request for this game.");
+        }
+        return mine;
     }
 
     // ---------------------------------------------------------------- helpers
@@ -408,10 +419,13 @@ public class CostSplits {
         return new ApiException(HttpStatus.CONFLICT, type, title, detail);
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID me) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 
     private Timestamp now() {

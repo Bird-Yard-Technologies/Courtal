@@ -60,14 +60,14 @@
     "noSportVenue": "No {sport} venues yet",
     "emptyBody": "Start a game and pick the place with your players.",
     "organise": "Organise a game",
-    "failed": "The venues could not be loaded. Try again in a moment.",
+    "failed": "The venues could not be loaded.",
     "booking": "Booking",
     "address": "Address",
     "openBooking": "Open booking page",
     "newTab": "opens in a new tab",
     "call": "Call venue",
     "organiseHere": "Organise a game here",
-    "venueFailed": "This venue could not be loaded. Try again in a moment."
+    "venueFailed": "This venue could not be loaded."
   },
   "games": {
     "title": "Open games",
@@ -308,6 +308,8 @@
     "yourLevel": "You: {level}"
   },
   "gameCard": {
+    "previousGames": "Previous games",
+    "nextGames": "Next games",
     "join": "Join",
     "pending": "Pending",
     "in": "You're in",

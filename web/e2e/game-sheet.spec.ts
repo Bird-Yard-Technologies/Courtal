@@ -229,13 +229,7 @@ async function setUp(page: Page, baseURL: string | undefined, status: Status = n
     return route.fulfill({ status: 204 });
   });
   await page.route("**/api/v1/games/*/my-payment", (route: Route) =>
-    server.payment
-      ? route.fulfill({ json: server.payment })
-      : route.fulfill({
-          status: 404,
-          contentType: "application/problem+json",
-          body: JSON.stringify({ type: "https://courtal.app/problems/payment-not-found", status: 404 }),
-        }),
+    server.payment ? route.fulfill({ json: server.payment }) : route.fulfill({ status: 204 }),
   );
   await page.route("**/api/v1/players/*?*", (route: Route) => {
     const url = new URL(route.request().url());

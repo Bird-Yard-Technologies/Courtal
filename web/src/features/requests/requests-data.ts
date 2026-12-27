@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { useLoadVersion } from "@/lib/load-again";
 import { currentMe } from "@/lib/me";
 
 import type { MatchRequest, MatchRequestInput } from "./request";
@@ -96,6 +97,7 @@ function subscribe(listener: () => void) {
  * loaded. They are loaded again each time a screen that uses them appears. Loads nothing without an account.
  */
 export function useMyRequests(userId: string | undefined): MatchRequest[] | null | undefined {
+  const again = useLoadVersion();
   const requests = useSyncExternalStore(
     subscribe,
     () => (userId && mine?.userId === userId ? mine.requests : undefined),
@@ -104,7 +106,7 @@ export function useMyRequests(userId: string | undefined): MatchRequest[] | null
   useEffect(() => {
     // Home and the results both use the list: one load serves the two.
     if (userId && loading?.userId !== userId) void load(userId);
-  }, [userId]);
+  }, [userId, again]);
   return requests;
 }
 

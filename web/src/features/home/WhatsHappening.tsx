@@ -1,7 +1,8 @@
 "use client";
 
+import { CardRow, CardRowItem } from "@/components/cards";
 import { showToast } from "@/components/chrome";
-import { Button, RowButton } from "@/components/controls";
+import { Button, LoadFailed, RowButton } from "@/components/controls";
 import { useMessages } from "@/i18n/client";
 
 import { OpenGameCard } from "../game/OpenGameCard";
@@ -80,15 +81,15 @@ export function WhatsHappening({
         {t.whatsHappening}
       </h2>
       {games.length > 0 ? (
-        <ul className={styles.carousel} aria-label={t.matchingGames}>
+        <CardRow label={t.matchingGames}>
           {games.map((game) => (
-            <li key={game.id} className={styles.slide}>
+            <CardRowItem key={game.id}>
               <OpenGameCard game={game} reference={reference} />
-            </li>
+            </CardRowItem>
           ))}
-        </ul>
+        </CardRow>
       ) : null}
-      {failed ? <p className={styles.note}>{t.feedFailed}</p> : null}
+      {failed ? <LoadFailed className={styles.note} text={t.feedFailed} /> : null}
       {items.length > 0 ? (
         <ul className={styles.feed} aria-label={t.achievements}>
           {items.map((item) => (

@@ -3686,7 +3686,8 @@ paths:
       summary: My payment request for a game
       description: |
         What a player owes for a game, with the organiser's Revolut link or IBAN. The payment details appear only here,
-        to the player the request is for, never in public views. 404 `payment-not-found` when I have no request.
+        to the player the request is for, never in public views. 204 when I am in the game and have no request, 404
+        `payment-not-found` for anyone else.
       responses:
         "200":
           description: My request.
@@ -3703,6 +3704,8 @@ paths:
                 paymentDetails: https://revolut.me/andreipop
                 paid: false
                 requestedAt: "2026-12-10T21:00:00Z"
+        "204":
+          description: I am in the game and have no request.
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -11163,7 +11166,7 @@ components:
             status: 409
             detail: Set the court price before sending payment requests.
     PaymentNotFound:
-      description: I have no payment request for this game.
+      description: I am not in this game and have no payment request for it.
       content:
         application/problem+json:
           schema:

@@ -8,6 +8,7 @@ import app.courtal.api.model.VenueDto;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -160,9 +161,12 @@ public class MyGames {
                 more ? page.getLast().key().encode() : null);
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID userId) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", userId), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", userId), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 }

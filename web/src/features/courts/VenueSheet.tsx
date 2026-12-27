@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
-import { Button, buttonClassName } from "@/components/controls";
+import { Button, buttonClassName, LoadFailed } from "@/components/controls";
 import { parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
 import { useMessages } from "@/i18n/client";
 import type { HomeReference } from "@/lib/reference";
@@ -89,7 +89,7 @@ export function VenueSheet({ reference }: { reference: HomeReference }) {
         ) : undefined
       }
     >
-      {venue === null || !parsed ? <p className={styles.failed}>{t.venueFailed}</p> : null}
+      {venue === null || !parsed ? <LoadFailed className={styles.failed} text={t.venueFailed} /> : null}
       {venue ? (
         // Focusable, so the keyboard can scroll the sheet when it is taller than the screen: its buttons
         // stay below, outside the part that scrolls.

@@ -11,7 +11,18 @@ let client: ApiClient | undefined;
  * When the session has run out, a call gets a new one and is made again (src/lib/session.ts).
  */
 export function browserApi(): ApiClient {
-  client ??= createApiClient("", sessionFetch());
+  if (!client) {
+    client = createApiClient("", sessionFetch());
+    client.use({
+      onRequest({ request }) {
+        // What the server writes, such as a game's title, is in the language of the page (COURTAL-321).
+        const language = document.documentElement.lang;
+        if (language && !request.headers.has("Accept-Language"))
+          request.headers.set("Accept-Language", language);
+        return request;
+      },
+    });
+  }
   return client;
 }
 

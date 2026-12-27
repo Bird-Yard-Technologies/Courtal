@@ -2155,7 +2155,8 @@ export interface paths {
         /**
          * My payment request for a game
          * @description What a player owes for a game, with the organiser's Revolut link or IBAN. The payment details appear only here,
-         *     to the player the request is for, never in public views. 404 `payment-not-found` when I have no request.
+         *     to the player the request is for, never in public views. 204 when I am in the game and have no request, 404
+         *     `payment-not-found` for anyone else.
          */
         get: operations["getMyPayment"];
         put?: never;
@@ -6770,7 +6771,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description I have no payment request for this game. */
+        /** @description I am not in this game and have no payment request for it. */
         PaymentNotFound: {
             headers: {
                 [name: string]: unknown;
@@ -10752,6 +10753,13 @@ export interface operations {
                      */
                     "application/json": components["schemas"]["MyPayment"];
                 };
+            };
+            /** @description I am in the game and have no request. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["PaymentNotFound"];

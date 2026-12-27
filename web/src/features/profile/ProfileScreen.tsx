@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { RowButton, SegmentedControl } from "@/components/controls";
+import { LoadFailed, RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
@@ -89,7 +89,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     .filter((game) => historyTab === "played" || game.organisedByMe)
     .map((game) => historyRow(game, historyTab, t, language));
 
-  const failed = <p className={styles.note}>{t.failed}</p>;
+  const failed = <LoadFailed className={styles.note} text={t.failed} />;
 
   /** Cancels the request in a row, or leaves its game, once: a second tap while it runs does nothing. */
   async function getOut(row: GameRow, from: "requested" | "accepted", doneText: string) {
@@ -142,7 +142,11 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     return (
       <div className={styles.page}>
         <h1 className={styles.hidden}>{t.title}</h1>
-        <p className={styles.note}>{meState.status === "failed" ? t.loadFailed : t.signedOut}</p>
+        {meState.status === "failed" ? (
+          <LoadFailed className={styles.note} text={t.loadFailed} />
+        ) : (
+          <p className={styles.note}>{t.signedOut}</p>
+        )}
       </div>
     );
   }

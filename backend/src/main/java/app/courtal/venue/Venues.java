@@ -7,6 +7,7 @@ import app.courtal.api.model.VenueDetailDto;
 import app.courtal.api.model.VenuesListDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.net.URI;
 import java.sql.Array;
 import java.sql.ResultSet;
@@ -131,9 +132,12 @@ public class Venues {
         return found.isEmpty() || found.getFirst() == null ? "cluj" : found.getFirst();
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID me) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 }

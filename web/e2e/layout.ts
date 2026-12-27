@@ -131,3 +131,25 @@ export async function expectLayoutOk(page: Page, options: LayoutCheckOptions = {
 
   expect(problems, `Layout problems:\n${problems.join("\n")}`).toEqual([]);
 }
+
+/** The words inside the element that are broken over two lines, for large text (COURTAL-321). */
+export function brokenWords(page: Page, within: string): Promise<string[]> {
+  return page.locator(within).evaluate((root) => {
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      for (const word of (node.textContent ?? "").matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        // A word cut short with "..." has two boxes too, on one line.
+        const lines = new Set(
+          Array.from(range.getClientRects(), (box) => (box.width > 0 ? Math.round(box.top) : null)),
+        );
+        lines.delete(null);
+        if (lines.size > 1) broken.push(word[0]);
+      }
+    }
+    return broken;
+  });
+}
