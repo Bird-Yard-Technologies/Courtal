@@ -488,6 +488,106 @@ class BotTest {
         assertThat(Texts.lei(new Chat("447700900123", "en", false), 150)).isEqualTo("150 lei");
     }
 
+    /** A button that would only say that it is too late is left out. */
+    @Test
+    void aBookingTooCloseToCancelHasNoCancelButton() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        pick(ANDREI, "d:2026-12-16");
+        pick(ANDREI, "l:60");
+        pick(ANDREI, at("2026-12-16T12:00"));
+        pick(ANDREI, "n:profile");
+        Sent booked = pick(ANDREI, "ok");
+        assertThat(booked.body()).startsWith("Gata, ai rezervat").contains("E prea aproape de începere");
+        assertThat(booked.choices()).isEmpty();
+    }
+
+    /** The venue takes bookings 14 days ahead; one list has room for ten rows. */
+    @Test
+    void theLaterDaysCanBePickedAndTyped() {
+        say(ANDREI, "Rezervare demo");
+        Sent days = pick(ANDREI, "s:tennis");
+        assertThat(days.choices()).hasSize(10).contains("d:2026-12-24").endsWith("dm:1");
+        Sent later = pick(ANDREI, "dm:1");
+        assertThat(later.choices()).hasSize(6).startsWith("d:2026-12-25").endsWith("d:2026-12-30");
+        assertThat(pick(ANDREI, "d:2026-12-30").body()).isEqualTo("Cât timp?");
+
+        for (String typed : List.of("30 decembrie", "miercuri, 30 dec", "30.12", "pe 30 decembrie")) {
+            say(ANDREI, "alta zi");
+            assertThat(say(ANDREI, typed).body()).as(typed).isEqualTo("Cât timp?");
+            assertThat(chats.chats.get(ANDREI).day).as(typed).isEqualTo(LocalDate.of(2026, 12, 30));
+        }
+
+        say(ANDREI, "alta zi");
+        int before = sender.sent.size();
+        assertThat(say(ANDREI, "10 ianuarie").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Acolo poți rezerva până miercuri 30 decembrie. Alege altă zi.");
+        // No such day.
+        say(ANDREI, "31 februarie");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body()).startsWith("Nu am înțeles.");
+    }
+
+    @Test
+    void questionsAboutTheVenueAreAnsweredWithWhatCourtalKnows() {
+        say(ANDREI, "Rezervare demo");
+        assertThat(answerTo("unde e?"))
+                .isEqualTo("Baza demo Courtal: Strada Exemplu 1, Cluj-Napoca.\n"
+                        + "Pentru altceva: sună la Baza demo Courtal: 0264 000 000.");
+        assertThat(answerTo("Aveți parcare?")).startsWith("Parcare gratuită.\nPentru altceva: ");
+        // Closed on Sunday 20 December.
+        assertThat(answerTo("care e programul?"))
+                .startsWith("Miercuri 16 decembrie: 08:00-22:00\n")
+                .contains("Duminică 20 decembrie: închis\n");
+        // The booking in progress goes on.
+        assertThat(sender.last().body()).isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+    }
+
+    /** The bot's first message after this one. */
+    private String answerTo(String question) {
+        int before = sender.sent.size();
+        say(ANDREI, question);
+        return sender.sent.get(before).body();
+    }
+
+    /** A profile name may be anything; the venue sees the booking's name. */
+    @Test
+    void aProfileNameThatIsNoNameIsNotOffered() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        pick(ANDREI, "d:2026-12-18");
+        pick(ANDREI, "l:60");
+        String time = sender.newest(at("2026-12-18T08:00"));
+        String spam = "www.castiga.ro 0722123456";
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, spam, "", time));
+        assertThat(sender.last().body()).startsWith("Pe ce nume fac rezervarea?");
+        assertThat(sender.last().choices()).isEmpty();
+
+        // The button of a message from before.
+        pick(ANDREI, at("2026-12-18T08:00"));
+        String profile = sender.newest("n:profile");
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, spam, "", profile));
+        assertThat(sender.last().body()).isEqualTo("Scrie un nume pentru rezervare.");
+        assertThat(chats.chats.get(ANDREI).name).isNull();
+    }
+
+    @Test
+    void everyBookingCanBeReachedToCancelIt() {
+        for (int i = 0; i < 12; i++) {
+            Instant start = Instant.parse("2026-12-18T07:00:00Z").plusSeconds(3600L * i);
+            assertThat(calendar.book(
+                                    DemoCalendar.VENUE_ID,
+                                    new VenueCalendar.NewBooking("tennis", start, 60, "Andrei", "+" + ANDREI),
+                                    UUID.randomUUID())
+                            .refusal())
+                    .isNull();
+        }
+        Sent first = say(ANDREI, "Anulează");
+        assertThat(first.choices()).hasSize(10).endsWith("menu:cancel-more");
+        Sent rest = pick(ANDREI, "menu:cancel-more");
+        assertThat(rest.titles()).containsExactly("Vin 18 dec 18:00", "Vin 18 dec 19:00", "Vin 18 dec 20:00");
+    }
+
     @Test
     void anUnknownVenueIsAskedForByName() {
         Sent first = say(ANDREI, "Salut");

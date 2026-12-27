@@ -258,6 +258,37 @@ class WhatsAppLinksTest extends IntegrationTest {
     }
 
     @Test
+    void aTypedYesAnswersTheQuestionAboutLinkingAndNothingElse() throws Exception {
+        String message = linkMessage(maria);
+        assertThat(write(PHONE, message)).startsWith("Conectez numărul acesta la");
+        assertThat(jdbc.queryForObject(
+                        "SELECT pending_action::text FROM whatsapp_chats WHERE phone = ?", String.class, PHONE))
+                .as("the code itself is never kept")
+                .contains("link_number")
+                .doesNotContain(message.replaceAll(".* ", ""));
+        // A newer code ends the one the question was about.
+        String newer = linkMessage(maria);
+        assertThat(write(PHONE, "da")).startsWith("Codul acesta nu mai e valabil.");
+        assertThat(linked(maria)).isFalse();
+
+        write(PHONE, newer);
+        assertThat(write(PHONE, "da")).startsWith("Gata, numărul acesta e conectat");
+        assertThat(linked(maria)).isTrue();
+
+        // Another subject in between: the yes is not about unlinking any more.
+        write(PHONE, "deconectare");
+        write(PHONE, "meniu");
+        write(PHONE, "da");
+        assertThat(linked(maria)).isTrue();
+        write(PHONE, "deconectare");
+        assertThat(write(PHONE, "nu")).isEqualTo("Bine, nu am schimbat nimic.");
+        assertThat(linked(maria)).isTrue();
+        write(PHONE, "deconectare");
+        assertThat(write(PHONE, "da")).startsWith("Gata. Numărul acesta nu mai e conectat");
+        assertThat(linked(maria)).isFalse();
+    }
+
+    @Test
     void deletingTheAccountRemovesTheLinkAndTheCode() throws Exception {
         link(maria, PHONE);
         String yes = "wl:" + linkMessage(maria).replaceAll(".* ", "");
