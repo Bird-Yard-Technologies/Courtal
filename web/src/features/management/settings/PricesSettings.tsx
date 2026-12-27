@@ -30,7 +30,7 @@ import { loadVenue } from "../venue";
 import { savePrices } from "./save";
 import styles from "./settings.module.css";
 
-type Kind = keyof Prices;
+type Kind = "prices" | "extras";
 /** `index` is null for a new one. `id` is another for each form that opens, and stays when its row moves. */
 type Editing = { kind: Kind; index: number | null; id: number };
 
