@@ -17,10 +17,12 @@ import { useToday } from "@/lib/use-today";
 import { bookingAction, venueImageSport } from "../courts/courts";
 import { useVenue } from "../courts/use-venues";
 import { GAME_SHEET } from "../game/GameSheet";
+import { mapsUrl } from "../invite/invite";
 import { organiseFrom, organiseOn } from "../organise/court";
 import styles from "./booking.module.css";
 import {
   BOOKING_SHEET,
+  calendarUrl,
   canChange,
   dayOf,
   MOVE_SHEET,
@@ -190,6 +192,29 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
         </Button>
       ) : later ? (
         <p className={styles.note}>{format(t.organiseLater, { day: spokenDate(later, language) })}</p>
+      ) : null}
+      {booking.status === "confirmed" && !over ? (
+        <>
+          {/* A game has its own event, with the people in it. */}
+          {booking.gameId ? null : (
+            <a
+              className={buttonClassName({ variant: "white", fullWidth: true })}
+              href={calendarUrl(booking.id)}
+              download
+            >
+              {messages.gameSheet.addToCalendar}
+            </a>
+          )}
+          <a
+            className={buttonClassName({ variant: "white", fullWidth: true })}
+            href={mapsUrl(booking.venueName, venue?.address ?? venue?.place?.name ?? "Cluj-Napoca")}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {messages.courts.directions}
+            <span className={styles.srOnly}>, {messages.courts.newTab}</span>
+          </a>
+        </>
       ) : null}
       {booking.status === "confirmed" && !over && !changeable && call ? (
         <a className={buttonClassName({ variant: "white", fullWidth: true })} href={call.href}>

@@ -142,6 +142,29 @@ class CourtBookingsTest extends ManagementTestSupport {
     }
 
     @Test
+    void myBookingIsACalendarFileAndNobodyElses() throws Exception {
+        Person ana = person("ana", "ro");
+        String id = booked(ana, "19:00").path("id").asString();
+        String path = MINE + "/" + id + "/calendar.ics";
+        String file = call(ana.token(), "GET", path, null).body();
+        String date = day.toString().replace("-", "");
+        assertThat(file)
+                .contains("UID:" + id + "@")
+                .contains("DTSTART;TZID=Europe/Bucharest:" + date + "T190000")
+                .contains("DTEND;TZID=Europe/Bucharest:" + date + "T200000")
+                .contains("STATUS:CONFIRMED")
+                .doesNotContainIgnoringCase("ana.");
+        ok(move(ana, id, "20:00", 60, 100));
+        assertThat(call(ana.token(), "GET", path, null).body())
+                .as("the same event, moved")
+                .contains("UID:" + id + "@")
+                .contains(date + "T200000");
+        assertProblem(call(person("vlad", "ro").token(), "GET", path, null), 404, "booking-not-found");
+        ok(call(ana.token(), "POST", MINE + "/" + id + "/cancel", null));
+        assertThat(call(ana.token(), "GET", path, null).body()).contains("STATUS:CANCELLED");
+    }
+
+    @Test
     void theVenueInTheListSaysHowItIsBooked() throws Exception {
         Person ana = person("ana", "ro");
         JsonNode v = ok(call(ana.token(), "GET", "/api/v1/venues/" + listed, null));

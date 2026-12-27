@@ -116,3 +116,6 @@ export function price(ron: number, t: Texts): string {
 }
 
 export const dayOf = (booking: Pick<MyCourtBooking, "startsAt">) => bucharestDate(booking.startsAt);
+
+/** My booking as a calendar file, for Add to calendar (COURTAL-356). */
+export const calendarUrl = (bookingId: string) => `/api/v1/me/court-bookings/${bookingId}/calendar.ics`;

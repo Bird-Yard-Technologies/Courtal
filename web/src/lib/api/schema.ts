@@ -1659,6 +1659,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/court-bookings/{bookingId}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One of my court bookings as a calendar file
+         * @description For "Add to calendar" on my booking: the venue, the court, the time and a link to the booking. Adding it again
+         *     after the booking moved changes the same event.
+         */
+        get: operations["getMyCourtBookingCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/court-bookings/{bookingId}/move": {
         parameters: {
             query?: never;
@@ -10725,6 +10748,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyCourtBooking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MyCourtBookingNotFound"];
+        };
+    };
+    getMyCourtBookingCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example BEGIN:VCALENDAR
+                     *     VERSION:2.0
+                     *     PRODID:-//Courtal//Courtal//EN
+                     *     BEGIN:VEVENT
+                     *     UID:7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f@courtal.app
+                     *     DTSTART;TZID=Europe/Bucharest:20261229T190000
+                     *     DTEND;TZID=Europe/Bucharest:20261229T203000
+                     *     SUMMARY:Clubul de Tenis Enjoy\, Teren 2
+                     *     LOCATION:Clubul de Tenis Enjoy
+                     *     END:VEVENT
+                     *     END:VCALENDAR
+                     */
+                    "text/calendar": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
