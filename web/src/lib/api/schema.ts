@@ -6285,7 +6285,7 @@ export interface components {
             rules: components["schemas"]["ManagedBookingRules"];
             /**
              * Format: int32
-             * @description How many courts can be booked.
+             * @description How many courts can be booked, without those closed on every one of the next seven days, unless all are.
              */
             courtCount: number;
             /**
