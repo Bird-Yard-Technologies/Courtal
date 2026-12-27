@@ -308,6 +308,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - **The contract** between the bot and the calendar is `api/venue-calendar/openapi.yaml` (COURTAL-219).
 - **Still open:** whether venues trust a new booking tool; prices; how long a booking can wait for the admin; venue admin accounts; how long customer data is kept (D15); venues' own WhatsApp numbers (Meta's Tech Provider and coexistence).
 - **Stories:** epic E21 in `docs/backlog/06-whatsapp-booking.md`.
+- **Changed by D35:** at venues that use the calendar, players can also book in the app.
 - **Decided by:** David Biris
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-221
@@ -348,6 +349,18 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-253
+
+### D35 · Players can book a venue's courts in the Courtal app
+- **Decision:** at venues that use the venue calendar, players book courts in the Courtal app: they see the free times, book, and see, move or cancel their bookings. The WhatsApp bot stays as another way to do the same things, on the same calendar. Clubul de Tenis Enjoy is the first venue.
+  - **A game and its court:** an organiser can book the court while organising. When the game is cancelled, they are asked whether to cancel the court too. When it moves, the court moves only if the new time is free. A new organiser takes the booking over.
+  - **Reminders:** a booking is reminded 24 hours and 3 hours before. A game with a booked court gets only these two, not the game's own (D29). One that would go out between 22:00 and 08:00 goes at 20:00 the evening before.
+  - **What the venue sees:** the player's name, and their phone number if they linked WhatsApp. The player is told so before booking. Other players never see either.
+  - **Players' bookings at a venue open** once its staff have entered the bookings they already have, so no court is booked twice.
+  - **Memberships ("abonament"):** the venue marks a customer as a member, with a start and an end date, and they pay the member's price. No fixed weekly times, and nothing is paid through Courtal.
+- **What this changes:** D30, which gave the app no booking button, and the product spec's rule that Courtal takes no court bookings. The rule stays for venues that do not use the calendar: the app shows their booking page or phone number.
+- **Decided by:** David Biris
+- **Date:** 2026-12-27
+- **Jira:** COURTAL-265
 
 ### D36 · A voice assistant in the app, and limits on what AI may cost
 - **Decision:** the app gets an assistant you can talk to on a phone, like Siri: a button in the middle of the bottom bar opens a sheet, you speak Romanian or English, and it answers aloud and in text. It does what the WhatsApp bot does, with the same functions.
