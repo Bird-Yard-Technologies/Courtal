@@ -173,6 +173,7 @@ function RulesForm({ onSaved }: { onSaved: () => void }) {
             <label key={length} className={styles.tick}>
               <input
                 type="checkbox"
+                data-small-target-ok // The whole label is 44 px.
                 checked={rules.lengthsMinutes.includes(length)}
                 onChange={() => set({ lengthsMinutes: toggleLength(rules.lengthsMinutes, length) })}
               />

@@ -85,6 +85,7 @@ function DayHours({
         <label className={styles.tick}>
           <input
             type="checkbox"
+            data-small-target-ok // The whole label is 44 px.
             checked={hours.length > 0}
             onChange={(event) => onOpen(event.target.checked)}
           />
