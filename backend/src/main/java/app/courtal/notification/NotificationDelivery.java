@@ -130,7 +130,9 @@ class NotificationDelivery {
                         rs.getString("invite_code")));
         int finished = 0;
         for (Due d : due) {
-            boolean done = d.read() || (d.channel().equals("email") ? sendEmail(d) : sendPush(d));
+            // A confirmation of what they did themselves is never unread.
+            boolean old = d.read() && d.type() != NotificationType.court_booking_made;
+            boolean done = old || (d.channel().equals("email") ? sendEmail(d) : sendPush(d));
             if (done || d.attempts() + 1 >= MAX_ATTEMPTS) {
                 if (!done) {
                     log.warn("Gave up sending {} {} after {} attempts", d.channel(), d.notificationId(), MAX_ATTEMPTS);
@@ -166,7 +168,10 @@ class NotificationDelivery {
             return true;
         }
         try {
-            email.send(new Email(d.address(), d.text(), NotificationTexts.email(d.language(), d.text(), link(d))));
+            email.send(new Email(
+                    d.address(),
+                    d.text().lines().findFirst().orElse(""),
+                    NotificationTexts.email(d.language(), d.text(), link(d))));
             return true;
         } catch (RuntimeException e) {
             log.warn("Could not email notification {}", d.notificationId(), e);

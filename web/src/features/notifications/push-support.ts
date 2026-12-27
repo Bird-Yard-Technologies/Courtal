@@ -32,6 +32,7 @@ export const SHOWN_TYPES = [
   "spot_filled",
   "not_enough_players",
   "match_found",
+  "court_booking_made",
   "court_booking_moved",
   "court_booking_cancelled",
   "court_booking_reminder",

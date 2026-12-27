@@ -951,6 +951,7 @@
       "spot_offer": "Ți se oferă un loc liber",
       "spot_filled": "Cineva a luat un loc care ți-a fost oferit",
       "not_enough_players": "Nu sunt destui jucători când se decide lista",
+      "court_booking_made": "Rezervi un teren",
       "court_booking_moved": "O bază îți mută rezervarea",
       "court_booking_cancelled": "O bază îți anulează rezervarea",
       "court_booking_reminder": "O reamintire înainte de un teren rezervat"

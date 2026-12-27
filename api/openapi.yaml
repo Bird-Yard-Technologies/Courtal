@@ -8086,6 +8086,8 @@ components:
         - `court_booking_reminder`: whoever booked a court, 24 hours and 3 hours before (decision D35), unless WhatsApp
           reminds them. One that would go out between 22:00 and 08:00 goes at 20:00 the evening before. A game with a
           booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
+        - `court_booking_made`: a player who booked a court in the app, or moved it there, a minute later, with the
+          price and until when it can be changed. It is never unread, and goes away when the booking is moved or cancelled.
 
         Where they open:
         - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -8095,9 +8097,9 @@ components:
         - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
           `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
           `https://courtal.app/g/{code}`.
-        - `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
+        - `court_booking_made`, `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
           (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, added_to_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder, court_booking_moved, court_booking_cancelled, court_booking_reminder]
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, added_to_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder, court_booking_moved, court_booking_cancelled, court_booking_reminder, court_booking_made]
 
     Notification:
       type: object
@@ -14082,6 +14084,7 @@ components:
           - { type: court_booking_moved, email: true, push: true }
           - { type: court_booking_cancelled, email: true, push: true }
           - { type: court_booking_reminder, email: true, push: true }
+          - { type: court_booking_made, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:

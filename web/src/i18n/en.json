@@ -951,6 +951,7 @@
       "spot_offer": "A free spot is offered to you",
       "spot_filled": "Someone took a spot you were offered",
       "not_enough_players": "Not enough players when the list is decided",
+      "court_booking_made": "You book a court",
       "court_booking_moved": "A venue moves your court booking",
       "court_booking_cancelled": "A venue cancels your court booking",
       "court_booking_reminder": "A reminder before a court you booked"

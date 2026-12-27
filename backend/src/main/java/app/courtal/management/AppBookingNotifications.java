@@ -53,6 +53,7 @@ class AppBookingNotifications {
             // Booked on WhatsApp, or the account was deleted meanwhile.
             return false;
         }
+        notifications.forgetCourtConfirmation(b.id());
         String venue = store.venue(b.venueId()).orElseThrow().name();
         ZonedDateTime start = b.startsAt().atZone(Availability.ZONE);
         boolean moved = event.type().equals("booking_moved");
@@ -73,6 +74,27 @@ class AppBookingNotifications {
                                         lang, venue, start, b.courtName(), event.newPriceRon(), gameIsOff)
                                 : NotificationTexts.courtBookingCancelled(lang, venue, start, gameIsOff));
         return true;
+    }
+
+    /** Confirms what the player booked, or moved, in the app (COURTAL-373). */
+    void confirm(UUID player, CalendarStore.Venue v, Booking b, Instant now) {
+        Instant until = PlayerBookings.changeUntil(v, b);
+        notifications.confirmCourt(
+                player,
+                b.id(),
+                lang -> NotificationTexts.courtBookingMade(
+                        lang,
+                        v.name(),
+                        b.courtName(),
+                        b.startsAt().atZone(Availability.ZONE),
+                        b.endsAt().atZone(Availability.ZONE),
+                        b.priceRon(),
+                        until.isAfter(now) ? until.atZone(Availability.ZONE) : null));
+    }
+
+    /** The player moved it elsewhere or cancelled it. */
+    void forget(Booking b) {
+        notifications.forgetCourtConfirmation(b.id());
     }
 
     /** Reminds whoever booked it (COURTAL-280). */

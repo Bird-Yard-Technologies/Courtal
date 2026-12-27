@@ -1,5 +1,8 @@
 package app.courtal.notification;
 
+import java.util.UUID;
+import java.time.ZoneId;
+import app.courtal.management.CalendarStore;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.GameTestSupport;
@@ -148,6 +151,42 @@ class NotificationDeliveryTest extends GameTestSupport {
         // Someone else's settings do not change.
         assertThat(settings(ioana).toString())
                 .doesNotContain("\"type\":\"chat_message\",\"email\":false,\"push\":false");
+    }
+
+    @Autowired
+    Notifications notifications;
+
+    @Autowired
+    CalendarStore courts;
+
+    /** COURTAL-373: what they booked themselves is not unread, and is sent all the same. */
+    @Test
+    void aBookedCourtIsConfirmedByEmail() throws Exception {
+        UUID venue = courts.createVenue("mail-court", "Baza de test", null);
+        UUID court = courts.addCourt(venue, "Teren 1", List.of("tennis"), null, null, 100);
+        UUID booking = courts.book(new CalendarStore.NewBooking(
+                        venue,
+                        court,
+                        "tennis",
+                        tomorrow.atTime(18, 0).atZone(ZoneId.of("Europe/Bucharest")).toInstant(),
+                        60,
+                        "app",
+                        "Mara",
+                        null,
+                        100,
+                        false,
+                        null))
+                .id();
+        notifications.confirmCourt(mara.id(), booking, lang -> "Ai rezervat: Teren 1.\n100 RON.");
+        assertThat(delivery.sendDue()).isZero();
+
+        jdbc.update("UPDATE notification_deliveries SET due_at = now() - interval '1 second'");
+        assertThat(delivery.sendDue()).isEqualTo(1);
+        JsonNode message = inbox().get("messages").get(0);
+        assertThat(message.get("Subject").asString()).isEqualTo("Ai rezervat: Teren 1.");
+        assertThat(emailText(message.get("ID").asString()))
+                .contains("100 RON.", "https://courtal.test/bookings/" + booking);
+        jdbc.update("DELETE FROM managed_venues WHERE id = ?", venue);
     }
 
     @Test

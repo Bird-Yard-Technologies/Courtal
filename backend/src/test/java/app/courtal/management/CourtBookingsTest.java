@@ -386,8 +386,35 @@ class CourtBookingsTest extends ManagementTestSupport {
         assertThat(moved.path("priceRon").asInt()).isEqualTo(150);
         assertThat(time(times(vlad, 60, ""), "17:30").path("priceRon").asInt()).isEqualTo(100);
 
-        // The player moved it themself, so nobody tells them.
+        // The player moved it themself: nobody tells them, but the confirmation is of the new time only.
         dispatcher.dispatch();
+        assertThat(notifications(ana)).singleElement().satisfies(n -> {
+            assertThat(n.path("type").asString()).isEqualTo("court_booking_made");
+            assertThat(n.path("text").asString()).contains(", 18:30-20:00.", "150 RON");
+        });
+    }
+
+    /** COURTAL-373 */
+    @Test
+    void whatThePlayerBookedIsConfirmedAMinuteLater() throws Exception {
+        Person ana = person("ana", "ro");
+        String id = booked(ana, "18:00").path("id").asString();
+        assertThat(notifications(ana)).singleElement().satisfies(n -> {
+            assertThat(n.path("read").asBoolean()).isTrue();
+            assertThat(n.path("courtBookingId").asString()).isEqualTo(id);
+            assertThat(n.path("text").asString())
+                    .startsWith("Ai rezervat: Teren 1, Baza mihai, ")
+                    .contains(", 18:00-19:00.\n100 RON, plătești la bază. O poți muta sau anula până ")
+                    .endsWith(", la 14:00.");
+        });
+        String waiting = "SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id"
+                + " WHERE n.user_id = ? AND d.channel = 'email'";
+        assertThat(jdbc.queryForObject(waiting + " AND d.due_at > now() + interval '30 seconds'", Integer.class, ana.id()))
+                .isEqualTo(1);
+
+        // Cancelled before the email went out: nothing is sent.
+        ok(call(ana.token(), "POST", MINE + "/" + id + "/cancel", null));
+        assertThat(jdbc.queryForObject(waiting, Integer.class, ana.id())).isZero();
         assertThat(notifications(ana)).isEmpty();
     }
 
