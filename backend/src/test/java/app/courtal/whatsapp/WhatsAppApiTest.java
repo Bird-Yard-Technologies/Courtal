@@ -104,7 +104,8 @@ class WhatsAppApiTest extends IntegrationTest {
 
         postSigned(message("wamid." + UUID.randomUUID(), "447700900123", "Hello"));
         assertThat(META.sent().get(1).body().path("text").path("body").asString())
-                .isEqualTo("Which venue would you like to book at? Write its name.");
+                .isEqualTo("Hello. Here you can book a court, see your bookings or cancel one. Which venue would you "
+                        + "like to book at? Write its name.");
     }
 
     @Test
