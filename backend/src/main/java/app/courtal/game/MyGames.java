@@ -88,7 +88,8 @@ public class MyGames {
                         + " AND (r.reserve_rank, r.created_at) <= (m.reserve_rank, m.created_at))";
         StringBuilder sql =
                 new StringBuilder("SELECT * FROM (SELECT g.id, g.sport_id, g.status, g.starts_at, g.venue_id,"
-                        + " coalesce(v.name, g.custom_venue_name) AS venue_name, f." + (ro ? "title_ro" : "title_en")
+                        + " coalesce(v.name, g.custom_venue_name, '') AS venue_name, f."
+                        + (ro ? "title_ro" : "title_en")
                         + " AS title, u.first_name AS organiser_first_name, " + mine + " AS my_status, " + WHEN
                         + " AS sort_at, " + reservePlace + " AS reserve_place, g.sign_up_closes_at,"
                         + " (SELECT count(*) FROM memberships m WHERE m.game_id = g.id AND m.status = 'accepted') AS filled,"

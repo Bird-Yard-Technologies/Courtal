@@ -8211,11 +8211,15 @@ components:
           type: string
         venueId:
           type: [string, "null"]
-          description: A venue from the reference data that hosts the sport. Either this or `customVenueName`.
+          description: |
+            A venue from the reference data that hosts the sport. Either this or `customVenueName`; neither for
+            `find_later` without a court yet.
         customVenueName:
           type: [string, "null"]
           maxLength: 100
-          description: A place the organiser typed. Either this or `venueId`.
+          description: |
+            A place the organiser typed. Either this or `venueId`; neither for `find_later` without a
+            court yet.
         court:
           $ref: "#/components/schemas/CourtStatus"
         day:
@@ -8343,6 +8347,7 @@ components:
           description: "`null` for a place the organiser typed."
         name:
           type: string
+          description: Empty for a "Find one later" game that has no court yet.
 
     Game:
       type: object
@@ -8500,6 +8505,7 @@ components:
           type: string
         venueName:
           type: string
+          description: Empty for a "Find one later" game that has no court yet.
         levelId:
           $ref: "#/components/schemas/LevelId"
         court:

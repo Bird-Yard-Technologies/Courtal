@@ -59,7 +59,7 @@ public class GameCalendars {
                     "Time not set yet",
                     "The organiser has not picked the time yet.");
         }
-        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.getCustomVenueName();
+        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.typedVenue();
         String file = files.render(new CalendarFiles.Event(
                 game.getId(),
                 reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
