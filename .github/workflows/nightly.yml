@@ -11,9 +11,6 @@ on:
     # 01:30 UTC: 03:30 in Cluj-Napoca in winter, 04:30 in summer.
     - cron: "30 1 * * *"
   workflow_dispatch:
-  # Only to try this file out before it is merged.
-  push:
-    branches: [COURTAL-296-real-backend-tests]
 
 concurrency:
   group: nightly-${{ github.ref }}
