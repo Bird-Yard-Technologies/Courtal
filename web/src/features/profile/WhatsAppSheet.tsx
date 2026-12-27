@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog, showToast } from "@/components/chrome";
 import { Button, buttonClassName, LoadFailed } from "@/components/controls";
-import { Sheet, useSheetParam } from "@/components/sheet";
+import { Sheet, useSheetStack } from "@/components/sheet";
 import { useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -28,7 +28,7 @@ const CODE_MS = 14 * 60_000;
 export function WhatsAppSheet() {
   const messages = useMessages();
   const t = messages.whatsapp;
-  const { open } = useSheetParam(WHATSAPP_SHEET);
+  const open = useSheetStack().includes(WHATSAPP_SHEET);
   const mine = useMyWhatsApp(open);
   const linked = !!mine?.linkedAt;
   const [asking, setAsking] = useState(false);
