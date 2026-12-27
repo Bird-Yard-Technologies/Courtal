@@ -497,7 +497,10 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         plain(one.customerName ?? "").includes(plain(text)) ||
         (digits.length > 1 && one.customerPhone?.includes(digits)),
     );
-    return route.fulfill({ json: { items, nextCursor: null } });
+    const limit = Number(new URL(route.request().url()).searchParams.get("limit"));
+    return route.fulfill({
+      json: { items: items.slice(0, limit), nextCursor: items.length > limit ? String(limit) : null },
+    });
   });
   return calendar;
 }

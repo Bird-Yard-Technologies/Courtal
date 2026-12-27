@@ -187,19 +187,19 @@ const FOUND = 10;
 
 /**
  * The bookings with a part of a name or a phone number, those that have not ended first. Null when they could
- * not be asked for. The text goes in the body: it can be a phone number.
+ * not be asked for. The text goes in the body: it can be a phone number. `more`: there are others.
  */
 export async function findBookings(
   text: string,
   api: ApiClient = browserApi(),
-): Promise<CourtBooking[] | null> {
+): Promise<{ items: CourtBooking[]; more: boolean } | null> {
   try {
     const { data } = await api.POST("/api/v1/management/bookings/search", {
       params: { query: { limit: FOUND } },
       body: { text },
       headers: await csrfHeaders(api),
     });
-    return data?.items ?? null;
+    return data ? { items: data.items, more: data.nextCursor !== null } : null;
   } catch {
     return null;
   }
