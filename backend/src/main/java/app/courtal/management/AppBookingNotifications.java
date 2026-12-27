@@ -2,6 +2,7 @@ package app.courtal.management;
 
 import app.courtal.management.CalendarEventHandler.CalendarEvent;
 import app.courtal.management.CalendarStore.Booking;
+import app.courtal.notification.CourtReminderTimes.Moment;
 import app.courtal.notification.NotificationTexts;
 import app.courtal.notification.NotificationType;
 import app.courtal.notification.Notifications;
@@ -55,15 +56,15 @@ class AppBookingNotifications {
     }
 
     /** Reminds whoever booked it (COURTAL-280). */
-    void remind(UUID player, Booking b, Instant now) {
+    void remind(UUID player, Booking b, Moment moment, Instant now) {
         String venue = store.venue(b.venueId()).orElseThrow().name();
         ZonedDateTime start = b.startsAt().atZone(Availability.ZONE);
         Game game = gameOf(b.id());
-        notifications.notifyAboutCourt(
+        notifications.remindOfCourt(
                 player,
-                NotificationType.court_booking_reminder,
                 game == null ? null : game.id(),
                 b.id(),
+                moment + ":" + b.startsAt().getEpochSecond(),
                 lang -> NotificationTexts.courtReminder(
                         lang, venue, b.courtName(), start, LocalDate.ofInstant(now, Availability.ZONE)));
     }

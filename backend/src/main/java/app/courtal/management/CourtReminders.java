@@ -124,7 +124,7 @@ public class CourtReminders {
             if (claim(c, due) == 0) {
                 return false;
             }
-            app.remind(c.account(), booking(c), now);
+            app.remind(c.account(), booking(c), due.moment(), now);
             finish(c, due, "sent");
             return true;
         }));
@@ -154,7 +154,7 @@ public class CourtReminders {
             return false;
         }
         transactions.executeWithoutResult(status -> {
-            app.remind(c.account(), b, now);
+            app.remind(c.account(), b, due.moment(), now);
             finish(c, due, "sent");
         });
         return true;
