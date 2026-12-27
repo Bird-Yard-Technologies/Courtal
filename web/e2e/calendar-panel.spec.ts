@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { booking, setUpCalendar, spotAt, tile } from "./calendar-fixtures";
+import { booking, fadedIn, setUpCalendar, spotAt, tile } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
@@ -342,6 +342,7 @@ test("a day far ahead is the date the panel shows and saves (COURTAL-322)", asyn
   const calendar = await setUpCalendar(page);
   await page.goto("/?date=2027-05-04");
   await expect(page.getByRole("heading", { level: 1, name: "Marți, 4 mai" })).toBeVisible();
+  await expect(page.locator("[data-spots]")).toHaveCount(3);
   const spot = await spotAt(page, 1, "10:15");
   await page.mouse.click(spot.x, spot.y);
   const open = panel(page, "Marți, 10:00");
@@ -390,6 +391,7 @@ test.describe("what was typed is kept (COURTAL-326)", () => {
       await expect(page.getByRole("dialog")).toHaveCount(1);
     }
     await page.keyboard.press("Escape");
+    await fadedIn(question(page));
     expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
     await question(page).getByRole("button", { name: "Renunță" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
