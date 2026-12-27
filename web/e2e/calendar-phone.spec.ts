@@ -1,0 +1,131 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+
+import { setUpCalendar, tile } from "./calendar-fixtures";
+import { expect, test } from "./fixtures";
+import { expectLayoutOk } from "./layout";
+
+// The venue calendar on phones, at each project's own size, and on a tablet held upright (COURTAL-245).
+const PORT = process.env.E2E_PORT ?? 3100;
+test.use({ baseURL: `http://management.localhost:${PORT}`, locale: "ro-RO" });
+
+const court = (page: Page) => page.getByRole("combobox", { name: "Teren", exact: true });
+
+async function expectGood(page: Page) {
+  await expectLayoutOk(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id)).toEqual([]);
+}
+
+test.describe("on a phone", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === "desktop", "At phone sizes.");
+  });
+
+  test("the day shows one court, and another one is a choice away", async ({ page }) => {
+    await setUpCalendar(page);
+    await page.goto("/");
+    await expect(page.getByRole("region").getByRole("heading", { level: 2 })).toHaveText(["Teren 1"]);
+    await expect(tile(page, "Iarina")).toBeVisible();
+    await expect(tile(page, "Ionescu D.")).toHaveCount(0);
+    await expectGood(page);
+
+    await court(page).selectOption("Teren 2");
+    await tile(page, "Ionescu D.").click();
+    await expect(page.getByRole("dialog", { name: "Ionescu D." })).toBeInViewport({ ratio: 1 });
+    await expectGood(page);
+  });
+
+  test("a booking is added in a panel over the whole screen, and its court shows after", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    await page.goto("/");
+    await expect(tile(page, "Iarina")).toBeVisible();
+    await page.getByRole("button", { name: "Rezervare", exact: true }).click();
+    const panel = page.getByRole("dialog");
+    const { width, height } = await page.evaluate(() => ({
+      width: document.documentElement.clientWidth,
+      height: window.innerHeight,
+    }));
+    const box = (await panel.boundingBox())!;
+    expect([box.x, box.y]).toEqual([0, 0]);
+    expect(Math.abs(box.width - width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.height - height)).toBeLessThanOrEqual(1);
+    // Nothing under it can be reached.
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(page.getByRole("region")).toHaveCount(0);
+    await expectGood(page);
+
+    await panel.getByLabel("Nume", { exact: true }).fill("Mara T.");
+    await panel.getByRole("radio", { name: "Teren 3" }).click();
+    await page.keyboard.press("Tab");
+    await panel.getByRole("button", { name: "Salvează" }).click();
+    await expect(panel).toHaveCount(0);
+    expect(calendar.changes).toHaveLength(1);
+    await expect(court(page)).toHaveValue("court-3");
+    await expect(tile(page, "Mara T.")).toBeVisible();
+    await expect(page.getByRole("navigation")).toBeVisible();
+  });
+
+  test("the whole week fits, and a booking in it opens", async ({ page }) => {
+    await setUpCalendar(page);
+    await page.goto("/?view=week");
+    await expect(page.getByRole("region").getByRole("heading", { level: 2 })).toHaveCount(7);
+    const sideways = await page
+      .getByRole("region")
+      .evaluate((region) => region.scrollWidth - region.clientWidth);
+    expect(sideways).toBeLessThanOrEqual(1);
+    await expectGood(page);
+    await tile(page, "Iarina").click();
+    await expect(page.getByRole("dialog", { name: "Iarina" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("the other pages fit too", async ({ page }) => {
+    await setUpCalendar(page);
+    await page.goto("/");
+    await page.getByRole("navigation").getByRole("link", { name: "Setări" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Terenuri" })).toBeVisible();
+    await expectGood(page);
+    await page.getByRole("button", { name: "Modifică Teren 1" }).click();
+    await expect(page.getByLabel("Nume", { exact: true })).toBeVisible();
+    await expectGood(page);
+
+    await page.goto("/settings/prices");
+    await page.getByRole("button", { name: "Adaugă un preț" }).click();
+    await expectGood(page);
+    for (const [path, title] of [
+      ["/settings/hours", "Program"],
+      ["/settings/players", "Pentru jucători"],
+      ["/members", ""],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      await expectGood(page);
+    }
+  });
+});
+
+test.describe("on a tablet held upright", () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Once is enough.");
+  });
+
+  test("five courts fit above the menu, and the panel opens next to them", async ({ page }) => {
+    await setUpCalendar(page, 5);
+    await page.goto("/");
+    const region = page.getByRole("region");
+    await expect(region.getByRole("heading", { level: 2 })).toHaveCount(5);
+    expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expectGood(page);
+
+    await page.getByRole("button", { name: "Rezervare", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(region).toBeVisible();
+    await expectGood(page);
+    for (const path of ["/?view=week", "/settings", "/settings/prices", "/members"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectGood(page);
+    }
+  });
+});
