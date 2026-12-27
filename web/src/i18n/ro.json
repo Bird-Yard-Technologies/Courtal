@@ -934,6 +934,7 @@
       "chat_message": "Mesaje noi în chat",
       "player_joined": "Cineva intră în meciul tău prin link",
       "player_left": "Un jucător pleacă din meciul tău",
+      "added_to_game": "Cineva te adaugă în meciul lui",
       "removed_from_game": "Ești scos dintr-un meci",
       "game_reminder": "O reamintire înainte de fiecare meci",
       "confirm_reminder": "O reamintire să-ți confirmi locul",

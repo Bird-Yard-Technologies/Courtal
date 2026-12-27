@@ -39,14 +39,26 @@ public final class NotificationTexts {
      * time yet: "Check the details."
      */
     public static String gameChanged(Language lang, String organiser, String title, ZonedDateTime start, String venue) {
-        if (start != null) {
-            return organiser + (lang == Language.ro ? " a schimbat " : " changed ") + title + ": " + day(lang, start)
-                    + (lang == Language.ro ? ", la " : " at ") + time(start) + (venue == null ? "" : ", " + venue)
-                    + ".";
+        return organiser
+                + (lang == Language.ro ? " a schimbat " : " changed ")
+                + title
+                + whenAndWhere(lang, start, venue);
+    }
+
+    /** "Andrei added you to Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." */
+    public static String addedToGame(Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+        return organiser
+                + (lang == Language.ro ? " te-a adăugat în " : " added you to ")
+                + title
+                + whenAndWhere(lang, start, venue);
+    }
+
+    private static String whenAndWhere(Language lang, ZonedDateTime start, String venue) {
+        if (start == null) {
+            return lang == Language.ro ? ". Vezi detaliile." : ". Check the details.";
         }
-        return lang == Language.ro
-                ? organiser + " a schimbat " + title + ". Vezi detaliile."
-                : organiser + " changed " + title + ". Check the details.";
+        return ": " + day(lang, start) + (lang == Language.ro ? ", la " : " at ") + time(start)
+                + (venue == null ? "" : ", " + venue) + ".";
     }
 
     public static String gameCancelled(Language lang, String organiser, String title) {

@@ -44,6 +44,22 @@ class GameApiTest extends IntegrationTest {
         JsonNode io = signUp("ioana@example.com", "ro");
         ioana = io.get("accessToken").asString();
         ioanaId = io.get("user").get("id").asString();
+        playedTogether();
+    }
+
+    /** Only people the organiser played with can be put into a game (COURTAL-366). */
+    private void playedTogether() throws Exception {
+        ObjectNode body = football();
+        ((ArrayNode) body.get("namedPlayers")).remove(1);
+        String played = created(body).get("id").asString();
+        jdbc.update(
+                "INSERT INTO memberships (id, game_id, user_id, role, status, source)"
+                        + " VALUES (gen_random_uuid(), ?::uuid, ?::uuid, 'player', 'accepted', 'invite_link')",
+                played,
+                ioanaId);
+        jdbc.update(
+                "UPDATE games SET starts_at = now() - interval '3 days', status = 'finished' WHERE id = ?::uuid",
+                played);
     }
 
     @AfterEach
@@ -335,7 +351,10 @@ class GameApiTest extends IntegrationTest {
         JsonNode game = created(open);
         assertThat(game.get("openToEveryone").asBoolean()).isTrue();
         assertThat(game.get("publicPositionIds")).hasSize(2);
-        assertThat(jdbc.queryForObject("SELECT visibility FROM games", String.class))
+        assertThat(jdbc.queryForObject(
+                        "SELECT visibility FROM games WHERE id = ?::uuid",
+                        String.class,
+                        game.get("id").asString()))
                 .isEqualTo("open");
 
         ObjectNode none = football().put("openToEveryone", true);

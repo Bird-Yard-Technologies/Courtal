@@ -4650,6 +4650,8 @@ export interface components {
          *       decision D2). Accepting a request does not cause one. Bursts are grouped like chat messages.
          *     - `removed_from_game`: the player the organiser removed. `gameId` is `null`, since the game is no longer theirs
          *       to open.
+         *     - `added_to_game`: someone the organiser put into a new or edited game, from the people they played with. They can
+         *       leave it like any other game.
          *     - `game_reminder`: every accepted player and the organiser, before a game with a day and time that is not
          *       cancelled: the evening before and 2 hours before it (decision D29, Q5). A reminder whose time had already
          *       passed when the person got their spot, or when the game was moved, is skipped.
@@ -4690,7 +4692,7 @@ export interface components {
          *       (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "added_to_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -5227,7 +5229,7 @@ export interface components {
             name?: string;
             /**
              * Format: uuid
-             * @description Someone from "people you played with".
+             * @description Someone from "people you played with"; anyone else gets a 400. They are told, with `added_to_game`.
              */
             userId?: string;
         };
@@ -5247,7 +5249,7 @@ export interface components {
             venueId?: string | null;
             /**
              * @description A place the organiser typed. Either this or `venueId`; neither for `find_later` without a
-             *     court yet.
+             *     court yet. A phone number, an email address or a link in it gets a 400.
              */
             customVenueName?: string | null;
             court: components["schemas"]["CourtStatus"];

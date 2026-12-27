@@ -195,6 +195,59 @@ class NotificationsApiTest extends GameTestSupport {
                 .isEqualTo("ended");
     }
 
+    @Test
+    void onlyPeopleTheOrganiserPlayedWithCanBeAddedAndTheyAreTold() throws Exception {
+        ObjectNode body = football(tomorrow, "19:00", false);
+        body.withArray("namedPlayers")
+                .addObject()
+                .put("positionId", "mid")
+                .put("userId", mara.id().toString());
+        assertThat(call(andrei.token(), "POST", "/api/v1/games", body).statusCode())
+                .as("a stranger")
+                .isEqualTo(400);
+
+        JsonNode played = create(andrei, football(tomorrow, "10:00", false));
+        ok(joinByLink(mara, played, "mid"));
+        moveToThePast(played);
+        JsonNode game = create(andrei, body);
+        assertThat(texts(mara))
+                .first()
+                .asString()
+                .startsWith("added_to_game: Andrei te-a adăugat în Fotbal 6v6: ")
+                .endsWith(", la 19:00, " + venueName(game) + ".");
+
+        // An edit tells only who is new, and who was taken out.
+        String path = "/api/v1/games/" + game.get("id").asString();
+        int before = texts(mara).size();
+        body.put("notes", "Aduceți o minge.");
+        ok(call(andrei.token(), "PUT", path, body));
+        assertThat(texts(mara)).hasSize(before + 1).first().asString().startsWith("game_changed: ");
+        body.withArray("namedPlayers").remove(1);
+        ok(call(andrei.token(), "PUT", path, body));
+        assertThat(texts(mara)).first().isEqualTo("removed_from_game: Andrei te-a scos din Fotbal 6v6");
+
+        // Put back by an edit, and out by herself.
+        body.withArray("namedPlayers")
+                .addObject()
+                .put("positionId", "mid")
+                .put("userId", mara.id().toString());
+        ok(call(andrei.token(), "PUT", path, body));
+        assertThat(call(mara.token(), "DELETE", path + "/my-spot", null).statusCode())
+                .isEqualTo(204);
+
+        body.withArray("namedPlayers").remove(1);
+        ok(call(andrei.token(), "PUT", path, body));
+        jdbc.update(
+                "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, now())", mara.id(), andrei.id());
+        body.withArray("namedPlayers")
+                .addObject()
+                .put("positionId", "mid")
+                .put("userId", mara.id().toString());
+        assertThat(call(andrei.token(), "PUT", path, body).statusCode())
+                .as("she blocked the organiser")
+                .isEqualTo(400);
+    }
+
     private static String venueName(JsonNode game) {
         return game.get("venue").get("name").asString();
     }
