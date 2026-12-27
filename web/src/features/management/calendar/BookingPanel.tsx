@@ -13,6 +13,7 @@ import { CancelQuestion } from "./cards";
 import {
   dayChoices,
   instantOf,
+  isOpen,
   isMember,
   phoneNumber,
   phoneText,
@@ -154,6 +155,7 @@ export function BookingPanel({
   latest,
   schedule,
   today,
+  now,
   onChoose,
   onSaved,
   onRemoved,
@@ -166,6 +168,7 @@ export function BookingPanel({
   latest?: CourtBooking | CourtBlock;
   schedule?: { dates: string[]; day: Schedule };
   today: string;
+  now: Date;
   onChoose: (chosen: Chosen) => void;
   onSaved: (saved: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
@@ -223,6 +226,16 @@ export function BookingPanel({
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
   const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
 
+  // Allowed, but it should not be by mistake.
+  const closed =
+    draft.kind === "booking" && !timeProblem && known && !isOpen(known, { ...span, date: draft.date });
+  const moved = (["courtId", "date", "from", "length"] as const).some((key) => draft[key] !== initial[key]);
+  const tellsPlayer =
+    open.mode === "booking" && open.booking.source === "whatsapp" && moved && draft.phone.trim() !== "";
+  // Only once it has started, or to take it back.
+  const canMiss =
+    open.mode === "booking" && (open.booking.noShow || Date.parse(open.booking.startsAt) <= now.getTime());
+
   // The calendar follows the date and shows the time being chosen.
   const report = useRef(onChoose);
   useEffect(() => {
@@ -270,12 +283,7 @@ export function BookingPanel({
 
   // As the API does it: a booking keeps its price until it moves, or gets the number of someone who pays another.
   const booked = open.mode === "booking" ? open.booking : undefined;
-  const stays =
-    booked !== undefined &&
-    draft.courtId === initial.courtId &&
-    draft.date === initial.date &&
-    draft.from === initial.from &&
-    draft.length === initial.length;
+  const stays = booked !== undefined && !moved;
   const member =
     booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone)
       ? booked.member
@@ -429,6 +437,11 @@ export function BookingPanel({
       <p role="alert" className={styles.problem}>
         {errors.all}
       </p>
+      {tellsPlayer && (
+        <p role="status" className={styles.note}>
+          {t.moveWhatsApp}
+        </p>
+      )}
       <Button
         variant="primary"
         size="large"
@@ -441,22 +454,24 @@ export function BookingPanel({
       </Button>
       {open.mode === "booking" && (
         <div className={styles.pair}>
-          <Button
-            aria-pressed={open.booking.noShow}
-            icon={open.booking.noShow ? "check" : undefined}
-            onClick={() => {
-              const { booking } = open;
-              askFirst(
-                () =>
-                  void run(
-                    () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
-                    (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
-                  ),
-              );
-            }}
-          >
-            {t.noShow}
-          </Button>
+          {canMiss && (
+            <Button
+              aria-pressed={open.booking.noShow}
+              icon={open.booking.noShow ? "check" : undefined}
+              onClick={() => {
+                const { booking } = open;
+                askFirst(
+                  () =>
+                    void run(
+                      () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
+                      (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
+                    ),
+                );
+              }}
+            >
+              {t.noShow}
+            </Button>
+          )}
           <Button variant="danger" onClick={() => setAsking(true)}>
             {t.cancel}
           </Button>
@@ -589,6 +604,11 @@ export function BookingPanel({
         {timeProblem && (
           <p id={timeError} role="alert" className={styles.problem}>
             {timeProblem}
+          </p>
+        )}
+        {closed && (
+          <p role="status" className={styles.note}>
+            {format(t.closedThen, { court: courtName })}
           </p>
         )}
       </div>

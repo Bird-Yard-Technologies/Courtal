@@ -138,7 +138,13 @@ export function TimeGrid({
     index: number,
     item: CourtBooking | CourtBlock,
     span: Span,
-    { kind, tone, name, children }: { kind: Opened["kind"]; tone: string; name: string; children: ReactNode },
+    {
+      kind,
+      tone,
+      name,
+      noShow,
+      children,
+    }: { kind: Opened["kind"]; tone: string; name: string; noShow?: boolean; children: ReactNode },
   ) {
     const visible = { from: Math.max(span.from, shown.from), to: Math.min(span.to, shown.to) };
     if (visible.from >= visible.to) return null;
@@ -152,6 +158,7 @@ export function TimeGrid({
         // For the search, which opens the card of a booking it found (CalendarView.tsx).
         data-item={item.id}
         data-tone={tone}
+        data-no-show={noShow || undefined}
         // Half an hour is half as high as a 44 px target, and there is always the search (COURTAL-240).
         data-small-target-ok={visible.to - visible.from < 60 || undefined}
         // Both lines: without the second, something placed freely reaches to the last column.
@@ -271,7 +278,8 @@ export function TimeGrid({
             return tile(index, booking, span, {
               kind: "booking",
               tone: booking.paid ? "paid" : "due",
-              name: `${who}, ${booking.paid ? t.paid : `${sum} ${t.toCollect}`}`,
+              name: `${who}, ${booking.paid ? t.paid : `${sum} ${t.toCollect}`}${booking.noShow ? `, ${t.noShow}` : ""}`,
+              noShow: booking.noShow,
               children: (
                 <>
                   <span className={styles.name}>{who}</span>
