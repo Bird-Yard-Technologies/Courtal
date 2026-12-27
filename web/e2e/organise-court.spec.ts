@@ -386,6 +386,27 @@ test.describe("a game with a court", () => {
     page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 300)));
     await expect(box).toBeChecked();
     console.log("step: before the click");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Debugger.enable");
+    cdp.on("Debugger.paused", ({ callFrames }) => {
+      console.log(
+        "stack:",
+        callFrames
+          .slice(0, 25)
+          .map((f) => `${f.functionName}@${f.url.split("/").at(-1)}:${f.location.lineNumber}:${f.location.columnNumber}`)
+          .join(" < "),
+      );
+      const top = callFrames[0];
+      void cdp
+        .send("Debugger.getScriptSource", { scriptId: top.location.scriptId })
+        .then(({ scriptSource }) => {
+          const line = scriptSource.split("\n")[top.location.lineNumber];
+          const at = top.location.columnNumber ?? 0;
+          console.log("source:", line.slice(Math.max(0, at - 500), at + 300));
+        })
+        .then(() => cdp.send("Debugger.resume"));
+    });
+    for (const after of [3000, 4000, 5000]) setTimeout(() => void cdp.send("Debugger.pause"), after);
     await ask.getByText("Cancel the court too").click({ timeout: 5000 });
     console.log("step: clicked");
     await expect(box).not.toBeChecked();
