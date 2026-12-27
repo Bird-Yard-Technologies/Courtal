@@ -913,12 +913,18 @@ class Bot implements MessageHandler {
             return;
         }
         List<Venue> found = calendar.searchVenues(text);
+        boolean guessed = found.isEmpty();
+        if (guessed) {
+            found = VenueNames.closest(text, calendar.names()).stream()
+                    .flatMap(n -> calendar.venue(n.id()).stream())
+                    .toList();
+        }
         if (found.isEmpty()) {
             noSuchVenue(chat, m, text, raw.trim());
             return;
         }
         chat.restart(false);
-        if (found.size() == 1) {
+        if (found.size() == 1 && !guessed) {
             chat.venueId = found.getFirst().id();
             chat.step = Step.SPORT;
             ask(chat, m);

@@ -107,6 +107,14 @@ class Texts {
         return d.getDayOfMonth() + " " + (chat.romanian() ? MONTHS_RO : MONTHS_EN)[d.getMonthValue() - 1];
     }
 
+    /** "today", "tomorrow", then "Friday 18 December"; or "azi", "mâine", "vineri 18 decembrie". For what is spoken. */
+    static String dayNear(Chat chat, LocalDate d, LocalDate today) {
+        if (d.equals(today)) {
+            return t(chat, "today", "azi");
+        }
+        return d.equals(today.plusDays(1)) ? t(chat, "tomorrow", "mâine") : day(chat, d);
+    }
+
     /** "Today", "Tomorrow", then "Fri 18 Dec"; or "Azi", "Mâine", "Vin 18 dec". */
     static String dayShort(Chat chat, LocalDate d, LocalDate today) {
         if (d.equals(today)) {
