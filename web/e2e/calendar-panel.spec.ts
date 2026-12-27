@@ -276,3 +276,19 @@ test("many courts and lengths become lists, and still fit", async ({ page }) => 
   await expectLayoutOk(page, { within: '[role="dialog"]' });
   await expectLayoutOk(page);
 });
+
+test("a day far ahead is the date the panel shows and saves (COURTAL-322)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/?date=2027-05-04");
+  await expect(page.getByRole("heading", { level: 1, name: "Marți, 4 mai" })).toBeVisible();
+  const spot = await spotAt(page, 1, "10:15");
+  await page.mouse.click(spot.x, spot.y);
+  const open = panel(page, "Marți, 10:00");
+  const date = open.getByRole("combobox", { name: "Data" });
+  await expect(date).toHaveValue("2027-05-04");
+  await expect(date.locator("option:checked")).toHaveText("Mar 4 mai");
+  await page.keyboard.type("Maria P.");
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes).toMatchObject([{ call: "POST", body: { startsAt: "2027-05-04T07:00:00Z" } }]);
+});

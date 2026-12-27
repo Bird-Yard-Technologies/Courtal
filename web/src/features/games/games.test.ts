@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 import { messagesFor } from "@/i18n/messages";
 
 import type { MyGame } from "./card";
-import { chosenDay, dayTitle, dotsFor, gamesCount, onDay, organisedLater, organisedThisWeek } from "./games";
+import {
+  chosenDay,
+  dayTitle,
+  dotsFor,
+  gamesCount,
+  joinedGames,
+  onDay,
+  organisedLater,
+  organisedThisWeek,
+} from "./games";
 import { parseGamesQuery } from "./games-query";
 
 const en = messagesFor("en").games;
@@ -70,6 +79,21 @@ describe("the Games tab", () => {
       "2026-12-10T08:00:00Z",
       "2026-12-12T17:00:00Z",
     ]);
+  });
+
+  it("keeps the coming games you are in or asked to join, those without a time last", () => {
+    const joined = (id: string, startsAt: string | null, myStatus: string | null, status = "scheduled") =>
+      ({ id, startsAt, myStatus, status }) as unknown as MyGame;
+    const games = [
+      joined("later", null, "accepted"),
+      joined("second", "2026-12-12T17:00:00Z", "requested"),
+      joined("first", "2026-12-11T17:00:00Z", "reserve"),
+      joined("not answered", "2026-12-11T17:00:00Z", null),
+      joined("not this week", "2026-12-11T17:00:00Z", "declined_week"),
+      joined("cancelled", "2026-12-11T17:00:00Z", "accepted", "cancelled"),
+      joined("mine", "2026-12-11T17:00:00Z", "organiser"),
+    ];
+    expect(joinedGames(games).map((g) => g.id)).toEqual(["first", "second", "later"]);
   });
 
   it("reads the view, sport and day from the address", () => {

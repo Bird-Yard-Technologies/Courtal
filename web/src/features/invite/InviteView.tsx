@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
@@ -83,6 +84,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   const [gone, setGone] = useState(false);
   const [pick, setPick] = useState(initialPick);
   const [joined, setJoined] = useState<"accepted" | "requested" | null>(null);
+  const [joinedGame, setJoinedGame] = useState<string | null>(null);
   const [ended, setEnded] = useState<InviteState | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -162,6 +164,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     const outcome = await joinInvite(browserApi(), code, body);
     if (outcome.ok) {
       setJoined(outcome.result.status);
+      setJoinedGame(outcome.result.gameId);
       setBusy(false);
       return;
     }
@@ -187,6 +190,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     setBusy(false);
   }
 
+  const gameId = joinedGame ?? invite.gameId;
   const timed = invite.court === "have" && !!invite.startsAt;
 
   return (
@@ -306,6 +310,16 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
             {joinLabel(invite, t)}
           </Button>
         ) : null}
+        {/* The way on: into the game when you are in it or asked, else into the app (COURTAL-316). */}
+        {!closed && mine && gameId ? (
+          <a className={buttonClassName({ fullWidth: true })} href={`/games?sheet=game:${gameId}`}>
+            {t.openGame}
+          </a>
+        ) : !choosing ? (
+          <Link className={buttonClassName({ fullWidth: true })} href="/games">
+            {t.openApp}
+          </Link>
+        ) : null}
         {!closed && place === "accepted" && timed ? (
           <a
             className={buttonClassName({ variant: "white", fullWidth: true })}
@@ -342,11 +356,15 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
 /** A page with one or two plain sentences: a link that leads to no game, or a game that did not load. */
 export function InviteNotice({ title, body }: { title: string; body: string }) {
+  const t = useMessages().invite;
   return (
     <div className={styles.column}>
       <div className={styles.lone}>
         <h1 className="text-screen-title">{title}</h1>
         <p className="text-secondary">{body}</p>
+        <Link className={`${buttonClassName({ fullWidth: true })} ${styles.loneAction}`} href="/">
+          {t.openApp}
+        </Link>
       </div>
     </div>
   );

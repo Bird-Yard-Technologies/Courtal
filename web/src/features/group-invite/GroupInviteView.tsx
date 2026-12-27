@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
@@ -44,7 +45,8 @@ export function GroupInviteView({
   sports: Record<string, string>;
   cities: Record<string, string>;
 }) {
-  const t = useMessages().groupInvite;
+  const texts = useMessages();
+  const t = texts.groupInvite;
   const [invite, setInvite] = useState(initial);
   const [place, setPlace] = useState<Place | null>(null);
   const [gone, setGone] = useState(false);
@@ -213,6 +215,10 @@ export function GroupInviteView({
           <a className={buttonClassName({ fullWidth: true })} href={groupHref}>
             {t.openGroup}
           </a>
+        ) : mine && mine !== "invited" ? (
+          <Link className={buttonClassName({ fullWidth: true })} href="/games">
+            {texts.invite.openApp}
+          </Link>
         ) : null}
       </div>
     </div>

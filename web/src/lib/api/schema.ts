@@ -5044,6 +5044,11 @@ export interface components {
             /** @description `null` when signed out or not in the game. */
             myStatus: components["schemas"]["MyInviteStatus"] | null;
             /**
+             * Format: uuid
+             * @description The game, to open it in the app. `null` when `myStatus` is `null`.
+             */
+            gameId: string | null;
+            /**
              * @description Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
              *     links. `null` when there are none.
              */
