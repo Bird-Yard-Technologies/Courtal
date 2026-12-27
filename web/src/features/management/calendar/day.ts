@@ -199,6 +199,34 @@ export function phoneText(phone: string): string {
   return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
 }
 
+/**
+ * A phone number as the backend saves it (`Phones`), or `null` when it is not one: "0700 000 124",
+ * "+40 700 000 124" and "0040700000124" are all "+40700000124".
+ */
+export function phoneNumber(typed: string): string | null {
+  const text = typed.trim();
+  if (!/^[+0-9 ().\-/]{6,24}$/.test(text)) return null;
+  const digits = text.replace(/\D/g, "");
+  const number = text.startsWith("+")
+    ? `+${digits}`
+    : digits.startsWith("00")
+      ? `+${digits.slice(2)}`
+      : digits.startsWith("0")
+        ? `+40${digits.slice(1)}`
+        : `+${digits}`;
+  return /^\+[1-9][0-9]{6,14}$/.test(number) ? number : null;
+}
+
+export type CourtMember = components["schemas"]["CourtMember"];
+
+/** Whether the person with this number has a membership ("abonament") on a day, as the API decides it. */
+export function isMember(members: readonly CourtMember[], phone: string, date: string): boolean {
+  const number = phoneNumber(phone);
+  return members.some(
+    (member) => member.phone === number && member.firstDay <= date && date <= member.lastDay,
+  );
+}
+
 /** The moment a time of the day in Bucharest is, for the API: "2026-12-18T17:00:00Z". */
 export function instantOf(date: string, minutes: number): string {
   const wall = Date.parse(`${date}T00:00:00Z`) + minutes * 60_000;
@@ -217,13 +245,15 @@ const PRICE_STEP = 5;
 
 /**
  * What a booking costs, in whole RON, as the API works it out: for each part of it, the first of the venue's prices
- * that covers the court, day and hour, or else the court's own, and the first extra that does.
+ * that covers the court, day and hour, or else the court's own, and the first extra that does. A member pays the
+ * price's own for members, where it has one.
  */
 export function priceOf(
   { prices, extras }: ManagedVenue["prices"],
   court: { id: string; pricePerHourRon: number },
   date: string,
   { from, to }: Span,
+  member = false,
 ): number {
   let total = 0;
   for (let at = from; at < to; at += PRICE_STEP) {
@@ -237,8 +267,9 @@ export function priceOf(
       minute < minutesOf(rule.toTime) &&
       (!rule.firstDay || day >= rule.firstDay) &&
       (!rule.lastDay || day <= rule.lastDay);
-    const perHour =
-      (prices.find(covers)?.perHourRon ?? court.pricePerHourRon) + (extras.find(covers)?.perHourRon ?? 0);
+    const price = prices.find(covers);
+    const base = (member ? price?.memberPerHourRon : null) ?? price?.perHourRon ?? court.pricePerHourRon;
+    const perHour = base + (extras.find(covers)?.perHourRon ?? 0);
     total += perHour * Math.min(PRICE_STEP, to - at);
   }
   return Math.ceil(total / 60);
