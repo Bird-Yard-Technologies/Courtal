@@ -575,7 +575,7 @@ test("a booking repeats every week, without the weeks that are taken", async ({ 
   await page.goto("/");
   await clickSpot(page, 1, "15:15");
   const open = panel(page, "Joi, 15:00");
-  await page.keyboard.type("Club juniori");
+  await page.keyboard.type("Grupa mică");
   await open.getByRole("checkbox", { name: "Se repetă săptămânal" }).check();
   await expect(open.getByText("8 rezervări, ultima pe")).toBeVisible();
   await open.getByLabel("Până în ziua").fill("2026-12-20");
@@ -592,19 +592,19 @@ test("a booking repeats every week, without the weeks that are taken", async ({ 
   expect(calendar.changes).toHaveLength(1);
   expect(calendar.changes[0]).toMatchObject({
     call: "POST weekly",
-    body: { customerName: "Club juniori", until: "2027-01-08", skip: ["2026-12-31"], lengthMinutes: 60 },
+    body: { customerName: "Grupa mică", until: "2027-01-08", skip: ["2026-12-31"], lengthMinutes: 60 },
   });
-  await tile(page, "Club juniori").click();
+  await tile(page, "Grupa mică").click();
   await expect(page.getByRole("dialog").getByText("Se repetă săptămânal")).toBeVisible();
 });
 
 test("a booking that repeats changes and is cancelled alone, or with the next ones", async ({ page }) => {
   const calendar = await setUpCalendar(page);
-  calendar.schedule.bookings.push(booking(1, "15:00", "16:00", "Club juniori", { seriesId: "series-1" }));
+  calendar.schedule.bookings.push(booking(1, "15:00", "16:00", "Grupa mică", { seriesId: "series-1" }));
   calendar.elsewhere.push(weeksLater(booking(3, "15:00", "16:00", "Pop A."), 1));
   await page.goto("/");
-  await tile(page, "Club juniori").click();
-  await page.getByRole("dialog", { name: "Club juniori" }).getByRole("button", { name: "Modifică" }).click();
+  await tile(page, "Grupa mică").click();
+  await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Modifică" }).click();
   const open = panel(page, "Modifică");
   await expect(open.getByRole("radio", { name: "Doar aceasta" })).toBeChecked();
   await open.getByRole("radio", { name: "Și următoarele" }).click();
@@ -620,8 +620,8 @@ test("a booking that repeats changes and is cancelled alone, or with the next on
     },
   ]);
 
-  await tile(page, "Club juniori").click();
-  await page.getByRole("dialog", { name: "Club juniori" }).getByRole("button", { name: "Anulează" }).click();
+  await tile(page, "Grupa mică").click();
+  await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Anulează" }).click();
   const question = page.getByRole("alertdialog", { name: "Anulezi rezervarea?" });
   await question.getByRole("checkbox", { name: "Și în săptămânile următoare" }).check();
   await expectLayoutOk(page, { within: "dialog[open]" });
