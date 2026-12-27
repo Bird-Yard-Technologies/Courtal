@@ -3092,11 +3092,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VoiceAssistant"
-              example:
-                available: true
-                secondsLeft: 142
-                limit: null
-                resumesOn: null
+              examples:
+                off:
+                  summary: Not for this account
+                  value: { available: false, secondsLeft: 0, limit: null, resumesOn: null }
+                on:
+                  summary: Ready
+                  value: { available: true, secondsLeft: 142, limit: null, resumesOn: null }
+                week:
+                  summary: This week's time is used
+                  value: { available: true, secondsLeft: 0, limit: week, resumesOn: "2026-12-28" }
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -3113,6 +3118,12 @@ paths:
         - Before it books, moves or cancels anything, the assistant says what and waits for a yes.
         - It ends by itself when `secondsLeft` is over, or when the month's amount is spent.
         - Neither the sound nor the words are stored here.
+
+        The browser follows it through the provider's events on its data channel. This server adds to the `metadata` of
+        an answer:
+        - `question` and `asks` (`book`, `move`, `cancel` or `other`): this sentence is being asked, exactly as here.
+          Show it with a yes and a no, for `answerVoiceConversation`.
+        - `did`: something was booked, moved, cancelled or made, so load bookings and games again.
       requestBody:
         required: true
         content:
@@ -3199,6 +3210,93 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/v1/me/voice-conversations/{conversationId}/messages:
+    post:
+      tags: [voice]
+      operationId: typeToVoiceConversation
+      summary: Type to the assistant instead of talking
+      description: |
+        For a player without a microphone, or in a noisy place. It stops what the assistant is saying.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceMessage"
+            example:
+              text: Vreau un teren de tenis mâine la 19
+      responses:
+        "204":
+          description: Done; the assistant answers in the conversation.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`nothing-asked`: no question waits for an answer; `conversation-ended`: it is over."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/conversation-ended
+                title: Conversation ended
+                status: 409
+                detail: This conversation is over.
+
+  /api/v1/me/voice-conversations/{conversationId}/answer:
+    post:
+      tags: [voice]
+      operationId: answerVoiceConversation
+      summary: Say yes or no with a button
+      description: |
+        Answers the question that waits, as the spoken yes or no does. A yes does what was asked at once, and the
+        assistant says the result.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceReply"
+            example:
+              agreed: true
+      responses:
+        "204":
+          description: Done; the assistant answers in the conversation.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`nothing-asked`: no question waits for an answer; `conversation-ended`: it is over."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/nothing-asked
+                title: Nothing asked
+                status: 409
+                detail: No question waits for an answer.
 
   /api/v1/me/stats:
     get:
@@ -10721,6 +10819,22 @@ components:
           maxLength: 20000
           pattern: '^v=0[\s\S]*$'
           description: The browser's WebRTC offer.
+
+    VoiceMessage:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    VoiceReply:
+      type: object
+      required: [agreed]
+      properties:
+        agreed:
+          type: boolean
 
     VoiceAnswer:
       type: object

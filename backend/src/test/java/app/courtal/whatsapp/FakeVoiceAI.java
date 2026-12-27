@@ -246,6 +246,16 @@ final class FakeVoiceAI implements AutoCloseable {
                         usage(0))));
     }
 
+    /** Something added to the conversation, not as the answer to a function. */
+    JsonNode added() {
+        return next("conversation.item.create").path("item");
+    }
+
+    /** The server stops what is being said. */
+    void silenced() {
+        next("output_audio_buffer.clear");
+    }
+
     /** What the server has the model do now: something fixed to say, or {@code null} to go on by itself. */
     JsonNode told() {
         return next("response.create").path("response");

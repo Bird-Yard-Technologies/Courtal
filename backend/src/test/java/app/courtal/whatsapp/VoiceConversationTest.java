@@ -324,6 +324,99 @@ class VoiceConversationTest extends GameTestSupport {
                 .isOne();
     }
 
+    private int post(String id, String path, Map<String, ?> body) throws Exception {
+        return call(andrei.token(), "POST", "/api/v1/me/voice-conversations/" + id + "/" + path, body)
+                .statusCode();
+    }
+
+    @Test
+    void theButtonBooksWithoutTheModel() throws Exception {
+        String id = started();
+        assertThat(post(id, "answer", Map.of("agreed", true)))
+                .as("nothing asked")
+                .isEqualTo(409);
+        AI.calls("book", at("19:00"));
+        JsonNode question = AI.told();
+        assertThat(question.path("metadata").path("asks").asString()).isEqualTo("book");
+        assertThat(question.path("metadata").path("question").asString())
+                .startsWith("Rezerv tenis la Baza de test, ")
+                .endsWith("100 de lei?");
+
+        // Tapped before it was said to the end: they read it.
+        assertThat(post(id, "answer", Map.of("agreed", true))).isEqualTo(204);
+        assertThat(booked()).hasSize(1);
+        AI.silenced();
+        assertThat(AI.added().toString()).contains("system", "tapped yes");
+        JsonNode result = AI.told();
+        assertThat(result.path("instructions").asString()).contains("Gata, ai rezervat");
+        assertThat(result.path("metadata").path("did").asString()).isEqualTo("yes");
+        assertThat(result.path("metadata").has("question")).isFalse();
+        assertThat(post(id, "answer", Map.of("agreed", true))).as("twice").isEqualTo(409);
+        assertThat(booked()).hasSize(1);
+    }
+
+    @Test
+    void theNoButtonBooksNothing() throws Exception {
+        String id = started();
+        asked("19:00");
+        assertThat(post(id, "answer", Map.of("agreed", false))).isEqualTo(204);
+        AI.silenced();
+        assertThat(AI.added().toString()).contains("tapped no");
+        AI.told();
+        AI.hears("da");
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: Nothing waits");
+        assertThat(booked()).isEmpty();
+    }
+
+    @Test
+    void aPlayerWithoutAMicrophoneTypes() throws Exception {
+        String id = started();
+        assertThat(post(id, "messages", Map.of("text", "Vreau tenis mâine la 19")))
+                .isEqualTo(204);
+        AI.silenced();
+        JsonNode item = AI.added();
+        assertThat(item.path("role").asString()).isEqualTo("user");
+        assertThat(item.path("content").path(0).path("text").asString()).isEqualTo("Vreau tenis mâine la 19");
+        AI.told();
+        asked("19:00");
+        assertThat(post(id, "messages", Map.of("text", "nu"))).isEqualTo(204);
+        AI.silenced();
+        AI.added();
+        AI.told();
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: The player said no");
+        AI.told();
+        asked("20:00");
+        assertThat(post(id, "messages", Map.of("text", "da"))).isEqualTo(204);
+        AI.silenced();
+        AI.added();
+        AI.told();
+        assertThat(AI.calls("confirm", Map.of())).contains("Gata, ai rezervat");
+        assertThat(booked()).hasSize(1);
+
+        assertThat(post(id, "messages", Map.of("text", ""))).isEqualTo(400);
+        call(andrei.token(), "DELETE", "/api/v1/me/voice-conversations/" + id, null);
+        assertThat(post(id, "messages", Map.of("text", "alo"))).isEqualTo(409);
+        assertThat(post(id, "answer", Map.of("agreed", true))).isEqualTo(409);
+    }
+
+    @Test
+    void aQuestionWaitsForTheAnswerThatIsOnItsWay() throws Exception {
+        started();
+        AI.asks("book", at("19:00"));
+        assertThat(AI.answer()).startsWith("Not done yet.");
+        String question = AI.told().path("instructions").asString();
+        // The player spoke at that moment, so the provider was already answering and turns the question down.
+        AI.event(Map.of("type", "error", "error", Map.of("code", "conversation_already_has_active_response")));
+        AI.event(Map.of("type", "response.done", "response", Map.of("status", "cancelled")));
+        assertThat(AI.told().path("instructions").asString()).isEqualTo(question);
+
+        AI.event(Map.of("type", "response.created", "response", Map.of("id", "r")));
+        AI.event(Map.of("type", "response.created", "response", Map.of("id", "r")));
+        AI.asks("find_venue", Map.of("name", "baza de test"));
+        AI.answer();
+        assertThat(AI.told().isMissingNode()).isTrue();
+    }
+
     @Test
     void aLostConnectionEndsItEverywhere() throws Exception {
         String id = started();

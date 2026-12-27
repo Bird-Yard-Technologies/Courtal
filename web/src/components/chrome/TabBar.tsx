@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 
 import styles from "./chrome.module.css";
 import { CourtalSymbol } from "./CourtalSymbol";
@@ -26,6 +26,8 @@ export type TabBarProps = {
    * mock-ups). The app shell sets it; test pages leave it off.
    */
   rail?: boolean;
+  /** Between the two pairs of tabs, such as the assistant's button. */
+  middle?: ReactNode;
 };
 
 /** The prototype's tab bar icons, 24 px, drawn in the current text colour. */
@@ -88,7 +90,7 @@ const ICONS: Record<TabId, ReactNode> = {
  * As a side rail on desktop it is 84 px wide and 16 px from the window's edges, with the Courtal symbol on
  * top and the same items stacked.
  */
-export function TabBar({ items, current, label, onNavigate, rail = false }: TabBarProps) {
+export function TabBar({ items, current, label, onNavigate, rail = false, middle }: TabBarProps) {
   return (
     <nav className={`${styles.tabBar}${rail ? ` ${styles.rail}` : ""}`} aria-label={label}>
       {rail && (
@@ -96,19 +98,21 @@ export function TabBar({ items, current, label, onNavigate, rail = false }: TabB
           <CourtalSymbol size={26} />
         </span>
       )}
-      {items.map((item) => (
-        <Link
-          key={item.id}
-          href={item.href}
-          className={styles.tab}
-          aria-current={item.id === current ? "page" : undefined}
-          onClick={onNavigate ? (event) => onNavigate(item.id, event) : undefined}
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            {ICONS[item.id]}
-          </svg>
-          <span className={styles.tabLabel}>{item.label}</span>
-        </Link>
+      {items.map((item, i) => (
+        <Fragment key={item.id}>
+          {i === items.length / 2 ? middle : null}
+          <Link
+            href={item.href}
+            className={styles.tab}
+            aria-current={item.id === current ? "page" : undefined}
+            onClick={onNavigate ? (event) => onNavigate(item.id, event) : undefined}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+              {ICONS[item.id]}
+            </svg>
+            <span className={styles.tabLabel}>{item.label}</span>
+          </Link>
+        </Fragment>
       ))}
     </nav>
   );

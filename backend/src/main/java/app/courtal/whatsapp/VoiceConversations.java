@@ -165,6 +165,11 @@ class VoiceConversations {
         }
     }
 
+    /** The player's conversation that still goes on. */
+    Optional<VoiceConversation> going(UUID id, UUID userId) {
+        return Optional.ofNullable(active.get(userId)).filter(c -> c.id.equals(id));
+    }
+
     private void ended(VoiceConversation c, Ended why) {
         active.remove(c.userId, c);
         close(c.id, why);

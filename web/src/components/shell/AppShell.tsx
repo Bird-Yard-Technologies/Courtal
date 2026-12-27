@@ -26,7 +26,7 @@ export function tabOf(segment: string | null): TabId {
  * desktop (decision D1) a centred 640 px column with the side rail on the left. Sheets open on top of the
  * page through their URL, so a reload keeps both the tab and the open sheets.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, assistant }: { children: ReactNode; assistant?: ReactNode }) {
   const t = useMessages();
   const current = tabOf(useSelectedLayoutSegment());
 
@@ -35,6 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className={styles.column}>{children}</main>
       <TabBar
         rail
+        middle={assistant}
         label={t.tabs.label}
         current={current}
         items={TABS.map((tab) => ({ ...tab, label: t.tabs[tab.id] }))}

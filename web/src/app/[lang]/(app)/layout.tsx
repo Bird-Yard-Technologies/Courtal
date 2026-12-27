@@ -1,4 +1,6 @@
 import { AccountSheets } from "@/features/account/AccountSheets";
+import { AssistantButton } from "@/features/assistant/AssistantButton";
+import { AssistantSheet } from "@/features/assistant/AssistantSheet";
 import { LanguageKeeper } from "@/features/account/LanguageKeeper";
 import { SessionKeeper } from "@/features/auth/SessionKeeper";
 import { BugReport } from "@/features/bug/BugReport";
@@ -33,7 +35,7 @@ import { ReportSheet } from "@/features/safety/ReportSheet";
 export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
   const language = await getLanguage();
   return (
-    <AppShell>
+    <AppShell assistant={<AssistantButton />}>
       <SessionKeeper />
       {/* A language picked by hand, also on another device (COURTAL-196) */}
       <LanguageKeeper />
@@ -77,6 +79,8 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       {/* Groups: the group sheet and New group or Edit group (COURTAL-159) */}
       <GroupSheet reference={organiseReference(language)} />
       <GroupFormSheet reference={organiseReference(language)} />
+      {/* Talking to the assistant (COURTAL-306), for the accounts that have it */}
+      <AssistantSheet />
       {/* The bug report (COURTAL-98): the pill in the corner and its form */}
       <BugReport />
     </AppShell>
