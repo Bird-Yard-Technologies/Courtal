@@ -21,7 +21,7 @@ export type Span = { from: number; to: number };
 /** A column of the calendar: a court on a day. The day has one for each court, the week one for each day. */
 export type Place = { courtId: string; date: string };
 
-const DAY = 24 * 60;
+export const DAY = 24 * 60;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 /** The shortest booking the API takes. */
 const SHORTEST = 30;
@@ -56,6 +56,18 @@ export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtB
       Date.parse(item.startsAt) < Date.parse(endsAt) &&
       Date.parse(startsAt) < Date.parse(item.endsAt),
   );
+}
+
+/** What bookings bring: collected in cash, by card or without saying how, and still to collect. In whole lei. */
+export function totalOf(bookings: readonly CourtBooking[]) {
+  const total = { cash: 0, card: 0, other: 0, due: 0 };
+  for (const { paid, paidWith, priceRon } of bookings) total[paid ? (paidWith ?? "other") : "due"] += priceRon;
+  return total;
+}
+
+/** The minutes of a whole day: 23 or 25 hours when the clocks change. */
+export function minutesIn(date: string): number {
+  return (Date.parse(instantOf(addDays(date, 1), 0)) - Date.parse(instantOf(date, 0))) / 60_000;
 }
 
 /** How many days ahead of today the panel's list of dates goes. Players can book fewer; staff can go further. */

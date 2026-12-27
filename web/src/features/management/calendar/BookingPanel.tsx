@@ -7,16 +7,18 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
-import { Button, ChoiceRow, Icon, ListField, SidePanel, TextArea, TextField, type IconName } from "../ui";
+import { Button, ChoiceRow, Icon, ListField, SidePanel, TextArea, TextField, TickBox, type IconName } from "../ui";
 import { dayText, memberWith, offersFor } from "../members/members";
 import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
+  DAY,
   dayChoices,
   dayTitle,
   instantOf,
   isOpen,
   isMember,
+  minutesIn,
   phoneNumber,
   phoneText,
   priceOf,
@@ -30,9 +32,11 @@ import {
   type Schedule,
   type Span,
 } from "./day";
+import { BlockRepeats, lastFits, useBlockTimes, usualLast, type Every } from "./blocks";
 import styles from "./panel.module.css";
 import {
   addBlock,
+  addBlockSeries,
   addBooking,
   addWeekly,
   cancelBooking,
@@ -41,6 +45,7 @@ import {
   loadMembers,
   removeBlock,
   type BlockPatch,
+  type BlockSeriesInput,
   type BookingPatch,
   type Outcome,
 } from "./schedule";
@@ -54,6 +59,12 @@ export type PanelFor =
 
 /** The time the panel is choosing, for the calendar to show while it changes. */
 export type Chosen = Span & { courtId: string; date: string; taken: boolean };
+
+/** Not paid, or how; "paid" when nobody said how. */
+type Pay = "due" | "cash" | "card" | "paid";
+
+/** For the check of a series, which is about its times: any id will do. */
+const NO_ID = "00000000-0000-4000-8000-000000000000";
 
 /** More choices than this go in a list, so they still fit in the panel. */
 const IN_A_ROW = 4;
@@ -72,13 +83,15 @@ type Draft = {
   date: string;
   from: number;
   length: number;
-  paid: boolean;
+  pay: Pay;
+  /** The staff's own price as it is typed; empty for the venue's. */
+  price: string;
   note: string;
   reason: Reason;
 };
 
 function draftOf(open: PanelFor, firstLength: number): Draft {
-  const blank = { name: "", phone: "", paid: false, note: "", reason: "maintenance" as Reason };
+  const blank = { name: "", phone: "", pay: "due" as Pay, price: "", note: "", reason: "maintenance" as Reason };
   if (open.mode === "new") return { kind: "booking", ...blank, ...open };
   const item = open.mode === "booking" ? open.booking : open.block;
   const at = {
@@ -87,15 +100,20 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     from: (([h, m]) => h * 60 + m)(bucharestTime(item.startsAt).split(":").map(Number)),
     length: item.lengthMinutes || firstLength,
   };
-  if (open.mode === "block") return { kind: "block", ...blank, ...at, reason: open.block.reason };
-  const { customerName, customerPhone, paid, note } = open.booking;
+  if (open.mode === "block") {
+    // A whole day stays one when the clocks change on it.
+    const whole = at.from === 0 && at.length === minutesIn(at.date);
+    return { kind: "block", ...blank, ...at, ...(whole && { length: DAY }), reason: open.block.reason };
+  }
+  const { customerName, customerPhone, paid, paidWith, ownPrice, priceRon, note } = open.booking;
   return {
     kind: "booking",
     ...blank,
     ...at,
     name: customerName ?? "",
     phone: customerPhone ? phoneText(customerPhone) : "",
-    paid,
+    pay: paid ? (paidWith ?? "paid") : "due",
+    price: ownPrice ? String(priceRon) : "",
     note: note ?? "",
   };
 }
@@ -104,7 +122,13 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
 const whereOf = ({ courtId, date, from, length }: Draft) => ({
   courtId,
   startsAt: instantOf(date, from),
-  lengthMinutes: length,
+  lengthMinutes: from === 0 && length === DAY ? minutesIn(date) : length,
+});
+
+/** How it was paid, as the API takes it. */
+const paymentOf = ({ pay }: Draft) => ({
+  paid: pay !== "due",
+  paidWith: pay === "cash" || pay === "card" ? pay : undefined,
 });
 
 /** Only what changed, for a PATCH. */
@@ -183,7 +207,7 @@ export function BookingPanel({
   today: string;
   now: Date;
   onChoose: (chosen: Chosen) => void;
-  onSaved: (saved: { bookings: CourtBooking[] } | { block: CourtBlock }, message: string) => void;
+  onSaved: (saved: { bookings: CourtBooking[] } | { blocks: CourtBlock[] }, message: string) => void;
   onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onStale: () => void;
   onGone: (message: string) => void;
@@ -198,10 +222,17 @@ export function BookingPanel({
   const [open, setOpen] = useState(opened);
   const [initial, setInitial] = useState(() => draftOf(opened, lengthsMinutes[0]));
   const [draft, setDraft] = useState(initial);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; time?: string; all?: string }>({});
+  const [errors, setErrors] = useState<{
+    name?: string;
+    phone?: string;
+    time?: string;
+    price?: string;
+    all?: string;
+  }>({});
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
+  const priceField = useRef<HTMLInputElement>(null);
   const timeField = useRef<HTMLSelectElement>(null);
   const timeError = useId();
   // A booking that repeats every week (COURTAL-249): a new one, or one that changes with the next ones.
@@ -211,10 +242,23 @@ export function BookingPanel({
   /** The same series sent again keeps its id, so it is saved once. */
   const series = useRef<{ of: string; id: string }>(undefined);
 
+  // A new blocked time on every court, every day or every week (COURTAL-333).
+  const [every, setEvery] = useState<Every>("no");
+  const [allCourts, setAllCourts] = useState(false);
+  /** The time from before "all day", for when that is taken back. */
+  const partOfDay = useRef<Span>(undefined);
+
   const isNew = open.mode === "new";
   const editing = open.mode === "booking" ? open.booking : open.mode === "block" ? open.block : undefined;
   const set = (change: Partial<Draft>) => {
-    setDraft((before) => ({ ...before, ...change }));
+    setDraft((before) => {
+      const next = { ...before, ...change };
+      // A blocked time ends with its day; a later start makes it shorter.
+      if (next.kind === "block" && "from" in change && next.from + next.length > DAY) {
+        next.length = Math.max(30, DAY - next.from);
+      }
+      return next;
+    });
     if ("courtId" in change || "date" in change || "from" in change || "length" in change) {
       setErrors((before) => ({ ...before, time: undefined }));
     }
@@ -226,8 +270,11 @@ export function BookingPanel({
         draft.name.trim() ||
         draft.phone.trim() ||
         draft.note.trim() ||
-        draft.paid ||
+        draft.price.trim() ||
+        draft.pay !== "due" ||
         repeats ||
+        every !== "no" ||
+        allCourts ||
         draft.reason !== initial.reason,
       )
     : Object.keys(changes(initial, draft)).length > 0;
@@ -248,12 +295,14 @@ export function BookingPanel({
 
   const span = { courtId: draft.courtId, from: draft.from, to: draft.from + draft.length };
   const known = schedule?.dates.includes(draft.date) ? schedule.day : undefined;
-  const taken = known ? takenOn(known, draft.date, span, editing?.id) : false;
+  // One that repeats or is on every court leaves the taken times out, and lists them.
+  const isSeries = isNew && draft.kind === "block" && (every !== "no" || allCourts);
+  const taken = !isSeries && known ? takenOn(known, draft.date, span, editing?.id) : false;
   const court = venue.courts.find(({ id }) => id === draft.courtId);
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
   const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
 
-  const until = chosenUntil ?? usualUntil(draft.date);
+  const until = chosenUntil ?? (draft.kind === "block" ? usualLast(every, draft.date) : usualUntil(draft.date));
   const weekly = isNew && draft.kind === "booking" && repeats;
   const inSeries = open.mode === "booking" && open.booking.seriesId !== null;
   const allMove =
@@ -268,6 +317,23 @@ export function BookingPanel({
         : null,
   );
   const skip = takenWeeks(weeks);
+  const blockSeries: Omit<BlockSeriesInput, "seriesId"> = {
+    courtIds: allCourts ? venue.courts.map(({ id }) => id) : [draft.courtId],
+    reason: draft.reason,
+    startsAt: instantOf(draft.date, draft.from),
+    lengthMinutes: draft.length,
+    every: every === "week" ? "week" : "day",
+    until: every === "no" ? draft.date : until,
+  };
+  const {
+    answer: times,
+    failed: timesFailed,
+    again: timesAgain,
+  } = useBlockTimes(
+    isSeries && (every === "no" || lastFits(every, draft.date, until))
+      ? { seriesId: NO_ID, ...blockSeries }
+      : null,
+  );
 
   // Allowed, but it should not be by mistake.
   const closed =
@@ -342,12 +408,15 @@ export function BookingPanel({
         ? format(messages.members.startsOn, { day: dayText(found.firstDay, language) })
         : format(messages.members.validUntil, { day: dayText(found.lastDay, language) });
   const offers = draft.kind === "booking" ? offersFor(members, draft.name, draft.phone) : [];
-  const price =
-    booked && stays && member === booked.member
+  const usualPrice =
+    booked && stays && member === booked.member && !booked.ownPrice
       ? booked.priceRon
       : court
         ? priceOf(venue.prices, court, draft.date, span, member)
         : 0;
+  const typedPrice = draft.price.trim();
+  const priceFits = /^\d{0,5}$/.test(typedPrice);
+  const price = typedPrice && priceFits ? Number(typedPrice) : usualPrice;
 
   /** `several`: more than one week was sent, so another one than the first can be what is taken. */
   async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void, several = false) {
@@ -394,6 +463,25 @@ export function BookingPanel({
       timeField.current?.focus();
       return;
     }
+    if (draft.kind === "booking" && !priceFits) {
+      setErrors({ price: t.priceWrong });
+      priceField.current?.focus();
+      return;
+    }
+    if (isSeries) {
+      // Not before the taken times were seen.
+      if (!times) return timesFailed ? timesAgain() : undefined;
+      if (!times.some(({ free }) => free)) return;
+      const of = JSON.stringify(blockSeries);
+      if (series.current?.of !== of) series.current = { of, id: crypto.randomUUID() };
+      const seriesId = series.current.id;
+      const seen = times.filter(({ free }) => !free).length;
+      return void run(
+        () => addBlockSeries({ seriesId, ...blockSeries }),
+        (saved) =>
+          onSaved({ blocks: saved.blocks }, saved.taken.length > seen ? t.blocksSavedLess : t.blocksSaved),
+      );
+    }
     if ((weekly || allMove) && !weeks) {
       // Not before the taken weeks were seen, nor with a last day that does not fit: the field says so.
       if (failed) again();
@@ -409,32 +497,36 @@ export function BookingPanel({
         const patch: BlockPatch = { version: open.block.version, ...body };
         return void run(
           () => changeBlock(open.block.id, patch),
-          (block) => onSaved({ block }, t.changesSaved),
+          (block) => onSaved({ blocks: [block] }, t.changesSaved),
         );
       }
       return void run(
         () => addBlock({ ...where, reason: draft.reason }),
-        (block) => onSaved({ block }, t.blockSaved),
+        (block) => onSaved({ blocks: [block] }, t.blockSaved),
       );
     }
 
     const who = {
       customerName: draft.name.trim(),
       customerPhone: draft.phone.trim(),
-      paid: draft.paid,
+      ...paymentOf(draft),
       note: draft.note.trim(),
     };
+    const ownPrice = typedPrice ? Number(typedPrice) : undefined;
     if (open.mode === "booking") {
       const body = changes(
         {
           ...before,
           customerName: initial.name,
           customerPhone: initial.phone,
-          paid: initial.paid,
+          ...paymentOf(initial),
           note: initial.note,
         },
         { ...where, ...who },
-      );
+      ) as Partial<BookingPatch>;
+      if (typedPrice !== initial.price) {
+        Object.assign(body, typedPrice ? { priceRon: Number(typedPrice) } : { usualPrice: true });
+      }
       if (Object.keys(body).length === 0) return onClose();
       const patch: BookingPatch = {
         version: open.booking.version,
@@ -454,6 +546,7 @@ export function BookingPanel({
         ...who,
         customerPhone: who.customerPhone || undefined,
         note: who.note || undefined,
+        priceRon: ownPrice,
         until,
         ...(skip.length > 0 && { skip }),
       };
@@ -473,6 +566,7 @@ export function BookingPanel({
           ...who,
           customerPhone: who.customerPhone || undefined,
           note: who.note || undefined,
+          priceRon: ownPrice,
         }),
       (booking) => onSaved({ bookings: [booking] }, t.bookingSaved),
     );
@@ -502,6 +596,12 @@ export function BookingPanel({
   const lengths = [...new Set([...lengthsMinutes, initial.length])]
     .sort((a, b) => a - b)
     .map((length) => ({ value: String(length), label: format(t.minutes, { n: length }) }));
+
+  const allDay = draft.kind === "block" && draft.from === 0 && draft.length === DAY;
+  // When a blocked time ends: up to midnight, or later for one that already does.
+  const ends = startOptions(slotStepMinutes, [draft.from + draft.length, DAY])
+    .filter((to) => to >= draft.from + 30)
+    .map((to) => ({ value: String(to - draft.from), label: timeOf(to > DAY ? to - DAY : to) }));
 
   const courtField =
     courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10) ? (
@@ -644,7 +744,7 @@ export function BookingPanel({
             value={following ? "following" : "one"}
             onChange={(which) => setFollowing(which === "following")}
           />
-          {following && draft.paid !== initial.paid && (
+          {following && draft.pay !== initial.pay && (
             <p role="status" className={styles.note}>
               {t.paidOnlyThis}
             </p>
@@ -728,7 +828,7 @@ export function BookingPanel({
           onChange={(reason) => set({ reason })}
         />
       )}
-      {courtField}
+      {!(isSeries && allCourts) && courtField}
       <div className={styles.when}>
         <div className={styles.pair}>
           <ListField
@@ -738,15 +838,17 @@ export function BookingPanel({
             aria-describedby={timeProblem ? timeError : undefined}
             onChange={(event) => set({ date: event.target.value })}
           />
+          {!allDay && (
           <ListField
             ref={timeField}
-            label={t.time}
+            label={draft.kind === "block" ? t.fromTime : t.time}
             options={starts}
             value={String(draft.from)}
             aria-invalid={timeProblem ? true : undefined}
             aria-describedby={timeProblem ? timeError : undefined}
             onChange={(event) => set({ from: Number(event.target.value) })}
           />
+          )}
         </div>
         {timeProblem && (
           <p id={timeError} role="alert" className={styles.problem}>
@@ -764,7 +866,46 @@ export function BookingPanel({
           </p>
         )}
       </div>
-      {lengthField}
+      {draft.kind === "booking" ? (
+        lengthField
+      ) : (
+        <div className={styles.repeats}>
+          {!allDay && (
+            <ListField
+              label={t.untilTime}
+              options={ends}
+              value={String(draft.length)}
+              onChange={(event) => set({ length: Number(event.target.value) })}
+            />
+          )}
+          <TickBox
+            label={t.allDay}
+            checked={allDay}
+            onChange={(all) => {
+              if (all) partOfDay.current = { from: draft.from, to: draft.from + draft.length };
+              const { from, to } = partOfDay.current ?? { from: 9 * 60, to: 11 * 60 };
+              set(all ? { from: 0, length: DAY } : { from, length: to - from });
+            }}
+          />
+          {isNew && (
+            <BlockRepeats
+              every={every}
+              until={until}
+              date={draft.date}
+              allCourts={allCourts}
+              courts={venue.courts}
+              times={isSeries ? times : undefined}
+              failed={isSeries && timesFailed}
+              onEvery={(next) => {
+                setEvery(next);
+                setChosenUntil(undefined);
+              }}
+              onUntil={setChosenUntil}
+              onAllCourts={setAllCourts}
+            />
+          )}
+        </div>
+      )}
       {isNew && draft.kind === "booking" && (
         <Repeats
           repeats={repeats}
@@ -783,10 +924,32 @@ export function BookingPanel({
           legend={format(member ? t.paymentMember : t.payment, { sum: format(t.lei, { n: price }) })}
           options={[
             { value: "due", label: t.unpaid, icon: "cash", tone: "due" },
-            { value: "paid", label: t.paid, icon: "check", tone: "paid" },
+            { value: "cash", label: t.cash, icon: "check", tone: "paid" },
+            { value: "card", label: t.card, icon: "check", tone: "paid" },
+            // From before the calendar asked how.
+            ...(initial.pay === "paid"
+              ? [{ value: "paid", label: t.paid, icon: "check", tone: "paid" } as const]
+              : []),
           ]}
-          value={draft.paid ? "paid" : "due"}
-          onChange={(paid) => set({ paid: paid === "paid" })}
+          value={draft.pay}
+          onChange={(pay) => set({ pay })}
+        />
+      )}
+      {draft.kind === "booking" && (
+        <TextField
+          ref={priceField}
+          label={t.otherPrice}
+          inputMode="numeric"
+          placeholder={String(usualPrice)}
+          value={draft.price}
+          maxLength={6}
+          autoComplete="off"
+          error={errors.price}
+          onKeyDown={saveOnEnter}
+          onChange={(event) => {
+            set({ price: event.target.value });
+            setErrors((before) => ({ ...before, price: undefined }));
+          }}
         />
       )}
       {draft.kind === "booking" && (

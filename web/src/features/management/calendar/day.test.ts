@@ -11,6 +11,7 @@ import {
   isFree,
   isOpen,
   isMember,
+  minutesIn,
   momentOf,
   nextFree,
   phoneNumber,
@@ -23,6 +24,7 @@ import {
   startOptions,
   takenOn,
   timeOf,
+  totalOf,
   weekdayAndDay,
   weekOf,
   weekTitle,
@@ -415,5 +417,26 @@ describe("bringing a cancelled booking back (COURTAL-332)", () => {
 
   it("says when something happened in Bucharest's time", () => {
     expect(momentOf("2026-12-18T22:30:00Z", "en")).toBe("Saturday, 19 Dec, 00:30");
+  });
+
+  it("adds up what a day brings, cash and card apart", () => {
+    const booking = (priceRon: number, paidWith: "cash" | "card" | null, paid = true) =>
+      ({ priceRon, paid, paidWith }) as CourtBooking;
+    expect(totalOf([])).toEqual({ cash: 0, card: 0, other: 0, due: 0 });
+    expect(
+      totalOf([
+        booking(120, "cash"),
+        booking(30, "cash"),
+        booking(180, "card"),
+        booking(90, null),
+        booking(70, null, false),
+      ]),
+    ).toEqual({ cash: 150, card: 180, other: 90, due: 70 });
+  });
+
+  it("knows the days that have 23 and 25 hours", () => {
+    expect(minutesIn("2026-12-18")).toBe(1440);
+    expect(minutesIn("2027-03-28")).toBe(1380);
+    expect(minutesIn("2027-10-31")).toBe(1500);
   });
 });

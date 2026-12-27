@@ -144,3 +144,17 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* The days a repeating block could not take (COURTAL-333). */
+.takenDays ul {
+  max-height: 9rem;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: auto;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.takenDays li {
+  padding: 3px 0;
+}

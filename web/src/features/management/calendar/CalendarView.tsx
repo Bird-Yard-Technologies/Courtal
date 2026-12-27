@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
-import { Button, ChoiceRow, IconButton, ListField, Notice, type NoticeContent } from "../ui";
+import { Button, ChoiceRow, Icon, IconButton, ListField, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
 import { BookingPanel, type Chosen, type PanelFor, type PanelHandle } from "./BookingPanel";
 import { BookingSearch } from "./BookingSearch";
@@ -26,6 +26,7 @@ import {
   type PlayerChange,
   type Schedule,
 } from "./day";
+import { DayTotal } from "./DayTotal";
 import { PlayerNews } from "./PlayerNews";
 import { PlayersToCall } from "./PlayersToCall";
 import { useSchedule } from "./schedule";
@@ -245,6 +246,20 @@ export function CalendarView() {
           <Button className={styles.today} onClick={() => go({ date: today })}>
             {t.today}
           </Button>
+          {/* The browser's own calendar, for any day. */}
+          <label className={styles.jump}>
+            <Icon name="calendar" />
+            <input
+              type="date"
+              aria-label={t.jump}
+              value={date}
+              onClick={(event) => event.currentTarget.showPicker?.()}
+              onChange={(event) => {
+                const day = dateFrom(event.target.value);
+                if (day) go({ date: day });
+              }}
+            />
+          </label>
           <ChoiceRow
             label={t.view}
             hideLabel
@@ -338,6 +353,9 @@ export function CalendarView() {
             onStale={() => void reload()}
           />
         )}
+        {schedule && view === "day" && schedule.bookings.length > 0 && (
+          <DayTotal bookings={schedule.bookings.filter(({ startsAt }) => bucharestDate(startsAt) === date)} />
+        )}
         {failed && !schedule ? (
           // Never an empty grid: that would look like a free day (COURTAL-327).
           <div role="alert" className={styles.noDay}>
@@ -405,7 +423,7 @@ export function CalendarView() {
             show(message, (day) =>
               "bookings" in saved
                 ? { ...day, bookings: saved.bookings.reduce(put, day.bookings) }
-                : { ...day, blocks: put(day.blocks, saved.block) },
+                : { ...day, blocks: saved.blocks.reduce(put, day.blocks) },
             )
           }
           onRemoved={(removed, message) =>
@@ -451,7 +469,16 @@ export function CalendarView() {
           {...cardProps}
           block={block}
           onEdit={() => edit({ block })}
-          onRemoved={() => show(t.unblocked, (day) => ({ ...day, blocks: without(day.blocks, block) }))}
+          onRemoved={(following) =>
+            show(t.unblocked, (day) => ({
+              ...day,
+              blocks: day.blocks.filter(
+                (one) =>
+                  one.id !== block.id &&
+                  !(following && one.seriesId === block.seriesId && one.startsAt >= block.startsAt),
+              ),
+            }))
+          }
         />
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />
