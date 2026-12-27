@@ -235,7 +235,7 @@ class InAppCalendarTest extends IntegrationTest {
         store.block(venue, court, at("10:00"), 60, "rain");
         assertThat(starts()).doesNotContain("19:00", "18:30", "10:00", "09:30");
         // A booking without a phone is never given to the bot.
-        assertThat(calendar.upcoming("+40700000001")).isEmpty();
+        assertThat(calendar.upcoming("+40700000001")).noneMatch(b -> b.venueId().equals(venue));
     }
 
     private List<String> starts() {
@@ -294,6 +294,41 @@ class InAppCalendarTest extends IntegrationTest {
                 false,
                 null));
         assertThat(calendar.cancel(past.id()).refusal()).isEqualTo("booking-past");
+    }
+
+    /** COURTAL-370. */
+    @Test
+    void aBookingStaysWithThePlayerWhenTheVenueTurnsWhatsAppOff() {
+        String phone = "40700000078";
+        UUID id = calendar.book(venue, tennis("19:00", 60, "+" + phone), UUID.randomUUID())
+                .booking()
+                .id();
+        store.setWhatsApp(venue, false);
+        BotTest.RecordingSender sender = new BotTest.RecordingSender();
+        Bot bot = bot(sender);
+        java.util.function.BiConsumer<String, String> send = (text, choice) ->
+                bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", text, choice));
+
+        send.accept("rezervările mele", null);
+        assertThat(sender.last().body())
+                .startsWith("Rezervările tale:\nTeren 1,")
+                .contains("Baza Vânătorul");
+        send.accept("", "c:" + id);
+        assertThat(sender.last().body()).startsWith("Anulez rezervarea: Teren 1,");
+        send.accept("", "cy:" + id);
+        assertThat(sender.last().body()).startsWith("Am anulat: Teren 1,");
+
+        // Its link says so once the venue is in Courtal's list; before that, nothing tells it is a customer.
+        send.accept("Rezervare " + slug, null);
+        assertThat(sender.last().body()).doesNotContain("Vânătorul");
+        jdbc.update("UPDATE managed_venues SET courtal_venue_id = 'clujana' WHERE id = ?", venue);
+        try {
+            send.accept("Rezervare " + slug, null);
+            assertThat(sender.last().body())
+                    .startsWith("Baza Vânătorul nu primește acum rezervări pe WhatsApp. Sună la Baza Vânătorul");
+        } finally {
+            jdbc.update("UPDATE managed_venues SET courtal_venue_id = NULL WHERE id = ?", venue);
+        }
     }
 
     @Test

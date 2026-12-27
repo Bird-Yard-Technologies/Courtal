@@ -1091,7 +1091,7 @@ class Bot implements MessageHandler {
             return;
         }
         Booking b = booking.get();
-        Optional<Venue> venue = calendar.venue(b.venueId());
+        Optional<Venue> venue = calendar.venueOf(b);
         if (venue.isPresent()
                 && Texts.cancelUntil(venue.get(), b.startsAt()).isBefore(clock.instant())
                 && b.startsAt().isAfter(clock.instant())) {
@@ -1124,6 +1124,19 @@ class Bot implements MessageHandler {
             chat.venueId = bySlug.get().id();
             chat.step = Step.SPORT;
             ask(chat, m);
+            return;
+        }
+        Optional<Venue> notHere = calendar.notHere(text.replace(' ', '-'));
+        if (notHere.isPresent()) {
+            Venue v = notHere.get();
+            chat.restart(false);
+            text(
+                    chat,
+                    t(
+                                    chat,
+                                    v.name() + " doesn't take bookings on WhatsApp now. ",
+                                    v.name() + " nu primește acum rezervări pe WhatsApp. ")
+                            + Texts.call(chat, v));
             return;
         }
         String sport = SPORTS.get(
@@ -1750,7 +1763,7 @@ class Bot implements MessageHandler {
             s.append("\n")
                     .append(Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt()))
                     .append(", ")
-                    .append(venueName(venues, b.venueId()));
+                    .append(venueName(venues, b));
             if (b.priceRon() > 0) {
                 s.append(", ").append(Texts.lei(chat, b.priceRon()));
             }
@@ -1785,7 +1798,7 @@ class Bot implements MessageHandler {
                 .map(b -> new Choice(
                         "c:" + b.id(),
                         Texts.dayShort(chat, Texts.localDay(b.startsAt()), today) + " " + Texts.time(b.startsAt()),
-                        b.courtName() + ", " + venueName(venues, b.venueId())))
+                        b.courtName() + ", " + venueName(venues, b)))
                 .toList());
         if (!fit && page == 0) {
             rows.add(new Choice("menu:cancel-more", t(chat, "Later bookings", "Următoarele")));
@@ -1806,7 +1819,7 @@ class Bot implements MessageHandler {
             return;
         }
         Outcome o = calendar.cancel(bookingId);
-        Optional<Venue> venue = calendar.venue(mine.get().venueId());
+        Optional<Venue> venue = calendar.venueOf(mine.get());
         if (o.booking() != null) {
             Booking b = o.booking();
             text(
@@ -1864,8 +1877,9 @@ class Bot implements MessageHandler {
                         new Choice("lang", t(chat, "Română", "English"))));
     }
 
-    private String venueName(Map<UUID, String> cache, UUID id) {
-        return cache.computeIfAbsent(id, k -> calendar.venue(k).map(Venue::name).orElse(""));
+    private String venueName(Map<UUID, String> cache, Booking b) {
+        return cache.computeIfAbsent(
+                b.venueId(), k -> calendar.venueOf(b).map(Venue::name).orElse(""));
     }
 
     private void text(Chat chat, String body) {
