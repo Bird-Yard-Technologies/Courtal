@@ -408,7 +408,7 @@ class InAppCalendarTest extends IntegrationTest {
     }
 
     @Test
-    void theDemoVenueIsThereForPitches() {
+    void aVenueWithSeveralSportsHasThemAll() {
         VenueCalendar.Venue demo = calendar.venueBySlug("demo").orElseThrow();
         assertThat(demo.name()).isEqualTo("Baza demo Courtal");
         assertThat(demo.sportIds()).containsExactly("tennis", "padel", "football");

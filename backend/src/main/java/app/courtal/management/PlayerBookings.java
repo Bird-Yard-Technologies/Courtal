@@ -447,13 +447,18 @@ public class PlayerBookings {
 
     private boolean takes(Venue v, Player player) {
         return APP.equals(player.source())
-                ? v.appBookingsEnabled() || demoFor(v, player.userId())
+                ? v.appBookingsEnabled() || trialFor(v, player.userId())
                 : v.whatsappEnabled();
     }
 
-    /** The demo venue is not in Courtal's list, but the team may book it in the app, to try it (COURTAL-338). */
-    public boolean demoFor(Venue v, UUID userId) {
-        return DemoVenue.ID.equals(v.id()) && team.has(userId);
+    /** Whether this is a trial calendar and they are of the team, the only ones who may book it (COURTAL-375). */
+    public boolean trialFor(Venue v, UUID userId) {
+        return v.trialOf() != null && tries(userId);
+    }
+
+    /** Whether they may book the trial calendars. */
+    public boolean tries(UUID userId) {
+        return userId != null && team.has(userId);
     }
 
     private Instant earliest(Venue v) {

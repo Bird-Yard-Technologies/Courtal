@@ -47,7 +47,15 @@ public class CalendarStore {
             int maxDaysAhead,
             int cancelNoticeMinutes,
             boolean appBookingsEnabled,
-            String about) {}
+            String about,
+            /** The venue in Courtal's list that this only pretends to be (COURTAL-375); null for a real calendar. */
+            String trialOf) {
+
+        /** The venue in Courtal's list this is, or pretends to be; null for neither. */
+        public String listedAs() {
+            return courtalVenueId != null ? courtalVenueId : trialOf;
+        }
+    }
 
     public record Court(
             UUID id,
@@ -606,7 +614,8 @@ public class CalendarStore {
                 rs.getInt("max_days_ahead"),
                 rs.getInt("cancel_notice_minutes"),
                 rs.getBoolean("app_bookings_enabled"),
-                rs.getString("about"));
+                rs.getString("about"),
+                rs.getString("trial_of"));
     }
 
     static Court court(ResultSet rs, int i) throws SQLException {

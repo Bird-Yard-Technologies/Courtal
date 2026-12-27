@@ -30,6 +30,8 @@ courtal:
   # Clubul de Tenis Enjoy is added to the calendar once, when it is missing (EnjoyVenue.java).
   management:
     enjoy-venue: true
+    # Calendars only the team can book, for the venues that have not joined (TrialVenues.java).
+    trial-venues: true
 
 server:
   forward-headers-strategy: framework

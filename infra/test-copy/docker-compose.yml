@@ -88,6 +88,7 @@ services:
       TEAM_EMAILS: team@courtal.test
       # Clubul de Tenis Enjoy, as on courtal.ro.
       COURTAL_MANAGEMENT_ENJOYVENUE: "true"
+      COURTAL_MANAGEMENT_TRIALVENUES: "true"
       MAIL_HOST: mailpit
       S3_ENDPOINT: http://s3:9000
       # Everyone here comes from one address, so the limits per address are far higher than on courtal.ro (5 sign-ups
