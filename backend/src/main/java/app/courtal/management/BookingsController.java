@@ -227,7 +227,8 @@ class BookingsController implements ManagementBookingsApi {
                 ? weekly.weeks(venue, in.getCourtId(), startsAt, in.getLengthMinutes(), in.getUntil())
                 : weekly.weeksFrom(venue, in.getBookingId(), in.getCourtId(), startsAt, in.getLengthMinutes());
         return ResponseEntity.ok(new BookingWeeksDto(weeks.stream()
-                .map(w -> new BookingWeekDto(w.day(), utc(w.startsAt()), w.free()))
+                .map(w -> new BookingWeekDto(
+                        w.day(), utc(w.startsAt()), w.free(), w.open(), w.collectedRon()))
                 .toList()));
     }
 

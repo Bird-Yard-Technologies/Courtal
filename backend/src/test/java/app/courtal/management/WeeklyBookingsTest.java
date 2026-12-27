@@ -125,6 +125,43 @@ class WeeklyBookingsTest extends ManagementTestSupport {
         }
     }
 
+    /** COURTAL-359. */
+    @Test
+    void theWeeksSayWhenTheCourtIsClosedAndWhatWasCollected() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana, "Teren 1");
+        // Two opening times that touch are one.
+        java.util.Map<Integer, List<Availability.Interval>> hours = new java.util.HashMap<>();
+        for (DayOfWeek d : DayOfWeek.values()) {
+            hours.put(
+                    d.getValue(),
+                    List.of(
+                            new Availability.Interval(8 * 60, 19 * 60 + 30),
+                            new Availability.Interval(19 * 60 + 30, 22 * 60)));
+        }
+        store.setOpeningHours(ana.venueId(), null, hours);
+        store.addClosedDay(ana.venueId(), null, day.plusWeeks(1), null);
+        ObjectNode check = json.createObjectNode()
+                .put("courtId", court.toString())
+                .put("startsAt", at(day, "19:00"))
+                .put("lengthMinutes", 60)
+                .put("until", day.plusWeeks(2).toString());
+        JsonNode weeks =
+                ok(call(ana.token(), "POST", BOOKINGS + "/weeks", check)).path("weeks");
+        assertThat(weeks.valueStream().map(w -> w.path("open").asBoolean())).containsExactly(true, false, true);
+        assertThat(weeks.valueStream().map(w -> w.path("collectedRon").asInt())).containsOnly(0);
+
+        JsonNode saved = save(ana, series(court, day, day.plusWeeks(2)));
+        change(ana, saved.path(1), json.createObjectNode().put("paid", true));
+        check.remove("until");
+        check.put("bookingId", saved.path(0).path("id").asString());
+        weeks = ok(call(ana.token(), "POST", BOOKINGS + "/weeks", check)).path("weeks");
+        assertThat(weeks.valueStream().map(w -> w.path("collectedRon").asInt())).containsExactly(0, 100, 0);
+        check.put("startsAt", at(day, "21:30"));
+        weeks = ok(call(ana.token(), "POST", BOOKINGS + "/weeks", check)).path("weeks");
+        assertThat(weeks.valueStream().map(w -> w.path("open").asBoolean())).containsOnly(false);
+    }
+
     @Test
     void theWholeRestCanMoveAWeekOrAFewMinutesOntoItsOwnTimes() throws Exception {
         Admin ana = admin("ana");

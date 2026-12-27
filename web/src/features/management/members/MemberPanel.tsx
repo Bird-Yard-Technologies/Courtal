@@ -57,6 +57,11 @@ export function MemberPanel({
     setDraft((now) => ({ ...now, ...next }));
     setErrors({});
   };
+  // One that has ended is renewed from today, not from its old first day, unless another one is chosen (COURTAL-359).
+  const from =
+    member && standingOf(member, today) === "ended" && draft.firstDay === initial.firstDay
+      ? today
+      : draft.firstDay;
   const canEnd = member && ["active", "ending"].includes(standingOf(member, today)) && member.lastDay > today;
 
   function wrong(next: Errors, field: string) {
@@ -194,8 +199,8 @@ export function MemberPanel({
             <Button
               key={months}
               aria-pressed={Boolean(draft.firstDay) && draft.lastDay === lastDayOf(draft.firstDay, months)}
-              disabled={!draft.firstDay}
-              onClick={() => set({ lastDay: lastDayOf(draft.firstDay, months) })}
+              disabled={!from}
+              onClick={() => set({ firstDay: from, lastDay: lastDayOf(from, months) })}
             >
               {plural(months, { one: t.monthOne, other: t.monthOther, many: t.monthMany }, language)}
             </Button>
