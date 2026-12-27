@@ -182,6 +182,29 @@ test("a booking someone else changed is not overwritten, and the new version sho
   await expect(open.getByText("Plătit")).toBeVisible();
 });
 
+test("a booking a colleague cancelled does not go without a word (COURTAL-350)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  await tile(page, "Ionescu D.").click();
+  calendar.schedule.bookings = calendar.schedule.bookings.filter((one) => one.customerName !== "Ionescu D.");
+  await card(page, "Ionescu D.").getByRole("button", { name: "Încasat numerar" }).click();
+  const status = page.getByRole("status");
+  await expect(
+    status.getByText("Rezervarea nu mai e aici. A fost anulată sau mutată. Ce ai schimbat nu s-a salvat."),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Also when nothing was pressed: the calendar asks again by itself.
+  await tile(page, "Iarina").click();
+  await expect(card(page, "Iarina")).toBeVisible();
+  calendar.schedule.bookings = calendar.schedule.bookings.filter((one) => one.customerName !== "Iarina");
+  await page.clock.runFor(31_000);
+  await expect(
+    status.getByText("Rezervarea nu mai e aici. A fost anulată sau mutată.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("a WhatsApp booking appears by itself within 30 seconds", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   await page.goto("/");

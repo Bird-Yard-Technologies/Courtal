@@ -1112,6 +1112,7 @@
     "noName": "No name",
     "changedMeanwhile": "Someone else changed it meanwhile. This is the new version.",
     "bookingGone": "The booking is no longer here. It was cancelled or moved.",
+    "nothingSaved": "Your change was not saved.",
     "blockGone": "The blocked time is no longer here. It was removed or moved.",
     "discardTitle": "Discard what you entered?",
     "discardBody": "It is not saved yet.",
