@@ -208,9 +208,10 @@
   --column: 9rem;
   /* As wide as its columns, so the hours and the courts' names stay in place however far it scrolls. Not as
      wide as what is written in them. */
-  width: max(100%, calc(4rem + var(--courts) * var(--column)));
+  --times: 4rem;
+  width: max(100%, calc(var(--times) + var(--courts) * var(--column)));
   grid-template-rows: auto calc(var(--hour) * var(--hours) + 2 * var(--edge));
-  grid-template-columns: 4rem repeat(var(--courts), minmax(var(--column), 1fr));
+  grid-template-columns: var(--times) repeat(var(--courts), minmax(var(--column), 1fr));
 }
 
 /* The week's seven days fit a laptop's width. */
@@ -571,6 +572,114 @@
   z-index: 2;
   outline: 2px solid var(--m-ink);
   outline-offset: -1px;
+}
+
+/* A tablet, without the menu beside it: five courts fit (COURTAL-245). */
+@media (max-width: 959.98px) {
+  .grid {
+    --column: 7.5rem;
+  }
+}
+
+/* ---------- A phone: one court at a time (COURTAL-245) ---------- */
+@media (max-width: 639.98px) {
+  .bar,
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    padding: 6px 10px 8px;
+  }
+
+  /* The day on the first line, then the view and the court, then the search. */
+  .bar h1 {
+    flex: 1 1 0;
+    min-width: 5rem;
+    margin: 0 4px;
+    white-space: normal;
+  }
+
+  .courtList.courtList {
+    flex: 1 1 6.5rem;
+    width: auto;
+  }
+
+  .bar > [role="search"],
+  .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 9rem;
+    margin-left: 0;
+  }
+
+  .toCall {
+    max-height: min(11rem, 30dvh);
+    padding-inline: 14px;
+  }
+
+  .grid {
+    --times: 3.25rem;
+  }
+
+  .times > * {
+    right: 6px;
+  }
+
+  /* The whole week at once: who has booked is a tap away. */
+  .grid[data-narrow] {
+    --column: 0px;
+  }
+
+  .grid[data-narrow] .court {
+    padding: 6px 1px;
+  }
+
+  .weekday {
+    flex-direction: column;
+    gap: 2px;
+    font-size: min(0.8125rem, 3.4vw);
+    line-height: 1.2;
+  }
+
+  .weekday[aria-current="date"] b {
+    min-width: 1.75rem;
+    height: 1.75rem;
+    margin-block: 0;
+  }
+
+  .grid[data-narrow] .court > span {
+    font-size: min(0.625rem, 2.8vw);
+  }
+
+  .grid[data-narrow] .tile {
+    right: 1px;
+    left: 1px;
+    padding: 4px 2px 0 7px;
+    font-size: min(0.6875rem, 3vw);
+    line-height: 1.1;
+  }
+
+  .grid[data-narrow] .tile::before {
+    left: 2px;
+    width: 3px;
+  }
+
+  .grid[data-narrow] .tile > .name {
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .grid[data-narrow] .tile > :not(.name) {
+    display: none;
+  }
+
+  .grid[data-narrow] .spot,
+  .grid[data-narrow] .chosen {
+    right: 1px;
+    left: 1px;
+    padding: 4px 2px;
+    overflow: hidden;
+    font-size: min(0.6875rem, 3vw);
+  }
 }
 
 /* ---------- The small card ---------- */

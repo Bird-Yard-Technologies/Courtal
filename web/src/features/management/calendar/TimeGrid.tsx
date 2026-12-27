@@ -55,6 +55,7 @@ const placed = (shown: Span, span: Span): CSSProperties =>
  * "Rezervare".
  *
  * @param narrow columns can be narrower, as the week's seven days.
+ * @param small the whole week on a phone: only an overview, with bookings narrower than a finger.
  * @param onSpot a click on an empty spot of an open column.
  */
 export function TimeGrid({
@@ -62,6 +63,7 @@ export function TimeGrid({
   now,
   label,
   narrow,
+  small,
   schedule,
   busy,
   spot: { step, length },
@@ -75,6 +77,7 @@ export function TimeGrid({
   /** What it shows, for screen readers: the day, or the court and the week. */
   label: string;
   narrow?: boolean;
+  small?: boolean;
   schedule: Schedule;
   /** The bookings are still on their way: the grid is grey, and nothing in it can be clicked. */
   busy: boolean;
@@ -160,7 +163,7 @@ export function TimeGrid({
         data-tone={tone}
         data-no-show={noShow || undefined}
         // Half an hour is half as high as a 44 px target, and there is always the search (COURTAL-240).
-        data-small-target-ok={visible.to - visible.from < 60 || undefined}
+        data-small-target-ok={small || visible.to - visible.from < 60 || undefined}
         // Both lines: without the second, something placed freely reaches to the last column.
         style={{ gridColumn: `${index + 2} / ${index + 3}`, ...placed(shown, visible) }}
         aria-label={`${name}, ${time}, ${columns[index].label}`}

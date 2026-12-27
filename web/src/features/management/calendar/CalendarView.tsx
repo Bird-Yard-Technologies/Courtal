@@ -27,6 +27,7 @@ import {
 import { PlayersToCall } from "./PlayersToCall";
 import { useSchedule } from "./schedule";
 import { TimeGrid, type Column, type Opened } from "./TimeGrid";
+import { usePhone } from "./use-phone";
 
 /** How often the line for the current time moves. */
 const TICK_MS = 15_000;
@@ -52,6 +53,8 @@ function useNow(): Date {
  * is left out when it is the usual one: today, the day, the first court. Without a date it is today, also
  * after midnight on a screen that is never closed. The court stays in the address in the day as well, so
  * going back to the week shows the same court.
+ *
+ * A phone has room for one court, so its day has the choice of a court too (COURTAL-245).
  */
 export function CalendarView() {
   const t = useMessages().management;
@@ -64,6 +67,9 @@ export function CalendarView() {
   const view: View = params.get("view") === "week" ? "week" : "day";
   const court = venue.courts.find(({ id }) => id === params.get("court")) ?? venue.courts[0];
   const dates = view === "week" ? weekOf(date) : [date];
+  const phone = usePhone();
+  /** One court is shown, and which one can be chosen. */
+  const oneCourt = view === "week" || phone;
   const { schedule, failed, reload, change } = useSchedule(dates[0], dates[dates.length - 1]);
 
   const [card, setCard] = useState<(Opened & { anchor: HTMLElement }) | null>(null);
@@ -107,10 +113,10 @@ export function CalendarView() {
   function openFound(booking: CourtBooking) {
     closePanel();
     const day = bucharestDate(booking.startsAt);
-    go(view === "week" ? { date: day, court: booking.courtId } : { date: day });
+    go(oneCourt ? { date: day, court: booking.courtId } : { date: day });
     setFound(booking);
     // What is shown may be up to half a minute old.
-    if (dates.includes(day) && (view === "day" || booking.courtId === court.id)) void reload();
+    if (dates.includes(day) && (!oneCourt || booking.courtId === court.id)) void reload();
   }
   useEffect(() => {
     if (!found || !schedule || bucharestDate(found.startsAt) !== date) return;
@@ -119,7 +125,7 @@ export function CalendarView() {
     tile.scrollIntoView({ block: "center", inline: "center" });
     setFound(null);
     setCard({ kind: "booking", id: found.id, anchor: tile });
-    // In the week the court can change as well, and its tiles come after it.
+    // With one court shown it can change as well, and its tiles come after it.
   }, [found, schedule, date, court.id]);
 
   const put = <T extends { id: string }>(list: T[], item: T) => [
@@ -171,7 +177,7 @@ export function CalendarView() {
   // The columns: every court on the day, or every day of one court's week.
   const columns: Column[] =
     view === "day"
-      ? venue.courts.map(({ id, name }) => ({
+      ? (phone ? [court] : venue.courts).map(({ id, name }) => ({
           courtId: id,
           date,
           head: <h2>{name}</h2>,
@@ -243,7 +249,7 @@ export function CalendarView() {
             value={view}
             onChange={(next) => go({ view: next })}
           />
-          {view === "week" && (
+          {oneCourt && (
             <>
               {inARow && (
                 <div className={styles.courtRow}>
@@ -313,6 +319,7 @@ export function CalendarView() {
               view === "week" ? `${court.name}, ${weekTitle(dates, language)}` : spokenDate(date, language)
             }
             narrow={view === "week"}
+            small={phone && view === "week"}
             schedule={schedule ?? emptySchedule(venue, dates)}
             busy={!schedule}
             spot={{
@@ -354,9 +361,9 @@ export function CalendarView() {
           now={now}
           onChoose={(next) => {
             setChosen(next);
-            // The calendar follows what is chosen: its day, and in the week its court too.
+            // The calendar follows what is chosen: its day, and its court too when only one is shown.
             const moved = !dates.includes(next.date) ? { date: next.date } : {};
-            const switched = view === "week" && next.courtId !== court.id ? { court: next.courtId } : {};
+            const switched = oneCourt && next.courtId !== court.id ? { court: next.courtId } : {};
             if ("date" in moved || "court" in switched) go({ ...moved, ...switched });
           }}
           onSaved={(saved, message) =>
