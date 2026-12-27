@@ -56,6 +56,12 @@ class ManagementSettingsTest extends ManagementTestSupport {
                 400,
                 "validation");
 
+        // Two courts with one name cannot be told apart; saving one with its own name is fine.
+        assertProblem(call(ana.token(), "POST", "/api/v1/management/courts", court(" teren 2")), 400, "validation");
+        assertProblem(
+                call(ana.token(), "PUT", "/api/v1/management/courts/" + one, court("TEREN 2")), 400, "validation");
+        ok(call(ana.token(), "PUT", "/api/v1/management/courts/" + one, court("teren 1")));
+
         // Its own hours, 08:00 to 12:00, leave an evening booking outside; the booking stays.
         book(ana, one, day, "19:00", 60, "Ionescu D.");
         ObjectNode saved = court("Teren 1 nou");

@@ -74,6 +74,10 @@ export function inputOf(draft: CourtDraft): CourtInput | { missing: ("name" | "p
   return { ...rest, name, pricePerHourRon };
 }
 
+/** Whether one of the courts has this name, whatever its capitals, as the API compares them. */
+export const hasName = (courts: readonly Pick<Court, "name">[], name: string) =>
+  courts.some((court) => court.name.trim().toLowerCase() === name.trim().toLowerCase());
+
 /** The name after the last court's: "Teren 4" after "Teren 3", or the usual name with the next number. */
 export function nextName(courts: readonly Pick<Court, "name">[], usual: (n: number) => string): string {
   const numbered = courts.map(({ name }) => /^(.*?)(\d{1,4})$/.exec(name.trim()));

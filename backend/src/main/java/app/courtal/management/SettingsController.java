@@ -92,6 +92,7 @@ class SettingsController implements ManagementSettingsApi {
     public ResponseEntity<ManagedCourtDto> createManagedCourt(ManagedCourtInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
         checkSports(in.getSportIds());
+        checkName(venue, null, in.getName());
         UUID id = store.addCourt(
                 venue,
                 in.getName().strip(),
@@ -112,6 +113,7 @@ class SettingsController implements ManagementSettingsApi {
         UUID venue = admins.venueOf(CurrentUser.id());
         bookings.activeCourt(venue, courtId, "court-not-found");
         checkSports(in.getSportIds());
+        checkName(venue, courtId, in.getName());
         jdbc.update("""
                 UPDATE managed_courts
                 SET name = ?, sport_ids = ?, surface = ?, indoor = ?, price_per_hour_ron = ?
@@ -128,6 +130,15 @@ class SettingsController implements ManagementSettingsApi {
         store.setOpeningHours(venue, courtId, in.getOpeningHours() == null ? null : hours(in.getOpeningHours()));
         Court court = store.court(courtId).orElseThrow();
         return ResponseEntity.ok(new ManagedCourtSavedDto(views.court(court), outside(venue, courtId)));
+    }
+
+    /** Two courts in use with one name cannot be told apart, in the calendar or by the bot (COURTAL-351). */
+    private void checkName(UUID venue, UUID courtId, String name) {
+        boolean taken = store.courts(venue, true).stream()
+                .anyMatch(c -> !c.id().equals(courtId) && c.name().equalsIgnoreCase(name.strip()));
+        if (taken) {
+            throw ProblemHandler.fieldProblem("name", "Another court has this name.");
+        }
     }
 
     @Override
