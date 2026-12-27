@@ -4,7 +4,7 @@ import { Chip, DayButton, LoadFailed, SegmentedControl, TimeTile } from "@/compo
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi } from "@/lib/api/browser";
-import { bucharestTime, daysFrom, fullDate, longDate } from "@/lib/dates";
+import { bucharestTime, daysFrom, fullDate, spokenDate } from "@/lib/dates";
 import { must, useLoaded } from "@/lib/use-loaded";
 
 import styles from "./booking.module.css";
@@ -112,7 +112,7 @@ export function TimesPicker({
         </h3>
         {times?.memberUntil ? (
           <p className={styles.note}>
-            {format(t.memberPrices, { date: longDate(times.memberUntil, language) })}
+            {format(t.memberPrices, { date: spokenDate(times.memberUntil, language) })}
           </p>
         ) : null}
         <div aria-live="polite">

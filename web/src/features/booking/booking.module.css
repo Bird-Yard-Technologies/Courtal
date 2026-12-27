@@ -53,7 +53,7 @@
 
 .times {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(6rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(5.75rem, 100%), 1fr));
   gap: 8px;
   margin: 12px 0 0;
   padding: 0;
@@ -99,6 +99,7 @@
 }
 
 .summary strong {
+  display: block;
   font-weight: 600;
   color: var(--color-abyss);
 }
@@ -213,6 +214,11 @@
 
 .content > a {
   margin-top: 14px;
+}
+
+/* A time never breaks after its hyphen. */
+.span {
+  white-space: nowrap;
 }
 
 /* ---------- Your courts ---------- */

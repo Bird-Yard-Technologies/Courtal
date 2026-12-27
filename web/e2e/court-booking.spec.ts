@@ -251,7 +251,7 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   const mine = sheet(page, "booking");
   await expect(mine.getByText("Friday 11 December, 17:00-18:30")).toBeVisible();
   await expect(mine.getByText("Teren 1")).toBeVisible();
-  await expect(mine.getByText("You can move or cancel it until Friday 11 Dec, 13:00.")).toBeVisible();
+  await expect(mine.getByText("You can move or cancel it until Friday 11 December, 13:00.")).toBeVisible();
   await expectAccessible(page, "booking");
   expect(server.posts).toHaveLength(1);
   expect(server.posts[0]).toMatchObject({

@@ -10,7 +10,7 @@ import { openSheet, Sheet, useSheetParam } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
-import { bucharestDate, bucharestTime, fullDate, longDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, fullDate, longDate, spokenDate } from "@/lib/dates";
 import { useNow } from "@/lib/use-now";
 
 import { bookingAction, venueImageSport } from "../courts/courts";
@@ -147,7 +147,7 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
         <span className={styles.badge}>{status}</span>
       </div>
       <p className={styles.when}>
-        {fullDate(dayOf(booking), language)}, {span(booking)}
+        {fullDate(dayOf(booking), language)}, <span className={styles.span}>{span(booking)}</span>
       </p>
       <p className={styles.venue}>{booking.venueName}</p>
       <dl className={styles.rows}>
@@ -174,7 +174,7 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
             : booking.gameId
               ? t.forGameMove
               : format(t.changeUntil, {
-                  when: `${longDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
+                  when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
                 })}
         </p>
       ) : null}
