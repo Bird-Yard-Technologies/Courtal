@@ -431,7 +431,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
         JsonNode b = json.readTree(
                 call(ana.token(), "POST", "/api/v1/management/bookings", in).body());
         assertThat(b.path("note").asString()).isEqualTo("Vine cu copiii");
-        assertThat(b.path("addedBy").asString()).isEqualTo("ana");
+        assertThat(b.path("addedBy").asString()).isEqualTo("Ana");
         assertThat(b.path("addedAt").asString()).isNotEmpty();
         assertThat(b.path("changedAt").isNull()).isTrue();
         // The same one again, when the first answer was lost, is not a second booking.
@@ -446,7 +446,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 "PATCH",
                 path,
                 json.createObjectNode().put("version", 1).put("paid", true)));
-        assertThat(changed.path("changedBy").asString()).isEqualTo("ana");
+        assertThat(changed.path("changedBy").asString()).isEqualTo("Ana");
         assertThat(changed.path("changedByPlayer").asBoolean()).isFalse();
         assertThat(changed.path("note").asString()).isEqualTo("Vine cu copiii");
         assertThat(ok(call(
@@ -527,7 +527,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
         JsonNode day = schedule(ana);
         assertThat(day.path("bookings")).isEmpty();
         assertThat(day.path("cancelled")).hasSize(1);
-        assertThat(day.path("cancelled").get(0).path("changedBy").asString()).isEqualTo("ana");
+        assertThat(day.path("cancelled").get(0).path("changedBy").asString()).isEqualTo("Ana");
 
         JsonNode other = book(ana, court, this.day, "18:30", 60, "Pop A.");
         ObjectNode version = json.createObjectNode().put("version", 2);
