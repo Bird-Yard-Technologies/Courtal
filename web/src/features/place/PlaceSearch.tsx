@@ -9,7 +9,7 @@ import { browserApi } from "@/lib/api/browser";
 import { askLocation } from "@/features/find/location";
 
 import { MATCHES, MAX_QUERY, placeLine, searchable, type Place } from "./place";
-import { setMyPlace } from "./place-api";
+import { locatePlace, setMyPlace } from "./place-api";
 import styles from "./place.module.css";
 
 /** How long typing must pause before the places are asked for. */
@@ -21,8 +21,9 @@ const TYPING_PAUSE_MS = 150;
  * below it, each with its county, like the venue search (D25).
  *
  * - `mine`: a match picked from the search becomes the player's place too.
- * - `choose` (the "Where" of Find a match and Organise): a match is only chosen for that form. The
- *   location still sets the player's place, since it is where they are.
+ * - `choose` (the "Where" of Organise and a group): a match is only chosen for that form. The location
+ *   still sets the player's place, since it is where they are.
+ * - `once` (the "Where" of Find a match): nothing is kept, not even the location (decision D7).
  *
  * When the location is refused or outside Romania, a line says so and the search field takes the focus.
  */
@@ -31,8 +32,9 @@ export function PlaceSearch({
   onPicked,
   autoFocus = false,
 }: {
-  mode: "mine" | "choose";
-  onPicked: (place: Place) => void;
+  mode: "mine" | "choose" | "once";
+  /** `location` is the device's, when the place was found from it. */
+  onPicked: (place: Place, location?: { lat: number; lng: number }) => void;
   autoFocus?: boolean;
 }) {
   const t = useMessages().place;
@@ -80,10 +82,11 @@ export function PlaceSearch({
       focusField();
       return;
     }
-    const result = await setMyPlace({ location });
+    const result = mode === "once" ? await locatePlace(location) : await setMyPlace({ location });
     setBusy(null);
-    if (result.ok && result.me.place) {
-      onPicked(result.me.place);
+    const place = result.ok ? ("place" in result ? result.place : result.me.place) : null;
+    if (place) {
+      onPicked(place, location);
     } else if (!result.ok && result.why === "outside") {
       setNote(t.outside);
       focusField();
@@ -94,7 +97,7 @@ export function PlaceSearch({
 
   async function pick(place: Place) {
     if (busy) return;
-    if (mode === "choose") {
+    if (mode !== "mine") {
       onPicked(place);
       return;
     }

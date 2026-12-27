@@ -26,8 +26,8 @@ class VenueController implements VenuesApi {
     @Override
     public ResponseEntity<VenuesListDto> listVenues(
             String cityId, String sportId, String q, VenueSortDto sort, String cursor, Integer limit) {
-        // Paging and sorting by distance come with the venues across the country (COURTAL-138).
-        return ResponseEntity.ok(venues.list(CurrentUser.id(), cityId, sportId, q));
+        // Paging comes with the venues across the country (COURTAL-138).
+        return ResponseEntity.ok(venues.list(CurrentUser.id(), cityId, sportId, q, sort == VenueSortDto.DISTANCE));
     }
 
     @Override

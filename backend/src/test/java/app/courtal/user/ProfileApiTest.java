@@ -72,6 +72,30 @@ class ProfileApiTest extends IntegrationTest {
     }
 
     @Test
+    void linkingWhatsAppIsUnavailableWithoutABotNumber() throws Exception {
+        HttpResponse<String> r = call("POST", "/api/v1/me/whatsapp/link", null);
+        assertThat(r.statusCode()).isEqualTo(503);
+        assertThat(r.body()).contains("whatsapp-unavailable");
+        var mine = ok(call("GET", "/api/v1/me/whatsapp", null));
+        assertThat(mine.get("linkedAt").isNull()).isTrue();
+        assertThat(mine.get("available").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aNameWithContactDetailsIsRefused() throws Exception {
+        for (String name : new String[] {"0722 123 456", "tom@gmail.com", "wa.me/40722123456", "Tom +40 722 123 456"}) {
+            assertFieldError(call("PATCH", "/api/v1/me", "{\"firstName\":\"" + name + "\"}"), "firstName");
+            assertFieldError(call("PATCH", "/api/v1/me", "{\"lastName\":\"" + name + "\"}"), "lastName");
+        }
+        for (String name : new String[] {"Ana-Maria", "Ștefan 2", "J.P.", "Andrei P."}) {
+            assertThat(ok(call("PATCH", "/api/v1/me", "{\"firstName\":\"" + name + "\"}"))
+                            .get("firstName")
+                            .asString())
+                    .isEqualTo(name);
+        }
+    }
+
+    @Test
     void readsTheSignedInUser() throws Exception {
         JsonNode me = ok(call("GET", "/api/v1/me", null));
 

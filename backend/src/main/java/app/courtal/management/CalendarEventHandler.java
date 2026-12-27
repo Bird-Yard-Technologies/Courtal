@@ -6,7 +6,7 @@ import java.util.UUID;
 /** Who hears about an admin's change to a WhatsApp booking: the bot (COURTAL-244). */
 public interface CalendarEventHandler {
 
-    /** An event: {@code booking_cancelled} or {@code booking_moved}, with where and when it was before a move. */
+    /** An event: {@code booking_cancelled}, {@code booking_restored} or {@code booking_moved}, with what it was before. */
     record CalendarEvent(
             UUID id,
             String type,
@@ -15,5 +15,16 @@ public interface CalendarEventHandler {
             Instant previousStartsAt,
             Instant previousEndsAt) {}
 
-    void handle(CalendarEvent event);
+    enum Result {
+        TOLD,
+        /** It surely did not go out; it can be tried again. */
+        FAILED,
+        /** There is no way to write to the player now (COURTAL-281). */
+        NOT_POSSIBLE
+    }
+
+    /** {@code messageId} is Meta's, so that a message it could not deliver after all is known; or {@code null}. */
+    record Answer(Result result, String messageId) {}
+
+    Answer handle(CalendarEvent event);
 }

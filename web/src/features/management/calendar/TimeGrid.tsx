@@ -55,6 +55,7 @@ const placed = (shown: Span, span: Span): CSSProperties =>
  * "Rezervare".
  *
  * @param narrow columns can be narrower, as the week's seven days.
+ * @param small the whole week on a phone: only an overview, with bookings narrower than a finger.
  * @param onSpot a click on an empty spot of an open column.
  */
 export function TimeGrid({
@@ -62,6 +63,7 @@ export function TimeGrid({
   now,
   label,
   narrow,
+  small,
   schedule,
   busy,
   spot: { step, length },
@@ -75,8 +77,9 @@ export function TimeGrid({
   /** What it shows, for screen readers: the day, or the court and the week. */
   label: string;
   narrow?: boolean;
+  small?: boolean;
   schedule: Schedule;
-  /** The bookings are still on their way. */
+  /** The bookings are still on their way: the grid is grey, and nothing in it can be clicked. */
   busy: boolean;
   /** Empty spots start every `step` minutes and are `length` long where there is room. */
   spot: { step: number; length: number };
@@ -138,7 +141,13 @@ export function TimeGrid({
     index: number,
     item: CourtBooking | CourtBlock,
     span: Span,
-    { kind, tone, name, children }: { kind: Opened["kind"]; tone: string; name: string; children: ReactNode },
+    {
+      kind,
+      tone,
+      name,
+      noShow,
+      children,
+    }: { kind: Opened["kind"]; tone: string; name: string; noShow?: boolean; children: ReactNode },
   ) {
     const visible = { from: Math.max(span.from, shown.from), to: Math.min(span.to, shown.to) };
     if (visible.from >= visible.to) return null;
@@ -152,8 +161,11 @@ export function TimeGrid({
         // For the search, which opens the card of a booking it found (CalendarView.tsx).
         data-item={item.id}
         data-tone={tone}
+        data-no-show={noShow || undefined}
+        // Too low for a second line: the marks go beside the name.
+        data-short={visible.to - visible.from < 60 || undefined}
         // Half an hour is half as high as a 44 px target, and there is always the search (COURTAL-240).
-        data-small-target-ok={visible.to - visible.from < 60 || undefined}
+        data-small-target-ok={small || visible.to - visible.from < 60 || undefined}
         // Both lines: without the second, something placed freely reaches to the last column.
         style={{ gridColumn: `${index + 2} / ${index + 3}`, ...placed(shown, visible) }}
         aria-label={`${name}, ${time}, ${columns[index].label}`}
@@ -175,8 +187,15 @@ export function TimeGrid({
       aria-busy={busy || undefined}
       tabIndex={0}
     >
+      {/* An empty grid would look like a free day (COURTAL-327). */}
+      {busy && (
+        <p role="status" className={styles.loading}>
+          {t.loading}
+        </p>
+      )}
       <div
         className={styles.grid}
+        data-loading={busy || undefined}
         data-narrow={narrow || undefined}
         style={{ "--courts": columns.length, "--hours": hours } as CSSProperties}
       >
@@ -186,7 +205,9 @@ export function TimeGrid({
           return (
             <div key={index} className={styles.court} style={{ gridColumn: index + 2 }}>
               {column.head}
-              {day && day.hours.length === 0 && <span>{day.closedReason || t.closed}</span>}
+              {day && day.hours.length === 0 && (
+                <span title={day.closedReason ?? undefined}>{day.closedReason || t.closed}</span>
+              )}
             </div>
           );
         })}
@@ -214,6 +235,8 @@ export function TimeGrid({
               <div
                 className={styles.spots}
                 data-open={open || undefined}
+                // For the side panel, which stays open and takes the time clicked here (BookingPanel.tsx).
+                data-spots={open || undefined}
                 {...(open
                   ? {
                       onPointerMove: (event: PointerEvent<HTMLElement>) => hover(event, column),
@@ -259,13 +282,32 @@ export function TimeGrid({
           ...itemsIn(schedule.bookings, column).map(({ item: booking, span }) => {
             const who = booking.customerName ?? t.noName;
             const sum = format(t.lei, { n: booking.priceRon });
+            // What the staff want to know before opening it (COURTAL-332): the icon, and what it says.
+            const marks = [
+              booking.source !== "manual" && (["phone", t.markPlayer] as const),
+              booking.member && (["member", t.markMember] as const),
+              booking.note !== null && (["note", t.markNote] as const),
+            ].filter((mark) => mark !== false);
             return tile(index, booking, span, {
               kind: "booking",
               tone: booking.paid ? "paid" : "due",
-              name: `${who}, ${booking.paid ? t.paid : `${sum} ${t.toCollect}`}`,
+              name: [
+                who,
+                booking.paid ? t.paid : `${sum} ${t.toCollect}`,
+                ...(booking.noShow ? [t.noShow] : []),
+                ...marks.map(([, says]) => says),
+              ].join(", "),
+              noShow: booking.noShow,
               children: (
                 <>
                   <span className={styles.name}>{who}</span>
+                  {marks.length > 0 && (
+                    <span className={styles.marks}>
+                      {marks.map(([icon]) => (
+                        <Icon key={icon} name={icon} size={14} />
+                      ))}
+                    </span>
+                  )}
                   {booking.paid ? <Icon name="check" size={17} weight={2.4} /> : <span>{sum}</span>}
                 </>
               ),

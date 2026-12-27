@@ -28,6 +28,39 @@ export function byStart(a: { startsAt: string }, b: { startsAt: string }): numbe
   return a.startsAt.localeCompare(b.startsAt);
 }
 
+const IN_THE_GAME: ReadonlyArray<MyGame["myStatus"]> = [
+  "accepted",
+  "requested",
+  "to_confirm",
+  "signed_up",
+  "reserve",
+];
+
+/** The coming games you are in or asked to join, soonest first and those without a time last (COURTAL-316). */
+export function joinedGames(games: readonly MyGame[]): MyGame[] {
+  return games
+    .filter((game) => game.status === "scheduled" && IN_THE_GAME.includes(game.myStatus))
+    .sort((a, b) => (a.startsAt ?? "9").localeCompare(b.startsAt ?? "9"));
+}
+
+/**
+ * The game you play next: the first with a time among those you organise and those you are in. One you only
+ * asked to join, or are a reserve for, is not yours to play yet.
+ */
+export function nextGame(
+  organised: readonly MyGame[],
+  joined: readonly MyGame[],
+  now: Date,
+): TimedGame | null {
+  const playing: ReadonlyArray<MyGame["myStatus"]> = ["accepted", "to_confirm", "signed_up"];
+  return (
+    [...organised, ...joined.filter((game) => playing.includes(game.myStatus))]
+      .filter((game): game is TimedGame => game.status === "scheduled" && game.startsAt !== null)
+      .filter((game) => Date.parse(game.startsAt) > now.getTime())
+      .sort(byStart)[0] ?? null
+  );
+}
+
 /** The games you organise this week that have a time: scheduled, and starting on one of the week's days. */
 export function organisedThisWeek(games: readonly MyGame[], week: readonly string[]): TimedGame[] {
   return games

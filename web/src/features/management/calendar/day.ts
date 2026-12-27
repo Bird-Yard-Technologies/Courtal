@@ -12,6 +12,8 @@ import type { ManagedVenue } from "../venue";
 export type Schedule = components["schemas"]["Schedule"];
 export type CourtBooking = components["schemas"]["CourtBooking"];
 export type CourtBlock = components["schemas"]["CourtBlock"];
+export type PlayerToCall = components["schemas"]["PlayerToCall"];
+export type PlayerChange = components["schemas"]["PlayerChange"];
 
 /** From and to a time of the day. */
 export type Span = { from: number; to: number };
@@ -19,7 +21,7 @@ export type Span = { from: number; to: number };
 /** A column of the calendar: a court on a day. The day has one for each court, the week one for each day. */
 export type Place = { courtId: string; date: string };
 
-const DAY = 24 * 60;
+export const DAY = 24 * 60;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 /** The shortest booking the API takes. */
 const SHORTEST = 30;
@@ -39,6 +41,52 @@ export function timeOf(minutes: number): string {
 /** A day for a title: "Joi, 6 nov", "Thursday, 6 Nov". */
 export function dayTitle(date: string, language: Language): string {
   return longDate(date, language).replace(" ", ", ");
+}
+
+/** A moment: "Joi, 6 nov, 19:00". */
+export function momentOf(timestamp: string, language: Language): string {
+  return `${dayTitle(bucharestDate(timestamp), language)}, ${bucharestTime(timestamp)}`;
+}
+
+/** Whether nothing holds a cancelled booking's court for its time, as far as the calendar shows. */
+export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtBooking): boolean {
+  return ![...schedule.bookings, ...schedule.blocks].some(
+    (item) =>
+      item.courtId === courtId &&
+      Date.parse(item.startsAt) < Date.parse(endsAt) &&
+      Date.parse(startsAt) < Date.parse(item.endsAt),
+  );
+}
+
+/** What bookings bring: collected in cash, by card or without saying how, and still to collect. In whole lei. */
+export function totalOf(bookings: readonly CourtBooking[]) {
+  const total = { cash: 0, card: 0, other: 0, due: 0 };
+  for (const { paid, paidWith, priceRon } of bookings)
+    total[paid ? (paidWith ?? "other") : "due"] += priceRon;
+  return total;
+}
+
+/** The minutes of a whole day: 23 or 25 hours when the clocks change. */
+export function minutesIn(date: string): number {
+  return (Date.parse(instantOf(addDays(date, 1), 0)) - Date.parse(instantOf(date, 0))) / 60_000;
+}
+
+/** How many days ahead of today the panel's list of dates goes. Players can book fewer; staff can go further. */
+const DAYS_AHEAD = 90;
+/** Around a day further ahead than that, the days before and after it in the list. */
+const DAYS_AROUND = 30;
+
+/**
+ * The days the panel offers, given the one it opened on: from today on, and the days around that one when it is
+ * further ahead than the list goes. The panel's own day is always there, also one in the past (COURTAL-322).
+ */
+export function dayChoices(today: string, opened: string): string[] {
+  const days = new Set([opened]);
+  for (let i = 0; i <= DAYS_AHEAD; i += 1) days.add(addDays(today, i));
+  if (opened > addDays(today, DAYS_AHEAD)) {
+    for (let i = -DAYS_AROUND; i <= DAYS_AROUND; i += 1) days.add(addDays(opened, i));
+  }
+  return [...days].sort();
 }
 
 /** The date an address asks for (?date=2026-12-18), or `null` when it is not one. */
@@ -97,6 +145,15 @@ export function shownHours(schedule: Schedule, places: Place[]): Span {
   return shown ?? PLAIN_DAY;
 }
 
+/** Whether a court is open for a whole time of a day, also across two opening times that touch. */
+export function isOpen(schedule: Schedule, { courtId, date, from, to }: Place & Span): boolean {
+  let until = from;
+  for (const span of openOn(schedule, courtId, date).sort((a, b) => a.from - b.from)) {
+    if (span.from <= until) until = Math.max(until, span.to);
+  }
+  return until >= to;
+}
+
 /** The parts of `shown` a court is closed in: before opening, the midday break, after closing. */
 export function closedIn(shown: Span, open: Span[]): Span[] {
   const closed: Span[] = [];
@@ -151,6 +208,9 @@ export function emptySchedule(venue: ManagedVenue, dates: string[]): Schedule {
     }),
     bookings: [],
     blocks: [],
+    playersToCall: [],
+    cancelled: [],
+    playerChanges: [],
   };
 }
 
@@ -181,6 +241,37 @@ export function phoneText(phone: string): string {
   return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
 }
 
+/**
+ * A phone number as the backend saves it (`Phones`), or `null` when it is not one: "0700 000 124",
+ * "+40 700 000 124" and "0040700000124" are all "+40700000124", and so are "700 000 124" and "+40 0700 000 124".
+ */
+export function phoneNumber(typed: string): string | null {
+  const text = typed.trim();
+  if (!/^[+0-9 ().\-/]{6,24}$/.test(text)) return null;
+  const digits = text.replace(/\D/g, "");
+  const number = text.startsWith("+")
+    ? `+${digits}`
+    : digits.startsWith("00")
+      ? `+${digits.slice(2)}`
+      : digits.startsWith("0")
+        ? `+40${digits.slice(1)}`
+        : /^7\d{8}$/.test(digits)
+          ? `+40${digits}`
+          : `+${digits}`;
+  const clean = number.replace(/^\+400([237]\d{8})$/, "+40$1");
+  return /^\+[1-9][0-9]{6,14}$/.test(clean) ? clean : null;
+}
+
+export type CourtMember = components["schemas"]["CourtMember"];
+
+/** Whether the person with this number has a membership ("abonament") on a day, as the API decides it. */
+export function isMember(members: readonly CourtMember[], phone: string, date: string): boolean {
+  const number = phoneNumber(phone);
+  return members.some(
+    (member) => member.phone === number && member.firstDay <= date && date <= member.lastDay,
+  );
+}
+
 /** The moment a time of the day in Bucharest is, for the API: "2026-12-18T17:00:00Z". */
 export function instantOf(date: string, minutes: number): string {
   const wall = Date.parse(`${date}T00:00:00Z`) + minutes * 60_000;
@@ -194,9 +285,39 @@ export function instantOf(date: string, minutes: number): string {
   return new Date(guess).toISOString().replace(".000Z", "Z");
 }
 
-/** What a booking costs: the court's price per hour for its length, rounded up to the whole leu, as the API does. */
-export function priceOf(pricePerHourRon: number, lengthMinutes: number): number {
-  return Math.ceil((pricePerHourRon * lengthMinutes) / 60);
+/** Prices, opening hours and players' bookings are on the half hour; a booking by an admin may not be. */
+const PRICE_STEP = 5;
+
+/**
+ * What a booking costs, in whole RON, as the API works it out: for each part of it, the first of the venue's prices
+ * that covers the court, day and hour, or else the court's own, and the first extra that does. A member pays the
+ * price's own for members, where it has one.
+ */
+export function priceOf(
+  { prices, extras }: ManagedVenue["prices"],
+  court: { id: string; pricePerHourRon: number },
+  date: string,
+  { from, to }: Span,
+  member = false,
+): number {
+  let total = 0;
+  for (let at = from; at < to; at += PRICE_STEP) {
+    // Past midnight it is the next day.
+    const day = at < DAY ? date : addDays(date, 1);
+    const minute = at % DAY;
+    const covers = (rule: ManagedVenue["prices"]["extras"][number]) =>
+      (!rule.courtIds.length || rule.courtIds.includes(court.id)) &&
+      rule.weekdays.includes(WEEKDAYS[weekdayIndex(day)]) &&
+      minutesOf(rule.fromTime) <= minute &&
+      minute < minutesOf(rule.toTime) &&
+      (!rule.firstDay || day >= rule.firstDay) &&
+      (!rule.lastDay || day <= rule.lastDay);
+    const price = prices.find(covers);
+    const base = (member ? price?.memberPerHourRon : null) ?? price?.perHourRon ?? court.pricePerHourRon;
+    const perHour = base + (extras.find(covers)?.perHourRon ?? 0);
+    total += perHour * Math.min(PRICE_STEP, to - at);
+  }
+  return Math.ceil(total / 60);
 }
 
 /** Whether a court has a booking or a blocked time in a span of a day, apart from the one being changed. */

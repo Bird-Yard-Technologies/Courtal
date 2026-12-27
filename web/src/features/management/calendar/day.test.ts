@@ -4,10 +4,17 @@ import type { ManagedVenue } from "../venue";
 import {
   closedIn,
   dateFrom,
+  dayChoices,
   dayTitle,
   emptySchedule,
   instantOf,
+  isFree,
+  isOpen,
+  isMember,
+  minutesIn,
+  momentOf,
   nextFree,
+  phoneNumber,
   phoneText,
   priceOf,
   shownHours,
@@ -17,9 +24,11 @@ import {
   startOptions,
   takenOn,
   timeOf,
+  totalOf,
   weekdayAndDay,
   weekOf,
   weekTitle,
+  type CourtBooking,
   type Schedule,
 } from "./day";
 
@@ -211,7 +220,34 @@ describe("the side panel's helpers", () => {
   });
 
   it("work out the price as the API does", () => {
-    expect([priceOf(120, 60), priceOf(120, 90), priceOf(125, 45)]).toEqual([120, 180, 94]);
+    const span = (from: number, length: number) => ({ from: from * 60, to: from * 60 + length });
+    const plain = (pricePerHourRon: number, length: number) =>
+      priceOf({ prices: [], extras: [] }, { id: "1", pricePerHourRon }, DATE, span(10, length));
+    expect([plain(120, 60), plain(120, 90), plain(125, 45)]).toEqual([120, 180, 94]);
+
+    // Tuesday 9 June 2026, with Enjoy's 2026 summer prices, as in the backend's CourtPricesTest.
+    const weekdays = ["mon", "tue", "wed", "thu", "fri"] as const;
+    const all = [...weekdays, "sat", "sun"] as const;
+    const season = { courtIds: [], firstDay: "2026-05-01", lastDay: "2026-10-31" };
+    const hours = { toTime: "22:00", ...season };
+    const summer = {
+      prices: [
+        { ...hours, weekdays: [...weekdays], fromTime: "16:00", perHourRon: 70, memberPerHourRon: 60 },
+        { ...hours, weekdays: [...all], fromTime: "08:00", perHourRon: 60, memberPerHourRon: null },
+      ],
+      extras: [{ ...hours, weekdays: [...all], fromTime: "21:00", perHourRon: 10 }],
+    };
+    const price = (date: string, from: number, length: number, member = false) =>
+      priceOf(summer, { id: "1", pricePerHourRon: 150 }, date, span(from, length), member);
+    expect(price("2026-06-09", 15, 120)).toBe(130);
+    expect(price("2026-06-09", 20.5, 90)).toBe(115);
+    expect(price("2026-06-13", 18, 60)).toBe(60);
+    expect(price("2026-11-01", 18, 90)).toBe(225);
+    // A member pays less where the price has one for members, and the same extras (COURTAL-323).
+    expect(price("2026-06-09", 15, 120, true)).toBe(120);
+    expect(price("2026-06-09", 21, 60, true)).toBe(70);
+    expect(price("2026-06-13", 18, 60, true)).toBe(60);
+    expect(price("2026-11-01", 18, 90, true)).toBe(225);
   });
 
   const day = schedule({
@@ -286,5 +322,121 @@ describe("the week", () => {
     });
     const days = [ONE[0], { courtId: "1", date: "2026-12-19" }];
     expect(shownHours(week, days)).toEqual({ from: 420, to: 1320 });
+  });
+});
+
+describe("the days the panel offers (COURTAL-322)", () => {
+  it("goes 90 days ahead, and keeps a day in the past that is being changed", () => {
+    const days = dayChoices("2026-12-27", "2026-12-28");
+    expect(days[0]).toBe("2026-12-27");
+    expect(days.at(-1)).toBe("2027-03-27");
+    expect(days).toHaveLength(91);
+    expect(dayChoices("2026-12-27", "2026-12-20").slice(0, 2)).toEqual(["2026-12-20", "2026-12-27"]);
+  });
+
+  it("offers a day further ahead, and the days around it, once each and in order", () => {
+    const days = dayChoices("2026-12-27", "2027-04-26");
+    expect(days).toContain("2027-04-26");
+    expect(days).toContain("2027-04-27");
+    expect(days.at(-1)).toBe("2027-05-26");
+    expect(new Set(days).size).toBe(days.length);
+    expect([...days].sort()).toEqual(days);
+    expect(dayChoices("2026-12-27", "2030-06-01")).toContain("2030-06-01");
+  });
+});
+
+describe("whether a court is open (COURTAL-328)", () => {
+  it("needs the whole time, and joins opening times that touch", () => {
+    const day = schedule({
+      hours: [
+        ["08:00", "12:00"],
+        ["12:00", "14:00"],
+        ["16:00", "22:00"],
+      ],
+    });
+    const open = (from: number, to: number, courtId = "1") =>
+      isOpen(day, { courtId, date: DATE, from: from * 60, to: to * 60 });
+    expect([open(8, 9), open(11, 13), open(16, 22)]).toEqual([true, true, true]);
+    expect([open(7, 9), open(13, 15), open(14, 16), open(21, 23), open(9, 10, "2")]).toEqual(
+      Array(5).fill(false),
+    );
+  });
+});
+
+describe("members (COURTAL-323)", () => {
+  const members = [
+    { id: "m", name: "Ionescu D.", phone: "+40700000124", firstDay: "2026-11-01", lastDay: "2027-04-30" },
+  ];
+
+  it("are known by their number, however it is typed", () => {
+    for (const typed of [
+      "0700 000 124",
+      " +40 700 000 124 ",
+      "0040700000124",
+      "0700.000-124",
+      "700 000 124",
+      "+40 0700 000 124",
+    ]) {
+      expect(phoneNumber(typed)).toBe("+40700000124");
+      expect(isMember(members, typed, "2026-12-17")).toBe(true);
+    }
+    for (const typed of ["", "0700", "Ionescu", "0700 000 125"]) {
+      expect(isMember(members, typed, "2026-12-17")).toBe(false);
+    }
+  });
+
+  it("are members from the first day to the last", () => {
+    const on = (date: string) => isMember(members, "0700000124", date);
+    expect([on("2026-10-31"), on("2026-11-01"), on("2027-04-30"), on("2027-05-01")]).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+});
+
+describe("bringing a cancelled booking back (COURTAL-332)", () => {
+  const cancelled = {
+    courtId: "1",
+    startsAt: "2026-12-18T17:00:00Z",
+    endsAt: "2026-12-18T18:00:00Z",
+  } as CourtBooking;
+  const held = (startsAt: string, endsAt: string, courtId = "1") => [{ courtId, startsAt, endsAt }];
+
+  it("is possible while nothing holds any part of its time", () => {
+    expect(isFree(schedule({}), cancelled)).toBe(true);
+    const next = held("2026-12-18T18:00:00Z", "2026-12-18T19:00:00Z");
+    expect(isFree(schedule({ bookings: next }), cancelled)).toBe(true);
+    const over = held("2026-12-18T17:30:00Z", "2026-12-18T18:30:00Z");
+    expect(isFree(schedule({ bookings: over }), cancelled)).toBe(false);
+    expect(isFree(schedule({ blocks: over }), cancelled)).toBe(false);
+    const elsewhere = held("2026-12-18T17:00:00Z", "2026-12-18T18:00:00Z", "2");
+    expect(isFree(schedule({ bookings: elsewhere }), cancelled)).toBe(true);
+  });
+
+  it("says when something happened in Bucharest's time", () => {
+    expect(momentOf("2026-12-18T22:30:00Z", "en")).toBe("Saturday, 19 Dec, 00:30");
+  });
+
+  it("adds up what a day brings, cash and card apart", () => {
+    const booking = (priceRon: number, paidWith: "cash" | "card" | null, paid = true) =>
+      ({ priceRon, paid, paidWith }) as CourtBooking;
+    expect(totalOf([])).toEqual({ cash: 0, card: 0, other: 0, due: 0 });
+    expect(
+      totalOf([
+        booking(120, "cash"),
+        booking(30, "cash"),
+        booking(180, "card"),
+        booking(90, null),
+        booking(70, null, false),
+      ]),
+    ).toEqual({ cash: 150, card: 180, other: 90, due: 70 });
+  });
+
+  it("knows the days that have 23 and 25 hours", () => {
+    expect(minutesIn("2026-12-18")).toBe(1440);
+    expect(minutesIn("2027-03-28")).toBe(1380);
+    expect(minutesIn("2027-10-31")).toBe(1500);
   });
 });

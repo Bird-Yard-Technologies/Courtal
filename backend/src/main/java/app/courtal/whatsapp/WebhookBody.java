@@ -14,6 +14,22 @@ final class WebhookBody {
 
     private WebhookBody() {}
 
+    /** The bot's own messages that Meta took and then could not deliver, by their ids (COURTAL-281). */
+    static List<String> notDelivered(JsonNode body) {
+        List<String> ids = new ArrayList<>();
+        for (JsonNode entry : body.path("entry")) {
+            for (JsonNode change : entry.path("changes")) {
+                for (JsonNode status : change.path("value").path("statuses")) {
+                    String id = status.path("id").asString("");
+                    if (!id.isEmpty() && "failed".equals(status.path("status").asString(""))) {
+                        ids.add(id);
+                    }
+                }
+            }
+        }
+        return ids;
+    }
+
     static List<IncomingMessage> messages(JsonNode body) {
         List<IncomingMessage> out = new ArrayList<>();
         for (JsonNode entry : body.path("entry")) {

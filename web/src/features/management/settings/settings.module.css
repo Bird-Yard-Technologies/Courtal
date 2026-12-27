@@ -1,0 +1,549 @@
+/* The calendar's settings (designs 9 to 11). */
+
+.lead {
+  margin: 0 0 16px;
+  font-size: 1.125rem;
+}
+
+.problem {
+  margin: 0;
+  color: var(--m-danger);
+  font-weight: 500;
+}
+
+.problem:empty {
+  display: none;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- The courts ---------- */
+.list {
+  margin: 0 0 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-card);
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--m-line);
+}
+
+.court {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 14px;
+}
+
+.court span,
+.court h2 {
+  overflow-wrap: anywhere;
+}
+
+.court h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.court b {
+  font-weight: 600;
+}
+
+.name span {
+  color: var(--m-muted);
+  font-size: 0.875rem;
+}
+
+.picture {
+  display: block;
+  width: 5.25rem;
+  border-radius: 5px;
+  background: #7b8a87;
+}
+
+.picture[data-surface="clay"] {
+  background: #c4683f;
+}
+
+.picture[data-surface="hard"] {
+  background: #3c6ca8;
+}
+
+.picture[data-surface="grass"] {
+  background: #4c8c48;
+}
+
+.picture[data-surface="artificial_grass"] {
+  background: #2f8a75;
+}
+
+.picture[data-surface="parquet"] {
+  background: #b98545;
+}
+
+.picture[data-surface="asphalt"] {
+  background: #5f6c70;
+}
+
+.picture[data-surface="sand"] {
+  background: #c9a45f;
+}
+
+/* Where the page is narrow, the facts go under the name. */
+@container settings (max-width: 44rem) {
+  .court {
+    grid-template-columns: 5.25rem minmax(0, 1fr) 44px;
+  }
+
+  .court > .name {
+    grid-column: 2;
+  }
+
+  .court > span {
+    grid-column: 2;
+    font-size: 0.9375rem;
+  }
+
+  .court > .picture {
+    grid-row: 1 / span 4;
+    align-self: start;
+  }
+
+  .court > button {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+
+@container settings (max-width: 26rem) {
+  .court {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .court > .picture {
+    display: none;
+  }
+
+  .court > .name,
+  .court > span {
+    grid-column: 1;
+  }
+
+  .court > button {
+    grid-column: 2;
+  }
+}
+
+/* ---------- A court while it is changed ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 14px;
+  background: #f4faf3;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 12px 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.order {
+  display: flex;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+  background: #fff;
+}
+
+.order button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.order button:hover:not([aria-disabled]) {
+  background: var(--m-sidebar);
+}
+
+.order button[aria-disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.remove {
+  margin-left: auto;
+}
+
+/* ---------- Opening hours ---------- */
+.hours {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 40rem;
+}
+
+.dayHours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 8rem;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--m-ink);
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.part select {
+  min-width: 6.25rem;
+}
+
+/* ---------- Bookings left outside ---------- */
+.outside {
+  max-width: 44rem;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--m-due-bar);
+  border-radius: var(--m-radius-card);
+  background: #fff8df;
+}
+
+.outside h2 {
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.outside p {
+  margin: 0 0 10px;
+}
+
+.outside ul {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.outside li {
+  line-height: 1.5;
+}
+
+.outside a {
+  display: inline-block;
+  padding: 10px 0;
+  color: inherit;
+  font-weight: 600;
+}
+
+/* ---------- The parts of Settings ---------- */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--m-line);
+}
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--m-radius);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  background: var(--m-sidebar);
+}
+
+.tabs a[aria-current] {
+  background: var(--m-paid);
+  font-weight: 600;
+}
+
+.save {
+  margin-top: 16px;
+  min-width: 10rem;
+}
+
+/* ---------- Prices by hour ---------- */
+.prices > .list,
+.prices .part2 .list {
+  margin: 14px 0 12px;
+}
+
+.prices .part2 {
+  max-width: none;
+}
+
+.addPrice {
+  margin-top: 14px;
+}
+
+.price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+
+.price h2,
+.price h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.price span {
+  display: block;
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+.price b {
+  display: block;
+  color: var(--m-danger);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.which {
+  max-width: 24rem;
+}
+
+.hiddenLegend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@container settings (max-width: 44rem) {
+  .price {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .price > div {
+    grid-column: 1;
+  }
+
+  .price > button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+/* ---------- Closed days ---------- */
+.part2 {
+  max-width: 44rem;
+  margin-top: 32px;
+}
+
+.part2 h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.part2 .list {
+  margin-top: 14px;
+}
+
+.closedDay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 8px 10px 16px;
+}
+
+.closedDay h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.closedDay span {
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.closeDay {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: start;
+  gap: 12px 14px;
+  margin: 16px 0 10px;
+}
+
+/* Level with the fields, under their labels. */
+.closeDay > button {
+  align-self: start;
+  margin-top: calc(0.875rem * 1.3 + 5px);
+}
+
+/* ---------- For players ---------- */
+.players {
+  max-width: 44rem;
+}
+
+.players .list > * + * {
+  border-top: 1px solid var(--m-line);
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 16px;
+}
+
+.link > .quiet {
+  flex-basis: 100%;
+}
+
+.link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rules {
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-card);
+}
+
+.rules summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: var(--m-radius-card);
+  cursor: pointer;
+  list-style: none;
+}
+
+.rules summary::-webkit-details-marker {
+  display: none;
+}
+
+.rules summary b {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.rules[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.rulesBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 4px 16px 18px;
+}
+
+.rulesBody > div {
+  width: min(100%, 24rem);
+}
+
+.lengths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lengths legend {
+  padding: 0;
+  color: var(--m-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.lengths .tick {
+  min-width: 6.5rem;
+}
+
+/* ---------- What players should know (COURTAL-279) ---------- */
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 44rem;
+  margin-top: 24px;
+}
+
+.about > :first-child {
+  width: 100%;
+}

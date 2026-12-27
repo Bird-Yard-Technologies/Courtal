@@ -57,7 +57,9 @@ test("changing between the day and the week keeps the date and the court", async
   await expect(page.getByRole("heading", { level: 1, name: "14-20 dec" })).toBeVisible();
   await courts(page).getByRole("radio", { name: "Teren 2" }).click();
   await expect(page).toHaveURL(/\?date=2026-12-18&view=week&court=court-2$/);
-  await expect(tile(page, "Ionescu D., 180 lei de încasat, 19:00-20:30, joi, 17 decembrie")).toBeVisible();
+  await expect(
+    tile(page, "Ionescu D., 180 lei de încasat, rezervat de jucător, 19:00-20:30, joi, 17 decembrie"),
+  ).toBeVisible();
   await expect(tile(page, "Blocat, Întreținere, 09:00-11:00, joi")).toBeVisible();
 
   await bar(page).getByRole("radio", { name: "Zi" }).click();
@@ -88,9 +90,10 @@ test("the arrows move a week, and Azi comes back to this one", async ({ page }) 
   await expect(page).toHaveURL(/\/\?view=week$/);
   await page.getByRole("button", { name: "Săptămâna dinainte" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "7-13 dec" })).toBeVisible();
-  expect(calendar.asked).toEqual(
-    expect.arrayContaining(["2026-12-14", "2026-12-21", "2026-12-28", "2026-12-07"]),
-  );
+  // The heading changes at once; the week's bookings are asked for a moment later.
+  await expect
+    .poll(() => calendar.asked)
+    .toEqual(expect.arrayContaining(["2026-12-14", "2026-12-21", "2026-12-28", "2026-12-07"]));
 });
 
 test("a booking is added from the week, in the same panel as in the day", async ({ page }) => {
@@ -127,7 +130,7 @@ test("the week follows the court and the date chosen in the panel", async ({ pag
   await page.getByRole("dialog", { name: "Iarina" }).getByRole("button", { name: "Modifică" }).click();
   const open = page.getByRole("dialog", { name: "Modifică" });
   await open.getByRole("radio", { name: "Teren 2" }).click();
-  await expect(courts(page).getByRole("radio", { name: "Teren 2" })).toBeChecked();
+  await expect(page.getByRole("region")).toHaveAccessibleName("Teren 2, 14-20 dec");
   // Teren 2 has Ionescu D. at 19:00.
   await expect(open.getByRole("combobox", { name: "Ora" })).toHaveAccessibleDescription(
     "Teren 2 e ocupat atunci.",

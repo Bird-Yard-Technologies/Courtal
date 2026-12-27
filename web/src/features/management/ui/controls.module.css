@@ -178,3 +178,32 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.tickBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tickBox input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #0f2e2a;
+}
+
+.description {
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+.area {
+  resize: vertical;
+  font-weight: 400;
+  line-height: 1.4;
+}

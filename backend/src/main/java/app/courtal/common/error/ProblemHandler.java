@@ -11,7 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -20,6 +22,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * Turns every error into one problem+json format (RFC 9457): {@code type}, {@code title}, {@code status},
@@ -61,6 +65,45 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
         List<FieldError> errors =
                 List.of(new FieldError(field == null ? "request" : field, "This value is not allowed."));
         return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /** A query parameter that has to be there and is not. */
+    @Override
+    protected ResponseEntity<Object> handleMissingServletRequestParameter(
+            MissingServletRequestParameterException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        List<FieldError> errors = List.of(new FieldError(ex.getParameterName(), "This is required."));
+        return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /**
+     * JSON that can be read, with a value that does not fit its field: a word for a number, a choice that does not
+     * exist, a malformed date. A field error like any other, such as {@code days[0].from}. JSON that cannot be read
+     * stays {@code bad-request}: there is no field to name.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String field = ex.getCause() instanceof DatabindException e ? fieldOf(e) : "";
+        if (field.isEmpty()) {
+            return super.handleHttpMessageNotReadable(ex, headers, status, request);
+        }
+        List<FieldError> errors = List.of(new FieldError(field, "This value is not allowed."));
+        return createResponseEntity(validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    private static String fieldOf(DatabindException ex) {
+        StringBuilder path = new StringBuilder();
+        for (JacksonException.Reference step : ex.getPath()) {
+            if (step.getPropertyName() == null) {
+                path.append('[').append(step.getIndex()).append(']');
+            } else {
+                path.append(path.isEmpty() ? "" : ".").append(step.getPropertyName());
+            }
+        }
+        return path.toString();
     }
 
     /** A file larger than the server reads at all: the same problem as one just over the limit the app checks. */

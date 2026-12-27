@@ -10,6 +10,11 @@ import app.courtal.api.model.ManagedBookingRulesDto;
 import app.courtal.api.model.ManagedCourtDto;
 import app.courtal.api.model.ManagedCourtInputDto;
 import app.courtal.api.model.ManagedCourtSavedDto;
+import app.courtal.api.model.ManagedPriceDto;
+import app.courtal.api.model.ManagedPriceExtraDto;
+import app.courtal.api.model.ManagedPricesDto;
+import app.courtal.api.model.ManagedVenueAboutDto;
+import app.courtal.api.model.ManagedVenueAppBookingsDto;
 import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.ManagedVenueWhatsAppInputDto;
 import app.courtal.api.model.OpeningDayDto;
@@ -52,7 +57,9 @@ class SettingsController implements ManagementSettingsApi {
     private final VenueAdmins admins;
     private final CalendarStore store;
     private final CalendarBookings bookings;
+    private final CourtPrices prices;
     private final ManagementViews views;
+    private final BookingRecords records;
     private final ReferenceData reference;
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -61,13 +68,17 @@ class SettingsController implements ManagementSettingsApi {
             VenueAdmins admins,
             CalendarStore store,
             CalendarBookings bookings,
+            CourtPrices prices,
             ManagementViews views,
+            BookingRecords records,
             ReferenceData reference,
             JdbcTemplate jdbc,
             Clock clock) {
+        this.records = records;
         this.admins = admins;
         this.store = store;
         this.bookings = bookings;
+        this.prices = prices;
         this.views = views;
         this.reference = reference;
         this.jdbc = jdbc;
@@ -157,6 +168,66 @@ class SettingsController implements ManagementSettingsApi {
         return ResponseEntity.ok(new CourtOrderDto(in.getCourtIds()));
     }
 
+    // ---------------------------------------------------------------- prices
+
+    @Override
+    @Transactional
+    public ResponseEntity<ManagedPricesDto> setManagedPrices(ManagedPricesDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        // Courts taken out too: a price saved before one was taken out can be sent back as it was read.
+        Set<UUID> courts =
+                new HashSet<>(store.courts(venue, false).stream().map(Court::id).toList());
+        List<CourtPrices.Rule> rules = new ArrayList<>();
+        for (ManagedPriceDto p : in.getPrices()) {
+            rules.add(rule(
+                    "prices",
+                    courts,
+                    new CourtPrices.Rule(
+                            false,
+                            p.getCourtIds(),
+                            p.getWeekdays().stream().map(d -> d.ordinal() + 1).toList(),
+                            minute("prices", p.getFromTime()),
+                            minute("prices", p.getToTime()),
+                            p.getFirstDay(),
+                            p.getLastDay(),
+                            p.getPerHourRon(),
+                            p.getMemberPerHourRon())));
+        }
+        for (ManagedPriceExtraDto p : in.getExtras()) {
+            rules.add(rule(
+                    "extras",
+                    courts,
+                    new CourtPrices.Rule(
+                            true,
+                            p.getCourtIds(),
+                            p.getWeekdays().stream().map(d -> d.ordinal() + 1).toList(),
+                            minute("extras", p.getFromTime()),
+                            minute("extras", p.getToTime()),
+                            p.getFirstDay(),
+                            p.getLastDay(),
+                            p.getPerHourRon(),
+                            null)));
+        }
+        prices.replace(venue, rules);
+        return ResponseEntity.ok(ManagementViews.prices(prices.rules(venue)));
+    }
+
+    private static CourtPrices.Rule rule(String field, Set<UUID> courts, CourtPrices.Rule r) {
+        if (!courts.containsAll(r.courtIds())) {
+            throw ProblemHandler.fieldProblem(field, "Choose courts of this venue.");
+        }
+        if (new HashSet<>(r.weekdays()).size() != r.weekdays().size()) {
+            throw ProblemHandler.fieldProblem(field, "Give each day of the week once.");
+        }
+        if (r.toMinute() <= r.fromMinute()) {
+            throw ProblemHandler.fieldProblem(field, "The hours must end after they start.");
+        }
+        if (r.firstDay() != null && r.lastDay() != null && r.lastDay().isBefore(r.firstDay())) {
+            throw ProblemHandler.fieldProblem(field, "The last day must not be before the first.");
+        }
+        return r;
+    }
+
     // ---------------------------------------------------------------- hours and closed days
 
     @Override
@@ -241,6 +312,21 @@ class SettingsController implements ManagementSettingsApi {
         return ResponseEntity.ok(new ManagedVenueWhatsAppDto(v.whatsappEnabled(), views.link(v.slug())));
     }
 
+    @Override
+    public ResponseEntity<ManagedVenueAppBookingsDto> setManagedVenueAppBookings(ManagedVenueAppBookingsDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        store.setAppBookings(venue, in.getEnabled());
+        return ResponseEntity.ok(new ManagedVenueAppBookingsDto(in.getEnabled()));
+    }
+
+    @Override
+    public ResponseEntity<ManagedVenueAboutDto> setManagedVenueAbout(ManagedVenueAboutDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        String about = in.getAbout().strip();
+        store.setAbout(venue, about.isEmpty() ? null : about);
+        return ResponseEntity.ok(new ManagedVenueAboutDto(about));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private void checkSports(List<String> sportIds) {
@@ -265,8 +351,8 @@ class SettingsController implements ManagementSettingsApi {
             List<Interval> intervals = new ArrayList<>();
             int last = -1;
             for (OpeningIntervalDto i : day.getHours()) {
-                int opens = minute(i.getOpensAt());
-                int closes = minute(i.getClosesAt());
+                int opens = minute("days", i.getOpensAt());
+                int closes = minute("days", i.getClosesAt());
                 if (closes <= opens || opens < last) {
                     throw ProblemHandler.fieldProblem(
                             "days", "Opening hours must close after they open, earliest first, without overlapping.");
@@ -282,9 +368,9 @@ class SettingsController implements ManagementSettingsApi {
         return out;
     }
 
-    static int minute(String hhmm) {
+    static int minute(String field, String hhmm) {
         if (hhmm == null || !hhmm.matches("([01][0-9]|2[0-3]):(00|30)|24:00")) {
-            throw ProblemHandler.fieldProblem("days", "Times are HH:mm, on the half hour.");
+            throw ProblemHandler.fieldProblem(field, "Times are HH:mm, on the half hour.");
         }
         return Integer.parseInt(hhmm.substring(0, 2)) * 60 + Integer.parseInt(hhmm.substring(3));
     }
@@ -295,9 +381,7 @@ class SettingsController implements ManagementSettingsApi {
      */
     private BookingsOutsideDto outside(UUID venue, UUID courtId) {
         List<Booking> coming = jdbc.query(
-                "SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,"
-                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show,"
-                        + " b.cancelled_by, b.block_reason, b.version"
+                "SELECT " + CalendarStore.BOOKING_COLUMNS
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
                         + " WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ?"
                         + (courtId == null ? "" : " AND b.court_id = '" + courtId + "'")
@@ -320,8 +404,7 @@ class SettingsController implements ManagementSettingsApi {
             }
         }
         return new BookingsOutsideDto(
-                out.size(),
-                out.stream().limit(50).map(BookingsController::booking).toList());
+                out.size(), records.views(out.stream().limit(50).toList()));
     }
 
     private LocalDate today() {

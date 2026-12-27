@@ -12,6 +12,7 @@ const place = (changes: Partial<Place> = {}): Place => ({
   county: "Brașov",
   cityId: "bv",
   cityName: "Brașov",
+  centre: { lat: 45.6427, lng: 25.5887 },
   ...changes,
 });
 

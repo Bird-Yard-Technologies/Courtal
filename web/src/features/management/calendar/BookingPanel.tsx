@@ -1,17 +1,35 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 
+import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import { addDays, bucharestDate, bucharestTime } from "@/lib/dates";
+import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
-import { Button, ChoiceRow, Icon, ListField, SidePanel, TextField, type IconName } from "../ui";
+import {
+  Button,
+  ChoiceRow,
+  Icon,
+  ListField,
+  SidePanel,
+  TextArea,
+  TextField,
+  TickBox,
+  type IconName,
+} from "../ui";
+import { dayText, memberWith, offersFor } from "../members/members";
 import { useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
+  DAY,
+  dayChoices,
   dayTitle,
   instantOf,
+  isOpen,
+  isMember,
+  minutesIn,
+  phoneNumber,
   phoneText,
   priceOf,
   spotTitle,
@@ -20,37 +38,53 @@ import {
   timeOf,
   type CourtBlock,
   type CourtBooking,
+  type CourtMember,
   type Schedule,
   type Span,
 } from "./day";
+import { BlockRepeats, lastFits, useBlockTimes, usualLast, type Every } from "./blocks";
 import styles from "./panel.module.css";
 import {
   addBlock,
+  addBlockSeries,
   addBooking,
+  addWeekly,
   cancelBooking,
   changeBlock,
   changeBooking,
+  loadMembers,
   removeBlock,
   type BlockPatch,
+  type BlockSeriesInput,
   type BookingPatch,
   type Outcome,
 } from "./schedule";
+import { Repeats, TakenWeeks, takenWeeks, untilFits, useWeeks, usualUntil } from "./weekly";
 
-/** What the panel is open for. */
+/** What the panel is open for. `instead`: the day on the screen, when a new booking did not fit on it. */
 export type PanelFor =
-  | { mode: "new"; courtId: string; date: string; from: number; length: number }
+  | { mode: "new"; courtId: string; date: string; from: number; length: number; instead?: string }
   | { mode: "booking"; booking: CourtBooking }
   | { mode: "block"; block: CourtBlock };
 
 /** The time the panel is choosing, for the calendar to show while it changes. */
 export type Chosen = Span & { courtId: string; date: string; taken: boolean };
 
-/** How far ahead the date can go. The API takes bookings up to 90 days ahead. */
-const DAYS_AHEAD = 90;
+/** Not paid, or how; "paid" when nobody said how. */
+type Pay = "due" | "cash" | "card" | "paid";
+
+/** For the check of a series, which is about its times: any id will do. */
+const NO_ID = "00000000-0000-4000-8000-000000000000";
+
 /** More choices than this go in a list, so they still fit in the panel. */
 const IN_A_ROW = 4;
 
 type Reason = CourtBlock["reason"];
+export type PanelHandle = {
+  /** Moves what the panel is about to a free spot, and keeps the rest. False when it does not take it. */
+  take: (spot: Span & { courtId: string; date: string }) => boolean;
+};
+
 type Draft = {
   kind: "booking" | "block";
   name: string;
@@ -59,12 +93,22 @@ type Draft = {
   date: string;
   from: number;
   length: number;
-  paid: boolean;
+  pay: Pay;
+  /** The staff's own price as it is typed; empty for the venue's. */
+  price: string;
+  note: string;
   reason: Reason;
 };
 
 function draftOf(open: PanelFor, firstLength: number): Draft {
-  const blank = { name: "", phone: "", paid: false, reason: "maintenance" as Reason };
+  const blank = {
+    name: "",
+    phone: "",
+    pay: "due" as Pay,
+    price: "",
+    note: "",
+    reason: "maintenance" as Reason,
+  };
   if (open.mode === "new") return { kind: "booking", ...blank, ...open };
   const item = open.mode === "booking" ? open.booking : open.block;
   const at = {
@@ -73,17 +117,36 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     from: (([h, m]) => h * 60 + m)(bucharestTime(item.startsAt).split(":").map(Number)),
     length: item.lengthMinutes || firstLength,
   };
-  if (open.mode === "block") return { kind: "block", ...blank, ...at, reason: open.block.reason };
-  const { customerName, customerPhone, paid } = open.booking;
+  if (open.mode === "block") {
+    // A whole day stays one when the clocks change on it.
+    const whole = at.from === 0 && at.length === minutesIn(at.date);
+    return { kind: "block", ...blank, ...at, ...(whole && { length: DAY }), reason: open.block.reason };
+  }
+  const { customerName, customerPhone, paid, paidWith, ownPrice, priceRon, note } = open.booking;
   return {
     kind: "booking",
     ...blank,
     ...at,
     name: customerName ?? "",
     phone: customerPhone ? phoneText(customerPhone) : "",
-    paid,
+    pay: paid ? (paidWith ?? "paid") : "due",
+    price: ownPrice ? String(priceRon) : "",
+    note: note ?? "",
   };
 }
+
+/** The court and the time, as the API takes them. */
+const whereOf = ({ courtId, date, from, length }: Draft) => ({
+  courtId,
+  startsAt: instantOf(date, from),
+  lengthMinutes: from === 0 && length === DAY ? minutesIn(date) : length,
+});
+
+/** How it was paid, as the API takes it. */
+const paymentOf = ({ pay }: Draft) => ({
+  paid: pay !== "due",
+  paidWith: pay === "cash" || pay === "card" ? pay : undefined,
+});
 
 /** Only what changed, for a PATCH. */
 function changes<T extends object>(before: T, after: T): Partial<T> {
@@ -135,57 +198,173 @@ function Tiles<T extends string>({
  *
  * @param schedule the days the calendar shows, which follow the date chosen here. Used to say when the time
  *   is taken before saving.
- * @param latest the booking or blocked time as the calendar has it now, for its `version`.
+ * @param latest the booking or blocked time as the calendar has it now. When someone else changed it, the panel
+ *   shows it as it is now and says so, before anything is saved over it (COURTAL-324).
+ * @param ref for a click on a free spot of the calendar while the panel is open.
+ * @param onGone it was cancelled, removed or moved to another day meanwhile.
  */
 export function BookingPanel({
-  open,
+  ref,
+  open: opened,
   latest,
   schedule,
   today,
+  now,
   onChoose,
   onSaved,
   onRemoved,
   onStale,
+  onGone,
   onClose,
 }: {
+  ref?: Ref<PanelHandle>;
   open: PanelFor;
   latest?: CourtBooking | CourtBlock;
   schedule?: { dates: string[]; day: Schedule };
   today: string;
+  now: Date;
   onChoose: (chosen: Chosen) => void;
-  onSaved: (saved: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
+  onSaved: (saved: { bookings: CourtBooking[] } | { blocks: CourtBlock[] }, message: string) => void;
   onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onStale: () => void;
+  onGone: (message: string) => void;
   onClose: () => void;
 }) {
-  const t = useMessages().management;
+  const messages = useMessages();
+  const t = messages.management;
   const language = useLanguage();
   const venue = useVenue();
   const { slotStepMinutes, lengthsMinutes } = venue.bookingRules;
-  const [draft, setDraft] = useState(() => draftOf(open, lengthsMinutes[0]));
-  const [initial] = useState(draft);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; time?: string; all?: string }>({});
+  // What is being changed, as the form was filled from it, and the form.
+  const [open, setOpen] = useState(opened);
+  const [initial, setInitial] = useState(() => draftOf(opened, lengthsMinutes[0]));
+  const [draft, setDraft] = useState(initial);
+  const [errors, setErrors] = useState<{
+    name?: string;
+    phone?: string;
+    time?: string;
+    price?: string;
+    all?: string;
+  }>({});
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
+  const priceField = useRef<HTMLInputElement>(null);
   const timeField = useRef<HTMLSelectElement>(null);
   const timeError = useId();
+  // A booking that repeats every week (COURTAL-249): a new one, or one that changes with the next ones.
+  const [repeats, setRepeats] = useState(false);
+  const [chosenUntil, setChosenUntil] = useState<string>();
+  const [following, setFollowing] = useState(false);
+  /** The same series sent again keeps its id, so it is saved once. */
+  const series = useRef<{ of: string; id: string }>(undefined);
+
+  // A new blocked time on every court, every day or every week (COURTAL-333).
+  const [every, setEvery] = useState<Every>("no");
+  const [allCourts, setAllCourts] = useState(false);
+  /** The time from before "all day", for when that is taken back. */
+  const partOfDay = useRef<Span>(undefined);
 
   const isNew = open.mode === "new";
   const editing = open.mode === "booking" ? open.booking : open.mode === "block" ? open.block : undefined;
   const set = (change: Partial<Draft>) => {
-    setDraft((before) => ({ ...before, ...change }));
+    setDraft((before) => {
+      const next = { ...before, ...change };
+      // A blocked time ends with its day; a later start makes it shorter.
+      if (next.kind === "block" && "from" in change && next.from + next.length > DAY) {
+        next.length = Math.max(30, DAY - next.from);
+      }
+      return next;
+    });
     if ("courtId" in change || "date" in change || "from" in change || "length" in change) {
       setErrors((before) => ({ ...before, time: undefined }));
     }
   };
 
+  // Something that would be lost. A new booking's place and time are a click away, so those do not count.
+  const unsaved = isNew
+    ? Boolean(
+        draft.name.trim() ||
+        draft.phone.trim() ||
+        draft.note.trim() ||
+        draft.price.trim() ||
+        draft.pay !== "due" ||
+        repeats ||
+        every !== "no" ||
+        allCourts ||
+        draft.reason !== initial.reason,
+      )
+    : Object.keys(changes(initial, draft)).length > 0;
+  /** What was asked for with something unsaved, until the question is answered. */
+  const [leaving, setLeaving] = useState<{ then: () => void } | null>(null);
+  const askFirst = (then: () => void) => (unsaved ? setLeaving({ then }) : then());
+  // A booking that is only being looked at does not move: the click starts a new one.
+  const takesSpots = isNew || unsaved;
+  useImperativeHandle(ref, () => ({
+    take({ courtId, date, from, to }) {
+      if (!takesSpots) return false;
+      // A new booking gets the length there is room for, until another length is chosen.
+      const length = isNew && draft.length === initial.length ? to - from : draft.length;
+      if (!busy) set({ courtId, date, from, length });
+      return true;
+    },
+  }));
+
   const span = { courtId: draft.courtId, from: draft.from, to: draft.from + draft.length };
   const known = schedule?.dates.includes(draft.date) ? schedule.day : undefined;
-  const taken = known ? takenOn(known, draft.date, span, editing?.id) : false;
+  // One that repeats or is on every court leaves the taken times out, and lists them.
+  const isSeries = isNew && draft.kind === "block" && (every !== "no" || allCourts);
+  const taken = !isSeries && known ? takenOn(known, draft.date, span, editing?.id) : false;
   const court = venue.courts.find(({ id }) => id === draft.courtId);
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
   const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
+
+  const until =
+    chosenUntil ?? (draft.kind === "block" ? usualLast(every, draft.date) : usualUntil(draft.date));
+  const weekly = isNew && draft.kind === "booking" && repeats;
+  const inSeries = open.mode === "booking" && open.booking.seriesId !== null;
+  const allMove =
+    inSeries &&
+    following &&
+    (["courtId", "date", "from", "length"] as const).some((key) => draft[key] !== initial[key]);
+  const { weeks, failed, again } = useWeeks(
+    weekly && untilFits(draft.date, until)
+      ? { ...whereOf(draft), until }
+      : allMove && open.mode === "booking"
+        ? { ...whereOf(draft), bookingId: open.booking.id }
+        : null,
+  );
+  const skip = takenWeeks(weeks);
+  const blockSeries: Omit<BlockSeriesInput, "seriesId"> = {
+    courtIds: allCourts ? venue.courts.map(({ id }) => id) : [draft.courtId],
+    reason: draft.reason,
+    startsAt: instantOf(draft.date, draft.from),
+    lengthMinutes: draft.length,
+    every: every === "week" ? "week" : "day",
+    until: every === "no" ? draft.date : until,
+  };
+  const {
+    answer: times,
+    failed: timesFailed,
+    again: timesAgain,
+  } = useBlockTimes(
+    isSeries && (every === "no" || lastFits(every, draft.date, until))
+      ? { seriesId: NO_ID, ...blockSeries }
+      : null,
+  );
+
+  // Allowed, but it should not be by mistake.
+  const closed =
+    draft.kind === "booking" && !timeProblem && known && !isOpen(known, { ...span, date: draft.date });
+  const moved = (["courtId", "date", "from", "length"] as const).some((key) => draft[key] !== initial[key]);
+  const source = open.mode === "booking" && moved ? open.booking.source : null;
+  // Whoever booked it themself hears about it: on WhatsApp when there is a number, or in Courtal.
+  const tellsPlayer =
+    source === "whatsapp" && draft.phone.trim() !== "" ? t.moveWhatsApp : source === "app" ? t.moveApp : null;
+  const instead = open.mode === "new" && !moved ? open.instead : undefined;
+  // Only once it has started, or to take it back.
+  const canMiss =
+    open.mode === "booking" && (open.booking.noShow || Date.parse(open.booking.startsAt) <= now.getTime());
 
   // The calendar follows the date and shows the time being chosen.
   const report = useRef(onChoose);
@@ -197,26 +376,68 @@ export function BookingPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `span` is made from these.
   }, [draft.courtId, draft.date, draft.from, draft.length, timeProblem]);
 
-  // When someone else changed it meanwhile, the panel shows their version once it arrives.
-  const [waiting, setWaiting] = useState(false);
-  if (waiting && latest && editing && latest.version !== editing.version) {
-    setWaiting(false);
-    setDraft(
-      draftOf(
-        open.mode === "booking"
-          ? { mode: "booking", booking: latest as CourtBooking }
-          : { mode: "block", block: latest as CourtBlock },
-        lengthsMinutes[0],
-      ),
-    );
+  // Someone else changed it meanwhile: show it as it is now. While saving, the new version may be this change.
+  if (!busy && latest && editing && latest.version > editing.version) {
+    const now: PanelFor =
+      open.mode === "booking"
+        ? { mode: "booking", booking: latest as CourtBooking }
+        : { mode: "block", block: latest as CourtBlock };
+    const fresh = draftOf(now, lengthsMinutes[0]);
+    setOpen(now);
+    setInitial(fresh);
+    setDraft(fresh);
+    setErrors({ all: t.changedMeanwhile });
   }
 
-  const price =
-    open.mode === "booking" && draft.courtId === initial.courtId && draft.length === initial.length
-      ? open.booking.priceRon
-      : priceOf(court?.pricePerHourRon ?? 0, draft.length);
+  // Someone else cancelled it, or moved it to another day: its day is here, and it is not in it.
+  const gone = !busy && !latest && editing !== undefined && Boolean(schedule?.dates.includes(initial.date));
+  const reportGone = useRef(onGone);
+  useEffect(() => {
+    reportGone.current = onGone;
+  });
+  useEffect(() => {
+    if (gone) reportGone.current(open.mode === "block" ? t.blockGone : t.bookingGone);
+  }, [gone, open.mode, t]);
 
-  async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void) {
+  // Members are offered while a name or a number is typed, and pay their own price where there is one.
+  const [members, setMembers] = useState<CourtMember[]>([]);
+  useEffect(() => {
+    let current = true;
+    void loadMembers().then((loaded) => current && setMembers(loaded));
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  // As the API does it: a booking keeps its price until it moves, or gets the number of someone who pays another.
+  const booked = open.mode === "booking" ? open.booking : undefined;
+  const stays = booked !== undefined && !moved;
+  const member =
+    booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone)
+      ? booked.member
+      : isMember(members, draft.phone, draft.date);
+  const found = memberWith(members, draft.phone);
+  // Valid on the day of the booking, or why it is not.
+  const memberText = !found
+    ? null
+    : draft.date > found.lastDay
+      ? format(messages.members.endedOn, { day: dayText(found.lastDay, language) })
+      : draft.date < found.firstDay
+        ? format(messages.members.startsOn, { day: dayText(found.firstDay, language) })
+        : format(messages.members.validUntil, { day: dayText(found.lastDay, language) });
+  const offers = draft.kind === "booking" ? offersFor(members, draft.name, draft.phone) : [];
+  const usualPrice =
+    booked && stays && member === booked.member && !booked.ownPrice
+      ? booked.priceRon
+      : court
+        ? priceOf(venue.prices, court, draft.date, span, member)
+        : 0;
+  const typedPrice = draft.price.trim();
+  const priceFits = /^\d{0,5}$/.test(typedPrice);
+  const price = typedPrice && priceFits ? Number(typedPrice) : usualPrice;
+
+  /** `several`: more than one week was sent, so another one than the first can be what is taken. */
+  async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void, several = false) {
     if (busy) return;
     setBusy(true);
     setErrors({});
@@ -226,6 +447,11 @@ export function BookingPanel({
       case "done":
         return done(outcome.value);
       case "taken":
+        if (several) {
+          setErrors({ all: t.weeksChanged });
+          again();
+          return onStale();
+        }
         setErrors({ time: format(t.taken, { court: courtName }) });
         timeField.current?.focus();
         return onStale();
@@ -236,8 +462,9 @@ export function BookingPanel({
         }
         return setErrors({ all: t.actionFailed });
       case "changed":
-        setWaiting(true);
         setErrors({ all: t.changedMeanwhile });
+        // Back to its own day, where the calendar has it as it is now, or no longer has it.
+        setDraft(initial);
         return onStale();
       default:
         setErrors({ all: t.actionFailed });
@@ -254,50 +481,120 @@ export function BookingPanel({
       timeField.current?.focus();
       return;
     }
-    const where = {
-      courtId: draft.courtId,
-      startsAt: instantOf(draft.date, draft.from),
-      lengthMinutes: draft.length,
-    };
-    const before = {
-      courtId: initial.courtId,
-      startsAt: instantOf(initial.date, initial.from),
-      lengthMinutes: initial.length,
-    };
+    if (draft.kind === "booking" && !priceFits) {
+      setErrors({ price: t.priceWrong });
+      priceField.current?.focus();
+      return;
+    }
+    if (isSeries) {
+      // Not before the taken times were seen.
+      if (!times) return timesFailed ? timesAgain() : undefined;
+      if (!times.some(({ free }) => free)) return;
+      const of = JSON.stringify(blockSeries);
+      if (series.current?.of !== of) series.current = { of, id: crypto.randomUUID() };
+      const seriesId = series.current.id;
+      const seen = times.filter(({ free }) => !free).length;
+      return void run(
+        () => addBlockSeries({ seriesId, ...blockSeries }),
+        (saved) =>
+          onSaved({ blocks: saved.blocks }, saved.taken.length > seen ? t.blocksSavedLess : t.blocksSaved),
+      );
+    }
+    if ((weekly || allMove) && !weeks) {
+      // Not before the taken weeks were seen, nor with a last day that does not fit: the field says so.
+      if (failed) again();
+      return;
+    }
+    const where = whereOf(draft);
+    const before = whereOf(initial);
 
     if (draft.kind === "block") {
       if (open.mode === "block") {
         const body = changes({ ...before, reason: initial.reason }, { ...where, reason: draft.reason });
         if (Object.keys(body).length === 0) return onClose();
-        const patch: BlockPatch = { version: (latest ?? open.block).version, ...body };
+        const patch: BlockPatch = { version: open.block.version, ...body };
         return void run(
           () => changeBlock(open.block.id, patch),
-          (block) => onSaved({ block }, t.changesSaved),
+          (block) => onSaved({ blocks: [block] }, t.changesSaved),
         );
       }
       return void run(
         () => addBlock({ ...where, reason: draft.reason }),
-        (block) => onSaved({ block }, t.blockSaved),
+        (block) => onSaved({ blocks: [block] }, t.blockSaved),
       );
     }
 
-    const who = { customerName: draft.name.trim(), customerPhone: draft.phone.trim(), paid: draft.paid };
+    const who = {
+      customerName: draft.name.trim(),
+      customerPhone: draft.phone.trim(),
+      ...paymentOf(draft),
+      note: draft.note.trim(),
+    };
+    const ownPrice = typedPrice ? Number(typedPrice) : undefined;
     if (open.mode === "booking") {
       const body = changes(
-        { ...before, customerName: initial.name, customerPhone: initial.phone, paid: initial.paid },
+        {
+          ...before,
+          customerName: initial.name,
+          customerPhone: initial.phone,
+          ...paymentOf(initial),
+          note: initial.note,
+        },
         { ...where, ...who },
-      );
+      ) as Partial<BookingPatch>;
+      if (typedPrice !== initial.price) {
+        Object.assign(body, typedPrice ? { priceRon: Number(typedPrice) } : { usualPrice: true });
+      }
       if (Object.keys(body).length === 0) return onClose();
-      const patch: BookingPatch = { version: (latest ?? open.booking).version, ...body };
+      const patch: BookingPatch = {
+        version: open.booking.version,
+        ...body,
+        ...(inSeries && following && { following }),
+        ...(allMove && skip.length > 0 && { skip }),
+      };
       return void run(
         () => changeBooking(open.booking.id, patch),
-        (booking) => onSaved({ booking }, t.changesSaved),
+        (booking) => onSaved({ bookings: [booking] }, t.changesSaved),
+        allMove,
+      );
+    }
+    if (weekly) {
+      const body = {
+        ...where,
+        ...who,
+        customerPhone: who.customerPhone || undefined,
+        note: who.note || undefined,
+        priceRon: ownPrice,
+        until,
+        ...(skip.length > 0 && { skip }),
+      };
+      const of = JSON.stringify(body);
+      if (series.current?.of !== of) series.current = { of, id: crypto.randomUUID() };
+      const seriesId = series.current.id;
+      return void run(
+        () => addWeekly({ seriesId, ...body }),
+        ({ bookings }) => onSaved({ bookings }, t.weeklySaved),
+        true,
       );
     }
     void run(
-      () => addBooking({ ...where, ...who, customerPhone: who.customerPhone || undefined }),
-      (booking) => onSaved({ booking }, t.bookingSaved),
+      () =>
+        addBooking({
+          ...where,
+          ...who,
+          customerPhone: who.customerPhone || undefined,
+          note: who.note || undefined,
+          priceRon: ownPrice,
+        }),
+      (booking) => onSaved({ bookings: [booking] }, t.bookingSaved),
     );
+  }
+
+  // Not while a letter is still being put together, as with accents on some keyboards.
+  function saveOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    save();
   }
 
   // The choices. A booking's own court, date, time and length are kept, even when they are not offered now.
@@ -305,12 +602,11 @@ export function BookingPanel({
   if (editing && !courts.some(({ value }) => value === initial.courtId)) {
     courts.push({ value: initial.courtId, label: courtName });
   }
-  const firstDay = initial.date < today ? initial.date : today;
-  const days = Array.from({ length: DAYS_AHEAD + 1 + (today > firstDay ? 1 : 0) }, (_, i) =>
-    addDays(firstDay, i),
-  )
-    .filter((date) => date >= today || date === initial.date)
-    .map((date) => ({ value: date, label: dayTitle(date, language) }));
+  // Short, so the month is never cut off: "Mar 4 mai".
+  const days = dayChoices(today, initial.date).map((date) => ({
+    value: date,
+    label: shortDate(date, language),
+  }));
   const starts = startOptions(slotStepMinutes, [initial.from]).map((from) => ({
     value: String(from),
     label: timeOf(from),
@@ -318,6 +614,12 @@ export function BookingPanel({
   const lengths = [...new Set([...lengthsMinutes, initial.length])]
     .sort((a, b) => a - b)
     .map((length) => ({ value: String(length), label: format(t.minutes, { n: length }) }));
+
+  const allDay = draft.kind === "block" && draft.from === 0 && draft.length === DAY;
+  // When a blocked time ends: up to midnight, or later for one that already does.
+  const ends = startOptions(slotStepMinutes, [draft.from + draft.length, DAY])
+    .filter((to) => to >= draft.from + 30)
+    .map((to) => ({ value: String(to - draft.from), label: timeOf(to > DAY ? to - DAY : to) }));
 
   const courtField =
     courts.length <= IN_A_ROW && courts.every(({ label }) => label.length <= 10) ? (
@@ -358,6 +660,11 @@ export function BookingPanel({
       <p role="alert" className={styles.problem}>
         {errors.all}
       </p>
+      {tellsPlayer && (
+        <p role="status" className={styles.note}>
+          {tellsPlayer}
+        </p>
+      )}
       <Button
         variant="primary"
         size="large"
@@ -370,19 +677,24 @@ export function BookingPanel({
       </Button>
       {open.mode === "booking" && (
         <div className={styles.pair}>
-          <Button
-            aria-pressed={(latest as CourtBooking | undefined)?.noShow ?? open.booking.noShow}
-            icon={((latest as CourtBooking | undefined)?.noShow ?? open.booking.noShow) ? "check" : undefined}
-            onClick={() => {
-              const booking = (latest as CourtBooking | undefined) ?? open.booking;
-              void run(
-                () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
-                (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
-              );
-            }}
-          >
-            {t.noShow}
-          </Button>
+          {canMiss && (
+            <Button
+              aria-pressed={open.booking.noShow}
+              icon={open.booking.noShow ? "check" : undefined}
+              onClick={() => {
+                const { booking } = open;
+                askFirst(
+                  () =>
+                    void run(
+                      () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
+                      (saved) => onSaved({ bookings: [saved] }, saved.noShow ? t.noShowSaved : t.cameSaved),
+                    ),
+                );
+              }}
+            >
+              {t.noShow}
+            </Button>
+          )}
           <Button variant="danger" onClick={() => setAsking(true)}>
             {t.cancel}
           </Button>
@@ -390,12 +702,12 @@ export function BookingPanel({
             booking={open.booking}
             open={asking}
             onKeep={() => setAsking(false)}
-            onConfirm={() => {
+            onConfirm={(all) => {
               setAsking(false);
-              const booking = (latest as CourtBooking | undefined) ?? open.booking;
+              const { booking } = open;
               void run(
-                () => cancelBooking(booking),
-                () => onRemoved({ booking }, t.cancelled),
+                () => cancelBooking(booking, all),
+                (cancelled) => onRemoved({ booking: cancelled }, all ? t.cancelledFollowing : t.cancelled),
               );
             }}
           />
@@ -418,7 +730,46 @@ export function BookingPanel({
   );
 
   return (
-    <SidePanel title={title} onClose={onClose} footer={footer}>
+    <SidePanel
+      title={title}
+      onClose={() => askFirst(onClose)}
+      footer={footer}
+      unsaved={unsaved}
+      stays={(clicked) => takesSpots && clicked.closest("[data-spots]") !== null}
+    >
+      {/* Inside the panel, so a click in the question is not one outside it. */}
+      <ConfirmDialog
+        open={leaving !== null}
+        title={t.discardTitle}
+        body={t.discardBody}
+        cancelLabel={t.keepEditing}
+        confirmLabel={t.discard}
+        onCancel={() => setLeaving(null)}
+        onConfirm={() => {
+          setLeaving(null);
+          leaving?.then();
+        }}
+      />
+      {inSeries && (
+        <div className={styles.repeats}>
+          <ChoiceRow
+            label={t.repeats}
+            fit={false}
+            options={[
+              { value: "one", label: t.onlyThis },
+              { value: "following", label: t.following },
+            ]}
+            value={following ? "following" : "one"}
+            onChange={(which) => setFollowing(which === "following")}
+          />
+          {following && draft.pay !== initial.pay && (
+            <p role="status" className={styles.note}>
+              {t.paidOnlyThis}
+            </p>
+          )}
+          {allMove && <TakenWeeks days={skip} court={courtName} failed={failed} text="weeksTakenChange" />}
+        </div>
+      )}
       {isNew && (
         <ChoiceRow
           label={t.kind}
@@ -443,6 +794,7 @@ export function BookingPanel({
             autoComplete="off"
             autoFocus={isNew}
             error={errors.name}
+            onKeyDown={saveOnEnter}
             onChange={(event) => {
               set({ name: event.target.value });
               setErrors((before) => ({ ...before, name: undefined }));
@@ -456,11 +808,32 @@ export function BookingPanel({
             maxLength={24}
             autoComplete="off"
             error={errors.phone}
+            onKeyDown={saveOnEnter}
             onChange={(event) => {
               set({ phone: event.target.value });
               setErrors((before) => ({ ...before, phone: undefined }));
             }}
           />
+          {offers.length > 0 && (
+            <div role="group" aria-label={messages.members.title} className={styles.offers}>
+              {offers.map((offer) => (
+                <button
+                  key={offer.id}
+                  type="button"
+                  onClick={() => {
+                    set({ name: offer.name, phone: phoneText(offer.phone) });
+                    setErrors((before) => ({ ...before, name: undefined, phone: undefined }));
+                    nameField.current?.focus();
+                  }}
+                >
+                  <b>{offer.name}</b> {phoneText(offer.phone)}
+                </button>
+              ))}
+            </div>
+          )}
+          <p role="status" className={styles.note}>
+            {memberText}
+          </p>
         </>
       ) : (
         <Tiles
@@ -473,7 +846,7 @@ export function BookingPanel({
           onChange={(reason) => set({ reason })}
         />
       )}
-      {courtField}
+      {!(isSeries && allCourts) && courtField}
       <div className={styles.when}>
         <div className={styles.pair}>
           <ListField
@@ -483,33 +856,128 @@ export function BookingPanel({
             aria-describedby={timeProblem ? timeError : undefined}
             onChange={(event) => set({ date: event.target.value })}
           />
-          <ListField
-            ref={timeField}
-            label={t.time}
-            options={starts}
-            value={String(draft.from)}
-            aria-invalid={timeProblem ? true : undefined}
-            aria-describedby={timeProblem ? timeError : undefined}
-            onChange={(event) => set({ from: Number(event.target.value) })}
-          />
+          {!allDay && (
+            <ListField
+              ref={timeField}
+              label={draft.kind === "block" ? t.fromTime : t.time}
+              options={starts}
+              value={String(draft.from)}
+              aria-invalid={timeProblem ? true : undefined}
+              aria-describedby={timeProblem ? timeError : undefined}
+              onChange={(event) => set({ from: Number(event.target.value) })}
+            />
+          )}
         </div>
         {timeProblem && (
           <p id={timeError} role="alert" className={styles.problem}>
             {timeProblem}
           </p>
         )}
+        {instead && (
+          <p role="status" className={styles.note}>
+            {format(t.dayInstead, { day: dayTitle(instead, language) })}
+          </p>
+        )}
+        {closed && (
+          <p role="status" className={styles.note}>
+            {format(t.closedThen, { court: courtName })}
+          </p>
+        )}
       </div>
-      {lengthField}
+      {draft.kind === "booking" ? (
+        lengthField
+      ) : (
+        <div className={styles.repeats}>
+          {!allDay && (
+            <ListField
+              label={t.untilTime}
+              options={ends}
+              value={String(draft.length)}
+              onChange={(event) => set({ length: Number(event.target.value) })}
+            />
+          )}
+          <TickBox
+            label={t.allDay}
+            checked={allDay}
+            onChange={(all) => {
+              if (all) partOfDay.current = { from: draft.from, to: draft.from + draft.length };
+              const { from, to } = partOfDay.current ?? { from: 9 * 60, to: 11 * 60 };
+              set(all ? { from: 0, length: DAY } : { from, length: to - from });
+            }}
+          />
+          {isNew && (
+            <BlockRepeats
+              every={every}
+              until={until}
+              date={draft.date}
+              allCourts={allCourts}
+              courts={venue.courts}
+              times={isSeries ? times : undefined}
+              failed={isSeries && timesFailed}
+              onEvery={(next) => {
+                setEvery(next);
+                setChosenUntil(undefined);
+              }}
+              onUntil={setChosenUntil}
+              onAllCourts={setAllCourts}
+            />
+          )}
+        </div>
+      )}
+      {isNew && draft.kind === "booking" && (
+        <Repeats
+          repeats={repeats}
+          until={until}
+          date={draft.date}
+          court={courtName}
+          weeks={weekly ? weeks : undefined}
+          failed={weekly && failed}
+          onRepeats={setRepeats}
+          onUntil={setChosenUntil}
+        />
+      )}
       {draft.kind === "booking" && (
         <Tiles
           big
-          legend={format(t.payment, { sum: format(t.lei, { n: price }) })}
+          legend={format(member ? t.paymentMember : t.payment, { sum: format(t.lei, { n: price }) })}
           options={[
             { value: "due", label: t.unpaid, icon: "cash", tone: "due" },
-            { value: "paid", label: t.paid, icon: "check", tone: "paid" },
+            { value: "cash", label: t.cash, icon: "check", tone: "paid" },
+            { value: "card", label: t.card, icon: "check", tone: "paid" },
+            // From before the calendar asked how.
+            ...(initial.pay === "paid"
+              ? [{ value: "paid", label: t.paid, icon: "check", tone: "paid" } as const]
+              : []),
           ]}
-          value={draft.paid ? "paid" : "due"}
-          onChange={(paid) => set({ paid: paid === "paid" })}
+          value={draft.pay}
+          onChange={(pay) => set({ pay })}
+        />
+      )}
+      {draft.kind === "booking" && (
+        <TextField
+          ref={priceField}
+          label={t.otherPrice}
+          inputMode="numeric"
+          placeholder={String(usualPrice)}
+          value={draft.price}
+          maxLength={6}
+          autoComplete="off"
+          error={errors.price}
+          onKeyDown={saveOnEnter}
+          onChange={(event) => {
+            set({ price: event.target.value });
+            setErrors((before) => ({ ...before, price: undefined }));
+          }}
+        />
+      )}
+      {draft.kind === "booking" && (
+        <TextArea
+          label={t.note}
+          description={t.noteHelp}
+          rows={2}
+          maxLength={300}
+          value={draft.note}
+          onChange={(event) => set({ note: event.target.value })}
         />
       )}
     </SidePanel>

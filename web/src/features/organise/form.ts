@@ -57,6 +57,8 @@ export type OrganiseState = {
   lateCancelHours: LateCancelHours | null;
   /** "Notes for players" (COURTAL-214), in the organiser's own words; empty for none. */
   notes: string;
+  /** Whether the court is booked with the game, at a venue that takes bookings in Courtal (see court.ts). */
+  bookCourt: boolean;
 };
 
 /** The organiser's first choices, from the prototype: Intermediate, I have a court, 90 minutes, once. */
@@ -139,6 +141,7 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     groupId: null,
     lateCancelHours: null,
     notes: "",
+    bookCourt: true,
   };
 }
 
@@ -270,6 +273,7 @@ export function partOfField(field: string, state: Pick<OrganiseState, "court">):
     case "day":
       return later ? null : "day";
     case "startTime":
+    case "courtBooking":
       return later ? null : "start";
     case "lengthMinutes":
     case "lateCancelHours":
@@ -327,6 +331,9 @@ export type Action =
   /** "Cancelling is late", or `null` for none. */
   | { type: "lateCancel"; hours: LateCancelHours | null }
   | { type: "notes"; value: string }
+  | { type: "bookCourt"; on: boolean }
+  /** A free time of the venue, or a court I already booked: the day, the start and the length at once. */
+  | { type: "slot"; day: string; time: string; lengthMinutes: LengthMinutes; bookCourt: boolean }
   | { type: "reset"; state: OrganiseState };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -440,6 +447,12 @@ export function makeReducer(reference: OrganiseReference) {
         return { ...state, lateCancelHours: action.hours };
       case "notes":
         return { ...state, notes: action.value };
+      case "bookCourt":
+        return { ...state, bookCourt: action.on };
+      case "slot": {
+        const { day, time, lengthMinutes, bookCourt } = action;
+        return { ...state, day, time, lengthMinutes, bookCourt };
+      }
       case "day":
         return { ...state, day: action.date };
       case "hour": {

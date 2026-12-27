@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { RowButton, SegmentedControl } from "@/components/controls";
+import { LoadFailed, RowButton, SegmentedControl } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
@@ -36,7 +36,8 @@ import {
 } from "./profile";
 import { deleteAccount, leaveGame, signOut, useProfileData } from "./profile-data";
 import styles from "./profile.module.css";
-import { ADD_SPORT_SHEET, NAME_SHEET, PHOTO_SHEET, POSITION_SHEET } from "./sheet-names";
+import { ADD_SPORT_SHEET, NAME_SHEET, PHOTO_SHEET, POSITION_SHEET, WHATSAPP_SHEET } from "./sheet-names";
+import { useMyWhatsApp } from "./use-whatsapp";
 import type { ProfileReference } from "./reference-types";
 
 type GamesTab = "joined" | "organised";
@@ -58,6 +59,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
   const placeName = me?.place?.name ?? cityName;
   const data = useProfileData(!!me);
   const levels = useMyLevels(me?.id);
+  const whatsApp = useMyWhatsApp(!!me);
 
   const [gamesTab, setGamesTab] = useState<GamesTab>("joined");
   const [historyTab, setHistoryTab] = useState<HistoryTab>("played");
@@ -89,7 +91,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     .filter((game) => historyTab === "played" || game.organisedByMe)
     .map((game) => historyRow(game, historyTab, t, language));
 
-  const failed = <p className={styles.note}>{t.failed}</p>;
+  const failed = <LoadFailed className={styles.note} text={t.failed} />;
 
   /** Cancels the request in a row, or leaves its game, once: a second tap while it runs does nothing. */
   async function getOut(row: GameRow, from: "requested" | "accepted", doneText: string) {
@@ -142,7 +144,11 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
     return (
       <div className={styles.page}>
         <h1 className={styles.hidden}>{t.title}</h1>
-        <p className={styles.note}>{meState.status === "failed" ? t.loadFailed : t.signedOut}</p>
+        {meState.status === "failed" ? (
+          <LoadFailed className={styles.note} text={t.loadFailed} />
+        ) : (
+          <p className={styles.note}>{t.signedOut}</p>
+        )}
       </div>
     );
   }
@@ -222,7 +228,10 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           { n: data.stats?.newPlayers, label: t.newPlayers },
         ].map((stat) => (
           <li key={stat.label} className={styles.stat}>
-            <span className={styles.statNumber}>{stat.n ?? " "}</span>
+            <span className={styles.statNumber}>
+              {stat.n ??
+                (data.stats === undefined ? <span className={styles.waiting} aria-hidden="true" /> : " ")}
+            </span>
             <span className={styles.statLabel}>{stat.label}</span>
           </li>
         ))}
@@ -464,6 +473,24 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
             />
           </svg>
         </button>
+        {/* The number the WhatsApp bot knows you by (COURTAL-278); not where the site has no WhatsApp. */}
+        {whatsApp && (whatsApp.available || whatsApp.linkedAt) ? (
+          <button type="button" className={styles.settingsRow} onClick={() => openSheet(WHATSAPP_SHEET)}>
+            <span>WhatsApp</span>
+            <span className={styles.settingsValue}>
+              {whatsApp.linkedAt ? messages.whatsapp.linked : messages.whatsapp.notLinked}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
+              <path
+                d="M9 5l7 7-7 7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        ) : null}
         {/* The players you blocked, with Unblock (COURTAL-171) */}
         <button type="button" className={styles.settingsRow} onClick={() => openSheet(BLOCKED_SHEET)}>
           <span>{messages.safety.blockedPeople}</span>

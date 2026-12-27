@@ -71,6 +71,7 @@ const message = (changes: Record<string, unknown> = {}) => ({
   gameId: GAME,
   chatId: null,
   groupId: null,
+  courtBookingId: null,
   url: "https://courtal.ro/g/EVKA9M",
   tag: "n-4e5f6a7b",
   ...changes,
@@ -112,6 +113,13 @@ describe("the service worker", () => {
     await sw.push(message({ type: "chat_message", chatId: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4" }));
     await sw.tap();
     expect(sw.scope.clients.openWindow).toHaveBeenCalledWith(`/?sheet=chat:${GAME}`);
+  });
+
+  it("opens the court booking for one the venue moved", async () => {
+    const id = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+    await sw.push(message({ type: "court_booking_moved", gameId: null, courtBookingId: id }));
+    await sw.tap();
+    expect(sw.scope.clients.openWindow).toHaveBeenCalledWith(`/?sheet=booking:${id}`);
   });
 
   it("opens the sheet in a Courtal page that is already open, on top of where the person is", async () => {

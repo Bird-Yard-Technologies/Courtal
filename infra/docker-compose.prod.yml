@@ -74,6 +74,9 @@ services:
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_DISPLAY_NUMBER: ${WHATSAPP_DISPLAY_NUMBER:-}
+      WHATSAPP_TEMPLATE_REMINDER: ${WHATSAPP_TEMPLATE_REMINDER:-}
+      WHATSAPP_TEMPLATE_MOVED: ${WHATSAPP_TEMPLATE_MOVED:-}
+      WHATSAPP_TEMPLATE_CANCELLED: ${WHATSAPP_TEMPLATE_CANCELLED:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
       OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-none}
@@ -100,6 +103,8 @@ services:
         condition: service_healthy
     environment:
       COURTAL_API_URL: http://backend:8080
+      # "enforce" blocks scripts that do not belong to a page; "report" only says so in the browser's console.
+      COURTAL_SCRIPT_POLICY: ${COURTAL_SCRIPT_POLICY:-report}
 
   # The only service with public ports. HTTPS certificates are kept in the caddy-data volume.
   proxy:

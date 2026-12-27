@@ -116,6 +116,8 @@ jobs:
         env:
           COURTAL_API_URL: http://localhost:4010
           COURTAL_GALLERY: "on"
+          # Blocks scripts that do not belong, as web/playwright.config.ts does.
+          COURTAL_SCRIPT_POLICY: enforce
           # The same made-up Google client id and Maps key as web/playwright.config.ts gives its own build: the tests
           # stand in for Google's scripts and map. Keep the two in step.
           NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e.apps.googleusercontent.com

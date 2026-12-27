@@ -118,9 +118,11 @@ class AssistantTest {
                     new BotTest.SportNames(),
                     BotTest.CLOCK,
                     JsonMapper.builder().build(),
-                    budget),
+                    budget,
+                    null),
             voice,
-            budget);
+            budget,
+            null);
 
     private BotTest.Sent write(String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", text, null));
@@ -128,7 +130,7 @@ class AssistantTest {
     }
 
     private BotTest.Sent tap(String choice, String title) {
-        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", title, choice));
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), ANDREI, "Andrei", title, sender.newest(choice)));
         return sender.last();
     }
 
@@ -144,14 +146,17 @@ class AssistantTest {
 
         assertThat(model.lastContext).contains("2026-12-17 THURSDAY (tomorrow)").contains("Romanian");
         assertThat(model.answers.getFirst().content()).contains("\"venue_id\":\"" + VENUE + "\"");
-        assertThat(booked.body())
-                .isEqualTo("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00, la Baza demo Courtal, pe numele "
-                        + "Andrei. Baza demo Courtal vede numele și numărul tău de telefon.");
+        assertThat(booked.body()).isEqualTo("""
+                        Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00, la Baza demo Courtal, pe numele Andrei.
+                        100 de lei. Plătești la bază.
+                        Poți anula aici până joi 17 decembrie la 15:00.
+                        Baza demo Courtal vede numele și numărul tău de telefon.""");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
         UUID id = calendar.upcoming("+" + ANDREI).getFirst().id();
         assertThat(booked.choices()).containsExactly("c:" + id);
 
-        assertThat(tap("c:" + id, "Anulează").body()).startsWith("Am anulat:");
+        assertThat(tap("c:" + id, "Anulează").body()).startsWith("Anulez rezervarea: Teren 1");
+        assertThat(tap("cy:" + id, "Anulează").body()).startsWith("Am anulat:");
         assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
     }
 
@@ -180,7 +185,7 @@ class AssistantTest {
 
         assertThat(moved.body())
                 .isEqualTo("Am mutat rezervarea: acum Teren 1, joi 17 decembrie, 20:00-21:00, la Baza demo Courtal. "
-                        + "Înainte era joi 17 decembrie, 19:00-20:00.");
+                        + "Înainte era joi 17 decembrie, 19:00-20:00. Prețul e 100 de lei.");
         assertThat(calendar.upcoming("+" + ANDREI)).singleElement().satisfies(b -> {
             assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-17T18:00:00Z"));
             assertThat(b.customerName()).isEqualTo("Andrei");
@@ -231,6 +236,14 @@ class AssistantTest {
     }
 
     @Test
+    void remindersAreTurnedOnInAnyWords() {
+        model.then(call("set_reminders", Map.of("on", true)));
+        assertThat(write("vreau iar să-mi amintești de rezervări").body())
+                .startsWith("Gata. Îți reamintesc aici de fiecare rezervare");
+        assertThat(chats.reminders).containsValue(true);
+    }
+
+    @Test
     void cancelBookingWithoutAWaitingQuestionIsRefused() {
         UUID mine = calendar.book(
                         DemoCalendar.VENUE_ID,
@@ -251,16 +264,19 @@ class AssistantTest {
         model.then(say("Ce vrei să joci?"));
         write("Rezervare demo");
         // The button flow: sport, day, length, time, name, then the confirmation waits.
+        tap("menu:new", "Rezervare nouă");
         tap("s:tennis", "Tenis");
         tap("d:2026-12-17", "Mâine");
         tap("l:60", "60 min");
+        tap("m:1", "Mai târziu");
+        tap("m:2", "Mai târziu");
         tap(
                 "t:"
                         + java.time.LocalDateTime.parse("2026-12-17T19:00")
                                 .atZone(Texts.ZONE)
                                 .toEpochSecond(),
                 "19:00");
-        assertThat(tap("n:profile", "Andrei").choices()).containsExactly("ok", "chg");
+        assertThat(tap("n:profile", "Andrei").choices()).containsExactly("ok", "chg", "more");
 
         model.then(call("book", booking("2026-12-17", "19:00")));
         BotTest.Sent booked = write("e ok");
@@ -334,8 +350,8 @@ class AssistantTest {
         assertThat(model.answers.getFirst().content()).contains(mine.toString()).contains("19:00-20:00");
         assertThat(ask.body())
                 .isEqualTo("Anulez rezervarea: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo " + "Courtal?");
-        assertThat(ask.choices()).containsExactly("c:" + mine, "keep");
-        assertThat(tap("c:" + mine, "Anulează").body()).startsWith("Am anulat:");
+        assertThat(ask.choices()).containsExactly("cy:" + mine, "keep");
+        assertThat(tap("cy:" + mine, "Anulează").body()).startsWith("Am anulat:");
         assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
     }
 
@@ -370,6 +386,45 @@ class AssistantTest {
         model.thenFail();
         assertThat(write("tenis mâine").body()).isNotEmpty();
         assertThat(sender.last().choices()).isNotEmpty();
+    }
+
+    @Test
+    void questionsAboutTheClubAreAnsweredFromWhatIsKnown() {
+        model.then(call("venue_info", Map.of("venue_id", VENUE)))
+                .then(say("Joi la 19 ora costă 140 de lei, sau 120 de lei cu abonament. Vrei să rezervi?"));
+
+        assertThat(write("Rezervare demo cât costă ora joi la 19?").body())
+                .isEqualTo("Joi la 19 ora costă 140 de lei, sau 120 de lei cu abonament. Vrei să rezervi?");
+
+        ToolAnswer known = model.answers.getFirst();
+        assertThat(known.error()).isFalse();
+        assertThat(known.content())
+                .contains("\"prices_are_for\":\"miercuri 16 decembrie\"")
+                .contains("{\"hours\":\"08:00-18:00\",\"one_hour\":\"100 de lei\"}")
+                .contains(
+                        "{\"hours\":\"18:00-22:00\",\"one_hour\":\"140 de lei\",\"one_hour_for_members\":\"120 de lei\"}")
+                .contains("\"vineri 18 decembrie\":\"08:00-22:00\"")
+                .contains("\"duminică 20 decembrie\":\"closed: Turneu\"")
+                .contains("Strada Exemplu 1, Cluj-Napoca")
+                .contains("Parcare gratuită.")
+                // For what is not known, such as whether a court is covered.
+                .contains("\"covered\":\"not known\"")
+                .contains("\"if_not_here\":\"Sună la Baza demo Courtal: 0264 000 000.\"");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void theClubsPricesAreKnownForAYearAheadAndNotForThePast() {
+        for (String date : List.of("2026-12-15", "2027-12-17", "vara")) {
+            model.then(call("venue_info", Map.of("venue_id", VENUE, "date", date)))
+                    .then(say("Pentru ce zi?"));
+            write("Rezervare demo cât costă?");
+            assertThat(model.answers.getLast().error()).as(date).isTrue();
+        }
+        model.then(call("venue_info", Map.of("venue_id", VENUE, "date", "2027-06-01")))
+                .then(say("100 de lei."));
+        write("Rezervare demo cât costă vara?");
+        assertThat(model.answers.getLast().content()).contains("marți 1 iunie");
     }
 
     @Test
@@ -435,7 +490,7 @@ class AssistantTest {
                 .first()
                 .isEqualTo(
                         "Ai ajuns la limita lunii pentru mesaje scrise și vocale. Le înțeleg din nou din 1 ianuarie. "
-                                + "Până atunci, totul merge cu butoane.");
+                                + "Până atunci, poți rezerva terenuri cu butoane.");
         assertThat(sender.last().choices()).isNotEmpty();
         // The model was never asked.
         assertThat(model.script).hasSize(1);
@@ -494,7 +549,7 @@ class AssistantTest {
     void aGreetingWithoutTheModelStartsABooking() {
         budget.answers.add(Left.SPENT);
         write("Salut");
-        assertThat(sender.last().body()).startsWith("La ce bază vrei să rezervi?");
+        assertThat(sender.last().body()).startsWith("Salut. Aici poți rezerva un teren");
     }
 
     @Test
@@ -502,7 +557,7 @@ class AssistantTest {
         write("Rezervare demo");
         model.then(new Reply("Canberra este capitala.", List.of(new ToolCall("c", "off_topic", Map.of())), false, 0));
         assertThat(write("care e capitala Australiei?").body())
-                .isEqualTo("Te pot ajuta doar cu terenuri și rezervări. Ce vrei să joci și când?");
+                .isEqualTo("Te pot ajuta doar cu terenuri, rezervări și jocuri. Ce vrei să joci și când?");
 
         // The next message does not carry it along.
         model.then(say("Ce sport joci?"));

@@ -35,6 +35,7 @@ export const GALLERY: readonly GalleryEntry[] = [
       "DayButton",
       "TimeTile",
       "FormPart",
+      "LoadFailed",
     ],
   },
   {
@@ -65,14 +66,14 @@ export const GALLERY: readonly GalleryEntry[] = [
     href: "/gallery/cards",
     title: "Cards",
     about: "The game card in each state, the venue card and the avatars.",
-    components: ["GameCard", "VenueCard", "Avatar", "Photo"],
+    components: ["GameCard", "CardRow", "CardRowItem", "CardPlaceholders", "VenueCard", "Avatar", "Photo"],
   },
   {
     href: "/",
     title: "App shell",
     about:
       "The four tabs with the tab bar, the side rail on desktop, the light map on Home and a sample sheet on each tab.",
-    components: ["AppShell", "MapBackground", "MapCredit"],
+    components: ["AppShell", "MapBackground", "MapCredit", "PlaceMap"],
   },
   {
     href: "/welcome",

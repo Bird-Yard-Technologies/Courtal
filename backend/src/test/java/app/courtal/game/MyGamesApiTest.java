@@ -2,6 +2,7 @@ package app.courtal.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.http.HttpRequest;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +53,26 @@ class MyGamesApiTest extends GameTestSupport {
         JsonNode game = create(andrei, football(tomorrow, time, false));
         ok(joinByLink(mara, game, position));
         return game;
+    }
+
+    /** COURTAL-321: a Romanian account on an English page, and the other way round. */
+    @Test
+    void titlesFollowThePageAndNotTheAccount() throws Exception {
+        playedTogether("19:00", "def");
+        assertThat(titleFor(mara, "joined", null)).startsWith("Fotbal");
+        assertThat(titleFor(mara, "joined", "en")).startsWith("Football");
+        assertThat(titleFor(andrei, "organised", null)).startsWith("Football");
+        assertThat(titleFor(andrei, "organised", "ro-RO,ro;q=0.9,en;q=0.8")).startsWith("Fotbal");
+        assertThat(titleFor(andrei, "organised", "*")).startsWith("Football");
+    }
+
+    private String titleFor(Person who, String role, String acceptLanguage) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(url("/api/v1/me/games?role=" + role))
+                .header("Authorization", "Bearer " + who.token());
+        if (acceptLanguage != null) {
+            b.header("Accept-Language", acceptLanguage);
+        }
+        return ok(send(b.build())).get("items").get(0).get("title").asString();
     }
 
     @Test

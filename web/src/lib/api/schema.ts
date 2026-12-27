@@ -294,6 +294,8 @@ export interface paths {
          * Delete my account
          * @description Deletes the account and its personal data, and signs out every session. It cannot be undone, so the client
          *     asks the person first and then sends `confirm=true`. In games, the person's name is replaced by "Former player".
+         *     Courts booked in the app that have not started are cancelled, and the venue keeps neither the name nor the
+         *     number of any booking made in the app.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -548,7 +550,8 @@ export interface paths {
          *     - with `court: find_later`, `day` and `startTime` are replaced by `candidateDays` and `timeWindowIds`;
          *     - `openToEveryone` publishes only the `publicPositionIds` that still have free spots;
          *     - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2);
-         *     - `groupId` makes it a game of one of my groups ("For a group"), whose members sign up for it.
+         *     - `groupId` makes it a game of one of my groups ("For a group"), whose members sign up for it;
+         *     - `courtBooking` books the court in the same step. If the time was just taken, no game is made.
          */
         post: operations["createGame"];
         delete?: never;
@@ -583,6 +586,9 @@ export interface paths {
          *       weekday and time. `repeat: once` ends the series; switching between `weekly` and `biweekly` changes it.
          *
          *     For a game that is not in a series, `scope` is ignored, and turning `repeat` on starts a series from it.
+         *
+         *     When a game with a court booked goes to another time or place, `courtBooking` has to say what happens to the
+         *     court; without it the answer is `court-booked` and nothing is changed.
          */
         put: operations["updateGame"];
         post?: never;
@@ -1295,6 +1301,8 @@ export interface paths {
          * Send a request
          * @description "Send request" on the Find a match sheet. The request stays open until the person cancels it; matches are
          *     listed with `GET /api/v1/me/match-requests/{requestId}/matches`.
+         *     Sending the same search again while its request is open does not make another one: the open one comes back
+         *     with 200.
          */
         post: operations["createMatchRequest"];
         delete?: never;
@@ -1574,6 +1582,191 @@ export interface paths {
         get: operations["getVenue"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venueId}/court-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A venue's free and taken times on a day
+         * @description Every start inside the opening hours for this sport and length, soonest first. Times too close to now are left
+         *     out, and a day the venue is closed has none. A taken time never says who has it or why.
+         */
+        get: operations["getCourtTimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My court bookings
+         * @description Made in the app, or from the WhatsApp number linked to my account.
+         *     - `upcoming`: confirmed ones that have not ended, soonest first.
+         *     - `past`: ended or cancelled ones, newest first.
+         */
+        get: operations["getMyCourtBookings"];
+        put?: never;
+        /**
+         * Book a court
+         * @description Confirmed at once. The first free court in the venue's order is booked. Paid at the venue, never here.
+         *
+         *     Send a new `idempotencyKey` for each booking the player makes, and the same one when repeating a request that
+         *     got no answer: it then returns the booking already made.
+         */
+        post: operations["bookCourt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        /** One of my court bookings */
+        get: operations["getMyCourtBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-bookings/{bookingId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move my booking to another time
+         * @description At the same venue, for the same sport, following the same rules as a new booking, and until `changeUntil`. The
+         *     old time is given up only when the new one is booked. The price is the new time's.
+         */
+        post: operations["moveMyCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-bookings/{bookingId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel my booking
+         * @description Until `changeUntil`; after that only the venue can. One already cancelled is fine.
+         */
+        post: operations["cancelMyCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether my WhatsApp is linked
+         * @description The number itself is never in an answer.
+         */
+        get: operations["getMyWhatsApp"];
+        put?: never;
+        post?: never;
+        /**
+         * Unlink my WhatsApp
+         * @description Bookings made from that number no longer show in my account; the venue still has them. Fine when nothing is
+         *     linked.
+         */
+        delete: operations["unlinkMyWhatsApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/whatsapp/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn reminders on WhatsApp on or off
+         * @description A booked court is reminded 24 hours and 3 hours before (decision D35), on WhatsApp while a number is linked. Off,
+         *     the reminders come in Courtal instead, as the settings for `court_booking_reminder` say. The player can also
+         *     write it to the bot.
+         */
+        put: operations["setWhatsAppReminders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/whatsapp/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a WhatsApp link with a one-time code
+         * @description Opens a chat with Courtal's bot with the code typed in. When the player sends it from their own WhatsApp, the
+         *     bot names this account and asks whether to link the number to it; a number linked to another account moves to
+         *     this one. The code works once, for 15 minutes, and a new one replaces it.
+         */
+        post: operations["startWhatsAppLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1990,7 +2183,8 @@ export interface paths {
         /**
          * My payment request for a game
          * @description What a player owes for a game, with the organiser's Revolut link or IBAN. The payment details appear only here,
-         *     to the player the request is for, never in public views. 404 `payment-not-found` when I have no request.
+         *     to the player the request is for, never in public views. 204 when I am in the game and have no request, 404
+         *     `payment-not-found` for anyone else.
          */
         get: operations["getMyPayment"];
         put?: never;
@@ -2786,7 +2980,8 @@ export interface paths {
         /**
          * The bookings and blocked times of a day or a week
          * @description The day view asks for one day and every court; the week view for seven days and one court. Everything that
-         *     starts on those days in `Europe/Bucharest` is in the answer, without paging. Cancelled bookings are left out.
+         *     is on those days in `Europe/Bucharest`, also in part, is in the answer, without paging: a booking past
+         *     midnight is on both its days. Cancelled bookings are left out.
          *
          *     The screens ask again every 30 seconds while they are open, so WhatsApp bookings appear by themselves.
          */
@@ -2816,9 +3011,56 @@ export interface paths {
          *       players. The booking can start earlier today, but not on a day before today.
          *     - **What nobody may go past:** a court holds one booking or block at a time, else `409` `slot-taken`. One may
          *       start exactly when the other ends.
-         *     - **The price** is the court's price per hour times the length, rounded up to the whole leu.
+         *     - **The price** follows the venue's prices (`PUT /api/v1/management/prices`) for that court, day and hours, and
+         *       the court's own price per hour for any time they leave out. It is rounded up to the whole leu.
+         *     - **Trying again** after an answer that never arrived is safe: the very same booking, sent again within ten
+         *       minutes, answers with the one that was saved. The same goes for blocked times.
          */
         post: operations["createCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See which weeks are free
+         * @description For a booking that repeats every week, before it is saved or changed: each week, and whether the court is free
+         *     then. Nothing is saved. The bookings that would move along do not count as taking the court.
+         */
+        post: operations["checkBookingWeeks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a booking that repeats every week
+         * @description Saves a booking for each week, all or none, by the rules of `POST /api/v1/management/bookings`. Each has its
+         *     own price, and can later be moved, paid or cancelled on its own.
+         *
+         *     A week that is taken and not in `skip` is `409` `slot-taken`, and nothing is saved: check the weeks again.
+         */
+        post: operations["createWeeklyBookings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2868,15 +3110,20 @@ export interface paths {
         head?: never;
         /**
          * Change a booking, or mark it
-         * @description Everything on the booking can change, also after it has passed. "Am încasat" sends only `paid`, and "Nu a
+         * @description Everything on the booking can change, also after it has passed. "Încasat numerar" sends only `paidWith`, and "Nu a
          *     venit" only `noShow`, next to the `version`.
          *
          *     - **Two admins at once:** `version` is the one on the booking the admin was looking at. When the booking has
          *       changed since, the answer is `409` `booking-changed` and nothing is saved: load the schedule again.
          *     - **Moving it** to another court or time follows the same rules as adding one.
-         *     - **The price** is worked out again only when the court or the length changes, at the court's price of today.
+         *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
+         *       number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
+         *       until they change it, or go back with `usualPrice`.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
+         *     - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
+         *       time. `paid` and `noShow` are only ever about this one. All or none are saved: when one of those weeks is
+         *       taken and not in `skip`, the answer is `409` `slot-taken`.
          */
         patch: operations["updateCourtBooking"];
         trace?: never;
@@ -2894,10 +3141,77 @@ export interface paths {
         put?: never;
         /**
          * Cancel a booking
-         * @description Frees the court at once and cannot be undone: the screen asks first. The player of a WhatsApp booking gets a
+         * @description Frees the court at once: the screen asks first. The player of a WhatsApp booking gets a
          *     message. Cancelling a booking that is already cancelled is fine, whatever its `version`.
+         *     With `following`, the next weeks of a booking that repeats are cancelled too.
          */
         post: operations["cancelCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/{bookingId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a cancelled booking back
+         * @description As it was, at the same price, while its court is still free and its day has not passed. Its player hears it,
+         *     as with any other change. Bringing back one that is not cancelled is fine, whatever its `version`.
+         */
+        post: operations["restoreCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/player-changes/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that what players did was seen
+         * @description Takes them out of the schedule's `playerChanges`, for everyone at the venue. Something the player did after
+         *     `at` stays.
+         */
+        post: operations["playerChangesSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/{bookingId}/called": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that the player was called
+         * @description Takes the booking out of the schedule's `playersToCall`. Fine when it is not in there.
+         */
+        post: operations["playerWasCalled"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2919,6 +3233,47 @@ export interface paths {
          *     another block (`409` `slot-taken`), and not on a day before today.
          */
         post: operations["createCourtBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/blocks/series/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See which times of a repeating block are free
+         * @description Nothing is saved. For the screen to list the days it could not take.
+         */
+        post: operations["checkBlockSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/blocks/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block a time on several courts or days
+         * @description For a tournament over several days, or a lesson every week. A booking is never covered: a court and day that
+         *     is taken is left out and comes back in `taken`. At most 500 times at once.
+         */
+        post: operations["createBlockSeries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3014,6 +3369,126 @@ export interface paths {
          *     has every court of the venue exactly once, else `400`.
          */
         put: operations["setCourtOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/app-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let players book in the Courtal app, or stop it
+         * @description Off for a new venue: turn it on once the bookings the venue already has are in the calendar, or courts get
+         *     booked twice. While it is off, the app does not offer the venue's courts. Bookings already made stay, and
+         *     their players can still cancel them. A venue that is not in Courtal's list (`courtalVenueId`) never shows in
+         *     the app.
+         */
+        put: operations["setManagedVenueAppBookings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say what players should know about the venue
+         * @description A short text in the venue's own words, such as parking, changing rooms and rackets to rent. The WhatsApp bot
+         *     answers players' questions with it, in their language.
+         */
+        put: operations["setManagedVenueAbout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The venue's members
+         * @description Customers with a membership ("abonament"), by name, also those whose membership has ended. Only the venue's
+         *     admins ever see who is a member.
+         */
+        get: operations["getCourtMembers"];
+        put?: never;
+        /**
+         * Add a member
+         * @description From then on, a booking with this phone number costs the member's price when the membership is valid on the
+         *     day it starts, whether an admin, the WhatsApp bot or the player in the app makes it. Bookings already made
+         *     keep their price.
+         */
+        post: operations["addCourtMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a member
+         * @description Replaces the whole row. Renew a membership, or end it early, with its last day. Bookings already made keep
+         *     their price.
+         */
+        put: operations["updateCourtMember"];
+        post?: never;
+        /**
+         * Delete a member
+         * @description For one added by mistake, or who asks for their data to be deleted. Their bookings stay.
+         */
+        delete: operations["deleteCourtMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the venue's prices by hour, day and season
+         * @description Replaces all of them. For each part of a booking, the first price in the list that covers its court, day and
+         *     hour counts, plus the first extra that does. A time no price covers costs the court's own `pricePerHourRon`.
+         *     Bookings already made keep their price.
+         */
+        put: operations["setManagedPrices"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3271,7 +3746,7 @@ export interface paths {
         /**
          * Delete the names and phones of all customers of a venue
          * @description Only for the team; anyone else gets 403. Every booking of the venue loses its customer's name and phone and
-         *     keeps the rest. It cannot be undone.
+         *     keeps the rest, and its members are deleted. It cannot be undone.
          */
         post: operations["anonymiseVenueCustomers"];
         delete?: never;
@@ -3292,7 +3767,8 @@ export interface paths {
         /**
          * Delete a customer's name and phone
          * @description Only for the team; anyone else gets 403. For someone who asks Courtal to delete their data: every booking with
-         *     this phone number, at every venue, loses the name and the phone and keeps the rest. It cannot be undone.
+         *     this phone number, at every venue, loses the name and the phone and keeps the rest, and their memberships
+         *     are deleted. It cannot be undone.
          */
         post: operations["anonymiseCustomer"];
         delete?: never;
@@ -3612,6 +4088,8 @@ export interface components {
             phone: string | null;
             /** @description Photo addresses, the main one first. */
             photos: string[];
+            /** @description How its courts are booked in Courtal (decision D35). `null` when they are not. */
+            courtBooking: components["schemas"]["VenueCourtBooking"] | null;
         };
         /** @description A page of venues. */
         VenuesList: {
@@ -3672,6 +4150,8 @@ export interface components {
              */
             cityId: string;
             cityName: string;
+            /** @description The middle of the place, to centre a map on. The same for everyone, so it says nothing about a player. */
+            centre: components["schemas"]["Point"];
         };
         PlacesList: {
             items: components["schemas"]["Place"][];
@@ -4027,6 +4507,11 @@ export interface components {
          *     - `sign_up_reminder`: the members of a group who have not answered (not signed up and not said "Not this
          *       week"), once, 3 hours before sign-up for a game closes (decision D29, Q5). Skipped when sign-up opens later
          *       than that.
+         *     - `court_booking_moved`, `court_booking_cancelled`: the player who booked a court in the app, when the venue
+         *       moved or cancelled it (decision D35). Bookings made on WhatsApp are told there instead.
+         *     - `court_booking_reminder`: whoever booked a court, 24 hours and 3 hours before (decision D35), unless WhatsApp
+         *       reminds them. One that would go out between 22:00 and 08:00 goes at 20:00 the evening before. A game with a
+         *       booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -4036,9 +4521,11 @@ export interface components {
          *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
          *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
          *       `https://courtal.app/g/{code}`.
+         *     - `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
+         *       (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4060,6 +4547,11 @@ export interface components {
              * @description The group to open on tap, for the group types; `null` otherwise.
              */
             groupId: string | null;
+            /**
+             * Format: uuid
+             * @description My court booking to open on tap, for the court booking types; `null` otherwise.
+             */
+            courtBookingId: string | null;
             /** @description How many events this notification groups. */
             count: number;
             read: boolean;
@@ -4127,8 +4619,14 @@ export interface components {
              */
             groupId: string | null;
             /**
+             * Format: uuid
+             * @description The court booking, for the court booking types; `null` otherwise.
+             */
+            courtBookingId: string | null;
+            /**
              * @description Where to go on click: the game's link (`https://courtal.app/g/{code}`) when there is a game, the group
-             *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, otherwise the website.
+             *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, the booking
+             *     (`https://courtal.app/bookings/{courtBookingId}`) for the court booking types, otherwise the website.
              */
             url: string;
             /** @description The same for every update of one notification. */
@@ -4472,6 +4970,8 @@ export interface components {
              *     (`sendReport` with `gameId`).
              */
             notes: string | null;
+            /** @description The court booked for it; left out when none is. */
+            courtBooking?: components["schemas"]["GameCourt"];
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
@@ -4575,9 +5075,15 @@ export interface components {
             positionsEnabled: boolean;
             levelId: components["schemas"]["LevelId"];
             cityId: string;
-            /** @description A venue from the reference data that hosts the sport. Either this or `customVenueName`. */
+            /**
+             * @description A venue from the reference data that hosts the sport. Either this or `customVenueName`; neither for
+             *     `find_later` without a court yet.
+             */
             venueId?: string | null;
-            /** @description A place the organiser typed. Either this or `venueId`. */
+            /**
+             * @description A place the organiser typed. Either this or `venueId`; neither for `find_later` without a
+             *     court yet.
+             */
             customVenueName?: string | null;
             court: components["schemas"]["CourtStatus"];
             /**
@@ -4631,6 +5137,60 @@ export interface components {
              *     A phone number, an email address or a link in the text is refused with a validation error on `notes`.
              */
             notes?: string | null;
+            /**
+             * @description The game's court in the venue's calendar (decision D35), only with `court: have` at a venue with
+             *     `courtBooking`. Left out or `null`: no court is booked, and one already booked stays as it is.
+             */
+            courtBooking?: components["schemas"]["GameCourtInput"] | null;
+        };
+        /**
+         * @description What happens to the game's court, in one step with the game: when it is refused, the game is not made or changed
+         *     either. The court is for this game only, not for the next ones of its series.
+         */
+        GameCourtInput: {
+            /**
+             * @description - `book`: books a court for the game's day, time and length, at `priceRon`, with a new `idempotencyKey`. The
+             *       same key sent again with `createGame` gives the game already made.
+             *     - `use`: `bookingId`, a coming booking of mine at the same venue, for the same sport, start and length.
+             *
+             *     Only when editing a game that has a court:
+             *     - `move`: moves the booking to the game's new time, at `priceRon`.
+             *     - `leave`: the game goes on without it, and the booking stays mine.
+             *     - `cancel`: cancels the booking.
+             * @enum {string}
+             */
+            action: "book" | "use" | "move" | "leave" | "cancel";
+            /**
+             * Format: int32
+             * @description `book` and `move`: the price the player saw in `getCourtTimes`.
+             */
+            priceRon?: number | null;
+            /**
+             * Format: uuid
+             * @description `book` only.
+             */
+            idempotencyKey?: string | null;
+            /**
+             * Format: uuid
+             * @description `use` only.
+             */
+            bookingId?: string | null;
+        };
+        /**
+         * @description The court booked for a game. When the venue moved it, its times differ from the game's until the organiser
+         *     changes the game.
+         */
+        GameCourt: {
+            /**
+             * Format: uuid
+             * @description For `getMyCourtBooking`, for the organiser only; `null` for everyone else.
+             */
+            bookingId: string | null;
+            courtName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
         };
         /** @description Someone holding a spot. First name only; never contact details or last names. */
         RosterPlayer: {
@@ -4661,6 +5221,7 @@ export interface components {
         Venue: {
             /** @description `null` for a place the organiser typed. */
             id?: string | null;
+            /** @description Empty for a "Find one later" game that has no court yet. */
             name: string;
         };
         /** @description A game as its organiser sees it. */
@@ -4712,6 +5273,8 @@ export interface components {
             lateCancelHours: components["schemas"]["LateCancelHours"] | null;
             /** @description Notes for players (`GameInput.notes`). `null` when there are none. */
             notes: string | null;
+            /** @description The court booked for it; left out when none is. */
+            courtBooking?: components["schemas"]["GameCourt"];
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -4749,6 +5312,7 @@ export interface components {
             sportId: string;
             formatId: string;
             organiserFirstName: string;
+            /** @description Empty for a "Find one later" game that has no court yet. */
             venueName: string;
             levelId: components["schemas"]["LevelId"];
             court: components["schemas"]["CourtStatus"];
@@ -4764,6 +5328,11 @@ export interface components {
             players: components["schemas"]["InvitePlayer"][];
             /** @description `null` when signed out or not in the game. */
             myStatus: components["schemas"]["MyInviteStatus"] | null;
+            /**
+             * Format: uuid
+             * @description The game, to open it in the app. `null` when `myStatus` is `null`.
+             */
+            gameId: string | null;
             /**
              * @description Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
              *     links. `null` when there are none.
@@ -5536,7 +6105,11 @@ export interface components {
             /** @description From today on, soonest first. */
             closedDays: components["schemas"]["ClosedDay"][];
             bookingRules: components["schemas"]["ManagedBookingRules"];
+            prices: components["schemas"]["ManagedPrices"];
             whatsapp: components["schemas"]["ManagedVenueWhatsApp"];
+            appBookings: components["schemas"]["ManagedVenueAppBookings"];
+            /** @description What the venue tells players about itself. `null` when it wrote nothing. */
+            about: string | null;
         };
         /**
          * @description The venue's link name, unique among the venues that use the calendar: the word in its WhatsApp message
@@ -5574,12 +6147,251 @@ export interface components {
             /** @description Its own hours. Left out or `null` for the venue's. */
             openingHours?: components["schemas"]["OpeningHoursInput"] | null;
         };
+        ManagedVenueAbout: {
+            /** @description Empty takes it away. */
+            about: string;
+        };
+        ManagedVenueAppBookings: {
+            enabled: boolean;
+        };
+        VenueCourtBooking: {
+            /** @description The sports its courts can be booked for. */
+            sportIds: string[];
+            rules: components["schemas"]["ManagedBookingRules"];
+            /**
+             * Format: int32
+             * @description How many courts can be booked.
+             */
+            courtCount: number;
+            /**
+             * Format: int32
+             * @description How many of them are covered. `null` while the venue has not said so for each one.
+             */
+            coveredCourts: number | null;
+            /** @description The courts' surfaces, each once. Empty while the venue has not said. */
+            surfaces: components["schemas"]["CourtSurface"][];
+            /**
+             * Format: int32
+             * @description The lowest price of an hour in the next seven days, without a membership. `null` when no court is open in
+             *     them.
+             */
+            priceFromRon: number | null;
+            openingHours: components["schemas"]["OpeningHours"];
+            /** @description The venue's own words about itself, as plain text. `null` when it wrote none. */
+            about: string | null;
+        };
+        CourtTimes: {
+            /** Format: date */
+            day: string;
+            sportId: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+            /**
+             * Format: date
+             * @description The last day of my membership ("abonament") when it is valid on this day, so the prices are a member's.
+             *     `null` otherwise.
+             */
+            memberUntil: string | null;
+            times: components["schemas"]["CourtTime"][];
+        };
+        CourtTime: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /**
+             * Format: int32
+             * @description What this booking costs, in whole RON. `null` when every court is taken then.
+             */
+            priceRon: number | null;
+        };
+        MyCourtBookingInput: {
+            venueId: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+            /**
+             * Format: int32
+             * @description The price the player saw. If it has changed, nothing is booked (`price-changed`).
+             */
+            priceRon: number;
+            /** Format: uuid */
+            idempotencyKey: string;
+        };
+        MyCourtBookingMove: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+            /**
+             * Format: int32
+             * @description The price the player saw for the new time.
+             */
+            priceRon: number;
+        };
+        MyCourtBooking: {
+            /** Format: uuid */
+            id: string;
+            /** @description The venue in Courtal's list, for its sheet. `null` when it is not in it. */
+            venueId: string | null;
+            venueName: string;
+            courtName: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+            /**
+             * Format: int32
+             * @description In whole RON, paid at the venue. Kept from when it was booked or last moved.
+             */
+            priceRon: number;
+            /** @description Whether the price is a member's ("abonament"). */
+            member: boolean;
+            /** @enum {string} */
+            status: "confirmed" | "cancelled";
+            /**
+             * @description `null` while it is confirmed.
+             * @enum {string|null}
+             */
+            cancelledBy: "me" | "venue" | null;
+            /**
+             * Format: date-time
+             * @description Until when I can move or cancel it myself.
+             */
+            changeUntil: string;
+            /**
+             * Format: uuid
+             * @description My game this court is booked for, if it is still to be played.
+             */
+            gameId: string | null;
+        };
+        MyCourtBookingsPage: {
+            items: components["schemas"]["MyCourtBooking"][];
+            nextCursor: string | null;
+        };
+        MyWhatsApp: {
+            /**
+             * Format: date-time
+             * @description `null` when no number is linked.
+             */
+            linkedAt: string | null;
+            /** @description Whether a number can be linked now. When `false`, `startWhatsAppLink` answers 503. */
+            available: boolean;
+            /** @description Whether bookings are reminded on WhatsApp. `true` while no number is linked. */
+            reminders: boolean;
+        };
+        WhatsAppReminders: {
+            enabled: boolean;
+        };
+        WhatsAppLink: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        CourtMembers: {
+            members: components["schemas"]["CourtMember"][];
+        };
+        /** @description A customer with a membership ("abonament") at a venue (COURTAL-298). */
+        CourtMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description With `+` and the country code. A member is known by it. */
+            phone: string;
+            /** Format: date */
+            firstDay: string;
+            /**
+             * Format: date
+             * @description The last day it is valid.
+             */
+            lastDay: string;
+        };
+        CourtMemberInput: {
+            name: components["schemas"]["CustomerName"];
+            /** @description Typed as people write it, as in a booking. */
+            phone: string;
+            /** Format: date */
+            firstDay: string;
+            /**
+             * Format: date
+             * @description Not before `firstDay`.
+             */
+            lastDay: string;
+        };
+        /** @description What an hour costs at a venue (COURTAL-269). */
+        ManagedPrices: {
+            prices: components["schemas"]["ManagedPrice"][];
+            /** @description Added on top of the price, for example for floodlights in the hours after dark. */
+            extras: components["schemas"]["ManagedPriceExtra"][];
+        };
+        ManagedPrice: {
+            /** @description Only these courts. Empty for every court. */
+            courtIds: string[];
+            /** @description Each once. */
+            weekdays: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** @description `HH:mm` in Romania, in 30-minute steps. */
+            fromTime: string;
+            /** @description Later than `fromTime`. `24:00` is midnight at the end of the day. */
+            toTime: string;
+            /**
+             * Format: date
+             * @description The first day it counts, or `null` for no limit.
+             */
+            firstDay: string | null;
+            /**
+             * Format: date
+             * @description The last day it counts, or `null` for no limit.
+             */
+            lastDay: string | null;
+            /**
+             * Format: int32
+             * @description In whole RON.
+             */
+            perHourRon: number;
+            /**
+             * Format: int32
+             * @description What someone with a membership ("abonament") pays. `null` when it is the same.
+             */
+            memberPerHourRon: number | null;
+        };
+        ManagedPriceExtra: {
+            /** @description Only these courts. Empty for every court. */
+            courtIds: string[];
+            /** @description Each once. */
+            weekdays: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** @description `HH:mm` in Romania, in 30-minute steps. */
+            fromTime: string;
+            /** @description Later than `fromTime`. `24:00` is midnight at the end of the day. */
+            toTime: string;
+            /**
+             * Format: date
+             * @description The first day it counts, or `null` for no limit.
+             */
+            firstDay: string | null;
+            /**
+             * Format: date
+             * @description The last day it counts, or `null` for no limit.
+             */
+            lastDay: string | null;
+            /**
+             * Format: int32
+             * @description In whole RON, for members too.
+             */
+            perHourRon: number;
+        };
         /**
-         * @description Clay ("Zgură"), hard ("Hard") or grass ("Iarbă"), the three in the approved design. The surfaces of the other
-         *     sports are added once they are agreed (COURTAL-241).
+         * @description Clay ("Zgură"), hard ("Hard") and grass ("Iarbă") are the three in the approved design, for tennis. The other
+         *     sports add artificial grass ("Gazon sintetic"), parquet ("Parchet"), asphalt ("Asfalt") and sand ("Nisip")
+         *     (COURTAL-241).
          * @enum {string}
          */
-        CourtSurface: "clay" | "hard" | "grass";
+        CourtSurface: "clay" | "hard" | "grass" | "artificial_grass" | "parquet" | "asphalt" | "sand";
         ManagedCourtSaved: {
             court: components["schemas"]["ManagedCourt"];
             outside: components["schemas"]["BookingsOutside"];
@@ -5711,6 +6523,68 @@ export interface components {
             bookings: components["schemas"]["CourtBooking"][];
             /** @description Soonest first. */
             blocks: components["schemas"]["CourtBlock"][];
+            /**
+             * @description Players who do not know that the venue moved or cancelled their booking, because no message could reach
+             *     them, whatever days were asked for. Soonest first. `playerWasCalled` takes one out.
+             */
+            playersToCall: components["schemas"]["PlayerToCall"][];
+            /** @description The cancelled bookings of these days, soonest first. `restoreCourtBooking` brings one back. */
+            cancelled: components["schemas"]["CourtBooking"][];
+            /**
+             * @description What players did on WhatsApp or in the app that nobody at the venue has seen yet, whatever days were asked
+             *     for: the last thing for each booking, newest first, until its time has passed. `playerChangesSeen` takes
+             *     them out.
+             */
+            playerChanges: components["schemas"]["PlayerChange"][];
+        };
+        PlayerChange: {
+            /** @enum {string} */
+            change: "booked" | "moved" | "cancelled";
+            /**
+             * Format: date-time
+             * @description When. Send it back to say it was seen.
+             */
+            at: string;
+            booking: components["schemas"]["CourtBooking"];
+        };
+        SeenPlayerChanges: {
+            changes: {
+                /** Format: uuid */
+                bookingId: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        CourtBookingRestore: {
+            /** Format: int32 */
+            version: number;
+        };
+        /**
+         * @description How it was paid, which also marks it as paid.
+         * @enum {string}
+         */
+        PaidWith: "cash" | "card";
+        /**
+         * Format: int32
+         * @description The staff's own price for the whole booking, in RON, instead of the venue's.
+         */
+        OwnPrice: number;
+        /** @description Only for the staff; its player never gets it. An empty text takes it off. */
+        BookingNote: string;
+        PlayerToCall: {
+            /** Format: uuid */
+            bookingId: string;
+            /** @enum {string} */
+            change: "moved" | "cancelled" | "restored";
+            customerName: string | null;
+            customerPhone: string;
+            /** @description Where the booking is now, or was when it was cancelled. */
+            courtName: string;
+            /**
+             * Format: date-time
+             * @description When it is now, or was when it was cancelled.
+             */
+            startsAt: string;
         };
         ScheduleCourt: {
             /** Format: uuid */
@@ -5752,9 +6626,11 @@ export interface components {
             customerPhone: string | null;
             /**
              * Format: int32
-             * @description In whole RON, kept from when it was booked; a new price on the court does not change it.
+             * @description In whole RON, kept from when it was booked; a later change of prices does not change it.
              */
             priceRon: number;
+            /** @description Whether the price is a member's ("abonament"). */
+            member: boolean;
             paid: boolean;
             /** @description "Nu a venit". */
             noShow: boolean;
@@ -5764,15 +6640,48 @@ export interface components {
              */
             status: "confirmed" | "cancelled";
             /**
-             * @description Who made it, an admin or a player through the bot. A `whatsapp` player hears about changes.
+             * @description Made by an admin, by a player through the WhatsApp bot, or by a player in the app. Players hear about changes.
              * @enum {string}
              */
-            source: "manual" | "whatsapp";
+            source: "manual" | "whatsapp" | "app";
             /**
              * Format: int32
              * @description Goes up with every change. Send it back when changing or cancelling the booking.
              */
             version: number;
+            /**
+             * Format: uuid
+             * @description The same on every week of a booking that repeats; `null` for one that does not.
+             */
+            seriesId: string | null;
+            /** @description The staff's own note. The player never gets it. */
+            note: string | null;
+            /** Format: date-time */
+            addedAt: string;
+            /**
+             * @description The first name of the staff member who added it. `null` when its player made it (`source`), and when it is
+             *     not known any more.
+             */
+            addedBy: string | null;
+            /**
+             * Format: date-time
+             * @description The last change, a cancellation included. `null` when nothing changed.
+             */
+            changedAt: string | null;
+            /** @description The first name of the staff member who made the last change, when known. */
+            changedBy: string | null;
+            /** @description Whether its player made the last change. */
+            changedByPlayer: boolean;
+            /**
+             * @description How it was paid. `null` when it is not, or when nobody said.
+             * @enum {string|null}
+             */
+            paidWith: "cash" | "card" | null;
+            /**
+             * @description Whether `priceRon` is the staff's own instead of the venue's price. It stays when the staff move the
+             *     booking; when its player does, it is the venue's again.
+             */
+            ownPrice: boolean;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
@@ -5786,6 +6695,9 @@ export interface components {
             lengthMinutes: components["schemas"]["CourtBookingLength"];
             /** @description Not paid when left out. */
             paid?: boolean;
+            note?: components["schemas"]["BookingNote"];
+            paidWith?: components["schemas"]["PaidWith"];
+            priceRon?: components["schemas"]["OwnPrice"];
         };
         /** @description The `version`, and only what changes. */
         CourtBookingPatch: {
@@ -5802,10 +6714,87 @@ export interface components {
             lengthMinutes?: components["schemas"]["CourtBookingLength"];
             paid?: boolean;
             noShow?: boolean;
+            note?: components["schemas"]["BookingNote"];
+            paidWith?: components["schemas"]["PaidWith"];
+            priceRon?: components["schemas"]["OwnPrice"];
+            /** @description Goes back to the venue's price, of today. Not together with `priceRon`. */
+            usualPrice?: boolean;
+            /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
+            following?: boolean;
+            skip?: components["schemas"]["SkippedDays"];
         };
         CourtBookingCancel: {
             /** Format: int32 */
             version: number;
+            /** @description Also the next weeks of a booking that repeats. Only this one when left out. */
+            following?: boolean;
+        };
+        /**
+         * @description The days of the weeks to leave out, as `POST /api/v1/management/bookings/weeks` listed them, usually the
+         *     ones that are taken.
+         */
+        SkippedDays: string[];
+        /** @description Either `until`, for a new booking that repeats, or `bookingId`, for a change from one week on. */
+        BookingWeeksCheck: {
+            /** Format: uuid */
+            courtId: string;
+            /**
+             * Format: date-time
+             * @description The first week's start, or the new start of `bookingId`.
+             */
+            startsAt: string;
+            lengthMinutes: components["schemas"]["CourtBookingLength"];
+            /**
+             * Format: date
+             * @description The last day it may be on, from a week to a year after the first one.
+             */
+            until?: string;
+            /** Format: uuid */
+            bookingId?: string;
+        };
+        BookingWeek: {
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @description Whether the court is free for the whole time. */
+            free: boolean;
+        };
+        BookingWeeks: {
+            weeks: components["schemas"]["BookingWeek"][];
+        };
+        WeeklyBookingsInput: {
+            /**
+             * Format: uuid
+             * @description Made by the caller. Sending the same one again answers with what it saved.
+             */
+            seriesId: string;
+            customerName: components["schemas"]["CustomerName"];
+            customerPhone?: components["schemas"]["CustomerPhoneInput"];
+            /** Format: uuid */
+            courtId: string;
+            /** @description Needed only when the court has several sports. */
+            sportId?: string;
+            /**
+             * Format: date-time
+             * @description The first week's start. The others start at the same local time, also when the clocks change.
+             */
+            startsAt: string;
+            lengthMinutes: components["schemas"]["CourtBookingLength"];
+            /** @description Whether every week is paid. Not paid when left out. */
+            paid?: boolean;
+            note?: components["schemas"]["BookingNote"];
+            paidWith?: components["schemas"]["PaidWith"];
+            priceRon?: components["schemas"]["OwnPrice"];
+            /**
+             * Format: date
+             * @description The last day it may be on, from a week to a year after the first one.
+             */
+            until: string;
+            skip?: components["schemas"]["SkippedDays"];
+        };
+        WeeklyBookings: {
+            bookings: components["schemas"]["CourtBooking"][];
         };
         /** @description As the admin writes it, for example "Ionescu D." or "Club juniori". */
         CustomerName: string;
@@ -5849,6 +6838,11 @@ export interface components {
              * @description Goes up with every change. Send it back when changing the block.
              */
             version: number;
+            /**
+             * Format: uuid
+             * @description The same on every blocked time saved together; `null` for one on its own.
+             */
+            seriesId: string | null;
         };
         CourtBlockInput: {
             /** Format: uuid */
@@ -5857,6 +6851,49 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             lengthMinutes: components["schemas"]["CourtBlockLength"];
+        };
+        BlockSeriesInput: {
+            /**
+             * Format: uuid
+             * @description Made by the caller. Sending the same one again answers with what it saved.
+             */
+            seriesId: string;
+            courtIds: string[];
+            reason: components["schemas"]["CourtBlockReason"];
+            /**
+             * Format: date-time
+             * @description On the first day. The others have the same local times, also when the clocks change.
+             */
+            startsAt: string;
+            lengthMinutes: components["schemas"]["CourtBlockLength"];
+            /** @enum {string} */
+            every: "day" | "week";
+            /**
+             * Format: date
+             * @description The last day it may be on. The first day itself for one day on several courts; at most 62 days after it
+             *     for every day, and 366 for every week.
+             */
+            until: string;
+        };
+        BlockTime: {
+            /** Format: uuid */
+            courtId: string;
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @description Whether nothing holds the court for any part of it. */
+            free: boolean;
+        };
+        BlockTimes: {
+            /** @description By day, then by court. */
+            times: components["schemas"]["BlockTime"][];
+        };
+        SavedBlockSeries: {
+            /** @description Soonest first. */
+            blocks: components["schemas"]["CourtBlock"][];
+            /** @description The times that were not blocked, because a booking or another block holds them. */
+            taken: components["schemas"]["BlockTime"][];
         };
         /** @description The `version`, and only what changes. */
         CourtBlockPatch: {
@@ -5871,7 +6908,7 @@ export interface components {
         };
         /**
          * Format: int32
-         * @description Up to a whole day.
+         * @description Up to a whole day, also the one that has 25 hours.
          */
         CourtBlockLength: number;
         /** @description A `Problem` that also says how many bookings are in the way. */
@@ -5987,6 +7024,105 @@ export interface components {
                  *       "title": "Not a venue admin",
                  *       "status": 403,
                  *       "detail": "This account does not manage a venue."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `venue-not-bookable`: no such venue, or its courts cannot be booked in the app. */
+        VenueNotBookable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/venue-not-bookable",
+                 *       "title": "Venue not bookable",
+                 *       "status": 404,
+                 *       "detail": "This venue cannot be booked in Courtal."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `booking-not-found`: I have no such booking. */
+        MyCourtBookingNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/booking-not-found",
+                 *       "title": "Booking not found",
+                 *       "status": 404,
+                 *       "detail": "This booking does not exist."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Nothing was changed. `type` says why:
+         *     - `slot-taken`: someone else has just taken the last free court. Load the times again.
+         *     - `price-changed`: the price is no longer the one sent. Load the times again and show the new one.
+         *     - `closed`: the venue is not open for all of that time.
+         *     - `too-soon`, `too-far-ahead`: outside the venue's rules for how early or late to book.
+         *     - `length-not-offered`, `sport-not-offered`, `not-on-the-grid`: not something the venue offers.
+         *     - `too-late-to-change`: `changeUntil` has passed. The venue can still move or cancel it.
+         *     - `booking-cancelled`: it was cancelled already, so it cannot move.
+         *     - `too-many-bookings`: the player already has 10 upcoming bookings at this venue.
+         *     - `idempotency-key-reused`: the key was used for a different booking.
+         *     - `booked-for-a-game`: the court is booked for a game, so the game's time has to change instead; or another game
+         *       is already played on it.
+         *     - `app-bookings-off`: the venue takes no bookings in the app any more, so mine cannot move. I can still cancel it.
+         */
+        CourtBookingRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/slot-taken",
+                 *       "title": "Time taken",
+                 *       "status": 409,
+                 *       "detail": "Someone has just booked this time."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `member-not-found`: no such member at this venue. */
+        CourtMemberNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/member-not-found",
+                 *       "title": "Member not found",
+                 *       "status": 404,
+                 *       "detail": "This member does not exist."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `already-a-member`: someone with this phone number is a member here. Change their dates instead. */
+        AlreadyACourtMember: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/already-a-member",
+                 *       "title": "Already a member",
+                 *       "status": 409,
+                 *       "detail": "Someone with this phone number is already a member. Change their dates instead."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -6182,7 +7318,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description I have no payment request for this game. */
+        /** @description I am not in this game and have no payment request for it. */
         PaymentNotFound: {
             headers: {
                 [name: string]: unknown;
@@ -6286,7 +7422,8 @@ export interface components {
         };
         /**
          * @description The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
-         *     or already happened (`game-past`).
+         *     or already happened (`game-past`). Its court is booked for the old time (`court-booked`), or cannot be had, with
+         *     the types of `CourtBookingRefused`.
          */
         GameConflict: {
             headers: {
@@ -6801,6 +7938,7 @@ export interface components {
         ManagedVenueId: string;
         /** @description The admin's link to the venue (`VenueAdmin.id`), not a user id. */
         VenueAdminId: string;
+        MyCourtBookingId: string;
         /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
         Cursor: string;
         /** @description How many items to return. */
@@ -7734,6 +8872,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["CourtBookingRefused"];
         };
     };
     getGame: {
@@ -7794,7 +8933,13 @@ export interface operations {
     };
     cancelGame: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Cancels the game's court too. Left out or `false`, the booking stays mine. After its `changeUntil` the answer
+                 *     is `too-late-to-change` and the game is not cancelled either.
+                 */
+                cancelCourt?: boolean;
+            };
             header?: never;
             path: {
                 gameId: components["parameters"]["GameId"];
@@ -7814,6 +8959,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
+            409: components["responses"]["CourtBookingRefused"];
         };
     };
     getGameCalendar: {
@@ -8874,6 +10020,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The same request is already open. This is it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRequest"];
+                };
+            };
             /** @description Sent. */
             201: {
                 headers: {
@@ -9227,6 +10382,321 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["VenueNotFound"];
+        };
+    };
+    getCourtTimes: {
+        parameters: {
+            query: {
+                /** @description In Europe/Bucharest, from today to `rules.maxDaysAhead` days ahead. Any other day has no times. */
+                day: string;
+                sportId: string;
+                /** @description One of `rules.lengthsMinutes`. */
+                lengthMinutes: number;
+                /**
+                 * @description My booking that I want to move: the times are then the ones it can move to. Its own time counts as free,
+                 *     and its own court comes first. `booking-not-found` when it is not mine or not at this venue.
+                 */
+                moving?: string;
+            };
+            header?: never;
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day's times. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtTimes"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["VenueNotBookable"];
+        };
+    };
+    getMyCourtBookings: {
+        parameters: {
+            query: {
+                when: "upcoming" | "past";
+                /** @description The `nextCursor` from the previous page. Leave it out for the first page. Opaque; never build one. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description How many items to return. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourtBookingsPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    bookCourt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyCourtBookingInput"];
+            };
+        };
+        responses: {
+            /** @description The booking. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["VenueNotBookable"];
+            409: components["responses"]["CourtBookingRefused"];
+        };
+    };
+    getMyCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourtBooking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MyCourtBookingNotFound"];
+        };
+    };
+    moveMyCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "startsAt": "2026-12-30T17:00:00Z",
+                 *       "lengthMinutes": 60,
+                 *       "priceRon": 150
+                 *     }
+                 */
+                "application/json": components["schemas"]["MyCourtBookingMove"];
+            };
+        };
+        responses: {
+            /** @description The moved booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MyCourtBookingNotFound"];
+            409: components["responses"]["CourtBookingRefused"];
+        };
+    };
+    cancelMyCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourtBooking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MyCourtBookingNotFound"];
+            409: components["responses"]["CourtBookingRefused"];
+        };
+    };
+    getMyWhatsApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link's state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "linkedAt": "2026-12-27T10:00:00Z",
+                     *       "available": true,
+                     *       "reminders": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MyWhatsApp"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    unlinkMyWhatsApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nothing is linked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhatsAppReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "enabled": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["WhatsAppReminders"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `whatsapp-not-linked`: no number is linked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/whatsapp-not-linked",
+                     *       "title": "WhatsApp not linked",
+                     *       "status": 409,
+                     *       "detail": "No WhatsApp number is linked to this account."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startWhatsAppLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link to open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "url": "https://wa.me/40700000000?text=Conectare%20K7M2Q9XD",
+                     *       "expiresAt": "2026-12-27T10:15:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WhatsAppLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `whatsapp-unavailable`: this server has no WhatsApp number. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/whatsapp-unavailable",
+                     *       "title": "WhatsApp unavailable",
+                     *       "status": 503,
+                     *       "detail": "WhatsApp is not available right now."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getMyStats: {
@@ -9892,6 +11362,13 @@ export interface operations {
                      */
                     "application/json": components["schemas"]["MyPayment"];
                 };
+            };
+            /** @description I am in the game and have no request. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["PaymentNotFound"];
@@ -11004,6 +12481,143 @@ export interface operations {
             409: components["responses"]["SlotTaken"];
         };
     };
+    checkBookingWeeks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                 *       "startsAt": "2026-12-18T17:00:00Z",
+                 *       "lengthMinutes": 90,
+                 *       "until": "2027-01-08"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BookingWeeksCheck"];
+            };
+        };
+        responses: {
+            /** @description The weeks, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeks": [
+                     *         {
+                     *           "day": "2026-12-18",
+                     *           "startsAt": "2026-12-18T17:00:00Z",
+                     *           "free": true
+                     *         },
+                     *         {
+                     *           "day": "2026-12-25",
+                     *           "startsAt": "2026-12-25T17:00:00Z",
+                     *           "free": false
+                     *         },
+                     *         {
+                     *           "day": "2027-01-01",
+                     *           "startsAt": "2027-01-01T17:00:00Z",
+                     *           "free": true
+                     *         },
+                     *         {
+                     *           "day": "2027-01-08",
+                     *           "startsAt": "2027-01-08T17:00:00Z",
+                     *           "free": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BookingWeeks"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
+        };
+    };
+    createWeeklyBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+                 *       "customerName": "Club juniori",
+                 *       "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                 *       "startsAt": "2026-12-18T17:00:00Z",
+                 *       "lengthMinutes": 90,
+                 *       "until": "2027-01-08",
+                 *       "skip": [
+                 *         "2026-12-25"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["WeeklyBookingsInput"];
+            };
+        };
+        responses: {
+            /** @description The bookings, soonest first. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bookings": [
+                     *         {
+                     *           "id": "3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04",
+                     *           "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "courtName": "Teren 2",
+                     *           "sportId": "tennis",
+                     *           "startsAt": "2026-12-18T17:00:00Z",
+                     *           "endsAt": "2026-12-18T18:30:00Z",
+                     *           "lengthMinutes": 90,
+                     *           "customerName": "Club juniori",
+                     *           "customerPhone": null,
+                     *           "priceRon": 180,
+                     *           "member": false,
+                     *           "paid": false,
+                     *           "noShow": false,
+                     *           "status": "confirmed",
+                     *           "source": "manual",
+                     *           "version": 1,
+                     *           "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+                     *           "note": null,
+                     *           "addedAt": "2026-12-14T08:12:00Z",
+                     *           "addedBy": "Ana",
+                     *           "changedAt": null,
+                     *           "changedBy": null,
+                     *           "changedByPlayer": false,
+                     *           "paidWith": null,
+                     *           "ownPrice": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WeeklyBookings"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["ManagedCourtNotFound"];
+            409: components["responses"]["SlotTaken"];
+        };
+    };
     searchCourtBookings: {
         parameters: {
             query?: {
@@ -11108,6 +12722,99 @@ export interface operations {
             409: components["responses"]["CourtBookingConflict"];
         };
     };
+    restoreCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "version": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtBookingRestore"];
+            };
+        };
+        responses: {
+            /** @description The booking, confirmed again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
+            409: components["responses"]["CourtBookingConflict"];
+        };
+    };
+    playerChangesSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "changes": [
+                 *         {
+                 *           "bookingId": "3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04",
+                 *           "at": "2026-12-18T09:41:12.318Z"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SeenPlayerChanges"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    playerWasCalled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
     createCourtBlock: {
         parameters: {
             query?: never;
@@ -11145,9 +12852,136 @@ export interface operations {
             409: components["responses"]["SlotTaken"];
         };
     };
-    deleteCourtBlock: {
+    checkBlockSeries: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seriesId": "5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5",
+                 *       "courtIds": [
+                 *         "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d"
+                 *       ],
+                 *       "reason": "other",
+                 *       "startsAt": "2026-12-22T15:00:00Z",
+                 *       "lengthMinutes": 60,
+                 *       "every": "week",
+                 *       "until": "2027-01-05"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BlockSeriesInput"];
+            };
+        };
+        responses: {
+            /** @description Every time it would block. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "times": [
+                     *         {
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "day": "2026-12-22",
+                     *           "startsAt": "2026-12-22T15:00:00Z",
+                     *           "free": true
+                     *         },
+                     *         {
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "day": "2026-12-29",
+                     *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "free": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BlockTimes"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["ManagedCourtNotFound"];
+        };
+    };
+    createBlockSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seriesId": "5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5",
+                 *       "courtIds": [
+                 *         "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d"
+                 *       ],
+                 *       "reason": "other",
+                 *       "startsAt": "2026-12-22T15:00:00Z",
+                 *       "lengthMinutes": 60,
+                 *       "every": "week",
+                 *       "until": "2027-01-05"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BlockSeriesInput"];
+            };
+        };
+        responses: {
+            /** @description What was blocked and what was not. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "blocks": [
+                     *         {
+                     *           "id": "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d11",
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "reason": "other",
+                     *           "startsAt": "2026-12-22T15:00:00Z",
+                     *           "endsAt": "2026-12-22T16:00:00Z",
+                     *           "lengthMinutes": 60,
+                     *           "version": 1,
+                     *           "seriesId": "5c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5"
+                     *         }
+                     *       ],
+                     *       "taken": [
+                     *         {
+                     *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "day": "2026-12-29",
+                     *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "free": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedBlockSeries"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["ManagedCourtNotFound"];
+        };
+    };
+    deleteCourtBlock: {
+        parameters: {
+            query?: {
+                /** @description Also the rest of its series from then on, on all its courts. */
+                following?: boolean;
+            };
             header?: never;
             path: {
                 blockId: string;
@@ -11397,6 +13231,240 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["CourtOrder"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    setManagedVenueAppBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "enabled": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["ManagedVenueAppBookings"];
+            };
+        };
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ManagedVenueAppBookings"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    setManagedVenueAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "about": "Parcare gratuită în fața bazei. Vestiare cu dușuri. Rachete de închiriat, 20 de lei."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ManagedVenueAbout"];
+            };
+        };
+        responses: {
+            /** @description The text as it was saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "about": "Parcare gratuită în fața bazei. Vestiare cu dușuri. Rachete de închiriat, 20 de lei."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ManagedVenueAbout"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getCourtMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "members": [
+                     *         {
+                     *           "id": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+                     *           "name": "Ionescu D.",
+                     *           "phone": "+40700000124",
+                     *           "firstDay": "2026-11-01",
+                     *           "lastDay": "2027-04-30"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CourtMembers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    addCourtMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Ionescu D.",
+                 *       "phone": "0700 000 124",
+                 *       "firstDay": "2026-11-01",
+                 *       "lastDay": "2027-04-30"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtMemberInput"];
+            };
+        };
+        responses: {
+            /** @description The member. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtMember"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            409: components["responses"]["AlreadyACourtMember"];
+        };
+    };
+    updateCourtMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Ionescu D.",
+                 *       "phone": "0700 000 124",
+                 *       "firstDay": "2026-11-01",
+                 *       "lastDay": "2027-10-31"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtMemberInput"];
+            };
+        };
+        responses: {
+            /** @description The member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtMember"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtMemberNotFound"];
+            409: components["responses"]["AlreadyACourtMember"];
+        };
+    };
+    deleteCourtMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtMemberNotFound"];
+        };
+    };
+    setManagedPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedPrices"];
+            };
+        };
+        responses: {
+            /** @description The saved prices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPrices"];
                 };
             };
             400: components["responses"]["ValidationError"];

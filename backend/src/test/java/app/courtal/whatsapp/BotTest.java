@@ -44,7 +44,26 @@ class BotTest {
     private static final String TOM = "447700900123";
 
     /** What the bot sent: the text, and the ids of the buttons or list rows under it. */
-    record Sent(String to, String body, List<String> choices, List<String> titles) {}
+    record Sent(String to, String body, List<String> choices, List<String> titles, List<String> taps) {
+
+        /** {@code taps} are the whole ids; {@code choices} leave out what each one is about (COURTAL-309). */
+        static Sent of(String to, String body, List<Choice> choices) {
+            return new Sent(
+                    to,
+                    body,
+                    choices.stream()
+                            .map(c -> c.id().replaceAll("@.*", ""))
+                            .map(id -> id.startsWith("ok:") ? "ok" : id)
+                            .toList(),
+                    choices.stream().map(Choice::title).toList(),
+                    choices.stream().map(Choice::id).toList());
+        }
+
+        /** The whole id of one of this message's buttons. */
+        String tap(String choice) {
+            return taps.get(choices.indexOf(choice));
+        }
+    }
 
     static final class RecordingSender extends WhatsAppSender {
 
@@ -58,32 +77,35 @@ class BotTest {
 
         @Override
         boolean text(String to, String body) {
-            sent.add(new Sent(to, body, List.of(), List.of()));
+            sent.add(Sent.of(to, body, List.of()));
             return true;
         }
 
         @Override
         boolean buttons(String to, String body, List<Choice> choices) {
-            sent.add(new Sent(
-                    to,
-                    body,
-                    choices.stream().map(Choice::id).toList(),
-                    choices.stream().map(Choice::title).toList()));
+            assertThat(choices).allMatch(c -> c.id().length() <= 256);
+            sent.add(Sent.of(to, body, choices));
             return true;
         }
 
         @Override
         boolean list(String to, String body, String button, List<Choice> rows) {
-            sent.add(new Sent(
-                    to,
-                    body,
-                    rows.stream().map(Choice::id).toList(),
-                    rows.stream().map(Choice::title).toList()));
+            assertThat(rows).allMatch(c -> c.id().length() <= 200);
+            sent.add(Sent.of(to, body, rows));
             return true;
         }
 
         Sent last() {
             return sent.getLast();
+        }
+
+        /** The whole id of the newest button like {@code choice}, or {@code choice} itself if none was sent. */
+        String newest(String choice) {
+            return sent.reversed().stream()
+                    .filter(s -> s.choices().contains(choice))
+                    .findFirst()
+                    .map(s -> s.tap(choice))
+                    .orElse(choice);
         }
     }
 
@@ -109,6 +131,13 @@ class BotTest {
             return c == null ? null : c.language;
         }
 
+        final Map<String, Boolean> reminders = new HashMap<>();
+
+        @Override
+        void setReminders(String phone, boolean on) {
+            reminders.put(phone, on);
+        }
+
         private static Chat copy(Chat s) {
             Chat c = new Chat(s.phone, s.language, false);
             c.history.addAll(s.history);
@@ -124,6 +153,7 @@ class BotTest {
             c.pendingCancel = s.pendingCancel;
             c.offTopic = s.offTopic;
             c.pausedUntil = s.pausedUntil;
+            c.pending = s.pending;
             return c;
         }
     }
@@ -159,9 +189,11 @@ class BotTest {
                     new SportNames(),
                     CLOCK,
                     JsonMapper.builder().build(),
-                    new FakeBudget()),
+                    new FakeBudget(),
+                    null),
             NO_VOICE,
-            new FakeBudget());
+            new FakeBudget(),
+            null);
 
     private Sent say(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));
@@ -169,7 +201,7 @@ class BotTest {
     }
 
     private Sent pick(String from, String choice) {
-        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", "", choice));
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", "", sender.newest(choice)));
         return sender.last();
     }
 
@@ -183,7 +215,7 @@ class BotTest {
     /** Takes a player from the venue's link to the confirmation of tennis on Friday at 19:00 for 60 minutes. */
     private Sent upToConfirmation(String from, String link) {
         Sent sports = say(from, link);
-        assertThat(sports.body()).startsWith("Baza demo Courtal.");
+        assertThat(sports.body()).contains("Baza demo Courtal.");
         assertThat(sports.choices()).containsExactly("s:tennis", "s:padel", "s:football");
         Sent days = pick(from, "s:tennis");
         assertThat(days.choices()).hasSize(10).first().isEqualTo("d:2026-12-16");
@@ -191,7 +223,8 @@ class BotTest {
         assertThat(lengths.choices()).containsExactly("l:60", "l:90", "l:120");
         Sent times = pick(from, "l:60");
         assertThat(times.titles()).first().isEqualTo("08:00-09:00");
-        assertThat(times.choices()).hasSize(10).last().isEqualTo("m:1");
+        assertThat(times.choices()).hasSize(10).endsWith("m:1", "e:day");
+        pick(from, "m:1");
         Sent later = pick(from, "m:2");
         assertThat(later.titles()).contains("19:00-20:00");
         return pick(from, at("2026-12-18T19:00"));
@@ -204,15 +237,21 @@ class BotTest {
         assertThat(name.choices()).containsExactly("n:profile");
 
         Sent confirm = pick(ANDREI, "n:profile");
-        assertThat(confirm.body())
-                .isEqualTo("Tenis la Baza demo Courtal, vineri 18 decembrie, 19:00-20:00, pe numele Andrei. "
-                        + "Baza demo Courtal va vedea numele și numărul tău de telefon.");
-        assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră");
+        assertThat(confirm.body()).isEqualTo("""
+                        Tenis la Baza demo Courtal, Teren 1
+                        Vineri 18 decembrie, 19:00-20:00
+                        Pe numele Andrei
+                        100 de lei. Plătești la bază.
+                        Poți anula aici până vineri 18 decembrie la 15:00.
+                        Baza demo Courtal va vedea numele și numărul tău de telefon.""");
+        assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră", "Schimbă altceva");
 
         Sent booked = pick(ANDREI, "ok");
-        assertThat(booked.body())
-                .isEqualTo("Gata, ai rezervat: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo Courtal, pe "
-                        + "numele Andrei. Baza demo Courtal vede numele și numărul tău de telefon.");
+        assertThat(booked.body()).isEqualTo("""
+                        Gata, ai rezervat: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo Courtal, pe numele Andrei.
+                        100 de lei. Plătești la bază.
+                        Poți anula aici până vineri 18 decembrie la 15:00.
+                        Baza demo Courtal vede numele și numărul tău de telefon.""");
         assertThat(booked.titles()).containsExactly("Anulează");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
         assertThat(calendar.upcoming("+" + ANDREI).getFirst().customerName()).isEqualTo("Andrei");
@@ -228,9 +267,13 @@ class BotTest {
         Sent name = upToConfirmation(TOM, "Book demo");
         assertThat(name.body()).startsWith("What name should the booking be under?");
         say(TOM, "Tom");
-        assertThat(sender.last().body())
-                .isEqualTo("Tennis at Baza demo Courtal, Friday 18 December, 19:00-20:00, under the name Tom. "
-                        + "Baza demo Courtal will see your name and phone number.");
+        assertThat(sender.last().body()).isEqualTo("""
+                        Tennis at Baza demo Courtal, Teren 1
+                        Friday 18 December, 19:00-20:00
+                        Under the name Tom
+                        100 lei. You pay at the venue.
+                        You can cancel here until Friday 18 December at 15:00.
+                        Baza demo Courtal will see your name and phone number.""");
 
         // Both tennis courts at 19:00 are taken before Tom taps Book.
         Instant seven = Instant.parse("2026-12-18T17:00:00Z");
@@ -257,13 +300,22 @@ class BotTest {
 
         Sent mine = say(ANDREI, "Rezervările mele");
         assertThat(mine.body())
-                .isEqualTo("Rezervările tale:\nTeren 1, vineri 18 decembrie, 19:00-20:00, Baza demo Courtal");
+                .isEqualTo(
+                        "Rezervările tale:\nTeren 1, vineri 18 decembrie, 19:00-20:00, Baza demo Courtal, 100 de lei");
 
         Sent which = say(ANDREI, "Anulează");
         assertThat(which.choices()).containsExactly("c:" + booking);
         assertThat(which.titles()).containsExactly("Vin 18 dec 19:00");
 
-        Sent cancelled = pick(ANDREI, "c:" + booking);
+        // It asks first, and says which one.
+        Sent sure = pick(ANDREI, "c:" + booking);
+        assertThat(sure.body())
+                .isEqualTo("Anulez rezervarea: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo Courtal?");
+        assertThat(sure.titles()).containsExactly("Anulează", "Păstrează");
+        assertThat(pick(ANDREI, "keep").body()).isEqualTo("Bine, rezervarea rămâne.");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        Sent cancelled = pick(ANDREI, "cy:" + booking);
         assertThat(cancelled.body()).isEqualTo("Am anulat: Teren 1, vineri 18 decembrie, 19:00-20:00.");
         assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
 
@@ -273,6 +325,8 @@ class BotTest {
         pick(TOM, "ok");
         UUID toms = calendar.upcoming("+" + TOM).getFirst().id();
         pick(ANDREI, "c:" + toms);
+        assertThat(sender.last().body()).doesNotContain("Anulez");
+        pick(ANDREI, "cy:" + toms);
         assertThat(calendar.upcoming("+" + TOM)).hasSize(1);
 
         Sent english = say(ANDREI, "English");
@@ -280,12 +334,347 @@ class BotTest {
         assertThat(say(ANDREI, "my bookings").body()).isEqualTo("You have no upcoming bookings.");
     }
 
+    /** Taps exactly this id, from a message further up in the chat. */
+    private Sent tapOld(String from, String wholeId) {
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", "", wholeId));
+        return sender.last();
+    }
+
+    @Test
+    void anOldBookButtonNeverBooksSomethingElse() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent tennis = pick(ANDREI, "n:profile");
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:padel");
+        pick(ANDREI, "d:2026-12-19");
+        pick(ANDREI, "l:90");
+        Sent padel = pick(ANDREI, at("2026-12-19T08:00"));
+        assertThat(padel.body()).startsWith("Padel la");
+
+        int before = sender.sent.size();
+        tapOld(ANDREI, tennis.tap("ok"));
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Mesajul acela e vechi, așa că nu am rezervat nimic în plus.");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+        // The confirmation the chat is at is shown again, and still books what it says.
+        assertThat(sender.last().body()).isEqualTo(padel.body());
+        tapOld(ANDREI, padel.tap("ok"));
+        assertThat(calendar.upcoming("+" + ANDREI))
+                .singleElement()
+                .satisfies(b -> assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-19T06:00:00Z")));
+    }
+
+    @Test
+    void everyOldButtonIsAnsweredAfterABooking() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        List<Sent> all = List.copyOf(sender.sent);
+        tapOld(ANDREI, confirm.tap("ok"));
+        for (Sent message : all) {
+            for (String tap : message.taps()) {
+                int before = sender.sent.size();
+                Sent answer = tapOld(ANDREI, tap);
+                assertThat(sender.sent).as(tap).hasSizeGreaterThan(before);
+                assertThat(answer.body())
+                        .as(tap)
+                        .doesNotContain("Ceva n-a mers")
+                        .doesNotContain("Nu mai sunt ore");
+            }
+        }
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        // "Another time" goes back to the times its message was about.
+        assertThat(tapOld(ANDREI, confirm.tap("chg")).body()).isEqualTo("Ore libere vineri 18 decembrie.");
+    }
+
+    @Test
+    void anOldTimeKeepsTheDayAndLengthOfItsOwnList() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        Sent days = sender.last();
+        pick(ANDREI, "d:2026-12-18");
+        Sent friday = pick(ANDREI, "l:60");
+        tapOld(ANDREI, days.tap("d:2026-12-19"));
+        pick(ANDREI, "l:120");
+
+        tapOld(ANDREI, friday.tap(at("2026-12-18T08:00")));
+        assertThat(pick(ANDREI, "n:profile").body())
+                .startsWith("Tenis la Baza demo Courtal, Teren 1\nVineri 18 decembrie, 08:00-09:00\n");
+    }
+
+    @Test
+    void bookingFromTheMenuStillWorksAndACancelledBookingIsSaidToBeGone() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        say(ANDREI, "meniu");
+        assertThat(tapOld(ANDREI, confirm.tap("ok")).body()).startsWith("Gata, ai rezervat: Teren 1, vineri 18");
+
+        String cancel = sender.last().taps().getFirst();
+        assertThat(tapOld(ANDREI, tapOld(ANDREI, cancel).tap("cy:" + cancel.substring(2)))
+                        .body())
+                .startsWith("Am anulat:");
+        int before = sender.sent.size();
+        tapOld(ANDREI, cancel);
+        assertThat(sender.sent.get(before).body()).isEqualTo("Rezervarea aceea nu mai e printre cele viitoare.");
+    }
+
+    @Test
+    void aButtonFromBeforeThisVersionAsksTheCurrentQuestionAgain() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        for (String bare :
+                List.of("ok", "chg", "l:60", "t:1766077200", "m:1", "n:profile", "d:2026-12-18", "s:padel")) {
+            int before = sender.sent.size();
+            assertThat(tapOld(ANDREI, bare).body()).as(bare).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+            assertThat(sender.sent.get(before).body()).as(bare).startsWith("Mesajul acela e vechi");
+        }
+    }
+
+    @Test
+    void aPriceThatChangedMeanwhileIsShownBeforeBooking() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        calendar.perHour = 120;
+
+        int before = sender.sent.size();
+        Sent again = tapOld(ANDREI, confirm.tap("ok"));
+        assertThat(sender.sent.get(before).body()).startsWith("Prețul s-a schimbat între timp");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+        assertThat(again.body()).contains("120 de lei. Plătești la bază.");
+        assertThat(tapOld(ANDREI, again.tap("ok")).body()).contains("120 de lei");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void tooLateToCancelGivesTheLimitAndTheVenuesNumber() {
+        // It is 10:00; 12:00 today is less than four hours away.
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        pick(ANDREI, "d:2026-12-16");
+        assertThat(pick(ANDREI, "l:60").titles()).first().isEqualTo("11:00-12:00");
+        pick(ANDREI, at("2026-12-16T12:00"));
+        assertThat(pick(ANDREI, "n:profile").body())
+                .contains("E prea aproape de începere ca să o mai poți anula aici.");
+        pick(ANDREI, "ok");
+        UUID booking = calendar.upcoming("+" + ANDREI).getFirst().id();
+
+        assertThat(pick(ANDREI, "c:" + booking).body())
+                .isEqualTo("E prea târziu să anulezi aici: se putea până miercuri 16 decembrie la 08:00. "
+                        + "Sună la Baza demo Courtal: 0264 000 000.");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void aTimeTakenBeforeTheConfirmationIsSaidRightAway() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        for (int i = 0; i < 2; i++) {
+            calendar.book(
+                    DemoCalendar.VENUE_ID,
+                    new VenueCalendar.NewBooking(
+                            "tennis", Instant.parse("2026-12-18T17:00:00Z"), 60, "Other", "+40700000009"),
+                    UUID.randomUUID());
+        }
+        int before = sender.sent.size();
+        assertThat(pick(ANDREI, "n:profile").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        assertThat(sender.sent.get(before).body()).isEqualTo("Ora asta nu mai poate fi rezervată. Alege alta.");
+    }
+
+    @Test
+    void leiReadNaturallyInRomanian() {
+        Chat ro = new Chat("40700000001", "ro", false);
+        assertThat(List.of(1, 15, 20, 100, 101, 115, 120, 150).stream()
+                        .map(n -> Texts.lei(ro, n))
+                        .toList())
+                .containsExactly(
+                        "1 leu", "15 lei", "20 de lei", "100 de lei", "101 lei", "115 lei", "120 de lei", "150 de lei");
+        assertThat(Texts.lei(new Chat("447700900123", "en", false), 150)).isEqualTo("150 lei");
+    }
+
     @Test
     void anUnknownVenueIsAskedForByName() {
         Sent first = say(ANDREI, "Salut");
-        assertThat(first.body()).isEqualTo("La ce bază vrei să rezervi? Scrie numele ei.");
-        assertThat(say(ANDREI, "Arena nimic").body()).startsWith("Nu am găsit nicio bază cu numele „arena nimic”.");
+        assertThat(first.body())
+                .isEqualTo("Salut. Aici poți rezerva un teren, îți poți vedea rezervările sau poți anula una. La ce "
+                        + "bază vrei să rezervi? Scrie numele ei.");
+        // Quoted as the player wrote it.
+        assertThat(say(ANDREI, "Arena Țintă").body())
+                .isEqualTo("Nu am găsit nicio bază cu numele „Arena Țintă”. Scrie numele așa cum apare pe firma sau "
+                        + "pagina ei.");
+        assertThat(say(ANDREI, "vreau un teren maine").body())
+                .isEqualTo("Scrie doar numele bazei la care vrei să rezervi.");
         assertThat(say(ANDREI, "baza demo").choices()).containsExactly("s:tennis", "s:padel", "s:football");
+    }
+
+    @Test
+    void aFirstMessageThatNamesNoVenueIsGreeted() {
+        for (String first : List.of("Bună ziua", "Bună!", "vreau si eu ceva", "Buna seara", "?")) {
+            chats.chats.clear();
+            assertThat(say(ANDREI, first).body()).as(first).startsWith("Salut. Aici poți rezerva un teren");
+        }
+        for (String first : List.of("Hi", "Good morning", "hello")) {
+            chats.chats.clear();
+            assertThat(say(TOM, first).body()).as(first).startsWith("Hello. Here you can book a court");
+        }
+        chats.chats.clear();
+        assertThat(say(ANDREI, "mulțumesc").body()).startsWith("Cu plăcere.");
+        assertThat(say(ANDREI, "stop").body()).startsWith("Bine. Scrie „meniu”");
+        assertThat(say(ANDREI, "cât costă?").body()).startsWith("La ce bază");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body()).startsWith("Prețul apare lângă fiecare oră");
+        chats.chats.clear();
+        assertThat(say(TOM, "Thanks").body()).startsWith("You're welcome.");
+        assertThat(say(TOM, "stop").body()).startsWith("OK. Write menu");
+    }
+
+    @Test
+    void theVenuesLinkGreetsAndSaysWhere() {
+        assertThat(say(ANDREI, "Rezervare demo").body()).isEqualTo("Salut. Baza demo Courtal. Ce vrei să joci?");
+        assertThat(say(ANDREI, "tenis").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+    }
+
+    @Test
+    void cancelLeavesTheBookingInProgressAtAnyQuestion() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent left = say(ANDREI, "anulare");
+        assertThat(left.body()).isEqualTo("Bine, am renunțat. Nu am rezervat nimic. Ce vrei să faci?");
+        assertThat(left.titles()).containsExactly("Rezervare nouă", "Rezervările mele", "English");
+        assertThat(chats.chats.get(ANDREI).name).isNull();
+        // The next word is not a name any more.
+        assertThat(say(ANDREI, "da").body()).isEqualTo("Nu am înțeles. Ce vrei să faci?");
+        assertThat(chats.chats.get(ANDREI).name).isNull();
+
+        // With a booking already made, it says where to cancel that one; the booking itself stays.
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        pick(ANDREI, "ok");
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:padel");
+        assertThat(say(ANDREI, "stop").body()).contains("Ca să anulezi o rezervare făcută deja");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        upToConfirmation(TOM, "Book demo");
+        assertThat(say(TOM, "cancel").body()).isEqualTo("OK, nothing was booked. What would you like to do?");
+    }
+
+    @Test
+    void onlyANameIsTakenAsAName() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        for (String no : List.of("da", "0722 123 456", "https://example.com", "www.site.ro", "a@b.ro", "7", "ok")) {
+            assertThat(say(ANDREI, no).body()).as(no).startsWith("Scrie doar numele, de exemplu");
+        }
+        assertThat(say(ANDREI, "Ana-Maria Ș. Popescu").body()).contains("Pe numele Ana-Maria Ș. Popescu\n");
+        upToConfirmation(TOM, "Book demo");
+        assertThat(say(TOM, "+44 7700 900123").body()).startsWith("Write only the name, for example");
+    }
+
+    @Test
+    void theDayTheLengthAndTheNameCanBeChanged() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        assertThat(confirm.titles()).containsExactly("Rezervă", "Altă oră", "Schimbă altceva");
+        Sent changes = pick(ANDREI, "more");
+        assertThat(changes.titles())
+                .containsExactly(
+                        "Altă oră", "Altă zi", "Altă durată", "Alt sport", "Alt nume", "Altă bază", "Nu mai rezerv");
+
+        // The name, remembered for next time too.
+        assertThat(tapOld(ANDREI, changes.tap("e:name")).body()).startsWith("Pe ce nume fac rezervarea?");
+        assertThat(say(ANDREI, "Maria").body()).contains("Vineri 18 decembrie, 19:00-20:00\nPe numele Maria\n");
+        assertThat(chats.chats.get(ANDREI).name).isEqualTo("Maria");
+
+        // The day: the length stays, so the times come next.
+        assertThat(tapOld(ANDREI, changes.tap("e:day")).body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        Sent saturday = pick(ANDREI, "d:2026-12-19");
+        assertThat(saturday.body()).isEqualTo("Ore libere sâmbătă 19 decembrie.");
+        assertThat(saturday.titles()).first().isEqualTo("08:00-09:00");
+
+        // The length: the day stays.
+        assertThat(tapOld(ANDREI, changes.tap("e:length")).body()).isEqualTo("Cât timp?");
+        assertThat(pick(ANDREI, "l:90").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+
+        assertThat(tapOld(ANDREI, changes.tap("e:sport")).body()).isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+        assertThat(tapOld(ANDREI, changes.tap("e:venue")).body()).startsWith("La ce bază");
+        assertThat(tapOld(ANDREI, changes.tap("e:stop")).body()).startsWith("Bine, am renunțat.");
+        // The old confirmation books nothing now.
+        tapOld(ANDREI, confirm.tap("ok"));
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void goingBackAndChangingWorkInWordsToo() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Cât timp?");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(say(ANDREI, "înapoi").body()).isEqualTo("Baza demo Courtal. Ce vrei să joci?");
+
+        upToConfirmation(TOM, "Book demo");
+        say(TOM, "Tom");
+        assertThat(say(TOM, "another day").body()).isEqualTo("Tennis at Baza demo Courtal. Which day?");
+        assertThat(say(TOM, "tomorrow").body()).isEqualTo("Free times on Thursday 17 December.");
+        assertThat(say(TOM, "change the length").body()).isEqualTo("How long?");
+    }
+
+    @Test
+    void simpleAnswersCanBeTyped() {
+        say(ANDREI, "Rezervare demo");
+        say(ANDREI, "Tenis");
+        assertThat(say(ANDREI, "vineri").body()).isEqualTo("Cât timp?");
+        assertThat(say(ANDREI, "60 de minute").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        // Not a start time: says so and shows the list again.
+        assertThat(say(ANDREI, "la 23:10").body()).isEqualTo("Ore libere vineri 18 decembrie.");
+        assertThat(sender.sent.get(sender.sent.size() - 2).body()).startsWith("Ora aceea nu e liberă.");
+        assertThat(say(ANDREI, "la 19").body()).startsWith("Pe ce nume fac rezervarea?");
+        assertThat(say(ANDREI, "Andrei").body()).contains("Vineri 18 decembrie, 19:00-20:00");
+        assertThat(say(ANDREI, "da").body()).startsWith("Gata, ai rezervat: Teren 1, vineri 18 decembrie");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    @Test
+    void yesOrNoAnswersOnlyTheQuestionAboutCancelling() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        pick(ANDREI, "ok");
+        UUID booking = calendar.upcoming("+" + ANDREI).getFirst().id();
+        pick(ANDREI, "c:" + booking);
+        assertThat(say(ANDREI, "nu").body()).isEqualTo("Bine, rezervarea rămâne.");
+
+        // The question is left behind: a "da" later is not its answer.
+        pick(ANDREI, "c:" + booking);
+        say(ANDREI, "meniu");
+        say(ANDREI, "da");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+        pick(ANDREI, "c:" + booking);
+        pick(ANDREI, "menu:new");
+        say(ANDREI, "da");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+
+        pick(ANDREI, "c:" + booking);
+        assertThat(say(ANDREI, "da").body()).startsWith("Am anulat:");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
+    @Test
+    void whatItDoesNotUnderstandIsSaidWithTheOptions() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        int before = sender.sent.size();
+        assertThat(say(ANDREI, "bla bla").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Nu am înțeles. Alege una dintre variantele de mai jos sau scrie „anulare” ca să renunți.");
+        assertThat(say(ANDREI, "salut").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+
+        // An unknown venue does not lose the booking in progress.
+        before = sender.sent.size();
+        assertThat(say(ANDREI, "rezervare Arena").body()).isEqualTo("Tenis la Baza demo Courtal. În ce zi?");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("Nu am găsit nicio bază cu numele „Arena”. Suntem în continuare la Baza demo Courtal.");
+
+        say(TOM, "Book demo");
+        before = sender.sent.size();
+        say(TOM, "bla bla");
+        assertThat(sender.sent.get(before).body())
+                .isEqualTo("I didn't get that. Choose one of the options below, or write cancel to stop.");
     }
 
     @Test

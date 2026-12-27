@@ -14,6 +14,7 @@ import {
   partValues,
   startFrom,
   toInput,
+  whereIn,
   wholeDay,
   type FindAction,
   type FindState,
@@ -56,11 +57,15 @@ describe("the reference data", () => {
   });
 });
 
+/** A request for all of Cluj-Napoca, from a player who did not share where they are. */
+const ALL_CITY = { cityId: "cluj", near: null };
+
 describe("a new request", () => {
   it("starts from the main sport, Cluj-Napoca and 5 km, with no days or times and no level to pick", () => {
     expect(initialState(reference, { sportId: "padel" })).toEqual({
       sportId: "padel",
       cityId: "cluj",
+      cityPicked: false,
       distanceKm: 5,
       days: [],
       windows: [],
@@ -290,7 +295,7 @@ describe("the request body", () => {
       { type: "toggleWindow", windowId: "morning" },
       { type: "distance", distanceKm: 10 },
     );
-    expect(toInput(reference, state, WEEK, null)).toEqual({
+    expect(toInput(reference, state, WEEK, ALL_CITY)).toEqual({
       sportId: "tennis",
       cityId: "cluj",
       distanceKm: 10,
@@ -312,7 +317,7 @@ describe("the request body", () => {
       { type: "cells", cells: [{ day: SAT, hour: 19 }], on: false },
       { type: "cells", cells: [{ day: SAT, hour: 9 }], on: true },
     );
-    expect(toInput(reference, state, WEEK, null)).toMatchObject({
+    expect(toInput(reference, state, WEEK, ALL_CITY)).toMatchObject({
       days: [THU, SAT],
       perDay: true,
       timeWindowIds: [],
@@ -350,6 +355,7 @@ describe("editing a request", () => {
     expect(fromRequest(request, WEEK)).toEqual({
       sportId: "padel",
       cityId: "cluj",
+      cityPicked: true,
       distanceKm: 3,
       days: [THU, SAT],
       windows: [],
@@ -376,15 +382,37 @@ describe("the place the distance is measured from", () => {
 
   it("is the device's location, as given when the request is sent", () => {
     const near = { lat: 46.7712, lng: 23.6236 };
-    expect(toInput(reference, state, WEEK, near).near).toEqual(near);
+    expect(toInput(reference, state, WEEK, { cityId: "cluj", near }).near).toEqual(near);
   });
 
   it("is null when the player did not share it, so games match on the city (decision D7)", () => {
-    expect(toInput(reference, state, WEEK, null).near).toBeNull();
+    expect(toInput(reference, state, WEEK, ALL_CITY).near).toBeNull();
   });
 
   it("never sends a level: matching uses the player's own", () => {
-    expect(toInput(reference, state, WEEK, null)).not.toHaveProperty("levelId");
+    expect(toInput(reference, state, WEEK, ALL_CITY)).not.toHaveProperty("levelId");
+  });
+});
+
+describe("where a request searches (decision D7)", () => {
+  const start = initialState(reference, { cityId: "cluj" });
+  const inBrasov = { near: { lat: 45.6427, lng: 25.5887 }, cityId: "bv" };
+
+  it("is the city the player is in, measured from there, whatever their own city is", () => {
+    expect(whereIn(start, inBrasov)).toEqual(inBrasov);
+  });
+
+  it("is all of the player's own city when it is not known where they are", () => {
+    expect(whereIn(start, null)).toEqual({ cityId: "cluj", near: null });
+  });
+
+  it("is all of a city they picked, also when the device answers later", () => {
+    const picked = apply(start, { type: "city", cityId: "cluj" });
+    expect(whereIn(picked, inBrasov)).toEqual({ cityId: "cluj", near: null });
+  });
+
+  it("measures the distance in a picked city when they are in it", () => {
+    expect(whereIn(apply(start, { type: "city", cityId: "bv" }), inBrasov)).toEqual(inBrasov);
   });
 });
 

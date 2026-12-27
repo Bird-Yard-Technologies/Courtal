@@ -6,7 +6,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-import type { CourtBlock, CourtBooking, Schedule } from "./day";
+import type { CourtBlock, CourtBooking, CourtMember, PlayerChange, Schedule } from "./day";
 
 /** How often an open calendar asks again, so WhatsApp bookings appear by themselves. */
 export const POLL_MS = 30_000;
@@ -14,8 +14,14 @@ export const POLL_MS = 30_000;
 type Schemas = components["schemas"];
 export type BookingInput = Schemas["CourtBookingInput"];
 export type BookingPatch = Schemas["CourtBookingPatch"];
+export type WeeklyInput = Schemas["WeeklyBookingsInput"];
+export type WeeksCheck = Schemas["BookingWeeksCheck"];
+export type BookingWeek = Schemas["BookingWeek"];
 export type BlockInput = Schemas["CourtBlockInput"];
 export type BlockPatch = Schemas["CourtBlockPatch"];
+export type BlockSeriesInput = Schemas["BlockSeriesInput"];
+export type BlockTime = Schemas["BlockTime"];
+export type PaidWith = Schemas["PaidWith"];
 
 /**
  * How a change went:
@@ -32,7 +38,7 @@ export type Outcome<T> =
 
 type Problem = { type?: string; errors?: { field: string }[] };
 
-async function outcomeOf<T>(
+export async function outcomeOf<T>(
   call: () => Promise<{ data?: T; error?: unknown; response: Response }>,
 ): Promise<Outcome<T>> {
   try {
@@ -55,6 +61,20 @@ export function addBooking(body: BookingInput, api: ApiClient = browserApi()) {
   );
 }
 
+/** Which weeks of a booking that repeats are free (COURTAL-249). Nothing is saved. */
+export function checkWeeks(body: WeeksCheck, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["BookingWeeks"]>(async () =>
+    api.POST("/api/v1/management/bookings/weeks", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** Saves a booking for every week but those in `skip`. */
+export function addWeekly(body: WeeklyInput, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["WeeklyBookings"]>(async () =>
+    api.POST("/api/v1/management/bookings/weekly", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
 /** Sends the `version` and only what changes. */
 export function changeBooking(id: string, body: BookingPatch, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBooking>(async () =>
@@ -66,16 +86,52 @@ export function changeBooking(id: string, body: BookingPatch, api: ApiClient = b
   );
 }
 
-/** "Am încasat". */
-export function markPaid({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
-  return changeBooking(id, { version, paid: true }, api);
+/** "Încasat", in cash or by card. */
+export function markPaid({ id, version }: CourtBooking, paidWith: PaidWith, api: ApiClient = browserApi()) {
+  return changeBooking(id, { version, paidWith }, api);
 }
 
-export function cancelBooking({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+/** `following`: the next weeks of a booking that repeats too. */
+export function cancelBooking(
+  { id, version }: CourtBooking,
+  following = false,
+  api: ApiClient = browserApi(),
+) {
   return outcomeOf<CourtBooking>(async () =>
     api.POST("/api/v1/management/bookings/{bookingId}/cancel", {
       params: { path: { bookingId: id } },
+      body: following ? { version, following } : { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+/** Brings a cancelled booking back, while its time is free (COURTAL-332). */
+export function restoreBooking({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+  return outcomeOf<CourtBooking>(async () =>
+    api.POST("/api/v1/management/bookings/{bookingId}/restore", {
+      params: { path: { bookingId: id } },
       body: { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+/** Someone saw what players did, so nobody at the venue is told again. */
+export function changesSeen(changes: PlayerChange[], api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.POST("/api/v1/management/player-changes/seen", {
+      body: { changes: changes.map(({ booking, at }) => ({ bookingId: booking.id, at })) },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+/** The staff told the player themselves (COURTAL-334). */
+export function playerCalled(bookingId: string, api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.POST("/api/v1/management/bookings/{bookingId}/called", {
+      params: { path: { bookingId } },
       headers: await csrfHeaders(api),
     }),
   );
@@ -97,11 +153,25 @@ export function changeBlock(id: string, body: BlockPatch, api: ApiClient = brows
   );
 }
 
-/** "Deblochează". */
-export function removeBlock({ id }: CourtBlock, api: ApiClient = browserApi()) {
+/** Which times of a repeating block are free (COURTAL-333). Nothing is saved. */
+export function checkBlockSeries(body: BlockSeriesInput, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["BlockTimes"]>(async () =>
+    api.POST("/api/v1/management/blocks/series/check", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** Blocks every time that is free, and says which were not. */
+export function addBlockSeries(body: BlockSeriesInput, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["SavedBlockSeries"]>(async () =>
+    api.POST("/api/v1/management/blocks/series", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** "Deblochează". `following`: the rest of its series from then on too, on all its courts. */
+export function removeBlock({ id }: CourtBlock, following = false, api: ApiClient = browserApi()) {
   return outcomeOf<unknown>(async () =>
     api.DELETE("/api/v1/management/blocks/{blockId}", {
-      params: { path: { blockId: id } },
+      params: { path: { blockId: id }, ...(following && { query: { following } }) },
       headers: await csrfHeaders(api),
     }),
   );
@@ -127,6 +197,16 @@ export async function findBookings(
     return data?.items ?? null;
   } catch {
     return null;
+  }
+}
+
+/** The venue's members, for the price of a booking. None when they could not be loaded: the full price shows. */
+export async function loadMembers(api: ApiClient = browserApi()): Promise<CourtMember[]> {
+  try {
+    const { data } = await api.GET("/api/v1/management/members");
+    return data?.members ?? [];
+  } catch {
+    return [];
   }
 }
 

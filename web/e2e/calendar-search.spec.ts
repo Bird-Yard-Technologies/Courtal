@@ -30,6 +30,8 @@ const TOMORROW = booking(2, "19:00", "20:00", "Fam. Mureșan", {
   startsAt: "2026-12-18T17:00:00Z",
   endsAt: "2026-12-18T18:00:00Z",
   paid: false,
+  paidWith: null,
+  ownPrice: false,
 });
 
 async function setUp(page: Page) {

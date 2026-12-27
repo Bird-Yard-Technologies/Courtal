@@ -279,7 +279,7 @@ test.describe("Chat sheet", () => {
     expect(box.x + box.width - (right.x + right.width)).toBeLessThan(40);
     expect(left.x - box.x).toBeLessThan(40);
     await expect(sheet(page).getByRole("listitem").filter({ hasText: "Aduc și apă." })).toHaveText(
-      "You: Aduc și apă.",
+      /^You: Aduc și apă\.\d\d:\d\d$/,
     );
 
     // An empty message is not sent.
@@ -396,7 +396,7 @@ test.describe("Chat sheet", () => {
     await older;
     await expect(sheet(page).getByText("Ratat 1", { exact: true })).toBeAttached();
     await expect(sheet(page).getByText("Eu aduc mingea.")).toBeAttached();
-    await expect(messages(page).locator("li")).toHaveCount(173);
+    await expect(messages(page).locator("li:not([data-day])")).toHaveCount(173);
   });
 
   test("opens at the newest message when your account answers late", async ({ page, baseURL }) => {

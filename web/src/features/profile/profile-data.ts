@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { useMyGamesVersion } from "@/features/game/my-games";
 import { signOut as endSession } from "@/features/auth/auth-api";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { fieldErrors } from "@/lib/form-steps";
 import { endPushSignUp, turnPushOff } from "@/features/notifications/push";
 import { setMe } from "@/lib/me";
+import { must, useLoaded } from "@/lib/use-loaded";
 
 import type { Badge, HistoryGame, MyGame, MySport, MyStats } from "./profile";
 
@@ -37,39 +39,6 @@ export function reloadJoined() {
   for (const listener of listeners) listener();
 }
 
-/**
- * Something loaded from the API once per key: undefined while loading, null when it could not be loaded.
- * A null key loads nothing. A new `version` loads it again and keeps showing what there is meanwhile; if
- * that fails, what there is stays.
- */
-function useLoaded<T>(key: string | null, load: () => Promise<T>, version = 0): T | null | undefined {
-  const [loaded, setLoaded] = useState<{ key: string; value: T | null }>();
-  useEffect(() => {
-    if (!key) return;
-    let current = true;
-    load()
-      .then((value) => current && setLoaded({ key, value }))
-      .catch(
-        () =>
-          current &&
-          setLoaded((before) =>
-            before?.key === key && before.value !== null ? before : { key, value: null },
-          ),
-      );
-    return () => {
-      current = false;
-    };
-    // The key and the version stand for everything the load depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version]);
-  return key && loaded?.key === key ? loaded.value : undefined;
-}
-
-function must<T>(data: T | undefined): T {
-  if (data === undefined) throw new Error("not loaded");
-  return data;
-}
-
 /** Every page of a list that pages with a cursor, up to MAX_PAGES. */
 async function allPages<T>(
   page: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null } | undefined>,
@@ -98,8 +67,8 @@ export type ProfileData = {
 /** What the Profile tab shows, from the backend (COURTAL-53, 69, 88 and 89). Nothing loads while signed out. */
 export function useProfileData(signedIn: boolean): ProfileData {
   const joinedVersion = useJoinedVersion();
-  // Goes up when a game of yours changes on the organiser sheet: accepted, edited, cancelled.
-  const organisedVersion = useMyGamesVersion();
+  // Goes up when a game changes on its sheet: accepted, edited, cancelled, or left by you.
+  const gamesVersion = useMyGamesVersion();
   const api = browserApi();
   const key = (name: string) => (signedIn ? name : null);
 
@@ -116,8 +85,8 @@ export function useProfileData(signedIn: boolean): ProfileData {
       async (cursor) =>
         (await api.GET("/api/v1/me/games", { params: { query: { role, limit: 100, cursor } } })).data,
     );
-  const joined = useLoaded(key("joined"), games("joined"), joinedVersion);
-  const organised = useLoaded(key("organised"), games("organised"), organisedVersion);
+  const joined = useLoaded(key("joined"), games("joined"), joinedVersion + gamesVersion);
+  const organised = useLoaded(key("organised"), games("organised"), gamesVersion);
 
   // Only a game with "Find one later" needs its details, for the days it could be on. Only its organiser
   // can read them, so a game you joined that has no time yet shows no day.
@@ -144,16 +113,22 @@ export function useMyStats(active: boolean): MyStats | null | undefined {
   );
 }
 
-/** Saves your name and shows it everywhere. Returns false when it was not saved. */
-export async function saveName(firstName: string): Promise<boolean> {
+/** Saves your name and shows it everywhere. Refused: it has a phone number, an email address or a link. */
+export async function saveName(firstName: string): Promise<"saved" | "refused" | "failed"> {
   try {
     const api = browserApi();
-    const { data } = await api.PATCH("/api/v1/me", { body: { firstName }, headers: await csrfHeaders(api) });
-    if (!data) return false;
+    const { data, error } = await api.PATCH("/api/v1/me", {
+      body: { firstName },
+      headers: await csrfHeaders(api),
+    });
+    if (!data) {
+      const { name } = fieldErrors(error, (field) => (field === "firstName" ? "name" : null));
+      return name ? "refused" : "failed";
+    }
     setMe(data);
-    return true;
+    return "saved";
   } catch {
-    return false;
+    return "failed";
   }
 }
 

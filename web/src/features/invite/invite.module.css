@@ -206,6 +206,11 @@
   padding: calc(3.625rem + env(safe-area-inset-top, 0px)) 1.25rem 2rem;
 }
 
+.loneAction {
+  margin-top: 1rem;
+  text-decoration: none;
+}
+
 .lone h1,
 .lone p {
   margin: 0;
@@ -220,4 +225,19 @@
 
 .answers > * {
   flex: 1 1 9rem;
+}
+
+/* Who's in, with the spots left on the right. */
+.playersHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.left {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }

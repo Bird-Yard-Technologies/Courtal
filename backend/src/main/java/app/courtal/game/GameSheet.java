@@ -37,6 +37,7 @@ public class GameSheet {
     private final SignUps signUps;
     private final Replacements replacements;
     private final ProfilePhotos profilePhotos;
+    private final GameCourts courts;
 
     GameSheet(
             ReferenceData reference,
@@ -45,7 +46,8 @@ public class GameSheet {
             Attendances attendances,
             SignUps signUps,
             Replacements replacements,
-            ProfilePhotos profilePhotos) {
+            ProfilePhotos profilePhotos,
+            GameCourts courts) {
         this.reference = reference;
         this.mapper = mapper;
         this.stats = stats;
@@ -53,6 +55,7 @@ public class GameSheet {
         this.signUps = signUps;
         this.replacements = replacements;
         this.profilePhotos = profilePhotos;
+        this.courts = courts;
     }
 
     /** Call inside the transaction that loaded the game: it reads the memberships. */
@@ -135,7 +138,7 @@ public class GameSheet {
 
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
-                : new VenueDto(game.getCustomVenueName());
+                : new VenueDto(game.typedVenue());
         MyGameStatusDto mine = InviteService.sheetStatusOf(game, viewer)
                 .map(MyGameStatusDto::fromValue)
                 .orElse(null);
@@ -171,6 +174,7 @@ public class GameSheet {
                         : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer),
                 game.getNotes());
+        dto.courtBooking(courts.view(game, organiserView));
         if (organiserView) {
             // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
             Map<UUID, String> preferred = stats.preferredPositions(

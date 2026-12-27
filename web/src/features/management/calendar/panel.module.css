@@ -21,6 +21,40 @@
   font-weight: 500;
 }
 
+.note {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 0.875rem;
+}
+
+/* The members a typed name or number may be. */
+.offers {
+  display: grid;
+  gap: 6px;
+  margin-top: -6px;
+}
+
+.offers button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+  background: var(--m-sidebar);
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.offers button:hover {
+  background: var(--m-paid);
+}
+
+.offers b {
+  font-weight: 600;
+}
+
+.note:empty,
 .problem:empty {
   display: none;
 }
@@ -102,4 +136,25 @@
 .tiles label:has(input:focus-visible) {
   outline: 2px solid var(--m-ink);
   outline-offset: 2px;
+}
+
+/* ---------- Every week (COURTAL-249) ---------- */
+.repeats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The days a repeating block could not take (COURTAL-333). */
+.takenDays ul {
+  max-height: 9rem;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: auto;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.takenDays li {
+  padding: 3px 0;
 }

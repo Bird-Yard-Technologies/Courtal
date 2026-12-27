@@ -11,7 +11,7 @@ import styles from "./frame.module.css";
 import { SignOutButton } from "./SignOutButton";
 import { Icon, SmallCard } from "./ui";
 
-type Section = "bookings" | "settings" | null;
+type Section = "bookings" | "members" | "settings" | null;
 
 function Menu({ current }: { current: Section }) {
   const t = useMessages();
@@ -20,6 +20,10 @@ function Menu({ current }: { current: Section }) {
       <Link href="/" aria-current={current === "bookings" ? "page" : undefined}>
         <Icon name="calendar" size={21} />
         {t.management.bookings}
+      </Link>
+      <Link href="/members" aria-current={current === "members" ? "page" : undefined}>
+        <Icon name="member" size={21} />
+        {t.members.title}
       </Link>
       <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
         <Icon name="settings" size={21} />
@@ -33,11 +37,13 @@ function Menu({ current }: { current: Section }) {
 function PageMenu() {
   // From the folders, not the address, which the proxy changes (src/proxy.ts).
   const segment = useSelectedLayoutSegment();
-  return <Menu current={segment === null ? "bookings" : segment === "settings" ? "settings" : null} />;
+  const page = segment === "settings" || segment === "members" ? segment : null;
+  return <Menu current={segment === null ? "bookings" : page} />;
 }
 
 /**
- * The frame around the venue calendar: the menu on the left, and the page next to it. A page is a `Page`,
+ * The frame around the venue calendar: the menu on the left, or at the bottom of a phone or a tablet held upright
+ * (COURTAL-245), and the page next to it. A page is a `Page`,
  * with a `SidePanel` after it when one is open. The venue and the person are empty while they load.
  */
 export function ManagementFrame({
@@ -64,7 +70,7 @@ export function ManagementFrame({
         <Suspense fallback={<Menu current={null} />}>
           <PageMenu />
         </Suspense>
-        {person && <Person name={person} />}
+        {person && <Person name={person} venue={venue} />}
       </header>
       <main className={styles.main}>{children}</main>
     </div>
@@ -72,7 +78,7 @@ export function ManagementFrame({
 }
 
 /** Who is signed in. A click opens a small card to sign out. */
-function Person({ name }: { name: string }) {
+function Person({ name, venue }: { name: string; venue?: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -84,7 +90,7 @@ function Person({ name }: { name: string }) {
         onClick={(event) => setAnchor(event.currentTarget)}
       >
         <Icon name="person" />
-        {name}
+        <span>{name}</span>
       </button>
       {anchor && (
         <SmallCard
@@ -95,6 +101,8 @@ function Person({ name }: { name: string }) {
           band={<b>{name}</b>}
           onClose={() => setAnchor(null)}
         >
+          {/* Where the menu has no room for it. */}
+          {venue && <p className={styles.where}>{venue}</p>}
           <SignOutButton />
         </SmallCard>
       )}
@@ -102,11 +110,11 @@ function Person({ name }: { name: string }) {
   );
 }
 
-/** A page's content, next to the menu. */
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+/** A page's content, next to the menu. Without a title, the page has its own. */
+export function Page({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className={styles.page}>
-      <h1>{title}</h1>
+      {title && <h1>{title}</h1>}
       {children}
     </div>
   );

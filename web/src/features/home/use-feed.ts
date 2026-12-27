@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { useLoadVersion } from "@/lib/load-again";
+import { must, useLoaded } from "@/lib/use-loaded";
 
 import { listLoaded } from "../game/my-status";
 import type { OpenGame } from "../games/card";
 
 import { appended, replaced, toggled, type FeedItem } from "./feed";
 
-type Loaded = { key: string; items: FeedItem[] | null; nextCursor: string | null };
+type Loaded = { key: string; again: number; items: FeedItem[] | null; nextCursor: string | null };
 
 export type Feed = {
   /** The achievements, newest first. `null` when they could not be loaded, `undefined` while on their way. */
@@ -29,6 +31,7 @@ export type Feed = {
  */
 export function useFeed(userId: string | undefined, sportId: string): Feed {
   const key = userId ? `${userId}:${sportId}` : "";
+  const again = useLoadVersion();
   const [loaded, setLoaded] = useState<Loaded>();
   const [loadingMore, setLoadingMore] = useState(false);
   /** The items whose cheer is on its way, each with what the save leaves: a second tap waits its turn. */
@@ -40,15 +43,23 @@ export function useFeed(userId: string | undefined, sportId: string): Feed {
     browserApi()
       .GET("/api/v1/feed", { params: { query: { sportId } } })
       .then(({ data }) => {
-        if (current) setLoaded({ key, items: data?.items ?? null, nextCursor: data?.nextCursor ?? null });
+        const { items, nextCursor } = must(data);
+        if (current) setLoaded({ key, again, items, nextCursor });
       })
-      .catch(() => current && setLoaded({ key, items: null, nextCursor: null }));
+      .catch(
+        () =>
+          current &&
+          // What is there stays when loading it again fails.
+          setLoaded((was) =>
+            was?.key === key && was.items ? was : { key, again, items: null, nextCursor: null },
+          ),
+      );
     return () => {
       current = false;
     };
-  }, [key, sportId]);
+  }, [key, sportId, again]);
 
-  const now = loaded?.key === key ? loaded : undefined;
+  const now = loaded?.key === key && (loaded.items || loaded.again === again) ? loaded : undefined;
 
   /** Changes the list, unless another account's or sport's list has taken its place meanwhile. */
   function change(apply: (was: Loaded & { items: FeedItem[] }) => Loaded) {
@@ -111,25 +122,11 @@ export function useFeed(userId: string | undefined, sportId: string): Feed {
  * row in What's happening. `null` when they could not be loaded, `undefined` while on their way.
  */
 export function useFeedGames(userId: string | undefined): OpenGame[] | null | undefined {
-  const [loaded, setLoaded] = useState<{ userId: string; games: OpenGame[] | null }>();
-
-  useEffect(() => {
-    if (!userId) return;
-    let current = true;
+  return useLoaded(userId ?? null, async () => {
     const askedAt = performance.now();
-    browserApi()
-      .GET("/api/v1/feed/games")
-      .then(({ data }) => {
-        if (!current) return;
-        setLoaded({ userId, games: data?.items ?? null });
-        // The list is newer than what the game sheet saw before it was asked for.
-        if (data) listLoaded(askedAt);
-      })
-      .catch(() => current && setLoaded({ userId, games: null }));
-    return () => {
-      current = false;
-    };
-  }, [userId]);
-
-  return loaded && loaded.userId === userId ? loaded.games : undefined;
+    const { items } = must((await browserApi().GET("/api/v1/feed/games")).data);
+    // The list is newer than what the game sheet saw before it was asked for.
+    listLoaded(askedAt);
+    return items;
+  });
 }

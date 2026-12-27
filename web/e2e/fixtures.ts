@@ -1,6 +1,7 @@
 import { test as base, type Page } from "@playwright/test";
 
 import { standInForGoogle, standInForGoogleMaps } from "./google";
+import { standInForOpenFreeMap } from "./openfreemap";
 
 export type Options = {
   /**
@@ -27,6 +28,8 @@ export const test = base.extend<Options>({
     await standInForGoogle(page);
     // The venue map in Organise loads Google's map script: no test reaches Google for it either.
     await standInForGoogleMaps(page);
+    // Outside our cities, the map behind Welcome and Home is drawn from OpenFreeMap's tiles: none from there either.
+    await standInForOpenFreeMap(page);
     // What's happening on Home is empty unless a test fills it (e2e/feed.spec.ts): the mock server's
     // examples would otherwise add an achievement and a second row of games to every test that opens Home.
     await page.route(
@@ -37,6 +40,16 @@ export const test = base.extend<Options>({
     await page.route(
       (url) => url.pathname === "/api/v1/me/groups",
       (route) => route.fulfill({ json: [] }),
+    );
+    // No court bookings either (e2e/court-booking.spec.ts).
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/court-bookings",
+      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
+    // No WhatsApp on this server unless a test turns it on (e2e/whatsapp.spec.ts).
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/whatsapp",
+      (route) => route.fulfill({ json: { linkedAt: null, available: false, reminders: true } }),
     );
     // No notifications unless a test has some (e2e/notification-list.spec.ts): the mock server's examples would
     // put a badge on Home's bell in every test.

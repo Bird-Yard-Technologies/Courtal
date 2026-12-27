@@ -228,6 +228,11 @@ class ManagementAccountsTest extends GameTestSupport {
         assertThat(Phones.normalize("0700 000 124")).contains("+40700000124");
         assertThat(Phones.normalize("+40 700 000 124")).contains("+40700000124");
         assertThat(Phones.normalize("0040700000124")).contains("+40700000124");
+        // Without its 0, and with one too many (COURTAL-330).
+        assertThat(Phones.normalize("700 000 124")).contains("+40700000124");
+        assertThat(Phones.normalize("+40 0700 000 124")).contains("+40700000124");
+        assertThat(Phones.normalize("0040 0264 123 456")).contains("+40264123456");
+        assertThat(Phones.normalize("+36 30 123 4567")).contains("+36301234567");
         assertThat(Phones.normalize("Ionescu")).isEmpty();
         assertThat(Phones.normalize("12")).isEmpty();
     }

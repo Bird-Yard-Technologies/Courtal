@@ -13,6 +13,7 @@ import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.safety.Blocks;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -158,7 +159,7 @@ public class OpenGames {
     private static String select(boolean ro) {
         return "SELECT g.id, g.sport_id, g.format_id, f."
                 + (ro ? "title_ro" : "title_en")
-                + " AS title, g.level_id, g.venue_id, coalesce(v.name, g.custom_venue_name) AS venue_name,"
+                + " AS title, g.level_id, g.venue_id, coalesce(v.name, g.custom_venue_name, '') AS venue_name,"
                 + " g.starts_at, g.length_minutes, g.positions_enabled, g.public_position_ids,"
                 + " u.first_name AS organiser_first_name"
                 + " FROM games g"
@@ -292,9 +293,12 @@ public class OpenGames {
         return found.isEmpty() || found.getFirst() == null ? "cluj" : found.getFirst();
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID userId) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", userId), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", userId), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 }

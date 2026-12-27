@@ -28,8 +28,8 @@ class OpenAIModel implements LanguageModel {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAIModel.class);
 
-    /** Room for a tool call or a short reply; its replies are one or two sentences (COURTAL-304). */
-    private static final int MAX_TOKENS = 500;
+    /** Room for a tool call or a short reply; its replies are a few short sentences (COURTAL-304). */
+    private static final int MAX_TOKENS = 800;
 
     /** The same, with room for the model's reasoning when it is turned on. */
     private static final int MAX_TOKENS_REASONING = 4096;

@@ -7,6 +7,8 @@ import app.courtal.ai.FakeBudget;
 import app.courtal.management.Availability;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore;
+import app.courtal.management.CourtMembers;
+import app.courtal.management.CourtPrices;
 import app.courtal.whatsapp.VenueCalendar.NewBooking;
 import app.courtal.whatsapp.VenueCalendar.Outcome;
 import java.time.Instant;
@@ -37,6 +39,12 @@ class InAppCalendarTest extends IntegrationTest {
 
     @Autowired
     CalendarStore store;
+
+    @Autowired
+    CourtPrices prices;
+
+    @Autowired
+    CourtMembers members;
 
     private UUID venue;
     private UUID court;
@@ -77,6 +85,35 @@ class InAppCalendarTest extends IntegrationTest {
         assertThat(calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID())
                         .refusal())
                 .isEqualTo("whatsapp-off");
+    }
+
+    @Test
+    void whatAPlayerMayAskAboutTheVenueComesFromTheCalendar() {
+        int weekday = day.getDayOfWeek().getValue();
+        prices.replace(
+                venue,
+                List.of(
+                        new CourtPrices.Rule(
+                                false, List.of(), List.of(weekday), 16 * 60, 22 * 60, null, null, 150, 130),
+                        new CourtPrices.Rule(
+                                true, List.of(), List.of(weekday), 20 * 60, 22 * 60, null, null, 10, null)));
+        store.addClosedDay(venue, null, day.plusDays(1), "Turneu");
+        store.setAbout(venue, "Parcare gratuită.");
+
+        VenueCalendar.Info info = calendar.info(venue, day);
+
+        assertThat(info.address()).as("not in Courtal's list").isNull();
+        assertThat(info.about()).isEqualTo("Parcare gratuită.");
+        VenueCalendar.CourtInfo one = info.courts().getFirst();
+        assertThat(one.indoor()).isFalse();
+        assertThat(one.days()).hasSize(7);
+        assertThat(one.days().get(0)).isEqualTo(new VenueCalendar.DayInfo(day, List.of("08:00-22:00"), null));
+        assertThat(one.days().get(1)).isEqualTo(new VenueCalendar.DayInfo(day.plusDays(1), List.of(), "Turneu"));
+        assertThat(one.prices())
+                .containsExactly(
+                        new VenueCalendar.PriceInfo("08:00-16:00", 100, 100),
+                        new VenueCalendar.PriceInfo("16:00-20:00", 150, 130),
+                        new VenueCalendar.PriceInfo("20:00-22:00", 160, 140));
     }
 
     @Test
@@ -179,6 +216,32 @@ class InAppCalendarTest extends IntegrationTest {
     }
 
     @Test
+    void aMemberIsKnownByTheirNumberAndPaysTheirPrice() {
+        prices.replace(
+                venue,
+                List.of(new CourtPrices.Rule(
+                        false, List.of(), List.of(1, 2, 3, 4, 5, 6, 7), 0, 1440, null, null, 150, 130)));
+        members.add(venue, "Andrei", "+40700000001", day, day);
+        Outcome member = calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID());
+        assertThat(store.booking(member.booking().id()).orElseThrow().priceRon())
+                .isEqualTo(130);
+        Outcome other = calendar.book(venue, tennis("20:00", 60, "+40700000002"), UUID.randomUUID());
+        assertThat(store.booking(other.booking().id()).orElseThrow().priceRon()).isEqualTo(150);
+
+        // The player hears the same price before booking, and another one is refused.
+        VenueCalendar.Slot slot =
+                calendar.availability(venue, day, "tennis", 60).getFirst();
+        VenueCalendar.Quote quote = calendar.quote(venue, slot, 60, "+40700000001");
+        assertThat(quote.priceRon()).isEqualTo(130);
+        assertThat(quote.memberUntil()).isEqualTo(day);
+        assertThat(calendar.quote(venue, slot, 60, "+40700000002"))
+                .isEqualTo(new VenueCalendar.Quote(quote.courtName(), 150, null));
+        VenueCalendar.NewBooking asked =
+                new VenueCalendar.NewBooking("tennis", slot.startsAt(), 60, "Andrei", "+40700000001", 150);
+        assertThat(calendar.book(venue, asked, UUID.randomUUID()).refusal()).isEqualTo("price-changed");
+    }
+
+    @Test
     void cancellingFollowsTheVenuesRule() {
         Outcome made = calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID());
         assertThat(calendar.cancel(made.booking().id()).booking().status()).isEqualTo("cancelled");
@@ -219,12 +282,14 @@ class InAppCalendarTest extends IntegrationTest {
                         new BotTest.SportNames(),
                         java.time.Clock.systemUTC(),
                         JsonMapper.builder().build(),
-                        new FakeBudget()),
+                        new FakeBudget(),
+                        null),
                 BotTest.NO_VOICE,
-                new FakeBudget());
+                new FakeBudget(),
+                null);
         String phone = "40700000077";
-        java.util.function.BiConsumer<String, String> tap = (choice, title) ->
-                bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, choice));
+        java.util.function.BiConsumer<String, String> tap = (choice, title) -> bot.handle(
+                new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, sender.newest(choice)));
 
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", "Rezervare " + slug, null));
         // One sport: straight to the days.

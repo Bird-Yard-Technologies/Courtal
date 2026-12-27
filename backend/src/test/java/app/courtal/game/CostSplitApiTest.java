@@ -73,7 +73,10 @@ class CostSplitApiTest extends GameTestSupport {
         assertThat(hers.get("organiserFirstName").asString()).isEqualTo("Andrei");
         assertThat(hers.get("title").asString()).isEqualTo("Fotbal 6v6");
         assertThat(hers.get("paid").asBoolean()).isFalse();
-        assertProblem(call(andrei.token(), "GET", myPayment(game), null), 404, "payment-not-found");
+        // In the game, without a request: nothing, and no error (COURTAL-321). A stranger learns nothing.
+        assertThat(call(andrei.token(), "GET", myPayment(game), null).statusCode())
+                .isEqualTo(204);
+        assertProblem(call(person("vlad", "ro").token(), "GET", myPayment(game), null), 404, "payment-not-found");
         assertThat(ok(detail(mara, game)).toString())
                 .as("payment details never in the public views")
                 .doesNotContain(revolut);
@@ -153,11 +156,12 @@ class CostSplitApiTest extends GameTestSupport {
         assertProblem(call(mara.token(), "GET", path(game), null), 404, "game-not-found");
         assertProblem(setSplit(mara, game, 100, "cash", null), 404, "game-not-found");
         assertProblem(call(mara.token(), "POST", requests(game), null), 404, "game-not-found");
-        assertProblem(call(mara.token(), "GET", myPayment(game), null), 404, "payment-not-found");
+        assertThat(call(mara.token(), "GET", myPayment(game), null).statusCode())
+                .isEqualTo(204);
 
         assertProblem(setSplit(andrei, game, 0, "cash", null), 400, "validation");
         // An unknown enum value in a JSON body makes the body unreadable, as everywhere in the API.
-        assertProblem(setSplit(andrei, game, 100, "bitcoin", null), 400, "bad-request");
+        assertProblem(setSplit(andrei, game, 100, "bitcoin", null), 400, "validation");
         assertProblem(
                 call(
                         andrei.token(),

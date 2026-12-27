@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/controls";
+import { Button, LoadFailed } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
@@ -28,7 +28,7 @@ export function GroupsSection({ sports, enabled }: { sports: Record<string, stri
           {t.newGroup}
         </Button>
       </div>
-      {groups === null ? <p className={styles.note}>{t.groupsFailed}</p> : null}
+      {groups === null ? <LoadFailed className={styles.note} text={t.groupsFailed} /> : null}
       {groups && groups.length === 0 ? <p className={styles.note}>{t.noGroups}</p> : null}
       {groups && groups.length > 0 ? (
         <ul className={styles.groups}>

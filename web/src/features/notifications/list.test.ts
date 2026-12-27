@@ -16,6 +16,12 @@ describe("sheetOf", () => {
     expect(sheetOf({ type: "sign_up_open", gameId: GAME, groupId: GROUP })).toBe(`game:${GAME}`);
   });
 
+  it("opens a court booking, or the game its court is for", () => {
+    const court = { type: "court_booking_moved" as const, groupId: null, courtBookingId: GROUP };
+    expect(sheetOf({ ...court, gameId: null })).toBe(`booking:${GROUP}`);
+    expect(sheetOf({ ...court, gameId: GAME })).toBe(`game:${GAME}`);
+  });
+
   it("opens nothing for a game that is no longer yours", () => {
     expect(sheetOf({ type: "removed_from_game", gameId: null, groupId: null })).toBeNull();
   });

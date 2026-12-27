@@ -64,13 +64,49 @@ class WhatsAppSender {
 
     /** Up to 3 reply buttons under a text. */
     boolean buttons(String to, String body, List<Choice> choices) {
-        ObjectNode m = buttonsMessage(to, body, choices);
-        return send(m);
+        return sendButtons(to, body, choices) != null;
+    }
+
+    /** The same; Meta's id for the message, or {@code null} when it did not go out. */
+    String sendButtons(String to, String body, List<Choice> choices) {
+        return post(buttonsMessage(to, body, choices));
     }
 
     /** A list of up to 10 rows that opens from a button under a text. */
     boolean list(String to, String body, String button, List<Choice> rows) {
         return send(listMessage(to, body, button, rows));
+    }
+
+    /**
+     * A template Meta approved, which may go out at any time.
+     *
+     * @param language "ro" or "en"
+     * @param values what fills {{1}}, {{2}} and so on
+     * @param payloads what comes back from its quick reply buttons, in their order
+     * @return Meta's id for the message, or {@code null} when it did not go out
+     */
+    String template(String to, String name, String language, List<String> values, List<String> payloads) {
+        ObjectNode m = message(to, "template");
+        ObjectNode t = m.putObject("template").put("name", name);
+        t.putObject("language").put("code", language);
+        ArrayNode components = t.putArray("components");
+        ArrayNode body = components.addObject().put("type", "body").putArray("parameters");
+        // Meta refuses line breaks and long runs of spaces in a value.
+        values.forEach(v -> body.addObject()
+                .put("type", "text")
+                .put("text", v.replaceAll("\\s+", " ").trim()));
+        for (int i = 0; i < payloads.size(); i++) {
+            components
+                    .addObject()
+                    .put("type", "button")
+                    .put("sub_type", "quick_reply")
+                    .put("index", String.valueOf(i))
+                    .putArray("parameters")
+                    .addObject()
+                    .put("type", "payload")
+                    .put("payload", payloads.get(i));
+        }
+        return post(m);
     }
 
     ObjectNode buttonsMessage(String to, String body, List<Choice> choices) {
@@ -113,8 +149,12 @@ class WhatsAppSender {
     }
 
     private boolean send(ObjectNode message) {
+        return post(message) != null;
+    }
+
+    private String post(ObjectNode message) {
         if (!settings.on()) {
-            return false;
+            return null;
         }
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create(settings.graphUrl() + "/" + settings.phoneNumberId() + "/messages"))
@@ -126,19 +166,28 @@ class WhatsAppSender {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 == 2) {
-                return true;
+                return id(response.body());
             }
             log.warn(
                     "WhatsApp message not sent: HTTP {}, Meta error {}",
                     response.statusCode(),
                     errorCode(response.body()));
-            return false;
+            return null;
         } catch (IOException e) {
             log.warn("WhatsApp message not sent: {}", e.getClass().getSimpleName());
-            return false;
+            return null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return false;
+            return null;
+        }
+    }
+
+    /** Never {@code null}: the message went out, with or without an id to read. */
+    private String id(String body) {
+        try {
+            return json.readTree(body).path("messages").path(0).path("id").asString("");
+        } catch (RuntimeException e) {
+            return "";
         }
     }
 

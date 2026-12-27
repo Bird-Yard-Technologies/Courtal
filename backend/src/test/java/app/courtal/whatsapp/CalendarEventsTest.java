@@ -10,9 +10,13 @@ import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarBookings;
 import app.courtal.management.CalendarEventDispatcher;
 import app.courtal.management.CalendarStore;
+import app.courtal.management.PlayersToCall;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +28,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * An admin's change to a WhatsApp booking reaches the player (COURTAL-244): cancelling and moving, once each; nothing
@@ -32,10 +38,13 @@ import org.springframework.test.context.DynamicPropertySource;
 class CalendarEventsTest extends IntegrationTest {
 
     static final FakeMeta META = new FakeMeta();
+    static final String PHONE = "40700000001";
 
     @DynamicPropertySource
     static void meta(DynamicPropertyRegistry registry) {
         registry.add("courtal.whatsapp.graph-url", META::url);
+        registry.add("courtal.whatsapp.templates.moved", () -> "booking_moved");
+        registry.add("courtal.whatsapp.templates.cancelled", () -> "booking_cancelled");
     }
 
     @AfterAll
@@ -54,6 +63,18 @@ class CalendarEventsTest extends IntegrationTest {
 
     @Autowired
     InAppCalendar calendar;
+
+    @Autowired
+    WhatsAppChats chats;
+
+    @Autowired
+    PlayersToCall toCall;
+
+    @Autowired
+    Inbox inbox;
+
+    @Autowired
+    JsonMapper json;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -79,6 +100,7 @@ class CalendarEventsTest extends IntegrationTest {
         }
         store.setOpeningHours(venue, null, hours);
         store.setWhatsApp(venue, true);
+        wrote(Duration.ofHours(1));
     }
 
     private CalendarStore.Booking whatsappBooking(String time) {
@@ -89,10 +111,55 @@ class CalendarEventsTest extends IntegrationTest {
         return store.booking(o.booking().id()).orElseThrow();
     }
 
+    /** The player wrote to the bot this long ago. */
+    private void wrote(Duration ago) {
+        chats.with(PHONE, "ro", chat -> {});
+        jdbc.update(
+                "UPDATE whatsapp_chats SET last_message_at = ? WHERE phone = ?",
+                Timestamp.from(Instant.now().minus(ago)),
+                PHONE);
+    }
+
+    private void move(CalendarStore.Booking b) {
+        bookings.change(
+                venue,
+                b.id(),
+                new CalendarBookings.BookingChange(b.version(), null, null, two, null, at("20:00"), null, null, null));
+    }
+
+    private List<String> values(JsonNode template) {
+        List<String> values = new ArrayList<>();
+        template.path("components")
+                .path(0)
+                .path("parameters")
+                .forEach(v -> values.add(v.path("text").asString()));
+        return values;
+    }
+
     private List<String> texts() {
         return META.sent().stream()
-                .map(s -> s.body().path("text").path("body").asString())
+                .map(s -> s.body().path("interactive").path("body").path("text").asString())
                 .toList();
+    }
+
+    @Test
+    void aBookingBroughtBackIsToldAndLaterTheStaffCall() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        bookings.cancel(venue, b.id(), b.version());
+        dispatcher.dispatch();
+        bookings.restore(venue, b.id(), b.version() + 1);
+        dispatcher.dispatch();
+        assertThat(texts()).hasSize(2);
+        assertThat(texts().getLast()).startsWith("Rezervarea ta la Baza Gheorgheni e din nou valabilă: Teren 1");
+
+        // A day after the player's last message, only a call reaches them.
+        wrote(Duration.ofHours(30));
+        bookings.cancel(venue, b.id(), b.version() + 2);
+        bookings.restore(venue, b.id(), b.version() + 3);
+        dispatcher.dispatch();
+        assertThat(toCall.of(venue))
+                .singleElement()
+                .satisfies(p -> assertThat(p.change()).isEqualTo("restored"));
     }
 
     @Test
@@ -106,6 +173,8 @@ class CalendarEventsTest extends IntegrationTest {
         assertThat(texts()).hasSize(1);
         assertThat(texts().getFirst()).startsWith("Baza Gheorgheni a anulat rezervarea pentru Teren 1");
         assertThat(META.sent().getFirst().body().path("to").asString()).isEqualTo("40700000001");
+        // The next step is one tap away: another time there, or what they still have.
+        assertThat(buttons()).containsExactly("v:" + venue, "menu:mine");
     }
 
     @Test
@@ -125,6 +194,19 @@ class CalendarEventsTest extends IntegrationTest {
                         .contains("20:00-21:00")
                         .contains("Înainte era Teren 1,")
                         .contains("19:00-20:00"));
+        assertThat(buttons()).containsExactly("c:" + b.id(), "menu:mine");
+    }
+
+    private List<String> buttons() {
+        List<String> ids = new java.util.ArrayList<>();
+        META.sent()
+                .getFirst()
+                .body()
+                .path("interactive")
+                .path("action")
+                .path("buttons")
+                .forEach(x -> ids.add(x.path("reply").path("id").asString()));
+        return ids;
     }
 
     @Test
@@ -171,6 +253,119 @@ class CalendarEventsTest extends IntegrationTest {
 
         assertThat(texts()).hasSize(1);
         assertThat(waiting()).isZero();
+    }
+
+    // ---------------------------------------------------------------- a day after their last message (COURTAL-281)
+
+    @Test
+    void aDayAfterTheirLastMessageAChangeGoesAsAnApprovedTemplate() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        wrote(Duration.ofHours(25));
+        move(b);
+        dispatcher.dispatch();
+
+        JsonNode t = META.sent().getFirst().body().path("template");
+        assertThat(t.path("name").asString()).isEqualTo("booking_moved");
+        assertThat(t.path("language").path("code").asString()).isEqualTo("ro");
+        assertThat(values(t)).hasSize(3).first().isEqualTo("Baza Gheorgheni");
+        assertThat(values(t).get(1)).startsWith("Teren 2, ").endsWith("20:00-21:00");
+        assertThat(values(t).get(2)).startsWith("Teren 1, ").endsWith("19:00-20:00");
+
+        META.clear();
+        bookings.cancel(venue, b.id(), b.version() + 1);
+        dispatcher.dispatch();
+
+        t = META.sent().getFirst().body().path("template");
+        assertThat(t.path("name").asString()).isEqualTo("booking_cancelled");
+        assertThat(values(t)).hasSize(2);
+        assertThat(toCall.of(venue)).isEmpty();
+    }
+
+    @Test
+    void whenItKeepsFailingTheStaffSeeWhomToCall() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        move(b);
+        META.refuse(3);
+
+        dispatcher.dispatch();
+        dispatcher.dispatch();
+        // It may still get through.
+        assertThat(toCall.of(venue)).isEmpty();
+        dispatcher.dispatch();
+        dispatcher.dispatch();
+
+        assertThat(META.sent()).hasSize(3);
+        assertThat(toCall.of(venue)).singleElement().satisfies(p -> {
+            assertThat(p.bookingId()).isEqualTo(b.id());
+            assertThat(p.change()).isEqualTo("moved");
+            assertThat(p.phone()).isEqualTo("+" + PHONE);
+            assertThat(p.courtName()).isEqualTo("Teren 2");
+        });
+
+        toCall.called(UUID.randomUUID(), b.id());
+        assertThat(toCall.of(venue)).hasSize(1);
+        toCall.called(venue, b.id());
+        assertThat(toCall.of(venue)).isEmpty();
+    }
+
+    @Test
+    void onlyTheLastChangeCounts() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        move(b);
+        META.refuse(3);
+        dispatcher.dispatch();
+        dispatcher.dispatch();
+        dispatcher.dispatch();
+        assertThat(toCall.of(venue)).hasSize(1);
+
+        // They hear about the cancel, so there is nothing left to say about the move.
+        bookings.cancel(venue, b.id(), b.version() + 1);
+        dispatcher.dispatch();
+
+        assertThat(toCall.of(venue)).isEmpty();
+    }
+
+    @Test
+    void aMessageMetaCouldNotDeliverAfterAllIsForTheStaffToo() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        bookings.cancel(venue, b.id(), b.version());
+        dispatcher.dispatch();
+        assertThat(toCall.of(venue)).isEmpty();
+
+        String status = """
+                {"entry":[{"changes":[{"value":{"statuses":[{"id":"wamid.sent","status":"%s"}]}}]}]}
+                """;
+        inbox.accept(json.readTree(status.formatted("delivered")));
+        assertThat(toCall.of(venue)).isEmpty();
+        inbox.accept(json.readTree(status.formatted("failed")));
+
+        assertThat(toCall.of(venue))
+                .singleElement()
+                .satisfies(p -> assertThat(p.change()).isEqualTo("cancelled"));
+    }
+
+    @Test
+    void aPlayerWithAnAccountHearsItInCourtalInstead() {
+        UUID ana = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO users (id, email, first_name, language) VALUES (?, ?, 'Ana', 'en')",
+                ana,
+                "ana." + ana + "@example.com");
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        jdbc.update("INSERT INTO whatsapp_links (user_id, phone, linked_at) VALUES (?, ?, now())", ana, PHONE);
+        try {
+            bookings.cancel(venue, b.id(), b.version());
+            META.refuse(3);
+            dispatcher.dispatch();
+            dispatcher.dispatch();
+            dispatcher.dispatch();
+
+            assertThat(jdbc.queryForList("SELECT type FROM notifications WHERE user_id = ?", String.class, ana))
+                    .containsExactly("court_booking_cancelled");
+            assertThat(toCall.of(venue)).isEmpty();
+        } finally {
+            jdbc.update("DELETE FROM users WHERE id = ?", ana);
+        }
     }
 
     private int waiting() {

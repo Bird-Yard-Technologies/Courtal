@@ -37,10 +37,15 @@ class PrivacyTest extends GameTestSupport {
 
     /**
      * The venue calendar (decision D31): customers are not players, and only their own venue's admins get a booking.
+     * The same customers are in its list of whom to call (COURTAL-281; ManagementBookingsTest checks no other venue
+     * reads it). So are its members, known by their phone (COURTAL-298; ManagementMembersTest checks nobody else reads them).
      * The admins' emails are in the Courtal team's list only.
      */
-    private static final Map<String, Set<String>> VENUE_CALENDAR =
-            Map.of("CourtBooking", Set.of("customerPhone"), "VenueAdmin", Set.of("email"));
+    private static final Map<String, Set<String>> VENUE_CALENDAR = Map.of(
+            "CourtBooking", Set.of("customerPhone"),
+            "PlayerToCall", Set.of("customerPhone"),
+            "CourtMember", Set.of("phone"),
+            "VenueAdmin", Set.of("email"));
 
     @Test
     @SuppressWarnings("unchecked")

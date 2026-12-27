@@ -1,11 +1,13 @@
 import type { TimeWindowId } from "@/lib/reference";
 
-import type { Action, CourtStatus, VenueFacts } from "./form";
+import { LENGTHS, type Action, type CourtStatus, type LengthMinutes, type VenueFacts } from "./form";
 
 /*
  * Opening Organise with choices already made, from the sheet's URL parameter:
  *   ?sheet=organise:have:tennis:clujana   I have a court, tennis, at Terenuri tenis Clujana (the venue sheet)
  *   ?sheet=organise:have::baza            I have a court, at a venue whose sports are not filled in yet
+ *   ?sheet=organise:have:tennis:enjoy:2026-12-12:19.00-60
+ *                                         On a court I booked there: that day, start and length (a booking's sheet)
  *   ?sheet=organise:find_later:football   Find one later, football (the Courts tab's empty search)
  *   ?sheet=organise:find_later            Find one later, the sport as it is
  *   ?sheet=organise:find_later:tennis::2026-12-12.2026-12-14:evening.morning
@@ -21,9 +23,12 @@ export type OrganisePreset = {
   /** "Find one later": the days, "YYYY-MM-DD", and the time windows players pick from. */
   days?: string[];
   windows?: TimeWindowId[];
+  /** "I have a court": when it is booked, "19:00" for that many minutes, on the one day in `days`. */
+  slot?: { time: string; lengthMinutes: LengthMinutes };
 };
 
 const WINDOWS: readonly string[] = ["anytime", "morning", "midday", "afternoon", "evening"];
+const SLOT = /^([01]\d|2[0-3])\.(00|30)-(\d{2,3})$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The sheet entry that opens Organise with these choices. */
@@ -34,7 +39,9 @@ export function organiseEntry(preset: OrganisePreset): string {
     preset.sportId ?? "",
     preset.venueId ?? "",
     (preset.days ?? []).join("."),
-    (preset.windows ?? []).join("."),
+    preset.slot
+      ? `${preset.slot.time.replace(":", ".")}-${preset.slot.lengthMinutes}`
+      : (preset.windows ?? []).join("."),
   ];
   // No empty parts at the end: "organise:find_later:football", not "organise:find_later:football:::".
   while (parts.at(-1) === "") parts.pop();
@@ -52,6 +59,11 @@ export function parsePreset(param: string | undefined): OrganisePreset | null {
   const pickedWindows = (windows ?? "").split(".").filter((w) => WINDOWS.includes(w)) as TimeWindowId[];
   if (pickedDays.length) preset.days = pickedDays;
   if (pickedWindows.length) preset.windows = pickedWindows;
+  const slot = court === "have" && pickedDays.length === 1 ? SLOT.exec(windows ?? "") : null;
+  const length = Number(slot?.[3]) as LengthMinutes;
+  if (slot && LENGTHS.includes(length)) {
+    preset.slot = { time: `${slot[1]}:${slot[2]}`, lengthMinutes: length };
+  }
   return preset;
 }
 
@@ -68,6 +80,9 @@ export function presetActions(preset: OrganisePreset, venue?: VenueFacts | null)
   if (preset.venueId && venue) actions.push({ type: "venue", venueId: preset.venueId, ...venue });
   if (preset.court === "find_later" && (preset.days || preset.windows)) {
     actions.push({ type: "later", days: preset.days ?? [], windows: preset.windows ?? [] });
+  }
+  if (preset.court === "have" && preset.slot && preset.days) {
+    actions.push({ type: "slot", day: preset.days[0], ...preset.slot, bookCourt: false });
   }
   return actions;
 }

@@ -2,9 +2,9 @@
 
 import { useId, useState } from "react";
 
-import { VenueCard } from "@/components/cards";
+import { CardPlaceholders, VenueCard } from "@/components/cards";
 import { showToast } from "@/components/chrome";
-import { Button, Chip } from "@/components/controls";
+import { Button, Chip, LoadFailed } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { useMe } from "@/lib/me";
@@ -98,8 +98,9 @@ export function CourtsScreen({ reference }: { reference: HomeReference }) {
         ))}
       </div>
 
-      {venues === null ? <p className={styles.note}>{t.failed}</p> : null}
+      {venues === null ? <LoadFailed className={styles.note} text={t.failed} /> : null}
 
+      {venues === undefined ? <CardPlaceholders kind="venue" /> : null}
       {shown.length ? (
         <ul className={styles.cards} aria-busy={list.busy || undefined}>
           {shown.map((venue) => (

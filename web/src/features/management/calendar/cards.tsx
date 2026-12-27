@@ -4,12 +4,12 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/chrome";
 import { format } from "@/i18n";
-import { useMessages } from "@/i18n/client";
-import { bucharestTime } from "@/lib/dates";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
-import { Button, SmallCard } from "../ui";
+import { Button, SmallCard, TickBox } from "../ui";
 import styles from "./calendar.module.css";
-import { phoneText, type CourtBlock, type CourtBooking } from "./day";
+import { momentOf, phoneText, type CourtBlock, type CourtBooking } from "./day";
 import { cancelBooking, markPaid, removeBlock, type Outcome } from "./schedule";
 
 type CardProps = {
@@ -50,7 +50,10 @@ function Problem({ text }: { text: string | undefined }) {
   );
 }
 
-/** "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. */
+/**
+ * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. For one that
+ * repeats, the next weeks can go too.
+ */
 export function CancelQuestion({
   booking,
   open,
@@ -60,27 +63,70 @@ export function CancelQuestion({
   booking: CourtBooking;
   open: boolean;
   onKeep: () => void;
-  onConfirm: () => void;
+  onConfirm: (following: boolean) => void;
 }) {
   const t = useMessages().management;
+  const language = useLanguage();
+  const [following, setFollowing] = useState(false);
   const name = booking.customerName ?? t.noName;
+  const cancelText =
+    booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
   return (
     <ConfirmDialog
       open={open}
       title={t.cancelTitle}
-      body={format(booking.source === "whatsapp" ? t.cancelWhatsApp : t.cancelBody, {
+      body={format(cancelText, {
         name,
+        day: spokenDate(bucharestDate(booking.startsAt), language),
         time: timesOf(booking),
+        court: booking.courtName,
       })}
       cancelLabel={t.keep}
       confirmLabel={t.cancel}
-      onCancel={onKeep}
-      onConfirm={onConfirm}
-    />
+      onCancel={() => {
+        setFollowing(false);
+        onKeep();
+      }}
+      onConfirm={() => onConfirm(following)}
+    >
+      {booking.seriesId && <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />}
+    </ConfirmDialog>
   );
 }
 
-/** The quick check (designs 4 and 5): who, when, and one button for the money. */
+/** Who made a booking and who changed it last, and when (COURTAL-332). */
+function History({ booking }: { booking: CourtBooking }) {
+  const t = useMessages().management;
+  const language = useLanguage();
+  const { source, addedBy, addedAt, changedAt, changedBy, changedByPlayer } = booking;
+  const added =
+    source === "whatsapp"
+      ? t.addedWhatsApp
+      : source === "app"
+        ? t.addedApp
+        : addedBy
+          ? format(t.addedBy, { name: addedBy })
+          : t.added;
+  const changed = changedByPlayer
+    ? t.changedPlayer
+    : changedBy
+      ? format(t.changedBy, { name: changedBy })
+      : t.changed;
+  return (
+    <div className={styles.history}>
+      <p>
+        {added}: {momentOf(addedAt, language)}
+      </p>
+      {changedAt && (
+        <p>
+          {changed}: {momentOf(changedAt, language)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The quick check (designs 4 and 5): who, when, and two for the money: cash or card. */
 export function BookingCard({
   booking,
   anchor,
@@ -92,7 +138,7 @@ export function BookingCard({
 }: CardProps & {
   booking: CourtBooking;
   onChanged: (booking: CourtBooking) => void;
-  onCancelled: (booking: CourtBooking) => void;
+  onCancelled: (booking: CourtBooking, following: boolean) => void;
 }) {
   const t = useMessages().management;
   const { busy, problem, run } = useChange(onStale);
@@ -111,7 +157,9 @@ export function BookingCard({
       icon={booking.paid ? "check" : "cash"}
       band={
         booking.paid ? (
-          <b>{t.paid}</b>
+          <b>
+            {booking.paidWith === "cash" ? t.paidCash : booking.paidWith === "card" ? t.paidCard : t.paid}
+          </b>
         ) : (
           <>
             <b>{format(t.lei, { n: booking.priceRon })}</b>
@@ -128,27 +176,35 @@ export function BookingCard({
             (canCall ? <a href={`tel:${phone}`}>{phoneText(phone)}</a> : <span>{phoneText(phone)}</span>)}
         </p>
         <p className={styles.when}>{time}</p>
+        {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
+        {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
+        {booking.ownPrice ? <p>{t.ownPrice}</p> : booking.member && <p>{t.memberPrice}</p>}
+        {booking.note && <p className={styles.staffNote}>{booking.note}</p>}
+        <History booking={booking} />
       </div>
       {!booking.paid && (
-        <Button
-          variant="primary"
-          icon="check"
-          fullWidth
-          aria-busy={busy || undefined}
-          onClick={(event) => {
-            const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-            void run(
-              () => markPaid(booking),
-              (paid) => {
-                // The button goes away, so the keyboard moves to the card it was in.
-                card?.focus();
-                onChanged(paid);
-              },
-            );
-          }}
-        >
-          {t.collected}
-        </Button>
+        <div className={styles.pair}>
+          {(["cash", "card"] as const).map((paidWith) => (
+            <Button
+              key={paidWith}
+              variant="primary"
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
+                void run(
+                  () => markPaid(booking, paidWith),
+                  (paid) => {
+                    // The button goes away, so the keyboard moves to the card it was in.
+                    card?.focus();
+                    onChanged(paid);
+                  },
+                );
+              }}
+            >
+              {paidWith === "cash" ? t.collectedCash : t.collectedCard}
+            </Button>
+          ))}
+        </div>
       )}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>
@@ -164,9 +220,12 @@ export function BookingCard({
         booking={booking}
         open={asking}
         onKeep={() => setAsking(false)}
-        onConfirm={() => {
+        onConfirm={(following) => {
           setAsking(false);
-          void run(() => cancelBooking(booking), onCancelled);
+          void run(
+            () => cancelBooking(booking, following),
+            (cancelled) => onCancelled(cancelled, following),
+          );
         }}
       />
     </SmallCard>
@@ -181,10 +240,11 @@ export function BlockCard({
   onEdit,
   onStale,
   onRemoved,
-}: CardProps & { block: CourtBlock; onRemoved: () => void }) {
+}: CardProps & { block: CourtBlock; onRemoved: (following: boolean) => void }) {
   const t = useMessages().management;
   const { busy, problem, run } = useChange(onStale);
   const reason = t[block.reason];
+  const [following, setFollowing] = useState(false);
 
   return (
     <SmallCard
@@ -196,11 +256,20 @@ export function BlockCard({
       onClose={onClose}
     >
       <p className={styles.when}>{timesOf(block)}</p>
+      {block.seriesId && <TickBox label={t.unblockFollowing} checked={following} onChange={setFollowing} />}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>
           {t.edit}
         </Button>
-        <Button aria-busy={busy || undefined} onClick={() => void run(() => removeBlock(block), onRemoved)}>
+        <Button
+          aria-busy={busy || undefined}
+          onClick={() =>
+            void run(
+              () => removeBlock(block, following),
+              () => onRemoved(following),
+            )
+          }
+        >
           {t.unblock}
         </Button>
       </div>

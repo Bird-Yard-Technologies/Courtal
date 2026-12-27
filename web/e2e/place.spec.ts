@@ -231,7 +231,8 @@ test.describe("Where in Find a match", () => {
     await expect(s).toHaveAttribute("data-state", "open");
     // The city comes from /me: the form is busy until it has loaded.
     await expect(s.locator("[aria-busy]")).toHaveCount(0);
-    await expect(s.getByText("Near you")).toBeVisible();
+    await expect(s.getByText("Players and courts in this city")).toBeVisible();
+    await expect(s.getByText("Near you")).toHaveCount(0);
     await s.getByRole("button", { name: /Cluj-Napoca/ }).click();
     await s.getByRole("searchbox", { name: "Town or commune" }).fill("brasov");
     await s.getByRole("button", { name: /^Brașov/ }).click();

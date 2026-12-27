@@ -18,6 +18,7 @@ import {
   NO_PICK,
   pickFrom,
   spotRows,
+  spotsLeft,
   timeTiles,
   validCode,
   venueLine,
@@ -37,6 +38,17 @@ describe("an invite code", () => {
     expect(validCode("ABCDEFGHJ")).toBe(false);
     expect(validCode("7KQ2/..")).toBe(false);
     expect(validCode("")).toBe(false);
+  });
+});
+
+describe("the spots left", () => {
+  it("adds up every position, and says nothing when the game is full", () => {
+    const open = (...n: number[]) =>
+      footballInvite({ openPositions: n.map((open, i) => ({ positionId: ["gk", "def"][i], open })) });
+    expect(spotsLeft(open(1, 2), en.invite, "en")).toBe("3 spots left");
+    expect(spotsLeft(open(0, 1), en.invite, "en")).toBe("1 spot left");
+    expect(spotsLeft(open(0, 0), en.invite, "en")).toBeNull();
+    expect(spotsLeft(open(20), ro.invite, "ro")).toBe("20 de locuri libere");
   });
 });
 

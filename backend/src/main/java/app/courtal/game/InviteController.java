@@ -98,7 +98,7 @@ class InviteController implements InvitesApi {
             open.add(new OpenPositionDto(null, Math.max(0, total - accepted.size())));
         }
 
-        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.getCustomVenueName();
+        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.typedVenue();
         MyInviteStatusDto mine = InviteService.statusOf(game, viewer)
                 .map(MyInviteStatusDto::fromValue)
                 .orElse(null);
@@ -121,6 +121,7 @@ class InviteController implements InvitesApi {
                 open,
                 players,
                 mine,
+                mine == null ? null : game.getId(),
                 game.getNotes()));
     }
 

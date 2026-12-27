@@ -28,9 +28,13 @@ class MatchRequestController implements MatchRequestsApi {
 
     @Override
     public ResponseEntity<MatchRequestDto> createMatchRequest(MatchRequestInputDto body) {
-        MatchRequestDto created = requests.create(CurrentUser.id(), body);
-        return ResponseEntity.created(URI.create("/api/v1/me/match-requests/" + created.getId()))
-                .body(created);
+        MatchRequests.Sent sent = requests.create(CurrentUser.id(), body);
+        if (!sent.created()) {
+            return ResponseEntity.ok(sent.request());
+        }
+        return ResponseEntity.created(
+                        URI.create("/api/v1/me/match-requests/" + sent.request().getId()))
+                .body(sent.request());
     }
 
     @Override

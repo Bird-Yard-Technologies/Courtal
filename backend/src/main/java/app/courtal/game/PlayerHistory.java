@@ -8,6 +8,7 @@ import app.courtal.api.model.SportStatsDto;
 import app.courtal.api.model.VenueDto;
 import app.courtal.common.PageCursor;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -95,7 +96,7 @@ public class PlayerHistory {
         Language lang = language(me);
         MapSqlParameterSource p = params(me).addValue("limit", limit + 1);
         String sql = "SELECT DISTINCT g.id, g.sport_id, g.starts_at, g.organiser_id, g.venue_id,"
-                + " coalesce(v.name, g.custom_venue_name) AS venue_name, f.title_en, f.title_ro, f.total_players,"
+                + " coalesce(v.name, g.custom_venue_name, '') AS venue_name, f.title_en, f.title_ro, f.total_players,"
                 + " (SELECT count(*) FROM memberships c WHERE c.game_id = g.id AND c.status = 'accepted') AS players, "
                 + NEW_TO_ME + " AS new_to_me"
                 + " FROM memberships m JOIN games g ON g.id = m.game_id"
@@ -135,9 +136,12 @@ public class PlayerHistory {
         return new MapSqlParameterSource().addValue("me", me).addValue("now", Timestamp.from(clock.instant()));
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID me) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 }

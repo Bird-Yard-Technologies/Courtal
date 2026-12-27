@@ -68,6 +68,11 @@ Lists that can grow use cursor-based paging.
   - A cursor that no longer makes sense gets a `400` validation problem.
 - **Short lists** that never grow beyond a few dozen items may return a plain array instead, and say so in their description. For example, the place search's best matches, or the sports.
 
+## Language
+
+- **What the server writes**, such as a game's title or a place's name, is in the language of the screen that asks: `Accept-Language`, Romanian if its first language is Romanian, otherwise English. The website sends the language of its page. Without the header it is the account's language.
+- **Emails and notifications** follow the account's language.
+
 ## Errors
 
 Every error is problem+json (RFC 9457), with `Content-Type: application/problem+json`. Use the shared responses in `components/responses`: `ValidationError`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `InternalError`.
@@ -88,8 +93,8 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 
 | `type` (after `https://courtal.app/problems/`) | Status | When |
 |---|---|---|
-| `validation` | 400 | A field is missing or wrong |
-| `bad-request` | 400 | The body cannot be read |
+| `validation` | 400 | A field is missing, wrong or of the wrong type, in the body or the address |
+| `bad-request` | 400 | The body cannot be read at all, for example JSON that stops in the middle |
 | `unauthorized` | 401 | Not signed in, or the session expired |
 | `forbidden` | 403 | Signed in, but not allowed (for example, not the organiser) |
 | `not-found` | 404 | Nothing there, or the user may not see it |
@@ -123,7 +128,7 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 | `price-not-set` | 409 | Sending payment requests before the court price is set |
 | `requests-already-sent`, `requests-not-sent` | 409 | Sending payment requests twice, or a reminder before any request |
 | `not-a-late-leaver` | 409 | Including in the cost split, or leaving out, a player who has a spot |
-| `payment-not-found` | 404 | Reading my payment request for a game where I have none |
+| `payment-not-found` | 404 | Reading my payment request for a game I am not in and have none for |
 | `series-not-found` | 404 | A series that does not exist or that the user does not organise |
 | `series-ended` | 409 | Changing a series that was ended |
 | `sport-not-found` | 404 | A sport id that is not in the reference data |

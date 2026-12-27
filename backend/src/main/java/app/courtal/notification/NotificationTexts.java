@@ -55,6 +55,56 @@ public final class NotificationTexts {
                 : "You still owe " + organiser + " " + amountRon + " RON for " + title;
     }
 
+    /**
+     * "Clubul de Tenis Enjoy moved your booking to Tuesday 29 December at 19:00, Teren 1." (COURTAL-274), and for the
+     * court of a game that is now at another time: "Change your game's time too."
+     */
+    public static String courtBookingMoved(
+            Language lang, String venue, ZonedDateTime start, String court, boolean gameIsOff) {
+        String more =
+                !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
+        return lang == Language.ro
+                ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", la " + time(start) + ", " + court + "."
+                        + more
+                : venue + " moved your booking to " + day(lang, start) + " at " + time(start) + ", " + court + "."
+                        + more;
+    }
+
+    public static String courtBookingCancelled(Language lang, String venue, ZonedDateTime start, boolean gameIsOff) {
+        String more = !gameIsOff
+                ? ""
+                : lang == Language.ro ? " Meciul tău nu mai are teren." : " Your game has no court now.";
+        return lang == Language.ro
+                ? venue + " ți-a anulat rezervarea de " + day(lang, start) + ", la " + time(start) + "." + more
+                : venue + " cancelled your booking for " + day(lang, start) + " at " + time(start) + "." + more;
+    }
+
+    /** The venue had cancelled it and brought it back. */
+    public static String courtBookingRestored(
+            Language lang, String venue, ZonedDateTime start, String court, boolean gameIsOff) {
+        String more =
+                !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
+        return lang == Language.ro
+                ? "Rezervarea ta la " + venue + " e din nou valabilă: " + day(lang, start) + ", la " + time(start)
+                        + ", " + court + "." + more
+                : "Your booking at " + venue + " is back: " + day(lang, start) + " at " + time(start) + ", " + court
+                        + "." + more;
+    }
+
+    /** "You have a court tomorrow at 19:00: Teren 1, Clubul Enjoy". */
+    public static String courtReminder(
+            Language lang, String venue, String court, ZonedDateTime start, LocalDate today) {
+        return (lang == Language.ro ? "Ai teren " : "You have a court ") + when(lang, start, today) + ": " + court
+                + ", " + venue;
+    }
+
+    /** "Tuesday 29 December", "marți, 29 decembrie". */
+    private static String day(Language lang, ZonedDateTime start) {
+        return lang == Language.ro
+                ? start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")))
+                : start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
+    }
+
     /** D8: "Football 6v6 is on again on Wednesday 17 December at 19:00. Confirm your spot." */
     public static String nextGame(Language lang, String title, ZonedDateTime start) {
         String time = start.format(DateTimeFormatter.ofPattern("HH:mm"));
@@ -214,15 +264,16 @@ public final class NotificationTexts {
     }
 
     /**
-     * Two hours before (D29, Q5): "Football 6v6 starts at 19:00, in 2 hours". The hours are left out when the reminder
+     * Two hours before (D29, Q5), or three with a booked court (D35): "Football 6v6 starts at 19:00, in 2 hours". The hours are left out when the reminder
      * goes out late, so the text never says more time is left than there is.
      */
     public static String gameStartsSoon(Language lang, String title, ZonedDateTime start, long minutesLeft) {
-        boolean twoHours = minutesLeft > 90;
+        long hours = Math.round(minutesLeft / 60.0);
+        boolean say = minutesLeft > 90;
         if (lang == Language.ro) {
-            return title + " începe la " + time(start) + (twoHours ? ", peste 2 ore" : "");
+            return title + " începe la " + time(start) + (say ? ", peste " + hours + " ore" : "");
         }
-        return title + " starts at " + time(start) + (twoHours ? ", in 2 hours" : "");
+        return title + " starts at " + time(start) + (say ? ", in " + hours + " hours" : "");
     }
 
     /** To a player of a repeating game who has not confirmed this week's spot (D8), once, the evening before. */
@@ -255,6 +306,10 @@ public final class NotificationTexts {
     }
 
     private static String day(Language lang, ZonedDateTime start, LocalDate today) {
+        if (start.toLocalDate().isAfter(today.plusDays(1))) {
+            // An early start with a booked court is reminded two evenings before (D35).
+            return day(lang, start);
+        }
         boolean sameDay = start.toLocalDate().equals(today);
         if (lang == Language.ro) {
             return sameDay ? "azi" : "mâine";

@@ -174,12 +174,13 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - is matched as a beginner: the games that match them are the Beginner ones;
   - is told that they are matched only with Beginner games until they take the survey. For a better player, that is the reason to take it.
 - **Location** (2026-12-14):
-  - Find a match asks for the device's location every time.
-  - When the player shares it, distance is measured from it.
-  - When the player refuses, the distance rule is left out and the match is on the city.
+  - Find a match asks for the device's location every time it opens (changed on 2026-12-27 from when the request is sent).
+  - When the player shares it, the city they are in is searched, not the one in their profile, and distance is measured from where they are (2026-12-27). The profile does not change.
+  - The player can pick another city. All of it is searched, because a distance from the player means nothing there (2026-12-27).
+  - When the player refuses, the distance rule is left out and the match is on the city in their profile.
   - A game at a place with no map location (a place the organiser typed, or a venue without coordinates) is matched on the city too, even when the player shared their location.
-- **Date:** 2026-12-11, changed 2026-12-14
-- **Jira:** COURTAL-21
+- **Date:** 2026-12-11, changed 2026-12-14 and 2026-12-27
+- **Jira:** COURTAL-21, COURTAL-262
 
 ### D25 · Which venues Courtal lists, and picking one
 - **Decision:**
@@ -307,6 +308,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - **The contract** between the bot and the calendar is `api/venue-calendar/openapi.yaml` (COURTAL-219).
 - **Still open:** whether venues trust a new booking tool; prices; how long a booking can wait for the admin; venue admin accounts; how long customer data is kept (D15); venues' own WhatsApp numbers (Meta's Tech Provider and coexistence).
 - **Stories:** epic E21 in `docs/backlog/06-whatsapp-booking.md`.
+- **Changed by D35:** at venues that use the calendar, players can also book in the app.
 - **Decided by:** David Biris
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-221
@@ -348,6 +350,18 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Date:** 2026-12-16
 - **Jira:** COURTAL-253
 
+### D35 · Players can book a venue's courts in the Courtal app
+- **Decision:** at venues that use the venue calendar, players book courts in the Courtal app: they see the free times, book, and see, move or cancel their bookings. The WhatsApp bot stays as another way to do the same things, on the same calendar. Clubul de Tenis Enjoy is the first venue.
+  - **A game and its court:** an organiser can book the court while organising. When the game is cancelled, they are asked whether to cancel the court too. When it moves, the court moves only if the new time is free. A new organiser takes the booking over.
+  - **Reminders:** a booking is reminded 24 hours and 3 hours before. A game with a booked court gets only these two, not the game's own (D29). One that would go out between 22:00 and 08:00 goes at 20:00 the evening before.
+  - **What the venue sees:** the player's name, and their phone number if they linked WhatsApp. The player is told so before booking. Other players never see either.
+  - **Players' bookings at a venue open** once its staff have entered the bookings they already have, so no court is booked twice.
+  - **Memberships ("abonament"):** the venue marks a customer as a member, with a start and an end date, and they pay the member's price. No fixed weekly times, and nothing is paid through Courtal.
+- **What this changes:** D30, which gave the app no booking button, and the product spec's rule that Courtal takes no court bookings. The rule stays for venues that do not use the calendar: the app shows their booking page or phone number.
+- **Decided by:** David Biris
+- **Date:** 2026-12-27
+- **Jira:** COURTAL-265
+
 ### D36 · A voice assistant in the app, and limits on what AI may cost
 - **Decision:** the app gets an assistant you can talk to on a phone, like Siri: a button in the middle of the bottom bar opens a sheet, you speak Romanian or English, and it answers aloud and in text. It does what the WhatsApp bot does, with the same functions.
   - **50 US cents a month per person,** at most, for WhatsApp and the app together, counted by the server from the use OpenAI reports. An account and the WhatsApp number linked to it are one person.
@@ -362,3 +376,16 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** David Biris (50 cents, a weekly voice limit, only Courtal topics). The 3 minutes and the 5 dollars are starting values, to be changed once real costs are known.
 - **Date:** 2026-12-27
 - **Jira:** COURTAL-301
+
+### D37 · Which missing details come before the launch
+- **Why:** in the first test round (COURTAL-289), agents acting as players, club staff, WhatsApp players and a troublemaker used a private copy of Courtal and listed what they expected and did not find.
+- **Before the launch:**
+  - **Players (COURTAL-331):** the next game on Home; spots left on the invite page; times in chats; a venue's map, hours, price, courts and surface, only when known; how far courts are; grey shapes while something loads.
+  - **Staff, what happened (COURTAL-332):** a sign for new WhatsApp and app bookings; marks for players' bookings and members; who made and changed a booking; notes; cancelled bookings and bringing one back.
+  - **Staff, a real day (COURTAL-333):** long and repeating blocks; a price of their own on one booking; the day's total; a date picker.
+  - **Already planned:** repeating bookings (COURTAL-249), and opening hours, courts and the phone layout (COURTAL-241, 242 and 245).
+- **After the launch:** dragging a booking to move or resize it; messages to players who booked by phone, which need their consent and a template approved by Meta; suggestions from past customers; printing a day.
+- **Not until there are pictures we may use:** real venue photos.
+- **Decided by:** the agent, as David Biris asked on 2026-12-27 ("you can decide the rest alone"). David can change it.
+- **Date:** 2026-12-27
+- **Jira:** COURTAL-290

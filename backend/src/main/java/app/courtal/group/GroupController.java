@@ -30,6 +30,7 @@ import app.courtal.game.GameSheet;
 import app.courtal.game.Replacements;
 import app.courtal.game.SignUps;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import app.courtal.user.User;
 import app.courtal.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -244,7 +245,9 @@ class GroupController implements GroupsApi {
         return ResponseEntity.ok(splits.setAttendance(CurrentUser.id(), gameId, membershipId, body.getAttendance()));
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID userId) {
-        return users.findById(userId).map(User::getLanguage).orElse(Language.en);
+        return RequestLanguage.or(
+                () -> users.findById(userId).map(User::getLanguage).orElse(Language.en));
     }
 }

@@ -12,6 +12,7 @@ import app.courtal.api.model.PlayerProfileDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import app.courtal.user.User;
 import app.courtal.user.UserRepository;
 import java.time.Duration;
@@ -110,7 +111,9 @@ class OpenGamesController implements OpenGamesApi {
                 .body(new ByteArrayResource(photo));
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID userId) {
-        return users.findById(userId).map(User::getLanguage).orElse(Language.en);
+        return RequestLanguage.or(
+                () -> users.findById(userId).map(User::getLanguage).orElse(Language.en));
     }
 }

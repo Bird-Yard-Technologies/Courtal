@@ -4,6 +4,7 @@ import type { Locator, Page, Request, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 import { fingerDrag, fingerDragThenSecondFinger, fingerHoldAndDrag } from "./find-touch";
+import { IN_BRASOV, IN_CLUJ, setUpPlaces, shareLocation } from "./location-fixtures";
 import { setUpLevels, type LevelServer } from "./level-fixtures";
 
 /*
@@ -38,7 +39,7 @@ const EDITED = {
   level: null,
   cityId: "cluj",
   distanceKm: 10,
-  // Where the device was when it was sent. Saving asks for the device's location again (decision D7).
+  // Where the device was when it was sent. Opening it asks for the device's location again (decision D7).
   near: { lat: 46.7712, lng: 23.6236 },
   days: ["2026-12-09", "2026-12-11", "2026-12-13"],
   perDay: true,
@@ -184,10 +185,11 @@ test.describe("Find a match", () => {
   });
 
   test("sends the request in screenshot 05-find, with time windows", async ({ page }) => {
+    await shareLocation(page, IN_CLUJ);
     await openFind(page);
     const s = sheet(page);
     await expect(s.getByRole("heading", { name: "Find a match" })).toBeVisible();
-    await expect(s.getByText("Near you")).toBeVisible();
+    await expect(s.getByText("Players and courts in this city")).toBeVisible();
     // No level to pick: matching uses the player's own (decision D7). They have one, so no survey offer.
     await expect(s.getByRole("radiogroup", { name: "Level" })).toHaveCount(0);
     await expect(s.getByRole("button", { name: "Take the survey" })).toHaveCount(0);
@@ -211,8 +213,7 @@ test.describe("Find a match", () => {
       sportId: "tennis",
       cityId: "cluj",
       distanceKm: 10,
-      // The test browser refuses the location, so the request goes without it.
-      near: null,
+      near: { lat: IN_CLUJ.latitude, lng: IN_CLUJ.longitude },
       days: ["2026-12-12", "2026-12-14"],
       perDay: false,
       timeWindowIds: ["morning", "evening"],
@@ -249,6 +250,7 @@ test.describe("Find a match", () => {
   });
 
   test("sends hours per day, picked with taps, a day header and a mouse drag", async ({ page }) => {
+    await shareLocation(page, IN_CLUJ);
     await openFind(page);
     const s = sheet(page);
     await perDay(page).click();
@@ -336,6 +338,8 @@ test.describe("Find a match", () => {
     hasTouch,
   }) => {
     test.skip(!hasTouch, "Phones only: the desktop has no touch screen.");
+    // With Distance under the grid, the sheet has room to scroll.
+    await shareLocation(page, IN_CLUJ);
     await openFind(page);
     await days(page).getByRole("button", { name: "Thursday 10 December" }).click();
     await days(page).getByRole("button", { name: "Friday 11 December" }).click();
@@ -452,7 +456,6 @@ test.describe("Find a match", () => {
     const s = sheet(page);
     await expect(s).toHaveAttribute("data-state", "open");
     await expect(s.getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
-    await expect(s.getByRole("radio", { name: "10 km" })).toHaveAttribute("aria-checked", "true");
     await expect(perDay(page)).toHaveAttribute("aria-checked", "true");
     // Wednesday 9 has passed, so only Friday and Sunday are left.
     await expect(days(page).getByRole("button", { pressed: true })).toHaveCount(2);
@@ -464,7 +467,7 @@ test.describe("Find a match", () => {
     expect(body).toMatchObject({
       sportId: "padel",
       distanceKm: 10,
-      // The location is asked for again on saving, and refused here: the old place is not sent back.
+      // The location is asked for again on opening, and refused here: the old place is not sent back.
       near: null,
       days: ["2026-12-11", "2026-12-13"],
       perDay: true,
@@ -729,40 +732,72 @@ test.describe("Find a match", () => {
   });
 
   test.describe("the device's location (decision D7)", () => {
-    const CLUJ = { latitude: 46.7712, longitude: 23.6236 };
+    const CLUJ = { lat: IN_CLUJ.latitude, lng: IN_CLUJ.longitude };
+    const BRASOV = { lat: IN_BRASOV.latitude, lng: IN_BRASOV.longitude };
+    const where = (page: Page, city: string) =>
+      sheet(page).getByRole("button", { name: new RegExp(`^${city}`) });
+    const distance = (page: Page) => sheet(page).getByRole("group", { name: "Distance", exact: true });
 
-    test("is asked for on every search and sent when shared", async ({ page, context }) => {
-      await context.grantPermissions(["geolocation"]);
-      await context.setGeolocation(CLUJ);
+    test("is asked for each time the sheet opens, and not again when sending", async ({ page }) => {
+      await shareLocation(page, IN_CLUJ);
       const asks = await countLocationAsks(page);
-      await openFind(page);
-      // The map behind Home reads the location once, as the browser allows it (COURTAL-259); Find asks
-      // nothing more before the player searches.
+      await page.goto("/");
+      // The map behind Home reads the location once, as the browser allows it (COURTAL-259).
       await expect(page.locator("img[data-city]")).toHaveAttribute("data-loaded", { timeout: 15_000 });
       const before = await asks();
-      expect(before).toBeLessThanOrEqual(1);
-      await pickSaturdayEvening(page);
-      const first = await sendAndReadBody(page);
-      expect(first.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
+      await page.getByRole("button", { name: "Find a match" }).click();
+      await expect(where(page, "Cluj-Napoca")).toContainText("Players and courts in this city");
       expect(await asks()).toBe(before + 1);
-      await expect(sheet(page)).toHaveCount(0);
+      await pickSaturdayEvening(page);
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "cluj", near: CLUJ });
+      expect(await asks()).toBe(before + 1);
 
       // The next search asks again. The browser may answer with a place under a minute old.
       await openFindAgain(page);
       await pickSaturdayEvening(page);
-      const second = await sendAndReadBody(page);
-      expect(second.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "cluj", near: CLUJ });
       expect(await asks()).toBe(before + 2);
     });
 
-    test("when refused, the request is still sent, without a place, and is asked again next time", async ({
+    test("away from their own city, searches the city the player is in and leaves the profile alone", async ({
+      page,
+    }) => {
+      const saved = await shareLocation(page, IN_BRASOV);
+      await openFind(page);
+      await expect(where(page, "Brașov")).toBeVisible();
+      await expect(sheet(page).getByText("Near you")).toHaveCount(0);
+      await expect(distance(page)).toBeVisible();
+      await expectLayoutOk(page, { within: "dialog[open]" });
+      await pickSaturdayEvening(page);
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "bv", near: BRASOV, distanceKm: 5 });
+      expect(saved).toEqual([]);
+    });
+
+    test("in another city they pick, searches all of it, with no distance to choose", async ({ page }) => {
+      const saved = await shareLocation(page, IN_BRASOV);
+      await openFind(page);
+      await where(page, "Brașov").click();
+      await sheet(page).getByRole("searchbox", { name: "Town or commune" }).fill("cluj");
+      await sheet(page)
+        .getByRole("list")
+        .getByRole("button", { name: /^Cluj-Napoca/ })
+        .click();
+      await expect(where(page, "Cluj-Napoca")).toHaveAttribute("aria-expanded", "false");
+      await expect(distance(page)).toHaveCount(0);
+      await pickSaturdayEvening(page);
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "cluj", near: null });
+      expect(saved).toEqual([]);
+    });
+
+    test("when refused, all of their own city is searched, and it is asked again next time", async ({
       page,
     }) => {
       const asks = await countLocationAsks(page);
       await openFind(page);
+      await expect(where(page, "Cluj-Napoca")).toContainText("Players and courts in this city");
+      await expect(distance(page)).toHaveCount(0);
       await pickSaturdayEvening(page);
-      const first = await sendAndReadBody(page);
-      expect(first.near).toBeNull();
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "cluj", near: null });
       await expect(searching(page)).toBeVisible();
 
       await openFindAgain(page);
@@ -771,14 +806,69 @@ test.describe("Find a match", () => {
       expect(await asks()).toBe(2);
     });
 
-    test("saving a request asks again and replaces the place it had", async ({ page, context }) => {
-      await context.grantPermissions(["geolocation"]);
-      await context.setGeolocation(CLUJ);
+    test("a late answer never replaces a city the player picked", async ({ page }) => {
+      await setUpPlaces(page);
+      // A device that answers only when the test says so.
+      await page.addInitScript((coords) => {
+        navigator.geolocation.getCurrentPosition = (found) => {
+          (window as unknown as { answer: () => void }).answer = () =>
+            found({ coords } as GeolocationPosition);
+        };
+      }, IN_BRASOV);
+      await openFind(page);
+      await expect(where(page, "Cluj-Napoca")).toContainText("Checking where you are");
+      await where(page, "Cluj-Napoca").click();
+      await sheet(page).getByRole("searchbox", { name: "Town or commune" }).fill("cluj");
+      await sheet(page)
+        .getByRole("list")
+        .getByRole("button", { name: /^Cluj-Napoca/ })
+        .click();
+      const located = page.waitForResponse("**/api/v1/places/locate");
+      await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+      await located;
+      await expect(distance(page)).toHaveCount(0);
+      await expect(where(page, "Cluj-Napoca")).toBeVisible();
+      await pickSaturdayEvening(page);
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "cluj", near: null });
+    });
+
+    test('"Use my location" goes back to where the player is, and saves nothing', async ({ page }) => {
+      const saved = await shareLocation(page, IN_BRASOV);
+      await openFind(page);
+      await where(page, "Brașov").click();
+      await sheet(page).getByRole("searchbox", { name: "Town or commune" }).fill("cluj");
+      await sheet(page)
+        .getByRole("list")
+        .getByRole("button", { name: /^Cluj-Napoca/ })
+        .click();
+      await where(page, "Cluj-Napoca").click();
+      await sheet(page).getByRole("button", { name: "Use my location" }).click();
+      await expect(where(page, "Brașov")).toHaveAttribute("aria-expanded", "false");
+      await expect(distance(page)).toBeVisible();
+      await pickSaturdayEvening(page);
+      expect(await sendAndReadBody(page)).toMatchObject({ cityId: "bv", near: BRASOV });
+      expect(saved).toEqual([]);
+    });
+
+    test("editing a request keeps its city, and measures from the device again when it is there", async ({
+      page,
+    }) => {
+      await shareLocation(page, IN_CLUJ);
       await page.goto(`/?sheet=find:${REQUEST_ID}`);
       await expect(sheet(page).getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
+      await expect(sheet(page).getByRole("radio", { name: "10 km" })).toHaveAttribute("aria-checked", "true");
       await cell(page, "Sunday 13 December", 10).click();
-      const body = await sendAndReadBody(page, "PUT");
-      expect(body.near).toEqual({ lat: CLUJ.latitude, lng: CLUJ.longitude });
+      expect(await sendAndReadBody(page, "PUT")).toMatchObject({ cityId: "cluj", near: CLUJ });
+    });
+
+    test("editing a request from another city keeps its city, and searches all of it", async ({ page }) => {
+      await shareLocation(page, IN_BRASOV);
+      await page.goto(`/?sheet=find:${REQUEST_ID}`);
+      await expect(sheet(page).getByRole("button", { name: "Padel", pressed: true })).toBeVisible();
+      await expect(where(page, "Cluj-Napoca")).toBeVisible();
+      await expect(distance(page)).toHaveCount(0);
+      await cell(page, "Sunday 13 December", 10).click();
+      expect(await sendAndReadBody(page, "PUT")).toMatchObject({ cityId: "cluj", near: null });
     });
   });
 
@@ -787,6 +877,8 @@ test.describe("Find a match", () => {
     const s = sheet(page);
     await expect(s.getByRole("heading", { name: "Găsește un meci" })).toBeVisible();
     await expect(s.getByText("Zile în care poți juca")).toBeVisible();
+    await expect(s.getByText("Jucători și terenuri din acest oraș")).toBeVisible();
+    await expect(s.getByText("Lângă tine")).toHaveCount(0);
     // Times waits for the days, and says so.
     await expect(
       s.getByRole("group", { name: "Ore", exact: true }).locator(":scope > fieldset"),

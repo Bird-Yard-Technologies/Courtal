@@ -11,10 +11,13 @@ import { AppShell } from "@/components/shell";
 import { FindSheet } from "@/features/find/FindSheet";
 import { findReference } from "@/features/find/reference";
 import { getLanguage } from "@/i18n/server";
+import { BookingSheet } from "@/features/booking/BookingSheet";
+import { CourtSheet, MoveCourtSheet } from "@/features/booking/CourtSheet";
 import { VenueSheet } from "@/features/courts/VenueSheet";
 import { homeReference as venueReference } from "@/lib/reference/seed";
 import { organiseReference, shareReference } from "@/lib/reference/seed";
 import { ProfileSheets } from "@/features/profile/ProfileSheets";
+import { WhatsAppSheet } from "@/features/profile/WhatsAppSheet";
 import { NotificationsSheet } from "@/features/notifications/NotificationsSheet";
 import { NotificationListSheet } from "@/features/notifications/NotificationListSheet";
 import { PushLinks } from "@/features/notifications/PushLinks";
@@ -52,10 +55,16 @@ export default async function AppLayout({ children }: LayoutProps<"/[lang]">) {
       <FindSheet reference={findReference(language)} />
       {/* The venue sheet (COURTAL-87) */}
       <VenueSheet reference={venueReference(language)} />
+      {/* Booking a court: a venue's free times, my booking, and moving it (COURTAL-276) */}
+      <CourtSheet reference={venueReference(language)} />
+      <BookingSheet />
+      <MoveCourtSheet reference={venueReference(language)} />
       {/* The Profile tab's sheets (COURTAL-90) */}
       <ProfileSheets language={language} />
       {/* The email, the password and how you sign in, from Profile (COURTAL-201) */}
       <AccountSheets />
+      {/* WhatsApp: linking the number the bot books from (COURTAL-278) */}
+      <WhatsAppSheet />
       {/* The notification settings (COURTAL-80) */}
       <NotificationsSheet />
       {/* Your notifications, from the bell on Home (COURTAL-198) */}

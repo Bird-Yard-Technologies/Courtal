@@ -4,21 +4,31 @@ import app.courtal.api.model.ClosedDayDto;
 import app.courtal.api.model.CourtSurfaceDto;
 import app.courtal.api.model.ManagedBookingRulesDto;
 import app.courtal.api.model.ManagedCourtDto;
+import app.courtal.api.model.ManagedPriceDto;
+import app.courtal.api.model.ManagedPriceExtraDto;
+import app.courtal.api.model.ManagedPricesDto;
+import app.courtal.api.model.ManagedVenueAppBookingsDto;
 import app.courtal.api.model.ManagedVenueDto;
 import app.courtal.api.model.ManagedVenueWhatsAppDto;
 import app.courtal.api.model.OpeningDayDto;
 import app.courtal.api.model.OpeningHoursDto;
 import app.courtal.api.model.OpeningIntervalDto;
+import app.courtal.api.model.VenueCourtBookingDto;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore.Court;
 import app.courtal.management.CalendarStore.Venue;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,15 +41,21 @@ public class ManagementViews {
     static final OpeningDayDto.WeekdayEnum[] WEEKDAYS = OpeningDayDto.WeekdayEnum.values();
 
     private final CalendarStore store;
+    private final CourtPrices prices;
     private final JdbcTemplate jdbc;
+    private final Clock clock;
     private final String whatsappNumber;
 
     ManagementViews(
             CalendarStore store,
+            CourtPrices prices,
             JdbcTemplate jdbc,
+            Clock clock,
             @Value("${courtal.whatsapp.display-number:}") String whatsappNumber) {
         this.store = store;
+        this.prices = prices;
         this.jdbc = jdbc;
+        this.clock = clock;
         this.whatsappNumber = whatsappNumber.replaceAll("[^0-9]", "");
     }
 
@@ -63,7 +79,51 @@ public class ManagementViews {
                 hours(store.openingHours(v.id(), null)),
                 closed,
                 rules(v),
-                new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())));
+                prices(prices.rules(v.id())),
+                new ManagedVenueWhatsAppDto(v.whatsappEnabled(), link(v.slug())),
+                new ManagedVenueAppBookingsDto(v.appBookingsEnabled()),
+                v.about());
+    }
+
+    /** How courts are booked in the app, by the venue's id in Courtal's list; only the venues that have it on. */
+    public Map<String, VenueCourtBookingDto> bookableInApp() {
+        Map<String, VenueCourtBookingDto> out = new HashMap<>();
+        for (Venue v : store.appVenues()) {
+            List<Court> courts = store.courts(v.id(), true);
+            List<String> sports = courts.stream()
+                    .flatMap(c -> c.sportIds().stream())
+                    .distinct()
+                    .toList();
+            if (!sports.isEmpty()) {
+                out.putIfAbsent(v.courtalVenueId(), bookable(v, courts, sports));
+            }
+        }
+        return out;
+    }
+
+    private VenueCourtBookingDto bookable(Venue v, List<Court> courts, List<String> sports) {
+        Map<Integer, List<Interval>> hours = store.openingHours(v.id(), null);
+        Map<Court, Map<Integer, List<Interval>>> byCourt = new LinkedHashMap<>();
+        for (Court c : courts) {
+            Map<Integer, List<Interval>> own = store.openingHours(v.id(), c.id());
+            byCourt.put(c, own.isEmpty() ? hours : own);
+        }
+        OptionalInt from = prices.lowest(v.id(), byCourt, LocalDate.now(clock.withZone(Availability.ZONE)), 7);
+        boolean known = courts.stream().allMatch(c -> c.indoor() != null);
+        return new VenueCourtBookingDto(
+                sports,
+                rules(v),
+                courts.size(),
+                known ? (int) courts.stream().filter(Court::indoor).count() : null,
+                courts.stream()
+                        .map(Court::surface)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .map(CourtSurfaceDto::fromValue)
+                        .toList(),
+                from.isPresent() ? from.getAsInt() : null,
+                hours(hours),
+                v.about());
     }
 
     public ManagedCourtDto court(Court c) {
@@ -92,6 +152,39 @@ public class ManagementViews {
 
     public static OpeningIntervalDto interval(Interval i) {
         return new OpeningIntervalDto(time(i.opens()), time(i.closes()));
+    }
+
+    /** The venue's prices by hour, day and season, and its extras (COURTAL-269). */
+    static ManagedPricesDto prices(List<CourtPrices.Rule> rules) {
+        List<ManagedPriceDto> prices = new ArrayList<>();
+        List<ManagedPriceExtraDto> extras = new ArrayList<>();
+        for (CourtPrices.Rule r : rules) {
+            if (r.extra()) {
+                extras.add(new ManagedPriceExtraDto(
+                        r.courtIds(),
+                        r.weekdays().stream()
+                                .map(d -> ManagedPriceExtraDto.WeekdaysEnum.values()[d - 1])
+                                .toList(),
+                        time(r.fromMinute()),
+                        time(r.toMinute()),
+                        r.firstDay(),
+                        r.lastDay(),
+                        r.perHourRon()));
+            } else {
+                prices.add(new ManagedPriceDto(
+                        r.courtIds(),
+                        r.weekdays().stream()
+                                .map(d -> ManagedPriceDto.WeekdaysEnum.values()[d - 1])
+                                .toList(),
+                        time(r.fromMinute()),
+                        time(r.toMinute()),
+                        r.firstDay(),
+                        r.lastDay(),
+                        r.perHourRon(),
+                        r.memberPerHourRon()));
+            }
+        }
+        return new ManagedPricesDto(prices, extras);
     }
 
     static String time(int minute) {

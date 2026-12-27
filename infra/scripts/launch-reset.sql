@@ -18,10 +18,15 @@
 -- The venue calendar (D32):
 -- keep: managed_venues
 -- keep: managed_courts
+-- keep: court_price_rules
+-- keep: court_members
 -- keep: opening_hours
 -- keep: closed_days
 -- keep: court_bookings
 -- keep: calendar_events
+-- keep: court_booking_reminders
+-- A person's "no reminders" still holds after the launch:
+-- keep: whatsapp_reminders_off
 -- keep: venue_admins
 -- Accounts: only the venues' admins keep theirs, with their sign-in; everyone else's goes, with what belongs to it.
 -- trim: users
@@ -32,6 +37,7 @@
 -- Everything the players made, everyone's, the admins' who also play included. Without CASCADE: a new table that
 -- points to one of these and is not listed stops the reset, instead of being emptied unseen.
 TRUNCATE TABLE
+    ai_links,
     ai_usage,
     attendance_records,
     blocks,
@@ -69,6 +75,8 @@ TRUNCATE TABLE
     user_activity_days,
     user_badges,
     whatsapp_chats,
+    whatsapp_link_codes,
+    whatsapp_links,
     whatsapp_seen_messages;
 
 -- Accounts that manage no venue, with their sign-ins and links.

@@ -278,7 +278,7 @@ class SafetyApiTest extends GameTestSupport {
                                 .put("userId", andrei.id().toString())
                                 .put("reason", "rude")),
                 400,
-                "bad-request");
+                "validation");
         assertProblem(
                 report(
                         mara,

@@ -13,7 +13,7 @@ import styles from "./frame.module.css";
 import { ManagementFrame } from "./ManagementFrame";
 import { SignOutButton } from "./SignOutButton";
 import { Button } from "./ui";
-import { loadVenue, type VenueAnswer } from "./venue";
+import { loadVenue, type ManagedVenue, type VenueAnswer } from "./venue";
 import { VenueContext } from "./venue-context";
 
 /**
@@ -67,11 +67,13 @@ export function VenueGate({ children }: { children: ReactNode }) {
   }
 
   const venue = answer?.status === "ready" ? answer.venue : undefined;
+  const change = (edit: (venue: ManagedVenue) => ManagedVenue) =>
+    setAnswer((now) => (now?.status === "ready" ? { ...now, venue: edit(now.venue) } : now));
   const person = me.status === "loading" ? undefined : me.me?.firstName || t.management.account;
   return (
     <ManagementFrame venue={venue?.name} person={person}>
       {venue && (
-        <VenueContext value={venue}>
+        <VenueContext value={{ venue, change }}>
           <Suspense>
             <FirstCourt missing={venue.courts.length === 0}>{children}</FirstCourt>
           </Suspense>

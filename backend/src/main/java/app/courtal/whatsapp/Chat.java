@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Where a player's chat with the bot is up to. Changed by {@link Bot}, kept by {@link WhatsAppChats}. */
@@ -20,7 +21,9 @@ final class Chat {
         DONE
     }
 
+    /** Without the plus, as WhatsApp writes it; {@code null} in the app. */
     final String phone;
+
     String language;
     String name;
     Step step = Step.VENUE;
@@ -40,7 +43,19 @@ final class Chat {
 
     Instant pausedUntil;
 
+    /**
+     * Something about a game the player was asked to confirm, until they answer (COURTAL-285).
+     *
+     * @param key what its buttons carry, so an old question's buttons do nothing
+     */
+    record Pending(UUID key, String tool, Map<String, Object> input, String question) {}
+
+    Pending pending;
+
     final boolean isNew;
+
+    /** A greeting for the start of the next question, for a player who just opened a venue's link; never stored. */
+    String hello = "";
 
     /** The last messages, for the language model (decision D34); at most {@link #HISTORY} turns of 500 characters. */
     final List<LanguageModel.Turn> history = new ArrayList<>();
@@ -51,6 +66,22 @@ final class Chat {
         this.phone = phone;
         this.language = language;
         this.isNew = isNew;
+    }
+
+    /**
+     * A conversation of a signed-in player in the app, which has no number (COURTAL-302).
+     *
+     * @param name the player's name, for their bookings
+     */
+    static Chat ofAccount(String language, String name) {
+        Chat chat = new Chat(null, language, false);
+        chat.name = name;
+        return chat;
+    }
+
+    /** The number as the calendar keeps it, or {@code null} in the app. */
+    String e164() {
+        return phone == null ? null : "+" + phone;
     }
 
     /** Adds a message to the history, dropping the oldest past {@link #HISTORY}. */
@@ -79,6 +110,64 @@ final class Chat {
         return "ro".equals(language);
     }
 
+    /**
+     * What a button or list row under a question is about, added to its id: the venue, sport, day, length, time and
+     * booking the question was asked for. People tap buttons far up in the chat, so a tap must not depend on what the
+     * chat has moved on to since (COURTAL-309).
+     */
+    String about(String choice) {
+        return choice + "@"
+                + java.util.stream.Stream.of(
+                                venueId,
+                                sportId,
+                                day,
+                                lengthMinutes,
+                                startsAt == null ? null : startsAt.getEpochSecond(),
+                                bookingKey)
+                        .map(v -> v == null ? "" : v.toString())
+                        .collect(java.util.stream.Collectors.joining("|"));
+    }
+
+    /** What {@link #about} wrote, or nothing for an id without it. */
+    record About(
+            UUID venueId, String sportId, LocalDate day, Integer lengthMinutes, Instant startsAt, UUID bookingKey) {
+
+        static About of(String choice) {
+            int mark = choice.indexOf('@');
+            String[] p = mark < 0 ? new String[0] : choice.substring(mark + 1).split("\\|", -1);
+            if (p.length != 6) {
+                return new About(null, null, null, null, null, null);
+            }
+            return new About(
+                    p[0].isEmpty() ? null : UUID.fromString(p[0]),
+                    p[1].isEmpty() ? null : p[1],
+                    p[2].isEmpty() ? null : LocalDate.parse(p[2]),
+                    p[3].isEmpty() ? null : Integer.valueOf(p[3]),
+                    p[4].isEmpty() ? null : Instant.ofEpochSecond(Long.parseLong(p[4])),
+                    p[5].isEmpty() ? null : UUID.fromString(p[5]));
+        }
+    }
+
+    /** Goes back to the question a button belongs to: a booking not made yet, for what that question was about. */
+    void backTo(About about, Step next) {
+        venueId = about.venueId();
+        sportId = about.sportId();
+        day = about.day();
+        lengthMinutes = about.lengthMinutes();
+        startsAt = null;
+        page = 0;
+        bookingKey = null;
+        step = next;
+    }
+
+    /** A booking has been started and not made yet: more than the venue is chosen. */
+    boolean bookingStarted() {
+        return switch (step) {
+            case DAY, LENGTH, TIME, NAME, CONFIRM -> true;
+            default -> false;
+        };
+    }
+
     /** Starts a new booking, keeping the language, the name and, if asked, the venue. */
     void restart(boolean keepVenue) {
         if (!keepVenue) {
@@ -90,6 +179,8 @@ final class Chat {
         startsAt = null;
         page = 0;
         bookingKey = null;
+        pendingCancel = null;
+        pending = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;
     }
 }

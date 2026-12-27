@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { Button, RadioGroup } from "@/components/controls";
+import { Button, LoadFailed, RadioGroup } from "@/components/controls";
 import {
   closeSheet,
   closeSheetsThen,
@@ -21,8 +21,10 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
+import { bucharestDate, longDate } from "@/lib/dates";
 import { useToday } from "@/lib/use-today";
 
+import { BOOKING_SHEET, span } from "../booking/booking";
 import { openChat } from "../chat/open-chat";
 import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
 import { reportParam } from "../safety/safety-api";
@@ -33,6 +35,7 @@ import {
   askLabel,
   calendarUrl,
   closedNote,
+  courtMoved,
   heroDate,
   infoGrid,
   leavingIsLate,
@@ -97,6 +100,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const { detail, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
+      myGamesChanged();
     }
     refreshOwn.current();
   });
@@ -153,6 +157,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         // Asked: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: "requested" });
         noteStatus(game.id, "requested");
+        myGamesChanged();
         // The sheet now asks "Get told when you are accepted?" (COURTAL-80).
         offerPush("asked", game.id);
       } else {
@@ -199,6 +204,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         // You are out: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: null });
         noteStatus(game.id, null);
+        myGamesChanged();
         // A game that is not open to everyone is gone once you are out of it.
         if ((await reload()).kind === "gone") closeGame(game.id);
       } else {
@@ -302,6 +308,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       if (data) {
         replace(data);
         noteStatus(game.id, data.myStatus);
+        myGamesChanged();
         showToast(t.confirmed);
       } else {
         // Cancelled, over, or the spot is gone: say which, and show how things are.
@@ -399,7 +406,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       height={90}
       footer={footer}
     >
-      {detail === null ? <p className={styles.failed}>{t.failed}</p> : null}
+      {detail === null ? (
+        <LoadFailed className={styles.failed} text={t.failed} onRetry={() => void reload()} />
+      ) : null}
       {game ? (
         <>
           {offers.map((offer) => (
@@ -432,7 +441,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               <p className={styles.heroTitle} aria-hidden="true">
                 {game.title}
               </p>
-              <p className={styles.heroVenue}>{game.venue.name}</p>
+              <p className={styles.heroVenue}>{game.venue.name || messages.gameCard.noCourt}</p>
             </div>
           </div>
 
@@ -466,6 +475,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 <CalendarIcon />
                 {t.addToCalendar}
               </a>
+            ) : null}
+            {game.courtBooking && game.status === "scheduled" ? (
+              <CourtLine game={game} court={game.courtBooking} />
             ) : null}
             {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
             {game.notes ? (
@@ -707,6 +719,54 @@ function PlayerRowView({ row, onOpen }: { row: PlayerRow; onOpen: () => void }) 
         />
       </svg>
     </button>
+  );
+}
+
+/** The court booked for the game (COURTAL-277). The organiser opens the booking from here. */
+function CourtLine({ game, court }: { game: GameDetail; court: NonNullable<GameDetail["courtBooking"]> }) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const moved = courtMoved(game, court);
+  const when = `${longDate(bucharestDate(court.startsAt), language)}, ${span(court)}`;
+  const text = format(t.courtBooked, { court: court.courtName });
+  return (
+    <>
+      {court.bookingId ? (
+        <button
+          type="button"
+          className={styles.maps}
+          onClick={() => openSheet(`${BOOKING_SHEET}:${court.bookingId}`)}
+        >
+          <CourtIcon />
+          {text}
+        </button>
+      ) : (
+        <p className={`${styles.maps} ${styles.courtLine}`}>
+          <CourtIcon />
+          {text}
+        </p>
+      )}
+      {moved ? (
+        <p className={styles.courtMoved}>
+          {format(court.bookingId ? t.courtMovedYours : t.courtMoved, { when })}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function CourtIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="m5 12.5 4.5 4.5L19 7.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

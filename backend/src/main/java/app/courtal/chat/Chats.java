@@ -13,6 +13,7 @@ import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.user.Language;
+import app.courtal.user.RequestLanguage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -390,10 +391,13 @@ public class Chats {
         return lang == Language.ro ? rs.getString("title_ro") : rs.getString("title_en");
     }
 
+    /** The screen's language, or else the account's. */
     private Language language(UUID me) {
-        List<String> found =
-                jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
-        return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        return RequestLanguage.or(() -> {
+            List<String> found =
+                    jdbc.queryForList("SELECT language FROM users WHERE id = :id", Map.of("id", me), String.class);
+            return found.isEmpty() ? Language.en : Language.valueOf(found.getFirst());
+        });
     }
 
     private MapSqlParameterSource params(UUID me) {

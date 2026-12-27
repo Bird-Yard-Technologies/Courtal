@@ -1,6 +1,12 @@
 package app.courtal.management;
 
 import app.courtal.api.ManagementBookingsApi;
+import app.courtal.api.model.BlockSeriesInputDto;
+import app.courtal.api.model.BlockTimeDto;
+import app.courtal.api.model.BlockTimesDto;
+import app.courtal.api.model.BookingWeekDto;
+import app.courtal.api.model.BookingWeeksCheckDto;
+import app.courtal.api.model.BookingWeeksDto;
 import app.courtal.api.model.CourtBlockDto;
 import app.courtal.api.model.CourtBlockInputDto;
 import app.courtal.api.model.CourtBlockPatchDto;
@@ -9,11 +15,17 @@ import app.courtal.api.model.CourtBookingCancelDto;
 import app.courtal.api.model.CourtBookingDto;
 import app.courtal.api.model.CourtBookingInputDto;
 import app.courtal.api.model.CourtBookingPatchDto;
+import app.courtal.api.model.CourtBookingRestoreDto;
 import app.courtal.api.model.CourtBookingSearchDto;
 import app.courtal.api.model.CourtBookingsPageDto;
+import app.courtal.api.model.PlayerToCallDto;
+import app.courtal.api.model.SavedBlockSeriesDto;
 import app.courtal.api.model.ScheduleCourtDayDto;
 import app.courtal.api.model.ScheduleCourtDto;
 import app.courtal.api.model.ScheduleDto;
+import app.courtal.api.model.SeenPlayerChangesDto;
+import app.courtal.api.model.WeeklyBookingsDto;
+import app.courtal.api.model.WeeklyBookingsInputDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.management.CalendarStore.Booking;
@@ -42,12 +54,28 @@ class BookingsController implements ManagementBookingsApi {
     private final VenueAdmins admins;
     private final CalendarStore store;
     private final CalendarBookings bookings;
+    private final WeeklyBookings weekly;
+    private final PlayersToCall toCall;
+    private final BookingRecords records;
+    private final BlockSeries blocks;
     private final JdbcTemplate jdbc;
 
-    BookingsController(VenueAdmins admins, CalendarStore store, CalendarBookings bookings, JdbcTemplate jdbc) {
+    BookingsController(
+            VenueAdmins admins,
+            CalendarStore store,
+            CalendarBookings bookings,
+            WeeklyBookings weekly,
+            PlayersToCall toCall,
+            BookingRecords records,
+            BlockSeries blocks,
+            JdbcTemplate jdbc) {
+        this.blocks = blocks;
+        this.records = records;
+        this.toCall = toCall;
         this.admins = admins;
         this.store = store;
         this.bookings = bookings;
+        this.weekly = weekly;
         this.jdbc = jdbc;
     }
 
@@ -97,14 +125,29 @@ class BookingsController implements ManagementBookingsApi {
                         .map(c -> new ScheduleCourtDto(c.id(), c.name(), c.active()))
                         .toList(),
                 days,
-                items.stream()
-                        .filter(b -> b.kind().equals("booking"))
-                        .map(BookingsController::booking)
-                        .toList(),
+                records.views(
+                        items.stream().filter(b -> b.kind().equals("booking")).toList()),
                 items.stream()
                         .filter(b -> b.kind().equals("block"))
                         .map(BookingsController::block)
-                        .toList()));
+                        .toList(),
+                toCall.of(venue).stream()
+                        .map(p -> new PlayerToCallDto(
+                                p.bookingId(),
+                                PlayerToCallDto.ChangeEnum.fromValue(p.change()),
+                                p.name(),
+                                p.phone(),
+                                p.courtName(),
+                                p.startsAt().atOffset(ZoneOffset.UTC)))
+                        .toList(),
+                records.views(bookings.cancelledBetween(venue, courtId, start, end)),
+                records.news(venue)));
+    }
+
+    @Override
+    public ResponseEntity<Void> playerWasCalled(UUID bookingId) {
+        toCall.called(admins.venueOf(CurrentUser.id()), bookingId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
@@ -118,33 +161,102 @@ class BookingsController implements ManagementBookingsApi {
                 in.getSportId(),
                 in.getStartsAt().toInstant(),
                 in.getLengthMinutes(),
-                Boolean.TRUE.equals(in.getPaid()));
+                Boolean.TRUE.equals(in.getPaid()),
+                new CalendarBookings.Extras(
+                        in.getNote(),
+                        in.getPaidWith() == null ? null : in.getPaidWith().getValue(),
+                        in.getPriceRon()));
         return ResponseEntity.status(HttpStatus.CREATED).body(booking(b));
     }
 
     @Override
     public ResponseEntity<CourtBookingDto> updateCourtBooking(UUID bookingId, CourtBookingPatchDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
-        Booking b = bookings.change(
-                venue,
-                bookingId,
-                new CalendarBookings.BookingChange(
-                        in.getVersion(),
-                        in.getCustomerName(),
-                        in.getCustomerPhone(),
-                        in.getCourtId(),
-                        in.getSportId(),
-                        in.getStartsAt() == null ? null : in.getStartsAt().toInstant(),
-                        in.getLengthMinutes(),
-                        in.getPaid(),
-                        in.getNoShow()));
+        CalendarBookings.BookingChange change = new CalendarBookings.BookingChange(
+                in.getVersion(),
+                in.getCustomerName(),
+                in.getCustomerPhone(),
+                in.getCourtId(),
+                in.getSportId(),
+                in.getStartsAt() == null ? null : in.getStartsAt().toInstant(),
+                in.getLengthMinutes(),
+                in.getPaid(),
+                in.getNoShow(),
+                in.getNote(),
+                in.getPaidWith() == null ? null : in.getPaidWith().getValue(),
+                in.getPriceRon(),
+                Boolean.TRUE.equals(in.getUsualPrice()));
+        Booking b = Boolean.TRUE.equals(in.getFollowing())
+                ? weekly.change(venue, bookingId, change, days(in.getSkip()))
+                : bookings.change(venue, bookingId, change);
         return ResponseEntity.ok(booking(b));
     }
 
     @Override
     public ResponseEntity<CourtBookingDto> cancelCourtBooking(UUID bookingId, CourtBookingCancelDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
-        return ResponseEntity.ok(booking(bookings.cancel(venue, bookingId, in.getVersion())));
+        return ResponseEntity.ok(booking(
+                Boolean.TRUE.equals(in.getFollowing())
+                        ? weekly.cancel(venue, bookingId, in.getVersion())
+                        : bookings.cancel(venue, bookingId, in.getVersion())));
+    }
+
+    @Override
+    public ResponseEntity<CourtBookingDto> restoreCourtBooking(UUID bookingId, CourtBookingRestoreDto in) {
+        return ResponseEntity.ok(
+                booking(bookings.restore(admins.venueOf(CurrentUser.id()), bookingId, in.getVersion())));
+    }
+
+    @Override
+    public ResponseEntity<Void> playerChangesSeen(SeenPlayerChangesDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        in.getChanges()
+                .forEach(c -> records.seen(venue, c.getBookingId(), c.getAt().toInstant()));
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<BookingWeeksDto> checkBookingWeeks(BookingWeeksCheckDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        if ((in.getBookingId() == null) == (in.getUntil() == null)) {
+            throw ProblemHandler.fieldProblem("until", "Send either the last day or the booking.");
+        }
+        Instant startsAt = in.getStartsAt().toInstant();
+        List<WeeklyBookings.Week> weeks = in.getBookingId() == null
+                ? weekly.weeks(venue, in.getCourtId(), startsAt, in.getLengthMinutes(), in.getUntil())
+                : weekly.weeksFrom(venue, in.getBookingId(), in.getCourtId(), startsAt, in.getLengthMinutes());
+        return ResponseEntity.ok(new BookingWeeksDto(weeks.stream()
+                .map(w -> new BookingWeekDto(w.day(), utc(w.startsAt()), w.free()))
+                .toList()));
+    }
+
+    @Override
+    public ResponseEntity<WeeklyBookingsDto> createWeeklyBookings(WeeklyBookingsInputDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        List<Booking> saved = weekly.add(
+                venue,
+                new WeeklyBookings.NewSeries(
+                        in.getSeriesId(),
+                        in.getCustomerName(),
+                        in.getCustomerPhone(),
+                        in.getCourtId(),
+                        in.getSportId(),
+                        in.getStartsAt().toInstant(),
+                        in.getLengthMinutes(),
+                        Boolean.TRUE.equals(in.getPaid()),
+                        in.getUntil(),
+                        new CalendarBookings.Extras(
+                                in.getNote(),
+                                in.getPaidWith() == null
+                                        ? null
+                                        : in.getPaidWith().getValue(),
+                                in.getPriceRon())),
+                days(in.getSkip()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new WeeklyBookingsDto(records.views(saved)));
+    }
+
+    private static Set<LocalDate> days(List<LocalDate> skip) {
+        return skip == null ? Set.of() : Set.copyOf(skip);
     }
 
     @Override
@@ -162,7 +274,7 @@ class BookingsController implements ManagementBookingsApi {
         }
         List<Booking> found = bookings.search(venue, in.getText(), offset, max + 1);
         return ResponseEntity.ok(new CourtBookingsPageDto(
-                found.stream().limit(max).map(BookingsController::booking).toList(),
+                records.views(found.stream().limit(max).toList()),
                 found.size() > max ? String.valueOf(offset + max) : null));
     }
 
@@ -194,29 +306,48 @@ class BookingsController implements ManagementBookingsApi {
     }
 
     @Override
-    public ResponseEntity<Void> deleteCourtBlock(UUID blockId) {
+    public ResponseEntity<Void> deleteCourtBlock(UUID blockId, Boolean following) {
         UUID venue = admins.venueOf(CurrentUser.id());
-        bookings.unblock(venue, blockId);
+        if (Boolean.TRUE.equals(following)) {
+            blocks.unblockFollowing(venue, blockId);
+        } else {
+            bookings.unblock(venue, blockId);
+        }
         return ResponseEntity.noContent().build();
     }
 
-    static CourtBookingDto booking(Booking b) {
-        return new CourtBookingDto(
-                b.id(),
-                b.courtId(),
-                b.courtName(),
-                b.sportId(),
-                utc(b.startsAt()),
-                utc(b.endsAt()),
-                b.lengthMinutes(),
-                b.customerName(),
-                b.customerPhone(),
-                b.priceRon(),
-                b.paid(),
-                b.noShow(),
-                CourtBookingDto.StatusEnum.fromValue(b.status()),
-                CourtBookingDto.SourceEnum.fromValue(b.source()),
-                b.version());
+    @Override
+    public ResponseEntity<BlockTimesDto> checkBlockSeries(BlockSeriesInputDto in) {
+        return ResponseEntity.ok(new BlockTimesDto(times(blocks.times(admins.venueOf(CurrentUser.id()), series(in)))));
+    }
+
+    @Override
+    public ResponseEntity<SavedBlockSeriesDto> createBlockSeries(BlockSeriesInputDto in) {
+        BlockSeries.Saved saved = blocks.add(admins.venueOf(CurrentUser.id()), series(in));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new SavedBlockSeriesDto(
+                        saved.blocks().stream().map(BookingsController::block).toList(), times(saved.taken())));
+    }
+
+    private static BlockSeries.NewSeries series(BlockSeriesInputDto in) {
+        return new BlockSeries.NewSeries(
+                in.getSeriesId(),
+                in.getCourtIds(),
+                in.getReason().getValue(),
+                in.getStartsAt().toInstant(),
+                in.getLengthMinutes(),
+                in.getEvery() == BlockSeriesInputDto.EveryEnum.WEEK,
+                in.getUntil());
+    }
+
+    private static List<BlockTimeDto> times(List<BlockSeries.Time> times) {
+        return times.stream()
+                .map(t -> new BlockTimeDto(t.courtId(), t.day(), utc(t.startsAt()), t.free()))
+                .toList();
+    }
+
+    private CourtBookingDto booking(Booking b) {
+        return records.view(b);
     }
 
     static CourtBlockDto block(Booking b) {
@@ -227,7 +358,8 @@ class BookingsController implements ManagementBookingsApi {
                 utc(b.startsAt()),
                 utc(b.endsAt()),
                 b.lengthMinutes(),
-                b.version());
+                b.version(),
+                b.seriesId());
     }
 
     static OffsetDateTime utc(Instant i) {

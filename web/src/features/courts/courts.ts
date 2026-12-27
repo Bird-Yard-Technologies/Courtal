@@ -32,9 +32,12 @@ export function withVenues(venues: readonly Venue[], page: readonly Venue[]): Ve
   return [...venues, ...page.filter((venue) => !known.has(venue.id))];
 }
 
-/** The booking badge: "Book online", "Online and phone" or "Phone only". */
-export function bookingBadge(venue: Pick<Venue, "bookingMethod">, t: Texts): string {
-  return t[venue.bookingMethod];
+/** The booking badge: "Book online", also for a venue booked in Courtal, "Online and phone" or "Phone only". */
+export function bookingBadge(
+  venue: Pick<Venue, "bookingMethod"> & Partial<Pick<Venue, "courtBooking">>,
+  t: Texts,
+): string {
+  return venue.courtBooking ? t.online : t[venue.bookingMethod];
 }
 
 /** "Tennis and Football", in the venue's order. */
@@ -68,6 +71,42 @@ export function venueSubline(
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+type InApp = NonNullable<Venue["courtBooking"]>;
+
+/** "5 courts, 3 covered": how many can be booked, and how many are covered when the venue has said. */
+export function courtsText(courts: InApp, t: Texts, language: Language): string {
+  const { courtCount, coveredCourts } = courts;
+  const count = plural(courtCount, { one: t.courtsOne, other: t.courtsOther, many: t.courtsMany }, language);
+  if (!coveredCourts) return count;
+  return coveredCourts === courtCount && courtCount > 1
+    ? format(t.allCovered, { courts: count })
+    : format(t.covered, { courts: count, n: coveredCourts });
+}
+
+/** "Mon to Fri" and "08:00-22:00": the week's opening hours, with days in a row that have the same ones together. */
+export function openingLines(
+  hours: InApp["openingHours"],
+  weekdays: readonly string[],
+  t: Texts,
+): { days: string; hours: string }[] {
+  const lines: { from: number; to: number; hours: string }[] = [];
+  hours.days.forEach((day, i) => {
+    const text = day.hours.map((h) => `${h.opensAt}-${h.closesAt}`).join(", ") || t.closed;
+    const last = lines.at(-1);
+    if (last?.hours === text) last.to = i;
+    else lines.push({ from: i, to: i, hours: text });
+  });
+  return lines.map(({ from, to, hours: text }) => ({
+    days:
+      from === 0 && to === 6
+        ? t.everyDay
+        : from === to
+          ? weekdays[from]
+          : format(t.days, { from: weekdays[from], to: weekdays[to] }),
+    hours: text,
+  }));
 }
 
 /** Whether a list shows a distance worked out from an OpenStreetMap location, which needs its credit (D25). */

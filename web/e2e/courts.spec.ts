@@ -82,6 +82,7 @@ const full = (v: Venue) => ({
   locationSource: null,
   distanceKm: null,
   photos: [],
+  courtBooking: null,
   ...v,
 });
 const fold = (text: string) =>
@@ -281,9 +282,11 @@ test.describe("Courts tab", () => {
   test("says when the venues could not be loaded", async ({ page, baseURL }) => {
     await setUp(page, baseURL, { failList: true });
     await page.goto("/courts");
-    await expect(page.getByText("The venues could not be loaded. Try again in a moment.")).toBeVisible();
+    await expect(page.getByText("The venues could not be loaded.")).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Organise a game" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expectLayoutOk(page);
   });
 
   test("works with the keyboard", async ({ page, baseURL }) => {
@@ -436,9 +439,7 @@ test.describe("Venue sheet", () => {
 
     await openCourts(page, "/courts?sheet=venue:nowhere");
     await expect(venueSheet(page)).toHaveAttribute("data-state", "open");
-    await expect(
-      venueSheet(page).getByText("This venue could not be loaded. Try again in a moment."),
-    ).toBeVisible();
+    await expect(venueSheet(page).getByText("This venue could not be loaded.")).toBeVisible();
     await expect(venueSheet(page).getByRole("button", { name: "Organise a game here" })).toHaveCount(0);
   });
 

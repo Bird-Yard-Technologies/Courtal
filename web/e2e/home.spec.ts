@@ -59,6 +59,8 @@ type Server = {
   games: typeof GAMES;
   /** The sports on your profile. */
   sports: Sport[];
+  /** A game you are in. */
+  next?: object;
 };
 
 /** Signs in, fixes the time at 15:00 in Cluj, and answers /me and the open games. */
@@ -89,6 +91,12 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
     (url) => url.pathname === "/api/v1/chats",
     (route) => route.fulfill({ json: { items: [], nextCursor: null, unreadCount: 0 } }),
   );
+  await page.route("**/api/v1/me/games?*", (route: Route) => {
+    const role = new URL(route.request().url()).searchParams.get("role");
+    return route.fulfill({
+      json: { items: role === "joined" && server.next ? [server.next] : [], nextCursor: null },
+    });
+  });
   await page.route("**/api/v1/open-games?*", async (route: Route) => {
     const sportId = new URL(route.request().url()).searchParams.get("sportId") ?? "all";
     server.sportsAsked.push(sportId);
@@ -108,6 +116,44 @@ async function openHome(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^(Your main sport|Sportul tău principal):/ })).toBeVisible();
 }
+
+test("Home starts with your next game, which opens (COURTAL-331)", async ({ page, baseURL }) => {
+  await setUp(page, baseURL, {
+    next: {
+      ...GAMES[1],
+      id: "4d6f8a0c-1e3b-4c5d-8e7f-9a0b1c2d3e4f",
+      status: "scheduled",
+      myStatus: "accepted",
+      waitingRequests: 0,
+      myReservePlace: null,
+      signUpClosesAt: null,
+    },
+  });
+  await openHome(page);
+  const next = page.getByRole("region", { name: "Your next game" });
+  await expect(next.getByRole("button", { name: /Football 6v6/ })).toContainText("Făget Sport Arena");
+  await expect(cardTitles(page)).toHaveCount(3);
+  await expect(page.locator("[data-placeholders]")).toHaveCount(0);
+  await expectLayoutOk(page);
+  await next.getByRole("button").click();
+  await expect(page).toHaveURL(/sheet=game:4d6f8a0c/);
+});
+
+test("Home shows grey shapes until the games are there", async ({ page, baseURL }) => {
+  await setUp(page, baseURL);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/open-games?*", async (route: Route) => {
+    await held;
+    await route.fallback();
+  });
+  await openHome(page);
+  await expect(page.locator("[data-placeholders]")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your next game" })).toHaveCount(0);
+  answer();
+  await expect(cardTitles(page)).toHaveCount(3);
+  await expect(page.locator("[data-placeholders]")).toHaveCount(0);
+});
 
 test.describe("Home", () => {
   test("shows the greeting, the main sport, the actions and the open games, as in the screenshot", async ({
@@ -295,6 +341,83 @@ test.describe("Home", () => {
     await openHome(page);
     await page.getByRole("link", { name: "See all" }).click();
     await expect(page).toHaveURL("/games");
+  });
+
+  test("loads the games again with Try again, and when the connection is back (COURTAL-321)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    let failing = true;
+    await page.route("**/api/v1/open-games?*", (route: Route) =>
+      failing ? route.abort() : route.fallback(),
+    );
+    await openHome(page);
+    const section = page.getByRole("region", { name: "Open games near you" });
+    await expect(section.getByText("Open games could not be loaded.")).toBeVisible();
+    await expectLayoutOk(page);
+    await section.getByRole("button", { name: "Try again" }).click();
+    await expect(section.getByText("Open games could not be loaded.")).toBeVisible();
+
+    failing = false;
+    await section.getByRole("button", { name: "Try again" }).click();
+    await expect(cardTitles(page)).toHaveCount(3);
+
+    // A connection that comes and goes leaves the games on the screen.
+    failing = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(cardTitles(page)).toHaveCount(3);
+    await page.reload();
+    await expect(section.getByText("Open games could not be loaded.")).toBeVisible();
+    failing = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(cardTitles(page)).toHaveCount(3);
+  });
+
+  test("asks for the games in the language of the page (COURTAL-321)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    const asked = page.waitForRequest("**/api/v1/open-games?*");
+    await openHome(page);
+    expect(await (await asked).headerValue("accept-language")).toBe("en");
+  });
+
+  test.describe("with a mouse", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+    test("moves the row of games with its arrows (COURTAL-321)", async ({ page, baseURL }) => {
+      await setUp(page, baseURL);
+      await openHome(page);
+      await expect(cardTitles(page)).toHaveCount(3);
+      const next = page.getByRole("button", { name: "Next games" });
+      const previous = page.getByRole("button", { name: "Previous games" });
+      await expect(previous).toHaveCount(0);
+      await expect(cardTitles(page).nth(2)).not.toBeInViewport({ ratio: 0.9 });
+      await expect(async () => {
+        if (await next.count()) await next.click();
+        await expect(next).toHaveCount(0, { timeout: 1000 });
+      }).toPass();
+      await expect(cardTitles(page).nth(2)).toBeInViewport({ ratio: 0.9 });
+      await expect(previous).toBeVisible();
+      await expectLayoutOk(page);
+    });
+  });
+
+  test.describe("with text at 200%", () => {
+    test.use({ textZoom: 2, viewport: { width: 360, height: 724 } });
+
+    test("the sport button does not cover the greeting (COURTAL-321)", async ({ page, baseURL }) => {
+      await setUp(page, baseURL);
+      await openHome(page);
+      const words = await page.getByText("Good afternoon, Iarina").evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const { right, bottom } = range.getBoundingClientRect();
+        return { right, bottom };
+      });
+      const button = (await sportButton(page).boundingBox())!;
+      expect(button.x >= words.right || button.y >= words.bottom - 1).toBe(true);
+      await expectLayoutOk(page);
+    });
   });
 
   test.describe("in a Romanian browser", () => {

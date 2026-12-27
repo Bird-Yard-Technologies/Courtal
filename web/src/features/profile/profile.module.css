@@ -16,6 +16,8 @@
 
 .top {
   display: flex;
+  /* With large text the name goes under the photo. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
 }
@@ -59,7 +61,7 @@
 }
 
 .who {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -141,7 +143,8 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three in a row, and fewer when large text would break a word. */
+  grid-template-columns: repeat(auto-fit, minmax(max(5.75rem, (100% - 21px) / 3), 1fr));
   gap: 10px;
   margin: 22px 0 0;
   padding: 0;
@@ -354,7 +357,8 @@
 
 .badges {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three in a row, and fewer when large text would break a word. */
+  grid-template-columns: repeat(auto-fit, minmax(max(5.75rem, (100% - 21px) / 3), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -447,6 +451,8 @@
 
 .gameRow {
   display: flex;
+  /* With large text the button goes under the game. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px;
@@ -455,9 +461,13 @@
   box-shadow: var(--shadow-game-card);
 }
 
+.gameRow > :last-child {
+  margin-left: auto;
+}
+
 .gameOpen {
   display: flex;
-  flex: 1;
+  flex: 1 1 10.5rem;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -624,6 +634,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.settingsValue {
+  margin-left: auto;
+  color: var(--color-ink-2);
+}
+
 .settingsRow + .settingsDanger,
 .settingsDanger + .settingsDanger {
   border-top: 1px solid var(--color-divider);
@@ -668,6 +683,14 @@
   color: var(--color-ink-2);
 }
 
+.sheetError {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-danger);
+}
+
+.sheetForm .sheetError,
 .sheetForm .sheetNote {
   margin-bottom: 8px;
 }
@@ -705,4 +728,13 @@
 .sheetRow:disabled {
   cursor: default;
   opacity: 0.4;
+}
+
+/* A number on its way. */
+.waiting {
+  display: inline-block;
+  width: 1.5em;
+  height: 0.8em;
+  border-radius: 6px;
+  background: var(--color-divider);
 }

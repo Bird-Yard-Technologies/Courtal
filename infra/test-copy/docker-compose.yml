@@ -1,0 +1,136 @@
+# A private copy of the whole of Courtal for testing (COURTAL-288): never courtal.ro, and nothing leaves this computer.
+# Emails are caught by Mailpit and WhatsApp is a stand-in (whatsapp.py). Start it with test-copy.py, see README.md here.
+#
+# It has its own project name, volumes and ports, so it runs beside infra/docker-compose.yml without touching its data.
+# Ports are open to this computer only, on both of localhost's addresses (Windows tries the IPv6 one first).
+# The passwords below protect nothing: the data is made up.
+name: courtal-test-copy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: courtal
+      POSTGRES_USER: courtal
+      POSTGRES_PASSWORD: courtal
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courtal -d courtal"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: courtal
+      RUSTFS_SECRET_KEY: courtal-local-secret
+      RUSTFS_REGION: eu-central-1
+    volumes:
+      - s3-data:/data
+
+  s3-init:
+    image: amazon/aws-cli:2.43.4
+    depends_on: [s3]
+    environment:
+      AWS_ACCESS_KEY_ID: courtal
+      AWS_SECRET_ACCESS_KEY: courtal-local-secret
+      AWS_DEFAULT_REGION: eu-central-1
+      S3_BUCKET: courtal-local
+    volumes:
+      - ../scripts/create-bucket.sh:/create-bucket.sh:ro
+    entrypoint: ["/bin/sh", "/create-bucket.sh"]
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - "127.0.0.1:8325:8025"
+      - "[::1]:8325:8025"
+
+  whatsapp:
+    image: python:3.13-alpine
+    command: ["python", "-u", "/whatsapp.py"]
+    environment:
+      APP_SECRET: test-copy-app-secret
+      PHONE_NUMBER_ID: "1000000000001"
+      WEBHOOK: http://backend:8080/api/v1/whatsapp/webhook
+    volumes:
+      - ./whatsapp.py:/whatsapp.py:ro
+    ports:
+      - "127.0.0.1:8389:8000"
+      - "[::1]:8389:8000"
+
+  backend:
+    image: courtal-test-copy-backend
+    build:
+      context: ../..
+      dockerfile: infra/docker/backend.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      whatsapp:
+        condition: service_started
+    # A laptop with little memory left can need minutes to start it.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+      start_period: 600s
+    environment:
+      # The local profile: cookies without HTTPS and a signing key for development.
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: jdbc:postgresql://postgres:5432/courtal
+      COURTAL_WEB_URL: http://localhost:8388
+      MANAGEMENT_URL: http://management.localhost:8388
+      TEAM_EMAILS: team@courtal.test
+      # Clubul de Tenis Enjoy, as on courtal.ro.
+      COURTAL_MANAGEMENT_ENJOYVENUE: "true"
+      MAIL_HOST: mailpit
+      S3_ENDPOINT: http://s3:9000
+      # Everyone here comes from one address, so the limits per address are far higher than on courtal.ro (5 sign-ups
+      # and 10 sign-ins in 5 minutes there).
+      COURTAL_AUTH_SIGNUPLIMIT: "500"
+      COURTAL_AUTH_SIGNINLIMIT: "500"
+      COURTAL_AUTH_INVITELIMIT: "2000"
+      WHATSAPP_GRAPH_URL: http://whatsapp:8000/v23.0
+      WHATSAPP_ACCESS_TOKEN: test-copy-token
+      WHATSAPP_APP_SECRET: test-copy-app-secret
+      WHATSAPP_VERIFY_TOKEN: test-copy-verify
+      WHATSAPP_PHONE_NUMBER_ID: "1000000000001"
+      WHATSAPP_DISPLAY_NUMBER: "40700000000"
+      # Only when it is set where test-copy.py runs. Without it the bot uses its buttons.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+  web:
+    image: courtal-test-copy-web
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      COURTAL_API_URL: http://backend:8080
+      COURTAL_SCRIPT_POLICY: enforce
+
+  proxy:
+    image: caddy:2.10-alpine
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: http://localhost
+      MANAGEMENT_ADDRESS: http://management.localhost
+      COURTAL_WEB_URL: http://localhost:8388
+    ports:
+      - "127.0.0.1:8388:80"
+      - "[::1]:8388:80"
+    volumes:
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  postgres-data:
+  s3-data:

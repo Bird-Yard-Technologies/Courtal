@@ -2,6 +2,7 @@ package app.courtal.place;
 
 import app.courtal.api.model.PlaceDto;
 import app.courtal.api.model.PlaceKindDto;
+import app.courtal.api.model.PointDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
 import java.text.Normalizer;
@@ -43,7 +44,7 @@ public class Places {
         this.locator = locator;
     }
 
-    /** One place with its city's names. {@code folded} is the name for searching. */
+    /** One place with its city's names and its centre. {@code folded} is the name for searching. */
     public record Entry(
             String id,
             String name,
@@ -52,10 +53,21 @@ public class Places {
             String cityId,
             String cityNameEn,
             String cityNameRo,
+            double latitude,
+            double longitude,
             String folded) {
 
-        Entry(String id, String name, String kind, String county, String cityId, String cityNameEn, String cityNameRo) {
-            this(id, name, kind, county, cityId, cityNameEn, cityNameRo, fold(name));
+        Entry(
+                String id,
+                String name,
+                String kind,
+                String county,
+                String cityId,
+                String cityNameEn,
+                String cityNameRo,
+                double latitude,
+                double longitude) {
+            this(id, name, kind, county, cityId, cityNameEn, cityNameRo, latitude, longitude, fold(name));
         }
 
         public PlaceDto toDto(Language language) {
@@ -65,7 +77,8 @@ public class Places {
                     PlaceKindDto.fromValue(kind),
                     county,
                     cityId,
-                    language == Language.ro ? cityNameRo : cityNameEn);
+                    language == Language.ro ? cityNameRo : cityNameEn,
+                    new PointDto(latitude, longitude));
         }
     }
 
@@ -161,7 +174,7 @@ public class Places {
         }
         List<Entry> entries = jdbc.query(
                 """
-                SELECT p.id, p.name, p.kind, p.county, p.city_id, c.name_en, c.name_ro
+                SELECT p.id, p.name, p.kind, p.county, p.city_id, c.name_en, c.name_ro, p.latitude, p.longitude
                 FROM places p JOIN cities c ON c.id = p.city_id
                 """,
                 (rs, i) -> new Entry(
@@ -171,7 +184,9 @@ public class Places {
                         rs.getString("county"),
                         rs.getString("city_id"),
                         rs.getString("name_en"),
-                        rs.getString("name_ro")));
+                        rs.getString("name_ro"),
+                        rs.getDouble("latitude"),
+                        rs.getDouble("longitude")));
         found = new Snapshot(
                 checksum,
                 List.copyOf(entries),

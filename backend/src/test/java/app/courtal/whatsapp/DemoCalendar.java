@@ -32,6 +32,7 @@ class DemoCalendar implements VenueCalendar {
             VENUE_ID,
             "demo",
             "Baza demo Courtal",
+            "0264 000 000",
             List.of(
                     new Court(UUID.fromString("6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d"), "Teren 1", List.of("tennis")),
                     new Court(
@@ -57,6 +58,24 @@ class DemoCalendar implements VenueCalendar {
     @Override
     public List<Venue> searchVenues(String text) {
         return fold(VENUE.name()).contains(fold(text)) ? List.of(VENUE) : List.of();
+    }
+
+    /** 100 lei an hour, 140 from 18:00 and 120 for members then; closed on the Sunday of the tests' week. */
+    @Override
+    public Info info(UUID venueId, LocalDate day) {
+        List<DayInfo> days = new ArrayList<>();
+        for (LocalDate d = day; d.isBefore(day.plusWeeks(1)); d = d.plusDays(1)) {
+            boolean closed = d.equals(LocalDate.of(2026, 12, 20));
+            days.add(new DayInfo(d, closed ? List.of() : List.of("08:00-22:00"), closed ? "Turneu" : null));
+        }
+        List<PriceInfo> prices =
+                List.of(new PriceInfo("08:00-18:00", 100, 100), new PriceInfo("18:00-22:00", 140, 120));
+        return new Info(
+                "Strada Exemplu 1, Cluj-Napoca",
+                "Parcare gratuită.",
+                VENUE.courts().stream()
+                        .map(c -> new CourtInfo(c.name(), c.sportIds(), "clay", null, days, prices))
+                        .toList());
     }
 
     @Override
@@ -96,6 +115,19 @@ class DemoCalendar implements VenueCalendar {
         return slots;
     }
 
+    /** 100 lei an hour for everyone. */
+    int perHour = 100;
+
+    @Override
+    public Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone) {
+        String court = VENUE.courts().stream()
+                .filter(c -> c.id().equals(slot.courtIds().getFirst()))
+                .findFirst()
+                .orElseThrow()
+                .name();
+        return new Quote(court, perHour * lengthMinutes / 60, null);
+    }
+
     @Override
     public synchronized Outcome book(UUID venueId, NewBooking b, UUID idempotencyKey) {
         UUID earlier = byIdempotencyKey.get(idempotencyKey);
@@ -113,6 +145,10 @@ class DemoCalendar implements VenueCalendar {
         if (slot.isEmpty()) {
             return Outcome.refused("slot-taken");
         }
+        int price = perHour * b.lengthMinutes() / 60;
+        if (b.priceRon() != null && b.priceRon() != price) {
+            return Outcome.refused("price-changed");
+        }
         Court court = VENUE.courts().stream()
                 .filter(c -> c.id().equals(slot.get().courtIds().getFirst()))
                 .findFirst()
@@ -126,7 +162,9 @@ class DemoCalendar implements VenueCalendar {
                 b.startsAt().plus(Duration.ofMinutes(b.lengthMinutes())),
                 "confirmed",
                 b.customerName(),
-                b.customerPhone());
+                b.customerPhone(),
+                price,
+                false);
         bookings.add(made);
         byIdempotencyKey.put(idempotencyKey, made.id());
         return Outcome.of(made);
@@ -169,7 +207,9 @@ class DemoCalendar implements VenueCalendar {
                     b.endsAt(),
                     "cancelled",
                     b.customerName(),
-                    b.customerPhone());
+                    b.customerPhone(),
+                    b.priceRon(),
+                    b.member());
             bookings.set(i, cancelled);
             return Outcome.of(cancelled);
         }

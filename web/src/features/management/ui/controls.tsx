@@ -151,3 +151,51 @@ export function ChoiceRow<T extends string>({
     </div>
   );
 }
+
+/** One thing to turn on or off, such as "Se repetă săptămânal". */
+export function TickBox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className={styles.tickBox}>
+      <input
+        type="checkbox"
+        data-small-target-ok // The whole label is 44 px.
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      {label}
+    </label>
+  );
+}
+
+/** A longer text to type, with what it is for under its label. */
+export function TextArea({
+  label,
+  description,
+  ...rest
+}: ComponentProps<"textarea"> & { label: ReactNode; description: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      <span id={`${id}-description`} className={styles.description}>
+        {description}
+      </span>
+      <textarea
+        id={id}
+        className={cx(styles.input, styles.area)}
+        aria-describedby={`${id}-description`}
+        {...rest}
+      />
+    </div>
+  );
+}

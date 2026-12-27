@@ -114,10 +114,20 @@ public class MatchRequests {
         }
     }
 
+    /** A sent request, and whether it is new: the same one twice gives the open one again (COURTAL-320). */
+    public record Sent(MatchRequestDto request, boolean created) {}
+
     @Transactional
-    public MatchRequestDto create(UUID me, MatchRequestInputDto in) {
+    public Sent create(UUID me, MatchRequestInputDto in) {
         limiter.hit("match-request:" + me, REQUESTS_PER_HOUR, Duration.ofHours(1));
         validate(in);
+        // One person's requests one at a time, so two taps do not both find none.
+        jdbc.query("SELECT id FROM users WHERE id = :user FOR UPDATE", Map.of("user", me), rs -> {});
+        UUID open = sameOpenRequest(me, in);
+        if (open != null) {
+            matching.markSeen(open);
+            return new Sent(dto(mine(me, open)), false);
+        }
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO match_requests (id, user_id, sport_id, city_id, distance_km, near_lat, near_lng, days,
@@ -128,7 +138,29 @@ public class MatchRequests {
         matching.refreshRequest(id);
         // They go straight to the results, so what fits now is not news.
         matching.markSeen(id);
-        return dto(mine(me, id));
+        return new Sent(dto(mine(me, id)), true);
+    }
+
+    /**
+     * My open request for the same search, or {@code null}. A location is never exactly the same twice, so two within
+     * about a kilometre count as one place.
+     */
+    private UUID sameOpenRequest(UUID me, MatchRequestInputDto in) {
+        return jdbc.query("""
+                        SELECT r.id FROM match_requests r
+                        WHERE r.user_id = :user AND r.status = 'open' AND r.sport_id = :sport AND r.city_id = :city
+                          AND r.distance_km = :distance AND r.days = CAST(:days AS date[]) AND r.per_day = :perDay
+                          AND r.time_window_ids @> CAST(:windows AS text[])
+                          AND r.time_window_ids <@ CAST(:windows AS text[])
+                          AND r.hours_by_day = CAST(:hours AS jsonb)
+                          AND (r.near_lat IS NULL) = (CAST(:lat AS double precision) IS NULL)
+                          AND (r.near_lat IS NULL OR (abs(r.near_lat - CAST(:lat AS double precision)) < 0.009
+                                                      AND abs(r.near_lng - CAST(:lng AS double precision)) < 0.013))
+                        ORDER BY r.created_at DESC
+                        LIMIT 1
+                        """, values(in).addValue("user", me), (rs, i) -> rs.getObject("id", UUID.class)).stream()
+                .findFirst()
+                .orElse(null);
     }
 
     @Transactional

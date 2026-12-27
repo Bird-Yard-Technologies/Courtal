@@ -501,7 +501,8 @@ public class Replacements {
                 .addValue("game", gameId);
         return jdbc.query(
                 "SELECT r.id, r.game_id, r.position_id, r.next_wave_at, o.wave, g.sport_id, g.starts_at, g.venue_id,"
-                        + " coalesce(v.name, g.custom_venue_name) AS venue_name, f." + (ro ? "title_ro" : "title_en")
+                        + " coalesce(v.name, g.custom_venue_name, '') AS venue_name, f."
+                        + (ro ? "title_ro" : "title_en")
                         + " AS title FROM spot_offer_recipients o JOIN replacements r ON r.id = o.replacement_id"
                         + " JOIN games g ON g.id = r.game_id"
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"

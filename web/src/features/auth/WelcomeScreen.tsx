@@ -1,5 +1,5 @@
 import { Toaster, Wordmark } from "@/components/chrome";
-import { MapBackground } from "@/components/shell";
+import { MapBackground, MapCredit } from "@/components/shell";
 import { getLanguage, getMessages } from "@/i18n/server";
 import { homeReference } from "@/lib/reference/seed";
 
@@ -35,15 +35,7 @@ export async function WelcomeScreen({ management = false }: { management?: boole
         <p className={styles.tagline}>{management ? t.management.title : t.welcome.tagline}</p>
       </div>
       <WelcomeActions management={management} />
-      {/* The map behind the page is drawn from OpenStreetMap's data (COURTAL-259). */}
-      <a
-        className={styles.mapCredit}
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {t.welcome.mapCredit}
-      </a>
+      <MapCredit className={styles.mapCredit} />
       <AuthSheets management={management} />
       <Toaster />
     </main>

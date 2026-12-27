@@ -17,6 +17,7 @@ final class FakeMeta implements AutoCloseable {
 
     private final HttpServer server;
     private final List<Sent> sent = new CopyOnWriteArrayList<>();
+    private volatile int refusals;
 
     FakeMeta() {
         JsonMapper json = JsonMapper.builder().build();
@@ -31,6 +32,14 @@ final class FakeMeta implements AutoCloseable {
                     exchange.getRequestURI().getPath(),
                     exchange.getRequestHeaders().getFirst("Authorization"),
                     json.readTree(body)));
+            if (refusals > 0) {
+                refusals--;
+                byte[] no = "{\"error\":{\"code\":131000}}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(500, no.length);
+                exchange.getResponseBody().write(no);
+                exchange.close();
+                return;
+            }
             byte[] answer = "{\"messages\":[{\"id\":\"wamid.sent\"}]}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, answer.length);
@@ -48,7 +57,13 @@ final class FakeMeta implements AutoCloseable {
         return List.copyOf(sent);
     }
 
+    /** Refuses the next messages; they are still in {@link #sent}. */
+    void refuse(int next) {
+        refusals = next;
+    }
+
     void clear() {
+        refusals = 0;
         sent.clear();
     }
 

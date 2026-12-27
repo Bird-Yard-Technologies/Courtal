@@ -8,11 +8,11 @@ const WAIT_MS = 10_000;
 
 /**
  * Asks the browser for the device's location, for measuring the distance to a game (decision D7).
- * - It is asked for every time a request is sent, and a refusal is never remembered here: the browser
+ * - It is asked for every time Find a match opens, and a refusal is never remembered here: the browser
  *   decides whether to show its question again.
  * - The answer is `null` when the player refuses, when the browser has blocked the site and so asks
  *   nothing, when the device has no location, or when it takes too long. Games then match on the city.
- * - Never an error: a request is sent either way.
+ * - Never an error: a request can be sent either way.
  */
 export function askLocation(wait = WAIT_MS): Promise<Place | null> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);

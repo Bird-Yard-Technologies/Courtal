@@ -4,9 +4,17 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { showToast } from "@/components/chrome";
 import { Button, RadioGroup } from "@/components/controls";
-import { closeSheet, Sheet, useSheetParam } from "@/components/sheet";
+import {
+  backSheetSteps,
+  closeSheet,
+  pushSheetStep,
+  Sheet,
+  useSheetParam,
+  useSheetStep,
+} from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
+import { keepDraft, readDraft } from "@/lib/draft";
 import { useMe } from "@/lib/me";
 
 import {
@@ -41,6 +49,10 @@ const SAVE_AFTER_MS = 400;
 /** Where you are in the sheet: the start, a question by its place among those shown, or your level. */
 type Step = "intro" | "result" | number;
 
+/** The answers chosen so far, for one version of a sport's questions. */
+type Picked = { version: string | number; answers: Readonly<Record<string, string>> };
+const draftName = (sportId: string) => `survey.${sportId}`;
+
 /**
  * A sport's level survey and its result (decision D24, COURTAL-128). One question per screen with a
  * progress bar, then your level with its band and a slider to move it by up to 0.5. A sport whose survey
@@ -49,6 +61,9 @@ type Step = "intro" | "result" | number;
  * Follow-up questions show only after the answer that shows them, and go away with their answer if you go
  * back and change it; the progress bar counts only the questions shown. A context question says it does not
  * change your level (COURTAL-181).
+ *
+ * Each question is a step of the sheet, so the back button goes one question back, and the answers are kept
+ * in this browser until they are sent (COURTAL-319).
  */
 export function LevelSheet({ sports }: { sports: readonly { id: string; label: string }[] }) {
   const messages = useMessages();
@@ -63,9 +78,9 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
   const mine = sportId ? levels?.find((level) => level.sportId === sportId) : undefined;
   const hasLevel = me?.sports.find((one) => one.sportId === sportId)?.level != null;
 
-  /** The step you chose; null until you choose, when it follows from whether you have a level. */
-  const [step, setStep] = useState<Step | null>(null);
-  const [picked, setPicked] = useState<Readonly<Record<string, string>>>({});
+  /** The question you are on, from 1; 0 is the start, which follows from whether you have a level. */
+  const step = useSheetStep();
+  const [chosen, setChosen] = useState<Picked | null>(null);
   const [survey, setSurvey] = useState<{ sportId: string; value: LevelSurvey | null }>();
   const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
@@ -73,32 +88,43 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
   const [moved, setMoved] = useState<number | null>(null);
 
   // The sheet starts again each time it opens, and for each sport.
-  const [shown, setShown] = useState(sportId);
-  if (shown !== sportId) {
-    setShown(sportId);
-    setStep(null);
-    setPicked({});
-    setSending(false);
+  const userId = me?.id;
+  const current = sportId && userId ? `${userId}:${sportId}` : undefined;
+  const [shown, setShown] = useState<string>();
+  if (shown !== current) {
+    setShown(current);
+    setChosen(sportId && userId ? (readDraft(draftName(sportId), userId) as Picked | null) : null);
     setMoved(null);
   }
+  // Once the survey is sent, the sheet goes back to its start, which is your level.
+  const [seenStep, setSeenStep] = useState(step);
+  if (seenStep !== step) {
+    setSeenStep(step);
+    setSending(false);
+  }
 
-  const view: Step | "loading" | "failed" =
-    step === "result" && !mine
-      ? "loading"
-      : (step ??
-        (!me
-          ? "loading"
-          : mine
-            ? "result"
-            : hasLevel && levels === undefined
-              ? "loading"
-              : hasLevel && levels === null
-                ? "failed"
-                : "intro"));
+  const start: Step | "loading" | "failed" = !me
+    ? "loading"
+    : mine
+      ? "result"
+      : hasLevel && levels === undefined
+        ? "loading"
+        : hasLevel && levels === null
+          ? "failed"
+          : "intro";
 
   // The questions are fetched once the sheet shows the start or a question.
-  const needsSurvey = !!sportId && (view === "intro" || typeof view === "number");
+  const needsSurvey = !!sportId && (step > 0 || start === "intro");
   const questions = survey && survey.sportId === sportId ? survey.value : undefined;
+  // Answers to older questions do not count.
+  const picked = questions && chosen?.version === questions.version ? chosen.answers : {};
+  const shownNow = questions ? shownQuestions(questions, picked) : [];
+  const total = shownNow.length;
+  // Never past a question without an answer, such as with the Forward button after changing one.
+  const unanswered = shownNow.findIndex((one) => !picked[one.id]);
+  const furthest = unanswered === -1 ? total - 1 : unanswered;
+  const view: Step | "loading" | "failed" =
+    step === 0 ? start : !me ? "loading" : questions ? Math.max(0, Math.min(step - 1, furthest)) : step - 1;
   useEffect(() => {
     if (!sportId || !needsSurvey) return;
     let current = true;
@@ -108,17 +134,19 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
     };
   }, [sportId, needsSurvey, attempt]);
 
-  // After a step you took, focus goes to the new screen, so it is read out and Tab starts at its top.
+  // After a step, focus goes to the new screen, so it is read out and Tab starts at its top.
   const body = useRef<HTMLDivElement>(null);
-  const focusNext = useRef(false);
+  const before = useRef(view);
   useEffect(() => {
-    if (!focusNext.current) return;
-    focusNext.current = false;
-    body.current?.focus();
-  }, [view]);
-  function go(next: Step) {
-    focusNext.current = true;
-    setStep(next);
+    const was = before.current;
+    before.current = view;
+    if (open && was !== view && (typeof was === "number" || typeof view === "number")) body.current?.focus();
+  }, [view, open]);
+
+  /** Keeps the answers here and in this browser; null forgets them. */
+  function choose(next: Picked | null) {
+    setChosen(next);
+    if (sportId && userId) keepDraft(draftName(sportId), userId, next);
   }
 
   /*
@@ -161,8 +189,6 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
   });
   useEffect(() => () => saveNowRef.current(), [sportId]);
 
-  const shownNow = questions ? shownQuestions(questions, picked) : [];
-  const total = shownNow.length;
   const question = typeof view === "number" ? shownNow[view] : undefined;
   const answer = question ? picked[question.id] : undefined;
   const last = typeof view === "number" && view === total - 1;
@@ -170,36 +196,37 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
   async function next() {
     if (typeof view !== "number" || !questions || !sportId || !answer || sending) return;
     if (!last) {
-      go(view + 1);
+      pushSheetStep(view + 2);
       return;
     }
     const answers = chosenAnswers(questions, picked);
     if (!answers) return;
     setSending(true);
     const level = await sendSurvey(sportId, questions.version, answers);
-    setSending(false);
     if (level === "changed") {
       // The sport's questions changed while you answered: load the new ones and start again.
       showToast(t.surveyChanged);
-      setPicked({});
+      choose(null);
       setAttempt((n) => n + 1);
-      go("intro");
+      backSheetSteps();
       return;
     }
     if (!level) {
+      setSending(false);
       showToast(t.sendFailed);
       return;
     }
     setMyLevel(level);
     void refreshPositions();
     setMoved(null);
-    go("result");
+    choose(null);
+    backSheetSteps();
   }
 
   function again() {
-    setPicked({});
+    choose(null);
     setMoved(null);
-    go(0);
+    pushSheetStep(1);
   }
 
   let content = null;
@@ -227,7 +254,7 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
           {t.tryAgain}
         </Button>
       ) : (
-        <Button fullWidth disabled={!questions?.questions.length} onClick={() => go(0)}>
+        <Button fullWidth disabled={!questions?.questions.length} onClick={() => pushSheetStep(1)}>
           {t.start}
         </Button>
       );
@@ -284,9 +311,10 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
           }))}
           value={answer ?? null}
           onChange={(value) =>
-            setPicked((before) => {
-              const next = { ...before, [question.id]: value };
-              return questions ? keepShown(questions, next) : next;
+            questions &&
+            choose({
+              version: questions.version,
+              answers: keepShown(questions, { ...picked, [question.id]: value }),
             })
           }
         />
@@ -298,7 +326,7 @@ export function LevelSheet({ sports }: { sports: readonly { id: string; label: s
           variant="white"
           className={styles.back}
           disabled={sending}
-          onClick={() => go(view === 0 ? "intro" : view - 1)}
+          onClick={() => backSheetSteps(step - view)}
         >
           {t.back}
         </Button>

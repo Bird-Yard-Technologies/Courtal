@@ -22,7 +22,8 @@ public class MeViews {
     }
 
     public MeDto of(User user) {
-        PlaceDto place = places.find(user.getPlaceId(), user.getLanguage()).orElse(null);
+        PlaceDto place = places.find(user.getPlaceId(), RequestLanguage.or(user::getLanguage))
+                .orElse(null);
         return MeMapper.toDto(user, levels.of(user.getId()), place, photos.address(user.getId(), user.getId()));
     }
 }

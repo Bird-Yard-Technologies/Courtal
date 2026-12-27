@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
@@ -25,6 +26,7 @@ import {
   joinLabel,
   mapsUrl,
   spotRows,
+  spotsLeft,
   timeTiles,
   venueLine,
   whenLine,
@@ -78,11 +80,13 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   const now = useNow();
   const timesHeading = useId();
   const notesHeading = useId();
+  const playersHeading = useId();
 
   const [invite, setInvite] = useState(initial);
   const [gone, setGone] = useState(false);
   const [pick, setPick] = useState(initialPick);
   const [joined, setJoined] = useState<"accepted" | "requested" | null>(null);
+  const [joinedGame, setJoinedGame] = useState<string | null>(null);
   const [ended, setEnded] = useState<InviteState | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -135,6 +139,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   // Anything else the API calls my place in the game counts as being in.
   const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
   const rows = spotRows(invite, reference, t, language);
+  const left = spotsLeft(invite, t, language);
   const tiles = timeTiles(invite, reference);
   const closed = state === "cancelled" || state === "past";
   const choosing = !closed && !place && (state === "open" || organiser);
@@ -162,6 +167,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     const outcome = await joinInvite(browserApi(), code, body);
     if (outcome.ok) {
       setJoined(outcome.result.status);
+      setJoinedGame(outcome.result.gameId);
       setBusy(false);
       return;
     }
@@ -187,6 +193,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     setBusy(false);
   }
 
+  const gameId = joinedGame ?? invite.gameId;
   const timed = invite.court === "have" && !!invite.startsAt;
 
   return (
@@ -213,6 +220,19 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
         {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
         {state === "full" && !place && !organiser ? <p className={styles.notice}>{t.gameFull}</p> : null}
+
+        {/* Who plays already, by first name, and how much room there is (COURTAL-331) */}
+        {!closed && invite.players.length > 0 ? (
+          <section className={styles.section} aria-labelledby={playersHeading}>
+            <div className={styles.playersHead}>
+              <h2 id={playersHeading} className={`text-label ${styles.sectionTitle}`}>
+                {t.whosIn}
+              </h2>
+              {left ? <p className={styles.left}>{left}</p> : null}
+            </div>
+            <p className={styles.notes}>{invite.players.map((p) => p.firstName).join(", ")}</p>
+          </section>
+        ) : null}
 
         {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
         {!closed && invite.notes ? (
@@ -306,6 +326,16 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
             {joinLabel(invite, t)}
           </Button>
         ) : null}
+        {/* The way on: into the game when you are in it or asked, else into the app (COURTAL-316). */}
+        {!closed && mine && gameId ? (
+          <a className={buttonClassName({ fullWidth: true })} href={`/games?sheet=game:${gameId}`}>
+            {t.openGame}
+          </a>
+        ) : !choosing ? (
+          <Link className={buttonClassName({ fullWidth: true })} href="/games">
+            {t.openApp}
+          </Link>
+        ) : null}
         {!closed && place === "accepted" && timed ? (
           <a
             className={buttonClassName({ variant: "white", fullWidth: true })}
@@ -342,11 +372,15 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
 /** A page with one or two plain sentences: a link that leads to no game, or a game that did not load. */
 export function InviteNotice({ title, body }: { title: string; body: string }) {
+  const t = useMessages().invite;
   return (
     <div className={styles.column}>
       <div className={styles.lone}>
         <h1 className="text-screen-title">{title}</h1>
         <p className="text-secondary">{body}</p>
+        <Link className={`${buttonClassName({ fullWidth: true })} ${styles.loneAction}`} href="/">
+          {t.openApp}
+        </Link>
       </div>
     </div>
   );

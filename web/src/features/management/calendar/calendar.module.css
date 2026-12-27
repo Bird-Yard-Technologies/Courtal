@@ -3,12 +3,14 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  /* The bar fits the room it has, which is less with the side panel open. */
+  container: calendar / inline-size;
 }
 
+/* One line, whatever the date and the court are called, so the grid under it never moves (COURTAL-329). */
 .bar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-height: 74px;
@@ -22,8 +24,58 @@
   line-height: 1.2;
 }
 
+.bar > :not(h1, [role="search"], .failed) {
+  flex: none;
+}
+
+/* The search gives up its room first, and the title last. */
+.bar > [role="search"] {
+  flex-shrink: 1000;
+}
+
+.bar h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .bar.bar h1:focus {
   outline: none;
+}
+
+/* A day to go to: the browser's date field, unseen over its icon. */
+.jump {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--m-radius);
+}
+
+.jump:hover {
+  background: var(--m-sidebar);
+}
+
+.jump:has(input:focus-visible) {
+  outline: 2px solid var(--m-ink);
+  outline-offset: 2px;
+}
+
+.jump input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1rem;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* Next to the search, which takes the room on its left. */
@@ -40,6 +92,74 @@
   flex-basis: 10rem;
 }
 
+.courtList[data-instead] {
+  display: none;
+}
+
+@container calendar (width < 65rem) {
+  .bar h1 {
+    font-size: 1.25rem;
+  }
+
+  .bar > [role="search"] {
+    flex-basis: 9rem;
+    min-width: 7rem;
+  }
+
+  .courtRow {
+    display: none;
+  }
+
+  .courtList.courtList {
+    display: block;
+    width: 7rem;
+  }
+
+  /* Only its plus: the name stays for screen readers. */
+  .add span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The panel has the date as well. */
+  .calendar[data-panel] .jump {
+    display: none;
+  }
+}
+
+/* The panel has the court as well, and is already adding or changing something. */
+@container calendar (width < 50rem) {
+  .calendar[data-panel] .courtList.courtList,
+  .calendar[data-panel] .add {
+    display: none;
+  }
+}
+
+/* A small tablet: two lines, or what fits next to the panel, which has the date too. */
+@container calendar (width < 40rem) {
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+  }
+
+  .calendar[data-panel] .bar h1 {
+    margin: 0 6px 0 4px;
+    font-size: 1.0625rem;
+  }
+
+  .calendar[data-panel] .bar > [role="search"],
+  .calendar[data-panel] .today {
+    display: none;
+  }
+}
+
+/* It says something went wrong, which matters more than one line. */
+.bar:has(> .failed) {
+  flex-wrap: wrap;
+}
+
 .failed {
   display: flex;
   flex-wrap: wrap;
@@ -54,6 +174,111 @@
   color: var(--m-ink);
 }
 
+/* ---------- Above the day: what players did, whom to call, what was cancelled (COURTAL-332 and 334) ---------- */
+
+.strip {
+  flex: none;
+  /* Many of them never push the day off the screen. */
+  max-height: 11rem;
+  overflow: auto;
+  padding: 10px 20px;
+  border-top: 1px solid var(--m-line);
+}
+
+.strip > p:first-child,
+.stripHead p {
+  font-weight: 500;
+}
+
+.stripHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+}
+
+.strip summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  margin-block: -8px;
+  color: var(--m-muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.strip summary::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.strip[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.strip summary::-webkit-details-marker {
+  display: none;
+}
+
+.strip em {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--m-muted);
+  font-style: normal;
+}
+
+.strip li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.strip li > span {
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+
+.strip a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.toCallProblem {
+  color: var(--m-danger);
+  font-weight: 500;
+}
+
+/* What the day brings (COURTAL-333). */
+.total {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  margin: 0;
+  padding: 7px 20px;
+  border-top: 1px solid var(--m-line);
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+}
+
+.total b {
+  color: var(--m-ink);
+  font-weight: 600;
+}
+
 /* ---------- The grid ---------- */
 
 /* It scrolls by itself, both ways when there are many courts, under the courts' names and beside the hours. */
@@ -64,6 +289,11 @@
   overflow: auto;
   overscroll-behavior: contain;
   border-bottom: 1px solid var(--m-line);
+}
+
+/* Room for the message after saving, which would lie on the bookings at the bottom. */
+.calendar[data-notice] .scroller {
+  margin-bottom: 96px;
 }
 
 .scroller.scroller:focus-visible {
@@ -77,16 +307,18 @@
 
   position: relative;
   display: grid;
-  /* As wide as its columns, so the hours and the courts' names stay in place however far it scrolls. */
-  width: max-content;
-  min-width: 100%;
+  --column: 9rem;
+  /* As wide as its columns, so the hours and the courts' names stay in place however far it scrolls. Not as
+     wide as what is written in them. */
+  --times: 4rem;
+  width: max(100%, calc(var(--times) + var(--courts) * var(--column)));
   grid-template-rows: auto calc(var(--hour) * var(--hours) + 2 * var(--edge));
-  grid-template-columns: 4rem repeat(var(--courts), minmax(9rem, 1fr));
+  grid-template-columns: var(--times) repeat(var(--courts), minmax(var(--column), 1fr));
 }
 
 /* The week's seven days fit a laptop's width. */
 .grid[data-narrow] {
-  grid-template-columns: 4rem repeat(var(--courts), minmax(7.5rem, 1fr));
+  --column: 7.5rem;
 }
 
 .corner,
@@ -146,9 +378,79 @@
   background: var(--m-green);
 }
 
+/* Why it is closed: two lines at most, and the rest under the mouse. */
 .court > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--m-muted);
   font-size: 0.875rem;
+}
+
+/* While the bookings are on their way. Not for a moment's wait, which would only flicker. */
+.loading {
+  position: sticky;
+  top: 45%;
+  left: 0;
+  z-index: 3;
+  width: 100%;
+  height: 1.5rem;
+  /* Over the grid, without moving it down. */
+  margin: 0 0 -1.5rem;
+  font-weight: 600;
+  text-align: center;
+  animation: appear 1ms 200ms both;
+}
+
+.grid[data-loading] .column::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--m-blocked);
+  animation:
+    appear 1ms 200ms both,
+    breathe 1.4s 200ms ease-in-out infinite alternate;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes breathe {
+  to {
+    background: var(--m-blocked-stripe);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid[data-loading] .column::after {
+    animation: appear 1ms 200ms both;
+  }
+}
+
+/* In place of the grid, when the day could not be loaded. */
+.noDay {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  border-top: 1px solid var(--m-border);
+  text-align: center;
+}
+
+.noDay p {
+  margin: 0;
+  font-weight: 500;
 }
 
 /* Everything below is placed by --at and --long, in hours from the first one shown. */
@@ -338,6 +640,42 @@
   white-space: nowrap;
 }
 
+/* Booked by a player, a member, a note: under the sum, in the corner. */
+.marks {
+  position: absolute;
+  right: 11px;
+  bottom: 3px;
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.tile[data-short] .marks {
+  position: static;
+  margin-left: auto;
+}
+
+/* Whoever booked did not come. Screen readers hear it in the booking's name. */
+.tile[data-no-show] .name {
+  text-decoration: line-through;
+}
+
+/* What the staff wrote about it, as they wrote it. */
+.staffNote {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.history {
+  color: var(--m-muted);
+  font-size: 0.875rem;
+}
+
+.noShow {
+  color: var(--m-danger);
+  font-weight: 500;
+}
+
 .tile[data-tone="due"] {
   background-color: var(--m-due);
 }
@@ -364,9 +702,123 @@
   outline-offset: -1px;
 }
 
+/* A tablet, without the menu beside it: five courts fit (COURTAL-245). */
+@media (max-width: 959.98px) {
+  .grid {
+    --column: 7.5rem;
+  }
+}
+
+/* ---------- A phone: one court at a time (COURTAL-245) ---------- */
+@media (max-width: 639.98px) {
+  .bar,
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    padding: 6px 10px 8px;
+  }
+
+  /* The day on the first line, then the view and the court, then the search. */
+  .bar h1 {
+    flex: 1 1 0;
+    min-width: 5rem;
+    margin: 0 4px;
+    white-space: normal;
+  }
+
+  .courtList.courtList {
+    flex: 1 1 6.5rem;
+    width: auto;
+  }
+
+  .bar > [role="search"],
+  .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 9rem;
+    margin-left: 0;
+  }
+
+  .strip {
+    max-height: min(11rem, 30dvh);
+    padding-inline: 14px;
+  }
+
+  .total {
+    padding-inline: 14px;
+  }
+
+  .grid {
+    --times: 3.25rem;
+  }
+
+  .times > * {
+    right: 6px;
+  }
+
+  /* The whole week at once: who has booked is a tap away. */
+  .grid[data-narrow] {
+    --column: 0px;
+  }
+
+  .grid[data-narrow] .court {
+    padding: 6px 1px;
+  }
+
+  .weekday {
+    flex-direction: column;
+    gap: 2px;
+    font-size: min(0.8125rem, 3.4vw);
+    line-height: 1.2;
+  }
+
+  .weekday[aria-current="date"] b {
+    min-width: 1.75rem;
+    height: 1.75rem;
+    margin-block: 0;
+  }
+
+  .grid[data-narrow] .court > span {
+    font-size: min(0.625rem, 2.8vw);
+  }
+
+  .grid[data-narrow] .tile {
+    right: 1px;
+    left: 1px;
+    padding: 4px 2px 0 7px;
+    font-size: min(0.6875rem, 3vw);
+    line-height: 1.1;
+  }
+
+  .grid[data-narrow] .tile::before {
+    left: 2px;
+    width: 3px;
+  }
+
+  .grid[data-narrow] .tile > .name {
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .grid[data-narrow] .tile > :not(.name) {
+    display: none;
+  }
+
+  .grid[data-narrow] .spot,
+  .grid[data-narrow] .chosen {
+    right: 1px;
+    left: 1px;
+    padding: 4px 2px;
+    overflow: hidden;
+    font-size: min(0.6875rem, 3vw);
+  }
+}
+
 /* ---------- The small card ---------- */
 .who,
 .when,
+.repeats,
+.noShow,
 .problem {
   margin: 0;
 }
@@ -402,6 +854,10 @@
 .when {
   font-size: 1.0625rem;
   font-variant-numeric: tabular-nums;
+}
+
+.repeats {
+  color: var(--m-muted);
 }
 
 .pair {

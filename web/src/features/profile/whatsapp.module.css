@@ -1,0 +1,58 @@
+/* WhatsApp in Profile (COURTAL-278). */
+
+.state {
+  margin: 4px 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.text {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+.reminders {
+  margin-top: 20px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 20px;
+  padding-left: 1.5rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 500;
+  text-align: center;
+  color: var(--color-ink-2);
+}
+
+.remove {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-danger);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.remove:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}

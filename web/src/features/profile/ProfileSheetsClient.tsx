@@ -17,7 +17,8 @@ import type { ProfileReference } from "./reference-types";
 import { ADD_SPORT_SHEET, NAME_SHEET, POSITION_SHEET } from "./sheet-names";
 
 /** The longest first name the API takes. */
-const NAME_MAX = 100;
+/** The API takes 100; longer than this does not fit where names are shown. */
+const NAME_MAX = 40;
 
 /** Changing your name (decision D3): it starts as the name from Google or Apple, or the email before "@". */
 export function NameSheet() {
@@ -43,6 +44,7 @@ function NameForm() {
   const me = meState.status === "ready" ? meState.me : undefined;
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(false);
   const value = draft ?? me?.firstName ?? "";
   const name = value.trim();
 
@@ -56,24 +58,40 @@ function NameForm() {
     setBusy(true);
     const saved = await saveName(name);
     setBusy(false);
-    showToast(saved ? t.nameSaved : t.nameFailed);
-    if (saved) closeSheet();
+    if (saved === "refused") {
+      setRefused(true);
+      document.getElementById("profile-name")?.focus();
+      return;
+    }
+    showToast(saved === "saved" ? t.nameSaved : t.nameFailed);
+    if (saved === "saved") closeSheet();
   }
 
   return (
     <form className={styles.sheetForm} onSubmit={save}>
       <TextInput
+        id="profile-name"
         label={t.nameField}
         value={value}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setRefused(false);
+        }}
+        aria-invalid={refused || undefined}
         maxLength={NAME_MAX}
         autoComplete="given-name"
-        aria-describedby="profile-name-note"
+        aria-describedby={refused ? "profile-name-refused" : "profile-name-note"}
         required
       />
-      <p id="profile-name-note" className={styles.sheetNote}>
-        {t.nameNote}
-      </p>
+      {refused ? (
+        <p id="profile-name-refused" role="alert" className={styles.sheetError}>
+          {t.nameContact}
+        </p>
+      ) : (
+        <p id="profile-name-note" className={styles.sheetNote}>
+          {t.nameNote}
+        </p>
+      )}
       <Button type="submit" fullWidth disabled={!me || !name || busy} aria-busy={busy || undefined}>
         {t.save}
       </Button>

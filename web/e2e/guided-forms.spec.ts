@@ -3,6 +3,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
+import { IN_CLUJ, shareLocation } from "./location-fixtures";
 import { chooseVenue, setUpVenues } from "./venues-fixtures";
 
 /*
@@ -107,6 +108,8 @@ const refuse = (field: string, message: string) => (route: Route) =>
 test.describe("Find a match, one part at a time", () => {
   test.beforeEach(async ({ page }) => {
     await setUp(page);
+    // Distance is there only for a player who shares where they are (COURTAL-262).
+    await shareLocation(page, IN_CLUJ);
   });
 
   test("Times waits for a day and Distance for a time, each saying what to do first", async ({ page }) => {

@@ -30,6 +30,7 @@ export function footballInvite(changes: Partial<Invite> = {}): Invite {
       { firstName: "Vlad", positionId: "def" },
     ],
     myStatus: null,
+    gameId: null,
     ...changes,
   };
 }

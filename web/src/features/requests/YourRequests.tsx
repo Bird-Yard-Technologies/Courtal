@@ -7,7 +7,14 @@ import { ConfirmDialog, showToast } from "@/components/chrome";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 
-import { cardStatus, requestTitle, whenText, type MatchRequest, type RequestsReference } from "./request";
+import {
+  cardStatus,
+  cityText,
+  requestTitle,
+  whenText,
+  type MatchRequest,
+  type RequestsReference,
+} from "./request";
 import { cancelRequest, reloadMyRequests } from "./requests-data";
 import styles from "./requests.module.css";
 import { resultsHref } from "./results-url";
@@ -67,7 +74,9 @@ export function YourRequests({ requests, reference }: YourRequestsProps) {
                   </span>
                   <span className={styles.requestText}>
                     <span className={styles.requestTitle}>{title}</span>
-                    <span className={styles.requestWhen}>{whenText(request, reference, t)}</span>
+                    <span className={styles.requestWhen}>
+                      {whenText(request, reference, t)}, {cityText(request, reference, t)}
+                    </span>
                     <span className={styles.requestStatus}>
                       {cardStatus(request.matchCount, t, language)}
                     </span>

@@ -393,7 +393,7 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
 /**
  * The player's side of the cost split, on the game sheet: what they owe, to whom and how, with the
  * organiser's Revolut link or IBAN, and whether the organiser marked them as paid. The details come only
- * from `GET /my-payment`, which answers 404 when there is no request for them: then nothing shows.
+ * from `GET /my-payment`, which answers 204 when there is no request for them: then nothing shows.
  */
 export function MyPaymentBlock({ game, onTop }: { game: GameDetail; onTop: boolean }) {
   const t = useMessages().gameSheet;

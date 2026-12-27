@@ -4,3 +4,5 @@ export const NAME_SHEET = "profile-name";
 export const PHOTO_SHEET = "profile-photo";
 export const ADD_SPORT_SHEET = "profile-sport";
 export const POSITION_SHEET = "profile-position";
+/** `?sheet=whatsapp` (COURTAL-278). */
+export const WHATSAPP_SHEET = "whatsapp";

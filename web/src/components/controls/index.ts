@@ -2,6 +2,7 @@ export { Button, buttonClassName, type ButtonProps, type ButtonVariant } from ".
 export { CheckboxRow, RowGroup, type CheckboxRowProps } from "./CheckboxRow";
 export { Chip, type ChipProps } from "./Chip";
 export { DayButton, type DayButtonProps } from "./DayButton";
+export { LoadFailed } from "./LoadFailed";
 export { RadioGroup, type RadioGroupProps, type RadioOption } from "./RadioGroup";
 export { RowButton, type RowButtonProps } from "./RowButton";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./SegmentedControl";

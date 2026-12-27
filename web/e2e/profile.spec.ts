@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { expectLayoutOk } from "./layout";
+import { brokenWords, expectLayoutOk } from "./layout";
 import { ACCEPTED_ID, ME, profileLoaded, REQUESTED_ID, setUpProfile } from "./profile-fixtures";
 
 /*
@@ -267,9 +267,30 @@ test.describe("Profile tab", () => {
     await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
     await expectLayoutOk(page);
 
+    status = 200;
+    await page.unroute(/\/api\/v1\/me$/);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
+
     status = 401;
+    await page.route(/\/api\/v1\/me$/, (route) =>
+      route.fulfill({ status, contentType: "application/problem+json", json: { status } }),
+    );
     await page.reload();
     await expect(page.getByText("Sign in to see your profile.")).toBeVisible();
+  });
+
+  test.describe("with text at 200%", () => {
+    for (const width of [360, 390]) {
+      test(`no word is broken at ${width} px (COURTAL-321)`, async ({ page, baseURL }) => {
+        await page.setViewportSize({ width, height: 724 });
+        await setUpProfile(page, baseURL, { me: { ...ME, firstName: "Alexandra" } });
+        await openProfile(page);
+        expect(await brokenWords(page, "main")).toEqual([]);
+        await expectLayoutOk(page);
+      });
+    }
+    test.use({ textZoom: 2 });
   });
 
   test("loads every page of your history", async ({ page, baseURL }) => {
@@ -390,6 +411,39 @@ test.describe("Profile tab", () => {
     await expect(sheet).toHaveAttribute("data-state", "open");
   });
 
+  test("says why a name with a phone number is refused", async ({ page, baseURL }) => {
+    await setUpProfile(page, baseURL);
+    await openProfile(page);
+    await page.route("**/api/v1/me", (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 400,
+            contentType: "application/problem+json",
+            json: {
+              type: "https://courtal.app/problems/validation",
+              title: "Validation failed",
+              status: 400,
+              errors: [
+                { field: "firstName", message: "Leave out phone numbers, email addresses and links." },
+              ],
+            },
+          })
+        : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Change your name" }).click();
+    const sheet = page.locator('dialog[data-sheet="profile-name"]');
+    const field = sheet.getByRole("textbox", { name: "Name" });
+    await field.fill("Iri 0722 123 456");
+    await sheet.getByRole("button", { name: "Save" }).press("Enter");
+    await expect(sheet.getByRole("alert")).toHaveText("Leave out phone numbers, emails and links.");
+    await expect(field).toHaveAccessibleDescription("Leave out phone numbers, emails and links.");
+    await expect(field).toBeFocused();
+    // Changing it takes the line away.
+    await field.fill("Iri");
+    await expect(sheet.getByRole("alert")).toHaveCount(0);
+    await expect(field).toHaveAccessibleDescription("Other players see this name.");
+  });
+
   test("lists the settings, and asks before deleting your account", async ({ page, baseURL }) => {
     const server = await setUpProfile(page, baseURL);
     await openProfile(page);
@@ -407,7 +461,7 @@ test.describe("Profile tab", () => {
     await settings(page).getByRole("button", { name: "Delete account" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Delete your account?" });
     await expect(dialog).toContainText(
-      "Your profile, badges and history are deleted. This cannot be undone.",
+      "Your profile, badges and history are deleted, and your coming court bookings are cancelled. This cannot be undone.",
     );
     await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
     await page.keyboard.press("Escape");
