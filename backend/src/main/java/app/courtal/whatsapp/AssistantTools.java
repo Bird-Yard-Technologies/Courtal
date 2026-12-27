@@ -448,8 +448,15 @@ class AssistantTools {
         return "Booking it. The bot tells the player. Write nothing.";
     }
 
-    /** Moves a booking; the old time is given up only when the new one is the player's. */
-    private String move(Session session, Map<String, Object> in) {
+    /** Where a booking is to be moved, checked against the venue's rules but not against its calendar. */
+    private record Move(Booking old, Venue venue, LocalDate day, LocalTime start, int length) {
+
+        Instant startsAt() {
+            return day.atTime(start).atZone(Texts.ZONE).toInstant();
+        }
+    }
+
+    private Move moveOf(Session session, Map<String, Object> in) {
         UUID id;
         try {
             id = UUID.fromString(text(in, "booking_id"));
@@ -465,22 +472,47 @@ class AssistantTools {
                 ? (int) Duration.between(old.startsAt(), old.endsAt()).toMinutes()
                 : length(venue, in);
         LocalDate day = day(venue, in);
-        Instant startsAt = day.atTime(start(day, in)).atZone(Texts.ZONE).toInstant();
-        VenueCalendar.Outcome made =
-                session.calendar.move(old, startsAt, length, session.chat.e164(), key("move", session));
+        return new Move(old, venue, day, start(day, in), length);
+    }
+
+    /** What the player is asked before a booking is moved, with the new price. Moves nothing. */
+    MoveQuestion askToMove(Session session, Map<String, Object> in) {
+        Move m = moveOf(session, in);
+        VenueCalendar.MovePrice price = session.calendar.movePrice(m.old(), m.startsAt(), m.length());
+        if (price.priceRon() == null) {
+            throw notMoved(session, m, price.refusal() == null ? "slot-taken" : price.refusal());
+        }
+        Chat chat = session.chat;
+        String now = Texts.day(chat, m.day()) + ", "
+                + Texts.hours(m.startsAt(), m.startsAt().plusSeconds(m.length() * 60L));
+        String before = Texts.day(chat, Texts.localDay(m.old().startsAt())) + ", "
+                + Texts.hours(m.old().startsAt(), m.old().endsAt());
+        String cost = price.priceRon() == 0 ? "" : ", " + Texts.lei(chat, price.priceRon());
+        return new MoveQuestion(
+                Texts.t(
+                        chat,
+                        "Shall I move your booking at " + m.venue().name() + " from " + before + " to " + now + cost
+                                + "?",
+                        "Mut rezervarea ta de la " + m.venue().name() + " de " + before + " pe " + now + cost + "?"),
+                price.priceRon());
+    }
+
+    record MoveQuestion(String text, int priceRon) {}
+
+    /** Moves a booking; the old time is given up only when the new one is the player's. */
+    private String move(Session session, Map<String, Object> in) {
+        return move(session, in, null);
+    }
+
+    /** {@code toldRon}: the price the player agreed to, so that another one is refused; {@code null} if none was. */
+    String move(Session session, Map<String, Object> in, Integer toldRon) {
+        Move m = moveOf(session, in);
+        Booking old = m.old();
+        Venue venue = m.venue();
+        VenueCalendar.Outcome made = session.calendar.move(
+                old, m.startsAt(), m.length(), session.chat.e164(), toldRon, key("move", session));
         if (made.booking() == null) {
-            if (Set.of("too-late-to-cancel", "booking-past").contains(made.refusal())) {
-                throw new Refused("The old booking cannot be changed any more (" + made.refusal()
-                        + "), so nothing was moved. Tell the player to call the venue.");
-            }
-            if ("booked-for-a-game".equals(made.refusal())) {
-                throw new Refused("This court is booked for a game, so nothing was moved. Change the game's time "
-                        + "instead, with change_game.");
-            }
-            // Says which times are free, when that is why.
-            free(session, venue, old.sportId(), day, start(day, in), length);
-            throw new Refused("The new time could not be booked (" + made.refusal()
-                    + "), so nothing was moved. Offer other times.");
+            throw notMoved(session, m, made.refusal());
         }
         Chat chat = session.chat;
         Booking b = made.booking();
@@ -495,6 +527,20 @@ class AssistantTools {
                         + (b.priceRon() > 0 ? " Prețul e " + Texts.lei(chat, b.priceRon()) + "." : ""));
         session.proposal = new Result(Kind.REPLY, text, null);
         return "Moved. The bot tells the player. Write nothing.";
+    }
+
+    private Refused notMoved(Session session, Move m, String why) {
+        if (Set.of("too-late-to-cancel", "booking-past").contains(why)) {
+            return new Refused("The old booking cannot be changed any more (" + why
+                    + "), so nothing was moved. Tell the player to call the venue.");
+        }
+        if ("booked-for-a-game".equals(why)) {
+            return new Refused("This court is booked for a game, so nothing was moved. Change the game's time instead, "
+                    + "with change_game.");
+        }
+        // Says which times are free, when that is why.
+        free(session, m.venue(), m.old().sportId(), m.day(), m.start(), m.length());
+        return new Refused("The new time could not be booked (" + why + "), so nothing was moved. Offer other times.");
     }
 
     private static LocalTime start(LocalDate day, Map<String, Object> in) {

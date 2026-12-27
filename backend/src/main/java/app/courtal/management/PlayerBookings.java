@@ -277,6 +277,18 @@ public class PlayerBookings {
                 .findFirst();
     }
 
+    /** Why the player cannot move this booking to any time at all; {@code null} when they can. */
+    public String whyNotMove(Booking b, String source) {
+        Venue v = store.venue(b.venueId()).orElseThrow();
+        if ("cancelled".equals(b.status())) {
+            return "booking-cancelled";
+        }
+        if (gameOf(b.id()).isPresent()) {
+            return "booked-for-a-game";
+        }
+        return takes(v, source) ? tooLate(v, b) : APP.equals(source) ? "app-bookings-off" : "whatsapp-off";
+    }
+
     /** The player's coming bookings, soonest first. */
     public List<Booking> coming(UUID userId, String phone, int limit) {
         return mine(userId, phone, true, null, null, limit);

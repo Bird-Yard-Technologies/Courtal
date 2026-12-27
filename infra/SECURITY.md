@@ -37,7 +37,7 @@ Checked on the server (then staging.courtal.ro) on 2026-12-11: 11 failed sign-in
 | `X-Frame-Options` | `DENY` | `DENY` |
 | `X-Content-Type-Options` | `nosniff` | `nosniff` |
 | `Referrer-Policy` | `no-referrer` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | | camera, microphone, payment and USB off; location only for Courtal itself |
+| `Permissions-Policy` | | camera, payment and USB off; location only for Courtal itself, and the microphone too, on the public address, for the assistant |
 | `Cache-Control` | `no-store` | the website's own |
 
 The `Server` and `X-Powered-By` headers are removed.

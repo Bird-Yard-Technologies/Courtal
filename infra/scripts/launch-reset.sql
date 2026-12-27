@@ -39,6 +39,7 @@
 TRUNCATE TABLE
     ai_links,
     ai_usage,
+    voice_conversations,
     attendance_records,
     blocks,
     bug_reports,

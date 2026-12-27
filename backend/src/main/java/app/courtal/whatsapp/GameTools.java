@@ -108,7 +108,7 @@ class GameTools {
                                             "type",
                                             "string",
                                             "description",
-                                            "A city id from the context, only if the player named another city"),
+                                            "The town's name, only if the player named another town"),
                             "request_id", ID),
                     List.of("sport", "days")),
             new ToolSpec(
@@ -148,7 +148,7 @@ class GameTools {
                                             "type",
                                             "string",
                                             "description",
-                                            "A city id, only if the player named another city")),
+                                            "The town's name, only if the player named another town")),
                     List.of()),
             new ToolSpec(
                     "my_games",
@@ -267,15 +267,42 @@ class GameTools {
                     + "/profile?sheet=whatsapp, sign in or make an account, and link this number there.";
         }
         Map<String, Object> own = jdbc.queryForMap("SELECT city_id, first_name FROM users WHERE id = ?", account.get());
-        String name = chat.romanian() ? "name_ro" : "name_en";
-        List<String> cities = jdbc.query(
-                "SELECT id, " + name + " AS name FROM cities ORDER BY sort_order",
-                (rs, i) -> rs.getString("id") + " (" + rs.getString("name") + ")");
+        String city = jdbc.queryForObject(
+                "SELECT " + (chat.romanian() ? "name_ro" : "name_en") + " FROM cities WHERE id = ?",
+                String.class,
+                own.get("city_id"));
         List<String> sports = jdbc.queryForList("SELECT id FROM sports ORDER BY id", String.class).stream()
                 .map(id -> id + " (" + texts.sport(chat, id) + ")")
                 .toList();
-        return "Courtal account: linked. City: " + own.get("city_id") + ". Cities: " + String.join(", ", cities)
-                + ". Sports: " + String.join(", ", sports) + ".";
+        return "Courtal account: linked. City: " + city + ". Sports: " + String.join(", ", sports) + ".";
+    }
+
+    /**
+     * The town with this name or id. The model gets no list of them: there are thousands, and it would go with every
+     * message.
+     */
+    static String city(JdbcTemplate jdbc, String asked) {
+        record City(String id, String ro, String en) {}
+        String wanted = Texts.fold(asked.strip());
+        List<City> found = jdbc
+                .query(
+                        "SELECT id, name_ro, name_en FROM cities ORDER BY sort_order",
+                        (rs, i) -> new City(rs.getString("id"), rs.getString("name_ro"), rs.getString("name_en")))
+                .stream()
+                .filter(c -> c.id().equals(asked.strip())
+                        || Texts.fold(c.ro()).equals(wanted)
+                        || Texts.fold(c.en()).equals(wanted))
+                .toList();
+        if (found.isEmpty()) {
+            throw new Assistant.Refused("Courtal has no town called that. Ask the player for a town in Romania.");
+        }
+        if (found.size() > 1) {
+            // The end of the id is the county.
+            throw new Assistant.Refused("There are several: "
+                    + String.join(", ", found.stream().map(City::id).toList())
+                    + ". Ask the player which county they mean, then call again with that id as the city.");
+        }
+        return found.getFirst().id();
     }
 
     /** Runs a tool as this account; what the service refuses comes back as {@link Assistant.Refused}. */
@@ -293,7 +320,7 @@ class GameTools {
                     json.writeValueAsString(openGames
                             .list(
                                     me,
-                                    in.get("city") instanceof String c ? c : null,
+                                    in.get("city") instanceof String c ? city(jdbc, c) : null,
                                     in.get("sport") instanceof String s ? s : null,
                                     day(in, "from"),
                                     day(in, "to"),
@@ -546,7 +573,7 @@ class GameTools {
         UUID changed = in.get("request_id") == null ? null : id(in, "request_id");
         MatchRequestDto before = changed == null ? null : requests.get(me, changed);
         Object city = in.get("city") != null
-                ? in.get("city")
+                ? city(jdbc, in.get("city").toString())
                 : before != null
                         ? before.getCityId()
                         : jdbc.queryForObject("SELECT city_id FROM users WHERE id = ?", String.class, me);

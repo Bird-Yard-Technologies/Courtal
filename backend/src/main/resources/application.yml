@@ -110,6 +110,22 @@ courtal:
       reasoning-effort: ${OPENAI_REASONING_EFFORT:none}
       # Voice messages are written down with this OpenAI speech-to-text model (COURTAL-255).
       transcribe-model: ${OPENAI_TRANSCRIBE_MODEL:gpt-4o-mini-transcribe}
+  voice:
+    # Talking to the assistant in the app (COURTAL-305), with the OpenAI key above. "off", "team" (only the accounts in
+    # TEAM_EMAILS, to try it) or "everyone": not before the privacy policy says that the voice goes to OpenAI (D36).
+    for: ${COURTAL_VOICE:off}
+    model: ${OPENAI_VOICE_MODEL:gpt-realtime-2.1-mini}
+    voice: ${OPENAI_VOICE:marin}
+    transcribe-model: ${OPENAI_VOICE_TRANSCRIBE_MODEL:gpt-transcribe}
+    # OpenAI's prices for these two in US dollars, read on 27 December 2026: per million tokens, the last per minute.
+    prices:
+      text-input: ${OPENAI_PRICE_VOICE_TEXT_INPUT:0.60}
+      text-cached: ${OPENAI_PRICE_VOICE_TEXT_CACHED:0.06}
+      text-output: ${OPENAI_PRICE_VOICE_TEXT_OUTPUT:2.40}
+      audio-input: ${OPENAI_PRICE_VOICE_AUDIO_INPUT:10}
+      audio-cached: ${OPENAI_PRICE_VOICE_AUDIO_CACHED:0.30}
+      audio-output: ${OPENAI_PRICE_VOICE_AUDIO_OUTPUT:20}
+      transcribe-minute: ${OPENAI_PRICE_VOICE_TRANSCRIBE_MINUTE:0.0045}
   ai:
     # Limits on what may be spent on OpenAI (COURTAL-303, decision D36), in US cents: per person and calendar month, and
     # for everyone together per day. Talking to the assistant in the app also has a limit per person and week.

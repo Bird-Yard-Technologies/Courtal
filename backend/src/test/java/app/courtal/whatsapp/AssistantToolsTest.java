@@ -217,7 +217,7 @@ class AssistantToolsTest extends GameTestSupport {
         VenueCalendar.Booking booking =
                 onWhatsApp.calendar.upcoming("+" + ANDREI).getFirst();
         assertThat(hers.calendar
-                        .move(booking, booking.startsAt().plusSeconds(3600), 60, null, UUID.randomUUID())
+                        .move(booking, booking.startsAt().plusSeconds(3600), 60, null, null, UUID.randomUUID())
                         .refusal())
                 .isEqualTo("booking-not-found");
     }
