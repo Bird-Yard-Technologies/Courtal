@@ -62,7 +62,9 @@ class ManagementSettingsTest extends ManagementTestSupport {
         assertProblem(call(ana.token(), "POST", "/api/v1/management/courts", court("Teren  2")), 400, "validation");
         assertProblem(call(ana.token(), "POST", "/api/v1/management/courts", court("Teren2")), 400, "validation");
         // Players find the venue only once it is in Courtal's list.
-        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null)).path("listed").asBoolean(true))
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
+                        .path("listed")
+                        .asBoolean(true))
                 .isFalse();
         assertProblem(
                 call(ana.token(), "PUT", "/api/v1/management/courts/" + one, court("TEREN 2")), 400, "validation");

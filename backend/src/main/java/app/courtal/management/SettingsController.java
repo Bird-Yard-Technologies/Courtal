@@ -139,7 +139,8 @@ class SettingsController implements ManagementSettingsApi {
      */
     private void checkName(UUID venue, UUID courtId, String name) {
         boolean taken = store.courts(venue, true).stream()
-                .anyMatch(c -> !c.id().equals(courtId) && c.name().replaceAll("\\s", "").equalsIgnoreCase(name.replaceAll("\\s", "")));
+                .anyMatch(c -> !c.id().equals(courtId)
+                        && c.name().replaceAll("\\s", "").equalsIgnoreCase(name.replaceAll("\\s", "")));
         if (taken) {
             throw ProblemHandler.fieldProblem("name", "Another court has this name.");
         }

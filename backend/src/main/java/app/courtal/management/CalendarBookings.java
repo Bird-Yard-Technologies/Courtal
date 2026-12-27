@@ -460,9 +460,8 @@ public class CalendarBookings {
      * Coming ones first, soonest first, then past ones, newest first. Cancelled ones are left out.
      */
     public List<Booking> search(UUID venueId, String text, int offset, int limit) {
-        String[] words = Stream.of(text.strip().split("\\s+"))
-                .map(Accents::anywhere)
-                .toArray(String[]::new);
+        String[] words =
+                Stream.of(text.strip().split("\\s+")).map(Accents::anywhere).toArray(String[]::new);
         String digits = text.replaceAll("[^0-9]", "");
         if (digits.startsWith("00")) {
             digits = digits.substring(2);
