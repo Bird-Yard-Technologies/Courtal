@@ -115,7 +115,7 @@ class GameController implements GamesApi {
         game.getMemberships().stream()
                 .filter(m -> m.getStatus() == MembershipStatus.accepted)
                 .forEach(m -> filled.merge(m.getPositionId() == null ? "" : m.getPositionId(), 1, Integer::sum));
-        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.getCustomVenueName();
+        String venue = game.getVenueId() != null ? reference.venueName(game.getVenueId()) : game.typedVenue();
         LocalDate today = LocalDate.now(clock.withZone(GameService.CLUJ));
         if (game.getCourt() == Court.find_later) {
             return new InviteMessages.Input(

@@ -233,6 +233,11 @@ public class Game {
         return venueId;
     }
 
+    /** The place the organiser typed, or "" for a game that has no court yet ("Find one later"), as the API gives it. */
+    public String typedVenue() {
+        return customVenueName == null ? "" : customVenueName;
+    }
+
     public String getCustomVenueName() {
         return customVenueName;
     }
