@@ -9,7 +9,7 @@
 # folded into production on 2026-12-11).
 # MANAGEMENT_ADDRESS is the venue calendar's address (management.courtal.ro), served by the same website and backend.
 
-# Security headers for every response of every address (COURTAL-103).
+# Security headers for every response of every address (COURTAL-103). The argument is who may use the microphone.
 (security) {
 	# "?" keeps a header the backend already set on API answers.
 	# The website sends its own Content-Security-Policy, with its script rules (web/src/lib/script-policy.ts). This one is
@@ -19,7 +19,7 @@
 		?X-Content-Type-Options "nosniff"
 		?X-Frame-Options "DENY"
 		?Referrer-Policy "strict-origin-when-cross-origin"
-		?Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
+		?Permissions-Policy "camera=(), microphone={args[0]}, payment=(), usb=(), geolocation=(self)"
 		?Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
 		-Server
 		-X-Powered-By
@@ -29,7 +29,8 @@
 {$SITE_ADDRESS:http://localhost} {
 	encode zstd gzip
 
-	import security
+	# The assistant listens while its sheet is open (COURTAL-305); no other address may ask for the microphone.
+	import security (self)
 
 	# Until the public launch, search engines are told not to index Courtal; the database is reset at launch (D14).
 	# There is no robots.txt block on purpose: WhatsApp and other link preview crawlers must still read invite pages.
@@ -62,7 +63,7 @@
 # Always hidden from search engines: it is only for venues' admins. Its sign-in cookies belong to this address.
 {$MANAGEMENT_ADDRESS:http://management.localhost} {
 	encode zstd gzip
-	import security
+	import security ()
 	header X-Robots-Tag "noindex, nofollow"
 
 	@backend path /api/* /ws /ws/*

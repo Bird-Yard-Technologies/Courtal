@@ -1773,6 +1773,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether I can talk to the assistant, and for how long */
+        get: operations["getVoiceAssistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/voice-conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start talking to the assistant
+         * @description Give this the WebRTC offer of the browser, with its microphone, and use the answer: the sound then goes straight
+         *     between the browser and OpenAI. This server started the conversation with its own key, runs everything the
+         *     assistant does and can end it at any time.
+         *     - One conversation at a time: starting another ends the one before.
+         *     - Before it books, moves or cancels anything, the assistant says what and waits for a yes.
+         *     - It ends by itself when `secondsLeft` is over, or when the month's amount is spent.
+         *     - Neither the sound nor the words are stored here.
+         *
+         *     The browser follows it through the provider's events on its data channel. This server adds to the `metadata` of
+         *     an answer:
+         *     - `question` and `asks` (`book`, `move`, `cancel` or `other`): this sentence is being asked, exactly as here.
+         *       Show it with a yes and a no, for `answerVoiceConversation`.
+         *     - `did`: something was booked, moved, cancelled or made, so load bookings and games again.
+         */
+        post: operations["startVoiceConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/voice-conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether a conversation still goes on, and why it ended
+         * @description Ask when the connection closes. A conversation is kept for a day, without anything that was said.
+         */
+        get: operations["getVoiceConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop talking to the assistant
+         * @description Fine when it has already ended.
+         */
+        delete: operations["endVoiceConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/voice-conversations/{conversationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type to the assistant instead of talking
+         * @description For a player without a microphone, or in a noisy place. It stops what the assistant is saying.
+         */
+        post: operations["typeToVoiceConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/voice-conversations/{conversationId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say yes or no with a button
+         * @description Answers the question that waits, as the spoken yes or no does. A yes does what was asked at once, and the
+         *     assistant says the result.
+         */
+        post: operations["answerVoiceConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/stats": {
         parameters: {
             query?: never;
@@ -6288,6 +6404,61 @@ export interface components {
         WhatsAppReminders: {
             enabled: boolean;
         };
+        VoiceAssistant: {
+            /** @description Whether this account has the assistant at all. When `false`, do not show its button. */
+            available: boolean;
+            /** @description How long I can still talk this week, Monday to Sunday in Europe/Bucharest. 0 at any limit. */
+            secondsLeft: number;
+            /**
+             * @description The limit that is reached, if one is.
+             *     - `week`: my talking time of this week.
+             *     - `month`: my amount of this month, together with the WhatsApp bot.
+             *     - `everyone`: today's amount for all of Courtal.
+             * @enum {string|null}
+             */
+            limit: "week" | "month" | "everyone" | null;
+            /**
+             * Format: date
+             * @description The day it starts again, when a limit is reached.
+             */
+            resumesOn: string | null;
+        };
+        VoiceOffer: {
+            /** @description The browser's WebRTC offer. */
+            sdp: string;
+        };
+        VoiceMessage: {
+            text: string;
+        };
+        VoiceReply: {
+            agreed: boolean;
+        };
+        VoiceAnswer: {
+            /** Format: uuid */
+            id: string;
+            /** @description The WebRTC answer to set as the remote description. */
+            sdp: string;
+            /** @description The conversation ends by itself after this long at the latest. */
+            secondsLeft: number;
+        };
+        VoiceConversation: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description `null` while it goes on.
+             */
+            endedAt: string | null;
+            /**
+             * @description - `finished`: I stopped it, or said goodbye.
+             *     - `time`: this week's talking time is over.
+             *     - `spent`: the month's amount, or today's for everyone, is spent.
+             *     - `off-topic`: too many questions that had nothing to do with Courtal.
+             *     - `failed`: the connection was lost.
+             * @enum {string|null}
+             */
+            endedBecause: "finished" | "time" | "spent" | "off-topic" | "failed" | null;
+        };
         WhatsAppLink: {
             /** Format: uri */
             url: string;
@@ -10692,6 +10863,250 @@ export interface operations {
                      *       "title": "WhatsApp unavailable",
                      *       "status": 503,
                      *       "detail": "WhatsApp is not available right now."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getVoiceAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is left for me now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceAssistant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sdp": "v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\n"
+                 *     }
+                 */
+                "application/json": components["schemas"]["VoiceOffer"];
+            };
+        };
+        responses: {
+            /** @description Started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "5b0c6b1e-3f64-4c39-9d3e-0f1f8f2f7a10",
+                     *       "sdp": "v=0\r\no=- 7012831243212 2 IN IP4 127.0.0.1\r\ns=-\r\n",
+                     *       "secondsLeft": 142
+                     *     }
+                     */
+                    "application/json": components["schemas"]["VoiceAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `voice-limit-reached`: nothing is left for now; `getVoiceAssistant` says why and until when. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/voice-limit-reached",
+                     *       "title": "Voice limit reached",
+                     *       "status": 429,
+                     *       "detail": "You have used your time with the assistant for now."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `voice-unavailable`: the assistant is off for this account, or OpenAI does not answer. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/voice-unavailable",
+                     *       "title": "Voice unavailable",
+                     *       "status": 503,
+                     *       "detail": "The assistant is not available right now."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "5b0c6b1e-3f64-4c39-9d3e-0f1f8f2f7a10",
+                     *       "endedAt": "2026-12-27T17:02:11Z",
+                     *       "endedBecause": "time"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["VoiceConversation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    endVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    typeToVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "Vreau un teren de tenis mâine la 19"
+                 *     }
+                 */
+                "application/json": components["schemas"]["VoiceMessage"];
+            };
+        };
+        responses: {
+            /** @description Done; the assistant answers in the conversation. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `nothing-asked`: no question waits for an answer; `conversation-ended`: it is over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/conversation-ended",
+                     *       "title": "Conversation ended",
+                     *       "status": 409,
+                     *       "detail": "This conversation is over."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answerVoiceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "agreed": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["VoiceReply"];
+            };
+        };
+        responses: {
+            /** @description Done; the assistant answers in the conversation. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `nothing-asked`: no question waits for an answer; `conversation-ended`: it is over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/nothing-asked",
+                     *       "title": "Nothing asked",
+                     *       "status": 409,
+                     *       "detail": "No question waits for an answer."
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];

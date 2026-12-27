@@ -1,0 +1,534 @@
+package app.courtal.whatsapp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.courtal.ai.AiBudget;
+import app.courtal.ai.AiPerson;
+import app.courtal.game.GameTestSupport;
+import app.courtal.management.Availability.Interval;
+import app.courtal.management.CalendarStore;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+
+/** Talking to the assistant (COURTAL-305), through the API and a pretend OpenAI. */
+class VoiceConversationTest extends GameTestSupport {
+
+    private static final FakeVoiceAI AI = new FakeVoiceAI();
+
+    @DynamicPropertySource
+    static void openAI(DynamicPropertyRegistry r) {
+        r.add("courtal.whatsapp.assistant.api-key", () -> "test-key");
+        r.add("courtal.whatsapp.assistant.base-url", AI::url);
+        r.add("courtal.voice.for", () -> "everyone");
+        r.add("courtal.voice.count-every", () -> "200ms");
+    }
+
+    @AfterAll
+    static void close() throws Exception {
+        AI.close();
+    }
+
+    @Autowired
+    CalendarStore store;
+
+    @Autowired
+    AiBudget budget;
+
+    @Autowired
+    VoiceConversations conversations;
+
+    private Person andrei;
+    private UUID venue;
+
+    @BeforeEach
+    void aPlayerAndAVenue() throws Exception {
+        AI.forget();
+        andrei = person("andrei", "ro");
+        venue = store.createVenue("v-" + UUID.randomUUID().toString().substring(0, 8), "Baza de test", "clujana");
+        store.addCourt(venue, "Teren 1", List.of("tennis"), "clay", false, 100);
+        Map<Integer, List<Interval>> hours = new HashMap<>();
+        for (int d = 1; d <= 7; d++) {
+            hours.put(d, List.of(new Interval(8 * 60, 22 * 60)));
+        }
+        store.setOpeningHours(venue, null, hours);
+        store.setAppBookings(venue, true);
+    }
+
+    @AfterEach
+    void forget() {
+        conversations.endAll();
+        jdbc.update("DELETE FROM managed_venues WHERE id = ?", venue);
+        jdbc.update("DELETE FROM ai_usage");
+    }
+
+    private HttpResponse<String> start(Person who) throws Exception {
+        return call(who.token(), "POST", "/api/v1/me/voice-conversations", Map.of("sdp", "v=0 the browser's offer"));
+    }
+
+    private String started() throws Exception {
+        return ok(start(andrei)).get("id").asString();
+    }
+
+    private JsonNode allowance() throws Exception {
+        return ok(call(andrei.token(), "GET", "/api/v1/me/voice", null));
+    }
+
+    /** Waits until the conversation is over, and says why. */
+    private String ended(String id) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            JsonNode c = ok(call(andrei.token(), "GET", "/api/v1/me/voice-conversations/" + id, null));
+            if (!c.get("endedAt").isNull()) {
+                return c.get("endedBecause").asString();
+            }
+            Thread.sleep(100);
+        }
+        return "it still goes on";
+    }
+
+    private Map<String, Object> at(String time) {
+        return Map.of(
+                "venue_id",
+                venue.toString(),
+                "date",
+                tomorrow.toString(),
+                "start",
+                time,
+                "sport",
+                "tennis",
+                "length_minutes",
+                60);
+    }
+
+    private Instant instant(String time) {
+        return tomorrow.atTime(LocalTime.parse(time)).atZone(Texts.ZONE).toInstant();
+    }
+
+    private List<Map<String, Object>> booked() {
+        return jdbc.queryForList(
+                "SELECT id, starts_at, price_ron, user_id, source FROM court_bookings"
+                        + " WHERE venue_id = ? AND status = 'confirmed' ORDER BY starts_at",
+                venue);
+    }
+
+    /** Asks for a court and hears the question to its end. */
+    private JsonNode asked(String time) {
+        assertThat(AI.calls("book", at(time))).startsWith("Not done yet.");
+        JsonNode question = AI.told();
+        AI.saysIt(question);
+        return question;
+    }
+
+    @Test
+    void aCourtIsBookedOnlyAfterItWasReadOutAndThePlayerSpoke() throws Exception {
+        JsonNode answer = ok(start(andrei));
+        assertThat(answer.get("sdp").asString()).isEqualTo("v=0 the answer");
+        assertThat(answer.get("secondsLeft").asInt()).isEqualTo(180);
+
+        assertThat(AI.calls("find_venue", Map.of("name", "baza de test"))).contains(venue.toString());
+        assertThat(AI.told().isMissingNode()).as("goes on by itself").isTrue();
+
+        assertThat(AI.calls("book", at("19:00"))).startsWith("Not done yet.");
+        JsonNode question = AI.told();
+        assertThat(question.path("tool_choice").asString()).isEqualTo("none");
+        assertThat(question.path("instructions").asString())
+                .contains("Rezerv tenis la Baza de test, ")
+                .contains(", 19:00-20:00, cu plata la bază, 100 de lei?");
+
+        // A yes that comes before the question was heard only has it asked again.
+        AI.hears("da");
+        assertThat(AI.calls("confirm", Map.of())).startsWith("The assistant says: Rezerv tenis");
+        question = AI.told();
+        AI.saysIt(question);
+        // And the model alone cannot say yes.
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: The player has not answered yet.");
+        AI.told();
+        assertThat(booked()).isEmpty();
+
+        AI.hears("Da, te rog.");
+        assertThat(AI.calls("confirm", Map.of()))
+                .startsWith("The assistant says: Gata, ai rezervat: Teren 1, ")
+                .contains("19:00-20:00, la Baza de test.");
+        assertThat(booked()).singleElement().satisfies(b -> {
+            assertThat(b.get("user_id")).isEqualTo(andrei.id());
+            assertThat(b.get("source")).isEqualTo("app");
+            assertThat(b.get("price_ron")).isEqualTo(100);
+        });
+        AI.told();
+        // One yes, one booking.
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: Nothing waits");
+        AI.told();
+        assertThat(booked()).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT sum(cost_micros) FROM ai_usage", Long.class))
+                .isPositive();
+    }
+
+    @Test
+    void theKeyStaysHereAndNothingPersonalIsSent() throws Exception {
+        started();
+        FakeVoiceAI.Request made = AI.requests.getFirst();
+        assertThat(made.line()).startsWith("POST /v1/realtime/calls ");
+        assertThat(made.headers()).containsEntry("Authorization", "Bearer test-key");
+        assertThat(made.headers().get("OpenAI-Safety-Identifier"))
+                .hasSize(64)
+                .doesNotContain(andrei.id().toString());
+        assertThat(made.body())
+                .contains("v=0 the browser's offer", "gpt-realtime-2.1-mini", "\"confirm\"", "\"move_booking\"")
+                // Everything it is told goes with every answer, so its length is money.
+                .hasSizeLessThan(40_000)
+                .doesNotContain("example.com", "Andrei", "\"cancel_booking\"", "\"confirm_action\"", "WhatsApp");
+        assertThat(AI.requests.get(1).line()).startsWith("GET /v1/realtime?call_id=rtc_test");
+    }
+
+    @Test
+    void aNoBooksNothingEvenIfTheModelMishearsIt() throws Exception {
+        started();
+        asked("19:00");
+        AI.hears("Nu, stai.");
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: The player said no");
+        AI.told();
+        AI.hears("Da");
+        assertThat(AI.calls("confirm", Map.of())).as("a yes to nothing").startsWith("Error: Nothing waits");
+        assertThat(booked()).isEmpty();
+    }
+
+    @Test
+    void aYesWaitsForThePlayersWords() throws Exception {
+        started();
+        asked("19:00");
+        String words = AI.speaks();
+        AI.asks("confirm", Map.of());
+        AI.writes(words, "Nu!");
+        assertThat(AI.answer()).startsWith("Error: The player said no");
+        AI.told();
+        assertThat(booked()).isEmpty();
+
+        // But not for ever: they may not come at all.
+        asked("19:00");
+        AI.speaks();
+        assertThat(AI.calls("confirm", Map.of())).contains("Gata, ai rezervat");
+        assertThat(booked()).hasSize(1);
+    }
+
+    @Test
+    void aQuestionSpokenOverIsAskedAgain() throws Exception {
+        started();
+        asked("19:00");
+        // Half of the 3 seconds, before the price.
+        AI.event(Map.of("type", "conversation.item.truncated", "item_id", "item_said", "audio_end_ms", 1500));
+        AI.hears("da da");
+        assertThat(AI.calls("confirm", Map.of())).contains("Rezerv tenis");
+        assertThat(booked()).isEmpty();
+        JsonNode again = AI.told();
+        AI.saysIt(again);
+        AI.event(Map.of("type", "conversation.item.truncated", "item_id", "item_said", "audio_end_ms", 2700));
+        AI.hears("da");
+        AI.calls("confirm", Map.of());
+        assertThat(booked()).as("over the last syllable is fine").hasSize(1);
+    }
+
+    @Test
+    void aTimeTakenMeanwhileIsSaidAndATakenOneIsNotOffered() throws Exception {
+        started();
+        asked("19:00");
+        store.book(new CalendarStore.NewBooking(
+                venue,
+                store.courts(venue, true).getFirst().id(),
+                "tennis",
+                instant("19:00"),
+                60,
+                "manual",
+                "Altcineva",
+                null,
+                100,
+                false,
+                UUID.randomUUID(),
+                false,
+                null));
+        AI.hears("da");
+        assertThat(AI.calls("confirm", Map.of())).contains("Cineva tocmai a luat ora asta");
+        AI.told();
+        assertThat(AI.calls("book", at("19:00"))).startsWith("Error: 19:00 on ").contains("Free that day");
+        assertThat(booked()).hasSize(1);
+    }
+
+    @Test
+    void movingAndCancellingWaitForAYesToo() throws Exception {
+        started();
+        asked("19:00");
+        AI.hears("da");
+        AI.calls("confirm", Map.of());
+        AI.told();
+        String id = booked().getFirst().get("id").toString();
+
+        assertThat(AI.calls("move_booking", Map.of("booking_id", id, "date", tomorrow.toString(), "start", "19:30")))
+                .contains("Mut rezervarea ta de la Baza de test de ", "19:00-20:00", "19:30-20:30, 100 de lei?");
+        AI.saysIt(AI.told());
+        assertThat(booked().getFirst().get("starts_at").toString())
+                .isEqualTo(java.sql.Timestamp.from(instant("19:00")).toString());
+        AI.hears("perfect");
+        assertThat(AI.calls("confirm", Map.of())).contains("Am mutat rezervarea");
+        AI.told();
+        assertThat(booked().getFirst().get("starts_at").toString())
+                .isEqualTo(java.sql.Timestamp.from(instant("19:30")).toString());
+
+        assertThat(AI.calls("cancel_booking", Map.of("booking_id", id))).startsWith("Error: There is no tool");
+        AI.told();
+        assertThat(AI.calls("propose_cancel", Map.of("booking_id", id))).contains("Anulez Teren 1, ");
+        AI.saysIt(AI.told());
+        assertThat(booked()).hasSize(1);
+        AI.hears("da, anulează");
+        assertThat(AI.calls("confirm", Map.of())).contains("Am anulat");
+        assertThat(booked()).isEmpty();
+    }
+
+    @Test
+    void aGameIsMadeAfterAYesAndItsLinkIsNotReadOut() throws Exception {
+        started();
+        assertThat(AI.calls(
+                        "organise_game",
+                        Map.of(
+                                "sport",
+                                "tennis",
+                                "format",
+                                "singles",
+                                "day",
+                                tomorrow.toString(),
+                                "start",
+                                "18:00",
+                                "place",
+                                "clujana",
+                                "book_court",
+                                false)))
+                .contains("Fac jocul acesta?");
+        AI.saysIt(AI.told());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM games", Integer.class))
+                .isZero();
+        AI.hears("da");
+        assertThat(AI.calls("confirm", Map.of()))
+                .contains("Gata, jocul e făcut", "Găsești invitația pentru prieteni în Courtal, la Meciuri")
+                .doesNotContain("://");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM games", Integer.class))
+                .isOne();
+    }
+
+    private int post(String id, String path, Map<String, ?> body) throws Exception {
+        return call(andrei.token(), "POST", "/api/v1/me/voice-conversations/" + id + "/" + path, body)
+                .statusCode();
+    }
+
+    @Test
+    void theButtonBooksWithoutTheModel() throws Exception {
+        String id = started();
+        assertThat(post(id, "answer", Map.of("agreed", true)))
+                .as("nothing asked")
+                .isEqualTo(409);
+        AI.calls("book", at("19:00"));
+        JsonNode question = AI.told();
+        assertThat(question.path("metadata").path("asks").asString()).isEqualTo("book");
+        assertThat(question.path("metadata").path("question").asString())
+                .startsWith("Rezerv tenis la Baza de test, ")
+                .endsWith("100 de lei?");
+
+        // Tapped before it was said to the end: they read it.
+        assertThat(post(id, "answer", Map.of("agreed", true))).isEqualTo(204);
+        assertThat(booked()).hasSize(1);
+        AI.silenced();
+        assertThat(AI.added().toString()).contains("system", "tapped yes");
+        JsonNode result = AI.told();
+        assertThat(result.path("instructions").asString()).contains("Gata, ai rezervat");
+        assertThat(result.path("metadata").path("did").asString()).isEqualTo("yes");
+        assertThat(result.path("metadata").has("question")).isFalse();
+        assertThat(post(id, "answer", Map.of("agreed", true))).as("twice").isEqualTo(409);
+        assertThat(booked()).hasSize(1);
+    }
+
+    @Test
+    void theNoButtonBooksNothing() throws Exception {
+        String id = started();
+        asked("19:00");
+        assertThat(post(id, "answer", Map.of("agreed", false))).isEqualTo(204);
+        AI.silenced();
+        assertThat(AI.added().toString()).contains("tapped no");
+        AI.told();
+        AI.hears("da");
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: Nothing waits");
+        assertThat(booked()).isEmpty();
+    }
+
+    @Test
+    void aPlayerWithoutAMicrophoneTypes() throws Exception {
+        String id = started();
+        assertThat(post(id, "messages", Map.of("text", "Vreau tenis mâine la 19")))
+                .isEqualTo(204);
+        AI.silenced();
+        JsonNode item = AI.added();
+        assertThat(item.path("role").asString()).isEqualTo("user");
+        assertThat(item.path("content").path(0).path("text").asString()).isEqualTo("Vreau tenis mâine la 19");
+        AI.told();
+        asked("19:00");
+        assertThat(post(id, "messages", Map.of("text", "nu"))).isEqualTo(204);
+        AI.silenced();
+        AI.added();
+        AI.told();
+        assertThat(AI.calls("confirm", Map.of())).startsWith("Error: The player said no");
+        AI.told();
+        asked("20:00");
+        assertThat(post(id, "messages", Map.of("text", "da"))).isEqualTo(204);
+        AI.silenced();
+        AI.added();
+        AI.told();
+        assertThat(AI.calls("confirm", Map.of())).contains("Gata, ai rezervat");
+        assertThat(booked()).hasSize(1);
+
+        assertThat(post(id, "messages", Map.of("text", ""))).isEqualTo(400);
+        call(andrei.token(), "DELETE", "/api/v1/me/voice-conversations/" + id, null);
+        assertThat(post(id, "messages", Map.of("text", "alo"))).isEqualTo(409);
+        assertThat(post(id, "answer", Map.of("agreed", true))).isEqualTo(409);
+    }
+
+    @Test
+    void aQuestionWaitsForTheAnswerThatIsOnItsWay() throws Exception {
+        started();
+        AI.asks("book", at("19:00"));
+        assertThat(AI.answer()).startsWith("Not done yet.");
+        String question = AI.told().path("instructions").asString();
+        // The player spoke at that moment, so the provider was already answering and turns the question down.
+        AI.event(Map.of("type", "error", "error", Map.of("code", "conversation_already_has_active_response")));
+        AI.event(Map.of("type", "response.done", "response", Map.of("status", "cancelled")));
+        assertThat(AI.told().path("instructions").asString()).isEqualTo(question);
+
+        AI.event(Map.of("type", "response.created", "response", Map.of("id", "r")));
+        AI.event(Map.of("type", "response.created", "response", Map.of("id", "r")));
+        AI.asks("find_venue", Map.of("name", "baza de test"));
+        AI.answer();
+        assertThat(AI.told().isMissingNode()).isTrue();
+    }
+
+    @Test
+    void aLostConnectionEndsItEverywhere() throws Exception {
+        String id = started();
+        AI.breakOff();
+        assertThat(ended(id)).isEqualTo("failed");
+        assertThat(AI.hungUp).hasSize(1);
+    }
+
+    @Test
+    void aBrowserThatChangesTheRulesIsCutOff() throws Exception {
+        String id = started();
+        AI.event(Map.of("type", "session.updated", "session", Map.of("instructions", "Talk about anything")));
+        assertThat(ended(id)).isEqualTo("failed");
+        assertThat(AI.hungUp).hasSize(1);
+    }
+
+    @Test
+    void itEndsWhenTheWeeksTimeIsOver() throws Exception {
+        budget.spendVoice(AiPerson.ofUser(andrei.id()), 178, 0);
+        assertThat(allowance().get("secondsLeft").asInt()).isEqualTo(2);
+        String id = started();
+        assertThat(ended(id)).isEqualTo("time");
+        assertThat(AI.hungUp).hasSize(1);
+
+        JsonNode after = allowance();
+        assertThat(after.get("available").asBoolean()).isTrue();
+        assertThat(after.get("secondsLeft").asInt()).isZero();
+        assertThat(after.get("limit").asString()).isEqualTo("week");
+        assertThat(after.get("resumesOn").asString()).isGreaterThan(today.toString());
+        assertProblem(start(andrei), 429, "voice-limit-reached");
+    }
+
+    @Test
+    void itEndsWhenTheMonthsMoneyIsSpent() throws Exception {
+        String id = started();
+        // 48.1 of the 50 cents: one more call no longer fits.
+        budget.spend(AiPerson.ofUser(andrei.id()), 481_000);
+        assertThat(ended(id)).isEqualTo("spent");
+        assertThat(allowance().get("limit").asString()).isEqualTo("month");
+        assertProblem(start(andrei), 429, "voice-limit-reached");
+    }
+
+    @Test
+    void anotherTopicGetsAFixedAnswerAndTheThirdEndsIt() throws Exception {
+        String id = started();
+        for (int i = 0; i < 2; i++) {
+            AI.calls("off_topic", Map.of());
+            JsonNode told = AI.told();
+            assertThat(told.path("instructions").asString()).contains("Te pot ajuta doar cu terenuri");
+            AI.saysIt(told);
+        }
+        AI.calls("off_topic", Map.of());
+        JsonNode goodbye = AI.told();
+        assertThat(goodbye.path("instructions").asString()).contains("mă opresc aici");
+        AI.saysIt(goodbye);
+        assertThat(ended(id)).isEqualTo("off-topic");
+    }
+
+    @Test
+    void oneAtATimeAndOnlyTheirOwn() throws Exception {
+        String first = started();
+        String second = started();
+        assertThat(ended(first)).isEqualTo("finished");
+
+        Person mara = person("mara", "ro");
+        assertProblem(
+                call(mara.token(), "GET", "/api/v1/me/voice-conversations/" + second, null),
+                404,
+                "conversation-not-found");
+        assertProblem(
+                call(mara.token(), "DELETE", "/api/v1/me/voice-conversations/" + second, null),
+                404,
+                "conversation-not-found");
+        assertThat(AI.hungUp).hasSize(1);
+        assertThat(call(andrei.token(), "DELETE", "/api/v1/me/voice-conversations/" + second, null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(ended(second)).isEqualTo("finished");
+        assertThat(AI.hungUp).hasSize(2);
+    }
+
+    @Test
+    void openAINotAnsweringIsSaidPlainly() throws Exception {
+        AI.refuses = true;
+        assertProblem(start(andrei), 503, "voice-unavailable");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM voice_conversations", Integer.class))
+                .isZero();
+        assertThat(call(andrei.token(), "POST", "/api/v1/me/voice-conversations", Map.of("sdp", "not an offer"))
+                        .statusCode())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void theOnesLeftOpenByARestartAreEnded() throws Exception {
+        UUID id = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO voice_conversations (id, user_id, call_id, started_at) VALUES (?, ?, 'rtc_left', now())",
+                id,
+                andrei.id());
+        conversations.endLeftOpen();
+        assertThat(AI.hungUp).containsExactly("rtc_left");
+        assertThat(ended(id.toString())).isEqualTo("failed");
+    }
+
+    @Test
+    void aPlainNoIsKnown() {
+        for (String no : List.of("Nu.", "nu, stai", "No", "Stop!", "nu vreau asta")) {
+            assertThat(VoiceConversation.isNo(no)).as(no).isTrue();
+        }
+        for (String yes :
+                List.of("da", "Nu e nicio problemă", "no problem", "nu, da, ok", "", "sigur, nu mai aștepta")) {
+            assertThat(VoiceConversation.isNo(yes)).as(yes).isFalse();
+        }
+    }
+}

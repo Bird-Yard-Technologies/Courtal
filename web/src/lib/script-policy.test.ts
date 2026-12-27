@@ -31,6 +31,10 @@ describe("which scripts a page may run", () => {
     );
   });
 
+  it("lets Google's map load all of its own scripts, which come from several folders", () => {
+    expect(policyWith([ALERT])).toMatch(/script-src [^;]* https:\/\/maps\.googleapis\.com;/);
+  });
+
   it("only reports until it is turned on", () => {
     expect(policyHeader()).toBe("Content-Security-Policy-Report-Only");
     vi.stubEnv("COURTAL_SCRIPT_POLICY", "enforce");

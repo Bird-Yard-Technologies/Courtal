@@ -67,6 +67,8 @@ tags:
       the app says so before booking.
   - name: my-whatsapp
     description: Linking the player's own WhatsApp number to their account, so the bot and the app show the same bookings.
+  - name: voice
+    description: Talking to Courtal's assistant in the app (decision D36). Off unless the server turns it on.
   - name: places
     description: |
       The towns and communes of Romania (decision D5): searching for one, finding the one a location is in, and the
@@ -3077,6 +3079,224 @@ paths:
                 title: WhatsApp unavailable
                 status: 503
                 detail: WhatsApp is not available right now.
+
+  /api/v1/me/voice:
+    get:
+      tags: [voice]
+      operationId: getVoiceAssistant
+      summary: Whether I can talk to the assistant, and for how long
+      responses:
+        "200":
+          description: What is left for me now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceAssistant"
+              examples:
+                off:
+                  summary: Not for this account
+                  value: { available: false, secondsLeft: 0, limit: null, resumesOn: null }
+                on:
+                  summary: Ready
+                  value: { available: true, secondsLeft: 142, limit: null, resumesOn: null }
+                week:
+                  summary: This week's time is used
+                  value: { available: true, secondsLeft: 0, limit: week, resumesOn: "2026-12-28" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/voice-conversations:
+    post:
+      tags: [voice]
+      operationId: startVoiceConversation
+      summary: Start talking to the assistant
+      description: |
+        Give this the WebRTC offer of the browser, with its microphone, and use the answer: the sound then goes straight
+        between the browser and OpenAI. This server started the conversation with its own key, runs everything the
+        assistant does and can end it at any time.
+        - One conversation at a time: starting another ends the one before.
+        - Before it books, moves or cancels anything, the assistant says what and waits for a yes.
+        - It ends by itself when `secondsLeft` is over, or when the month's amount is spent.
+        - Neither the sound nor the words are stored here.
+
+        The browser follows it through the provider's events on its data channel. This server adds to the `metadata` of
+        an answer:
+        - `question` and `asks` (`book`, `move`, `cancel` or `other`): this sentence is being asked, exactly as here.
+          Show it with a yes and a no, for `answerVoiceConversation`.
+        - `did`: something was booked, moved, cancelled or made, so load bookings and games again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceOffer"
+            example:
+              sdp: "v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\n"
+      responses:
+        "201":
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceAnswer"
+              example:
+                id: 5b0c6b1e-3f64-4c39-9d3e-0f1f8f2f7a10
+                sdp: "v=0\r\no=- 7012831243212 2 IN IP4 127.0.0.1\r\ns=-\r\n"
+                secondsLeft: 142
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: "`voice-limit-reached`: nothing is left for now; `getVoiceAssistant` says why and until when."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/voice-limit-reached
+                title: Voice limit reached
+                status: 429
+                detail: You have used your time with the assistant for now.
+        "503":
+          description: "`voice-unavailable`: the assistant is off for this account, or OpenAI does not answer."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/voice-unavailable
+                title: Voice unavailable
+                status: 503
+                detail: The assistant is not available right now.
+
+  /api/v1/me/voice-conversations/{conversationId}:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [voice]
+      operationId: getVoiceConversation
+      summary: Whether a conversation still goes on, and why it ended
+      description: Ask when the connection closes. A conversation is kept for a day, without anything that was said.
+      responses:
+        "200":
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceConversation"
+              example:
+                id: 5b0c6b1e-3f64-4c39-9d3e-0f1f8f2f7a10
+                endedAt: "2026-12-27T17:02:11Z"
+                endedBecause: time
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [voice]
+      operationId: endVoiceConversation
+      summary: Stop talking to the assistant
+      description: Fine when it has already ended.
+      responses:
+        "204":
+          description: Ended.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/me/voice-conversations/{conversationId}/messages:
+    post:
+      tags: [voice]
+      operationId: typeToVoiceConversation
+      summary: Type to the assistant instead of talking
+      description: |
+        For a player without a microphone, or in a noisy place. It stops what the assistant is saying.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceMessage"
+            example:
+              text: Vreau un teren de tenis mâine la 19
+      responses:
+        "204":
+          description: Done; the assistant answers in the conversation.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`nothing-asked`: no question waits for an answer; `conversation-ended`: it is over."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/conversation-ended
+                title: Conversation ended
+                status: 409
+                detail: This conversation is over.
+
+  /api/v1/me/voice-conversations/{conversationId}/answer:
+    post:
+      tags: [voice]
+      operationId: answerVoiceConversation
+      summary: Say yes or no with a button
+      description: |
+        Answers the question that waits, as the spoken yes or no does. A yes does what was asked at once, and the
+        assistant says the result.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceReply"
+            example:
+              agreed: true
+      responses:
+        "204":
+          description: Done; the assistant answers in the conversation.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`nothing-asked`: no question waits for an answer; `conversation-ended`: it is over."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://courtal.app/problems/nothing-asked
+                title: Nothing asked
+                status: 409
+                detail: No question waits for an answer.
 
   /api/v1/me/stats:
     get:
@@ -10564,6 +10784,93 @@ components:
       properties:
         enabled:
           type: boolean
+
+    VoiceAssistant:
+      type: object
+      required: [available, secondsLeft, limit, resumesOn]
+      properties:
+        available:
+          type: boolean
+          description: Whether this account has the assistant at all. When `false`, do not show its button.
+        secondsLeft:
+          type: integer
+          minimum: 0
+          description: How long I can still talk this week, Monday to Sunday in Europe/Bucharest. 0 at any limit.
+        limit:
+          type: [string, "null"]
+          enum: [week, month, everyone, null]
+          description: |
+            The limit that is reached, if one is.
+            - `week`: my talking time of this week.
+            - `month`: my amount of this month, together with the WhatsApp bot.
+            - `everyone`: today's amount for all of Courtal.
+        resumesOn:
+          type: [string, "null"]
+          format: date
+          description: The day it starts again, when a limit is reached.
+
+    VoiceOffer:
+      type: object
+      required: [sdp]
+      properties:
+        sdp:
+          type: string
+          minLength: 10
+          maxLength: 20000
+          pattern: '^v=0[\s\S]*$'
+          description: The browser's WebRTC offer.
+
+    VoiceMessage:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    VoiceReply:
+      type: object
+      required: [agreed]
+      properties:
+        agreed:
+          type: boolean
+
+    VoiceAnswer:
+      type: object
+      required: [id, sdp, secondsLeft]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sdp:
+          type: string
+          description: The WebRTC answer to set as the remote description.
+        secondsLeft:
+          type: integer
+          minimum: 1
+          description: The conversation ends by itself after this long at the latest.
+
+    VoiceConversation:
+      type: object
+      required: [id, endedAt, endedBecause]
+      properties:
+        id:
+          type: string
+          format: uuid
+        endedAt:
+          type: [string, "null"]
+          format: date-time
+          description: "`null` while it goes on."
+        endedBecause:
+          type: [string, "null"]
+          enum: [finished, time, spent, off-topic, failed, null]
+          description: |
+            - `finished`: I stopped it, or said goodbye.
+            - `time`: this week's talking time is over.
+            - `spent`: the month's amount, or today's for everyone, is spent.
+            - `off-topic`: too many questions that had nothing to do with Courtal.
+            - `failed`: the connection was lost.
 
     WhatsAppLink:
       type: object

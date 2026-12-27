@@ -180,7 +180,8 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
-    public Outcome move(Booking old, Instant startsAt, int lengthMinutes, String phone, UUID idempotencyKey) {
+    public Outcome move(
+            Booking old, Instant startsAt, int lengthMinutes, String phone, Integer priceRon, UUID idempotencyKey) {
         if (players.gameOf(old.id()).isPresent()) {
             return Outcome.refused("booked-for-a-game");
         }
@@ -188,8 +189,28 @@ class InAppCalendar implements VenueCalendar {
                 .map(b -> outcome(players.move(
                         b,
                         player(old.customerName(), phone),
-                        new PlayerBookings.Wanted(b.sportId(), startsAt, lengthMinutes, null))))
+                        new PlayerBookings.Wanted(b.sportId(), startsAt, lengthMinutes, priceRon))))
                 .orElse(Outcome.refused("booking-not-found"));
+    }
+
+    @Override
+    public MovePrice movePrice(Booking old, Instant startsAt, int lengthMinutes) {
+        CalendarStore.Booking b = own(old.id()).orElse(null);
+        if (b == null) {
+            return new MovePrice(null, "booking-not-found");
+        }
+        String refusal = players.whyNotMove(b, account == null ? PlayerBookings.WHATSAPP : PlayerBookings.APP);
+        if (refusal != null) {
+            return new MovePrice(null, refusal);
+        }
+        CalendarStore.Venue v = store.venue(b.venueId()).orElseThrow();
+        String phone = account == null ? b.customerPhone() : player(null, null).phone();
+        boolean member = members.on(v.id(), phone, startsAt).isPresent();
+        return players.times(v, Texts.localDay(startsAt), b.sportId(), lengthMinutes, member, b).stream()
+                .filter(t -> t.startsAt().equals(startsAt) && t.priceRon() != null)
+                .findFirst()
+                .map(t -> new MovePrice(t.priceRon(), null))
+                .orElse(new MovePrice(null, null));
     }
 
     /** A player's booking; for a signed-in player only their own. */
