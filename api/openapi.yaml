@@ -2257,6 +2257,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MatchRequest"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/MatchRequest"
         "201":
           description: Sent.
           content:
