@@ -24,7 +24,10 @@ export type FindReference = {
 
 export type FindState = {
   sportId: string;
+  /** The city picked, or until then the player's own: `whereIn()` says which city is searched. */
   cityId: string;
+  /** Whether the city was picked, or came with a request to edit. The device's city never replaces it. */
+  cityPicked: boolean;
   distanceKm: DistanceKm;
   /** "Days you can play", as "YYYY-MM-DD" in Bucharest, sorted. */
   days: string[];
@@ -71,6 +74,7 @@ export function initialState(
     sportId: sport.id,
     // Any city of the places list (decision D5), not only the six of the seed.
     cityId: options.cityId || DEFAULTS.cityId,
+    cityPicked: false,
     distanceKm: DEFAULTS.distanceKm,
     days: [],
     windows: [],
@@ -98,12 +102,29 @@ export function fromRequest(request: MatchRequest, week: readonly string[]): Fin
   return {
     sportId: request.sportId,
     cityId: request.cityId,
+    cityPicked: true,
     distanceKm: request.distanceKm,
     days,
     windows: [...request.timeWindowIds],
     perDay: request.perDay,
     hours,
   };
+}
+
+/** Where the player is now: the device's location, and the city it is in. */
+export type Here = { near: NonNullable<MatchRequestInput["near"]>; cityId: string };
+
+/**
+ * Where a request searches (decision D7): the city picked, else the city the player is in, else the
+ * player's own. `near` is the location the distance is measured from. It is null when the player is not in
+ * that city, or did not share where they are: the whole city is searched then.
+ */
+export function whereIn(
+  state: Pick<FindState, "cityId" | "cityPicked">,
+  here: Here | null,
+): { cityId: string; near: MatchRequestInput["near"] } {
+  const cityId = state.cityPicked ? state.cityId : (here?.cityId ?? state.cityId);
+  return { cityId, near: here?.cityId === cityId ? here.near : null };
 }
 
 /** One cell of the hour grid. */
@@ -151,7 +172,7 @@ export function makeReducer(reference: FindReference) {
       case "sport":
         return { ...state, sportId: action.sportId };
       case "city":
-        return action.cityId === state.cityId ? state : { ...state, cityId: action.cityId };
+        return { ...state, cityId: action.cityId, cityPicked: true };
       case "distance":
         return { ...state, distanceKm: action.distanceKm };
       case "toggleDay": {
@@ -280,23 +301,22 @@ export function partOfField(field: string): FindPart | null {
 
 /**
  * The request body, as the contract describes it: time windows for every day, or the hours of each day,
- * never both. `near` is the device's location, asked for every time a request is sent (decision D7), or
- * null when the player did not share it: the distance is then not used and games match on the city.
- * No level is sent: matching uses the player's own.
+ * never both. `where` is what `whereIn()` found: without `near` the distance is not used, and games match
+ * on the city. No level is sent: matching uses the player's own.
  */
 export function toInput(
   reference: FindReference,
   state: FindState,
   week: readonly string[],
-  near: MatchRequestInput["near"],
+  where: ReturnType<typeof whereIn>,
 ): MatchRequestInput {
   const days = daysIn(state, week);
   const order = reference.timeWindows.map((w) => w.id);
   return {
     sportId: state.sportId,
-    cityId: state.cityId,
+    cityId: where.cityId,
     distanceKm: state.distanceKm,
-    near,
+    near: where.near,
     days,
     perDay: state.perDay,
     timeWindowIds: state.perDay ? [] : order.filter((id) => state.windows.includes(id)),

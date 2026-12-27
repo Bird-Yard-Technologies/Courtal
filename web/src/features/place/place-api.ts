@@ -7,6 +7,8 @@ import { currentMe, setMe, useMe, type Me } from "@/lib/me";
 
 import { cityNameOf, type Place } from "./place";
 
+type Location = { lat: number; lng: number };
+
 /** How setting the place went: the new user, or why not. */
 export type PlaceResult = { ok: true; me: Me } | { ok: false; why: "outside" | "failed" };
 
@@ -15,7 +17,7 @@ export type PlaceResult = { ok: true; me: Me } | { ok: false; why: "outside" | "
  * backend keeps for distances, or from a place picked in the search, which deletes any kept location.
  * The location goes in the body, never the address. The shared user is updated, so every screen shows it.
  */
-export async function setMyPlace(body: { location: { lat: number; lng: number } } | { placeId: string }) {
+export async function setMyPlace(body: { location: Location } | { placeId: string }) {
   try {
     const api = browserApi();
     const { data, response } = await api.PUT("/api/v1/me/place", { body, headers: await csrfHeaders(api) });
@@ -27,6 +29,23 @@ export async function setMyPlace(body: { location: { lat: number; lng: number } 
     return { ok: false, why: response.status === 404 ? "outside" : "failed" } satisfies PlaceResult;
   } catch {
     return { ok: false, why: "failed" } satisfies PlaceResult;
+  }
+}
+
+/** Finds the place a location is in (`POST /api/v1/places/locate`), without keeping it anywhere. */
+export async function locatePlace(
+  location: Location,
+): Promise<{ ok: true; place: Place } | { ok: false; why: "outside" | "failed" }> {
+  try {
+    const api = browserApi();
+    const { data, response } = await api.POST("/api/v1/places/locate", {
+      body: location,
+      headers: await csrfHeaders(api),
+    });
+    if (data) return { ok: true, place: data };
+    return { ok: false, why: response.status === 404 ? "outside" : "failed" };
+  } catch {
+    return { ok: false, why: "failed" };
   }
 }
 
