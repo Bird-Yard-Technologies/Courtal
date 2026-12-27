@@ -71,7 +71,7 @@ describe("keepsCourt", () => {
     expect(keepsCourt({ ...state, lengthMinutes: 60 }, game)).toBe(false);
     expect(keepsCourt({ ...state, venueId: "porumb" }, game)).toBe(false);
     expect(keepsCourt({ ...state, court: "find_later" }, game)).toBe(false);
-    expect(keepsCourt(state, { ...game, courtBooking: null })).toBe(false);
+    expect(keepsCourt(state, { ...game, courtBooking: undefined })).toBe(false);
   });
 });
 
