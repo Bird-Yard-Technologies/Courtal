@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { getOrganiseReference } from "@/lib/reference";
+import { organiseReference } from "@/lib/reference/seed";
 
 import { isFilledIn, usableDraft } from "./draft";
 import { initialState } from "./form";
 
-const reference = getOrganiseReference("en");
+const reference = organiseReference("en");
 const TODAY = "2026-12-27";
 const filled = {
   ...initialState(reference, "tennis", "cluj"),
