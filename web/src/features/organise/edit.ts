@@ -115,5 +115,7 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     groupId: game.groupId ?? null,
     lateCancelHours: game.lateCancelHours ?? null,
     notes: game.notes ?? "",
+    // A court booked for the game moves with it; a game without one is not given one unasked.
+    bookCourt: !!game.courtBooking,
   };
 }

@@ -117,7 +117,8 @@
     "cancelTitle": "Anulezi rezervarea?",
     "cancelBody": "{when}. Terenul devine liber pentru alții.",
     "cancelGameBody": "Meciul rămâne, fără teren.",
-    "keep": "Păstreaz-o"
+    "keep": "Păstreaz-o",
+    "organiseHere": "Organizează un meci pe el"
   },
   "games": {
     "title": "Meciuri deschise",
@@ -355,7 +356,12 @@
     "playedOther": "{n} meciuri jucate",
     "playedMany": "{n} de meciuri jucate",
     "playedNone": "Niciun meci jucat încă",
-    "yourLevel": "Tu: {level}"
+    "yourLevel": "Tu: {level}",
+    "courtBooked": "Teren rezervat, {court}",
+    "courtMoved": "Terenul e rezervat acum pentru {when}.",
+    "courtMovedYours": "Terenul e rezervat acum pentru {when}. Editează meciul ca să se potrivească.",
+    "cancelCourt": "Anulează și terenul",
+    "courtLate": "Terenul rămâne rezervat. E prea târziu să îl anulezi aici, așa că sună la bază."
   },
   "gameCard": {
     "previousGames": "Meciurile dinainte",
@@ -588,7 +594,24 @@
     "lateNone": "Fără oră limită",
     "lateHours": "Cu {hours} h înainte",
     "lateLine": "Jucătorii care pleacă cu mai puțin de {hours} ore înainte de start apar ca A plecat târziu, doar pentru tine.",
-    "lateNoneLine": "Jucătorii pot pleca oricând fără ca asta să conteze ca târziu."
+    "lateNoneLine": "Jucătorii pot pleca oricând fără ca asta să conteze ca târziu.",
+    "missingFree": "Alege o oră liberă.",
+    "createdWithCourt": "Meci creat și teren rezervat.",
+    "createAndBook": "Creează și rezervă cu {price}",
+    "saveAndBook": "Salvează și rezervă cu {price}",
+    "saveAndMove": "Salvează și mută cu {price}",
+    "bookCourt": "Rezervă și terenul",
+    "bookCourtOn": "În Courtal, confirmat pe loc",
+    "bookCourtOff": "Ai deja un teren acolo",
+    "usesBooking": "Meciul e pe terenul rezervat de tine, {court}",
+    "moveCourt": "Mută și terenul",
+    "moveCourtOn": "Alege una dintre orele libere",
+    "moveCourtOff": "Terenul nu se mută odată cu meciul",
+    "yourBookings": "Terenuri rezervate de tine aici",
+    "oldCourt": "Terenul rezervat de tine",
+    "oldKeep": "Păstrează-l",
+    "oldCancel": "Anulează-l",
+    "courtOnce": "Terenul e rezervat doar pentru primul meci."
   },
   "findMatch": {
     "title": "Găsește un meci",

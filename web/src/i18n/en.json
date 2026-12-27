@@ -117,7 +117,8 @@
     "cancelTitle": "Cancel this booking?",
     "cancelBody": "{when}. The court becomes free for others.",
     "cancelGameBody": "Your game stays, without a court.",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "organiseHere": "Organise a game on it"
   },
   "games": {
     "title": "Open games",
@@ -355,7 +356,12 @@
     "playedOther": "{n} games played",
     "playedMany": "{n} games played",
     "playedNone": "No games played yet",
-    "yourLevel": "You: {level}"
+    "yourLevel": "You: {level}",
+    "courtBooked": "Court booked, {court}",
+    "courtMoved": "The court is now booked for {when}.",
+    "courtMovedYours": "The court is now booked for {when}. Edit the game to match it.",
+    "cancelCourt": "Cancel the court too",
+    "courtLate": "The court stays booked. It is too late to cancel it here, so call the venue."
   },
   "gameCard": {
     "previousGames": "Previous games",
@@ -588,7 +594,24 @@
     "lateNone": "No late time",
     "lateHours": "{hours} h before",
     "lateLine": "Players who leave less than {hours} hours before the start show as Left late, to you only.",
-    "lateNoneLine": "Players can leave any time without it counting as late."
+    "lateNoneLine": "Players can leave any time without it counting as late.",
+    "missingFree": "Pick a free time.",
+    "createdWithCourt": "Game created and court booked.",
+    "createAndBook": "Create and book for {price}",
+    "saveAndBook": "Save and book for {price}",
+    "saveAndMove": "Save and move for {price}",
+    "bookCourt": "Book the court too",
+    "bookCourtOn": "In Courtal, confirmed at once",
+    "bookCourtOff": "You already have a court there",
+    "usesBooking": "The game is on the court you booked, {court}",
+    "moveCourt": "Move the court too",
+    "moveCourtOn": "Pick one of the free times",
+    "moveCourtOff": "The court does not move with the game",
+    "yourBookings": "Courts you booked here",
+    "oldCourt": "The court you booked",
+    "oldKeep": "Keep it",
+    "oldCancel": "Cancel it",
+    "courtOnce": "The court is booked for the first game only."
   },
   "findMatch": {
     "title": "Find a match",

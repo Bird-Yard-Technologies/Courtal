@@ -4,12 +4,15 @@ import { useId, useState } from "react";
 
 import { Avatar } from "@/components/cards";
 import { ConfirmDialog, showToast } from "@/components/chrome";
-import { Button } from "@/components/controls";
+import { Button, CheckboxRow } from "@/components/controls";
 import { openSheet } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { useNow } from "@/lib/use-now";
 
+import { canChange, refusalOf, refusalText } from "../booking/booking";
+import { bookingsChanged, useBooking } from "../booking/use-bookings";
 import { openChat } from "../chat/open-chat";
 import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
@@ -52,7 +55,8 @@ export type OrganiserActions = {
   /** True while an accept, decline, remove or cancel is on its way. */
   busy: boolean;
   act: (action: MemberAction, member: Member) => Promise<void>;
-  cancelGame: () => Promise<void>;
+  /** `cancelCourt`: the court booked for it is cancelled too, or else the booking stays the organiser's. */
+  cancelGame: (cancelCourt: boolean) => Promise<void>;
   /** "Play anyway" when the list closed below the group's minimum (COURTAL-193). */
   playAnyway: () => Promise<void>;
 };
@@ -73,7 +77,7 @@ export function useOrganiserActions(
     onCancelled: (gameId: string) => void;
   },
 ): OrganiserActions {
-  const t = useMessages().gameSheet;
+  const { gameSheet: t, booking } = useMessages();
   const [busy, setBusy] = useState(false);
 
   async function act(action: MemberAction, member: Member) {
@@ -102,21 +106,24 @@ export function useOrganiserActions(
     }
   }
 
-  async function cancelGame() {
+  async function cancelGame(cancelCourt: boolean) {
     if (!game || busy) return;
     setBusy(true);
     try {
       const api = browserApi();
-      const { data } = await api.POST("/api/v1/games/{gameId}/cancel", {
-        params: { path: { gameId: game.id } },
+      const { data, error } = await api.POST("/api/v1/games/{gameId}/cancel", {
+        params: { path: { gameId: game.id }, query: cancelCourt ? { cancelCourt } : undefined },
         headers: await csrfHeaders(api),
       });
       if (data) {
         showToast(t.cancelled);
         myGamesChanged();
+        if (game.courtBooking) bookingsChanged();
         onCancelled(game.id);
       } else {
-        showToast(t.cancelGameFailed);
+        const refusal = cancelCourt ? refusalOf(error) : "";
+        showToast(refusal ? refusalText(refusal, booking) : t.cancelGameFailed);
+        if (refusal) bookingsChanged();
         await reload();
       }
     } catch {
@@ -185,6 +192,11 @@ export function OrganiserBody({
   const language = useLanguage();
   const [removing, setRemoving] = useState<OrganiserPlayerRow | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  // The court booked for the game: cancelled with it unless the organiser keeps it, or it is too late to.
+  const [keepCourt, setKeepCourt] = useState(false);
+  const court = useBooking((cancelling && game.courtBooking?.bookingId) || undefined);
+  const now = useNow();
+  const lateForCourt = !!court && !!now && !canChange(court, now);
 
   // A game that was cancelled or is over can only be read.
   const active = game.status === "scheduled";
@@ -334,15 +346,23 @@ export function OrganiserBody({
       <ConfirmDialog
         open={cancelling}
         title={t.cancelTitle}
-        body={t.cancelBody}
+        body={lateForCourt ? `${t.cancelBody} ${t.courtLate}` : t.cancelBody}
         cancelLabel={t.keepIt}
         confirmLabel={t.cancelGame}
         onCancel={() => setCancelling(false)}
         onConfirm={() => {
           setCancelling(false);
-          void actions.cancelGame();
+          void actions.cancelGame(!!game.courtBooking?.bookingId && !lateForCourt && !keepCourt);
         }}
-      />
+      >
+        {game.courtBooking?.bookingId && !lateForCourt ? (
+          <CheckboxRow
+            label={t.cancelCourt}
+            checked={!keepCourt}
+            onChange={(event) => setKeepCourt(!event.target.checked)}
+          />
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }
