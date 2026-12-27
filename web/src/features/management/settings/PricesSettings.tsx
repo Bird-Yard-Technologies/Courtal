@@ -10,6 +10,7 @@ import { Button, ChoiceRow, Icon, IconButton, ListField, Notice, TextField, type
 import { useChangeVenue, useVenue } from "../venue-context";
 import { moved } from "./courts";
 import { choicesFor, openHours, setTime, weekdayName } from "./hours";
+import { MoveButtons } from "./MoveButtons";
 import {
   daysText,
   draftOfPrice,
@@ -432,24 +433,13 @@ function PriceForm({
         </Button>
         <Button onClick={onClose}>{t.cancel}</Button>
         {position && !(position.first && position.last) && (
-          <div className={styles.order}>
-            <button
-              type="button"
-              aria-label={t.higher}
-              disabled={position.first}
-              onClick={() => void onMove(-1)}
-            >
-              <Icon name="up" />
-            </button>
-            <button
-              type="button"
-              aria-label={t.lower}
-              disabled={position.last}
-              onClick={() => void onMove(1)}
-            >
-              <Icon name="down" />
-            </button>
-          </div>
+          <MoveButtons
+            up={t.higher}
+            down={t.lower}
+            first={position.first}
+            last={position.last}
+            onMove={onMove}
+          />
         )}
         {onRemove && (
           <Button variant="danger" className={styles.remove} onClick={onRemove}>
