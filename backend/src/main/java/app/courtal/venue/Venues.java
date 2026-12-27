@@ -117,7 +117,8 @@ public class Venues {
                 null, // distances come with sorting by distance (COURTAL-138)
                 url == null ? null : URI.create(url),
                 rs.getString("phone"),
-                strings(rs.getArray("photos")).stream().map(URI::create).toList());
+                strings(rs.getArray("photos")).stream().map(URI::create).toList(),
+                null); // its courts in the calendar (COURTAL-274)
     }
 
     private static List<String> strings(Array array) throws SQLException {

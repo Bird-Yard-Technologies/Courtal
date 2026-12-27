@@ -39,6 +39,7 @@ const venue = (changes: Partial<Venue>): Venue => ({
   bookingUrl: null,
   phone: null,
   photos: [],
+  courtBooking: null,
   ...changes,
 });
 
