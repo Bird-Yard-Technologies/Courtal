@@ -209,6 +209,7 @@ const game = (server: Server) => ({
         initial: p.firstName.charAt(0),
         organiser: p.organiser ?? false,
         guest: p.guest ?? false,
+        joined: !p.guest && !p.organiser,
       })),
     };
   }),
@@ -727,23 +728,30 @@ test.describe("Organiser sheet", () => {
     await expect(shown).toHaveCount(0);
   });
 
-  test("cannot edit a game someone joined yet, and says so", async ({ page, baseURL }) => {
+  test("edits a game someone joined, who keeps their spot (COURTAL-342)", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);
     await sheet(page).getByRole("button", { name: "Accept Andrei" }).click();
     await expect(players(page).getByRole("listitem")).toHaveCount(4);
 
     await sheet(page).getByRole("button", { name: "Edit game" }).click();
-    await expect(toast(page, "Editing a game that players have joined is being built.")).toBeVisible();
-    await expect(editSheet(page)).toHaveCount(0);
+    const e = editSheet(page);
+    await expect(e.getByRole("img", { name: "Andrei", exact: true })).toBeVisible();
+    await expect(e.getByRole("button", { name: "Remove Andrei" })).toHaveCount(0);
+    await expect(e.getByRole("button", { name: "Remove Vlad" })).toBeVisible();
+    await expect(e.getByText("People who joined keep their spots.")).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="edit"]' });
 
-    // The same from the address, after a reload.
-    await page.goto(`/games?sheet=game:${GAME_ID}&sheet=edit:${GAME_ID}`);
-    await expect(
-      editSheet(page).getByText("Editing a game that players have joined is being built."),
-    ).toBeVisible();
-    await expect(editSheet(page).getByRole("button", { name: "Save changes" })).toHaveCount(0);
-    expect(server.saved).toEqual([]);
+    await e.getByRole("button", { name: "Save changes" }).click();
+    await expect(e).toHaveCount(0);
+    expect(server.saved).toHaveLength(1);
+    // Only the friends the organiser added are sent; the server keeps the others.
+    expect(server.saved[0]).toMatchObject({
+      namedPlayers: [
+        { positionId: "def", name: "Vlad" },
+        { positionId: "fwd", name: "Mara" },
+      ],
+    });
   });
 
   test("only reads a game that was cancelled", async ({ page, baseURL }) => {
