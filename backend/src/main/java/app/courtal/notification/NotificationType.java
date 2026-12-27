@@ -15,6 +15,8 @@ public enum NotificationType {
     player_left,
     player_joined,
     removed_from_game,
+    /** To someone the organiser put into a game, from "people you played with" (COURTAL-366). */
+    added_to_game,
     /** The evening before a game and 2 hours before it (COURTAL-175, {@link GameReminders}). */
     game_reminder,
     /** To confirm a spot in a repeating game, or to its organiser how many have not (COURTAL-175). */

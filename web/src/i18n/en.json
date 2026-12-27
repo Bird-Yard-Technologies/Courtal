@@ -934,6 +934,7 @@
       "chat_message": "New chat messages",
       "player_joined": "Someone joins your game from the link",
       "player_left": "A player leaves your game",
+      "added_to_game": "Someone adds you to their game",
       "removed_from_game": "You are removed from a game",
       "game_reminder": "A reminder before each game",
       "confirm_reminder": "A reminder to confirm your spot",

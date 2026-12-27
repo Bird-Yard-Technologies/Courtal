@@ -132,6 +132,7 @@ describe("settings", () => {
       "request_declined",
       "player_joined",
       "player_left",
+      "added_to_game",
       "removed_from_game",
       "game_changed",
       "game_cancelled",
