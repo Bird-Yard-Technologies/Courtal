@@ -81,6 +81,20 @@ class ProfileApiTest extends IntegrationTest {
     }
 
     @Test
+    void aNameWithContactDetailsIsRefused() throws Exception {
+        for (String name : new String[] {"0722 123 456", "tom@gmail.com", "wa.me/40722123456", "Tom +40 722 123 456"}) {
+            assertFieldError(call("PATCH", "/api/v1/me", "{\"firstName\":\"" + name + "\"}"), "firstName");
+            assertFieldError(call("PATCH", "/api/v1/me", "{\"lastName\":\"" + name + "\"}"), "lastName");
+        }
+        for (String name : new String[] {"Ana-Maria", "Ștefan 2", "J.P.", "Andrei P."}) {
+            assertThat(ok(call("PATCH", "/api/v1/me", "{\"firstName\":\"" + name + "\"}"))
+                            .get("firstName")
+                            .asString())
+                    .isEqualTo(name);
+        }
+    }
+
+    @Test
     void readsTheSignedInUser() throws Exception {
         JsonNode me = ok(call("GET", "/api/v1/me", null));
 

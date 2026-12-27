@@ -352,4 +352,15 @@ class AuthTest extends IntegrationTest {
         String[] parts = token.split("\\.");
         return parts[0] + "." + parts[1] + "." + new StringBuilder(parts[2]).reverse();
     }
+
+    /** The name other players see is never a phone number, also when the email starts with one (COURTAL-318). */
+    @Test
+    void aPhoneNumberInTheEmailDoesNotBecomeTheName() {
+        assertThat(AuthService.nameFrom("0722123456@example.com", app.courtal.user.Language.ro))
+                .isEqualTo("Jucător");
+        assertThat(AuthService.nameFrom("40722.123.456@example.com", app.courtal.user.Language.en))
+                .isEqualTo("Player");
+        assertThat(AuthService.nameFrom("andrei.pop1990@example.com", app.courtal.user.Language.ro))
+                .isEqualTo("andrei.pop1990");
+    }
 }

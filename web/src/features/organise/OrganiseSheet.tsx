@@ -233,7 +233,13 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     const errors = fieldErrors(problem, (field) => partOfField(field, state));
     // The form keeps the notes short, so what is refused in them is a phone number, an email or a link.
     if (errors.notes) errors.notes = t.notesContact;
-    return steps.refuse(errors);
+    if (steps.refuse(errors)) return true;
+    // A name typed for a player: the form has no line for it.
+    if (fieldErrors(problem, (field) => (/^namedPlayers.*\.name$/.test(field) ? "name" : null)).name) {
+      showToast(t.playerNameContact);
+      return true;
+    }
+    return false;
   };
   const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
   const invitable = teammates.filter((p) => !added.has(p.userId));

@@ -2,6 +2,7 @@ package app.courtal.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.courtal.common.text.ContactDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -42,7 +43,7 @@ class NotesTest {
                 "t.me/fotbalcluj",
             })
     void contactDetailsAreFound(String text) {
-        assertThat(Notes.hasContactDetails(text)).as(text).isTrue();
+        assertThat(ContactDetails.in(text)).as(text).isTrue();
     }
 
     @ParameterizedTest
@@ -66,7 +67,7 @@ class NotesTest {
                 "Strada Plopilor 12, etaj 2, sala 204",
             })
     void ordinaryNotesAreAllowed(String text) {
-        assertThat(Notes.hasContactDetails(text)).as(text).isFalse();
+        assertThat(ContactDetails.in(text)).as(text).isFalse();
     }
 
     @Test

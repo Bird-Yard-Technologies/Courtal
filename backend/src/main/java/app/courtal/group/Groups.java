@@ -19,6 +19,7 @@ import app.courtal.api.model.SubgroupDto;
 import app.courtal.api.model.VenueDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.ContactDetails;
 import app.courtal.game.InviteCodes;
 import app.courtal.game.PlayedWith;
 import app.courtal.game.PlayerStats;
@@ -788,6 +789,7 @@ public class Groups {
         if (name.length() > MAX_NAME) {
             throw ProblemHandler.fieldProblem("name", "Use at most " + MAX_NAME + " characters.");
         }
+        ContactDetails.refuseInName("name", name);
         return name;
     }
 

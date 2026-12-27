@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useMyGamesVersion } from "@/features/game/my-games";
 import { signOut as endSession } from "@/features/auth/auth-api";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { fieldErrors } from "@/lib/form-steps";
 import { endPushSignUp, turnPushOff } from "@/features/notifications/push";
 import { setMe } from "@/lib/me";
 
@@ -144,16 +145,22 @@ export function useMyStats(active: boolean): MyStats | null | undefined {
   );
 }
 
-/** Saves your name and shows it everywhere. Returns false when it was not saved. */
-export async function saveName(firstName: string): Promise<boolean> {
+/** Saves your name and shows it everywhere. Refused: it has a phone number, an email address or a link. */
+export async function saveName(firstName: string): Promise<"saved" | "refused" | "failed"> {
   try {
     const api = browserApi();
-    const { data } = await api.PATCH("/api/v1/me", { body: { firstName }, headers: await csrfHeaders(api) });
-    if (!data) return false;
+    const { data, error } = await api.PATCH("/api/v1/me", {
+      body: { firstName },
+      headers: await csrfHeaders(api),
+    });
+    if (!data) {
+      const { name } = fieldErrors(error, (field) => (field === "firstName" ? "name" : null));
+      return name ? "refused" : "failed";
+    }
     setMe(data);
-    return true;
+    return "saved";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
