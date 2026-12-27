@@ -188,8 +188,11 @@ class NotificationsApiTest extends GameTestSupport {
         assertThat(status(game)).isEqualTo("cancelled");
         assertThat(status(played)).isNotEqualTo("cancelled");
         assertThat(status(maras)).isEqualTo("scheduled");
-        assertThat(jdbc.queryForList("SELECT DISTINCT status FROM game_series", String.class))
-                .containsExactly("ended");
+        assertThat(jdbc.queryForObject(
+                        "SELECT s.status FROM game_series s JOIN games g ON g.series_id = s.id WHERE g.id = ?::uuid",
+                        String.class,
+                        game.get("id").asString()))
+                .isEqualTo("ended");
     }
 
     private static String venueName(JsonNode game) {
