@@ -19,6 +19,7 @@ import styles from "./calendar.module.css";
 import {
   closedIn,
   openOn,
+  wholeDay,
   dueFor,
   shownHours,
   spanOn,
@@ -152,7 +153,7 @@ export function TimeGrid({
   ) {
     const visible = { from: Math.max(span.from, shown.from), to: Math.min(span.to, shown.to) };
     if (visible.from >= visible.to) return null;
-    const time = `${bucharestTime(item.startsAt)}-${bucharestTime(item.endsAt)}`;
+    const time = wholeDay(item) ? t.allDay : `${bucharestTime(item.startsAt)}-${bucharestTime(item.endsAt)}`;
     return (
       <button
         // A booking past midnight is in two columns of the week.
@@ -282,7 +283,9 @@ export function TimeGrid({
         {columns.flatMap((column, index) => [
           ...itemsIn(schedule.bookings, column).map(({ item: booking, span }) => {
             const who = booking.customerName ?? t.noName;
-            const sum = format(t.lei, { n: dueFor(booking) });
+            // One of 0 lei has nothing to collect, and no sum to show (COURTAL-362).
+            const due = dueFor(booking);
+            const sum = format(t.lei, { n: due });
             // What the staff want to know before opening it (COURTAL-332): the icon, and what it says.
             const marks = [
               booking.source !== "manual" && (["phone", t.markPlayer] as const),
@@ -294,8 +297,9 @@ export function TimeGrid({
               tone: booking.paid ? "paid" : "due",
               name: [
                 who,
-                booking.paid ? t.paid : `${sum} ${t.toCollect}`,
+                // Right after the name, as it is seen.
                 ...(booking.noShow ? [t.noShow] : []),
+                booking.paid ? t.paid : due === 0 ? t.nothingToCollect : `${sum} ${t.toCollect}`,
                 ...marks.map(([, says]) => says),
               ].join(", "),
               noShow: booking.noShow,
@@ -309,7 +313,12 @@ export function TimeGrid({
                       ))}
                     </span>
                   )}
-                  {booking.paid ? <Icon name="check" size={17} weight={2.4} /> : <span>{sum}</span>}
+                  {booking.noShow && <span>{t.noShow}</span>}
+                  {booking.paid ? (
+                    <Icon name="check" size={17} weight={2.4} />
+                  ) : (
+                    due > 0 && !booking.noShow && <span>{sum}</span>
+                  )}
                 </>
               ),
             });

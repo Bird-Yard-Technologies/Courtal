@@ -461,7 +461,9 @@ export function BookingPanel({
   const memberText = !found
     ? null
     : draft.date > found.lastDay
-      ? format(messages.members.endedOn, { day: dayText(found.lastDay, language) })
+      ? format(found.lastDay < today ? messages.members.endedOn : messages.members.endsOn, {
+          day: dayText(found.lastDay, language),
+        })
       : draft.date < found.firstDay
         ? format(messages.members.startsOn, { day: dayText(found.firstDay, language) })
         : format(messages.members.validUntil, { day: dayText(found.lastDay, language) });
@@ -627,7 +629,7 @@ export function BookingPanel({
       const seriesId = series.current.id;
       return void run(
         () => addWeekly({ seriesId, ...body }),
-        ({ bookings }) => onSaved({ bookings }, t.weeklySaved),
+        ({ bookings }) => onSaved({ bookings }, bookings.length === 1 ? t.bookingSaved : t.weeklySaved),
         true,
       );
     }

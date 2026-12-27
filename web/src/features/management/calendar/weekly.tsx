@@ -95,11 +95,12 @@ export function TakenWeeks({
 }) {
   const t = useMessages().management;
   const language = useLanguage();
+  const said = days.length === 1 ? t[`${text}One`] : t[text];
   return (
     <>
       <p role="status" className={styles.note}>
         {days.length > 0 &&
-          format(t[text], { court, days: days.map((day) => dayText(day, language)).join(", ") })}
+          format(said, { court, days: days.map((day) => dayText(day, language)).join(", ") })}
       </p>
       <p role="status" className={styles.note}>
         {closed.length > 0 &&

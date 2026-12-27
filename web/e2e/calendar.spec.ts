@@ -514,6 +514,29 @@ test("a cancelled booking comes back while its time is free", async ({ page }) =
   expect(calendar.changes.at(-1)).toEqual({ call: "POST b-1-19:00 restore", body: { version: 2 } });
 });
 
+test("a no-show, a free booking and a whole day blocked say what they are (COURTAL-362)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [
+    booking(1, "08:00", "09:00", "Vlad M.", { paid: false, noShow: true }),
+    booking(1, "15:00", "16:00", "Ana T.", { paid: false, priceRon: 0 }),
+  ];
+  calendar.schedule.blocks = [
+    { ...calendar.schedule.blocks[0], startsAt: "2026-12-16T22:00:00Z", endsAt: "2026-12-17T22:00:00Z" },
+  ];
+  await page.goto("/");
+  await expect(tile(page, "Vlad M.").getByText("Nu a venit")).toBeVisible();
+  await tile(page, "Ana T., Nimic de încasat, 15:00-16:00").click();
+  await expect(card(page, "Ana T.").getByText("Nimic de încasat")).toBeVisible();
+  await expect(card(page, "Ana T.").getByRole("button", { name: "Încasat numerar" })).toHaveCount(0);
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await tile(page, /^Blocat, .*, Toată ziua/).click();
+  await expect(page.getByRole("dialog").getByText("Toată ziua")).toBeVisible();
+});
+
 test("the day says what was collected, how, and what is left (COURTAL-333)", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.schedule.bookings = [

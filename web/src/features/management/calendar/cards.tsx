@@ -10,6 +10,7 @@ import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 import { Button, SmallCard, TickBox } from "../ui";
 import styles from "./calendar.module.css";
 import {
+  wholeDay,
   collectedFor,
   dueFor,
   momentOf,
@@ -189,6 +190,7 @@ export function BookingCard({
   const lei = (n: number) => format(t.lei, { n });
   const collected = collectedFor(booking);
   const back = toReturn(booking);
+  const nothingDue = !booking.paid && dueFor(booking) === 0;
   // Nobody can miss a booking that has not started.
   const started = booking.noShow || Date.parse(booking.startsAt) <= now.getTime();
 
@@ -208,7 +210,9 @@ export function BookingCard({
       tone={booking.paid ? "paid" : "due"}
       icon={booking.paid ? "check" : "cash"}
       band={
-        booking.paid ? (
+        nothingDue ? (
+          <b>{t.nothingToCollect}</b>
+        ) : booking.paid ? (
           <b>
             {booking.paidWith === "cash" ? t.paidCash : booking.paidWith === "card" ? t.paidCard : t.paid}
           </b>
@@ -228,6 +232,7 @@ export function BookingCard({
             (canCall ? <a href={`tel:${phone}`}>{phoneText(phone)}</a> : <span>{phoneText(phone)}</span>)}
         </p>
         <p className={styles.when}>{time}</p>
+        {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
         {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.ownPrice ? <p>{t.ownPrice}</p> : booking.member && <p>{t.memberPrice}</p>}
         {!booking.paid && collected > 0 && (
@@ -237,7 +242,7 @@ export function BookingCard({
         {booking.note && <p className={styles.staffNote}>{booking.note}</p>}
         <History booking={booking} />
       </div>
-      {!booking.paid && (
+      {!booking.paid && booking.priceRon > 0 && (
         <div className={styles.pair}>
           {(["cash", "card"] as const).map((paidWith) => (
             <Button
@@ -324,7 +329,7 @@ export function BlockCard({
       band={<b>{reason}</b>}
       onClose={onClose}
     >
-      <p className={styles.when}>{timesOf(block)}</p>
+      <p className={styles.when}>{wholeDay(block) ? t.allDay : timesOf(block)}</p>
       {block.seriesId && <TickBox label={t.unblockFollowing} checked={following} onChange={setFollowing} />}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>

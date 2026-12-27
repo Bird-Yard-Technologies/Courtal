@@ -58,6 +58,12 @@ export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtB
   );
 }
 
+/** Whether a time is one whole day or more, from midnight to midnight. */
+export function wholeDay({ startsAt, endsAt }: { startsAt: string; endsAt: string }): boolean {
+  const midnight = (at: string) => bucharestTime(at) === "00:00";
+  return midnight(startsAt) && midnight(endsAt) && startsAt !== endsAt;
+}
+
 /** What the venue has collected for a booking, in whole lei (COURTAL-349). */
 export function collectedFor({ collected: { cashRon, cardRon, otherRon } }: CourtBooking): number {
   return cashRon + cardRon + otherRon;

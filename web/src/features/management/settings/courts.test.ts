@@ -45,5 +45,7 @@ it("moves a court by one", () => {
 it("knows a name another court has, whatever its capitals", () => {
   const courts = [{ name: "Teren 1" }, { name: "Terenul mic" }];
   expect(hasName(courts, " terenul MIC ")).toBe(true);
+  expect(hasName(courts, "Terenul  mic")).toBe(true);
+  expect(hasName(courts, "Terenulmic")).toBe(true);
   expect(hasName(courts, "Teren 2")).toBe(false);
 });

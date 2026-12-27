@@ -318,6 +318,19 @@
   font-weight: 600;
 }
 
+.total button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--m-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ---------- The grid ---------- */
 
 /* It scrolls by itself, both ways when there are many courts, under the courts' names and beside the hours. */

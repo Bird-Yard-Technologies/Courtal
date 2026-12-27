@@ -178,6 +178,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     prices: { version: "v0", prices: [], extras: [] },
     whatsapp: { enabled: true, link: null },
     appBookings: { enabled: false },
+    listed: true,
     about: null,
   };
   calendar.venue = venue;

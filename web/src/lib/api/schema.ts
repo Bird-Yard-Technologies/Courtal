@@ -6289,6 +6289,11 @@ export interface components {
             prices: components["schemas"]["ManagedPrices"];
             whatsapp: components["schemas"]["ManagedVenueWhatsApp"];
             appBookings: components["schemas"]["ManagedVenueAppBookings"];
+            /**
+             * @description Whether the venue is in Courtal's public list. Until it is, players cannot find it in the app, also when
+             *     `appBookings` is on.
+             */
+            listed: boolean;
             /** @description What the venue tells players about itself. `null` when it wrote nothing. */
             about: string | null;
         };

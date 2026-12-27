@@ -501,7 +501,7 @@ test.describe("the panel says what staff need to know (COURTAL-328)", () => {
 
     const started = await edit(page, "Popescu A.");
     await started.getByRole("button", { name: "Nu a venit" }).click();
-    await tile(page, "Popescu A., Plătit, Nu a venit, 08:00-09:00").click();
+    await tile(page, "Popescu A., Nu a venit, Plătit, 08:00-09:00").click();
     // Also on the card, where it can be taken back (COURTAL-352).
     const missed = page
       .getByRole("dialog", { name: "Popescu A." })

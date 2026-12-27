@@ -1181,6 +1181,9 @@
     "weeksOther": "{n} bookings",
     "weeksMany": "{n} bookings",
     "weeksText": "{count}, the last on {day}. Each has the price of its day.",
+    "nothingToCollect": "Nothing to collect",
+    "weeksTakenOne": "{court} is taken on {days}. That week is left out.",
+    "weeksTakenChangeOne": "{court} is taken on {days}. That week stays as it is.",
     "weeksTaken": "{court} is taken on {days}. Those weeks are left out.",
     "weeksTakenChange": "{court} is taken on {days}. Those weeks stay as they are.",
     "weeksFailed": "The weeks could not be checked. Try again.",
@@ -1727,6 +1730,7 @@
     "onWhatsApp": "Bookings on WhatsApp",
     "onWhatsAppText": "Players message Courtal and book, move or cancel by themselves.",
     "inApp": "Bookings in the Courtal app",
+    "notListedYet": "Your venue is not in Courtal's list yet, so players cannot find it in the app. The Courtal team adds it.",
     "inAppText": "Players see your free times and book in the app. They never see who else booked.",
     "about": "What players ask",
     "aboutText": "The WhatsApp assistant answers with what you write here, in the player's language. It already knows your prices and hours.",
@@ -1792,6 +1796,7 @@
     "deleteTitle": "Delete {name}?",
     "deleteBody": "For someone added by mistake. Their bookings stay.",
     "validUntil": "Member until {day}.",
+    "endsOn": "Their membership ends on {day}.",
     "endedOn": "Their membership ended on {day}.",
     "startsOn": "Their membership starts on {day}."
   }

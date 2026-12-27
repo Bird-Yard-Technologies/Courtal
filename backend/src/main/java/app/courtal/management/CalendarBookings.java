@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -454,11 +455,13 @@ public class CalendarBookings {
     }
 
     /**
-     * Bookings whose name has the text, with or without diacritics and capitals, or whose phone has its digits.
+     * Bookings whose name has every word of the text, in any order, with or without diacritics and capitals, or whose
+     * phone has its digits.
      * Coming ones first, soonest first, then past ones, newest first. Cancelled ones are left out.
      */
     public List<Booking> search(UUID venueId, String text, int offset, int limit) {
-        String name = Accents.anywhere(text);
+        String[] words =
+                Stream.of(text.strip().split("\\s+")).map(Accents::anywhere).toArray(String[]::new);
         String digits = text.replaceAll("[^0-9]", "");
         if (digits.startsWith("00")) {
             digits = digits.substring(2);
@@ -470,7 +473,7 @@ public class CalendarBookings {
                 "SELECT " + CalendarStore.BOOKING_COLUMNS + """
                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
                 WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'
-                  AND (%s LIKE ?
+                  AND (%s LIKE ALL (?::text[])
                        OR (?::text IS NOT NULL AND regexp_replace(coalesce(b.customer_phone, ''), '[^0-9]', '', 'g')
                                                    LIKE ?::text))
                 ORDER BY (b.ends_at > ?) DESC,
@@ -481,7 +484,7 @@ public class CalendarBookings {
                 """.formatted(Accents.sql("b.customer_name")),
                 CalendarStore.BOOKING,
                 venueId,
-                name,
+                words,
                 phone,
                 phone,
                 Timestamp.from(clock.instant()),

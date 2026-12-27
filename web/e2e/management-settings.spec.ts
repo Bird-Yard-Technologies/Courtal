@@ -323,8 +323,10 @@ test("a court cannot have the name of another one (COURTAL-351)", async ({ page 
 test("one switch opens the venue for WhatsApp, and one for the app", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.venue.whatsapp = { enabled: false, link: "https://wa.me/40700000000?text=Rezervare%20demo" };
+  calendar.venue.listed = false;
   await page.goto("/settings/players");
   await expect(page.getByText("trece în calendar rezervările pe care le ai deja")).toBeVisible();
+  await expect(page.getByText("Baza ta nu e încă în lista Courtal")).toBeVisible();
   const whatsapp = page.getByRole("switch", { name: "Rezervări pe WhatsApp" });
   await expect(whatsapp).not.toBeChecked();
   await expectGood(page);

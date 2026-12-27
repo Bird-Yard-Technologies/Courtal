@@ -36,6 +36,23 @@ test.describe("on a phone", () => {
     await expectGood(page, '[role="dialog"]');
   });
 
+  test("money to give back on another court is there too (COURTAL-362)", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    const cash = (cashRon: number) => ({ collected: { cashRon, cardRon: 0, otherRon: 0 } });
+    calendar.schedule.bookings.push(booking(3, "15:00", "16:00", "Vlad M.", cash(150)));
+    calendar.schedule.cancelled = [
+      booking(2, "15:00", "16:00", "Pop A.", { status: "cancelled", version: 2, ...cash(120) }),
+      booking(2, "16:00", "17:00", "Nimeni", { status: "cancelled", version: 2, paid: false, ...cash(0) }),
+    ];
+    await page.goto("/");
+    await page.getByText("O rezervare anulată").click();
+    await expect(page.getByRole("button", { name: "Am dat înapoi 120 lei, Pop A." })).toBeVisible();
+    await expectGood(page);
+    await page.getByRole("button", { name: "Vlad M., Teren 3, 30 lei" }).click();
+    await expect(page.getByRole("dialog", { name: "Vlad M." })).toBeVisible();
+    await expect(court(page)).toHaveValue("court-3");
+  });
+
   test("a booking is added in a panel over the whole screen, and its court shows after", async ({ page }) => {
     const calendar = await setUpCalendar(page);
     await page.goto("/");

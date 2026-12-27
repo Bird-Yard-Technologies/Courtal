@@ -10568,7 +10568,7 @@ components:
       description: |
         A venue that uses the calendar (decision D31). Not a `Venue`, which is Courtal's public list of places; it can
         point to one.
-      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp, appBookings, about]
+      required: [id, slug, name, courts, openingHours, closedDays, bookingRules, prices, whatsapp, appBookings, listed, about]
       properties:
         id:
           type: string
@@ -10597,6 +10597,11 @@ components:
           $ref: "#/components/schemas/ManagedVenueWhatsApp"
         appBookings:
           $ref: "#/components/schemas/ManagedVenueAppBookings"
+        listed:
+          type: boolean
+          description: |
+            Whether the venue is in Courtal's public list. Until it is, players cannot find it in the app, also when
+            `appBookings` is on.
         about:
           type: [string, "null"]
           description: What the venue tells players about itself. `null` when it wrote nothing.
@@ -13024,6 +13029,7 @@ components:
           link: https://wa.me/40700000000?text=Rezervare%20demo
         appBookings:
           enabled: false
+        listed: true
         about: null
     ManagedVenueNew:
       summary: A new venue, before its first court
@@ -13077,6 +13083,7 @@ components:
           link: https://wa.me/40700000000?text=Rezervare%20demo
         appBookings:
           enabled: false
+        listed: true
         about: null
     ScheduleDay:
       summary: One day, every court

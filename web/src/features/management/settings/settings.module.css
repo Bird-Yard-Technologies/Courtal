@@ -547,6 +547,14 @@
   padding: 4px 16px 18px;
 }
 
+.rulesBody > .save {
+  margin-top: 8px;
+}
+
+.rulesBody > .problem:empty {
+  display: none;
+}
+
 .rulesBody > div {
   width: min(100%, 24rem);
 }
