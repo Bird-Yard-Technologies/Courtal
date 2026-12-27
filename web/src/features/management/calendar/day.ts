@@ -194,9 +194,36 @@ export function instantOf(date: string, minutes: number): string {
   return new Date(guess).toISOString().replace(".000Z", "Z");
 }
 
-/** What a booking costs: the court's price per hour for its length, rounded up to the whole leu, as the API does. */
-export function priceOf(pricePerHourRon: number, lengthMinutes: number): number {
-  return Math.ceil((pricePerHourRon * lengthMinutes) / 60);
+/** Prices, opening hours and players' bookings are on the half hour; a booking by an admin may not be. */
+const PRICE_STEP = 5;
+
+/**
+ * What a booking costs, in whole RON, as the API works it out: for each part of it, the first of the venue's prices
+ * that covers the court, day and hour, or else the court's own, and the first extra that does.
+ */
+export function priceOf(
+  { prices, extras }: ManagedVenue["prices"],
+  court: { id: string; pricePerHourRon: number },
+  date: string,
+  { from, to }: Span,
+): number {
+  let total = 0;
+  for (let at = from; at < to; at += PRICE_STEP) {
+    // Past midnight it is the next day.
+    const day = at < DAY ? date : addDays(date, 1);
+    const minute = at % DAY;
+    const covers = (rule: ManagedVenue["prices"]["extras"][number]) =>
+      (!rule.courtIds.length || rule.courtIds.includes(court.id)) &&
+      rule.weekdays.includes(WEEKDAYS[weekdayIndex(day)]) &&
+      minutesOf(rule.fromTime) <= minute &&
+      minute < minutesOf(rule.toTime) &&
+      (!rule.firstDay || day >= rule.firstDay) &&
+      (!rule.lastDay || day <= rule.lastDay);
+    const perHour =
+      (prices.find(covers)?.perHourRon ?? court.pricePerHourRon) + (extras.find(covers)?.perHourRon ?? 0);
+    total += perHour * Math.min(PRICE_STEP, to - at);
+  }
+  return Math.ceil(total / 60);
 }
 
 /** Whether a court has a booking or a blocked time in a span of a day, apart from the one being changed. */

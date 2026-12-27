@@ -18,6 +18,7 @@
 -- The venue calendar (D32):
 -- keep: managed_venues
 -- keep: managed_courts
+-- keep: court_price_rules
 -- keep: opening_hours
 -- keep: closed_days
 -- keep: court_bookings

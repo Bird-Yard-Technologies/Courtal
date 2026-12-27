@@ -129,6 +129,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       maxDaysAhead: 14,
       cancelNoticeMinutes: 240,
     },
+    prices: { prices: [], extras: [] },
     whatsapp: { enabled: true, link: null },
   };
   await page.route("**/api/v1/management/venue", (route) => route.fulfill({ json: venue }));

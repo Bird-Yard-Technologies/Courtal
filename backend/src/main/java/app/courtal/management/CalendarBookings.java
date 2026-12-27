@@ -43,12 +43,14 @@ public class CalendarBookings {
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final BookingChanges changes;
+    private final CourtPrices prices;
 
-    CalendarBookings(CalendarStore store, JdbcTemplate jdbc, Clock clock, BookingChanges changes) {
+    CalendarBookings(CalendarStore store, JdbcTemplate jdbc, Clock clock, BookingChanges changes, CourtPrices prices) {
         this.store = store;
         this.jdbc = jdbc;
         this.clock = clock;
         this.changes = changes;
+        this.prices = prices;
     }
 
     // ---------------------------------------------------------------- bookings
@@ -74,7 +76,7 @@ public class CalendarBookings {
                 "manual",
                 customerName.strip(),
                 phone,
-                price(court, lengthMinutes),
+                prices.price(court, startsAt, lengthMinutes, false),
                 paid,
                 null)));
     }
@@ -102,8 +104,7 @@ public class CalendarBookings {
             sport = sport(
                     court, c.sportId() != null ? c.sportId() : (court.sportIds().size() == 1 ? null : sport));
         }
-        int price =
-                !court.id().equals(b.courtId()) || length != b.lengthMinutes() ? price(court, length) : b.priceRon();
+        int price = moved ? prices.price(court, starts, length, false) : b.priceRon();
         String name =
                 c.customerName() == null ? b.customerName() : c.customerName().strip();
         String phone = c.customerPhone() == null ? b.customerPhone() : phone(c.customerPhone());
@@ -318,11 +319,6 @@ public class CalendarBookings {
             throw ProblemHandler.fieldProblem("sportId", "This court does not have this sport.");
         }
         return sportId;
-    }
-
-    /** The court's price per hour times the length, rounded up to the whole leu. */
-    public static int price(Court court, int lengthMinutes) {
-        return (court.pricePerHourRon() * lengthMinutes + 59) / 60;
     }
 
     private static String phone(String typed) {

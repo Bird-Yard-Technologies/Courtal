@@ -211,7 +211,29 @@ describe("the side panel's helpers", () => {
   });
 
   it("work out the price as the API does", () => {
-    expect([priceOf(120, 60), priceOf(120, 90), priceOf(125, 45)]).toEqual([120, 180, 94]);
+    const span = (from: number, length: number) => ({ from: from * 60, to: from * 60 + length });
+    const plain = (pricePerHourRon: number, length: number) =>
+      priceOf({ prices: [], extras: [] }, { id: "1", pricePerHourRon }, DATE, span(10, length));
+    expect([plain(120, 60), plain(120, 90), plain(125, 45)]).toEqual([120, 180, 94]);
+
+    // Tuesday 9 June 2026, with Enjoy's 2026 summer prices, as in the backend's CourtPricesTest.
+    const weekdays = ["mon", "tue", "wed", "thu", "fri"] as const;
+    const all = [...weekdays, "sat", "sun"] as const;
+    const season = { courtIds: [], firstDay: "2026-05-01", lastDay: "2026-10-31" };
+    const hours = { toTime: "22:00", ...season };
+    const summer = {
+      prices: [
+        { ...hours, weekdays: [...weekdays], fromTime: "16:00", perHourRon: 70, memberPerHourRon: 60 },
+        { ...hours, weekdays: [...all], fromTime: "08:00", perHourRon: 60, memberPerHourRon: null },
+      ],
+      extras: [{ ...hours, weekdays: [...all], fromTime: "21:00", perHourRon: 10 }],
+    };
+    const price = (date: string, from: number, length: number) =>
+      priceOf(summer, { id: "1", pricePerHourRon: 150 }, date, span(from, length));
+    expect(price("2026-06-09", 15, 120)).toBe(130);
+    expect(price("2026-06-09", 20.5, 90)).toBe(115);
+    expect(price("2026-06-13", 18, 60)).toBe(60);
+    expect(price("2026-11-01", 18, 90)).toBe(225);
   });
 
   const day = schedule({
