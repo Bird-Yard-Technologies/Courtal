@@ -66,7 +66,16 @@ export const GALLERY: readonly GalleryEntry[] = [
     href: "/gallery/cards",
     title: "Cards",
     about: "The game card in each state, the venue card and the avatars.",
-    components: ["GameCard", "CardRow", "CardRowItem", "CardPlaceholders", "VenueCard", "Avatar", "Photo"],
+    components: [
+      "GameCard",
+      "CardRow",
+      "CardRowItem",
+      "RowArrows",
+      "CardPlaceholders",
+      "VenueCard",
+      "Avatar",
+      "Photo",
+    ],
   },
   {
     href: "/",

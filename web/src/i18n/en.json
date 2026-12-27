@@ -104,6 +104,8 @@
     "inCourtal": "In Courtal, confirmed at once",
     "sport": "Sport",
     "day": "Day",
+    "earlierDays": "Earlier days",
+    "laterDays": "Later days",
     "length": "Length",
     "minutes": "{minutes} min",
     "price": "{amount} RON",

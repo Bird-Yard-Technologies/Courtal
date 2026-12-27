@@ -107,6 +107,27 @@ test("the venue sheet says what its calendar knows, and shows where it is (COURT
   await expect(venue.getByRole("img", { name: /^Map: / })).toHaveCount(0);
 });
 
+/** Seven of the fourteen days fit; a mouse has nothing to swipe (COURTAL-345). */
+test("with a mouse, arrows lead to the later days", async ({ page, baseURL, isMobile }) => {
+  test.skip(isMobile, "swiping works there");
+  await setUp(page, baseURL);
+  await page.goto("/courts?sheet=court:enjoy");
+  await opened(page, "court");
+  const s = sheet(page, "court");
+  const last = s.getByRole("group", { name: "Day" }).getByRole("button").last();
+  await expect(last).not.toBeInViewport();
+  await expect(s.getByRole("button", { name: "Earlier days" })).toHaveCount(0);
+  const later = s.getByRole("button", { name: "Later days" });
+  await later.click();
+  await expect(s.getByRole("button", { name: "Earlier days" })).toBeVisible();
+  while (await later.count()) {
+    await later.click({ timeout: 2000 }).catch(() => {});
+  }
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+});
+
 test("says when a time was just taken and shows the ones still free", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL);
   await page.goto("/courts?sheet=court:enjoy");

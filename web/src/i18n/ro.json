@@ -104,6 +104,8 @@
     "inCourtal": "În Courtal, confirmată pe loc",
     "sport": "Sport",
     "day": "Ziua",
+    "earlierDays": "Zilele dinainte",
+    "laterDays": "Zilele următoare",
     "length": "Durata",
     "minutes": "{minutes} min",
     "price": "{amount} RON",
