@@ -3175,7 +3175,8 @@ export interface paths {
         /**
          * See which weeks are free
          * @description For a booking that repeats every week, before it is saved or changed: each week, and whether the court is free
-         *     then. Nothing is saved. The bookings that would move along do not count as taking the court.
+         *     and open then. Nothing is saved. The bookings that would move along do not count as taking the court. For a
+         *     booking that is there already, also what was collected for each, for when they are cancelled.
          */
         post: operations["checkBookingWeeks"];
         delete?: never;
@@ -7031,6 +7032,13 @@ export interface components {
             startsAt: string;
             /** @description Whether the court is free for the whole time. */
             free: boolean;
+            /** @description Whether the court is open for the whole time. An admin can still book it when it is closed. */
+            open: boolean;
+            /**
+             * Format: int32
+             * @description What was collected for the booking of this week. 0 for a new one.
+             */
+            collectedRon: number;
         };
         BookingWeeks: {
             weeks: components["schemas"]["BookingWeek"][];
@@ -13070,22 +13078,30 @@ export interface operations {
                      *         {
                      *           "day": "2026-12-18",
                      *           "startsAt": "2026-12-18T17:00:00Z",
-                     *           "free": true
+                     *           "free": true,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         },
                      *         {
                      *           "day": "2026-12-25",
                      *           "startsAt": "2026-12-25T17:00:00Z",
-                     *           "free": false
+                     *           "free": false,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         },
                      *         {
                      *           "day": "2027-01-01",
                      *           "startsAt": "2027-01-01T17:00:00Z",
-                     *           "free": true
+                     *           "free": true,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         },
                      *         {
                      *           "day": "2027-01-08",
                      *           "startsAt": "2027-01-08T17:00:00Z",
-                     *           "free": true
+                     *           "free": true,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         }
                      *       ]
                      *     }
