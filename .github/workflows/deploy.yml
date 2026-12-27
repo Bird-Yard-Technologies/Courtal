@@ -138,7 +138,22 @@ jobs:
           cp -R infra/docker-compose.prod.yml infra/Caddyfile infra/scripts "$bundle/"
           docker save "$IMAGES/courtal-backend:$TAG" "$IMAGES/courtal-web:$TAG" | gzip -1 > "$bundle/images.tar.gz"
           du -h "$bundle/images.tar.gz"
-          tar -c -C "$bundle" . | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "deploy@$HOST" "$TAG"
+          # Now and then the upload freezes. ssh then gives up after about a minute, and it is sent again: the server
+          # installs nothing until it has all of it (COURTAL-355).
+          for attempt in 1 2 3; do
+            if tar -c -C "$bundle" . | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "deploy@$HOST" "$TAG" | tee deploy.log; then
+              exit 0
+            fi
+            if grep -q "Loading the images" deploy.log; then
+              echo "::error::The deploy failed on the server; its last lines are above."
+              exit 1
+            fi
+            echo "::warning::The upload did not get through (try $attempt of 3)."
+            sleep 10
+          done
+          echo "::error::The upload did not get through."
+          exit 1
 
       - name: Check the site answers
         if: steps.check.outputs.tag
