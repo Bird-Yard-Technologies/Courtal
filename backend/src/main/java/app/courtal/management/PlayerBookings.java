@@ -6,6 +6,7 @@ import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Court;
 import app.courtal.management.CalendarStore.Venue;
 import app.courtal.management.CourtPrices.Rule;
+import app.courtal.safety.Team;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -91,6 +92,7 @@ public class PlayerBookings {
     private final CourtPrices prices;
     private final CourtMembers members;
     private final LinkedPhones phones;
+    private final Team team;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
@@ -99,12 +101,14 @@ public class PlayerBookings {
             CourtPrices prices,
             CourtMembers members,
             LinkedPhones phones,
+            Team team,
             JdbcTemplate jdbc,
             Clock clock) {
         this.store = store;
         this.prices = prices;
         this.members = members;
         this.phones = phones;
+        this.team = team;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -166,7 +170,7 @@ public class PlayerBookings {
             return repeated(earlier.get(), venueId, player, w);
         }
         Venue v = store.venue(venueId).orElse(null);
-        if (v == null || !takes(v, player.source())) {
+        if (v == null || !takes(v, player)) {
             return Outcome.refused(APP.equals(player.source()) ? "app-bookings-off" : "whatsapp-off");
         }
         String refusal = refusal(v, w);
@@ -212,7 +216,7 @@ public class PlayerBookings {
                 return Outcome.refused("booking-cancelled");
             }
             Venue v = store.venue(b.venueId()).orElseThrow();
-            if (!takes(v, player.source())) {
+            if (!takes(v, player)) {
                 return Outcome.refused(APP.equals(player.source()) ? "app-bookings-off" : "whatsapp-off");
             }
             String late = tooLate(v, b);
@@ -278,7 +282,7 @@ public class PlayerBookings {
     }
 
     /** Why the player cannot move this booking to any time at all; {@code null} when they can. */
-    public String whyNotMove(Booking b, String source) {
+    public String whyNotMove(Booking b, Player player) {
         Venue v = store.venue(b.venueId()).orElseThrow();
         if ("cancelled".equals(b.status())) {
             return "booking-cancelled";
@@ -286,7 +290,7 @@ public class PlayerBookings {
         if (gameOf(b.id()).isPresent()) {
             return "booked-for-a-game";
         }
-        return takes(v, source) ? tooLate(v, b) : APP.equals(source) ? "app-bookings-off" : "whatsapp-off";
+        return takes(v, player) ? tooLate(v, b) : APP.equals(player.source()) ? "app-bookings-off" : "whatsapp-off";
     }
 
     /** The player's coming bookings, soonest first. */
@@ -417,8 +421,15 @@ public class PlayerBookings {
         return n == null ? 0 : n;
     }
 
-    private static boolean takes(Venue v, String source) {
-        return APP.equals(source) ? v.appBookingsEnabled() : v.whatsappEnabled();
+    private boolean takes(Venue v, Player player) {
+        return APP.equals(player.source())
+                ? v.appBookingsEnabled() || demoFor(v, player.userId())
+                : v.whatsappEnabled();
+    }
+
+    /** The demo venue is not in Courtal's list, but the team may book it in the app, to try it (COURTAL-338). */
+    public boolean demoFor(Venue v, UUID userId) {
+        return DemoVenue.ID.equals(v.id()) && team.has(userId);
     }
 
     private Instant earliest(Venue v) {
