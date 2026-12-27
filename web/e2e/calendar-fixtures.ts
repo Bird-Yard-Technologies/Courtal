@@ -64,6 +64,12 @@ export type Calendar = {
   /** The venue's prices by hour and day. None: a court's own price, always. */
   prices?: Schemas["ManagedVenue"]["prices"];
   members: Schemas["CourtMember"][];
+  /** What Settings reads and changes. */
+  venue: Schemas["ManagedVenue"];
+  /** Answers taking a court out with this many bookings in the way. */
+  coming?: number;
+  /** Bookings that the next saved hours leave outside. */
+  outside: Booking[];
   /** While true, the schedule gets no answer. */
   down?: boolean;
   /** Why the first court is closed, on every day. It is open when this is not set. */
@@ -113,6 +119,8 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     asked: [],
     searched: [],
     members: [],
+    venue: undefined!,
+    outside: [],
   };
 
   await page.clock.install({ time: new Date(NOW) });
@@ -142,9 +150,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     whatsapp: { enabled: true, link: null },
     appBookings: { enabled: false },
   };
+  calendar.venue = venue;
   await page.route("**/api/v1/management/venue", (route) =>
-    route.fulfill({ json: { ...venue, prices: calendar.prices ?? venue.prices } }),
+    route.fulfill({ json: { ...calendar.venue, prices: calendar.prices ?? calendar.venue.prices } }),
   );
+  await setUpSettings(page, calendar);
   await page.route("**/api/v1/management/members", (route) =>
     route.fulfill({ json: { members: calendar.members } }),
   );
@@ -287,6 +297,64 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     return route.fulfill({ json: { items, nextCursor: null } });
   });
   return calendar;
+}
+
+/** The settings' side of the backend: the courts and their order (COURTAL-241). */
+async function setUpSettings(page: Page, calendar: Calendar) {
+  let added = 0;
+  const outside = () => ({ count: calendar.outside.length, bookings: calendar.outside });
+  await page.route(/\/api\/v1\/management\/(courts(\/[^/]+)?|court-order)$/, (route) => {
+    const request = route.request();
+    const [, , , , kind, id] = new URL(request.url()).pathname.split("/");
+    const body = request.postDataJSON() as Schemas["ManagedCourtInput"] & Schemas["CourtOrder"];
+    calendar.changes.push({ call: [request.method(), id ?? kind].join(" "), body });
+    if (calendar.refuse) return route.fulfill({ status: calendar.refuse, json: { status: calendar.refuse } });
+    const { venue } = calendar;
+    if (kind === "court-order") {
+      venue.courts = body.courtIds.map((one) => venue.courts.find((court) => court.id === one)!);
+      return route.fulfill({ json: body });
+    }
+    if (request.method() === "DELETE") {
+      if (calendar.coming) {
+        return route.fulfill({
+          status: 409,
+          json: {
+            type: "https://courtal.app/problems/court-has-bookings",
+            title: "x",
+            status: 409,
+            bookingCount: calendar.coming,
+          },
+        });
+      }
+      venue.courts = venue.courts.filter((court) => court.id !== id);
+    } else {
+      added += request.method() === "POST" ? 1 : 0;
+      const saved = {
+        surface: null,
+        indoor: null,
+        openingHours: null,
+        ...body,
+        id: id ?? `court-new-${added}`,
+      } as Schemas["ManagedCourt"];
+      venue.courts = id
+        ? venue.courts.map((court) => (court.id === id ? saved : court))
+        : [...venue.courts, saved];
+      calendar.schedule.courts = venue.courts.map((court) => ({
+        id: court.id,
+        name: court.name,
+        active: true,
+      }));
+      return id
+        ? route.fulfill({ json: { court: saved, outside: outside() } })
+        : route.fulfill({ status: 201, json: saved });
+    }
+    calendar.schedule.courts = venue.courts.map((court) => ({
+      id: court.id,
+      name: court.name,
+      active: true,
+    }));
+    return route.fulfill({ status: 204 });
+  });
 }
 
 /** A booking or a blocked time on the calendar, by the start of what screen readers say for it. */

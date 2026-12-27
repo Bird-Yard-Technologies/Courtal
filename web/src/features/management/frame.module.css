@@ -124,8 +124,11 @@
 .page {
   flex: 1;
   min-width: 0;
-  padding: 24px 32px;
+  /* Room at the end for the message after a change, which floats over the page. */
+  padding: 24px 32px 104px;
   overflow: auto;
+  /* Its parts change with the page's width, not the window's: the menu takes some of it. */
+  container: settings / inline-size;
 }
 
 .page h1 {

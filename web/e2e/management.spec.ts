@@ -37,7 +37,7 @@ test("the management address shows its own pages, and the menu moves between the
   await menu.getByRole("link", { name: "Setări" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${MANAGEMENT}/settings`);
-  await expect(page.getByRole("heading", { level: 1, name: "Setări" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Terenuri" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Setări" })).toHaveAttribute("aria-current", "page");
   await expect(menu.getByRole("link", { name: "Rezervări" })).not.toHaveAttribute("aria-current");
 
@@ -114,7 +114,7 @@ test.describe("signing in", () => {
     await signIn(page);
     await expect(page).toHaveURL(`${MANAGEMENT}/settings`);
     await expect(page.getByText("Baza demo Courtal")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "Setări" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Terenuri" })).toBeVisible();
   });
 
   test("a wrong password says so and stays on the sheet", async ({ page, baseURL }) => {
@@ -156,7 +156,7 @@ test.describe("signing in", () => {
     await signIn(page);
     // A venue without courts starts with the first one, not with an empty calendar.
     await expect(page).toHaveURL(`${MANAGEMENT}/settings`);
-    await expect(page.getByRole("heading", { level: 1, name: "Setări" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Terenuri" })).toBeVisible();
     expect(asked).toEqual([{ token: "inv_123", newPassword: "correct-horse-battery" }]);
   });
 

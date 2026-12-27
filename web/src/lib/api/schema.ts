@@ -6152,11 +6152,12 @@ export interface components {
             perHourRon: number;
         };
         /**
-         * @description Clay ("Zgură"), hard ("Hard") or grass ("Iarbă"), the three in the approved design. The surfaces of the other
-         *     sports are added once they are agreed (COURTAL-241).
+         * @description Clay ("Zgură"), hard ("Hard") and grass ("Iarbă") are the three in the approved design, for tennis. The other
+         *     sports add artificial grass ("Gazon sintetic"), parquet ("Parchet"), asphalt ("Asfalt") and sand ("Nisip")
+         *     (COURTAL-241).
          * @enum {string}
          */
-        CourtSurface: "clay" | "hard" | "grass";
+        CourtSurface: "clay" | "hard" | "grass" | "artificial_grass" | "parquet" | "asphalt" | "sand";
         ManagedCourtSaved: {
             court: components["schemas"]["ManagedCourt"];
             outside: components["schemas"]["BookingsOutside"];

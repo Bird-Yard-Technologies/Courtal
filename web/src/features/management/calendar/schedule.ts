@@ -32,7 +32,7 @@ export type Outcome<T> =
 
 type Problem = { type?: string; errors?: { field: string }[] };
 
-async function outcomeOf<T>(
+export async function outcomeOf<T>(
   call: () => Promise<{ data?: T; error?: unknown; response: Response }>,
 ): Promise<Outcome<T>> {
   try {
