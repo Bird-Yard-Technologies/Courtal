@@ -118,10 +118,12 @@ export function CancelQuestion({
       {booking.seriesId && (
         <>
           <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />
-          <p role="status">
+          <p role="status" className={styles.collectedAll}>
             {collectedAll > 0 && format(t.cancelPaidAll, { sum: format(t.lei, { n: collectedAll }) })}
           </p>
-          <p role="alert">{failed && t.cancelPaidUnknown}</p>
+          <p role="alert" className={styles.collectedAll}>
+            {failed && t.cancelPaidUnknown}
+          </p>
         </>
       )}
     </ConfirmDialog>
