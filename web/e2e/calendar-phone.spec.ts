@@ -11,8 +11,9 @@ test.use({ baseURL: `http://management.localhost:${PORT}`, locale: "ro-RO" });
 
 const court = (page: Page) => page.getByRole("combobox", { name: "Teren", exact: true });
 
-async function expectGood(page: Page) {
-  await expectLayoutOk(page);
+/** `within` what is open on top of the page, which hides what is under it. */
+async function expectGood(page: Page, within?: string) {
+  await expectLayoutOk(page, { within });
   expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id)).toEqual([]);
 }
 
@@ -32,7 +33,7 @@ test.describe("on a phone", () => {
     await court(page).selectOption("Teren 2");
     await tile(page, "Ionescu D.").click();
     await expect(page.getByRole("dialog", { name: "Ionescu D." })).toBeInViewport({ ratio: 1 });
-    await expectGood(page);
+    await expectGood(page, '[role="dialog"]');
   });
 
   test("a booking is added in a panel over the whole screen, and its court shows after", async ({ page }) => {
