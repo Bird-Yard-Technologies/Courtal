@@ -197,6 +197,34 @@ class CalendarEventsTest extends IntegrationTest {
         assertThat(buttons()).containsExactly("c:" + b.id(), "menu:mine");
     }
 
+    /** COURTAL-371. */
+    @Test
+    void aMoveSaysANewPriceAndOffersNoCancellingThatIsTooLate() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        bookings.change(
+                venue,
+                b.id(),
+                new CalendarBookings.BookingChange(b.version(), null, null, null, null, null, 120, null, null));
+        dispatcher.dispatch();
+        assertThat(texts()).singleElement().asString().contains(" Prețul e acum 200 de lei.");
+
+        META.clear();
+        // The whole week before it is too late here.
+        jdbc.update("UPDATE managed_venues SET cancel_notice_minutes = 10080 WHERE id = ?", venue);
+        bookings.change(
+                venue,
+                b.id(),
+                new CalendarBookings.BookingChange(
+                        b.version() + 1, null, null, null, null, at("10:00"), null, null, null));
+        dispatcher.dispatch();
+        assertThat(texts())
+                .singleElement()
+                .asString()
+                .doesNotContain("Prețul")
+                .endsWith(" E prea aproape de începere ca să o poți anula aici. Sună la Baza Gheorgheni.");
+        assertThat(buttons()).containsExactly("menu:mine");
+    }
+
     private List<String> buttons() {
         List<String> ids = new java.util.ArrayList<>();
         META.sent()

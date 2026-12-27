@@ -80,7 +80,8 @@ public class CalendarEventDispatcher {
     private void deliver(UUID id) {
         CalendarEvent event = jdbc.queryForObject(
                 """
-                SELECT id, booking_id, type, previous_court_name, previous_starts_at, previous_ends_at
+                SELECT id, booking_id, type, previous_court_name, previous_starts_at, previous_ends_at,
+                       previous_price_ron
                 FROM calendar_events WHERE id = ?
                 """,
                 (rs, i) -> new CalendarEvent(
@@ -93,7 +94,8 @@ public class CalendarEventDispatcher {
                                 : rs.getTimestamp("previous_starts_at").toInstant(),
                         rs.getTimestamp("previous_ends_at") == null
                                 ? null
-                                : rs.getTimestamp("previous_ends_at").toInstant()),
+                                : rs.getTimestamp("previous_ends_at").toInstant(),
+                        (Integer) rs.getObject("previous_price_ron")),
                 id);
         boolean onWhatsApp = PlayerBookings.WHATSAPP.equals(event.booking().source());
         Answer answer = new Answer(Result.NOT_POSSIBLE, null);

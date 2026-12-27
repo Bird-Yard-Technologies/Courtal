@@ -13,7 +13,14 @@ public interface CalendarEventHandler {
             CalendarStore.Booking booking,
             String previousCourtName,
             Instant previousStartsAt,
-            Instant previousEndsAt) {}
+            Instant previousEndsAt,
+            Integer previousPriceRon) {
+
+        /** What it costs now, when the move changed that (COURTAL-371); {@code null} when it did not. */
+        public Integer newPriceRon() {
+            return previousPriceRon == null || previousPriceRon == booking.priceRon() ? null : booking.priceRon();
+        }
+    }
 
     enum Result {
         TOLD,
