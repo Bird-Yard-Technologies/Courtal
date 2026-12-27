@@ -1732,9 +1732,9 @@ export interface paths {
         put?: never;
         /**
          * Get a WhatsApp link with a one-time code
-         * @description Opens a chat with Courtal's bot with the code typed in. Sending it from their own WhatsApp links that number to
-         *     this account. The code works once, for 15 minutes, and a new one replaces it. A number linked to another
-         *     account moves to this one after a confirmation in the chat.
+         * @description Opens a chat with Courtal's bot with the code typed in. When the player sends it from their own WhatsApp, the
+         *     bot names this account and asks whether to link the number to it; a number linked to another account moves to
+         *     this one. The code works once, for 15 minutes, and a new one replaces it.
          */
         post: operations["startWhatsAppLink"];
         delete?: never;
@@ -4844,9 +4844,15 @@ export interface components {
             positionsEnabled: boolean;
             levelId: components["schemas"]["LevelId"];
             cityId: string;
-            /** @description A venue from the reference data that hosts the sport. Either this or `customVenueName`. */
+            /**
+             * @description A venue from the reference data that hosts the sport. Either this or `customVenueName`; neither for
+             *     `find_later` without a court yet.
+             */
             venueId?: string | null;
-            /** @description A place the organiser typed. Either this or `venueId`. */
+            /**
+             * @description A place the organiser typed. Either this or `venueId`; neither for `find_later` without a
+             *     court yet.
+             */
             customVenueName?: string | null;
             court: components["schemas"]["CourtStatus"];
             /**
@@ -4930,6 +4936,7 @@ export interface components {
         Venue: {
             /** @description `null` for a place the organiser typed. */
             id?: string | null;
+            /** @description Empty for a "Find one later" game that has no court yet. */
             name: string;
         };
         /** @description A game as its organiser sees it. */
@@ -5018,6 +5025,7 @@ export interface components {
             sportId: string;
             formatId: string;
             organiserFirstName: string;
+            /** @description Empty for a "Find one later" game that has no court yet. */
             venueName: string;
             levelId: components["schemas"]["LevelId"];
             court: components["schemas"]["CourtStatus"];

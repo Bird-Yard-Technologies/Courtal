@@ -436,7 +436,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               <p className={styles.heroTitle} aria-hidden="true">
                 {game.title}
               </p>
-              <p className={styles.heroVenue}>{game.venue.name}</p>
+              <p className={styles.heroVenue}>{game.venue.name || messages.gameCard.noCourt}</p>
             </div>
           </div>
 

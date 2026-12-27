@@ -222,10 +222,11 @@ public class GameService {
             throw field("cityId", "Choose a city from the list.");
         }
 
-        // Where: a venue that hosts the sport, or a typed name. Exactly one.
+        // Where: a venue that hosts the sport, or a typed name. One of them, or none yet for "Find one later".
         String venue = blankToNull(in.getVenueId());
         String typed = blankToNull(in.getCustomVenueName());
-        if ((venue == null) == (typed == null)) {
+        boolean later = "find_later".equals(in.getCourt().getValue());
+        if (venue != null && typed != null || venue == null && typed == null && !later) {
             throw field("venueId", "Choose a venue or type where you play.");
         }
         if (venue != null && !reference.venueHostsSport(venue, sport)) {
