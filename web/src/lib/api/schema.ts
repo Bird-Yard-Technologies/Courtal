@@ -3023,6 +3023,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/bookings/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See which weeks are free
+         * @description For a booking that repeats every week, before it is saved or changed: each week, and whether the court is free
+         *     then. Nothing is saved. The bookings that would move along do not count as taking the court.
+         */
+        post: operations["checkBookingWeeks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a booking that repeats every week
+         * @description Saves a booking for each week, all or none, by the rules of `POST /api/v1/management/bookings`. Each has its
+         *     own price, and can later be moved, paid or cancelled on its own.
+         *
+         *     A week that is taken and not in `skip` is `409` `slot-taken`, and nothing is saved: check the weeks again.
+         */
+        post: operations["createWeeklyBookings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/bookings/search": {
         parameters: {
             query?: never;
@@ -3076,6 +3120,9 @@ export interface paths {
          *       number makes it a member's or no longer one, at the venue's prices of today.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
+         *     - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
+         *       time. `paid` and `noShow` are only ever about this one. All or none are saved: when one of those weeks is
+         *       taken and not in `skip`, the answer is `409` `slot-taken`.
          */
         patch: operations["updateCourtBooking"];
         trace?: never;
@@ -3095,6 +3142,7 @@ export interface paths {
          * Cancel a booking
          * @description Frees the court at once and cannot be undone: the screen asks first. The player of a WhatsApp booking gets a
          *     message. Cancelling a booking that is already cancelled is fine, whatever its `version`.
+         *     With `following`, the next weeks of a booking that repeats are cancelled too.
          */
         post: operations["cancelCourtBooking"];
         delete?: never;
@@ -6425,6 +6473,11 @@ export interface components {
              * @description Goes up with every change. Send it back when changing or cancelling the booking.
              */
             version: number;
+            /**
+             * Format: uuid
+             * @description The same on every week of a booking that repeats; `null` for one that does not.
+             */
+            seriesId: string | null;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
@@ -6454,10 +6507,79 @@ export interface components {
             lengthMinutes?: components["schemas"]["CourtBookingLength"];
             paid?: boolean;
             noShow?: boolean;
+            /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
+            following?: boolean;
+            skip?: components["schemas"]["SkippedDays"];
         };
         CourtBookingCancel: {
             /** Format: int32 */
             version: number;
+            /** @description Also the next weeks of a booking that repeats. Only this one when left out. */
+            following?: boolean;
+        };
+        /**
+         * @description The days of the weeks to leave out, as `POST /api/v1/management/bookings/weeks` listed them, usually the
+         *     ones that are taken.
+         */
+        SkippedDays: string[];
+        /** @description Either `until`, for a new booking that repeats, or `bookingId`, for a change from one week on. */
+        BookingWeeksCheck: {
+            /** Format: uuid */
+            courtId: string;
+            /**
+             * Format: date-time
+             * @description The first week's start, or the new start of `bookingId`.
+             */
+            startsAt: string;
+            lengthMinutes: components["schemas"]["CourtBookingLength"];
+            /**
+             * Format: date
+             * @description The last day it may be on, from a week to a year after the first one.
+             */
+            until?: string;
+            /** Format: uuid */
+            bookingId?: string;
+        };
+        BookingWeek: {
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @description Whether the court is free for the whole time. */
+            free: boolean;
+        };
+        BookingWeeks: {
+            weeks: components["schemas"]["BookingWeek"][];
+        };
+        WeeklyBookingsInput: {
+            /**
+             * Format: uuid
+             * @description Made by the caller. Sending the same one again answers with what it saved.
+             */
+            seriesId: string;
+            customerName: components["schemas"]["CustomerName"];
+            customerPhone?: components["schemas"]["CustomerPhoneInput"];
+            /** Format: uuid */
+            courtId: string;
+            /** @description Needed only when the court has several sports. */
+            sportId?: string;
+            /**
+             * Format: date-time
+             * @description The first week's start. The others start at the same local time, also when the clocks change.
+             */
+            startsAt: string;
+            lengthMinutes: components["schemas"]["CourtBookingLength"];
+            /** @description Whether every week is paid. Not paid when left out. */
+            paid?: boolean;
+            /**
+             * Format: date
+             * @description The last day it may be on, from a week to a year after the first one.
+             */
+            until: string;
+            skip?: components["schemas"]["SkippedDays"];
+        };
+        WeeklyBookings: {
+            bookings: components["schemas"]["CourtBooking"][];
         };
         /** @description As the admin writes it, for example "Ionescu D." or "Club juniori". */
         CustomerName: string;
@@ -12087,6 +12209,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["ManagedCourtNotFound"];
+            409: components["responses"]["SlotTaken"];
+        };
+    };
+    checkBookingWeeks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                 *       "startsAt": "2026-12-18T17:00:00Z",
+                 *       "lengthMinutes": 90,
+                 *       "until": "2027-01-08"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BookingWeeksCheck"];
+            };
+        };
+        responses: {
+            /** @description The weeks, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeks": [
+                     *         {
+                     *           "day": "2026-12-18",
+                     *           "startsAt": "2026-12-18T17:00:00Z",
+                     *           "free": true
+                     *         },
+                     *         {
+                     *           "day": "2026-12-25",
+                     *           "startsAt": "2026-12-25T17:00:00Z",
+                     *           "free": false
+                     *         },
+                     *         {
+                     *           "day": "2027-01-01",
+                     *           "startsAt": "2027-01-01T17:00:00Z",
+                     *           "free": true
+                     *         },
+                     *         {
+                     *           "day": "2027-01-08",
+                     *           "startsAt": "2027-01-08T17:00:00Z",
+                     *           "free": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BookingWeeks"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
+        };
+    };
+    createWeeklyBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+                 *       "customerName": "Club juniori",
+                 *       "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                 *       "startsAt": "2026-12-18T17:00:00Z",
+                 *       "lengthMinutes": 90,
+                 *       "until": "2027-01-08",
+                 *       "skip": [
+                 *         "2026-12-25"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["WeeklyBookingsInput"];
+            };
+        };
+        responses: {
+            /** @description The bookings, soonest first. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bookings": [
+                     *         {
+                     *           "id": "3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04",
+                     *           "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "courtName": "Teren 2",
+                     *           "sportId": "tennis",
+                     *           "startsAt": "2026-12-18T17:00:00Z",
+                     *           "endsAt": "2026-12-18T18:30:00Z",
+                     *           "lengthMinutes": 90,
+                     *           "customerName": "Club juniori",
+                     *           "customerPhone": null,
+                     *           "priceRon": 180,
+                     *           "member": false,
+                     *           "paid": false,
+                     *           "noShow": false,
+                     *           "status": "confirmed",
+                     *           "source": "manual",
+                     *           "version": 1,
+                     *           "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WeeklyBookings"];
                 };
             };
             400: components["responses"]["ValidationError"];

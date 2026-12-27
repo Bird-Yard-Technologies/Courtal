@@ -14,6 +14,9 @@ export const POLL_MS = 30_000;
 type Schemas = components["schemas"];
 export type BookingInput = Schemas["CourtBookingInput"];
 export type BookingPatch = Schemas["CourtBookingPatch"];
+export type WeeklyInput = Schemas["WeeklyBookingsInput"];
+export type WeeksCheck = Schemas["BookingWeeksCheck"];
+export type BookingWeek = Schemas["BookingWeek"];
 export type BlockInput = Schemas["CourtBlockInput"];
 export type BlockPatch = Schemas["CourtBlockPatch"];
 
@@ -55,6 +58,20 @@ export function addBooking(body: BookingInput, api: ApiClient = browserApi()) {
   );
 }
 
+/** Which weeks of a booking that repeats are free (COURTAL-249). Nothing is saved. */
+export function checkWeeks(body: WeeksCheck, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["BookingWeeks"]>(async () =>
+    api.POST("/api/v1/management/bookings/weeks", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** Saves a booking for every week but those in `skip`. */
+export function addWeekly(body: WeeklyInput, api: ApiClient = browserApi()) {
+  return outcomeOf<Schemas["WeeklyBookings"]>(async () =>
+    api.POST("/api/v1/management/bookings/weekly", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
 /** Sends the `version` and only what changes. */
 export function changeBooking(id: string, body: BookingPatch, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBooking>(async () =>
@@ -71,11 +88,16 @@ export function markPaid({ id, version }: CourtBooking, api: ApiClient = browser
   return changeBooking(id, { version, paid: true }, api);
 }
 
-export function cancelBooking({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+/** `following`: the next weeks of a booking that repeats too. */
+export function cancelBooking(
+  { id, version }: CourtBooking,
+  following = false,
+  api: ApiClient = browserApi(),
+) {
   return outcomeOf<CourtBooking>(async () =>
     api.POST("/api/v1/management/bookings/{bookingId}/cancel", {
       params: { path: { bookingId: id } },
-      body: { version },
+      body: following ? { version, following } : { version },
       headers: await csrfHeaders(api),
     }),
   );

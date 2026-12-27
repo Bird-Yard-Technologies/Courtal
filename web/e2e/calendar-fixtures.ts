@@ -43,6 +43,7 @@ export function booking(
     status: "confirmed",
     source: "manual",
     version: 1,
+    seriesId: null,
     ...more,
   };
 }
@@ -229,18 +230,57 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     body: JSON.stringify({ type: `https://courtal.app/problems/${type}`, title: type, status, ...more }),
   });
   let added = 0;
+  const utc = (time: number) => new Date(time).toISOString().replace(".000", "");
+  /** Every week up to the last day, or two more for a change. No clock changes in the tests' weeks. */
+  const weeksOf = (check: Schemas["BookingWeeksCheck"]) => {
+    const start = Date.parse(check.startsAt);
+    const last = check.until ? Date.parse(`${check.until}T23:00:00Z`) : start + 14 * 86_400_000;
+    const weeks: Schemas["BookingWeek"][] = [];
+    for (let time = start; time <= last; time += 7 * 86_400_000) {
+      const free = ![...calendar.schedule.bookings, ...calendar.elsewhere].some(
+        (one) =>
+          one.id !== check.bookingId &&
+          one.courtId === check.courtId &&
+          Date.parse(one.startsAt) < time + check.lengthMinutes * 60_000 &&
+          time < Date.parse(one.endsAt),
+      );
+      weeks.push({ day: utc(time).slice(0, 10), startsAt: utc(time), free });
+    }
+    return weeks;
+  };
 
   /** Like the backend: one booking or block at a time on a court, and the price from the court and the length. */
   await page.route(/\/api\/v1\/management\/(bookings|blocks)(\/|$)/, async (route) => {
     const request = route.request();
     const [, , , , kind, id, action] = new URL(request.url()).pathname.split("/").map(decodeURIComponent);
     const body = request.postDataJSON() as (Partial<Booking> & Partial<Block>) | null;
+    if (id === "weeks") return route.fulfill({ json: { weeks: weeksOf(request.postDataJSON()) } });
     calendar.changes.push({ call: [request.method(), id, action].filter(Boolean).join(" "), body });
     if (calendar.refuse) return route.fulfill(problem(calendar.refuse, "booking-changed"));
     const { schedule } = calendar;
     if (action === "called") {
       schedule.playersToCall = schedule.playersToCall.filter(({ bookingId }) => bookingId !== id);
       return route.fulfill({ status: 204 });
+    }
+    if (id === "weekly") {
+      const input = request.postDataJSON() as Schemas["WeeklyBookingsInput"];
+      const { customerName, courtId, lengthMinutes, paid, seriesId } = input;
+      const courtName = schedule.courts.find((one) => one.id === courtId)!.name;
+      const bookings = weeksOf(input)
+        .filter(({ day }) => !input.skip?.includes(day))
+        .map(({ day, startsAt }) => ({
+          ...booking(1, "07:00", "08:00", customerName),
+          id: `week-${day}`,
+          courtId,
+          courtName,
+          startsAt,
+          endsAt: utc(Date.parse(startsAt) + lengthMinutes * 60_000),
+          lengthMinutes,
+          paid: Boolean(paid),
+          seriesId,
+        }));
+      schedule.bookings = [...schedule.bookings, ...bookings];
+      return route.fulfill({ status: 201, json: { bookings } });
     }
     const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
     const before = list.find((one) => one.id === id);
@@ -264,7 +304,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
 
     const { customerPhone, ...rest } = body ?? {};
-    delete rest.version;
+    for (const key of ["version", "following", "skip"]) delete (rest as Record<string, unknown>)[key];
     if (customerPhone && /[^\d +]/.test(customerPhone)) {
       return route.fulfill(
         problem(400, "validation", { errors: [{ field: "customerPhone", message: "x" }] }),
@@ -280,6 +320,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         status: "confirmed",
         source: "manual",
         sportId: "tennis",
+        seriesId: null,
         customerPhone: null,
       }),
       ...rest,

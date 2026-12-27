@@ -335,7 +335,7 @@ public class CalendarBookings {
 
     // ---------------------------------------------------------------- checks
 
-    private Booking own(UUID venueId, UUID id, String kind, String notFound) {
+    Booking own(UUID venueId, UUID id, String kind, String notFound) {
         Optional<Booking> b = store.booking(id);
         if (b.isEmpty()
                 || !b.get().venueId().equals(venueId)

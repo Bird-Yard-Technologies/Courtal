@@ -34,6 +34,7 @@ import styles from "./panel.module.css";
 import {
   addBlock,
   addBooking,
+  addWeekly,
   cancelBooking,
   changeBlock,
   changeBooking,
@@ -43,6 +44,7 @@ import {
   type BookingPatch,
   type Outcome,
 } from "./schedule";
+import { Repeats, TakenWeeks, takenWeeks, untilFits, useWeeks, usualUntil } from "./weekly";
 
 /** What the panel is open for. `instead`: the day on the screen, when a new booking did not fit on it. */
 export type PanelFor =
@@ -95,6 +97,13 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     paid,
   };
 }
+
+/** The court and the time, as the API takes them. */
+const whereOf = ({ courtId, date, from, length }: Draft) => ({
+  courtId,
+  startsAt: instantOf(date, from),
+  lengthMinutes: length,
+});
 
 /** Only what changed, for a PATCH. */
 function changes<T extends object>(before: T, after: T): Partial<T> {
@@ -172,7 +181,7 @@ export function BookingPanel({
   today: string;
   now: Date;
   onChoose: (chosen: Chosen) => void;
-  onSaved: (saved: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
+  onSaved: (saved: { bookings: CourtBooking[] } | { block: CourtBlock }, message: string) => void;
   onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onStale: () => void;
   onGone: (message: string) => void;
@@ -193,6 +202,12 @@ export function BookingPanel({
   const nameField = useRef<HTMLInputElement>(null);
   const timeField = useRef<HTMLSelectElement>(null);
   const timeError = useId();
+  // A booking that repeats every week (COURTAL-249): a new one, or one that changes with the next ones.
+  const [repeats, setRepeats] = useState(false);
+  const [chosenUntil, setChosenUntil] = useState<string>();
+  const [following, setFollowing] = useState(false);
+  /** The same series sent again keeps its id, so it is saved once. */
+  const series = useRef<{ of: string; id: string }>(undefined);
 
   const isNew = open.mode === "new";
   const editing = open.mode === "booking" ? open.booking : open.mode === "block" ? open.block : undefined;
@@ -205,7 +220,9 @@ export function BookingPanel({
 
   // Something that would be lost. A new booking's place and time are a click away, so those do not count.
   const unsaved = isNew
-    ? Boolean(draft.name.trim() || draft.phone.trim() || draft.paid || draft.reason !== initial.reason)
+    ? Boolean(
+        draft.name.trim() || draft.phone.trim() || draft.paid || repeats || draft.reason !== initial.reason,
+      )
     : Object.keys(changes(initial, draft)).length > 0;
   /** What was asked for with something unsaved, until the question is answered. */
   const [leaving, setLeaving] = useState<{ then: () => void } | null>(null);
@@ -228,6 +245,22 @@ export function BookingPanel({
   const court = venue.courts.find(({ id }) => id === draft.courtId);
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
   const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
+
+  const until = chosenUntil ?? usualUntil(draft.date);
+  const weekly = isNew && draft.kind === "booking" && repeats;
+  const inSeries = open.mode === "booking" && open.booking.seriesId !== null;
+  const allMove =
+    inSeries &&
+    following &&
+    (["courtId", "date", "from", "length"] as const).some((key) => draft[key] !== initial[key]);
+  const { weeks, failed, again } = useWeeks(
+    weekly && untilFits(draft.date, until)
+      ? { ...whereOf(draft), until }
+      : allMove && open.mode === "booking"
+        ? { ...whereOf(draft), bookingId: open.booking.id }
+        : null,
+  );
+  const skip = takenWeeks(weeks);
 
   // Allowed, but it should not be by mistake.
   const closed =
@@ -309,7 +342,8 @@ export function BookingPanel({
         ? priceOf(venue.prices, court, draft.date, span, member)
         : 0;
 
-  async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void) {
+  /** `several`: more than one week was sent, so another one than the first can be what is taken. */
+  async function run<T>(call: () => Promise<Outcome<T>>, done: (value: T) => void, several = false) {
     if (busy) return;
     setBusy(true);
     setErrors({});
@@ -319,6 +353,11 @@ export function BookingPanel({
       case "done":
         return done(outcome.value);
       case "taken":
+        if (several) {
+          setErrors({ all: t.weeksChanged });
+          again();
+          return onStale();
+        }
         setErrors({ time: format(t.taken, { court: courtName }) });
         timeField.current?.focus();
         return onStale();
@@ -348,16 +387,13 @@ export function BookingPanel({
       timeField.current?.focus();
       return;
     }
-    const where = {
-      courtId: draft.courtId,
-      startsAt: instantOf(draft.date, draft.from),
-      lengthMinutes: draft.length,
-    };
-    const before = {
-      courtId: initial.courtId,
-      startsAt: instantOf(initial.date, initial.from),
-      lengthMinutes: initial.length,
-    };
+    if ((weekly || allMove) && !weeks) {
+      // Not before the taken weeks were seen, nor with a last day that does not fit: the field says so.
+      if (failed) again();
+      return;
+    }
+    const where = whereOf(draft);
+    const before = whereOf(initial);
 
     if (draft.kind === "block") {
       if (open.mode === "block") {
@@ -382,15 +418,38 @@ export function BookingPanel({
         { ...where, ...who },
       );
       if (Object.keys(body).length === 0) return onClose();
-      const patch: BookingPatch = { version: open.booking.version, ...body };
+      const patch: BookingPatch = {
+        version: open.booking.version,
+        ...body,
+        ...(inSeries && following && { following }),
+        ...(allMove && skip.length > 0 && { skip }),
+      };
       return void run(
         () => changeBooking(open.booking.id, patch),
-        (booking) => onSaved({ booking }, t.changesSaved),
+        (booking) => onSaved({ bookings: [booking] }, t.changesSaved),
+        allMove,
+      );
+    }
+    if (weekly) {
+      const body = {
+        ...where,
+        ...who,
+        customerPhone: who.customerPhone || undefined,
+        until,
+        ...(skip.length > 0 && { skip }),
+      };
+      const of = JSON.stringify(body);
+      if (series.current?.of !== of) series.current = { of, id: crypto.randomUUID() };
+      const seriesId = series.current.id;
+      return void run(
+        () => addWeekly({ seriesId, ...body }),
+        ({ bookings }) => onSaved({ bookings }, t.weeklySaved),
+        true,
       );
     }
     void run(
       () => addBooking({ ...where, ...who, customerPhone: who.customerPhone || undefined }),
-      (booking) => onSaved({ booking }, t.bookingSaved),
+      (booking) => onSaved({ bookings: [booking] }, t.bookingSaved),
     );
   }
 
@@ -485,7 +544,7 @@ export function BookingPanel({
                   () =>
                     void run(
                       () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
-                      (saved) => onSaved({ booking: saved }, saved.noShow ? t.noShowSaved : t.cameSaved),
+                      (saved) => onSaved({ bookings: [saved] }, saved.noShow ? t.noShowSaved : t.cameSaved),
                     ),
                 );
               }}
@@ -500,12 +559,12 @@ export function BookingPanel({
             booking={open.booking}
             open={asking}
             onKeep={() => setAsking(false)}
-            onConfirm={() => {
+            onConfirm={(all) => {
               setAsking(false);
               const { booking } = open;
               void run(
-                () => cancelBooking(booking),
-                () => onRemoved({ booking }, t.cancelled),
+                () => cancelBooking(booking, all),
+                () => onRemoved({ booking }, all ? t.cancelledFollowing : t.cancelled),
               );
             }}
           />
@@ -548,6 +607,26 @@ export function BookingPanel({
           leaving?.then();
         }}
       />
+      {inSeries && (
+        <div className={styles.repeats}>
+          <ChoiceRow
+            label={t.repeats}
+            fit={false}
+            options={[
+              { value: "one", label: t.onlyThis },
+              { value: "following", label: t.following },
+            ]}
+            value={following ? "following" : "one"}
+            onChange={(which) => setFollowing(which === "following")}
+          />
+          {following && draft.paid !== initial.paid && (
+            <p role="status" className={styles.note}>
+              {t.paidOnlyThis}
+            </p>
+          )}
+          {allMove && <TakenWeeks days={skip} court={courtName} failed={failed} text="weeksTakenChange" />}
+        </div>
+      )}
       {isNew && (
         <ChoiceRow
           label={t.kind}
@@ -661,6 +740,18 @@ export function BookingPanel({
         )}
       </div>
       {lengthField}
+      {isNew && draft.kind === "booking" && (
+        <Repeats
+          repeats={repeats}
+          until={until}
+          date={draft.date}
+          court={courtName}
+          weeks={weekly ? weeks : undefined}
+          failed={weekly && failed}
+          onRepeats={setRepeats}
+          onUntil={setChosenUntil}
+        />
+      )}
       {draft.kind === "booking" && (
         <Tiles
           big

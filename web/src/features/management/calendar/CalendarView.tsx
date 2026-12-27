@@ -368,8 +368,8 @@ export function CalendarView() {
           }}
           onSaved={(saved, message) =>
             show(message, (day) =>
-              "booking" in saved
-                ? { ...day, bookings: put(day.bookings, saved.booking) }
+              "bookings" in saved
+                ? { ...day, bookings: saved.bookings.reduce(put, day.bookings) }
                 : { ...day, blocks: put(day.blocks, saved.block) },
             )
           }
@@ -397,8 +397,11 @@ export function CalendarView() {
               bookings: day.bookings.map((one) => (one.id === next.id ? next : one)),
             }))
           }
-          onCancelled={(cancelled) =>
-            show(t.cancelled, (day) => ({ ...day, bookings: without(day.bookings, cancelled) }))
+          onCancelled={(cancelled, following) =>
+            show(following ? t.cancelledFollowing : t.cancelled, (day) => ({
+              ...day,
+              bookings: without(day.bookings, cancelled),
+            }))
           }
         />
       )}
