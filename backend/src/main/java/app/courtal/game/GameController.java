@@ -97,9 +97,10 @@ class GameController implements GamesApi {
     }
 
     @Override
-    public ResponseEntity<GameDto> cancelGame(UUID gameId) {
+    public ResponseEntity<GameDto> cancelGame(UUID gameId, Boolean cancelCourt) {
         UUID me = CurrentUser.id();
-        return ResponseEntity.ok(mapper.toDto(service.cancel(me, gameId), language(me)));
+        return ResponseEntity.ok(
+                mapper.toDto(service.cancel(me, gameId, Boolean.TRUE.equals(cancelCourt)), language(me)));
     }
 
     @Override

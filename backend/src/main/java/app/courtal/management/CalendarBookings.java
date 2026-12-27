@@ -170,7 +170,7 @@ public class CalendarBookings {
         int price = moved || member != b.member() ? prices.price(court, starts, length, member) : b.priceRon();
         String finalSport = sport;
         int[] updated = new int[1];
-        orTaken(() -> CalendarStore.insert(() -> updated[0] = jdbc.update(
+        orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, sport_id = ?, customer_name = ?, customer_phone = ?,
@@ -248,7 +248,7 @@ public class CalendarBookings {
         }
         int length = c.lengthMinutes() == null ? b.lengthMinutes() : c.lengthMinutes();
         int[] updated = new int[1];
-        orTaken(() -> CalendarStore.insert(() -> updated[0] = jdbc.update(
+        orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, block_reason = ?, version = version + 1, updated_at = now()

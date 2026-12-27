@@ -550,7 +550,8 @@ export interface paths {
          *     - with `court: find_later`, `day` and `startTime` are replaced by `candidateDays` and `timeWindowIds`;
          *     - `openToEveryone` publishes only the `publicPositionIds` that still have free spots;
          *     - `linkJoin` says how people with the invite link join: straight away or after the organiser's approval (D2);
-         *     - `groupId` makes it a game of one of my groups ("For a group"), whose members sign up for it.
+         *     - `groupId` makes it a game of one of my groups ("For a group"), whose members sign up for it;
+         *     - `courtBooking` books the court in the same step. If the time was just taken, no game is made.
          */
         post: operations["createGame"];
         delete?: never;
@@ -585,6 +586,9 @@ export interface paths {
          *       weekday and time. `repeat: once` ends the series; switching between `weekly` and `biweekly` changes it.
          *
          *     For a game that is not in a series, `scope` is ignored, and turning `repeat` on starts a series from it.
+         *
+         *     When a game with a court booked goes to another time or place, `courtBooking` has to say what happens to the
+         *     court; without it the answer is `court-booked` and nothing is changed.
          */
         put: operations["updateGame"];
         post?: never;
@@ -4316,7 +4320,7 @@ export interface components {
          *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
          *       `https://courtal.app/g/{code}`.
          *     - `court_booking_moved`, `court_booking_cancelled` carry `courtBookingId` and open that booking
-         *       (`getMyCourtBooking`); their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
+         *       (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
          * @enum {string}
          */
         NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled";
@@ -4764,6 +4768,8 @@ export interface components {
              *     (`sendReport` with `gameId`).
              */
             notes: string | null;
+            /** @description The court booked for it; left out when none is. */
+            courtBooking?: components["schemas"]["GameCourt"];
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
@@ -4929,6 +4935,60 @@ export interface components {
              *     A phone number, an email address or a link in the text is refused with a validation error on `notes`.
              */
             notes?: string | null;
+            /**
+             * @description The game's court in the venue's calendar (decision D35), only with `court: have` at a venue with
+             *     `courtBooking`. Left out or `null`: no court is booked, and one already booked stays as it is.
+             */
+            courtBooking?: components["schemas"]["GameCourtInput"] | null;
+        };
+        /**
+         * @description What happens to the game's court, in one step with the game: when it is refused, the game is not made or changed
+         *     either. The court is for this game only, not for the next ones of its series.
+         */
+        GameCourtInput: {
+            /**
+             * @description - `book`: books a court for the game's day, time and length, at `priceRon`, with a new `idempotencyKey`. The
+             *       same key sent again with `createGame` gives the game already made.
+             *     - `use`: `bookingId`, a coming booking of mine at the same venue, for the same sport, start and length.
+             *
+             *     Only when editing a game that has a court:
+             *     - `move`: moves the booking to the game's new time, at `priceRon`.
+             *     - `leave`: the game goes on without it, and the booking stays mine.
+             *     - `cancel`: cancels the booking.
+             * @enum {string}
+             */
+            action: "book" | "use" | "move" | "leave" | "cancel";
+            /**
+             * Format: int32
+             * @description `book` and `move`: the price the player saw in `getCourtTimes`.
+             */
+            priceRon?: number | null;
+            /**
+             * Format: uuid
+             * @description `book` only.
+             */
+            idempotencyKey?: string | null;
+            /**
+             * Format: uuid
+             * @description `use` only.
+             */
+            bookingId?: string | null;
+        };
+        /**
+         * @description The court booked for a game. When the venue moved it, its times differ from the game's until the organiser
+         *     changes the game.
+         */
+        GameCourt: {
+            /**
+             * Format: uuid
+             * @description For `getMyCourtBooking`, for the organiser only; `null` for everyone else.
+             */
+            bookingId: string | null;
+            courtName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
         };
         /** @description Someone holding a spot. First name only; never contact details or last names. */
         RosterPlayer: {
@@ -5011,6 +5071,8 @@ export interface components {
             lateCancelHours: components["schemas"]["LateCancelHours"] | null;
             /** @description Notes for players (`GameInput.notes`). `null` when there are none. */
             notes: string | null;
+            /** @description The court booked for it; left out when none is. */
+            courtBooking?: components["schemas"]["GameCourt"];
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -5973,6 +6035,11 @@ export interface components {
              * @description Until when I can move or cancel it myself.
              */
             changeUntil: string;
+            /**
+             * Format: uuid
+             * @description My game this court is booked for, if it is still to be played.
+             */
+            gameId: string | null;
         };
         MyCourtBookingsPage: {
             items: components["schemas"]["MyCourtBooking"][];
@@ -6547,6 +6614,8 @@ export interface components {
          *     - `booking-cancelled`: it was cancelled already, so it cannot move.
          *     - `too-many-bookings`: the player already has 10 upcoming bookings at this venue.
          *     - `idempotency-key-reused`: the key was used for a different booking.
+         *     - `booked-for-a-game`: the court is booked for a game, so the game's time has to change instead; or another game
+         *       is already played on it.
          *     - `app-bookings-off`: the venue takes no bookings in the app any more, so mine cannot move. I can still cancel it.
          */
         CourtBookingRefused: {
@@ -6893,7 +6962,8 @@ export interface components {
         };
         /**
          * @description The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
-         *     or already happened (`game-past`).
+         *     or already happened (`game-past`). Its court is booked for the old time (`court-booked`), or cannot be had, with
+         *     the types of `CourtBookingRefused`.
          */
         GameConflict: {
             headers: {
@@ -8342,6 +8412,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["CourtBookingRefused"];
         };
     };
     getGame: {
@@ -8402,7 +8473,13 @@ export interface operations {
     };
     cancelGame: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Cancels the game's court too. Left out or `false`, the booking stays mine. After its `changeUntil` the answer
+                 *     is `too-late-to-change` and the game is not cancelled either.
+                 */
+                cancelCourt?: boolean;
+            };
             header?: never;
             path: {
                 gameId: components["parameters"]["GameId"];
@@ -8422,6 +8499,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
+            409: components["responses"]["CourtBookingRefused"];
         };
     };
     getGameCalendar: {

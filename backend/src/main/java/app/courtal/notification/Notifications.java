@@ -59,14 +59,17 @@ public class Notifications {
         notify(recipient, type, gameId, chatId, null, groupKey, text);
     }
 
-    /** Notifies a player about their court booking (COURTAL-274); a second change before they read it updates the text. */
+    /**
+     * Notifies a player about their court booking (COURTAL-274); {@code gameId} is the game the court is for,
+     * if any. A second change before they read it updates the text.
+     */
     @Transactional
     public void notifyAboutCourt(
-            UUID recipient, NotificationType type, UUID courtBookingId, Function<Language, String> text) {
+            UUID recipient, NotificationType type, UUID gameId, UUID courtBookingId, Function<Language, String> text) {
         send(
                 recipient,
                 type,
-                null,
+                gameId,
                 null,
                 null,
                 courtBookingId,
