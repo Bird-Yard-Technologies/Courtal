@@ -6051,6 +6051,8 @@ export interface components {
              * @description `null` when no number is linked.
              */
             linkedAt: string | null;
+            /** @description Whether a number can be linked now. When `false`, `startWhatsAppLink` answers 503. */
+            available: boolean;
         };
         WhatsAppLink: {
             /** Format: uri */
@@ -10119,7 +10121,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "linkedAt": "2026-12-27T10:00:00Z"
+                     *       "linkedAt": "2026-12-27T10:00:00Z",
+                     *       "available": true
                      *     }
                      */
                     "application/json": components["schemas"]["MyWhatsApp"];
