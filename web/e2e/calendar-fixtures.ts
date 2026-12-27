@@ -61,6 +61,9 @@ export type Calendar = {
   refuse?: number;
   /** The texts that were searched for. */
   searched: string[];
+  /** The venue's prices by hour and day. None: a court's own price, always. */
+  prices?: Schemas["ManagedVenue"]["prices"];
+  members: Schemas["CourtMember"][];
   /** While true, the schedule gets no answer. */
   down?: boolean;
   /** The schedule's answers wait for this. */
@@ -107,6 +110,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     changes: [],
     asked: [],
     searched: [],
+    members: [],
   };
 
   await page.clock.install({ time: new Date(NOW) });
@@ -136,7 +140,12 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     whatsapp: { enabled: true, link: null },
     appBookings: { enabled: false },
   };
-  await page.route("**/api/v1/management/venue", (route) => route.fulfill({ json: venue }));
+  await page.route("**/api/v1/management/venue", (route) =>
+    route.fulfill({ json: { ...venue, prices: calendar.prices ?? venue.prices } }),
+  );
+  await page.route("**/api/v1/management/members", (route) =>
+    route.fulfill({ json: { members: calendar.members } }),
+  );
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/v1/management/schedule?*", async (route) => {
     const query = new URL(route.request().url()).searchParams;
