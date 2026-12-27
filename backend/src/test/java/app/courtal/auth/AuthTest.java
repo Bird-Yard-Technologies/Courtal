@@ -159,6 +159,36 @@ class AuthTest extends IntegrationTest {
                 .hasValueSatisfying(ct -> assertThat(ct).startsWith("application/problem+json"));
     }
 
+    /** The session cookie alone is not enough once signed in either (COURTAL-312). */
+    @Test
+    void signedInWebsiteRequestsThatChangeDataNeedTheCsrfToken() throws Exception {
+        Browser browser = new Browser();
+        browser.get("/api/v1/auth/csrf");
+        browser.post("/api/v1/auth/sign-up", credentials("ana@example.com", PASSWORD));
+        String token = browser.cookies.get("XSRF-TOKEN");
+
+        for (String sent : java.util.Arrays.asList(null, "wrong")) {
+            HttpRequest.Builder b = browser.builder("/api/v1/me").header("Content-Type", "application/json");
+            if (sent != null) {
+                b.header("X-XSRF-TOKEN", sent);
+            }
+            HttpResponse<String> refused =
+                    send(b.method("PATCH", HttpRequest.BodyPublishers.ofString("{\"firstName\":\"Mallory\"}"))
+                            .build());
+            assertThat(refused.statusCode()).as("token: %s", sent).isEqualTo(403);
+            assertThat(body(refused).path("type").asString()).endsWith("/forbidden");
+        }
+        assertThat(body(browser.get("/api/v1/me")).path("firstName").asString()).isEqualTo("ana");
+
+        HttpResponse<String> accepted = send(browser.builder("/api/v1/me")
+                .header("Content-Type", "application/json")
+                .header("X-XSRF-TOKEN", token)
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"firstName\":\"Ana\"}"))
+                .build());
+        assertThat(accepted.statusCode()).as(accepted.body()).isEqualTo(200);
+        assertThat(body(accepted).path("firstName").asString()).isEqualTo("Ana");
+    }
+
     @Test
     void languageComesFromTheBodyOrTheBrowser() throws Exception {
         HttpResponse<String> romanian = send(HttpRequest.newBuilder(url("/api/v1/auth/sign-up"))
