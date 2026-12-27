@@ -95,7 +95,7 @@ public class PlayerHistory {
         Language lang = language(me);
         MapSqlParameterSource p = params(me).addValue("limit", limit + 1);
         String sql = "SELECT DISTINCT g.id, g.sport_id, g.starts_at, g.organiser_id, g.venue_id,"
-                + " coalesce(v.name, g.custom_venue_name) AS venue_name, f.title_en, f.title_ro, f.total_players,"
+                + " coalesce(v.name, g.custom_venue_name, '') AS venue_name, f.title_en, f.title_ro, f.total_players,"
                 + " (SELECT count(*) FROM memberships c WHERE c.game_id = g.id AND c.status = 'accepted') AS players, "
                 + NEW_TO_ME + " AS new_to_me"
                 + " FROM memberships m JOIN games g ON g.id = m.game_id"

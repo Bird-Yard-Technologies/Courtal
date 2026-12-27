@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -276,6 +277,49 @@ class GameApiTest extends IntegrationTest {
         assertField(call(andrei, "POST", "/api/v1/games", noDays), "candidateDays");
         ObjectNode withTime = later.deepCopy().put("startTime", "19:00");
         assertField(call(andrei, "POST", "/api/v1/games", withTime), "day");
+    }
+
+    /** What the website sends for "Find one later": there is no court to name yet (COURTAL-315). */
+    @Test
+    void findOneLaterNeedsNoVenue() throws Exception {
+        ObjectNode later = football()
+                .put("court", "find_later")
+                .putNull("day")
+                .putNull("startTime")
+                .putNull("venueId")
+                .putNull("customVenueName");
+        later.putArray("candidateDays").add(tomorrow.toString());
+        later.putArray("timeWindowIds").add("evening");
+
+        JsonNode game = created(later);
+        String id = game.get("id").asString();
+        assertThat(game.get("venue").get("name").asString()).isEmpty();
+        assertThat(game.get("venue").path("id").isNull()
+                        || game.get("venue").path("id").isMissingNode())
+                .isTrue();
+
+        // Everywhere it is read.
+        for (String path : List.of(
+                "/api/v1/games/" + id,
+                "/api/v1/games/" + id + "/invite-message?language=ro",
+                "/api/v1/me/games?role=organised",
+                "/api/v1/public/invites/" + game.get("code").asString())) {
+            HttpResponse<String> r = call(andrei, "GET", path, null);
+            assertThat(r.statusCode()).as(path + " " + r.body()).isEqualTo(200);
+            assertThat(r.body()).as(path).doesNotContain("\"null\"").doesNotContain("null,\"levelId");
+        }
+
+        // Once there is a court, it needs its name.
+        ObjectNode found = later.deepCopy()
+                .put("court", "have")
+                .put("day", tomorrow.toString())
+                .put("startTime", "19:00");
+        found.putArray("candidateDays");
+        found.putArray("timeWindowIds");
+        assertField(call(andrei, "PUT", "/api/v1/games/" + id, found), "venueId");
+        found.put("customVenueName", "Terenul din spate");
+        assertThat(call(andrei, "PUT", "/api/v1/games/" + id, found).statusCode())
+                .isEqualTo(200);
     }
 
     @Test

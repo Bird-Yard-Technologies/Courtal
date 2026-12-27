@@ -158,7 +158,7 @@ public class OpenGames {
     private static String select(boolean ro) {
         return "SELECT g.id, g.sport_id, g.format_id, f."
                 + (ro ? "title_ro" : "title_en")
-                + " AS title, g.level_id, g.venue_id, coalesce(v.name, g.custom_venue_name) AS venue_name,"
+                + " AS title, g.level_id, g.venue_id, coalesce(v.name, g.custom_venue_name, '') AS venue_name,"
                 + " g.starts_at, g.length_minutes, g.positions_enabled, g.public_position_ids,"
                 + " u.first_name AS organiser_first_name"
                 + " FROM games g"

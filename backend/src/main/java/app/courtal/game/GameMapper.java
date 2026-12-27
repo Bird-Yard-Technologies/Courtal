@@ -73,7 +73,7 @@ public class GameMapper {
 
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
-                : new VenueDto(game.getCustomVenueName());
+                : new VenueDto(game.typedVenue());
 
         return new GameDto(
                         game.getId(),

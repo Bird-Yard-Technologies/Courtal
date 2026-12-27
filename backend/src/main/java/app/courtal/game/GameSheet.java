@@ -135,7 +135,7 @@ public class GameSheet {
 
         VenueDto venue = game.getVenueId() != null
                 ? new VenueDto(reference.venueName(game.getVenueId())).id(game.getVenueId())
-                : new VenueDto(game.getCustomVenueName());
+                : new VenueDto(game.typedVenue());
         MyGameStatusDto mine = InviteService.sheetStatusOf(game, viewer)
                 .map(MyGameStatusDto::fromValue)
                 .orElse(null);
