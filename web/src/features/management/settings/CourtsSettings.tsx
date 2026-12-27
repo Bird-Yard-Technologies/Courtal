@@ -14,6 +14,7 @@ import {
   draftOf,
   firstCourt,
   hasHourPrices,
+  hasName,
   inputOf,
   moved,
   nextName,
@@ -172,6 +173,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
               <CourtForm
                 ref={open}
                 initial={draftOf(court)}
+                others={courts.filter(({ id }) => id !== court.id)}
                 sports={sports}
                 focus="name"
                 busy={busy}
@@ -290,6 +292,7 @@ type FormHandle = { save: () => Promise<boolean> };
 function CourtForm({
   ref,
   initial,
+  others = [],
   sports,
   focus,
   busy,
@@ -303,6 +306,8 @@ function CourtForm({
 }: {
   ref?: Ref<FormHandle>;
   initial: CourtDraft;
+  /** The venue's other courts, whose names it cannot have. */
+  others?: Court[];
   sports: SportOption[];
   /** Where typing starts. */
   focus: "name" | "price";
@@ -323,6 +328,8 @@ function CourtForm({
   const venue = useVenue();
   const [draft, setDraft] = useState(initial);
   const [missing, setMissing] = useState<("name" | "price")[]>([]);
+  /** The name another court has, which was turned down. */
+  const [taken, setTaken] = useState("");
   const [removing, setRemoving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const set = (next: Partial<CourtDraft>) => setDraft((now) => ({ ...now, ...next }));
@@ -343,6 +350,11 @@ function CourtForm({
       return false;
     }
     setMissing([]);
+    if (hasName(others, input.name)) {
+      setTaken(input.name);
+      form.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+      return false;
+    }
     return onSave(input);
   }
   useImperativeHandle(ref, () => ({ save }));
@@ -386,7 +398,13 @@ function CourtForm({
           value={draft.name}
           maxLength={40}
           autoComplete="off"
-          error={missing.includes("name") ? t.nameMissing : undefined}
+          error={
+            missing.includes("name")
+              ? t.nameMissing
+              : taken && taken === draft.name.trim()
+                ? t.nameTaken
+                : undefined
+          }
           onChange={(event) => set({ name: event.target.value })}
         />
         <ListField
