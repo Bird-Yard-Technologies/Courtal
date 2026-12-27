@@ -216,6 +216,39 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 "validation");
     }
 
+    /** COURTAL-325: names in Cluj are also Hungarian and German. */
+    @Test
+    void searchIgnoresEveryAccentOnBothSides() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        String[] names = {"Kovács László", "Müller Jürgen", "Szőke Gergő", "Weiß Anna", "Țîrlea Șerban", "Pop 100%"};
+        for (int i = 0; i < names.length; i++) {
+            book(ana, court, day, "%02d:00".formatted(9 + i), 60, names[i]);
+        }
+        String[][] searches = {
+            {"kovacs", "Kovács László"},
+            {"Kovács László", "Kovács László"},
+            {"MULLER", "Müller Jürgen"},
+            {"Müller", "Müller Jürgen"},
+            {"gergo", "Szőke Gergő"},
+            {"weiss", "Weiß Anna"},
+            {"Weiß", "Weiß Anna"},
+            {"tirlea", "Țîrlea Șerban"},
+            {"Şerban", "Țîrlea Șerban"},
+            {"%", "Pop 100%"},
+        };
+        for (String[] search : searches) {
+            JsonNode found = ok(call(
+                    ana.token(),
+                    "POST",
+                    "/api/v1/management/bookings/search",
+                    json.createObjectNode().put("text", search[0])));
+            assertThat(found.path("items").findValuesAsString("customerName"))
+                    .as(search[0])
+                    .containsExactly(search[1]);
+        }
+    }
+
     @Test
     void searchFindsANameWithoutDiacriticsOrAPhoneAndNothingFromAnotherVenue() throws Exception {
         Admin ana = admin("ana");
