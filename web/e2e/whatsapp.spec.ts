@@ -13,6 +13,7 @@ import { setUpProfile } from "./profile-fixtures";
 type Server = {
   linkedAt: string | null;
   available: boolean;
+  reminders: boolean;
   codes: number;
   removed: number;
   refuse: boolean;
@@ -23,6 +24,7 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
   const server: Server = {
     linkedAt: null,
     available: true,
+    reminders: true,
     codes: 0,
     removed: 0,
     refuse: false,
@@ -37,9 +39,15 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
         server.linkedAt = null;
         return route.fulfill({ status: 204 });
       }
-      return route.fulfill({ json: { linkedAt: server.linkedAt, available: server.available } });
+      const { linkedAt, available, reminders } = server;
+      return route.fulfill({ json: { linkedAt, available, reminders } });
     },
   );
+  await page.route("**/api/v1/me/whatsapp/reminders", (route) => {
+    if (server.refuse) return route.fulfill({ status: 500, json: { status: 500 } });
+    server.reminders = route.request().postDataJSON().enabled;
+    return route.fulfill({ status: 204 });
+  });
   await page.route("**/api/v1/me/whatsapp/link", (route) => {
     if (server.refuse) return route.fulfill({ status: 500, json: { status: 500 } });
     server.codes += 1;
@@ -109,6 +117,22 @@ test("gives a new code when the one that was sent ran out", async ({ page, baseU
   ).toBeVisible({ timeout: 10_000 });
   await expect(link).toHaveAttribute("href", /CODE2$/);
   expect(server.codes).toBe(2);
+});
+
+test("reminders on WhatsApp can be turned off", async ({ page, baseURL }) => {
+  const server = await setUp(page, baseURL, { linkedAt: "2026-12-01T10:00:00Z" });
+  await open(page);
+  const reminders = sheet(page).getByRole("switch", { name: /Reminders on WhatsApp/ });
+  await expect(reminders).toBeChecked();
+  await reminders.click();
+  await expect.poll(() => server.reminders).toBe(false);
+  await expect(reminders).not.toBeChecked();
+
+  // Not saved: it goes back and says so.
+  server.refuse = true;
+  await reminders.click();
+  await expect(page.getByText("That was not saved. Try again.")).toBeVisible();
+  await expect(reminders).not.toBeChecked();
 });
 
 test("removes the link after asking", async ({ page, baseURL }) => {

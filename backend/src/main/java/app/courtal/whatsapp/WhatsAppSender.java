@@ -73,6 +73,37 @@ class WhatsAppSender {
         return send(listMessage(to, body, button, rows));
     }
 
+    /**
+     * A template Meta approved, which may go out at any time.
+     *
+     * @param language "ro" or "en"
+     * @param values what fills {{1}}, {{2}} and so on
+     * @param payloads what comes back from its quick reply buttons, in their order
+     */
+    boolean template(String to, String name, String language, List<String> values, List<String> payloads) {
+        ObjectNode m = message(to, "template");
+        ObjectNode t = m.putObject("template").put("name", name);
+        t.putObject("language").put("code", language);
+        ArrayNode components = t.putArray("components");
+        ArrayNode body = components.addObject().put("type", "body").putArray("parameters");
+        // Meta refuses line breaks and long runs of spaces in a value.
+        values.forEach(v -> body.addObject()
+                .put("type", "text")
+                .put("text", v.replaceAll("\\s+", " ").trim()));
+        for (int i = 0; i < payloads.size(); i++) {
+            components
+                    .addObject()
+                    .put("type", "button")
+                    .put("sub_type", "quick_reply")
+                    .put("index", String.valueOf(i))
+                    .putArray("parameters")
+                    .addObject()
+                    .put("type", "payload")
+                    .put("payload", payloads.get(i));
+        }
+        return send(m);
+    }
+
     ObjectNode buttonsMessage(String to, String body, List<Choice> choices) {
         ObjectNode m = message(to, "interactive");
         ObjectNode i = m.putObject("interactive").put("type", "button");

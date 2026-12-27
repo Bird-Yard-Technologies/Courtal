@@ -6,6 +6,7 @@ import app.courtal.notification.NotificationTexts;
 import app.courtal.notification.NotificationType;
 import app.courtal.notification.Notifications;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,23 +33,7 @@ class AppBookingNotifications {
 
     void handle(CalendarEvent event) {
         Booking b = event.booking();
-        Game game = jdbc
-                .query(
-                        """
-                        SELECT id, organiser_id, starts_at, length_minutes FROM games
-                        WHERE court_booking_id = ? AND status = 'scheduled' AND organiser_id IS NOT NULL
-                        """,
-                        (rs, i) -> new Game(
-                                rs.getObject("id", UUID.class),
-                                rs.getObject("organiser_id", UUID.class),
-                                rs.getTimestamp("starts_at") == null
-                                        ? null
-                                        : rs.getTimestamp("starts_at").toInstant(),
-                                rs.getInt("length_minutes")),
-                        b.id())
-                .stream()
-                .findFirst()
-                .orElse(null);
+        Game game = gameOf(b.id());
         UUID player = game != null ? game.organiserId() : b.userId();
         if (player == null) {
             // Booked on WhatsApp, or the account was deleted meanwhile.
@@ -67,5 +52,39 @@ class AppBookingNotifications {
                 lang -> moved
                         ? NotificationTexts.courtBookingMoved(lang, venue, start, b.courtName(), gameIsOff)
                         : NotificationTexts.courtBookingCancelled(lang, venue, start, gameIsOff));
+    }
+
+    /** Reminds whoever booked it (COURTAL-280). */
+    void remind(UUID player, Booking b, Instant now) {
+        String venue = store.venue(b.venueId()).orElseThrow().name();
+        ZonedDateTime start = b.startsAt().atZone(Availability.ZONE);
+        Game game = gameOf(b.id());
+        notifications.notifyAboutCourt(
+                player,
+                NotificationType.court_booking_reminder,
+                game == null ? null : game.id(),
+                b.id(),
+                lang -> NotificationTexts.courtReminder(
+                        lang, venue, b.courtName(), start, LocalDate.ofInstant(now, Availability.ZONE)));
+    }
+
+    private Game gameOf(UUID bookingId) {
+        return jdbc
+                .query(
+                        """
+                        SELECT id, organiser_id, starts_at, length_minutes FROM games
+                        WHERE court_booking_id = ? AND status = 'scheduled' AND organiser_id IS NOT NULL
+                        """,
+                        (rs, i) -> new Game(
+                                rs.getObject("id", UUID.class),
+                                rs.getObject("organiser_id", UUID.class),
+                                rs.getTimestamp("starts_at") == null
+                                        ? null
+                                        : rs.getTimestamp("starts_at").toInstant(),
+                                rs.getInt("length_minutes")),
+                        bookingId)
+                .stream()
+                .findFirst()
+                .orElse(null);
     }
 }

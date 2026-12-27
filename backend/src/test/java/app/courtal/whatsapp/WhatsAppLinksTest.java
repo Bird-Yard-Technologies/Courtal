@@ -306,6 +306,40 @@ class WhatsAppLinksTest extends IntegrationTest {
     }
 
     @Test
+    void remindersAreTurnedOffInTheAppOrInTheChat() throws Exception {
+        assertThat(reminders(maria)).isTrue();
+        assertThat(setReminders(maria, false)).isEqualTo(409);
+        link(maria, PHONE);
+        assertThat(reminders(maria)).isTrue();
+
+        assertThat(setReminders(maria, false)).isEqualTo(204);
+        assertThat(setReminders(maria, false)).isEqualTo(204);
+        assertThat(reminders(maria)).isFalse();
+        assertThat(write(PHONE, "Pornește reamintirile")).startsWith("Gata. Îți reamintesc aici");
+        assertThat(reminders(maria)).isTrue();
+
+        assertThat(write(PHONE, "Fără reamintiri")).contains("Le primești în Courtal.");
+        assertThat(reminders(maria)).isFalse();
+        // A number without an account has nowhere else to get them.
+        assertThat(tap(OTHER_PHONE, "roff")).doesNotContain("Le primești în Courtal.");
+    }
+
+    private boolean reminders(Player p) throws Exception {
+        return json.readTree(call(p, "GET", "/api/v1/me/whatsapp").body())
+                .get("reminders")
+                .asBoolean();
+    }
+
+    private int setReminders(Player p, boolean on) throws Exception {
+        return send(HttpRequest.newBuilder(url("/api/v1/me/whatsapp/reminders"))
+                        .header("Authorization", "Bearer " + p.token())
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString("{\"enabled\":" + on + "}"))
+                        .build())
+                .statusCode();
+    }
+
+    @Test
     void theAddressesNeedAnAccount() throws Exception {
         assertThat(get("/api/v1/me/whatsapp").statusCode()).isEqualTo(401);
     }

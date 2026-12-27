@@ -49,7 +49,7 @@ export const test = base.extend<Options>({
     // No WhatsApp on this server unless a test turns it on (e2e/whatsapp.spec.ts).
     await page.route(
       (url) => url.pathname === "/api/v1/me/whatsapp",
-      (route) => route.fulfill({ json: { linkedAt: null, available: false } }),
+      (route) => route.fulfill({ json: { linkedAt: null, available: false, reminders: true } }),
     );
     // No notifications unless a test has some (e2e/notification-list.spec.ts): the mock server's examples would
     // put a badge on Home's bell in every test.

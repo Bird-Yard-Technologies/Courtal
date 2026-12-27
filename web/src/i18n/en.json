@@ -916,7 +916,8 @@
       "spot_filled": "Someone took a spot you were offered",
       "not_enough_players": "Not enough players when the list is decided",
       "court_booking_moved": "A venue moves your court booking",
-      "court_booking_cancelled": "A venue cancels your court booking"
+      "court_booking_cancelled": "A venue cancels your court booking",
+      "court_booking_reminder": "A reminder before a court you booked"
     },
     "turnedOn": "Notifications are on",
     "turnedOff": "Notifications are off on this device",
@@ -1409,7 +1410,10 @@
     "failed": "That did not work.",
     "expired": "That code has expired. Open WhatsApp again to send a new one.",
     "waiting": "Waiting for your message on WhatsApp.",
-    "private": "Other players never see your number."
+    "private": "Other players never see your number.",
+    "reminders": "Reminders on WhatsApp",
+    "remindersText": "24 hours and 3 hours before a court you booked. When this is off, they come in Courtal.",
+    "remindersFailed": "That was not saved. Try again."
   },
   "venueSettings": {
     "courts": "Courts",

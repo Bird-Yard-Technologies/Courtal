@@ -39,5 +39,7 @@ public enum NotificationType {
     sign_up_reminder,
     /** To the player, when the venue moved or cancelled a court they booked in the app (COURTAL-274). */
     court_booking_moved,
-    court_booking_cancelled
+    court_booking_cancelled,
+    /** A court they booked, 24 hours and 3 hours before (COURTAL-280). */
+    court_booking_reminder
 }

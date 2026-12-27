@@ -94,6 +94,10 @@ courtal:
     graph-url: ${WHATSAPP_GRAPH_URL:https://graph.facebook.com/v23.0}
     # The bot's number as players dial it, for each venue's WhatsApp link (COURTAL-234). Empty: no link yet.
     display-number: ${WHATSAPP_DISPLAY_NUMBER:}
+    templates:
+      # Meta's approved message templates (infra/whatsapp-templates.md), needed 24 hours after a player's last message.
+      # Empty: no WhatsApp reminder then; a player with an account gets it in Courtal (COURTAL-280).
+      reminder: ${WHATSAPP_TEMPLATE_REMINDER:}
     assistant:
       # Understanding typed messages with OpenAI (decision D34). Empty key: the bot uses its buttons only.
       api-key: ${OPENAI_API_KEY:}
