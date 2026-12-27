@@ -4,7 +4,9 @@ import app.courtal.api.VoiceApi;
 import app.courtal.api.model.VoiceAnswerDto;
 import app.courtal.api.model.VoiceAssistantDto;
 import app.courtal.api.model.VoiceConversationDto;
+import app.courtal.api.model.VoiceMessageDto;
 import app.courtal.api.model.VoiceOfferDto;
+import app.courtal.api.model.VoiceReplyDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.error.ApiException;
 import app.courtal.user.Language;
@@ -78,6 +80,34 @@ class VoiceController implements VoiceApi {
         own(conversationId);
         conversations.stop(conversationId, CurrentUser.id());
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> typeToVoiceConversation(UUID conversationId, VoiceMessageDto in) {
+        if (!going(conversationId).typed(in.getText().strip())) {
+            throw over();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> answerVoiceConversation(UUID conversationId, VoiceReplyDto in) {
+        boolean asked = going(conversationId).tapped(in.getAgreed()).orElseThrow(VoiceController::over);
+        if (!asked) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT, "nothing-asked", "Nothing asked", "No question waits for an answer.");
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    private VoiceConversation going(UUID id) {
+        own(id);
+        return conversations.going(id, CurrentUser.id()).orElseThrow(VoiceController::over);
+    }
+
+    private static ApiException over() {
+        return new ApiException(
+                HttpStatus.CONFLICT, "conversation-ended", "Conversation ended", "This conversation is over.");
     }
 
     private VoiceConversations.State own(UUID id) {

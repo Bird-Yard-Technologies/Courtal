@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -162,6 +163,8 @@ final class VoiceConversation {
     private static final class Question {
 
         final String text;
+        /** {@code book}, {@code move}, {@code cancel} or {@code other}: the browser's button. */
+        final String asks;
         /** Does it, and returns what to tell the player. */
         final Supplier<String> yes;
 
@@ -175,8 +178,9 @@ final class VoiceConversation {
 
         boolean no;
 
-        Question(String text, Supplier<String> yes) {
+        Question(String text, String asks, Supplier<String> yes) {
             this.text = text;
+            this.asks = asks;
             this.yes = yes;
         }
     }
@@ -205,6 +209,15 @@ final class VoiceConversation {
     private int said;
 
     private int questionSaid = -1;
+    /** Whether an answer is on its way: the provider takes one at a time. */
+    private boolean answering;
+    /** Waits for that answer to end. */
+    private ObjectNode next;
+
+    private ObjectNode last;
+    /** Something was done that the answer about to be said tells. */
+    private boolean did;
+
     private int offTopic;
     private Ended ending;
     private Instant endAt;
@@ -270,12 +283,59 @@ final class VoiceConversation {
 
     /** Ends it, and waits for that a little. */
     void stop(Ended why) {
-        CompletableFuture<Void> done = new CompletableFuture<>();
-        run(() -> {
+        now(() -> {
             end(why);
-            done.complete(null);
+            return true;
         });
-        done.completeOnTimeout(null, 8, TimeUnit.SECONDS).join();
+    }
+
+    /** What the player typed. {@code false}: it is over. */
+    boolean typed(String text) {
+        return now(() -> {
+                    if (ending != null) {
+                        return false;
+                    }
+                    interrupt();
+                    spoke("typed");
+                    if (question != null) {
+                        // They read the question on the screen.
+                        question.heard = true;
+                        question.answer = "typed";
+                        question.written = true;
+                        question.no = isNo(text);
+                    }
+                    item("user", text);
+                    create(null);
+                    return true;
+                })
+                .orElse(false);
+    }
+
+    /** The player tapped yes or no. {@code false}: nothing was asked; empty: it is over. */
+    Optional<Boolean> tapped(boolean agreed) {
+        return now(() -> {
+            Question q = question;
+            if (q == null || ending != null) {
+                return false;
+            }
+            interrupt();
+            offTopic = 0;
+            forget();
+            if (!agreed) {
+                item("system", "The player tapped no, so nothing was done. Ask in a few words what to change.");
+                create(null);
+                return true;
+            }
+            try {
+                String result = yes(q);
+                item("system", "The player tapped yes. The assistant says: " + result);
+                say(result);
+            } catch (Assistant.Refused e) {
+                item("system", "The player tapped yes, but: " + e.getMessage());
+                create(null);
+            }
+            return true;
+        });
     }
 
     /** Called every few seconds: counts the time, and ends the conversation when it is over. */
@@ -292,6 +352,31 @@ final class VoiceConversation {
                 end(Ended.TIME);
             }
         });
+    }
+
+    /** Runs it in its turn and waits for that a little. Empty when it is over. */
+    private <T> Optional<T> now(Supplier<T> step) {
+        CompletableFuture<Optional<T>> done = new CompletableFuture<>();
+        try {
+            thread.execute(() -> {
+                call = line.join();
+                if (ended) {
+                    done.complete(Optional.empty());
+                    return;
+                }
+                try {
+                    done.complete(Optional.of(step.get()));
+                } catch (RuntimeException e) {
+                    log.warn(
+                            "Voice conversation {} failed: {}", id, e.getClass().getSimpleName());
+                    end(Ended.FAILED);
+                    done.complete(Optional.empty());
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            return Optional.empty();
+        }
+        return done.completeOnTimeout(Optional.empty(), 8, TimeUnit.SECONDS).join();
     }
 
     private void run(Runnable step) {
@@ -341,7 +426,16 @@ final class VoiceConversation {
 
     private void handle(JsonNode e) {
         switch (e.path("type").asString("")) {
-            case "response.done" -> answered(e.path("response"));
+            case "response.created" -> answering = true;
+            case "response.done" -> {
+                answering = false;
+                answered(e.path("response"));
+                if (next != null && !answering && !ended) {
+                    ObjectNode waited = next;
+                    next = null;
+                    create(waited);
+                }
+            }
             case "conversation.item.truncated" -> cutShort(e);
             case "input_audio_buffer.committed" -> spoke(e.path("item_id").asString(""));
             case "conversation.item.input_audio_transcription.completed" -> written(e);
@@ -350,12 +444,20 @@ final class VoiceConversation {
                 log.warn("Voice conversation {} was changed from outside and is ended", id);
                 end(Ended.FAILED);
             }
-            case "error" ->
-                log.info(
-                        "Voice conversation {}: error {}, {}",
-                        id,
-                        e.path("error").path("type").asString("?"),
-                        e.path("error").path("code").asString("-"));
+            case "error" -> {
+                String code = e.path("error").path("code").asString("-");
+                if (code.equals("conversation_already_has_active_response") && last != null) {
+                    // The player spoke at that very moment: what was to be said comes after the answer to them.
+                    answering = true;
+                    next = last;
+                } else {
+                    log.info(
+                            "Voice conversation {}: error {}, {}",
+                            id,
+                            e.path("error").path("type").asString("?"),
+                            code);
+                }
+            }
             default -> {
                 // Of no interest here.
             }
@@ -527,10 +629,40 @@ final class VoiceConversation {
             call.send(event);
         }
         if (say == null) {
-            call.send(json.createObjectNode().put("type", "response.create"));
+            create(null);
         } else {
             say(say);
         }
+    }
+
+    /** Has the assistant answer: freely, or as {@code event} says. After the answer that is on its way, if one is. */
+    private void create(ObjectNode event) {
+        ObjectNode wanted = event == null ? json.createObjectNode().put("type", "response.create") : event;
+        if (answering) {
+            next = wanted;
+            return;
+        }
+        next = null;
+        last = wanted;
+        call.send(wanted);
+    }
+
+    /** Stops what is being said. */
+    private void interrupt() {
+        next = null;
+        waiting = null;
+        if (answering) {
+            call.send(json.createObjectNode().put("type", "response.cancel"));
+        }
+        call.send(json.createObjectNode().put("type", "output_audio_buffer.clear"));
+    }
+
+    /** Adds what the model has to know, without an answer to it. */
+    private void item(String role, String text) {
+        ObjectNode event = json.createObjectNode().put("type", "conversation.item.create");
+        ObjectNode item = event.putObject("item").put("type", "message").put("role", role);
+        item.putArray("content").addObject().put("type", "input_text").put("text", text);
+        call.send(event);
     }
 
     /** Has exactly this said, and nothing done. */
@@ -547,8 +679,17 @@ final class VoiceConversation {
                 "Say exactly this in " + (chat.romanian() ? "Romanian" : "English")
                         + ", word for word, then stop. Add nothing before or after it: \"" + text + "\"");
         response.put("tool_choice", "none");
-        response.putObject("metadata").put("says", String.valueOf(said));
-        call.send(event);
+        ObjectNode metadata = response.putObject("metadata").put("says", String.valueOf(said));
+        if (question != null && questionSaid == said) {
+            // For the browser's card; the provider takes 512 characters.
+            metadata.put("question", text.length() > 500 ? text.substring(0, 499) + "…" : text);
+            metadata.put("asks", question.asks);
+        }
+        if (did) {
+            metadata.put("did", "yes");
+            did = false;
+        }
+        create(event);
     }
 
     private void ending(Ended why) {
@@ -588,7 +729,7 @@ final class VoiceConversation {
         if (c.name().equals("move_booking")) {
             forget();
             AssistantTools.MoveQuestion move = tools.askToMove(session, c.input());
-            return ask(move.text(), () -> {
+            return ask("move", move.text(), () -> {
                 tools.move(session, c.input(), move.priceRon());
                 return session.proposal.text();
             });
@@ -603,20 +744,20 @@ final class VoiceConversation {
             case PROPOSED_CANCEL -> {
                 UUID booking = session.proposal.bookingId();
                 chat.pendingCancel = booking;
-                yield ask(cancelQuestion(session, booking), () -> {
+                yield ask("cancel", cancelQuestion(session, booking), () -> {
                     session.proposal = null;
                     ToolAnswer done = tools.run(
                             session, new ToolCall(c.id(), "cancel_booking", Map.of("booking_id", booking.toString())));
                     return session.proposal == null ? done.content() : session.proposal.text();
                 });
             }
-            case PROPOSED_ACTION -> ask(session.proposal.text(), () -> done(session, c.name()));
+            case PROPOSED_ACTION -> ask("other", session.proposal.text(), () -> done(session, c.name()));
             default -> new Prepared("Error: that cannot be done by voice.", null);
         };
     }
 
-    private Prepared ask(String text, Supplier<String> yes) {
-        question = new Question(text, yes);
+    private Prepared ask(String asks, String text, Supplier<String> yes) {
+        question = new Question(text, asks, yes);
         return Prepared.asked(text);
     }
 
@@ -643,7 +784,7 @@ final class VoiceConversation {
         VenueCalendar.NewBooking wanted = new VenueCalendar.NewBooking(
                 chat.sportId, chat.startsAt, chat.lengthMinutes, chat.name, null, quote.priceRon());
         UUID key = chat.bookingKey;
-        return ask(Texts.t(chat, "Shall I book ", "Rezerv ") + what + cost + "?", () -> {
+        return ask("book", Texts.t(chat, "Shall I book ", "Rezerv ") + what + cost + "?", () -> {
             VenueCalendar.Outcome o = session.calendar.book(venue.id(), wanted, key);
             chat.restart(true);
             return booked(venue, o);
@@ -732,7 +873,13 @@ final class VoiceConversation {
             throw new Assistant.Refused("The player said no, so nothing was done. Ask what they want instead.");
         }
         question = null;
-        return q.yes.get();
+        return yes(q);
+    }
+
+    private String yes(Question q) {
+        String result = q.yes.get();
+        did = true;
+        return result;
     }
 
     private void forget() {
