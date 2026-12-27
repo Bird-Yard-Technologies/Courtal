@@ -7,7 +7,6 @@ import java.sql.Timestamp;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +40,11 @@ class GameNotifications {
     private record GameInfo(UUID organiserId, String organiserName, String titleEn, String titleRo) {
         String title(Language lang) {
             return lang == Language.ro ? titleRo : titleEn;
+        }
+
+        /** Their first name; "Organizatorul" when they deleted their account, which cancels the game. */
+        String organiser(Language lang) {
+            return organiserName != null ? organiserName : lang == Language.ro ? "Organizatorul" : "The organiser";
         }
     }
 
@@ -87,7 +91,7 @@ class GameNotifications {
                         e.gameId(),
                         null,
                         e.gameId().toString(),
-                        (lang, n) -> NotificationTexts.gameChanged(lang, g.organiserName(), g.title(lang)));
+                        (lang, n) -> NotificationTexts.gameChanged(lang, g.organiser(lang), g.title(lang)));
             }
         });
     }
@@ -104,7 +108,7 @@ class GameNotifications {
                         e.gameId(),
                         null,
                         e.gameId().toString(),
-                        (lang, n) -> NotificationTexts.gameCancelled(lang, g.organiserName(), g.title(lang)));
+                        (lang, n) -> NotificationTexts.gameCancelled(lang, g.organiser(lang), g.title(lang)));
             }
         });
     }
@@ -121,8 +125,8 @@ class GameNotifications {
                     null,
                     e.gameId().toString(),
                     (lang, n) -> e.reminder()
-                            ? NotificationTexts.paymentReminder(lang, g.organiserName(), e.amountRon(), g.title(lang))
-                            : NotificationTexts.paymentRequest(lang, g.organiserName(), e.amountRon(), g.title(lang)));
+                            ? NotificationTexts.paymentReminder(lang, g.organiser(lang), e.amountRon(), g.title(lang))
+                            : NotificationTexts.paymentRequest(lang, g.organiser(lang), e.amountRon(), g.title(lang)));
         });
     }
 
@@ -185,7 +189,7 @@ class GameNotifications {
                     null,
                     null,
                     e.gameId().toString(),
-                    (lang, n) -> NotificationTexts.removedFromGame(lang, g.organiserName(), g.title(lang)));
+                    (lang, n) -> NotificationTexts.removedFromGame(lang, g.organiser(lang), g.title(lang)));
         });
     }
 
@@ -201,8 +205,8 @@ class GameNotifications {
                 null,
                 gameId.toString(),
                 (lang, n) -> accepted
-                        ? NotificationTexts.requestAccepted(lang, g.organiserName(), g.title(lang))
-                        : NotificationTexts.requestDeclined(lang, g.organiserName(), g.title(lang)));
+                        ? NotificationTexts.requestAccepted(lang, g.organiser(lang), g.title(lang))
+                        : NotificationTexts.requestDeclined(lang, g.organiser(lang), g.title(lang)));
     }
 
     /** D8: the next game of a series is out; last time's players are asked to confirm their spot. */
@@ -235,7 +239,7 @@ class GameNotifications {
                 Map.of("id", gameId),
                 (rs, i) -> new GameInfo(
                         rs.getObject("organiser_id", UUID.class),
-                        Objects.requireNonNullElse(rs.getString("first_name"), "?"),
+                        rs.getString("first_name"),
                         rs.getString("title_en"),
                         rs.getString("title_ro")));
     }

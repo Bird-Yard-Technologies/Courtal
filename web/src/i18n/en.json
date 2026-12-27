@@ -492,7 +492,7 @@
     "deleteAccount": "Delete account",
     "signOut": "Sign out",
     "deleteTitle": "Delete your account?",
-    "deleteBody": "Your profile, badges and history are deleted, and your coming court bookings are cancelled. This cannot be undone.",
+    "deleteBody": "Your profile, badges and history are deleted. The games you organise and your coming court bookings are cancelled, and the players are told. This cannot be undone.",
     "keep": "Keep it",
     "deleteFailed": "Your account could not be deleted. Try again.",
     "signOutFailed": "You could not be signed out. Try again.",

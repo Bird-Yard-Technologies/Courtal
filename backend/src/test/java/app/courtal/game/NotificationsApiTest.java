@@ -152,6 +152,39 @@ class NotificationsApiTest extends GameTestSupport {
         assertThat(inbox(andrei).get("unreadCount").asInt()).isZero();
     }
 
+    /** Nobody else could change or cancel the game, and its link would still offer a spot (COURTAL-363). */
+    @Test
+    void deletingTheAccountCancelsTheGamesItOrganisesAndTellsThePlayers() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", true, "fwd").put("repeat", "weekly"));
+        ok(joinByLink(mara, game, "mid"));
+        ok(ask(ioana, game, "fwd"));
+        JsonNode played = create(andrei, football(tomorrow, "10:00", false));
+        moveToThePast(played);
+        JsonNode maras = create(mara, football(tomorrow, "21:00", false));
+
+        assertThat(call(andrei.token(), "DELETE", "/api/v1/me?confirm=true", null)
+                        .statusCode())
+                .isEqualTo(204);
+
+        assertThat(texts(mara)).first().isEqualTo("game_cancelled: Organizatorul a anulat Fotbal 6v6");
+        assertThat(texts(ioana)).first().isEqualTo("game_cancelled: The organiser cancelled Football 6v6");
+        assertThat(status(game)).isEqualTo("cancelled");
+        assertThat(status(played)).isNotEqualTo("cancelled");
+        assertThat(status(maras)).isEqualTo("scheduled");
+        assertThat(jdbc.queryForObject(
+                        "SELECT s.status FROM game_series s JOIN games g ON g.series_id = s.id WHERE g.id = ?::uuid",
+                        String.class,
+                        game.get("id").asString()))
+                .isEqualTo("ended");
+    }
+
+    private String status(JsonNode game) {
+        return jdbc.queryForObject(
+                "SELECT status FROM games WHERE id = ?::uuid",
+                String.class,
+                game.get("id").asString());
+    }
+
     /** The Leave dialog promises "{name} gets a message and your spot opens up." */
     @Test
     void leavingTellsTheOrganiserWhichSpotOpened() throws Exception {
