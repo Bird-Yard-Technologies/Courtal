@@ -8488,7 +8488,7 @@ components:
     PublicInvite:
       type: object
       description: What anyone with the link may see. First names and open spots only.
-      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus, notes]
+      required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus, gameId, notes]
       properties:
         code:
           type: string
@@ -8542,6 +8542,10 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MyInviteStatus"
             - type: "null"
+        gameId:
+          type: [string, "null"]
+          format: uuid
+          description: The game, to open it in the app. `null` when `myStatus` is `null`.
         notes:
           type: [string, "null"]
           description: |
@@ -13394,6 +13398,7 @@ components:
           - firstName: Ioana
             positionId: fwd
         myStatus: null
+        gameId: null
         notes: "No slide tackles. Bring a light and a dark shirt."
     Me:
       summary: A player who signed up with email and set one sport

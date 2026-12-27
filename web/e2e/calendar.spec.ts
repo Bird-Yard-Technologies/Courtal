@@ -95,6 +95,10 @@ test("cancelling asks first, and says when the player gets a message", async ({ 
   await page.keyboard.press("Enter");
   await card(page, "Ionescu D.").getByRole("button", { name: "Anulează" }).click();
   await expect(question(page)).toContainText("jucătorul primește un mesaj pe WhatsApp");
+  // Colours are only right once it has faded in.
+  await question(page).evaluate((dialog) =>
+    Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   expect((await new AxeBuilder({ page }).include('[role="alertdialog"]').analyze()).violations).toEqual([]);
   await question(page).getByRole("button", { name: "Anulează" }).click();
   await expect(tile(page, "Ionescu D.")).toHaveCount(0);

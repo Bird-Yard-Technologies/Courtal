@@ -136,6 +136,7 @@ class InviteApiTest extends IntegrationTest {
         assertThat(open(invite, "fwd")).isEqualTo(4);
         assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("andrei", "Vlad");
         assertThat(invite.get("myStatus").isNull()).isTrue();
+        assertThat(invite.get("gameId").isNull()).isTrue();
         assertThat(r.body()).doesNotContain("@").doesNotContain("example.com").doesNotContain("userId");
 
         assertThat(json.readTree(read(code, null, "en").body()).get("title").asString())
@@ -163,6 +164,13 @@ class InviteApiTest extends IntegrationTest {
 
         JsonNode invite = json.readTree(read(code, ioana, null).body());
         assertThat(invite.get("myStatus").asString()).isEqualTo("accepted");
+        // Someone in the game can open it; everyone else only sees the invite.
+        assertThat(invite.get("gameId").asString())
+                .isEqualTo(json.readTree(r.body()).get("gameId").asString());
+        assertThat(json.readTree(read(code, newPlayer(), null).body())
+                        .get("gameId")
+                        .isNull())
+                .isTrue();
         assertThat(open(invite, "def")).isEqualTo(2);
 
         HttpResponse<String> twice = join(code, ioana, "{\"positionId\":\"mid\"}");

@@ -28,6 +28,21 @@ export function byStart(a: { startsAt: string }, b: { startsAt: string }): numbe
   return a.startsAt.localeCompare(b.startsAt);
 }
 
+const IN_THE_GAME: ReadonlyArray<MyGame["myStatus"]> = [
+  "accepted",
+  "requested",
+  "to_confirm",
+  "signed_up",
+  "reserve",
+];
+
+/** The coming games you are in or asked to join, soonest first and those without a time last (COURTAL-316). */
+export function joinedGames(games: readonly MyGame[]): MyGame[] {
+  return games
+    .filter((game) => game.status === "scheduled" && IN_THE_GAME.includes(game.myStatus))
+    .sort((a, b) => (a.startsAt ?? "9").localeCompare(b.startsAt ?? "9"));
+}
+
 /** The games you organise this week that have a time: scheduled, and starting on one of the week's days. */
 export function organisedThisWeek(games: readonly MyGame[], week: readonly string[]): TimedGame[] {
   return games

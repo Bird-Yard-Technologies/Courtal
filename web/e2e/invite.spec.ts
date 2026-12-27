@@ -42,7 +42,9 @@ const example = {
   ] as { positionId: string | null; open: number }[],
   players: [{ firstName: "Andrei", positionId: "gk" as string | null }],
   myStatus: null as string | null,
+  gameId: null as string | null,
 };
+const GAME_ID = "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a";
 type Invite = typeof example;
 
 const later: Partial<Invite> = {
@@ -90,7 +92,7 @@ async function answerJoin(page: Page, answer: () => Fulfil): Promise<Join> {
 }
 
 const joined = (status: "accepted" | "requested", positionId: string | null) => ({
-  json: { gameId: "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a", status, positionId },
+  json: { gameId: GAME_ID, status, positionId },
 });
 
 async function openInvite(page: Page, path = `/g/${CODE}`) {
@@ -271,6 +273,7 @@ test.describe("The invite page, signed out", () => {
         page.getByText("This link does not lead to a game. Check it with the person who sent it."),
       ).toBeVisible();
       await expect(joinButton(page)).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Open Courtal" })).toHaveAttribute("href", "/");
     }
     await expectLayoutOk(page);
     const results = await new AxeBuilder({ page }).analyze();
@@ -394,9 +397,12 @@ test.describe("The invite page, signed in", () => {
 
   test("shows You're in when you already are, and that you asked when you wait", async ({ page }) => {
     let myStatus = "accepted";
-    await answerInvite(page, () => ({ myStatus }));
+    await answerInvite(page, () => ({ myStatus, gameId: GAME_ID }));
     await openInvite(page);
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
+    const open = page.getByRole("link", { name: "Open the game" });
+    await expect(open).toHaveAttribute("href", `/games?sheet=game:${GAME_ID}`);
+    await expectLayoutOk(page);
     await expect(page.getByRole("link", { name: "Add to calendar" })).toBeVisible();
     await expect(spots(page)).toHaveCount(0);
     await expect(joinButton(page)).toHaveCount(0);
@@ -405,6 +411,21 @@ test.describe("The invite page, signed in", () => {
     await page.reload();
     await expect(page.getByRole("heading", { level: 2, name: "You asked to join." })).toBeVisible();
     await expect(page.getByText("Waiting for Andrei to accept you")).toBeVisible();
+    await expect(open).toBeVisible();
+  });
+
+  test("leads from joining to the game and its chat (COURTAL-316)", async ({ page }) => {
+    await answerInvite(page, () => ({}));
+    await answerJoin(page, () => joined("accepted", "def"));
+    await openInvite(page);
+    await spots(page)
+      .getByRole("radio", { name: /^Defender/ })
+      .check();
+    await joinButton(page).click();
+    await page.getByRole("link", { name: "Open the game" }).click();
+    const game = page.locator('dialog[data-sheet="game"]');
+    await expect(game).toHaveAttribute("data-state", "open");
+    await expect(page).toHaveURL(new RegExp(`/games\\?sheet=game(:|%3A)${GAME_ID}`));
   });
 
   test("shows the organiser what the players see, without Join", async ({ page }) => {
@@ -432,6 +453,7 @@ test.describe("The invite page, signed in", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Football 6v6");
       await expect(spots(page)).toHaveCount(0);
       await expect(joinButton(page)).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Open Courtal" })).toHaveAttribute("href", "/games");
       await expectLayoutOk(page);
     });
   }

@@ -13,7 +13,13 @@ import { useMe } from "@/lib/me";
 import type { HomeReference, LevelId } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
 
-import { organisedCardContent, organisedLaterCardContent, type MyGame, type OpenGame } from "./card";
+import {
+  joinedCardContent,
+  organisedCardContent,
+  organisedLaterCardContent,
+  type MyGame,
+  type OpenGame,
+} from "./card";
 import { GroupsSection } from "../groups/GroupsSection";
 import { SignUpCards } from "../groups/SignUpCards";
 import styles from "./games.module.css";
@@ -23,6 +29,7 @@ import {
   dotsFor,
   forSport,
   gamesCount,
+  joinedGames,
   onDay,
   openForSport,
   organisedLater,
@@ -134,9 +141,29 @@ function useOrganised(signedIn: boolean): { games: MyGame[]; details: Record<str
   return { games, details };
 }
 
+/** The coming games you are in or asked to join (COURTAL-316). Empty when they could not be loaded. */
+function useJoined(signedIn: boolean): MyGame[] {
+  const version = useMyGamesVersion();
+  const [games, setGames] = useState<MyGame[]>([]);
+  useEffect(() => {
+    if (!signedIn) return;
+    let current = true;
+    browserApi()
+      .GET("/api/v1/me/games", { params: { query: { role: "joined", limit: 100 } } })
+      .then(({ data }) => {
+        if (current && data) setGames(joinedGames(data.items));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [signedIn, version]);
+  return games;
+}
+
 /**
  * The Games tab (screenshot 14-games): this week's open games near you, as a calendar or a list, filtered by
- * sport, with the games you organise among them. The view, sport and day are kept in the URL.
+ * sport, with the games you organise and the ones you joined among them. The view, sport and day are kept in the URL.
  */
 export function GamesScreen({ reference }: { reference: HomeReference }) {
   const messages = useMessages();
@@ -150,6 +177,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
   const loaded = useOpenGames(me?.cityId, today);
   const open = meState.status === "failed" ? null : loaded;
   const organised = useOrganised(!!me);
+  const allJoined = useJoined(!!me);
 
   // The filter starts on the main sport, as the prototype's main sport menu sets it.
   const sport = query.sport ?? me?.mainSport ?? "all";
@@ -164,9 +192,13 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
   const later = today
     ? organisedLater(organised.games, candidateDays, today).filter((game) => forSport(game, sport))
     : [];
-  const forFilter = open ? openForSport(open, sport) : [];
+  // A game you joined shows once, among yours, also when it is open to everyone.
+  const joined = allJoined.filter((game) => forSport(game, sport));
+  const joinedIds = new Set(allJoined.map((game) => game.id));
+  const joinedTimed = joined.filter((game): game is TimedGame => game.startsAt !== null);
+  const forFilter = open ? openForSport(open, sport).filter((game) => !joinedIds.has(game.id)) : [];
 
-  // Your own game opens as the organiser sheet.
+  // Your own game opens as the organiser sheet, one you joined as the game sheet.
   const openMine = (game: MyGame) => openSheet(`${GAME_SHEET}:${game.id}`);
 
   const openCard = (game: OpenGame) => <OpenGameCard game={game} reference={reference} />;
@@ -198,10 +230,24 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
     />
   );
 
+  const joinedCard = (game: MyGame) => {
+    // The open games also say its level.
+    const listed = open?.find((other) => other.id === game.id);
+    return listed ? (
+      openCard({ ...listed, myStatus: game.myStatus })
+    ) : (
+      <GameCard
+        {...joinedCardContent(game, reference, messages.gameCard, language)}
+        onClick={() => openMine(game)}
+      />
+    );
+  };
+
   const strip = week.map((d) => {
     const openCount = onDay(forFilter, d.date).length;
-    const mineToday = onDay(mine, d.date).length > 0;
-    const count = openCount + onDay(mine, d.date).length;
+    const mineCount = onDay(mine, d.date).length + onDay(joinedTimed, d.date).length;
+    const mineToday = mineCount > 0;
+    const count = openCount + mineCount;
     return {
       date: d.date,
       initial: d.initial,
@@ -216,7 +262,8 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
 
   const dayMine = day ? onDay(mine, day) : [];
   const dayOpen = day ? onDay(forFilter, day) : [];
-  const dayTotal = dayMine.length + dayOpen.length;
+  const dayJoined = day ? onDay(joinedTimed, day) : [];
+  const dayTotal = dayMine.length + dayJoined.length + dayOpen.length;
 
   return (
     <div className={styles.page}>
@@ -262,6 +309,9 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
               {dayMine.map((game) => (
                 <li key={game.id}>{mineCard(game, true)}</li>
               ))}
+              {dayJoined.map((game) => (
+                <li key={game.id}>{joinedCard(game)}</li>
+              ))}
               {dayOpen.map((game) => (
                 <li key={game.id}>{openCard(game)}</li>
               ))}
@@ -285,6 +335,18 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
                 ))}
                 {later.map((game) => (
                   <li key={game.id}>{laterCard(game)}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {joined.length ? (
+            <section aria-labelledby="games-you-joined">
+              <h2 id="games-you-joined" className={`text-section-title ${styles.listTitle}`}>
+                {t.joined}
+              </h2>
+              <ul className={styles.cards}>
+                {joined.map((game) => (
+                  <li key={game.id}>{joinedCard(game)}</li>
                 ))}
               </ul>
             </section>

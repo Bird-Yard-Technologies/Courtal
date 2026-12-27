@@ -88,6 +88,7 @@
     "noGamesDay": "No open games this day.",
     "noGamesWeek": "No open games this week.",
     "organisedByYou": "Organised by you",
+    "joined": "Games you joined",
     "playersNeeded": "Players needed",
     "failed": "Open games could not be loaded.",
     "signUpTitle": "Sign up"
@@ -678,7 +679,9 @@
     "gameFull": "This game is full.",
     "positionFull": "That position just filled up. Pick another one.",
     "failed": "You could not join the game. Try again.",
-    "yours": "This is your game. Your players see this page."
+    "yours": "This is your game. Your players see this page.",
+    "openGame": "Open the game",
+    "openApp": "Open Courtal"
   },
   "chat": {
     "title": "Group chat",
