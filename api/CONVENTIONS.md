@@ -93,8 +93,8 @@ Every error is problem+json (RFC 9457), with `Content-Type: application/problem+
 
 | `type` (after `https://courtal.app/problems/`) | Status | When |
 |---|---|---|
-| `validation` | 400 | A field is missing or wrong |
-| `bad-request` | 400 | The body cannot be read |
+| `validation` | 400 | A field is missing, wrong or of the wrong type, in the body or the address |
+| `bad-request` | 400 | The body cannot be read at all, for example JSON that stops in the middle |
 | `unauthorized` | 401 | Not signed in, or the session expired |
 | `forbidden` | 403 | Signed in, but not allowed (for example, not the organiser) |
 | `not-found` | 404 | Nothing there, or the user may not see it |

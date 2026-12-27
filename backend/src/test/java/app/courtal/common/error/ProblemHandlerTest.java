@@ -70,6 +70,38 @@ class ProblemHandlerTest extends IntegrationTest {
                 .isEqualTo("https://courtal.app/problems/bad-request");
     }
 
+    /** COURTAL-314. */
+    @Test
+    void aValueThatDoesNotFitNamesItsField() throws Exception {
+        String[][] cases = {
+            {"/test/typed", "{\"count\":\"many\"}", "count"},
+            {"/test/typed", "{\"choice\":\"THREE\"}", "choice"},
+            {"/test/typed", "{\"day\":\"2026-13-40\"}", "day"},
+            {"/test/typed", "{\"id\":\"x\"}", "id"},
+            {"/test/typed", "{\"count\":{\"a\":1}}", "count"},
+            {"/test/typed", "{\"parts\":[{\"minutes\":60},{\"minutes\":\"long\"}]}", "parts[1].minutes"},
+            {"/test/asks", "", "from"},
+            {"/test/asks?from=yesterday", "", "from"},
+        };
+        for (String[] c : cases) {
+            HttpResponse<String> response = post(c[0], c[1]);
+            assertThat(response.statusCode()).as(c[1]).isEqualTo(400);
+            JsonNode body = json.readTree(response.body());
+            assertThat(body.get("type").asString()).as(c[1]).isEqualTo("https://courtal.app/problems/validation");
+            assertThat(body.get("errors")).hasSize(1);
+            assertThat(body.get("errors").get(0).get("field").asString()).isEqualTo(c[2]);
+            assertThat(response.body()).doesNotContain("java").doesNotContain("jackson");
+        }
+        // Nothing to name in a body that is not an object, or stops in the middle.
+        for (String unreadable : new String[] {"[]", "{\"parts\":[{\"minutes\":", ""}) {
+            assertThat(json.readTree(post("/test/typed", unreadable).body())
+                            .get("type")
+                            .asString())
+                    .as(unreadable)
+                    .isEqualTo("https://courtal.app/problems/bad-request");
+        }
+    }
+
     @Test
     void unexpectedErrorHidesInternals() throws Exception {
         HttpResponse<String> response = post("/test/boom", "");

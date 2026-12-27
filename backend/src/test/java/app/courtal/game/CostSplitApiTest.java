@@ -161,7 +161,7 @@ class CostSplitApiTest extends GameTestSupport {
 
         assertProblem(setSplit(andrei, game, 0, "cash", null), 400, "validation");
         // An unknown enum value in a JSON body makes the body unreadable, as everywhere in the API.
-        assertProblem(setSplit(andrei, game, 100, "bitcoin", null), 400, "bad-request");
+        assertProblem(setSplit(andrei, game, 100, "bitcoin", null), 400, "validation");
         assertProblem(
                 call(
                         andrei.token(),
