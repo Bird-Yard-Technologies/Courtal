@@ -200,7 +200,8 @@ class ManagementSettingsTest extends ManagementTestSupport {
         in.putArray("extras").add(price(all, "20:00", "22:00", null, 10));
         JsonNode saved = ok(call(ana.token(), "PUT", "/api/v1/management/prices", in));
         assertThat(saved).isEqualTo(in);
-        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null)).path("prices"))
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/venue", null))
+                        .path("prices"))
                 .isEqualTo(in);
 
         JsonNode b = book(ana, court, day, "15:00", 120, "Ionescu D.");
