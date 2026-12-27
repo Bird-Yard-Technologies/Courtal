@@ -491,8 +491,10 @@ class Assistant {
                 Texts.day(chat, Texts.localDay(old.startsAt())) + ", " + Texts.hours(old.startsAt(), old.endsAt());
         String text = Texts.t(
                 chat,
-                "Moved: now " + now + ", at " + venue.name() + ". It was " + before + ".",
-                "Am mutat rezervarea: acum " + now + ", la " + venue.name() + ". Înainte era " + before + ".");
+                "Moved: now " + now + ", at " + venue.name() + ". It was " + before + "."
+                        + (b.priceRon() > 0 ? " The price is " + Texts.lei(chat, b.priceRon()) + "." : ""),
+                "Am mutat rezervarea: acum " + now + ", la " + venue.name() + ". Înainte era " + before + "."
+                        + (b.priceRon() > 0 ? " Prețul e " + Texts.lei(chat, b.priceRon()) + "." : ""));
         work.proposal = new Result(Kind.REPLY, text, null);
         return "Moved. The bot tells the player. Write nothing.";
     }
@@ -540,6 +542,9 @@ class Assistant {
             o.put("day", Texts.day(work.chat, Texts.localDay(b.startsAt())));
             o.put("hours", Texts.hours(b.startsAt(), b.endsAt()));
             o.put("status", b.status());
+            if (b.priceRon() > 0) {
+                o.put("price", Texts.lei(work.chat, b.priceRon()));
+            }
             out.add(o);
         }
         return out.isEmpty() ? "The player has no upcoming bookings." : json.writeValueAsString(out);
@@ -579,10 +584,14 @@ class Assistant {
             String when = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
             text = Texts.t(chat, "Cancelled: " + when + ".", "Am anulat: " + when + ".");
         } else if ("too-late-to-cancel".equals(o.refusal())) {
-            text = Texts.t(
-                    chat,
-                    "It's too late to cancel here. Call the venue.",
-                    "E prea târziu să anulezi aici. Sună la bază.");
+            text = calendar.upcoming("+" + chat.phone).stream()
+                    .filter(b -> b.id().equals(id))
+                    .findFirst()
+                    .flatMap(b -> calendar.venue(b.venueId()).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
+                    .orElse(Texts.t(
+                            chat,
+                            "It's too late to cancel here. Call the venue.",
+                            "E prea târziu să anulezi aici. Sună la bază."));
         } else {
             text = Texts.t(
                     chat,

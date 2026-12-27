@@ -12,7 +12,8 @@ import java.util.UUID;
  */
 interface VenueCalendar {
 
-    record Venue(UUID id, String slug, String name, List<Court> courts, Rules rules) {
+    /** {@code phone} is the venue's own booking number from Courtal's list, or {@code null}. */
+    record Venue(UUID id, String slug, String name, String phone, List<Court> courts, Rules rules) {
 
         /** The sports of the venue's courts, in the order the courts list them. */
         List<String> sportIds() {
@@ -35,6 +36,12 @@ interface VenueCalendar {
 
     record Slot(Instant startsAt, Instant endsAt, List<UUID> courtIds) {}
 
+    /**
+     * What a player gets for a free time: the first free court, and the price of the whole booking in lei, or 0 when
+     * the venue set none. {@code memberUntil} is the last day of their membership when the price is a member's.
+     */
+    record Quote(String courtName, int priceRon, LocalDate memberUntil) {}
+
     record Booking(
             UUID id,
             UUID venueId,
@@ -44,11 +51,25 @@ interface VenueCalendar {
             Instant endsAt,
             String status,
             String customerName,
-            String customerPhone) {}
+            String customerPhone,
+            int priceRon,
+            boolean member) {}
 
-    record NewBooking(String sportId, Instant startsAt, int lengthMinutes, String customerName, String customerPhone) {}
+    /** {@code priceRon} is what the player was told, so that another price is refused; {@code null} if nothing was. */
+    record NewBooking(
+            String sportId,
+            Instant startsAt,
+            int lengthMinutes,
+            String customerName,
+            String customerPhone,
+            Integer priceRon) {
 
-    /** A booking made or cancelled, or the calendar's reason why not ({@code slot-taken}, {@code too-soon}...). */
+        NewBooking(String sportId, Instant startsAt, int lengthMinutes, String customerName, String customerPhone) {
+            this(sportId, startsAt, lengthMinutes, customerName, customerPhone, null);
+        }
+    }
+
+    /** A booking made or cancelled, or the calendar's reason why not ({@code slot-taken}, {@code price-changed}...). */
     record Outcome(Booking booking, String refusal) {
 
         static Outcome of(Booking booking) {
@@ -76,6 +97,9 @@ interface VenueCalendar {
     Optional<Venue> venue(UUID id);
 
     List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes);
+
+    /** The court and price of one of {@link #availability}'s times, for the player with this phone number. */
+    Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone);
 
     Outcome book(UUID venueId, NewBooking booking, UUID idempotencyKey);
 

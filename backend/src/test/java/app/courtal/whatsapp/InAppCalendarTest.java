@@ -198,6 +198,18 @@ class InAppCalendarTest extends IntegrationTest {
                 .isEqualTo(130);
         Outcome other = calendar.book(venue, tennis("20:00", 60, "+40700000002"), UUID.randomUUID());
         assertThat(store.booking(other.booking().id()).orElseThrow().priceRon()).isEqualTo(150);
+
+        // The player hears the same price before booking, and another one is refused.
+        VenueCalendar.Slot slot =
+                calendar.availability(venue, day, "tennis", 60).getFirst();
+        VenueCalendar.Quote quote = calendar.quote(venue, slot, 60, "+40700000001");
+        assertThat(quote.priceRon()).isEqualTo(130);
+        assertThat(quote.memberUntil()).isEqualTo(day);
+        assertThat(calendar.quote(venue, slot, 60, "+40700000002"))
+                .isEqualTo(new VenueCalendar.Quote(quote.courtName(), 150, null));
+        VenueCalendar.NewBooking asked =
+                new VenueCalendar.NewBooking("tennis", slot.startsAt(), 60, "Andrei", "+40700000001", 150);
+        assertThat(calendar.book(venue, asked, UUID.randomUUID()).refusal()).isEqualTo("price-changed");
     }
 
     @Test

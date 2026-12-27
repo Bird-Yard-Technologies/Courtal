@@ -144,14 +144,17 @@ class AssistantTest {
 
         assertThat(model.lastContext).contains("2026-12-17 THURSDAY (tomorrow)").contains("Romanian");
         assertThat(model.answers.getFirst().content()).contains("\"venue_id\":\"" + VENUE + "\"");
-        assertThat(booked.body())
-                .isEqualTo("Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00, la Baza demo Courtal, pe numele "
-                        + "Andrei. Baza demo Courtal vede numele și numărul tău de telefon.");
+        assertThat(booked.body()).isEqualTo("""
+                        Gata, ai rezervat: Teren 1, joi 17 decembrie, 19:00-20:00, la Baza demo Courtal, pe numele Andrei.
+                        100 de lei. Plătești la bază.
+                        Poți anula aici până joi 17 decembrie la 15:00.
+                        Baza demo Courtal vede numele și numărul tău de telefon.""");
         assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
         UUID id = calendar.upcoming("+" + ANDREI).getFirst().id();
         assertThat(booked.choices()).containsExactly("c:" + id);
 
-        assertThat(tap("c:" + id, "Anulează").body()).startsWith("Am anulat:");
+        assertThat(tap("c:" + id, "Anulează").body()).startsWith("Anulez rezervarea: Teren 1");
+        assertThat(tap("cy:" + id, "Anulează").body()).startsWith("Am anulat:");
         assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
     }
 
@@ -180,7 +183,7 @@ class AssistantTest {
 
         assertThat(moved.body())
                 .isEqualTo("Am mutat rezervarea: acum Teren 1, joi 17 decembrie, 20:00-21:00, la Baza demo Courtal. "
-                        + "Înainte era joi 17 decembrie, 19:00-20:00.");
+                        + "Înainte era joi 17 decembrie, 19:00-20:00. Prețul e 100 de lei.");
         assertThat(calendar.upcoming("+" + ANDREI)).singleElement().satisfies(b -> {
             assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-17T18:00:00Z"));
             assertThat(b.customerName()).isEqualTo("Andrei");
@@ -337,8 +340,8 @@ class AssistantTest {
         assertThat(model.answers.getFirst().content()).contains(mine.toString()).contains("19:00-20:00");
         assertThat(ask.body())
                 .isEqualTo("Anulez rezervarea: Teren 1, vineri 18 decembrie, 19:00-20:00, la Baza demo " + "Courtal?");
-        assertThat(ask.choices()).containsExactly("c:" + mine, "keep");
-        assertThat(tap("c:" + mine, "Anulează").body()).startsWith("Am anulat:");
+        assertThat(ask.choices()).containsExactly("cy:" + mine, "keep");
+        assertThat(tap("cy:" + mine, "Anulează").body()).startsWith("Am anulat:");
         assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
     }
 

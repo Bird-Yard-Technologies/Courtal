@@ -1,7 +1,10 @@
 package app.courtal.whatsapp;
 
 import app.courtal.whatsapp.VenueCalendar.Booking;
+import app.courtal.whatsapp.WhatsAppSender.Choice;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,8 +38,8 @@ class CalendarEvents {
         }
         String language = chats.languageOf(phone);
         Chat chat = new Chat(phone, language != null ? language : phone.startsWith("40") ? "ro" : "en", false);
-        String venue =
-                calendar.venue(b.venueId()).map(VenueCalendar.Venue::name).orElse("");
+        VenueCalendar.Venue place = calendar.venue(b.venueId()).orElse(null);
+        String venue = place == null ? "" : place.name();
         String who = venue.isEmpty() ? Texts.t(chat, "The venue", "Baza") : venue;
         String when = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
         String text = switch (type) {
@@ -67,8 +70,20 @@ class CalendarEvents {
             }
             default -> null;
         };
-        if (text != null) {
-            sender.text(phone, text);
+        if (text == null) {
+            return;
         }
+        if (place != null && place.phone() != null) {
+            text += Texts.t(chat, " Questions? ", " Ai întrebări? ") + Texts.call(chat, place);
+        }
+        // The next step, one tap away: another booking there, or what the player has now.
+        List<Choice> next = new ArrayList<>();
+        if (type.equals("booking_moved") || type.equals("booking_confirmed")) {
+            next.add(new Choice("c:" + b.id(), Texts.t(chat, "Cancel it", "Anulează")));
+        } else if (place != null) {
+            next.add(new Choice("v:" + place.id(), Texts.t(chat, "Pick another time", "Alege altă oră")));
+        }
+        next.add(new Choice("menu:mine", Texts.t(chat, "My bookings", "Rezervările mele")));
+        sender.buttons(phone, text, next);
     }
 }
