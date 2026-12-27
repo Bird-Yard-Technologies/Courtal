@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -8,14 +7,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, CourtalSymbol, showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { openSheet, parseEntry, useSheetStack } from "@/components/sheet";
+import { MapCredit } from "@/components/shell";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
 import type { TimeWindowId } from "@/lib/reference";
 import { useToday } from "@/lib/use-today";
-
-import clujLight from "@/components/shell/images/cluj-light.svg";
 
 import { OpenGameCard } from "../game/OpenGameCard";
 import { useCityName } from "../place/place-api";
@@ -144,15 +142,6 @@ function Pulse() {
   );
 }
 
-/** One screen of the Cluj map, over Home's shorter one. It is decoration, so screen readers skip it. */
-function ResultsMap({ searching = false }: { searching?: boolean }) {
-  return (
-    <div className={searching ? `${styles.map} ${styles.mapSearching}` : styles.map} aria-hidden="true">
-      <Image src={clujLight} alt="" unoptimized />
-    </div>
-  );
-}
-
 export type ResultsScreenProps = {
   requestId: string;
   reference: RequestsReference;
@@ -245,7 +234,6 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
   if (justSent || waiting || !request || !loaded) {
     return (
       <div className={styles.searching} aria-busy={!justSent || undefined}>
-        <ResultsMap searching />
         {header}
         {justSent ? (
           <div className={styles.searchingBody}>
@@ -256,6 +244,7 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
                 <p className={styles.findingText}>{summary(request, reference, t, language)}</p>
               ) : null}
             </div>
+            <MapCredit />
           </div>
         ) : null}
       </div>
@@ -350,7 +339,6 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
 
   return (
     <div className={styles.results}>
-      <ResultsMap />
       <div className={styles.resultsHead}>
         <h1 className={`text-screen-title ${styles.resultsTitle}`} aria-live="polite">
           {resultsTitle(count, t, language)}
@@ -433,6 +421,8 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
       >
         {t.cancelRequest}
       </button>
+
+      <MapCredit />
 
       <ConfirmDialog
         open={confirming}

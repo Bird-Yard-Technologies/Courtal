@@ -184,64 +184,17 @@
   opacity: 0.5;
 }
 
-/* ---------- The map behind searching and the results ---------- */
+/* ---------- Over the map ---------- */
 
-/*
- * One screen of map from the top, over Home's shorter one, as in the prototype. On a window wider than the
- * column it reaches 60 px past each side and fades out there, as Home's does.
- */
-.map {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: -1;
-  height: 100lvh;
-  overflow: hidden;
-  background: var(--color-paper);
-  pointer-events: none;
-}
-
-.map img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-
-.map::after {
+/* Home's map shows here too (COURTAL-263), under a little more Paper: there is more to read at the top. */
+.searching::before,
+.results::before {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(250, 250, 247, 0.15) 0%,
-    rgba(250, 250, 247, 0.35) 40%,
-    rgba(250, 250, 247, 0.7) 80%,
-    var(--color-paper) 100%
-  );
-}
-
-.mapSearching::after {
-  background: linear-gradient(
-    180deg,
-    rgba(250, 250, 247, 0.45) 0%,
-    rgba(250, 250, 247, 0.45) 80%,
-    var(--color-paper) 100%
-  );
-}
-
-@media (min-width: 640px) {
-  .map {
-    left: -60px;
-    right: -60px;
-    mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
-  }
-
-  .map img {
-    object-position: center 20%;
-  }
+  z-index: -1;
+  background: rgba(250, 250, 247, 0.45);
+  pointer-events: none;
 }
 
 /* ---------- Searching ---------- */
@@ -264,6 +217,11 @@
   align-items: center;
   justify-content: center;
   padding-bottom: 12px;
+}
+
+/* The map's credit, close to the card so it stays above the tab bar on a short screen. */
+.searchingBody > a {
+  margin-top: 4px;
 }
 
 /* 260 px in the prototype, smaller on a short screen so the card under it stays above the tab bar. */
