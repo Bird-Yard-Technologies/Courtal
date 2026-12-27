@@ -1501,10 +1501,10 @@
     "untilStart": "The start",
     "before": "{time} before",
     "onlyToday": "Only today",
-    "dayOne": "{n} day",
+    "dayOne": "1 day",
     "dayOther": "{n} days",
     "dayMany": "{n} days",
-    "hourOne": "{n} hour",
+    "hourOne": "1 hour",
     "hourOther": "{n} hours",
     "hourMany": "{n} hours"
   }
