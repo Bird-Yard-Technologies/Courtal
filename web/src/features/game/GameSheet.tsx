@@ -97,6 +97,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   const { detail, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
+      myGamesChanged();
     }
     refreshOwn.current();
   });
@@ -153,6 +154,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         // Asked: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: "requested" });
         noteStatus(game.id, "requested");
+        myGamesChanged();
         // The sheet now asks "Get told when you are accepted?" (COURTAL-80).
         offerPush("asked", game.id);
       } else {
@@ -199,6 +201,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         // You are out: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: null });
         noteStatus(game.id, null);
+        myGamesChanged();
         // A game that is not open to everyone is gone once you are out of it.
         if ((await reload()).kind === "gone") closeGame(game.id);
       } else {
@@ -302,6 +305,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       if (data) {
         replace(data);
         noteStatus(game.id, data.myStatus);
+        myGamesChanged();
         showToast(t.confirmed);
       } else {
         // Cancelled, over, or the spot is gone: say which, and show how things are.

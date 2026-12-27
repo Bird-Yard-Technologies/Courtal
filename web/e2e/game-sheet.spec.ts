@@ -610,6 +610,44 @@ test.describe("Game sheet", () => {
     expect(server.spotDeleted).toBe(1);
   });
 
+  test("a game you leave goes from your profile's list at once (COURTAL-317)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    await page.route("**/api/v1/me/games?role=joined*", (route: Route) =>
+      route.fulfill({
+        json: {
+          items:
+            server.status === "accepted"
+              ? [
+                  {
+                    id: GAME_ID,
+                    title: "Football 6v6",
+                    sportId: "football",
+                    venue: FAGET,
+                    startsAt: "2026-12-17T18:30:00Z",
+                    status: "scheduled",
+                    myStatus: "accepted",
+                    organiserFirstName: "Vlad",
+                    filled: 9,
+                    total: 12,
+                    waitingRequests: 0,
+                  },
+                ]
+              : [],
+          nextCursor: null,
+        },
+      }),
+    );
+    await page.goto(`/profile?sheet=game:${GAME_ID}`);
+    const games = page.locator("section").filter({ has: page.getByRole("heading", { name: "Your games" }) });
+    await expect(games).toContainText("Football 6v6");
+
+    await sheet(page).getByRole("button", { name: "Leave this game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await confirm.getByRole("button", { name: "Leave" }).click();
+    await expect(toast(page, "You left the game")).toBeVisible();
+    await expect(games).not.toContainText("Football 6v6");
+  });
+
   test("leaving before the game's late time says nothing about it (COURTAL-192)", async ({
     page,
     baseURL,

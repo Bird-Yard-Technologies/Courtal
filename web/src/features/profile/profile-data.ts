@@ -99,8 +99,8 @@ export type ProfileData = {
 /** What the Profile tab shows, from the backend (COURTAL-53, 69, 88 and 89). Nothing loads while signed out. */
 export function useProfileData(signedIn: boolean): ProfileData {
   const joinedVersion = useJoinedVersion();
-  // Goes up when a game of yours changes on the organiser sheet: accepted, edited, cancelled.
-  const organisedVersion = useMyGamesVersion();
+  // Goes up when a game changes on its sheet: accepted, edited, cancelled, or left by you.
+  const gamesVersion = useMyGamesVersion();
   const api = browserApi();
   const key = (name: string) => (signedIn ? name : null);
 
@@ -117,8 +117,8 @@ export function useProfileData(signedIn: boolean): ProfileData {
       async (cursor) =>
         (await api.GET("/api/v1/me/games", { params: { query: { role, limit: 100, cursor } } })).data,
     );
-  const joined = useLoaded(key("joined"), games("joined"), joinedVersion);
-  const organised = useLoaded(key("organised"), games("organised"), organisedVersion);
+  const joined = useLoaded(key("joined"), games("joined"), joinedVersion + gamesVersion);
+  const organised = useLoaded(key("organised"), games("organised"), gamesVersion);
 
   // Only a game with "Find one later" needs its details, for the days it could be on. Only its organiser
   // can read them, so a game you joined that has no time yet shows no day.
