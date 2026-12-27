@@ -53,7 +53,8 @@ class AssistantLiveTest {
                     JsonMapper.builder().build(),
                     new FakeBudget()),
             BotTest.NO_VOICE,
-            new FakeBudget());
+            new FakeBudget(),
+            null);
 
     private BotTest.Sent write(String from, String text) {
         bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), from, "Andrei", text, null));

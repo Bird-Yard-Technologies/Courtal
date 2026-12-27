@@ -34,6 +34,7 @@
 -- Everything the players made, everyone's, the admins' who also play included. Without CASCADE: a new table that
 -- points to one of these and is not listed stops the reset, instead of being emptied unseen.
 TRUNCATE TABLE
+    ai_links,
     ai_usage,
     attendance_records,
     blocks,
@@ -71,6 +72,8 @@ TRUNCATE TABLE
     user_activity_days,
     user_badges,
     whatsapp_chats,
+    whatsapp_link_codes,
+    whatsapp_links,
     whatsapp_seen_messages;
 
 -- Accounts that manage no venue, with their sign-ins and links.

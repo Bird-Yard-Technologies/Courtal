@@ -255,7 +255,8 @@ class InAppCalendarTest extends IntegrationTest {
                         JsonMapper.builder().build(),
                         new FakeBudget()),
                 BotTest.NO_VOICE,
-                new FakeBudget());
+                new FakeBudget(),
+                null);
         String phone = "40700000077";
         java.util.function.BiConsumer<String, String> tap = (choice, title) -> bot.handle(
                 new IncomingMessage("wamid." + UUID.randomUUID(), phone, "Andrei", title, sender.newest(choice)));

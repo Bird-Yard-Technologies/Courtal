@@ -2975,9 +2975,9 @@ paths:
       operationId: startWhatsAppLink
       summary: Get a WhatsApp link with a one-time code
       description: |
-        Opens a chat with Courtal's bot with the code typed in. Sending it from their own WhatsApp links that number to
-        this account. The code works once, for 15 minutes, and a new one replaces it. A number linked to another
-        account moves to this one after a confirmation in the chat.
+        Opens a chat with Courtal's bot with the code typed in. When the player sends it from their own WhatsApp, the
+        bot names this account and asks whether to link the number to it; a number linked to another account moves to
+        this one. The code works once, for 15 minutes, and a new one replaces it.
       responses:
         "200":
           description: The link to open.
