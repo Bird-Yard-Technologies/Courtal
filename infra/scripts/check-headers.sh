@@ -41,8 +41,15 @@ docker start "$name-pretend" "$name" >/dev/null
 headers() {
 	docker exec "$name" wget -q -S -O /dev/null --header "Host: $1" "http://localhost$2" 2>&1 | tr -d '\r'
 }
+# Whether the answer has this in it. Not through a pipe: grep -q stops reading at the first match, and with pipefail that
+# could count as a failure.
+has() {
+	local got
+	got=$(headers "$1" "$2") || true
+	grep -qF -- "$3" <<<"$got"
+}
 for _ in $(seq 1 20); do
-	headers localhost /page | grep -q "200 OK" && break
+	has localhost /page "200 OK" && break
 	sleep 0.5
 done
 
@@ -62,11 +69,11 @@ for host in localhost management.localhost; do
 		! grep -qiE "^ *(Server|X-Powered-By):" <<<"$got" || fail "$host$path says what it runs on"
 	done
 	# What the website and the backend send themselves stays.
-	headers "$host" /page | grep -q "script-src 'self'" || fail "$host/page lost its own script rules"
-	headers "$host" /api/v1/version | grep -q "no-referrer" || fail "$host/api lost its own Referrer-Policy"
+	has "$host" /page "script-src 'self'" || fail "$host/page lost its own script rules"
+	has "$host" /api/v1/version "no-referrer" || fail "$host/api lost its own Referrer-Policy"
 done
-headers localhost /page | grep -q "microphone=(self)" || fail "the assistant may not ask for the microphone"
-headers management.localhost /page | grep -q "microphone=()" || fail "the venue calendar may ask for the microphone"
+has localhost /page "microphone=(self)" || fail "the assistant may not ask for the microphone"
+has management.localhost /page "microphone=()" || fail "the venue calendar may ask for the microphone"
 
 [ "$failed" = 0 ] && echo "All security headers are there."
 exit "$failed"
