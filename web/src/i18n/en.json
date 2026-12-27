@@ -1001,6 +1001,8 @@
     "discard": "Discard",
     "actionFailed": "That did not work. Try again.",
     "notUpdated": "The calendar could not be updated.",
+    "loading": "Loading the bookings",
+    "notLoaded": "The bookings could not be loaded.",
     "booking": "Booking",
     "block": "Block",
     "kind": "What to add",

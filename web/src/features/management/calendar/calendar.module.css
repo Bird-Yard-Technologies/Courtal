@@ -151,6 +151,71 @@
   font-size: 0.875rem;
 }
 
+/* While the bookings are on their way. Not for a moment's wait, which would only flicker. */
+.loading {
+  position: sticky;
+  top: 45%;
+  left: 0;
+  z-index: 3;
+  width: 100%;
+  height: 1.5rem;
+  /* Over the grid, without moving it down. */
+  margin: 0 0 -1.5rem;
+  font-weight: 600;
+  text-align: center;
+  animation: appear 1ms 200ms both;
+}
+
+.grid[data-loading] .column::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--m-blocked);
+  animation:
+    appear 1ms 200ms both,
+    breathe 1.4s 200ms ease-in-out infinite alternate;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes breathe {
+  to {
+    background: var(--m-blocked-stripe);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid[data-loading] .column::after {
+    animation: appear 1ms 200ms both;
+  }
+}
+
+/* In place of the grid, when the day could not be loaded. */
+.noDay {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  border-top: 1px solid var(--m-border);
+  text-align: center;
+}
+
+.noDay p {
+  margin: 0;
+  font-weight: 500;
+}
+
 /* Everything below is placed by --at and --long, in hours from the first one shown. */
 .times {
   position: sticky;

@@ -76,7 +76,7 @@ export function TimeGrid({
   label: string;
   narrow?: boolean;
   schedule: Schedule;
-  /** The bookings are still on their way. */
+  /** The bookings are still on their way: the grid is grey, and nothing in it can be clicked. */
   busy: boolean;
   /** Empty spots start every `step` minutes and are `length` long where there is room. */
   spot: { step: number; length: number };
@@ -175,8 +175,15 @@ export function TimeGrid({
       aria-busy={busy || undefined}
       tabIndex={0}
     >
+      {/* An empty grid would look like a free day (COURTAL-327). */}
+      {busy && (
+        <p role="status" className={styles.loading}>
+          {t.loading}
+        </p>
+      )}
       <div
         className={styles.grid}
+        data-loading={busy || undefined}
         data-narrow={narrow || undefined}
         style={{ "--courts": columns.length, "--hours": hours } as CSSProperties}
       >

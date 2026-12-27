@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { components } from "../src/lib/api/schema";
 
@@ -66,6 +66,8 @@ export type Calendar = {
   members: Schemas["CourtMember"][];
   /** While true, the schedule gets no answer. */
   down?: boolean;
+  /** The schedule's answers wait for this. */
+  hold?: Promise<void>;
 };
 
 const courtsOf = (count: number) =>
@@ -145,10 +147,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     route.fulfill({ json: { members: calendar.members } }),
   );
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ status: 204 }));
-  await page.route("**/api/v1/management/schedule?*", (route) => {
+  await page.route("**/api/v1/management/schedule?*", async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const [from, to] = [query.get("from")!, query.get("to")!];
     calendar.asked.push(from);
+    await calendar.hold;
     if (calendar.down) return route.abort();
     const { courts: columns, bookings, blocks } = calendar.schedule;
     const dates: string[] = [];
@@ -301,3 +304,9 @@ export async function spotAt(page: Page, court: number, time: string) {
     { court, hour: h + m / 60 },
   );
 }
+
+/** Waits until something has faded in: its colours are only right then. */
+export const fadedIn = (element: Locator) =>
+  element.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
