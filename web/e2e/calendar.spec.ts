@@ -83,7 +83,9 @@ test("cancelling asks first, and says when the player gets a message", async ({ 
   // Added by hand: nobody gets a message.
   await tile(page, "Iarina").click();
   await card(page, "Iarina").getByRole("button", { name: "Anulează" }).click();
-  await expect(question(page)).toContainText("Iarina, 19:00-20:00. Terenul devine liber.");
+  await expect(question(page)).toContainText(
+    "Iarina, joi, 17 decembrie, 19:00-20:00, Teren 1. Terenul devine liber.",
+  );
   await expect(question(page)).not.toContainText("mesaj");
   await question(page).getByRole("button", { name: "Păstreaz-o" }).click();
   await expect(question(page)).toHaveCount(0);

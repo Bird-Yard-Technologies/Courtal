@@ -4,8 +4,8 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/chrome";
 import { format } from "@/i18n";
-import { useMessages } from "@/i18n/client";
-import { bucharestTime } from "@/lib/dates";
+import { useLanguage, useMessages } from "@/i18n/client";
+import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
 import { Button, SmallCard } from "../ui";
 import styles from "./calendar.module.css";
@@ -63,6 +63,7 @@ export function CancelQuestion({
   onConfirm: () => void;
 }) {
   const t = useMessages().management;
+  const language = useLanguage();
   const name = booking.customerName ?? t.noName;
   return (
     <ConfirmDialog
@@ -70,7 +71,9 @@ export function CancelQuestion({
       title={t.cancelTitle}
       body={format(booking.source === "whatsapp" ? t.cancelWhatsApp : t.cancelBody, {
         name,
+        day: spokenDate(bucharestDate(booking.startsAt), language),
         time: timesOf(booking),
+        court: booking.courtName,
       })}
       cancelLabel={t.keep}
       confirmLabel={t.cancel}
@@ -128,6 +131,7 @@ export function BookingCard({
             (canCall ? <a href={`tel:${phone}`}>{phoneText(phone)}</a> : <span>{phoneText(phone)}</span>)}
         </p>
         <p className={styles.when}>{time}</p>
+        {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
       </div>
       {!booking.paid && (
         <Button

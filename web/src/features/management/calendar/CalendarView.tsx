@@ -323,6 +323,7 @@ export function CalendarView() {
           }
           schedule={schedule && { dates, day: schedule }}
           today={today}
+          now={now}
           onChoose={(next) => {
             setChosen(next);
             // The calendar follows what is chosen: its day, and in the week its court too.

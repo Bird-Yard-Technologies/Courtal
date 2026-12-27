@@ -8,6 +8,7 @@ import {
   dayTitle,
   emptySchedule,
   instantOf,
+  isOpen,
   nextFree,
   phoneText,
   priceOf,
@@ -329,5 +330,23 @@ describe("the days the panel offers (COURTAL-322)", () => {
     expect(new Set(days).size).toBe(days.length);
     expect([...days].sort()).toEqual(days);
     expect(dayChoices("2026-12-27", "2030-06-01")).toContain("2030-06-01");
+  });
+});
+
+describe("whether a court is open (COURTAL-328)", () => {
+  it("needs the whole time, and joins opening times that touch", () => {
+    const day = schedule({
+      hours: [
+        ["08:00", "12:00"],
+        ["12:00", "14:00"],
+        ["16:00", "22:00"],
+      ],
+    });
+    const open = (from: number, to: number, courtId = "1") =>
+      isOpen(day, { courtId, date: DATE, from: from * 60, to: to * 60 });
+    expect([open(8, 9), open(11, 13), open(16, 22)]).toEqual([true, true, true]);
+    expect([open(7, 9), open(13, 15), open(14, 16), open(21, 23), open(9, 10, "2")]).toEqual(
+      Array(5).fill(false),
+    );
   });
 });

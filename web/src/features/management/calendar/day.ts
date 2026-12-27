@@ -115,6 +115,11 @@ export function shownHours(schedule: Schedule, places: Place[]): Span {
   return shown ?? PLAIN_DAY;
 }
 
+/** Whether a court is open for a whole time of a day, also across two opening times that touch. */
+export function isOpen(schedule: Schedule, { courtId, date, from, to }: Place & Span): boolean {
+  return closedIn({ from, to }, openOn(schedule, courtId, date)).length === 0;
+}
+
 /** The parts of `shown` a court is closed in: before opening, the midday break, after closing. */
 export function closedIn(shown: Span, open: Span[]): Span[] {
   const closed: Span[] = [];

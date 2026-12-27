@@ -402,6 +402,16 @@
   white-space: nowrap;
 }
 
+/* Whoever booked did not come. Screen readers hear it in the booking's name. */
+.tile[data-no-show] .name {
+  text-decoration: line-through;
+}
+
+.noShow {
+  color: var(--m-danger);
+  font-weight: 500;
+}
+
 .tile[data-tone="due"] {
   background-color: var(--m-due);
 }
@@ -431,6 +441,7 @@
 /* ---------- The small card ---------- */
 .who,
 .when,
+.noShow,
 .problem {
   margin: 0;
 }
