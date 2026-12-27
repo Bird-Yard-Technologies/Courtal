@@ -141,6 +141,16 @@ interface VenueCalendar {
 
     Optional<Venue> venue(UUID id);
 
+    /** The venue of a booking that was already made, also when it takes no new ones here any more (COURTAL-370). */
+    default Optional<Venue> venueOf(Booking b) {
+        return venue(b.venueId());
+    }
+
+    /** A venue of Courtal's list by its link's word, when it takes no bookings here. */
+    default Optional<Venue> notHere(String slug) {
+        return Optional.empty();
+    }
+
     List<Slot> availability(UUID venueId, LocalDate day, String sportId, int lengthMinutes);
 
     /** The court and price of one of {@link #availability}'s times, for the player with this phone number. */

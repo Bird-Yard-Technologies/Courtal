@@ -42,7 +42,7 @@ class CalendarEvents {
         }
         String language = chats.languageOf(phone);
         Chat chat = new Chat(phone, language != null ? language : phone.startsWith("40") ? "ro" : "en", false);
-        VenueCalendar.Venue place = calendar.venue(b.venueId()).orElse(null);
+        VenueCalendar.Venue place = calendar.venueOf(b).orElse(null);
         String venue = place == null ? "" : place.name();
         String who = venue.isEmpty() ? Texts.t(chat, "The venue", "Baza") : venue;
         String when = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
@@ -90,8 +90,8 @@ class CalendarEvents {
         List<Choice> next = new ArrayList<>();
         if (!type.equals("booking_cancelled") && !type.equals("booking_declined")) {
             next.add(new Choice("c:" + b.id(), Texts.t(chat, "Cancel it", "Anulează")));
-        } else if (place != null) {
-            next.add(new Choice("v:" + place.id(), Texts.t(chat, "Pick another time", "Alege altă oră")));
+        } else if (calendar.venue(b.venueId()).isPresent()) {
+            next.add(new Choice("v:" + b.venueId(), Texts.t(chat, "Pick another time", "Alege altă oră")));
         }
         next.add(new Choice("menu:mine", Texts.t(chat, "My bookings", "Rezervările mele")));
         return answer(sender.sendButtons(phone, text, next));

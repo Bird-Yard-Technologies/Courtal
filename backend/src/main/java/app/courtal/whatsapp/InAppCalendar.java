@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The venue calendar inside the app (COURTAL-243, decision D31): the bot asks it what its {@link VenueCalendar} asks,
- * and books into the same tables the venue's admins see. Only venues with WhatsApp turned on exist for the bot, and
+ * and books into the same tables the venue's admins see. Only venues with WhatsApp turned on take bookings from the bot, and
  * bookings without a phone number are never given to it.
  *
  * <p>{@link #forAccount} is the same for a signed-in player (COURTAL-302), with the venues that take bookings in the app.
@@ -138,6 +138,18 @@ class InAppCalendar implements VenueCalendar {
     @Override
     public Optional<Venue> venue(UUID id) {
         return store.venue(id).filter(this::takes).map(this::venue);
+    }
+
+    @Override
+    public Optional<Venue> venueOf(Booking b) {
+        return store.venue(b.venueId()).map(this::venue);
+    }
+
+    @Override
+    public Optional<Venue> notHere(String slug) {
+        return store.venueBySlug(slug)
+                .filter(v -> v.courtalVenueId() != null && !takes(v))
+                .map(this::venue);
     }
 
     @Override

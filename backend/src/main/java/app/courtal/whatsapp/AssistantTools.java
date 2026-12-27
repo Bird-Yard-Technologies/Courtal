@@ -511,7 +511,7 @@ class AssistantTools {
                 .filter(b -> b.id().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new Refused("That is not one of the player's upcoming bookings. Call my_bookings."));
-        Venue venue = session.calendar.venue(old.venueId()).orElseThrow(() -> new Refused("The venue is gone."));
+        Venue venue = session.calendar.venueOf(old).orElseThrow(() -> new Refused("The venue is gone."));
         int length = in.get("length_minutes") == null
                 ? (int) Duration.between(old.startsAt(), old.endsAt()).toMinutes()
                 : length(venue, in);
@@ -622,7 +622,7 @@ class AssistantTools {
                     "venue",
                     names.computeIfAbsent(
                             b.venueId(),
-                            id -> session.calendar.venue(id).map(Venue::name).orElse("")));
+                            id -> session.calendar.venueOf(b).map(Venue::name).orElse("")));
             o.put("court", b.courtName());
             o.put("sport", b.sportId());
             o.put("date", Texts.localDay(b.startsAt()).toString());
@@ -675,7 +675,7 @@ class AssistantTools {
                     .filter(b -> b.id().equals(id))
                     .findFirst()
                     .flatMap(b ->
-                            session.calendar.venue(b.venueId()).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
+                            session.calendar.venueOf(b).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
                     .orElse(Texts.t(
                             chat,
                             "It's too late to cancel here. Call the venue.",
