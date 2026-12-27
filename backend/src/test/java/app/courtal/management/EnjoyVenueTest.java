@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Enjoy in the calendar (COURTAL-268): three courts in winter, five in summer, closed to players, the club's prices. */
+/** Enjoy in the calendar (COURTAL-268): three courts in winter, five in summer, open to players, the club's prices. */
 class EnjoyVenueTest extends ManagementTestSupport {
 
     @Autowired
@@ -48,7 +48,7 @@ class EnjoyVenueTest extends ManagementTestSupport {
     }
 
     @Test
-    void enjoyIsAddedOnceAndClosedToPlayers() {
+    void enjoyIsAddedOnceAndOpenToPlayers() {
         LocalDate december = LocalDate.of(2026, 12, 27);
         Clock clock =
                 Clock.fixed(december.atTime(12, 0).atZone(Availability.ZONE).toInstant(), Availability.ZONE);
@@ -58,7 +58,8 @@ class EnjoyVenueTest extends ManagementTestSupport {
 
         CalendarStore.Venue v = store.venueBySlug("enjoy").orElseThrow();
         assertThat(v.courtalVenueId()).isEqualTo("enjoy");
-        assertThat(v.whatsappEnabled()).isFalse();
+        assertThat(v.whatsappEnabled()).isTrue();
+        assertThat(v.appBookingsEnabled()).isTrue();
         assertThat(v.lengthsMinutes()).containsExactly(60, 90, 120);
         List<Court> courts = store.courts(v.id(), true);
         assertThat(courts).hasSize(5);

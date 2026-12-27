@@ -94,7 +94,7 @@ final class CourtTalk {
     private static final Pattern HOUR = Pattern.compile("(\\d{1,2})(?:[:.h](\\d{2}))?.*");
 
     /** How many venues are looked at when the player named none. */
-    private static final int MOST = 50;
+    private static final int MOST = 4;
 
     /** A venue's own page for booking, for the screen. */
     record Link(String venue, String url) {}
@@ -525,15 +525,15 @@ final class CourtTalk {
         return null;
     }
 
-    /** The venues in their city, with their sport, that can be booked here. */
+    /** The first venues in their city, with their sport, that can be booked here: at most {@link #MOST}. */
     private List<Venue> here(Session session) {
         Map<UUID, String> cities = session.calendar.cityIds();
         return session.calendar.names().stream()
                 .filter(n ->
                         city == null || cities.getOrDefault(n.id(), city.id()).equals(city.id()))
-                .limit(MOST)
                 .flatMap(n -> session.calendar.venue(n.id()).stream())
                 .filter(v -> sport == null || v.sportIds().contains(sport))
+                .limit(MOST)
                 .toList();
     }
 
@@ -593,7 +593,8 @@ final class CourtTalk {
         String names = either(chat, here.stream().limit(3).map(Venue::name).toList());
         String more = either(chat, others);
         if (others.isEmpty()) {
-            return Texts.t(chat, "At which venue" + in + ": ", "La ce bază" + in + ": ") + names + "?";
+            String some = here.size() > 3 ? Texts.t(chat, ", such as ", ", de exemplu ") : ": ";
+            return Texts.t(chat, "At which venue", "La ce bază") + in + some + names + "?";
         }
         return here.isEmpty()
                 ? Texts.t(

@@ -6,7 +6,6 @@ import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
-import app.courtal.management.DemoVenue;
 import app.courtal.management.PlayerBookings;
 import app.courtal.place.Places;
 import app.courtal.user.Language;
@@ -79,7 +78,7 @@ class InAppCalendar implements VenueCalendar {
     private boolean takes(CalendarStore.Venue v) {
         return account == null
                 ? v.whatsappEnabled()
-                : v.appBookingsEnabled() && v.courtalVenueId() != null || players.demoFor(v, account);
+                : v.appBookingsEnabled() && v.courtalVenueId() != null || players.trialFor(v, account);
     }
 
     private PlayerBookings.Player player(String name, String phone) {
@@ -95,13 +94,10 @@ class InAppCalendar implements VenueCalendar {
 
     @Override
     public List<VenueNames.Name> names() {
-        return jdbc
-                .query(
-                        "SELECT id, name FROM managed_venues WHERE " + bookable() + " ORDER BY name LIMIT 500",
-                        (rs, i) -> new VenueNames.Name(rs.getObject("id", UUID.class), rs.getString("name")))
-                .stream()
-                .filter(n -> !DemoVenue.ID.equals(n.id()) || venue(n.id()).isPresent())
-                .toList();
+        return jdbc.query(
+                "SELECT id, name FROM managed_venues WHERE " + bookable()
+                        + " ORDER BY trial_of IS NOT NULL, name LIMIT 500",
+                (rs, i) -> new VenueNames.Name(rs.getObject("id", UUID.class), rs.getString("name")));
     }
 
     @Override
@@ -158,9 +154,11 @@ class InAppCalendar implements VenueCalendar {
     @Override
     public Map<UUID, String> cityIds() {
         Map<UUID, String> out = new HashMap<>();
-        jdbc.query("SELECT m.id, v.city_id FROM managed_venues m JOIN venues v ON v.id = m.courtal_venue_id", rs -> {
-            out.put(rs.getObject("id", UUID.class), rs.getString("city_id"));
-        });
+        jdbc.query(
+                "SELECT m.id, v.city_id FROM managed_venues m JOIN venues v ON v.id IN (m.courtal_venue_id, m.trial_of)",
+                rs -> {
+                    out.put(rs.getObject("id", UUID.class), rs.getString("city_id"));
+                });
         return out;
     }
 
@@ -173,7 +171,7 @@ class InAppCalendar implements VenueCalendar {
                        v.city_id, v.booking_url,
                        ARRAY(SELECT s.sport_id FROM venue_sports s WHERE s.venue_id = v.id ORDER BY s.sport_id) AS sports
                 FROM venues v
-                WHERE NOT EXISTS (SELECT 1 FROM managed_venues m WHERE m.courtal_venue_id = v.id AND m.id = ANY (?))
+                WHERE NOT EXISTS (SELECT 1 FROM managed_venues m WHERE v.id IN (m.courtal_venue_id, m.trial_of) AND m.id = ANY (?))
                 ORDER BY v.name, v.id
                 LIMIT 5000
                 """,
@@ -191,11 +189,16 @@ class InAppCalendar implements VenueCalendar {
                 (Object) here.toArray(UUID[]::new));
     }
 
-    /** The venues this player may be able to book, in SQL; the demo venue only if {@link #takes} says so too. */
+    /** The venues this player can book, in SQL. The team's trials end once the venue takes bookings itself. */
     private String bookable() {
-        return account == null
-                ? "whatsapp_enabled"
-                : "(app_bookings_enabled AND courtal_venue_id IS NOT NULL OR id = '" + DemoVenue.ID + "')";
+        if (account == null) {
+            return "whatsapp_enabled";
+        }
+        String open = "app_bookings_enabled AND courtal_venue_id IS NOT NULL";
+        return players.tries(account)
+                ? "(" + open + " OR trial_of IS NOT NULL AND NOT EXISTS (SELECT 1 FROM managed_venues own"
+                        + " WHERE own.courtal_venue_id = managed_venues.trial_of AND own.app_bookings_enabled))"
+                : open;
     }
 
     @Override
@@ -205,10 +208,9 @@ class InAppCalendar implements VenueCalendar {
                 SELECT id FROM managed_venues
                 WHERE %s
                   AND %s LIKE ?
-                ORDER BY name
+                ORDER BY trial_of IS NOT NULL, name
                 LIMIT 10
                 """.formatted(bookable(), Accents.sql("name")), UUID.class, Accents.anywhere(text));
-        // Those this player cannot book, such as the demo venue, fall out here.
         return ids.stream().map(this::venue).flatMap(Optional::stream).toList();
     }
 
@@ -402,11 +404,10 @@ class InAppCalendar implements VenueCalendar {
 
     /** The number people book at, or the address, from the venue's page in Courtal's list. */
     private String listed(CalendarStore.Venue v, String column) {
-        return v.courtalVenueId() == null
+        return v.listedAs() == null
                 ? null
                 : jdbc
-                        .queryForList(
-                                "SELECT " + column + " FROM venues WHERE id = ?", String.class, v.courtalVenueId())
+                        .queryForList("SELECT " + column + " FROM venues WHERE id = ?", String.class, v.listedAs())
                         .stream()
                         .filter(p -> p != null && !p.isBlank())
                         .findFirst()

@@ -23,8 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * them covered and open in winter, 08:00 to 22:00 every day, with the club's prices. Made once, at start, when it is
  * missing; after that its staff change it in the calendar and nothing here touches it again.
  *
- * <p>WhatsApp starts off: players can book once the staff have entered the bookings they already have, or a court
- * would be booked twice. Its first admin is invited with {@code infra/scripts/add-venue.py --venue-id}.
+ * <p>Players can book from the start, with every court free (decision D38). Its first admin is invited with {@code infra/scripts/add-venue.py --venue-id}.
  */
 @Component
 @Order(110)
@@ -78,8 +77,8 @@ class EnjoyVenue implements ApplicationRunner {
 
     private void create() {
         jdbc.update("""
-                INSERT INTO managed_venues (id, slug, name, courtal_venue_id)
-                VALUES (?, 'enjoy', 'Clubul de Tenis „Enjoy”', (SELECT id FROM venues WHERE id = 'enjoy'))
+                INSERT INTO managed_venues (id, slug, name, app_bookings_enabled, whatsapp_enabled, courtal_venue_id)
+                VALUES (?, 'enjoy', 'Clubul de Tenis „Enjoy”', TRUE, TRUE, (SELECT id FROM venues WHERE id = 'enjoy'))
                 """, ID);
         List<UUID> summerOnly = new ArrayList<>();
         for (int n = 1; n <= 5; n++) {

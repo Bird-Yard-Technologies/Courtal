@@ -79,7 +79,7 @@ The venue calendar (decision D31, COURTAL-246) is the same website and backend o
    ```
    Then `docker compose -f docker-compose.prod.yml up -d proxy backend`.
 3. **Check:** https://management.courtal.ro shows the calendar's sign-in page with a valid certificate.
-4. **Venues and admins:** the team adds them with `python infra/scripts/add-venue.py` (COURTAL-234). The demo venue for pitches (slug `demo`) is made at start; `scripts/reset-demo.sh` on the server puts it back as new after a pitch.
+4. **Venues and admins:** the team adds them with `python infra/scripts/add-venue.py` (COURTAL-234). Until a venue joins, only the team's accounts can book its trial calendar, made at start with placeholder courts, hours and prices (decision D38).
 
 The calendar's tables are in the same database, so the nightly backup holds them; `scripts/restore-check.sh` lists them when it restores.
 
