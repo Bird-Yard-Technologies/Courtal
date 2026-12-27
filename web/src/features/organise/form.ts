@@ -14,7 +14,11 @@ export const LATE_HOURS: readonly LateCancelHours[] = [2, 6, 12, 24, 48];
 
 /** Someone in a spot: the organiser, a friend added by name, or someone from "people you played with". */
 export type Spot =
-  { kind: "you" } | { kind: "name"; name: string } | { kind: "friend"; userId: string; firstName: string };
+  | { kind: "you" }
+  | { kind: "name"; name: string }
+  | { kind: "friend"; userId: string; firstName: string }
+  /** Someone who joined by themselves, in an edited game: their spot is theirs, whatever the edit changes. */
+  | { kind: "joined"; userId: string | null; firstName: string; positionId: string | null };
 
 /** One row of "Players". `positionId` is null for the single row of a game without positions. */
 export type Row = { positionId: string | null; labelId: string; total: number };
@@ -112,6 +116,23 @@ export function rowsOf(
 function emptySlots(rows: Row[]): Spot[][] {
   return rows.map((_, i) => (i === 0 ? [{ kind: "you" }] : []));
 }
+
+/** The same people in other rows: you first, those who joined at their position when it is there, then the rest. */
+function placed(rows: Row[], people: readonly Spot[]): Spot[][] {
+  const slots = emptySlots(rows);
+  const free = (i: number) => i >= 0 && slots[i].length < rows[i].total;
+  const joined = people.filter((spot) => spot.kind === "joined");
+  const others = people.filter((spot) => spot.kind !== "joined" && spot.kind !== "you");
+  for (const spot of [...joined, ...others]) {
+    const own = spot.kind === "joined" ? rows.findIndex((row) => row.positionId === spot.positionId) : -1;
+    const row = free(own) ? own : rows.findIndex((_, i) => free(i));
+    if (row >= 0) slots[row].push(spot);
+  }
+  return slots;
+}
+
+/** Those who joined by themselves: another sport or format starts the players again, but not them. */
+const joinedIn = (state: OrganiseState) => state.slots.flat().filter((spot) => spot.kind === "joined");
 
 /** A new form. `sportId` is the user's main sport when they have one. */
 export function initialState(reference: OrganiseReference, sportId?: string, cityId?: string): OrganiseState {
@@ -364,25 +385,16 @@ export function makeReducer(reference: OrganiseReference) {
           // A group is of one sport.
           groupId: sport.id === state.sportId ? state.groupId : null,
         };
-        return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
+        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)), closedRows: [] };
       }
       case "format": {
         const next = { ...state, formatId: action.formatId, adding: null };
-        return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
+        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)), closedRows: [] };
       }
       case "positions": {
         // Keep everyone: all in one row without positions, or back into positions in order with them.
-        const people = state.slots.flat();
         const next = { ...state, positionsOn: action.on, adding: null, closedRows: [] };
-        const rows = rowsOf(reference, next);
-        const slots: Spot[][] = rows.map(() => []);
-        slots[0].push({ kind: "you" });
-        for (const spot of people) {
-          if (spot.kind === "you") continue;
-          const row = rows.findIndex((r, i) => slots[i].length < r.total);
-          if (row >= 0) slots[row].push(spot);
-        }
-        return { ...next, slots };
+        return { ...next, slots: placed(rowsOf(reference, next), state.slots.flat()) };
       }
       case "level":
         return { ...state, levelId: action.levelId };
@@ -401,7 +413,7 @@ export function makeReducer(reference: OrganiseReference) {
       }
       case "remove": {
         const spot = state.slots[action.row]?.[action.index];
-        if (!spot || spot.kind === "you") return state;
+        if (!spot || spot.kind === "you" || spot.kind === "joined") return state;
         const slots = state.slots.map((r, i) =>
           i === action.row ? r.filter((_, j) => j !== action.index) : r,
         );
@@ -516,7 +528,8 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     for (const spot of row) {
       if (spot.kind === "you") organiserPositionId = positionOf(i);
       else if (spot.kind === "name") namedPlayers.push({ positionId: positionOf(i), name: spot.name });
-      else namedPlayers.push({ positionId: positionOf(i), userId: spot.userId });
+      else if (spot.kind === "friend") namedPlayers.push({ positionId: positionOf(i), userId: spot.userId });
+      // Those who joined keep their spots without being sent.
     }
   });
 

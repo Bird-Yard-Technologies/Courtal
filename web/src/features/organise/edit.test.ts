@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { organiseReference } from "@/lib/reference/seed";
 
-import { asksScope, editable, editInput, hidesRepeat, stateFromGame, type Game } from "./edit";
-import { canCreate, toGameInput } from "./form";
+import { asksScope, editInput, hidesRepeat, stateFromGame, type Game } from "./edit";
+import { canCreate, makeReducer, toGameInput } from "./form";
 
 const reference = organiseReference("en");
 const TODAY = "2026-12-10";
@@ -242,12 +242,34 @@ describe("Edit game", () => {
     });
   });
 
-  it("can be used for a game whose other players were added by name, and not yet when someone joined", () => {
-    expect(editable(football())).toBe(true);
-    expect(
-      editable(
-        football({ roster: [{ positionId: "gk", total: 2, filled: 2, players: [you, joined("Dan")] }] }),
-      ),
-    ).toBe(false);
+  describe("with someone who joined by themselves", () => {
+    const mihai = { ...joined("Mihai"), joined: true };
+    const theirs = { kind: "joined", userId: mihai.userId, firstName: "Mihai", positionId: "mid" };
+    const game = football({
+      roster: [
+        { positionId: "gk", total: 2, filled: 1, players: [you] },
+        { positionId: "mid", total: 4, filled: 1, players: [mihai] },
+      ],
+    });
+    const state = stateFromGame(reference, game, TODAY);
+    const change = makeReducer(reference);
+
+    it("shows them at their position, and does not send them", () => {
+      expect(state.slots.map((row) => row.map((spot) => spot.kind))).toEqual([["you"], [], ["joined"], []]);
+      expect(state.slots[2]).toEqual([theirs]);
+      expect(toGameInput(reference, state).namedPlayers).toEqual([]);
+    });
+
+    it("does not take them out", () => {
+      expect(change(state, { type: "remove", row: 2, index: 0 }).slots[2]).toEqual([theirs]);
+    });
+
+    it("keeps them when the positions or the format change", () => {
+      const without = change(state, { type: "positions", on: false });
+      expect(without.slots).toEqual([[{ kind: "you" }, theirs]]);
+      expect(change(without, { type: "positions", on: true }).slots[2]).toEqual([theirs]);
+      // Football 5v5 has no midfielders: the server refuses that, and the form still shows who is in.
+      expect(change(state, { type: "format", formatId: "5v5" }).slots.flat()).toContainEqual(theirs);
+    });
   });
 });

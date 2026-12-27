@@ -290,9 +290,14 @@ test.describe("Game sheet", () => {
     await expect(s.getByRole("button", { name: "Pick a position first" })).toBeDisabled();
 
     // The picker comes before the players.
-    const pickerTop = (await picker.boundingBox())!.y;
-    const playersTop = (await s.getByRole("list", { name: "Players" }).boundingBox())!.y;
-    expect(pickerTop).toBeLessThan(playersTop);
+    const list = await s.getByRole("list", { name: "Players" }).elementHandle();
+    // In one go: the sheet may still be sliding up.
+    expect(
+      await picker.evaluate(
+        (el, other) => el.getBoundingClientRect().top < other!.getBoundingClientRect().top,
+        list,
+      ),
+    ).toBe(true);
 
     const players = s.getByRole("list", { name: "Players" }).getByRole("listitem");
     await expect(players).toHaveCount(8);

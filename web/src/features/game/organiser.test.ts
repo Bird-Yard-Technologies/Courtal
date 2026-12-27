@@ -4,7 +4,6 @@ import { messagesFor } from "@/i18n/messages";
 
 import type { GameDetail, PlayerSummary } from "./detail";
 import {
-  canEditYet,
   doneText,
   isMine,
   memberProblem,
@@ -348,11 +347,5 @@ describe("what the organiser is told", () => {
     }
     expect(memberProblem(undefined, "Andrei", en.t)).toBe("That did not work. Try again.");
     expect(memberProblem(type("something-new"), "Andrei", en.t)).toBe("That did not work. Try again.");
-  });
-
-  it("can edit a game whose other players were all added by name, and not yet one someone joined", () => {
-    expect(canEditYet([ME])).toBe(true);
-    expect(canEditYet([ME, player({ userId: null, guest: true })])).toBe(true);
-    expect(canEditYet(mine().players)).toBe(false);
   });
 });

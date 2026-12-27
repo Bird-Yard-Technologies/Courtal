@@ -138,6 +138,7 @@ public class GameMapper {
                         m.getRole() == MembershipRole.organiser,
                         m.getUserId() == null && m.getGuestName() != null)
                 .userId(m.getUserId())
+                .joined(m.getRole() == MembershipRole.player && m.getSource() != MembershipSource.added_by_organiser)
                 .confirmed(m.isConfirmed());
     }
 

@@ -5321,6 +5321,12 @@ export interface components {
             /** @description Added by name, without an account. */
             guest: boolean;
             /**
+             * @description `true` for someone who joined by themselves, with the invite link or by asking. An edit leaves their spot
+             *     alone, so they are not sent in `namedPlayers`. `false` for the organiser and for friends the organiser
+             *     added, with an account or by name.
+             */
+            joined?: boolean;
+            /**
              * @description `false` while a player carried over from last time's game of a series has not confirmed this week (D8).
              *     Always `true` otherwise.
              */

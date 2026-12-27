@@ -37,7 +37,6 @@ import { isFilledIn, ORGANISE_DRAFT, usableDraft, type OrganiseDraft } from "./d
 import {
   asksScope,
   EDIT_SHEET,
-  editable,
   editInput,
   hidesRepeat,
   stateFromGame,
@@ -141,9 +140,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       .GET("/api/v1/games/{gameId}", { params: { path: { gameId: editId } } })
       .then(({ data }) => {
         if (!current) return;
-        if (data && editable(data)) {
-          dispatch({ type: "reset", state: stateFromGame(reference, data, today) });
-        }
+        if (data) dispatch({ type: "reset", state: stateFromGame(reference, data, today) });
         setFetched({ id: editId, game: data ?? null });
         setScope("this");
       })
@@ -286,7 +283,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     order: partsOf(state, noRepeat).filter((part) => part !== "length" || !court.on || !state.groupId),
     missing,
     values: { ...partValues(state), start: `${state.time ?? ""}:${picks}` },
-    active: open && (!edit || !!(edited && editable(edited))),
+    active: open && (!edit || !!edited),
   });
   /** A 400 that names fields marks their parts, each with the API's message. */
   const refused = (problem: unknown) => {
@@ -318,7 +315,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     if (!court.on || !steps.refuse({ start: text })) showToast(text);
     return true;
   };
-  const added = new Set(state.slots.flat().flatMap((s) => (s.kind === "friend" ? [s.userId] : [])));
+  const added = new Set(
+    state.slots.flat().flatMap((s) => (s.kind === "friend" || s.kind === "joined" ? [s.userId] : [])),
+  );
   const invitable = teammates.filter((p) => !added.has(p.userId));
   const positionLabel = (labelId: string) =>
     labelId === "player" ? t.players : (reference.positions[labelId]?.label ?? labelId);
@@ -392,12 +391,10 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   }
 
   // Edit game before the form can show: still loading, not loaded, or a game the website cannot edit yet.
-  if (edit && !(edited && editable(edited))) {
+  if (edit && !edited) {
     return (
       <Sheet name={sheetName} title={t.editTitle} closeLabel={messages.sheet.close} height={95}>
-        {edited === undefined ? null : (
-          <p className={styles.unavailable}>{edited ? messages.gameSheet.editNotYet : t.loadFailed}</p>
-        )}
+        {edited === undefined ? null : <p className={styles.unavailable}>{t.loadFailed}</p>}
       </Sheet>
     );
   }
@@ -503,6 +500,9 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           />
         ))}
       </div>
+      {state.slots.flat().some((spot) => spot.kind === "joined") && (
+        <p className={styles.hint}>{t.joinedKeep}</p>
+      )}
 
       {invitable.length > 0 && (
         <>
@@ -1083,6 +1083,16 @@ function PlayerRow({
               <span key={j} className={styles.spot} role="img" aria-label={t.you}>
                 <span className={`${styles.circle} ${styles.you}`}>
                   {firstName ? Array.from(firstName)[0]?.toLocaleUpperCase("ro") : ""}
+                </span>
+              </span>
+            );
+          }
+          if (spot?.kind === "joined") {
+            // Theirs, so there is nothing to tap.
+            return (
+              <span key={j} className={styles.spot} role="img" aria-label={spot.firstName}>
+                <span className={`${styles.circle} ${styles.taken}`}>
+                  {Array.from(spot.firstName)[0]?.toLocaleUpperCase("ro")}
                 </span>
               </span>
             );

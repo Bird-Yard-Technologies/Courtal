@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -391,6 +392,21 @@ class GameApiTest extends IntegrationTest {
         HttpResponse<String> refused = call(andrei, "PUT", "/api/v1/games/" + id, fiveASide);
         assertThat(refused.statusCode()).as(refused.body()).isEqualTo(409);
         assertThat(refused.body()).contains("https://courtal.app/problems/spot-taken");
+
+        // Another time is fine. They stay, and the organiser's app can tell them from the friends it has to send.
+        HttpResponse<String> later =
+                call(andrei, "PUT", "/api/v1/games/" + id, football().put("startTime", "20:00"));
+        assertThat(later.statusCode()).as(later.body()).isEqualTo(200);
+        List<String> joined = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        for (JsonNode row : json.readTree(later.body()).get("roster")) {
+            for (JsonNode p : row.get("players")) {
+                (p.get("joined").asBoolean() ? joined : others)
+                        .add(p.get("firstName").asString().toLowerCase());
+            }
+        }
+        assertThat(joined).containsExactly("mihai");
+        assertThat(others).doesNotContain("mihai").isNotEmpty();
 
         // Turning positions off keeps everyone, in one row.
         ObjectNode off = football().put("positionsEnabled", false);
