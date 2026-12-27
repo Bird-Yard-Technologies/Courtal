@@ -362,7 +362,7 @@ class SettingsController implements ManagementSettingsApi {
     private BookingsOutsideDto outside(UUID venue, UUID courtId) {
         List<Booking> coming = jdbc.query(
                 "SELECT b.id, b.venue_id, b.court_id, c.name AS court_name, b.kind, b.starts_at, b.ends_at, b.status,"
-                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.paid, b.no_show,"
+                        + " b.sport_id, b.source, b.customer_name, b.customer_phone, b.price_ron, b.member, b.paid, b.no_show,"
                         + " b.cancelled_by, b.block_reason, b.version"
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
                         + " WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ?"

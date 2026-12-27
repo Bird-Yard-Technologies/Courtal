@@ -19,6 +19,7 @@
 -- keep: managed_venues
 -- keep: managed_courts
 -- keep: court_price_rules
+-- keep: court_members
 -- keep: opening_hours
 -- keep: closed_days
 -- keep: court_bookings

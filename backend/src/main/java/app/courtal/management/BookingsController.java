@@ -212,6 +212,7 @@ class BookingsController implements ManagementBookingsApi {
                 b.customerName(),
                 b.customerPhone(),
                 b.priceRon(),
+                b.member(),
                 b.paid(),
                 b.noShow(),
                 CourtBookingDto.StatusEnum.fromValue(b.status()),

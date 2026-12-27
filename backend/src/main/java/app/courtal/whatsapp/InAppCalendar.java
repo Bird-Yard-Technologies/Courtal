@@ -2,6 +2,7 @@ package app.courtal.whatsapp;
 
 import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
+import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,12 +27,14 @@ class InAppCalendar implements VenueCalendar {
 
     private final CalendarStore store;
     private final CourtPrices prices;
+    private final CourtMembers members;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    InAppCalendar(CalendarStore store, CourtPrices prices, JdbcTemplate jdbc, Clock clock) {
+    InAppCalendar(CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, Clock clock) {
         this.store = store;
         this.prices = prices;
+        this.members = members;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -114,6 +117,7 @@ class InAppCalendar implements VenueCalendar {
             return Outcome.refused(open(courts, day, minute, b.lengthMinutes()) ? "slot-taken" : "closed");
         }
         // The first free court in the venue's order; another player may take it in the same instant.
+        boolean member = members.on(venueId, b.customerPhone(), b.startsAt()).isPresent();
         for (UUID courtId : free.get().courtIds()) {
             CalendarStore.Court court = store.court(courtId).orElseThrow();
             try {
@@ -126,9 +130,10 @@ class InAppCalendar implements VenueCalendar {
                         "whatsapp",
                         b.customerName(),
                         b.customerPhone(),
-                        prices.price(court, b.startsAt(), b.lengthMinutes(), false),
+                        prices.price(court, b.startsAt(), b.lengthMinutes(), member),
                         false,
-                        idempotencyKey))));
+                        idempotencyKey,
+                        member))));
             } catch (CalendarStore.SlotTaken e) {
                 // Taken meanwhile: the next court.
             } catch (DuplicateKeyException e) {

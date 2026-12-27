@@ -38,6 +38,7 @@ export function booking(
     customerPhone: "+40700000120",
     priceRon: 2 * lengthMinutes,
     paid: true,
+    member: false,
     noShow: false,
     status: "confirmed",
     source: "manual",
@@ -214,6 +215,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       ...(before ?? {
         id: `${kind}-new-${added}`,
         paid: false,
+        member: false,
         noShow: false,
         status: "confirmed",
         source: "manual",
