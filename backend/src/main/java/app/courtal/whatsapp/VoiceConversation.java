@@ -80,9 +80,9 @@ final class VoiceConversation {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceConversation.class);
 
-    /** For typed chats, for the WhatsApp bot only, or with a link in the answer, which cannot be said. */
+    /** For typed chats, for the WhatsApp bot only, or with a link in the answer; the voice has its own off_topic. */
     private static final Set<String> NOT_SPOKEN =
-            Set.of("cancel_booking", "set_reminders", "invite_message", GameTools.CONFIRM);
+            Set.of(OFF_TOPIC, "cancel_booking", "set_reminders", "invite_message", GameTools.CONFIRM);
 
     private static final String ASKS = " This only prepares it: the assistant then reads the details to the player and "
             + "asks. When the player agrees, call " + CONFIRM + ". Say nothing yourself after it.";
