@@ -829,7 +829,7 @@
   }
 
   .news:has(.fold[aria-expanded="true"]) ~ .scroller {
-    min-height: 152px;
+    min-height: 9.5rem;
   }
 
   .total {
