@@ -30,6 +30,11 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   await expect(page.getByRole("heading", { name: "Thursday 10 December" })).toBeVisible();
   await expect(time(page, "16:00")).toBeVisible();
   await expect(time(page, "15:00")).toHaveCount(0);
+  // An hour from now is within the venue's four hours: said before it is booked (COURTAL-344).
+  const final = sheet(page, "court").getByText(/It is too close to the start to move or cancel it here/);
+  await time(page, "16:00").click();
+  await expect(final).toBeVisible();
+  await expectAccessible(page, "court");
 
   await day(page, "Friday 11 December").click();
   await expect(time(page, "19:00")).toBeDisabled();
@@ -43,6 +48,7 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   await time(page, "17:00").click();
   await expect(time(page, "17:00")).toHaveAttribute("aria-pressed", "true");
   await expect(sheet(page, "court").getByText("Friday 11 Dec, 17:00-18:30")).toBeVisible();
+  await expect(final).toHaveCount(0);
   await expectAccessible(page, "court");
   await sheet(page, "court").getByRole("button", { name: "Book for 195 RON" }).click();
 
