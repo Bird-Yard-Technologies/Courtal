@@ -256,10 +256,26 @@ test.describe("The invite page, signed out", () => {
     );
   });
 
-  test("calls the game over once it has started", async ({ page }) => {
+  test("leads a player to the game also once it has started", async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "courtal_signed_in", value: "1", url: baseURL! }]);
+    await answerInvite(page, () => ({
+      myStatus: "accepted",
+      gameId: "11111111-2222-4222-8222-222222222222",
+    }));
+    await page.clock.install({ time: new Date("2026-12-12T17:05:00Z") });
+    await openInvite(page);
+    await expect(page.getByText("This game has started.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the game" })).toHaveAttribute(
+      "href",
+      "/games?sheet=game:11111111-2222-4222-8222-222222222222",
+    );
+    await expectLayoutOk(page);
+  });
+
+  test("says so once the game has started", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-12-12T17:05:00Z") });
     await page.goto(`/g/${CODE}`);
-    await expect(page.getByText("This game has already happened.")).toBeVisible();
+    await expect(page.getByText("This game has started.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fotbal 6v6");
     await expect(spots(page)).toHaveCount(0);
     await expect(joinButton(page)).toHaveCount(0);

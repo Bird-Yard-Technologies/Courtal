@@ -840,6 +840,7 @@
     "loadFailed": "Try again in a moment.",
     "cancelled": "This game was cancelled.",
     "past": "This game has already happened.",
+    "started": "This game has started.",
     "gameFull": "This game is full.",
     "positionFull": "That position just filled up. Pick another one.",
     "failed": "You could not join the game. Try again.",

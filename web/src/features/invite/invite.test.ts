@@ -66,9 +66,9 @@ describe("the state of the page", () => {
     expect(inviteState(footballInvite({ status: "finished" }))).toBe("past");
   });
 
-  it("is past once the game has started, as the API refuses to join from then on", () => {
+  it("says that the game has started, as the API refuses to join from then on", () => {
     expect(isPast(footballInvite(), before)).toBe(false);
-    expect(inviteState(footballInvite(), after)).toBe("past");
+    expect(inviteState(footballInvite(), after)).toBe("started");
   });
 
   it("leaves the clock out on the server", () => {

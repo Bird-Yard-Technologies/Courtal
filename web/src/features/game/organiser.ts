@@ -58,7 +58,7 @@ export function organiserInfo(
     {
       key: "players",
       label: t.players,
-      value: format(t.filledOf, { filled: game.players.length, total: totalSpots(game) }),
+      value: format(t.filledOf, { filled: totalSpots(game) - game.spotsOpen, total: totalSpots(game) }),
     },
   ];
 }

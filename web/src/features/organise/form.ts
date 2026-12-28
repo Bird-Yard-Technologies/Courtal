@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import { bucharestDate, bucharestTime } from "@/lib/dates";
 import { fieldRoot, type Missing } from "@/lib/form-steps";
 import type { Format, LevelId, OrganiseReference, Sport, TimeWindowId } from "@/lib/reference";
 
@@ -278,6 +279,11 @@ export function missingIn(state: OrganiseState): Missing<OrganisePart, true> {
 
 /** What time it is in Bucharest. */
 export type Now = { today: string; time: string };
+
+/** Whether the form still has the hour the edited game starts at. */
+export function keepsStart(state: Pick<OrganiseState, "day" | "time">, instant: string): boolean {
+  return state.day === bucharestDate(instant) && state.time === bucharestTime(instant);
+}
 
 /** Whether a start is over: a game cannot be made for an hour of today that has passed (COURTAL-403). */
 export function hasPassed(day: string | null, time: string | null, now: Now | null): boolean {

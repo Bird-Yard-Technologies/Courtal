@@ -840,6 +840,7 @@
     "loadFailed": "Încearcă din nou peste puțin timp.",
     "cancelled": "Meciul acesta a fost anulat.",
     "past": "Meciul acesta a avut loc deja.",
+    "started": "Meciul a început.",
     "gameFull": "Meciul acesta este complet.",
     "positionFull": "Poziția aceasta tocmai s-a ocupat. Alege alta.",
     "failed": "Nu ai putut intra în meci. Încearcă din nou.",
