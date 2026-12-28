@@ -142,7 +142,8 @@ class GameNotifications {
                         e.gameId(),
                         null,
                         e.gameId().toString(),
-                        (lang, n) -> NotificationTexts.gameCancelled(lang, g.organiser(lang), g.title(lang)));
+                        (lang, n) -> NotificationTexts.gameCancelled(
+                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
             }
         });
     }

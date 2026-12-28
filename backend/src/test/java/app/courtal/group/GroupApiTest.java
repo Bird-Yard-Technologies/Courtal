@@ -439,6 +439,10 @@ class GroupApiTest extends GameTestSupport {
         ok(page(radu, code));
         assertThat(ok(join(radu, g)).get("status").asString()).isEqualTo("requested");
         assertThat(firstNames(ok(members(andrei, g)).get("requests"))).containsExactly("Radu");
+
+        // Radu blocks Andrei while the request waits: it is taken back (COURTAL-384).
+        ok(call(radu.token(), "PUT", "/api/v1/me/blocks/" + andrei.id(), null));
+        assertThat(ok(members(andrei, g)).get("requests")).isEmpty();
     }
 
     // ---------------------------------------------------------------- leaving and removing

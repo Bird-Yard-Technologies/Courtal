@@ -334,6 +334,19 @@ test.describe("Game sheet", () => {
     expect(server.asked).toEqual([{ positionId: "fwd" }]);
   });
 
+  test("says a game filled up while you wait to be accepted (COURTAL-384)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL, "requested");
+    await page.route("**/api/v1/games/*/detail", (route: Route) =>
+      route.fulfill({ json: { ...detail("requested"), spotsOpen: 0, openPositions: [] } }),
+    );
+    await openFromHome(page);
+    await expect(
+      sheet(page).getByText("The game is full. Vlad can accept you if a spot opens."),
+    ).toBeVisible();
+    await expect(sheet(page).getByRole("button", { name: "Cancel your request" })).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+  });
+
   test("picks nothing for you when the position you prefer is full", async ({ page, baseURL }) => {
     await setUp(page, baseURL, null, "mid");
     await openFromHome(page);

@@ -48,6 +48,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -389,6 +390,16 @@ public class Groups {
             throw conflict("nothing-to-cancel", "Not in this group", "You are not in this group and have not asked.");
         }
         jdbc.update("DELETE FROM group_members WHERE id = :id", Map.of("id", m.id()));
+    }
+
+    /** Blocking an organiser takes back your request to join their group, as it does for their games (COURTAL-384). */
+    @EventListener
+    @Transactional
+    public void on(Blocks.PlayerBlocked e) {
+        jdbc.update(
+                "DELETE FROM group_members m USING groups g WHERE g.id = m.group_id AND g.organiser_id = :blocked"
+                        + " AND m.user_id = :blocker AND m.status = 'requested'",
+                Map.of("blocker", e.blocker(), "blocked", e.blocked()));
     }
 
     // ---------------------------------------------------------------- invitations

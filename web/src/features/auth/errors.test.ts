@@ -39,7 +39,8 @@ describe("checkForm", () => {
 describe("errorsFor", () => {
   it("puts an email that is taken next to the email", () => {
     expect(errorsFor({ why: "email-taken" }, "signup", t)).toEqual({
-      email: "An account with this email already exists. Sign in instead.",
+      taken: true,
+      email: "An account with this email already exists.",
     });
   });
 

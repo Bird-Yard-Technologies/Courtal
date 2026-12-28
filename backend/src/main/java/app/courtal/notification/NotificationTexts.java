@@ -71,8 +71,16 @@ public final class NotificationTexts {
                 + (venue == null ? "" : ", " + venue) + ".";
     }
 
-    public static String gameCancelled(Language lang, String organiser, String title) {
-        return lang == Language.ro ? organiser + " a anulat " + title : organiser + " cancelled " + title;
+    /**
+     * "Andrei cancelled Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." With several games in the same
+     * sport it must be clear which one is off (COURTAL-384). A game without a time yet has only its name.
+     */
+    public static String gameCancelled(
+            Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+        return organiser
+                + (lang == Language.ro ? " a anulat " : " cancelled ")
+                + title
+                + (start == null ? "" : whenAndWhere(lang, start, venue));
     }
 
     public static String paymentRequest(Language lang, String organiser, int amountRon, String title) {

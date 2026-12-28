@@ -440,6 +440,31 @@ class SafetyApiTest extends GameTestSupport {
         assertThat(ok(ask(mara, game, null)).get("status").asString()).isEqualTo("requested");
     }
 
+    /** Else the organiser I blocked could still accept me (COURTAL-384). */
+    @Test
+    void blockingTakesBackMyOwnRequestsToThem() throws Exception {
+        JsonNode asked = create(andrei, singles(tomorrow, "18:00"));
+        ok(ask(mara, asked, null));
+        JsonNode joined = create(andrei, football(tomorrow, "19:00", false));
+        ok(joinByLink(mara, joined, "mid"));
+        JsonNode others = create(ioana, singles(tomorrow, "20:00"));
+        ok(ask(mara, others, null));
+        String request = ok(detail(andrei, asked))
+                .get("requests")
+                .get(0)
+                .get("membershipId")
+                .asString();
+
+        ok(block(mara, andrei));
+
+        assertThat(ok(detail(andrei, asked)).get("requests")).isEmpty();
+        assertThat(act(andrei, asked, request, "accept").statusCode()).isGreaterThanOrEqualTo(400);
+        assertThat(ok(detail(mara, joined)).get("myStatus").asString())
+                .as("a spot I have is mine to leave")
+                .isEqualTo("accepted");
+        assertThat(ok(detail(mara, others)).get("myStatus").asString()).isEqualTo("requested");
+    }
+
     @Test
     void aBlockDoesNotChangeWhatAlreadyHappened() throws Exception {
         JsonNode asked = create(andrei, singles(tomorrow, "18:00"));

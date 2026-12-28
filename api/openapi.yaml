@@ -3631,7 +3631,9 @@ paths:
         - we never see each other's open games and are never matched: in the open games list (Home and the Games
           tab) and in Find a match, games organised by either of us are left out for the other.
 
-        A block does not change what already happened: a game we are both in, a request already sent and our chat
+        My own requests that still wait, to join their games or groups, are taken back.
+
+        A block does not change what already happened: a game we are both in, a request they already sent and our chat
         messages stay as they are. The organiser can still decline or remove the player as usual.
       responses:
         "200":

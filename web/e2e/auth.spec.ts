@@ -171,9 +171,9 @@ test.describe("Welcome and sign-in", () => {
     await email.fill("ana.pop@example.com");
     await password.fill("correct-horse-battery");
     await submit.click();
-    await expect(email).toHaveAccessibleDescription(
-      "An account with this email already exists. Sign in instead.",
-    );
+    await expect(email).toHaveAccessibleDescription("An account with this email already exists.");
+    await expect(s.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expectLayoutOk(page, { within: "dialog[open]" });
     await expect(email).toBeFocused();
     await expect(password).not.toHaveAttribute("aria-invalid", "true");
 
@@ -188,6 +188,27 @@ test.describe("Welcome and sign-in", () => {
     await expect(password).toBeFocused();
     await expect(page).toHaveURL(/\?sheet=signup$/);
     expect(sent).toHaveLength(2);
+  });
+
+  test("an email with an account goes on to signing in, for the page they came for (COURTAL-384)", async ({
+    page,
+  }) => {
+    await answer(page, "auth/sign-up", problem("email-taken", 409));
+    const sent = await answer(page, "auth/sign-in", { status: 200, body: { ...SESSION, newUser: false } });
+    await page.goto("/welcome?next=%2Fgames&sheet=signup");
+    const up = page.locator('dialog[data-sheet="signup"]');
+    await up.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
+    await up.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
+    await up.getByRole("button", { name: "Continue", exact: true }).click();
+    await up.getByRole("button", { name: "Sign in", exact: true }).click();
+
+    const into = page.locator('dialog[data-sheet="signin"]');
+    await expect(into.getByRole("textbox", { name: "Email" })).toHaveValue("ana.pop@example.com");
+    expect(page.url()).not.toContain("ana.pop");
+    await into.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
+    await into.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/games$/);
+    expect(sent).toHaveLength(1);
   });
 
   test("I have an account opens Welcome back, and signing in lands on Home", async ({ page }) => {
