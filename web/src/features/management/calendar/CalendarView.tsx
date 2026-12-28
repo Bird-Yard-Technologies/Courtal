@@ -32,7 +32,7 @@ import {
 import { DayTotal } from "./DayTotal";
 import { PlayerNews } from "./PlayerNews";
 import { PlayersToCall } from "./PlayersToCall";
-import { useSchedule } from "./schedule";
+import { loadDays, useSchedule } from "./schedule";
 import { TimeGrid, type Column, type Opened } from "./TimeGrid";
 import { usePhone } from "./use-phone";
 
@@ -93,6 +93,9 @@ export function CalendarView() {
   /** The booking or block that was just saved, until it is in view. */
   const [saved, setSaved] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
+  /** The next free hour is being looked for on days that are not shown. */
+  const [finding, setFinding] = useState(false);
+  const adding = useRef(0);
   /** A booking the search found, until its day is here and its card opens. */
   const [found, setFound] = useState<CourtBooking | null>(null);
   const calendar = useRef<HTMLDivElement>(null);
@@ -176,7 +179,9 @@ export function CalendarView() {
    * "Rezervare": the next time a booking fits, from now on, on the day shown or one after it. In the week,
    * on the court shown.
    */
-  function addNext() {
+  async function addNext() {
+    adding.current += 1;
+    const mine = adding.current;
     const { slotStepMinutes: step, lengthsMinutes } = venue.bookingRules;
     const length = Math.min(...lengthsMinutes);
     const courtIds = view === "week" ? [court.id] : undefined;
@@ -184,11 +189,30 @@ export function CalendarView() {
     const [hour, minute] = bucharestTime(now.toISOString()).split(":").map(Number);
     const after = start === today ? hour * 60 + minute : 0;
     const known = (day: string) => (schedule && dates.includes(day) ? schedule : emptySchedule(venue, [day]));
-    // The first day with room, within two weeks. The bookings of a day that is not shown are not known yet: the
-    // panel says when the time is taken, once they are.
+    // The first day with room, within two weeks. Days that are not shown are asked for a week at a time (COURTAL-391);
+    // when they cannot be, the panel says when the time is taken, once it knows.
+    let ahead: { last: string; schedule: Schedule } | undefined;
     for (let i = 0; i < 14; i += 1) {
       const day = addDays(start, i);
-      const free = nextFree(known(day), day, { after: i === 0 ? after : 0, step, length, courtIds });
+      if (!(schedule && dates.includes(day)) && !(ahead && day <= ahead.last)) {
+        const last = addDays(day, 6);
+        setFinding(true);
+        const loaded = await loadDays(day, last);
+        setFinding(false);
+        // They went on to something else meanwhile.
+        if (mine !== adding.current) return;
+        ahead = {
+          last,
+          schedule:
+            loaded ??
+            emptySchedule(
+              venue,
+              [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(day, n)),
+            ),
+        };
+      }
+      const on = schedule && dates.includes(day) ? schedule : ahead!.schedule;
+      const free = nextFree(on, day, { after: i === 0 ? after : 0, step, length, courtIds });
       if (free) {
         // Another day than the one on the screen is easy to miss (COURTAL-330).
         const shown = known(date);
@@ -340,7 +364,8 @@ export function CalendarView() {
             icon="plus"
             className={styles.add}
             aria-haspopup="dialog"
-            onClick={addNext}
+            onClick={() => void addNext()}
+            aria-busy={finding || undefined}
           >
             <span>{t.booking}</span>
           </Button>
@@ -440,7 +465,11 @@ export function CalendarView() {
                   : null)
             }
             chosen={chosen ?? undefined}
-            onOpen={(item, anchor) => setCard({ ...item, anchor })}
+            onOpen={(item, anchor) => {
+              // On a phone the card is at the bottom, where the notice would cover its buttons.
+              if (phone) setNotice(null);
+              setCard({ ...item, anchor });
+            }}
             onSpot={(spot) => {
               if (booker.current?.take(spot)) return;
               const { courtId, date: day, from, to } = spot;

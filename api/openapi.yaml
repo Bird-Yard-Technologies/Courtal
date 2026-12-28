@@ -5988,7 +5988,8 @@ paths:
                 title: Court has bookings
                 status: 409
                 detail: Move or cancel this court's bookings first.
-                bookingCount: 3
+                bookingCount: 0
+                bookings: []
 
   /api/v1/management/court-order:
     put:
@@ -11496,7 +11497,9 @@ components:
           items:
             $ref: "#/components/schemas/ClosedDay"
         outside:
-          $ref: "#/components/schemas/BookingsOutside"
+          description: Only the bookings on the days and court just closed.
+          allOf:
+            - $ref: "#/components/schemas/BookingsOutside"
 
     ClosedDaysToReopen:
       type: object
@@ -12277,8 +12280,8 @@ components:
 
     CourtHasBookingsProblem:
       type: object
-      description: A `Problem` that also says how many bookings are in the way.
-      required: [type, title, status, bookingCount]
+      description: A `Problem` that also says how many bookings are in the way, and which.
+      required: [type, title, status, bookingCount, bookings]
       properties:
         type:
           type: string
@@ -12295,6 +12298,11 @@ components:
         bookingCount:
           type: integer
           format: int32
+        bookings:
+          type: array
+          description: The first 50, soonest first.
+          items:
+            $ref: "#/components/schemas/CourtBooking"
 
     TeamVenue:
       type: object

@@ -15,10 +15,8 @@ export type BookingsOutside = components["schemas"]["BookingsOutside"];
 
 /** The bookings that new hours or a closed day leave outside. They stay, so someone has to look at them. */
 export function Outside({ outside, onClose }: { outside: BookingsOutside; onClose: () => void }) {
-  const messages = useMessages();
-  const t = messages.venueSettings;
+  const t = useMessages().venueSettings;
   const language = useLanguage();
-  const more = outside.count - outside.bookings.length;
   return (
     <section role="status" className={styles.outside}>
       <h2>
@@ -28,8 +26,21 @@ export function Outside({ outside, onClose }: { outside: BookingsOutside; onClos
         )}
       </h2>
       <p>{t.outsideText}</p>
+      <BookingLinks {...outside} />
+      <Button onClick={onClose}>{t.understood}</Button>
+    </section>
+  );
+}
+
+/** Each booking with the way to its day in the calendar, and how many more there are. */
+export function BookingLinks({ count, bookings }: BookingsOutside) {
+  const messages = useMessages();
+  const language = useLanguage();
+  const more = count - bookings.length;
+  return (
+    <>
       <ul>
-        {outside.bookings.map((booking) => (
+        {bookings.map((booking) => (
           <li key={booking.id}>
             <Link href={`/?date=${bucharestDate(booking.startsAt)}`}>
               {longDate(bucharestDate(booking.startsAt), language)},{" "}
@@ -39,8 +50,7 @@ export function Outside({ outside, onClose }: { outside: BookingsOutside; onClos
           </li>
         ))}
       </ul>
-      {more > 0 && <p>{format(t.outsideMore, { n: more })}</p>}
-      <Button onClick={onClose}>{t.understood}</Button>
-    </section>
+      {more > 0 && <p>{format(messages.venueSettings.outsideMore, { n: more })}</p>}
+    </>
   );
 }

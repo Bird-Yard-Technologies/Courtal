@@ -630,6 +630,7 @@ async function setUpSettings(page: Page, calendar: Calendar) {
             title: "x",
             status: 409,
             bookingCount: calendar.coming,
+            bookings: calendar.schedule.bookings.slice(0, 50),
           },
         });
       }

@@ -281,7 +281,8 @@
   margin: 0 0 10px;
 }
 
-.outside ul {
+.outside ul,
+.coming ul {
   display: grid;
   gap: 2px;
   margin: 0 0 14px;
@@ -289,11 +290,13 @@
   list-style: none;
 }
 
-.outside li {
+.outside li,
+.coming li {
   line-height: 1.5;
 }
 
-.outside a {
+.outside a,
+.coming a {
   display: inline-block;
   padding: 10px 0;
   color: inherit;

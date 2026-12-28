@@ -144,6 +144,12 @@
     flex-wrap: wrap;
   }
 
+  /* The search and the plus share the second line. */
+  .bar > [role="search"],
+  .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 calc(100% - 4.5rem);
+  }
+
   .calendar[data-panel] .bar h1 {
     margin: 0 6px 0 4px;
     font-size: 1.0625rem;
