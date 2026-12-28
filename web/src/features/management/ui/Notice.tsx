@@ -18,8 +18,8 @@ export type NoticeContent = {
   undo?: { label: string; onUndo: () => void };
 };
 
-/** Closes the message with this id, and leaves one that came after it: `setNotice(without(id))`. */
-export const without = (id: number) => (notice: NoticeContent | null) => (notice?.id === id ? null : notice);
+/** Closes the message with this id, and leaves one that came after it: `setNotice(closing(id))`. */
+export const closing = (id: number) => (notice: NoticeContent | null) => (notice?.id === id ? null : notice);
 
 /**
  * The message at the bottom after something was saved, with a way to take it back. It goes away by itself,
