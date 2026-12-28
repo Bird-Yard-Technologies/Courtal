@@ -3,6 +3,7 @@ package app.courtal.management;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -454,6 +455,64 @@ class ManagementBookingsTest extends ManagementTestSupport {
                                 null))
                         .path("taken"))
                 .isEmpty();
+    }
+
+    /** COURTAL-412. */
+    @Test
+    void aBookingSavedAsPaidCountsOnce() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        LocalDate today = LocalDate.now(Availability.ZONE);
+        for (String how : new String[] {"cash", "card", null}) {
+            ObjectNode body = json.createObjectNode()
+                    .put("courtId", court.toString())
+                    .put("sportId", "tennis")
+                    .put("startsAt", at(day, how == null ? "12:00" : how.equals("cash") ? "10:00" : "11:00"))
+                    .put("lengthMinutes", 60)
+                    .put("customerName", "Pop A.")
+                    .put("paid", true);
+            if (how != null) {
+                body.put("paidWith", how);
+            }
+            HttpResponse<String> r = call(ana.token(), "POST", "/api/v1/management/bookings", body);
+            assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
+        }
+        assertTaken(ana, today, 100, 100);
+        assertThat(ok(call(ana.token(), "GET", "/api/v1/management/schedule?from=" + today + "&to=" + today, null))
+                        .path("taken")
+                        .get(0)
+                        .path("otherRon")
+                        .asInt())
+                .isEqualTo(100);
+    }
+
+    /** What V80 wrote down wrong until COURTAL-412 is put right where it went wrong, and the rest stays. */
+    @Test
+    void moneyWrittenDownWrongIsPutRight() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        LocalDate today = LocalDate.now(Availability.ZONE);
+        UUID cash = UUID.fromString(
+                book(ana, court, day, "10:00", 60, "Pop A.").path("id").asString());
+        UUID other = UUID.fromString(
+                book(ana, court, day, "11:00", 60, "Dan P.").path("id").asString());
+        jdbc.update("UPDATE court_bookings SET paid = TRUE, collected_cash_ron = 100 WHERE id = ?", cash);
+        jdbc.update("UPDATE court_bookings SET paid = TRUE, collected_other_ron = 100 WHERE id = ?", other);
+        jdbc.update("""
+                INSERT INTO court_money (booking_id, venue_id, cash_ron, card_ron, other_ron) VALUES (?, ?, 100, 0, -100)
+                """, cash, ana.venueId());
+        String repair = new String(
+                getClass()
+                        .getResourceAsStream("/db/migration/V81__money_of_bookings_saved_as_paid.sql")
+                        .readAllBytes(),
+                StandardCharsets.UTF_8);
+        jdbc.execute(repair);
+        assertThat(jdbc.update(repair)).isZero();
+
+        assertTaken(ana, today, 100, 0);
+        assertThat(jdbc.queryForObject(
+                        "SELECT sum(other_ron) FROM court_money WHERE venue_id = ?", Integer.class, ana.venueId()))
+                .isEqualTo(100);
     }
 
     private void assertTaken(Admin a, LocalDate on, int cash, int card) throws Exception {

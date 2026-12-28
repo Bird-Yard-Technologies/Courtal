@@ -405,9 +405,9 @@ public class CalendarStore {
         insert(() -> jdbc.update(
                 """
                 INSERT INTO court_bookings (id, venue_id, court_id, kind, starts_at, ends_at, sport_id, source,
-                                            customer_name, customer_phone, price_ron, paid, collected_other_ron,
+                                            customer_name, customer_phone, price_ron, paid,
                                             idempotency_key, member, user_id, player_change, player_change_at)
-                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN now() END)
+                VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN now() END)
                 """,
                 id,
                 b.venueId(),
@@ -420,7 +420,6 @@ public class CalendarStore {
                 b.customerPhone(),
                 b.priceRon(),
                 b.paid(),
-                b.paid() ? b.priceRon() : 0,
                 b.idempotencyKey(),
                 b.member(),
                 b.userId(),
