@@ -41,18 +41,21 @@ public class GameMapper {
     private final String webUrl;
     private final GameSeries series;
     private final GameCourts courts;
+    private final GameFields fields;
 
     GameMapper(
             ReferenceData reference,
             NamedParameterJdbcTemplate jdbc,
             @Value("${courtal.web-url}") String webUrl,
             GameSeries series,
-            GameCourts courts) {
+            GameCourts courts,
+            GameFields fields) {
         this.reference = reference;
         this.jdbc = jdbc;
         this.webUrl = webUrl.replaceAll("/+$", "");
         this.series = series;
         this.courts = courts;
+        this.fields = fields;
     }
 
     public String inviteLink(Game game) {
@@ -115,7 +118,8 @@ public class GameMapper {
                                 : LateCancelHoursDto.fromValue(game.getLateCancelHours()),
                         game.getNotes())
                 .series(series.dto(game.getSeriesId()))
-                .courtBooking(courts.view(game, true));
+                .courtBooking(courts.view(game, true))
+                .revision(fields.revision(game));
     }
 
     private RosterPositionDto rosterRow(
