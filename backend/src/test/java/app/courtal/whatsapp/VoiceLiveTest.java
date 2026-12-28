@@ -136,6 +136,7 @@ class VoiceLiveTest extends GameTestSupport {
         assertThat(say("Ok, rezervă")).startsWith("Gata, ai rezervat");
         assertThat(say("Cum e vremea mâine la Cluj?")).contains("doar cu terenuri");
         assertThat(say("Mulțumesc")).isNotBlank();
+        assertThat(say("Da")).doesNotContain("doar cu terenuri");
         assertThat(say("Can you speak English? I want to play tennis at Winners tomorrow morning."))
                 .contains("Winners", "morning");
         assertThat(say("Ten o'clock")).contains("Shall I book", "10:00-11:00");

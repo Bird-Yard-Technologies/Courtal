@@ -162,6 +162,8 @@ class OpenAIVoiceLine implements VoiceLine {
         input.putObject("turn_detection")
                 // Waits when a sentence is not finished ("mâine seară la ora..."), which a pause alone would cut off.
                 .put("type", "semantic_vad")
+                // The sooner the better: words after a pause are answered together with those before it.
+                .put("eagerness", "high")
                 // The answer comes from the written words (VoiceConversation), never from what this model makes of the
                 // sound.
                 .put("create_response", false)

@@ -183,7 +183,11 @@ class VoiceConversationTest extends GameTestSupport {
                 .doesNotContain(andrei.id().toString());
         assertThat(made.body())
                 .contains(
-                        "v=0 the browser's offer", "gpt-realtime-2.1-mini", "\"create_response\":false", "Cluj-Napoca")
+                        "v=0 the browser's offer",
+                        "gpt-realtime-2.1-mini",
+                        "\"create_response\":false",
+                        "Cluj-Napoca",
+                        "dimineața")
                 // The voice only reads out: nothing to choose, and nothing to pay for with every sentence.
                 .hasSizeLessThan(6_000)
                 .doesNotContain("example.com", "Andrei", "\"tools\"", "WhatsApp");

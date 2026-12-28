@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 /** The provider of spoken conversations (COURTAL-305): the browser's sound goes to it, its events come here. */
 interface VoiceLine {
 
-    /** What the voice is told at the start, and the names the player may say. It gets no tools: it only reads out. */
+    /** What the voice is told at the start, and the words and names the player may say. It gets no tools: it only reads out. */
     record Setup(String instructions, List<String> names) {}
 
     /** Whether there is a key for it. */
