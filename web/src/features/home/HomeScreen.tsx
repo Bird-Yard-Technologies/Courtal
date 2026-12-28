@@ -27,6 +27,7 @@ import { ResultsScreen } from "@/features/requests/ResultsScreen";
 import { RequestParam } from "@/features/requests/results-url";
 import { YourRequests } from "@/features/requests/YourRequests";
 
+import { NextCourt } from "../booking/YourCourts";
 import { InboxButton } from "../chat/InboxButton";
 import { listLoaded } from "../game/my-status";
 import { OpenGameCard } from "../game/OpenGameCard";
@@ -188,6 +189,7 @@ export function HomeScreen({ reference, requests: requestsReference }: HomeScree
       ) : null}
 
       <NextGame userId={me?.id} reference={reference} />
+      <NextCourt enabled={!!me} />
 
       {listed === null || (listed && listed.length > 0) ? (
         <YourRequests requests={listed} reference={requestsReference} />

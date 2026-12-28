@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
+import { CardPlaceholders } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
 import { Button, buttonClassName, LoadFailed } from "@/components/controls";
@@ -98,6 +99,7 @@ export function BookingSheet() {
         ) : undefined
       }
     >
+      {open && shown === undefined ? <CardPlaceholders count={1} /> : null}
       {shown === null ? <LoadFailed className={styles.note} text={t.bookingFailed} /> : null}
       {shown && now ? <Details booking={shown} now={now} changeable={changeable} /> : null}
       {shown ? (

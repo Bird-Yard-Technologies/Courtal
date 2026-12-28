@@ -126,6 +126,19 @@ export function TimesPicker({
   );
 }
 
+/** Grey tiles where the times are on their way (COURTAL-385), for a slow connection. */
+export function TimesLoading() {
+  const t = useMessages().booking;
+  return (
+    <div role="status" className={styles.times}>
+      <span className={styles.srOnly}>{t.loadingTimes}</span>
+      {Array.from({ length: 12 }, (_, i) => (
+        <span key={i} className={styles.loadingTile} aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
+
 /** Every start of the day with its price; taken ones are marked, and never by whom. */
 export function TimesList({
   times,
@@ -145,7 +158,7 @@ export function TimesList({
         {state === "none" ? <p className={styles.note}>{t.noTimes}</p> : null}
         {state === "taken" ? <p className={styles.note}>{t.allTaken}</p> : null}
       </div>
-      {times === undefined ? <div className={styles.loading} aria-hidden="true" /> : null}
+      {times === undefined ? <TimesLoading /> : null}
       {times && state !== "none" ? (
         <ul className={styles.times}>
           {times.times.map((time) => (

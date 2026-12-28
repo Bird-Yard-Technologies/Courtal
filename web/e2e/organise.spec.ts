@@ -426,6 +426,13 @@ test.describe("Organise a game", () => {
     await times.getByRole("button", { name: /Evening/ }).click();
     await expect(times.getByRole("button", { name: /Anytime/ })).toHaveAttribute("aria-pressed", "false");
     await expect(part(page, "Who can join")).not.toHaveAttribute("disabled");
+    // The open games are listed by day and hour, so it says when strangers can ask (COURTAL-385).
+    const everyone = s.getByRole("switch", { name: "Open to everyone" });
+    await everyone.click();
+    await expect(
+      s.getByText("Once you pick the court and time, anyone on Courtal can ask for the spots below"),
+    ).toBeVisible();
+    await everyone.click();
 
     const body = await createAndReadBody(page);
     expect(body).toMatchObject({

@@ -172,6 +172,9 @@ describe("the organiser sheet", () => {
   it("labels the game Private, or Open to everyone", () => {
     expect(visibilityLabel(mine(), en.t)).toBe("Private");
     expect(visibilityLabel(mine({ openToEveryone: true }), en.t)).toBe("Open to everyone");
+    expect(visibilityLabel(mine({ openToEveryone: true, startsAt: null }), en.t)).toBe(
+      "Open to everyone once it has a time",
+    );
     expect(visibilityLabel(mine({ openToEveryone: null }), en.t)).toBe("Private");
     expect(visibilityLabel(mine({ openToEveryone: true }), ro.t)).toBe("Deschis tuturor");
   });
