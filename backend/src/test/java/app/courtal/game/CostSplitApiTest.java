@@ -390,6 +390,76 @@ class CostSplitApiTest extends GameTestSupport {
         assertThat(split.get("players")).hasSize(sent.get("players").size());
     }
 
+    /** COURTAL-416. */
+    @Test
+    void whoPaidStaysOnTheListOfACancelledGame() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false));
+        ok(joinByLink(mara, game, "mid"));
+        ok(joinByLink(ion, game, "mid"));
+        int share =
+                ok(setSplit(andrei, game, 200, "cash", null)).get("shareRon").asInt();
+        JsonNode sent = ok(call(andrei.token(), "POST", requests(game), null));
+        ok(paid(andrei, game, membership(sent, "Mara"), true));
+
+        ok(call(andrei.token(), "POST", "/api/v1/games/" + id(game) + "/cancel", null));
+
+        assertThat(notes(mara, "game_cancelled"))
+                .singleElement()
+                .satisfies(n -> assertThat(n.get("text").asString())
+                        .endsWith(" Ai plătit " + share + " RON. Vorbește cu Andrei despre bani."));
+        assertThat(notes(ion, "game_cancelled"))
+                .singleElement()
+                .satisfies(n -> assertThat(n.get("text").asString()).doesNotContain("RON"));
+        JsonNode split = ok(call(andrei.token(), "GET", path(game), null));
+        assertThat(split.get("players")).as("only who paid").hasSize(1);
+        assertThat(player(split, "Mara").get("differenceRon").asInt())
+                .as("all of it is to give back")
+                .isEqualTo(share);
+        assertThat(ok(call(mara.token(), "GET", myPayment(game), null))
+                        .get("differenceRon")
+                        .asInt())
+                .isEqualTo(share);
+
+        String organised = "/api/v1/me/games?role=organised";
+        assertThat(ok(call(andrei.token(), "GET", organised, null)).get("items"))
+                .as("the organiser still finds the game")
+                .singleElement()
+                .satisfies(g -> assertThat(g.get("status").asString()).isEqualTo("cancelled"));
+        assertThat(ok(call(andrei.token(), "GET", organised + "&when=past", null))
+                        .get("items"))
+                .isEmpty();
+
+        split = ok(paid(andrei, game, membership(split, "Mara"), false));
+        assertThat(split.get("players")).as("given back").isEmpty();
+        assertThat(ok(call(andrei.token(), "GET", organised, null)).get("items"))
+                .isEmpty();
+    }
+
+    /** COURTAL-416. */
+    @Test
+    void aReminderReachesWhoPaidLessThanTheShareNow() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false));
+        ok(joinByLink(mara, game, "mid"));
+        int before =
+                ok(setSplit(andrei, game, 90, "cash", null)).get("shareRon").asInt();
+        JsonNode sent = ok(call(andrei.token(), "POST", requests(game), null));
+        ok(paid(andrei, game, membership(sent, "Mara"), true));
+        ok(call(andrei.token(), "POST", reminders(game), null));
+        assertThat(notes(mara, "payment_reminder")).as("she owes nothing").isEmpty();
+
+        int now = ok(setSplit(andrei, game, 180, "cash", null)).get("shareRon").asInt();
+        ok(call(andrei.token(), "POST", reminders(game), null));
+        assertThat(notes(mara, "payment_reminder"))
+                .singleElement()
+                .satisfies(n -> assertThat(n.get("text").asString())
+                        .isEqualTo("Mai ai de plătit " + (now - before) + " RON lui Andrei pentru Fotbal 6v6"));
+    }
+
     @Test
     void editingTheGameKeepsThePaidMarksOfTheFriendsAddedByName() throws Exception {
         Person andrei = person("andrei", "en");

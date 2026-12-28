@@ -80,11 +80,14 @@ export function useProfileData(signedIn: boolean): ProfileData {
         (await api.GET("/api/v1/me/history", { params: { query: { limit: 100, cursor } } })).data,
     ),
   );
-  const games = (role: "joined" | "organised") => () =>
-    allPages(
+  const games = (role: "joined" | "organised") => async () => {
+    const all = await allPages(
       async (cursor) =>
         (await api.GET("/api/v1/me/games", { params: { query: { role, limit: 100, cursor } } })).data,
     );
+    // A cancelled one is listed only for the money to give back, on the Games tab.
+    return all.filter((game) => game.status !== "cancelled");
+  };
   const joined = useLoaded(key("joined"), games("joined"), joinedVersion + gamesVersion);
   const organised = useLoaded(key("organised"), games("organised"), gamesVersion);
 

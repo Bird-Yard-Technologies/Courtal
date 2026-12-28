@@ -236,7 +236,10 @@ public class CostSplits {
         return split(gameId, me);
     }
 
-    /** "Send a reminder": only unpaid players with an account, with the current share. */
+    /**
+     * "Send a reminder": only players with an account who still owe something: the current share, or what is missing
+     * when they paid and the share went up since (COURTAL-416).
+     */
     @Transactional
     public CostSplitDto sendReminder(UUID me, UUID gameId) {
         Owned game = own(me, gameId, true);
@@ -244,8 +247,9 @@ public class CostSplits {
         if (game.requestsSentAt() == null) {
             throw conflict("requests-not-sent", "No requests yet", "Send payment requests first.");
         }
-        ask(game, true, false);
-        events.publishEvent(new GameEvents.PaymentRequestsSent(gameId, true));
+        if (ask(game, true, false)) {
+            events.publishEvent(new GameEvents.PaymentRequestsSent(gameId, true));
+        }
         return split(gameId, me);
     }
 
@@ -254,7 +258,8 @@ public class CostSplits {
         Language lang = language(me);
         Optional<MyPaymentDto> mine = jdbc
                 .query(
-                        "SELECT " + OWED_NOW + " AS owed, " + IN_THE_SPLIT + " AS in_split,\n" + """
+                        "SELECT " + OWED_NOW + " AS owed, g.status <> 'cancelled' AND " + IN_THE_SPLIT
+                                + " AS in_split,\n" + """
                                m.paid_ron, r.method, r.requested_at, m.paid, g.payment_details,
                                coalesce(o.first_name, '?') AS organiser, f.title_en, f.title_ro
                         FROM payment_requests r
@@ -424,27 +429,32 @@ public class CostSplits {
 
     /**
      * Asks every unpaid player with an account for the current share; a reminder updates existing requests. {@code
-     * onlyNew}: only those not asked before.
+     * onlyNew}: only those not asked before. Returns whether anybody was asked.
      */
-    private void ask(Owned game, boolean reminder, boolean onlyNew) {
+    private boolean ask(Owned game, boolean reminder, boolean onlyNew) {
         int share = share(game.priceRon(), filledSpots(game.id()));
         Timestamp now = now();
-        record Target(UUID membershipId, UUID userId, boolean requested) {}
+        record Target(UUID membershipId, UUID userId, boolean requested, int paidRon) {}
         List<Target> targets = jdbc.query(
                 """
-                SELECT m.id, m.user_id, r.membership_id IS NOT NULL AS requested
+                SELECT m.id, m.user_id, r.membership_id IS NOT NULL AS requested,
+                       CASE WHEN m.paid THEN m.paid_ron ELSE 0 END AS paid_ron
                 FROM memberships m LEFT JOIN payment_requests r ON r.membership_id = m.id
-                WHERE m.game_id = :game AND m.role = 'player' AND m.user_id IS NOT NULL AND NOT m.paid AND
+                WHERE m.game_id = :game AND m.role = 'player' AND m.user_id IS NOT NULL
+                  AND (NOT m.paid OR CAST(:reminder AS boolean) AND m.paid_ron < :share) AND
                 """ + IN_THE_SPLIT,
-                Map.of("game", game.id()),
+                Map.of("game", game.id(), "reminder", reminder, "share", share),
                 (rs, i) -> new Target(
                         rs.getObject("id", UUID.class),
                         rs.getObject("user_id", UUID.class),
-                        rs.getBoolean("requested")));
+                        rs.getBoolean("requested"),
+                        rs.getInt("paid_ron")));
+        boolean asked = false;
         for (Target t : targets) {
             if (onlyNew && t.requested()) {
                 continue;
             }
+            asked = true;
             MapSqlParameterSource p = new MapSqlParameterSource()
                     .addValue("membership", t.membershipId())
                     .addValue("game", game.id())
@@ -463,9 +473,10 @@ public class CostSplits {
                                 + " VALUES (:membership, :game, :user, :amount, :method, :now)",
                         p);
             }
-            events.publishEvent(
-                    new GameEvents.PaymentRequested(game.id(), t.userId(), share, reminder && t.requested()));
+            events.publishEvent(new GameEvents.PaymentRequested(
+                    game.id(), t.userId(), share - t.paidRon(), reminder && (t.requested() || t.paidRon() > 0)));
         }
+        return asked;
     }
 
     private CostSplitDto split(UUID gameId, UUID me) {
@@ -486,6 +497,8 @@ public class CostSplits {
                             rs.getString("status"),
                             rs.getTimestamp("starts_at"));
                 });
+        // Nobody owes anything for a cancelled game: what is left is the money to give back (COURTAL-416).
+        boolean cancelled = "cancelled".equals(game.status());
         int filled = filledSpots(gameId);
         Integer share = game.priceRon() == null ? null : share(game.priceRon(), filled);
         // Attendance from the start; late leavers are listed from then too, after the others.
@@ -502,17 +515,22 @@ public class CostSplits {
                 LEFT JOIN users u ON u.id = m.user_id
                 LEFT JOIN payment_requests r ON r.membership_id = m.id
                 LEFT JOIN attendance_records a ON a.membership_id = m.id
-                WHERE m.game_id = :game AND m.role = 'player'
+                WHERE m.game_id = :game AND m.role = 'player' AND (m.paid OR NOT CAST(:cancelled AS boolean))
                   AND (m.status = 'accepted' OR (m.status = 'left' AND a.membership_id IS NOT NULL
                        AND (CAST(:started AS boolean) OR a.in_split))
                        OR (m.status IN ('left', 'removed') AND m.paid))
                 ORDER BY m.status <> 'accepted', m.created_at, m.id
-                """, new MapSqlParameterSource().addValue("game", gameId).addValue("started", started), (rs, i) -> {
+                """,
+                new MapSqlParameterSource()
+                        .addValue("game", gameId)
+                        .addValue("started", started)
+                        .addValue("cancelled", cancelled),
+                (rs, i) -> {
                     String name = rs.getString("name");
                     String attendance = rs.getString("attendance");
                     boolean lateLeaver = rs.getBoolean("late_leaver");
                     boolean gone = rs.getBoolean("gone");
-                    boolean inSplit = !gone || rs.getBoolean("included");
+                    boolean inSplit = !cancelled && (!gone || rs.getBoolean("included"));
                     Integer paidRon = (Integer) rs.getObject("paid_ron");
                     return new CostSplitPlayerDto(
                                     rs.getObject("id", UUID.class),

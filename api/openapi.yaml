@@ -1765,8 +1765,9 @@ paths:
       description: |
         The games I joined (pending or accepted) or organised. Upcoming games first, soonest first; with `when=past`,
         the most recent first.
-        A game is upcoming until it ends. Cancelled games are left out. "Find one later" games sort by their first
-        candidate day and stay upcoming until the last one has passed.
+        A game is upcoming until it ends. Cancelled games are left out, except among the upcoming games I organised while
+        somebody who had paid has not got the money back (`status: cancelled`). "Find one later" games sort by their
+        first candidate day and stay upcoming until the last one has passed.
 
         With `role=joined`, the games of my groups are listed too once their sign-up opens, with `myStatus: null`
         and `signUpClosesAt` while I have not answered ("Sign up by Saturday 20:00"). After "Not this week" or after
@@ -3861,6 +3862,9 @@ paths:
         From the game's start it is also the attendance list (F5): each player's `attendance` sits next to Paid / Not
         paid, in one list. Attendance and late cancellations are visible to the organiser only; a player sees their
         own in the game sheet (`GameDetail.myAttendance`). It is set with `setAttendance`.
+
+        Once the game is cancelled it lists only who had paid, with all of it to give back (`differenceRon`), until
+        the organiser marks them Not paid.
       responses:
         "200":
           description: The cost split.
@@ -4074,7 +4078,8 @@ paths:
       summary: Send a reminder
       description: |
         "Send a reminder", once requests were sent. Only players with an account who are in the split and have not paid
-        get it, as a `payment_reminder` notification with the current share; someone who joined after the requests,
+        get it, as a `payment_reminder` notification with the current share, and those who paid less than the share
+        now, with what is missing; someone who joined after the requests,
         or a late leaver included after them, gets their request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
       responses:
         "200":

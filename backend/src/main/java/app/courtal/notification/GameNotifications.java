@@ -7,6 +7,7 @@ import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.ZonedDateTime;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -152,6 +154,12 @@ class GameNotifications {
     public void on(GameEvents.GameCancelled e) {
         safely(e, () -> {
             GameInfo g = game(e.gameId());
+            Map<UUID, Integer> paid = new HashMap<>();
+            jdbc.query(
+                    "SELECT user_id, paid_ron FROM memberships WHERE game_id = :game AND status = 'accepted'"
+                            + " AND user_id IS NOT NULL AND paid AND paid_ron > 0",
+                    Map.of("game", e.gameId()),
+                    (RowCallbackHandler) rs -> paid.put(rs.getObject("user_id", UUID.class), rs.getInt("paid_ron")));
             for (UUID player : people(e.gameId(), e.cancelledBy())) {
                 notifications.notify(
                         player,
@@ -160,7 +168,7 @@ class GameNotifications {
                         null,
                         e.gameId().toString(),
                         (lang, n) -> NotificationTexts.gameCancelled(
-                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
+                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue(), paid.get(player)));
             }
         });
     }

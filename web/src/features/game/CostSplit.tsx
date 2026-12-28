@@ -22,6 +22,7 @@ import {
   methodLabel,
   myPaidLine,
   paidLine,
+  paidList,
   payToLine,
   priceOf,
   priceText,
@@ -29,6 +30,7 @@ import {
   revolutLink,
   shareOf,
   showsAttendance,
+  someoneOwes,
   splitLine,
   type Attendance,
   type CostSplit,
@@ -38,6 +40,7 @@ import {
   wholeRon,
 } from "./cost-split";
 import type { GameDetail } from "./detail";
+import { myGamesChanged } from "./my-games";
 import styles from "./game.module.css";
 
 /** Takes the focus off the price field on Enter, which saves it, as the prototype's `blurOnEnter`. */
@@ -229,6 +232,10 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
       // What was typed last goes first, so the requests carry it.
       const now = await save(shown);
       if (!now) return;
+      if (reminder && !someoneOwes(now)) {
+        showToast(t.nobodyOwes);
+        return;
+      }
       const api = browserApi();
       const headers = await csrfHeaders(api);
       const params = { path: { gameId: game.id } };
@@ -453,6 +460,111 @@ export function PaidBeforeRemoving({ game, membershipId }: { game: GameDetail; m
   ) : null;
 }
 
+/** Before cancelling a game: who has paid, so that the organiser gives the money back (COURTAL-416). */
+export function PaidBeforeCancelling({ game }: { game: GameDetail }) {
+  const t = useMessages().gameSheet;
+  const [list, setList] = useState("");
+
+  useEffect(() => {
+    let current = true;
+    browserApi()
+      .GET("/api/v1/games/{gameId}/cost-split", { params: { path: { gameId: game.id } } })
+      .then(({ data }) => {
+        if (current && data) setList(paidList(data, t));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [game.id, t]);
+
+  return list ? (
+    <p className={styles.leavePaid} role="status">
+      {format(t.cancelPaid, { list })}
+    </p>
+  ) : null;
+}
+
+/** On a cancelled game: who had paid, until the organiser gives the money back (COURTAL-416). */
+export function MoneyToGiveBack({ game }: { game: GameDetail }) {
+  const t = useMessages().gameSheet;
+  const titleId = useId();
+  const [split, setSplit] = useState<{ gameId: string; split: CostSplit }>();
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    browserApi()
+      .GET("/api/v1/games/{gameId}/cost-split", { params: { path: { gameId: game.id } } })
+      .then(({ data }) => {
+        if (current && data) setSplit({ gameId: game.id, split: data });
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [game.id]);
+
+  async function gaveBack(membershipId: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data } = await api.PUT("/api/v1/games/{gameId}/cost-split/players/{membershipId}", {
+        params: { path: { gameId: game.id, membershipId } },
+        body: { paid: false },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        setSplit({ gameId: game.id, split: data });
+        // The last one: the game leaves the Games tab.
+        if (!data.players.some((player) => player.paid)) myGamesChanged();
+      } else showToast(t.costFailed);
+    } catch {
+      showToast(t.costFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const players = split?.gameId === game.id ? split.split.players.filter((player) => player.paid) : [];
+  if (!players.length) return null;
+  return (
+    <>
+      <h3 id={titleId} className={styles.orgLine}>
+        {t.toGiveBack}
+      </h3>
+      <div className={styles.cost} role="group" aria-labelledby={titleId}>
+        <ul className={styles.payers} aria-labelledby={titleId}>
+          {players.map((player) => (
+            <li key={player.membershipId} className={styles.payer}>
+              <Avatar name={player.firstName} size="small" />
+              <span className={styles.payerName}>
+                {player.firstName}
+                {player.paidRon ? (
+                  <span className={styles.payerLate}>{format(t.hasPaid, { amount: player.paidRon })}</span>
+                ) : null}
+              </span>
+              <span className={styles.payerActions}>
+                <button
+                  type="button"
+                  className={styles.memberButton}
+                  aria-label={format(t.gaveBackLabel, { name: player.firstName })}
+                  disabled={busy}
+                  onClick={() => void gaveBack(player.membershipId)}
+                >
+                  {t.gaveBack}
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className={styles.payDetailsNote}>{t.toGiveBackNote}</p>
+      </div>
+    </>
+  );
+}
+
 /**
  * Before leaving a game you have paid for: how much, and whom to ask about it. Courtal moves no money, and once out you
  * no longer see the game (COURTAL-395).
@@ -513,7 +625,23 @@ export function MyPaymentBlock({ game, onTop }: { game: GameDetail; onTop: boole
   }, [asks, onTop, game.id]);
 
   const mine = asks && payment && payment.gameId === game.id ? payment.payment : null;
-  if (!mine) return null;
+  const cancelled = game.status === "cancelled";
+  if (!mine || (cancelled && !mine.paid)) return null;
+  if (cancelled) {
+    // Nothing to pay any more: only what comes back (COURTAL-416).
+    return (
+      <>
+        <h3 id={titleId} className={styles.orgLine}>
+          {t.yourShare}
+        </h3>
+        <div className={styles.cost} role="group" aria-labelledby={titleId}>
+          <p className={`${styles.oweStatus} ${styles.oweStatusPaid}`}>
+            {myPaidLine(mine, t) ?? format(t.markedPaid, { name: mine.organiserFirstName })}
+          </p>
+        </div>
+      </>
+    );
+  }
   const link = revolutLink(mine);
   const iban = mine.method === "transfer" ? mine.paymentDetails : null;
 

@@ -322,6 +322,11 @@
     "youPaidLess": "Ai plătit {paid} RON. Mai ai de dat {n} RON.",
     "leavePaid": "Ai plătit deja {amount} RON. Vorbește cu {name} despre bani.",
     "removePaid": "{name} a plătit {amount} RON. Dă-i banii înapoi, în afara Courtal.",
+    "nobodyOwes": "Nimeni cu cont nu mai are de plătit.",
+    "cancelPaid": "Au plătit deja: {list}. Dă banii înapoi, în afara Courtal. Lista rămâne în Meciuri.",
+    "toGiveBack": "Bani de dat înapoi",
+    "hasPaid": "A plătit {amount} RON",
+    "toGiveBackNote": "Meciul e anulat. Banii se dau înapoi în afara Courtal.",
     "gone": "Nu mai poți vedea acest meci. Poate a fost șters sau nu mai ești în el.",
     "requestGone": "{name} și-a retras cererea.",
     "costSplit": "Împarte costul",
@@ -433,6 +438,7 @@
     "courtLate": "Terenul rămâne rezervat. E prea târziu să îl anulezi aici, așa că sună la bază."
   },
   "gameCard": {
+    "cancelled": "Anulat",
     "previousGames": "Meciurile dinainte",
     "nextGames": "Meciurile următoare",
     "join": "Intră",

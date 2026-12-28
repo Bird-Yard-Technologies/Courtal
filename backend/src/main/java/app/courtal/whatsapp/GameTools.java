@@ -462,6 +462,8 @@ class GameTools {
 
     private List<Map<String, Object>> games(UUID me, Chat chat, String role) {
         return myGames.list(me, role, "upcoming", null, 2 * GAMES).getItems().stream()
+                // A cancelled one is only listed for the money to give back.
+                .filter(g -> g.getStatus() == app.courtal.api.model.GameStatusDto.SCHEDULED)
                 .map(g -> {
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("game_id", g.getId().toString());

@@ -37,6 +37,7 @@ import {
   openForSport,
   organisedLater,
   organisedThisWeek,
+  toGiveBack,
   type TimedGame,
 } from "./games";
 import { setGamesQuery, useGamesQuery, type GamesView } from "./games-query";
@@ -185,6 +186,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
   const later = today
     ? organisedLater(organised.games, candidateDays, today).filter((game) => forSport(game, sport))
     : [];
+  const refunds = toGiveBack(organised.games);
   // A game you joined shows once, among yours, also when it is open to everyone.
   const joined = allJoined.filter((game) => forSport(game, sport));
   const joinedIds = new Set(allJoined.map((game) => game.id));
@@ -266,6 +268,41 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
       {/* The courts you booked (COURTAL-276), in both views: above the controls, which are only about games */}
       <YourCourts enabled={!!me} />
       <WaitingFor enabled={!!me} />
+      {/* Cancelled after somebody had paid: here until the money is given back (COURTAL-416) */}
+      {refunds.length ? (
+        <section aria-labelledby="to-give-back">
+          <h2 id="to-give-back" className={`text-section-title ${styles.listTitle}`}>
+            {messages.gameSheet.toGiveBack}
+          </h2>
+          <ul className={styles.cards}>
+            {refunds.map((game) => (
+              <li key={game.id}>
+                <GameCard
+                  {...(game.startsAt
+                    ? organisedCardContent(
+                        { ...game, startsAt: game.startsAt },
+                        undefined,
+                        reference,
+                        messages.gameCard,
+                        language,
+                        { yourGame: false },
+                      )
+                    : organisedLaterCardContent(
+                        game,
+                        organised.details[game.id] ?? {},
+                        today ?? "",
+                        reference,
+                        messages.gameCard,
+                        language,
+                      ))}
+                  statusLabel={messages.gameCard.cancelled}
+                  onClick={() => openMine(game)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <SegmentedControl<GamesView>
         className={styles.views}
