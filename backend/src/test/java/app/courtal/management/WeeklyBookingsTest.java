@@ -217,8 +217,9 @@ class WeeklyBookingsTest extends ManagementTestSupport {
         // The last week was cancelled on its own before, so it stays cancelled.
         ObjectNode one = json.createObjectNode().put("version", 1);
         assertThat(ok(call(ana.token(), "POST", path(saved.path(4)) + "/cancel", one))
-                        .has("nextCancelled"))
-                .isFalse();
+                        .path("nextCancelled")
+                        .isNull())
+                .isTrue();
         JsonNode gone = ok(call(
                 ana.token(),
                 "POST",

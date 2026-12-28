@@ -405,7 +405,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       const booking = { ...back, status: "confirmed" as const, version: back.version + 1 };
       schedule.bookings = [...schedule.bookings, booking];
       // The week after is taken by now.
-      const taken = nextCancelled ? [bucharestDate(utc(Date.parse(first.startsAt) + 7 * 86_400_000))] : [];
+      const taken = nextCancelled ? [utc(Date.parse(first.startsAt) + 7 * 86_400_000).slice(0, 10)] : [];
       return route.fulfill({ json: { bookings: [booking], taken } });
     }
     if (action === "restore") {
