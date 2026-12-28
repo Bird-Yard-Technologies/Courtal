@@ -481,6 +481,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
             {game.courtBooking && game.status === "scheduled" ? (
               <CourtLine game={game} court={game.courtBooking} />
             ) : null}
+            {game.courtCancelled ? (
+              <p className={styles.courtMoved}>{mine ? t.courtCancelledYours : t.courtCancelled}</p>
+            ) : null}
             {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
             {game.notes ? (
               <section className={styles.notes} aria-labelledby={`notes-${game.id}`}>

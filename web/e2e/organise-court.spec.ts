@@ -37,6 +37,7 @@ type Games = {
   cancels: string[];
   refuse: string | null;
   court: Booking | null;
+  courtCancelled?: boolean;
 };
 
 const player = {
@@ -119,6 +120,7 @@ async function setUp(
     myStatus: "organiser",
     openToEveryone: false,
     requests: [],
+    courtCancelled: games.courtCancelled ?? false,
   });
   await page.route("**/api/v1/me/played-with", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/venue-pins?*", (route) =>
@@ -318,6 +320,19 @@ test.describe("a game with a court", () => {
         "The court is now booked for Saturday 12 Dec, 20:00-21:00. Edit the game to match it.",
       ),
     ).toBeVisible();
+  });
+
+  test("says that the court was cancelled, and the form offers another one", async ({ page, baseURL }) => {
+    const games = await setUp(page, baseURL);
+    games.courtCancelled = true;
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await opened(page, "game");
+    await expect(
+      sheet(page, "game").getByText("The booked court was cancelled. Edit the game to book another one."),
+    ).toBeVisible();
+    await sheet(page, "game").getByRole("button", { name: "Edit game" }).click();
+    await opened(page, "edit");
+    await expect(form(page, "edit").getByText("This game has no court booked in Courtal")).toBeVisible();
   });
 
   test("an edit that moves nothing leaves the court alone", async ({ page, baseURL }) => {

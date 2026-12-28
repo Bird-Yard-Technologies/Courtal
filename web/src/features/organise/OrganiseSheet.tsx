@@ -676,7 +676,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               onType={(value) => act({ type: "venueText", value })}
               onPick={(venue) => act({ type: "venue", venueId: venue.id, ...venueFacts(venue) })}
             />
-            <CourtChoice court={court} state={state} act={act} />
+            <CourtChoice court={court} state={state} act={act} edit={!!edit} />
           </FormPart>
 
           <FormPart
@@ -938,7 +938,17 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
 }
 
 /** Under the venue, when it takes bookings in Courtal: whether the court is booked with the game (COURTAL-277). */
-function CourtChoice({ court, state, act }: { court: GameCourt; state: OrganiseState; act: Act }) {
+function CourtChoice({
+  court,
+  state,
+  act,
+  edit,
+}: {
+  court: GameCourt;
+  state: OrganiseState;
+  act: Act;
+  edit: boolean;
+}) {
   const messages = useMessages();
   const t = messages.organise;
   const language = useLanguage();
@@ -960,7 +970,9 @@ function CourtChoice({ court, state, act }: { court: GameCourt; state: OrganiseS
                   ? t.moveCourtOff
                   : using
                     ? format(t.usesBooking, { court: using.courtName })
-                    : t.bookCourtOff
+                    : edit
+                      ? t.bookCourtNone
+                      : t.bookCourtOff
             }
             checked={state.bookCourt}
             onChange={(on) => act({ type: "bookCourt", on })}

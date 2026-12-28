@@ -9153,6 +9153,11 @@ components:
         courtBooking:
           $ref: "#/components/schemas/GameCourt"
           description: The court booked for it; left out when none is.
+        courtCancelled:
+          type: boolean
+          description: |
+            The court booked for it was cancelled, by the organiser or by the venue, and the organiser has not changed
+            the game since.
         playersTimes:
           type: array
           description: |
