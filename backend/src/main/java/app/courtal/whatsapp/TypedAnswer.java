@@ -210,6 +210,26 @@ final class TypedAnswer {
         return date(s, today);
     }
 
+    /** A day and the hour written with it, as words for {@link #start}. */
+    record DayAndTime(LocalDate day, String time) {}
+
+    /** "maine la 7 seara", "7pm tomorrow", or {@code null} when it is not a day with an hour. */
+    static DayAndTime dayAndTime(String said, LocalDate today) {
+        String[] words = said.split(" ");
+        for (int i = words.length - 1; i > 0; i--) {
+            String first = String.join(" ", Arrays.copyOfRange(words, 0, i));
+            String rest = String.join(" ", Arrays.copyOfRange(words, i, words.length));
+            for (String[] both : new String[][] {{first, rest}, {rest, first}}) {
+                LocalDate day = day(both[0], today);
+                if (day != null && !day.isBefore(today) && start(both[1]) != null) {
+                    boolean evening = LATER.matcher(both[0]).find();
+                    return new DayAndTime(day, evening ? both[1] + " seara" : both[1]);
+                }
+            }
+        }
+        return null;
+    }
+
     /** Whether this is only a day's name, such as "maine" or "joi", and so no person's; "Sam" can be one. */
     static boolean isDayWord(String said) {
         return NEAR.containsKey(said) || (said.length() > 3 || said.equals("joi")) && index(WEEKDAYS, said) >= 0;

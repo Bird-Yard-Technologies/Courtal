@@ -154,6 +154,8 @@ class BotTest {
             c.toldRon = s.toldRon;
             c.toldCourt = s.toldCourt;
             c.pending = s.pending;
+            c.listed = s.listed;
+            c.wantedTime = s.wantedTime;
             return c;
         }
     }
@@ -1068,6 +1070,80 @@ class BotTest {
                 .satisfies(b -> assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-19T07:00:00Z")));
         // The old question's button does nothing more.
         assertThat(pick(ANDREI, question.choices().getFirst()).body()).startsWith("Întrebarea asta e veche.");
+    }
+
+    /** COURTAL-397: what a tap would do, typed. */
+    @Test
+    void theRowsOfAMoveCanBeTyped() {
+        UUID id = booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        say(ANDREI, "mută");
+        assertThat(say(ANDREI, "Zilele următoare").choices()).contains("md:" + id + "/2026-12-30");
+        assertThat(say(ANDREI, "Lun 28 dec").body()).isEqualTo("La ce oră o muți luni 28 decembrie?");
+        assertThat(say(ANDREI, "Mai târziu").titles()).startsWith("12:00-13:00");
+        assertThat(say(ANDREI, "Altă zi").body()).startsWith("Pe ce zi muți rezervarea: Teren 1, vineri 18 decembrie");
+        assertThat(say(ANDREI, "mâine").body()).isEqualTo("La ce oră o muți joi 17 decembrie?");
+        assertThat(say(ANDREI, "sâmbătă").body()).isEqualTo("La ce oră o muți sâmbătă 19 decembrie?");
+        assertThat(say(ANDREI, "10:00-11:00").body()).contains("pe sâmbătă 19 decembrie, 10:00-11:00, ");
+        assertThat(say(ANDREI, "da").body()).startsWith("Am mutat rezervarea: ");
+        assertThat(calendar.upcoming("+" + ANDREI))
+                .as("one booking, moved, and no second one")
+                .singleElement()
+                .satisfies(b -> assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-19T08:00:00Z")));
+    }
+
+    @Test
+    void aMoveIsNotLostToAnAnswerItCannotUse() {
+        booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        say(ANDREI, "mută");
+        assertThat(say(ANDREI, "Another day").body()).startsWith("Pe ce zi muți rezervarea: ");
+        assertThat(say(ANDREI, "albastru").body()).startsWith("Nu am înțeles. Pe ce zi muți rezervarea: ");
+        assertThat(say(ANDREI, "duminică").body())
+                .startsWith("Nu poate fi mutată pe duminică 20 decembrie. Pe ce zi muți rezervarea: ");
+        assertThat(say(ANDREI, "sâmbătă la 9").body()).isEqualTo("Dimineața sau seara?");
+        assertThat(say(ANDREI, "seara").body()).contains("pe sâmbătă 19 decembrie, 21:00-22:00, ");
+        say(ANDREI, "nu");
+        assertThat(calendar.upcoming("+" + ANDREI))
+                .singleElement()
+                .satisfies(b -> assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-18T17:00:00Z")));
+
+        booked(ANDREI, Instant.parse("2026-12-19T08:00:00Z"));
+        say(ANDREI, "mută");
+        say(ANDREI, "Vin 18 dec 19:00");
+        assertThat(say(ANDREI, "sâmbătă la 23").body())
+                .isEqualTo("Ora 23:00 nu e liberă. La ce oră o muți sâmbătă 19 decembrie?");
+        assertThat(say(ANDREI, "nu").choices()).isEmpty();
+        assertThat(say(ANDREI, "mâine").body()).as("the move is over").doesNotStartWith("La ce oră o muți");
+    }
+
+    @Test
+    void morningOrEveningCanBeWrittenAsAWord() {
+        for (var answer : java.util.Map.of("seara", "21:00-22:00", "Dimineața", "09:00-10:00")
+                .entrySet()) {
+            say(ANDREI, "rezervare demo");
+            pick(ANDREI, "s:tennis");
+            pick(ANDREI, "d:2026-12-18");
+            pick(ANDREI, "l:60");
+            assertThat(say(ANDREI, "la 9").body()).isEqualTo("Dimineața sau seara?");
+            Sent next = say(ANDREI, answer.getKey());
+            if (!next.body().contains(answer.getValue())) {
+                next = say(ANDREI, "Andrei Pop");
+            }
+            assertThat(next.body()).contains(answer.getValue());
+        }
+    }
+
+    @Test
+    void anHourWrittenWithTheDayIsKeptUntilTheLengthIsKnown() {
+        for (String said : List.of("maine la 7 seara", "tomorrow at 7pm", "19:00 mâine")) {
+            say(ANDREI, "rezervare demo");
+            pick(ANDREI, "s:tennis");
+            assertThat(say(ANDREI, said).choices()).as(said).contains("l:60");
+            Sent next = pick(ANDREI, "l:60");
+            if (!next.body().contains("19:00-20:00")) {
+                next = say(ANDREI, "Andrei Pop");
+            }
+            assertThat(next.body()).as(said).contains("joi 17 decembrie").contains("19:00-20:00");
+        }
     }
 
     /** COURTAL-389. */

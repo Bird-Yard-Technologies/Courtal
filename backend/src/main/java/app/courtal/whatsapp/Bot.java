@@ -406,6 +406,8 @@ class Bot implements MessageHandler {
         // A typed yes answers the summary only when nothing else was said in between (COURTAL-369).
         Integer toldRon = chat.toldRon;
         chat.toldRon = null;
+        Chat.Listed listed = chat.listed;
+        chat.listed = null;
         if (choice == null) {
             java.util.regex.Matcher code = LINK_CODE.matcher(m.text().trim());
             if (code.matches()) {
@@ -462,6 +464,9 @@ class Bot implements MessageHandler {
         if (!assistant.on()) {
             // Another subject: a later yes answers that one. The language model sees the question and can tell.
             chat.pending = null;
+        }
+        if (listed != null && typedRow(chat, m, said, listed)) {
+            return;
         }
         if (MINE.contains(said)) {
             showMine(chat, 0);
@@ -580,6 +585,16 @@ class Bot implements MessageHandler {
         if (typedBooking(chat, said)) {
             return;
         }
+        if (listed != null && listed.booking() != null) {
+            // Still moving: the question they are at, once more.
+            String sorry = t(chat, "I didn't get that. ", "Nu am înțeles. ");
+            if (listed.day() == null) {
+                askDayToMoveTo(chat, listed.booking(), 0, sorry);
+            } else {
+                askTimeToMoveTo(chat, listed.booking(), listed.day(), 0, sorry);
+            }
+            return;
+        }
         if (chat.step == Step.VENUE || chat.isNew) {
             if (chat.isNew) {
                 chat.hello = hello(chat);
@@ -672,6 +687,129 @@ class Bot implements MessageHandler {
 
     private static String bookingRow(Chat chat, Booking b, LocalDate today) {
         return Texts.dayShort(chat, Texts.localDay(b.startsAt()), today) + " " + Texts.time(b.startsAt());
+    }
+
+    /**
+     * An answer to the bot's last question, typed instead of tapped (COURTAL-397): one of its rows, or another day or
+     * hour for the booking being moved.
+     */
+    private boolean typedRow(Chat chat, IncomingMessage m, String said, Chat.Listed listed) {
+        String row = listed.rows().get(said);
+        if (row != null) {
+            choose(chat, m, row);
+            return true;
+        }
+        UUID booking = listed.booking();
+        if (booking == null) {
+            return false;
+        }
+        if (NO.contains(said)) {
+            text(chat, nothingChanged(chat));
+            return true;
+        }
+        String change = CHANGE.get(said);
+        if ("day".equals(change)) {
+            askDayToMoveTo(chat, booking, 0);
+            return true;
+        }
+        if ("time".equals(change) && listed.day() != null) {
+            askTimeToMoveTo(chat, booking, listed.day(), 0, "");
+            return true;
+        }
+        if (EARLIER.contains(said) && listed.day() != null) {
+            askTimeToMoveTo(chat, booking, listed.day(), 0, "");
+            return true;
+        }
+        TypedAnswer.Start at = listed.day() == null ? null : TypedAnswer.start(said);
+        if (at != null) {
+            moveToTyped(chat, booking, listed.day(), at);
+            return true;
+        }
+        LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
+        LocalDate day = TypedAnswer.day(said, today);
+        TypedAnswer.DayAndTime both = day == null || day.isBefore(today) ? TypedAnswer.dayAndTime(said, today) : null;
+        if (both != null) {
+            day = both.day();
+        }
+        if (day == null) {
+            return false;
+        }
+        Optional<Booking> mine = toMove(chat, booking);
+        if (mine.isEmpty()) {
+            return true;
+        }
+        Venue venue = calendar.venueOf(mine.get()).orElseThrow(() -> new VenueCalendar.Unavailable("No venue"));
+        if (day.isBefore(today)
+                || day.isAfter(today.plusDays(venue.rules().maxDaysAhead()))
+                || !calendar.open(venue.id(), mine.get().sportId(), day)) {
+            String when = Texts.day(chat, day);
+            askDayToMoveTo(
+                    chat,
+                    mine.get(),
+                    0,
+                    t(chat, "It can't be moved to " + when + ". ", "Nu poate fi mutată pe " + when + ". "));
+        } else if (both != null) {
+            moveToTyped(chat, booking, day, TypedAnswer.start(both.time()));
+        } else {
+            askTimeToMoveTo(chat, booking, day, 0, "");
+        }
+        return true;
+    }
+
+    /** Asks before moving to the hour that was typed, when it is free. The booking keeps its length. */
+    private void moveToTyped(Chat chat, UUID bookingId, LocalDate day, TypedAnswer.Start at) {
+        Optional<Booking> mine = toMove(chat, bookingId);
+        if (mine.isEmpty()) {
+            return;
+        }
+        Booking b = mine.get();
+        Instant early = day.atTime(at.early()).atZone(Texts.ZONE).toInstant();
+        Instant late = at.late() == null
+                ? null
+                : day.atTime(at.late()).atZone(Texts.ZONE).toInstant();
+        List<Slot> free = calendar.timesToMoveTo(b, day).stream()
+                .filter(s -> s.startsAt().equals(early) || s.startsAt().equals(late))
+                .toList();
+        if (free.size() == 1) {
+            proposeMove(chat, bookingId, free.getFirst().startsAt());
+        } else if (free.isEmpty()) {
+            boolean meantLate = late != null
+                    && calendar.canStart(b.venueId(), b.sportId(), minutes(b), late)
+                    && !calendar.canStart(b.venueId(), b.sportId(), minutes(b), early);
+            String time = Texts.time(meantLate ? late : early);
+            askTimeToMoveTo(chat, bookingId, day, 0, t(chat, time + " isn't free. ", "Ora " + time + " nu e liberă. "));
+        } else {
+            morningOrEvening(
+                    chat,
+                    b.id(),
+                    day,
+                    free.stream()
+                            .map(s -> new Choice(
+                                    "mt:" + b.id() + "/" + s.startsAt().getEpochSecond(), Texts.time(s.startsAt())))
+                            .toList());
+        }
+    }
+
+    /** "9" can be two free times: which one. Each can also be written as a word. */
+    private void morningOrEvening(Chat chat, UUID moving, LocalDate day, List<Choice> two) {
+        String question = t(chat, "Morning or evening?", "Dimineața sau seara?");
+        chat.remember(false, question);
+        sender.buttons(chat.phone, question, two);
+        Map<String, String> rows = rows(two);
+        for (String word : List.of("dimineata", "de dimineata", "morning", "in the morning")) {
+            rows.put(word, two.getFirst().id());
+        }
+        for (String word : List.of("seara", "evening", "in the evening")) {
+            rows.put(word, two.getLast().id());
+        }
+        chat.listed = new Chat.Listed(moving, day, rows);
+    }
+
+    /** What each choice's label sends, by the label as words are compared. The first of two that read the same. */
+    private static Map<String, String> rows(List<Choice> choices) {
+        Map<String, String> rows = new HashMap<>();
+        choices.forEach(c -> rows.putIfAbsent(plain(c.title()), c.id()));
+        return rows;
     }
 
     /** Another venue's name, written while this one is chosen: goes on there. */
@@ -1148,6 +1286,13 @@ class Bot implements MessageHandler {
                     return true;
                 }
                 LocalDate day = TypedAnswer.day(said, today);
+                if (day == null || day.isBefore(today)) {
+                    TypedAnswer.DayAndTime both = TypedAnswer.dayAndTime(said, today);
+                    if (both != null) {
+                        day = both.day();
+                        chat.wantedTime = both.time();
+                    }
+                }
                 if (day == null) {
                     return false;
                 }
@@ -1229,9 +1374,10 @@ class Bot implements MessageHandler {
                     if (canLate && canEarly) {
                         List<Slot> free = freeAt(venue, chat, List.of(wanted, late));
                         if (free.size() == 2) {
-                            sender.buttons(
-                                    chat.phone,
-                                    t(chat, "Morning or evening?", "Dimineața sau seara?"),
+                            morningOrEvening(
+                                    chat,
+                                    null,
+                                    null,
                                     free.stream()
                                             .map(s -> new Choice(
                                                     chat.about(
@@ -1652,7 +1798,8 @@ class Bot implements MessageHandler {
                             chat,
                             UUID.fromString(v[0]),
                             LocalDate.parse(v[1]),
-                            v.length > 2 ? Integer.parseInt(v[2]) : 0);
+                            v.length > 2 ? Integer.parseInt(v[2]) : 0,
+                            "");
                 }
                 case "mt" -> {
                     String[] v = value.split("/");
@@ -1847,6 +1994,14 @@ class Bot implements MessageHandler {
             chat.restart(false);
             ask(chat, m);
             return;
+        }
+        if (chat.step == Step.TIME && chat.wantedTime != null) {
+            // Written with the day already: "mâine la 7 seara".
+            String wanted = chat.wantedTime;
+            chat.wantedTime = null;
+            if (typedAnswer(chat, m, wanted)) {
+                return;
+            }
         }
         Venue venue = found.get();
         String hello = chat.hello;
@@ -2417,7 +2572,11 @@ class Bot implements MessageHandler {
     }
 
     private void askDayToMoveTo(Chat chat, UUID bookingId, int from) {
-        toMove(chat, bookingId).ifPresent(b -> askDayToMoveTo(chat, b, from, ""));
+        askDayToMoveTo(chat, bookingId, from, "");
+    }
+
+    private void askDayToMoveTo(Chat chat, UUID bookingId, int from, String before) {
+        toMove(chat, bookingId).ifPresent(b -> askDayToMoveTo(chat, b, from, before));
     }
 
     private void askDayToMoveTo(Chat chat, Booking b, int from, String before) {
@@ -2449,9 +2608,10 @@ class Bot implements MessageHandler {
                 before + t(chat, "Which day do you want to move this to: ", "Pe ce zi muți rezervarea: ") + when + "?";
         chat.remember(false, question);
         sender.list(chat.phone, question, t(chat, "Days", "Zile"), rows);
+        chat.listed = new Chat.Listed(b.id(), null, rows(rows));
     }
 
-    private void askTimeToMoveTo(Chat chat, UUID bookingId, LocalDate day, int from) {
+    private void askTimeToMoveTo(Chat chat, UUID bookingId, LocalDate day, int from, String before) {
         Optional<Booking> mine = toMove(chat, bookingId);
         if (mine.isEmpty()) {
             return;
@@ -2481,12 +2641,14 @@ class Bot implements MessageHandler {
                     "md:" + b.id() + "/" + day + "/" + (first + TIMES_PER_PAGE), t(chat, "Later", "Mai târziu")));
         }
         rows.add(new Choice("mv:" + b.id(), t(chat, "Another day", "Altă zi")));
-        String question = t(
-                chat,
-                "What time do you want to move it to on " + Texts.day(chat, day) + "?",
-                "La ce oră o muți " + Texts.day(chat, day) + "?");
+        String question = before
+                + t(
+                        chat,
+                        "What time do you want to move it to on " + Texts.day(chat, day) + "?",
+                        "La ce oră o muți " + Texts.day(chat, day) + "?");
         chat.remember(false, question);
         sender.list(chat.phone, question, t(chat, "Times", "Ore"), rows);
+        chat.listed = new Chat.Listed(b.id(), day, rows(rows));
     }
 
     /** Asks before anything moves, with the new price. */
@@ -2499,7 +2661,7 @@ class Bot implements MessageHandler {
         VenueCalendar.MovePrice price = calendar.movePrice(b, startsAt, minutes(b));
         if (price.priceRon() == null) {
             text(chat, taken(chat));
-            askTimeToMoveTo(chat, bookingId, Texts.localDay(startsAt), 0);
+            askTimeToMoveTo(chat, bookingId, Texts.localDay(startsAt), 0, "");
             return;
         }
         String question = Texts.moveQuestion(
@@ -2555,7 +2717,7 @@ class Bot implements MessageHandler {
             case "price-changed" -> proposeMove(chat, id, startsAt);
             case "slot-taken" -> {
                 text(chat, taken(chat));
-                askTimeToMoveTo(chat, id, Texts.localDay(startsAt), 0);
+                askTimeToMoveTo(chat, id, Texts.localDay(startsAt), 0, "");
             }
             default -> text(chat, notMoved(chat, old, o.refusal()));
         }

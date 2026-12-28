@@ -59,6 +59,20 @@ final class Chat {
      */
     boolean interrupted;
 
+    /**
+     * The bot's last question when its rows can be typed too, until the player's next message (COURTAL-397).
+     *
+     * @param booking the booking being moved, or null
+     * @param day the day chosen for it, once it is
+     * @param rows each row as {@link Bot} compares words, with the choice a tap on it sends
+     */
+    record Listed(UUID booking, LocalDate day, Map<String, String> rows) {}
+
+    Listed listed;
+
+    /** The hour written together with the day, until the length is known: "mâine la 7 seara". */
+    String wantedTime;
+
     final boolean isNew;
 
     /** The start the player asked for, when the next list of times should begin close to it; never stored. */
@@ -183,6 +197,8 @@ final class Chat {
         toldCourt = null;
         pendingCancel = null;
         pending = null;
+        listed = null;
+        wantedTime = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;
     }
 }
