@@ -34,6 +34,7 @@ import {
   type Schedule,
 } from "./day";
 import { DayTotal } from "./DayTotal";
+import { forgetKept, readKept, writeKept, type Kept } from "./kept";
 import { PlayerNews } from "./PlayerNews";
 import { PlayersToCall } from "./PlayersToCall";
 import { loadDays, useSchedule } from "./schedule";
@@ -94,6 +95,9 @@ export function CalendarView() {
   const [card, setCard] = useState<(Opened & { anchor: HTMLElement; unsaved?: boolean }) | null>(null);
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  /** A new booking that was left half-typed (COURTAL-411), and the one in the panel as it is typed. */
+  const [kept, setKept] = useState(() => readKept(venue.id));
+  const typed = useRef<Kept | null>(null);
   /** The booking or block that was just saved, until it is in view. */
   const [saved, setSaved] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
@@ -175,11 +179,33 @@ export function CalendarView() {
   const without = <T extends { id: string }>(list: T[], item: T) => list.filter(({ id }) => id !== item.id);
 
   function openPanel(open: PanelFor) {
+    keepTyped();
     setCard(null);
     setPanel({ ...open, key: (panel?.key ?? 0) + 1 });
   }
 
+  function keepTyped() {
+    if (typed.current) setKept(typed.current);
+    typed.current = null;
+  }
+
+  /** The kept booking, on its own day. A day that has passed is today. */
+  function goOn({ draft }: Kept) {
+    const day = draft.date < today ? today : draft.date;
+    const { courtId, from, length } = draft;
+    openPanel({
+      mode: "new",
+      courtId,
+      date: day,
+      from,
+      length,
+      kept: { ...kept!, draft: { ...draft, date: day } },
+    });
+    setKept(null);
+  }
+
   function closePanel() {
+    keepTyped();
     setPanel(null);
     setChosen(null);
   }
@@ -391,6 +417,25 @@ export function CalendarView() {
             </div>
           )}
         </div>
+        {kept && !panel && (
+          <div className={styles.kept}>
+            <span>
+              {t.keptBooking} <b>{kept.draft.name.trim() || kept.draft.phone.trim() || t.noName}</b>
+            </span>
+            <Button variant="primary" onClick={() => goOn(kept)}>
+              {t.keepEditing}
+            </Button>
+            <Button
+              onClick={() => {
+                setKept(null);
+                forgetKept();
+                title.current?.focus();
+              }}
+            >
+              {t.discard}
+            </Button>
+          </div>
+        )}
         <PlayerNews
           news={schedule?.playerChanges ?? []}
           onSeen={(seen) => {
@@ -531,7 +576,15 @@ export function CalendarView() {
             const switched = oneCourt && next.courtId !== court.id ? { court: next.courtId } : {};
             if ("date" in moved || "court" in switched) go({ ...moved, ...switched });
           }}
+          keeps={kept === null}
+          onTyped={(next) => {
+            typed.current = next;
+            if (next) writeKept(venue.id, next);
+            else if (!kept) forgetKept();
+          }}
           onSaved={(done, message) => {
+            if (typed.current) forgetKept();
+            typed.current = null;
             show(message, (day) =>
               "bookings" in done
                 ? { ...day, bookings: done.bookings.reduce(put, day.bookings) }

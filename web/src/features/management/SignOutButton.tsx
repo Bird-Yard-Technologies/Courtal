@@ -8,6 +8,7 @@ import { resetMe } from "@/lib/me";
 import { forgetSession, navigation } from "@/lib/session";
 import { WELCOME_PATH } from "@/lib/session-paths";
 
+import { forgetKept } from "./calendar/kept";
 import styles from "./frame.module.css";
 import { Button, type ButtonProps } from "./ui";
 
@@ -24,6 +25,7 @@ export function SignOutButton({ size }: Pick<ButtonProps, "size">) {
     if (await signOut()) {
       // Loads Welcome afresh, so nothing of the venue is left in this browser.
       forgetSession();
+      forgetKept();
       resetMe();
       navigation.go(WELCOME_PATH);
       return;

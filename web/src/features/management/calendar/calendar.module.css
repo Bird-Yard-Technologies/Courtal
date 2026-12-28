@@ -180,6 +180,23 @@
   color: var(--m-ink);
 }
 
+/* A new booking that was left half-typed (COURTAL-411). */
+.kept {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--m-line);
+}
+
+.kept > span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Above the day: what players did, whom to call, what was cancelled (COURTAL-332 and 334) ---------- */
 
 .strip {
