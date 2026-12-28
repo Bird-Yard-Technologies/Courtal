@@ -287,6 +287,30 @@ test("cancels a booking after asking", async ({ page, baseURL }) => {
   await expect(page.getByRole("heading", { name: "Your courts" })).toHaveCount(0);
 });
 
+test("says what the venue recorded: paid, and to ask about the money once cancelled (COURTAL-390)", async ({
+  page,
+  baseURL,
+}) => {
+  const paid = booking("01", "2026-12-11T17:00:00Z", { paid: true });
+  const off = booking("02", "2026-12-12T17:00:00Z", {
+    paid: true,
+    status: "cancelled",
+    cancelledBy: "venue",
+  });
+  await setUp(page, baseURL, [paid, off]);
+  await page.goto(`/games?sheet=booking:${paid.id}`);
+  await opened(page, "booking");
+  await expect(
+    sheet(page, "booking").getByText(/^You paid at the venue\. You can move or cancel it/),
+  ).toBeVisible();
+  await page.goto(`/games?sheet=booking:${off.id}`);
+  await opened(page, "booking");
+  await expect(
+    sheet(page, "booking").getByText("You had already paid. Ask the venue about your money."),
+  ).toBeVisible();
+  await expectAccessible(page, "booking");
+});
+
 test("too late to change: it says so and gives the phone", async ({ page, baseURL }) => {
   // Starts at 17:00 today, and the club wants to know four hours before.
   const server = await setUp(page, baseURL, [booking("01", "2026-12-10T15:00:00Z")]);
