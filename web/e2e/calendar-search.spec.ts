@@ -156,3 +156,17 @@ test("says when nobody has the name, and when the search did not work", async ({
   await page.getByRole("heading", { level: 1 }).click();
   await expect(page.getByRole("search").getByText("Nu a mers. Încearcă din nou.")).toHaveCount(0);
 });
+
+test("finds a cancelled booking, and shows it with its number (COURTAL-405)", async ({ page }) => {
+  const { calendar } = await setUp(page);
+  calendar.schedule.cancelled = [
+    booking(2, "15:00", "16:00", "Pop Anca", { status: "cancelled", customerPhone: "+40700000188" }),
+  ];
+  await page.reload();
+  await expect(tile(page, "Iarina")).toBeVisible();
+  await field(page).fill("pop anca");
+  await expect(results(page)).toHaveText([/15:00-16:00, Teren 2\. Anulată$/]);
+  await results(page).first().click();
+  await expect(page.getByRole("link", { name: "0700 000 188" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adu înapoi rezervarea: Pop Anca" })).toBeVisible();
+});

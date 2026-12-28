@@ -23,6 +23,7 @@ import {
   weekdayAndDay,
   weekOf,
   weekTitle,
+  toldBy,
   toReturn,
   type CourtBlock,
   type CourtBooking,
@@ -98,6 +99,8 @@ export function CalendarView() {
   const adding = useRef(0);
   /** A booking the search found, until its day is here and its card opens. */
   const [found, setFound] = useState<CourtBooking | null>(null);
+  /** A cancelled booking the search found. */
+  const [foundCancelled, setFoundCancelled] = useState<string>();
   const calendar = useRef<HTMLDivElement>(null);
   const booker = useRef<PanelHandle>(null);
   const notices = useRef(0);
@@ -106,6 +109,7 @@ export function CalendarView() {
   function go(next: { date?: string; view?: View; court?: string }) {
     setCard(null);
     setFound(null);
+    setFoundCancelled(undefined);
     setSaved(null);
     const shown = { date, view, court: court.id, ...next };
     const query = new URLSearchParams();
@@ -136,7 +140,9 @@ export function CalendarView() {
     closePanel();
     const day = bucharestDate(booking.startsAt);
     go(oneCourt ? { date: day, court: booking.courtId } : { date: day });
-    setFound(booking);
+    // One that was cancelled is in the list of those, not on a court.
+    if (booking.status === "cancelled") setFoundCancelled(booking.id);
+    else setFound(booking);
     // What is shown may be up to half a minute old.
     if (dates.includes(day) && (!oneCourt || booking.courtId === court.id)) void reload();
   }
@@ -402,7 +408,8 @@ export function CalendarView() {
         )}
         {schedule && cancelled.length > 0 && (
           <CancelledBookings
-            key={`${dates[0]} ${view}`}
+            key={`${dates[0]} ${view} ${foundCancelled ?? ""}`}
+            show={foundCancelled}
             bookings={cancelled}
             schedule={schedule}
             today={today}
@@ -548,7 +555,7 @@ export function CalendarView() {
             }))
           }
           onCancelled={(cancelled, following) =>
-            show(following ? t.cancelledFollowing : t.cancelled, (day) => ({
+            show(toldBy(following ? t.cancelledFollowing : t.cancelled, cancelled, t.callThem), (day) => ({
               ...day,
               bookings: without(day.bookings, cancelled),
               cancelled: put(day.cancelled, cancelled),

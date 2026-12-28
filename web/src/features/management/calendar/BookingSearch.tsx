@@ -153,7 +153,11 @@ export function BookingSearch({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(booking)}
               >
-                <b>{booking.customerName ?? t.noName}</b> <span>{resultLine(booking, language)}</span>
+                <b>{booking.customerName ?? t.noName}</b>{" "}
+                <span>
+                  {resultLine(booking, language)}
+                  {booking.status === "cancelled" && `. ${t.searchCancelled}`}
+                </span>
               </li>
             ))}
           </ul>

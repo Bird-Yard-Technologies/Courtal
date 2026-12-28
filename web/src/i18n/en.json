@@ -1154,6 +1154,8 @@
     "searchMore": "There are more. Type more of the name or the number.",
     "searchShowMore": "Show more",
     "searchNobody": "No booking with this name or number.",
+    "searchCancelled": "Cancelled",
+    "callThem": "If they do not know yet, call {phone}.",
     "lei": "{n} lei",
     "toCollect": "to collect",
     "paid": "Paid",

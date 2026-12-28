@@ -366,6 +366,23 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 json.createObjectNode().put("text", "0700 000")));
         assertThat(byPhone.path("items")).hasSize(1);
 
+        // A cancelled one is found too, after those that are on (COURTAL-405).
+        JsonNode off = book(ana, court, day, "10:00", 60, "Mureșan Dan");
+        ok(call(
+                ana.token(),
+                "POST",
+                "/api/v1/management/bookings/" + off.path("id").asString() + "/cancel",
+                json.createObjectNode().put("version", off.path("version").asInt())));
+        JsonNode both = ok(call(
+                        ana.token(),
+                        "POST",
+                        "/api/v1/management/bookings/search",
+                        json.createObjectNode().put("text", "muresan")))
+                .path("items");
+        assertThat(both).hasSize(2);
+        assertThat(both.get(0).path("status").asString()).isEqualTo("confirmed");
+        assertThat(both.get(1).path("status").asString()).isEqualTo("cancelled");
+
         // Another venue's booking does not exist for Ana.
         String theirPath = "/api/v1/management/bookings/" + theirs.path("id").asString();
         assertProblem(
