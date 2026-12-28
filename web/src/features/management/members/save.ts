@@ -1,5 +1,6 @@
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 
 import type { CourtMember } from "../calendar/day";
 import { outcomeOf } from "../calendar/schedule";
@@ -36,6 +37,19 @@ export async function saveMember(memberId: string | null, body: MemberInput, api
     return answer;
   });
   return already ? { status: "already" as const } : outcome;
+}
+
+/**
+ * The coming unpaid bookings of these numbers whose price the membership changed (COURTAL-408). With `change`, they
+ * get the new one.
+ */
+export function memberPrices(phones: string[], change = false, api: ApiClient = browserApi()) {
+  return outcomeOf<components["schemas"]["MemberPrices"]>(async () =>
+    api.POST("/api/v1/management/member-prices", {
+      body: change ? { phones, change } : { phones },
+      headers: await csrfHeaders(api),
+    }),
+  );
 }
 
 export function deleteMember(memberId: string, api: ApiClient = browserApi()) {

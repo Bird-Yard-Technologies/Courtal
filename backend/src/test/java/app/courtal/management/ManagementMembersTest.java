@@ -112,6 +112,54 @@ class ManagementMembersTest extends ManagementTestSupport {
     }
 
     @Test
+    void theStaffCanGiveTheBookingsAlreadyMadeTheNewPrice() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana);
+        String phone = "0700 000 124";
+        JsonNode first = book(ana, court, phone, day, "10:00");
+        JsonNode paid = book(ana, court, phone, day, "11:00");
+        ok(call(
+                ana.token(),
+                "PATCH",
+                "/api/v1/management/bookings/" + paid.path("id").asString(),
+                json.createObjectNode().put("version", 1).put("paid", true)));
+        JsonNode own = book(ana, court, phone, day, "12:00");
+        ok(call(
+                ana.token(),
+                "PATCH",
+                "/api/v1/management/bookings/" + own.path("id").asString(),
+                json.createObjectNode().put("version", 1).put("priceRon", 50)));
+        book(ana, court, "0700 000 125", day, "13:00");
+        book(ana, court, phone, day.plusDays(20), "10:00");
+        JsonNode m = json.readTree(call(ana.token(), "POST", MEMBERS, member(phone, day, day.plusDays(7)))
+                .body());
+
+        ObjectNode check = json.createObjectNode();
+        check.putArray("phones").add(phone);
+        assertPrices(ana, check, 1, 150, 130);
+        assertPrices(admin("mihai"), check, 0, 0, 0);
+        assertPrices(ana, check.deepCopy().put("change", true), 1, 150, 130);
+        assertPrices(ana, check, 0, 0, 0);
+
+        // Deleted, the member's price is no longer theirs.
+        assertThat(call(ana.token(), "DELETE", MEMBERS + "/" + m.path("id").asString(), null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertPrices(ana, check.put("change", true), 1, 130, 150);
+        assertThat(store.booking(UUID.fromString(first.path("id").asString()))
+                        .orElseThrow()
+                        .priceRon())
+                .isEqualTo(150);
+    }
+
+    private void assertPrices(Admin a, ObjectNode check, int bookings, int now, int then) throws Exception {
+        JsonNode old = ok(call(a.token(), "POST", "/api/v1/management/member-prices", check));
+        assertThat(old.path("bookings").asInt()).isEqualTo(bookings);
+        assertThat(old.path("nowRon").asInt()).isEqualTo(now);
+        assertThat(old.path("newRon").asInt()).isEqualTo(then);
+    }
+
+    @Test
     void membersAreListedChangedAndDeletedByTheirOwnVenueOnly() throws Exception {
         Admin ana = admin("ana");
         Admin mihai = admin("mihai");
