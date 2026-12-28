@@ -45,7 +45,9 @@ record Collected(int cash, int card, int other) {
     Collected downTo(int price, String how) {
         int back = Math.max(0, total() - price);
         if (how != null) {
-            return "cash".equals(how) ? new Collected(cash - back, card, other) : new Collected(cash, card - back, other);
+            return "cash".equals(how)
+                    ? new Collected(cash - back, card, other)
+                    : new Collected(cash, card - back, other);
         }
         int fromCash = Math.min(back, cash);
         int fromOther = Math.min(back - fromCash, other);

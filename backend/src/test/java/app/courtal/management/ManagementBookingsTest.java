@@ -484,8 +484,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 json.createObjectNode().put("version", 3).put("gaveBack", true).put("gaveBackWith", "cash")));
         assertMoney(b, true, -100, 200, 0);
         assertTaken(ana, LocalDate.now(Availability.ZONE), -100, 200);
-        ok(call(
-                ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 4)));
+        ok(call(ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 4)));
         b = ok(call(
                 ana.token(),
                 "PATCH",
