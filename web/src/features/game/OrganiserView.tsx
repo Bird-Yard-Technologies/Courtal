@@ -251,26 +251,28 @@ export function OrganiserBody({
                   tone="player"
                   onOpen={row.userId ? () => onOpenPerson(row.userId, "player") : undefined}
                 />
-                <button
-                  type="button"
-                  className={styles.memberButton}
-                  aria-label={format(t.declineLabel, { name: row.name })}
-                  disabled={actions.busy}
-                  onClick={() => actions.act("decline", row)}
-                >
-                  {t.decline}
-                </button>
-                {row.canAccept ? (
+                <span className={styles.answers}>
                   <button
                     type="button"
-                    className={`${styles.memberButton} ${styles.memberAccept}`}
-                    aria-label={format(t.acceptLabel, { name: row.name })}
+                    className={styles.memberButton}
+                    aria-label={format(t.declineLabel, { name: row.name })}
                     disabled={actions.busy}
-                    onClick={() => actions.act("accept", row)}
+                    onClick={() => actions.act("decline", row)}
                   >
-                    {t.accept}
+                    {t.decline}
                   </button>
-                ) : null}
+                  {row.canAccept ? (
+                    <button
+                      type="button"
+                      className={`${styles.memberButton} ${styles.memberAccept}`}
+                      aria-label={format(t.acceptLabel, { name: row.name })}
+                      disabled={actions.busy}
+                      onClick={() => actions.act("accept", row)}
+                    >
+                      {t.accept}
+                    </button>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>

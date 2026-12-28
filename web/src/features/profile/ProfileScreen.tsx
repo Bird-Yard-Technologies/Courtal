@@ -417,7 +417,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           onChange={setHistoryTab}
           options={[
             { value: "played", label: t.played },
-            { value: "organised", label: t.organisedTab },
+            { value: "organised", label: t.organisedPast },
           ]}
         />
         {data.history === null ? failed : null}

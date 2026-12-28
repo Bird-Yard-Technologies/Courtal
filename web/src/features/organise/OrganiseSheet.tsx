@@ -27,6 +27,7 @@ import { useFormSteps } from "@/lib/use-form-steps";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
+import { plural } from "@/features/games/card";
 import { offerPush } from "@/features/notifications/push-offer";
 import { useMyGroups } from "@/features/groups/groups-api";
 import { rememberGame } from "@/features/share/game-cache";
@@ -57,6 +58,7 @@ import {
   makeReducer,
   MAX_NOTES,
   missingIn,
+  notesExampleOf,
   partOfField,
   partsOf,
   partValues,
@@ -847,7 +849,11 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
                     key={`${fmt.id}-${row.labelId}`}
                     className={styles.cardRow}
                     label={withPositions ? positionLabel(row.labelId) : t.openSpots}
-                    detail={format(t.left, { count: free[r] })}
+                    detail={plural(
+                      free[r],
+                      { one: t.leftOne, other: t.leftOther, many: t.leftMany },
+                      language,
+                    )}
                     checked={!state.closedRows.includes(r)}
                     onChange={() => act({ type: "toggleOpenRow", row: r })}
                   />
@@ -882,7 +888,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           hideLabel
           rows={3}
           maxLength={MAX_NOTES}
-          placeholder={t.notesExample}
+          placeholder={t[notesExampleOf(state.sportId)]}
           aria-invalid={steps.error("notes") ? true : undefined}
           aria-describedby={`${steps.error("notes") ? `${id}-notes-line ` : ""}${id}-notes-hint`}
           value={state.notes}

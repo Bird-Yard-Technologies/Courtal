@@ -490,6 +490,15 @@ button.player:focus-visible {
 }
 
 /* Decline, Accept and Remove: 36 px to see, as in the prototype, inside a 44 px tap target. */
+/* Decline and Accept: under a long name together, never one below the other (COURTAL-386). */
+.answers {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
 .memberButton {
   flex: none;
   min-height: 44px;
