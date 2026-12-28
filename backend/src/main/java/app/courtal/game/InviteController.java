@@ -144,6 +144,7 @@ class InviteController implements InvitesApi {
                                 : game.getId(),
                         game.getNotes())
                 .groupMember(groupMember)
+                .waitingList(game.getGroupId() == null && game.getCourt() == Court.have)
                 .myWaitingPlace(game.getGroupId() == null ? SignUps.myReservePlace(game, viewer) : null));
     }
 

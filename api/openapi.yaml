@@ -9871,6 +9871,11 @@ components:
       description: What anyone with the link may see. First names and open spots only.
       required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus, gameId, notes]
       properties:
+        waitingList:
+          type: boolean
+          description: |
+            Whether somebody can wait for a spot when the game or a position is full (`waitFromInvite`): games outside a
+            group that have a time.
         myWaitingPlace:
           type: [integer, "null"]
           minimum: 1

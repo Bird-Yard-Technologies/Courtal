@@ -195,7 +195,7 @@ public class GameSheet {
                 List<Membership> waiting = SignUps.reserves(game);
                 Map<UUID, String> theirs = mapper.firstNames(waiting);
                 dto.waiting(waiting.stream()
-                        .map(m -> theirs.get(m.getId()))
+                        .map(m -> theirs.get(m.getUserId()))
                         .filter(Objects::nonNull)
                         .toList());
             }
