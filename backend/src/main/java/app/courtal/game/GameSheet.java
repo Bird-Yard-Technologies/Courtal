@@ -178,7 +178,7 @@ public class GameSheet {
                         : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer),
                 game.getNotes());
-        dto.courtBooking(courts.view(game, organiserView));
+        dto.courtBooking(courts.view(game, organiserView)).courtCancelled(courts.cancelled(game));
         Map<UUID, List<AvailableTimeDto>> times = mapper.times(game, shown);
         if (organiserView || accepted.stream().anyMatch(m -> viewer.equals(m.getUserId()))) {
             playersTimes(dto, times, accepted, names, ro, organiserView);
