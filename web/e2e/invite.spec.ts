@@ -263,7 +263,7 @@ test.describe("The invite page, signed out", () => {
       gameId: "11111111-2222-4222-8222-222222222222",
     }));
     await page.clock.install({ time: new Date("2026-12-12T17:05:00Z") });
-    await openInvite(page);
+    await page.goto(`/g/${CODE}`);
     await expect(page.getByText("This game has started.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Open the game" })).toHaveAttribute(
       "href",
