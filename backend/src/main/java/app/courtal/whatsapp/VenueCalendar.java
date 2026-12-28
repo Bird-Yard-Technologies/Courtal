@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.management.SameTime;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -122,6 +123,11 @@ interface VenueCalendar {
         Unavailable(String message) {
             super(message);
         }
+    }
+
+    /** What the player already has at that time, only to tell them (COURTAL-421). */
+    default List<SameTime.Plan> sameTime(String phone, Instant from, Instant to) {
+        return List.of();
     }
 
     Optional<Venue> venueBySlug(String slug);

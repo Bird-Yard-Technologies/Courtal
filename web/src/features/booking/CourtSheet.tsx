@@ -8,7 +8,7 @@ import { closeSheet, replaceSheet, Sheet, topSheet, useSheetParam } from "@/comp
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
-import { longDate } from "@/lib/dates";
+import { bucharestTime, longDate } from "@/lib/dates";
 import { useMe } from "@/lib/me";
 import type { HomeReference } from "@/lib/reference";
 import { useNow } from "@/lib/use-now";
@@ -35,6 +35,7 @@ import {
   type CourtTime,
   type MyCourtBooking,
 } from "./booking";
+import { SameTime } from "./SameTime";
 import { TimesLoading, TimesPicker, useCourtTimes, type Choice } from "./TimesPicker";
 import { bookingsChanged, useBooking, useCourtAlerts } from "./use-bookings";
 
@@ -276,6 +277,14 @@ function TimesSheet({
                 </>
               ) : null}
             </p>
+            {now && choice && !unchanged ? (
+              <SameTime
+                day={choice.day}
+                time={bucharestTime(now.startsAt)}
+                lengthMinutes={choice.lengthMinutes}
+                exceptBookingId={moving?.id}
+              />
+            ) : null}
             {taken ? (
               <Button
                 fullWidth

@@ -132,6 +132,8 @@
     "bookFor": "Rezervă cu {price}",
     "moveFor": "Mută cu {price}",
     "payThere": "Plătești la bază.",
+    "already": "Ai deja atunci: {what}.",
+    "aCourtAt": "un teren la {venue}",
     "paid": "Ai plătit la bază.",
     "paidCancelled": "O plătiseși deja. Pentru bani, vorbește cu baza.",
     "finalOnce": "E prea aproape de începere ca să o mai poți muta sau anula aici după aceea.",

@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.management.SameTime;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,6 +30,14 @@ class DemoCalendar implements VenueCalendar {
     private static final LocalTime CLOSES = LocalTime.of(22, 0);
     /** The Sunday of the tests' week, unless a test closes another day. */
     LocalDate closed = LocalDate.of(2026, 12, 20);
+
+    /** What the player already has, for every time a test asks about. */
+    List<SameTime.Plan> already = List.of();
+
+    @Override
+    public List<SameTime.Plan> sameTime(String phone, Instant from, Instant to) {
+        return already;
+    }
 
     static final Venue VENUE = new Venue(
             VENUE_ID,

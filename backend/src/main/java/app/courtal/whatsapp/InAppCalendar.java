@@ -7,6 +7,7 @@ import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
 import app.courtal.management.PlayerBookings;
+import app.courtal.management.SameTime;
 import app.courtal.place.Places;
 import app.courtal.user.Language;
 import java.time.Duration;
@@ -39,6 +40,7 @@ class InAppCalendar implements VenueCalendar {
     private final JdbcTemplate jdbc;
     private final PlayerBookings players;
     private final Places places;
+    private final SameTime sameTime;
     /** The signed-in player, or {@code null} for the bot. */
     private final UUID account;
 
@@ -49,8 +51,9 @@ class InAppCalendar implements VenueCalendar {
             CourtMembers members,
             JdbcTemplate jdbc,
             PlayerBookings players,
-            Places places) {
-        this(store, prices, members, jdbc, players, places, null);
+            Places places,
+            SameTime sameTime) {
+        this(store, prices, members, jdbc, players, places, sameTime, null);
     }
 
     private InAppCalendar(
@@ -60,6 +63,7 @@ class InAppCalendar implements VenueCalendar {
             JdbcTemplate jdbc,
             PlayerBookings players,
             Places places,
+            SameTime sameTime,
             UUID account) {
         this.store = store;
         this.prices = prices;
@@ -67,12 +71,13 @@ class InAppCalendar implements VenueCalendar {
         this.jdbc = jdbc;
         this.players = players;
         this.places = places;
+        this.sameTime = sameTime;
         this.account = account;
     }
 
     @Override
     public VenueCalendar forAccount(UUID userId) {
-        return new InAppCalendar(store, prices, members, jdbc, players, places, userId);
+        return new InAppCalendar(store, prices, members, jdbc, players, places, sameTime, userId);
     }
 
     /** Whether this player can book there: on WhatsApp or in the app, as the venue turned them on. */
@@ -86,6 +91,11 @@ class InAppCalendar implements VenueCalendar {
         return account == null
                 ? new PlayerBookings.Player(PlayerBookings.WHATSAPP, null, name, phone)
                 : players.inApp(account);
+    }
+
+    @Override
+    public List<SameTime.Plan> sameTime(String phone, Instant from, Instant to) {
+        return account == null ? sameTime.ofPhone(phone, from, to) : sameTime.of(account, from, to, null, null);
     }
 
     @Override

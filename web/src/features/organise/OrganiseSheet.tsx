@@ -35,6 +35,8 @@ import { rememberGame } from "@/features/share/game-cache";
 import { PlaceSearch } from "@/features/place/PlaceSearch";
 import { useCityName } from "@/features/place/place-api";
 
+import { SameTime } from "../booking/SameTime";
+
 import { isFilledIn, ORGANISE_DRAFT, usableDraft, type OrganiseDraft } from "./draft";
 import {
   asksScope,
@@ -448,15 +450,26 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
       closeLabel={messages.sheet.close}
       height={95}
       footer={
-        <Button fullWidth disabled={busy} aria-busy={busy || undefined} onClick={edit ? save : create}>
-          {court.picked?.priceRon != null && !(court.has && !court.moving)
-            ? format(edit ? (court.has ? t.saveAndMove : t.saveAndBook) : t.createAndBook, {
-                price: price(court.picked.priceRon, messages.booking),
-              })
-            : edit
-              ? t.save
-              : t.create}
-        </Button>
+        <>
+          {open && state.court === "have" && !missing.start && (!edit || edited) ? (
+            <SameTime
+              day={state.day}
+              time={state.time}
+              lengthMinutes={court.lengthMinutes}
+              exceptGameId={edited?.id}
+              exceptBookingId={court.using?.id}
+            />
+          ) : null}
+          <Button fullWidth disabled={busy} aria-busy={busy || undefined} onClick={edit ? save : create}>
+            {court.picked?.priceRon != null && !(court.has && !court.moving)
+              ? format(edit ? (court.has ? t.saveAndMove : t.saveAndBook) : t.createAndBook, {
+                  price: price(court.picked.priceRon, messages.booking),
+                })
+              : edit
+                ? t.save
+                : t.create}
+          </Button>
+        </>
       }
     >
       {scoped ? (

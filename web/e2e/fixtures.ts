@@ -46,6 +46,11 @@ export const test = base.extend<Options>({
       (url) => url.pathname === "/api/v1/me/court-bookings",
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
+    // They are free at any time (e2e/same-time.spec.ts).
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/same-time",
+      (route) => route.fulfill({ json: [] }),
+    );
     // Nor a taken time they wait for.
     await page.route(
       (url) => url.pathname === "/api/v1/me/court-alerts",

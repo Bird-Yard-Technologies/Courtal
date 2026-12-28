@@ -1079,7 +1079,9 @@ final class VoiceConversation {
         VenueCalendar.NewBooking wanted = new VenueCalendar.NewBooking(
                 chat.sportId, chat.startsAt, chat.lengthMinutes, chat.name, null, quote.priceRon());
         UUID key = chat.bookingKey;
-        return ask("book", Texts.t(chat, "Shall I book ", "Rezerv ") + what + cost + "?", () -> {
+        String already = Texts.already(chat, session.calendar.sameTime(null, slot.startsAt(), slot.endsAt()));
+        String question = (already.isEmpty() ? "" : already + " ") + Texts.t(chat, "Shall I book ", "Rezerv ") + what;
+        return ask("book", question + cost + "?", () -> {
             VenueCalendar.Outcome o = session.calendar.book(venue.id(), wanted, key);
             chat.restart(true);
             if (o.booking() != null) {

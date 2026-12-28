@@ -1,11 +1,14 @@
 package app.courtal.whatsapp;
 
+import app.courtal.management.SameTime;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -207,6 +210,21 @@ class Texts {
     }
 
     /** "19:00-20:00". */
+    /** "Ai deja atunci: Tenis simplu, 18:00-19:30." Empty when the player has nothing at that time. */
+    static String already(Chat chat, List<SameTime.Plan> plans) {
+        if (plans.isEmpty()) {
+            return "";
+        }
+        return t(chat, "You already have then: ", "Ai deja atunci: ")
+                + plans.stream()
+                        .map(p -> (p.game()
+                                        ? t(chat, p.titleEn(), p.titleRo())
+                                        : t(chat, "a court at ", "un teren la ") + p.venueName())
+                                + ", " + hours(p.startsAt(), p.endsAt()))
+                        .collect(Collectors.joining("; "))
+                + ".";
+    }
+
     static String hours(Instant start, Instant end) {
         return time(start) + "-" + time(end);
     }

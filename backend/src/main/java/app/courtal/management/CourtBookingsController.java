@@ -9,6 +9,7 @@ import app.courtal.api.model.MyCourtBookingDto;
 import app.courtal.api.model.MyCourtBookingInputDto;
 import app.courtal.api.model.MyCourtBookingMoveDto;
 import app.courtal.api.model.MyCourtBookingsPageDto;
+import app.courtal.api.model.MyPlanDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
@@ -22,6 +23,7 @@ import app.courtal.management.PlayerBookings.Wanted;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
@@ -47,6 +49,7 @@ class CourtBookingsController implements CourtBookingsApi {
     private final CalendarStore store;
     private final CourtAlerts alerts;
     private final CourtMembers members;
+    private final SameTime sameTime;
     private final LinkedPhones phones;
     private final CalendarFiles files;
     private final JdbcTemplate jdbc;
@@ -58,6 +61,7 @@ class CourtBookingsController implements CourtBookingsApi {
             CalendarStore store,
             CourtAlerts alerts,
             CourtMembers members,
+            SameTime sameTime,
             LinkedPhones phones,
             CalendarFiles files,
             JdbcTemplate jdbc,
@@ -67,6 +71,7 @@ class CourtBookingsController implements CourtBookingsApi {
         this.store = store;
         this.alerts = alerts;
         this.members = members;
+        this.sameTime = sameTime;
         this.phones = phones;
         this.files = files;
         this.jdbc = jdbc;
@@ -192,6 +197,24 @@ class CourtBookingsController implements CourtBookingsApi {
     @Override
     public ResponseEntity<MyCourtBookingDto> cancelMyCourtBooking(UUID bookingId) {
         return ResponseEntity.ok(booking(bookings.cancel(own(bookingId)).orProblem()));
+    }
+
+    @Override
+    public ResponseEntity<List<MyPlanDto>> getMyPlansAt(
+            LocalDate day, String startTime, Integer lengthMinutes, UUID exceptGameId, UUID exceptBookingId) {
+        UUID me = CurrentUser.id();
+        Instant from =
+                day.atTime(LocalTime.parse(startTime)).atZone(Availability.ZONE).toInstant();
+        boolean ro = "ro".equals(jdbc.queryForObject("SELECT language FROM users WHERE id = ?", String.class, me));
+        return ResponseEntity.ok(
+                sameTime.of(me, from, from.plusSeconds(lengthMinutes * 60L), exceptGameId, exceptBookingId).stream()
+                        .map(p -> new MyPlanDto(
+                                p.game() ? MyPlanDto.KindEnum.GAME : MyPlanDto.KindEnum.COURT,
+                                ro ? p.titleRo() : p.titleEn(),
+                                p.venueName(),
+                                p.startsAt().atOffset(ZoneOffset.UTC),
+                                p.endsAt().atOffset(ZoneOffset.UTC)))
+                        .toList());
     }
 
     @Override

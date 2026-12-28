@@ -8,6 +8,7 @@ export type MyCourtBooking = components["schemas"]["MyCourtBooking"];
 export type CourtTimes = components["schemas"]["CourtTimes"];
 export type CourtTime = components["schemas"]["CourtTime"];
 export type CourtAlert = components["schemas"]["CourtAlert"];
+export type MyPlan = components["schemas"]["MyPlan"];
 type Texts = Messages["booking"];
 
 /**
@@ -73,6 +74,13 @@ export function firstLength(lengths: readonly number[], wanted?: number): number
 /** "19:00-20:30". */
 export function span(time: Pick<CourtTime, "startsAt" | "endsAt">): string {
   return `${bucharestTime(time.startsAt)}-${bucharestTime(time.endsAt)}`;
+}
+
+/** "Tenis simplu, 18:00-19:30", or "un teren la Enjoy, 18:00-19:00". */
+export function planLine(plan: MyPlan, t: Pick<Messages["booking"], "aCourtAt">): string {
+  const what =
+    plan.kind === "game" ? (plan.title ?? "") : format(t.aCourtAt, { venue: plan.venueName ?? "" });
+  return `${what}, ${span(plan)}`;
 }
 
 /** Why the API said no, such as "slot-taken"; "" when it did not say. */
