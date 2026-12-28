@@ -104,6 +104,8 @@ services:
       WHATSAPP_DISPLAY_NUMBER: "40700000000"
       # Only when it is set where test-copy.py runs. Without it the bot uses its buttons.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Talking to the assistant; it needs the key too.
+      COURTAL_VOICE: ${COURTAL_VOICE:-off}
 
   web:
     image: courtal-test-copy-web

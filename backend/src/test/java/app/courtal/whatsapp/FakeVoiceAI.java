@@ -11,6 +11,10 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -37,11 +42,22 @@ final class FakeVoiceAI implements AutoCloseable {
     /** Answers calls with an error, as when the key is wrong. */
     volatile boolean refuses;
 
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+
     private final JsonMapper json = JsonMapper.builder().build();
     private final ServerSocket server;
     private final AtomicInteger calls = new AtomicInteger();
     private final BlockingQueue<JsonNode> received = new LinkedBlockingQueue<>();
     private volatile Socket joined;
+
+    /** The text model is asked: the test, or the real one, answers. */
+    record Thought(JsonNode request, CompletableFuture<String> reply) {}
+
+    private final BlockingQueue<Thought> thoughts = new LinkedBlockingQueue<>();
+    private Thought asked;
+    private JsonNode told;
+    /** With a key, the real text model answers. */
+    volatile String realKey;
 
     FakeVoiceAI() {
         try {
@@ -69,6 +85,9 @@ final class FakeVoiceAI implements AutoCloseable {
         requests.clear();
         hungUp.clear();
         received.clear();
+        thoughts.clear();
+        asked = null;
+        told = null;
         refuses = false;
     }
 
@@ -93,7 +112,9 @@ final class FakeVoiceAI implements AutoCloseable {
                     join(s, in, out, headers.get("Sec-WebSocket-Key"));
                     return;
                 }
-                if (line.contains("/hangup ")) {
+                if (line.contains("/chat/completions ")) {
+                    respond(out, "200 OK", "Content-Type: application/json\r\n", think(body));
+                } else if (line.contains("/hangup ")) {
                     hungUp.add(line.replaceAll(".*/calls/(.*)/hangup .*", "$1"));
                     respond(out, "200 OK", "", "");
                 } else if (refuses) {
@@ -112,6 +133,37 @@ final class FakeVoiceAI implements AutoCloseable {
             }
         } catch (IOException e) {
             // The other side is gone.
+        }
+    }
+
+    private String think(byte[] body) {
+        if (realKey == null) {
+            Thought t = new Thought(json.readTree(body), new CompletableFuture<>());
+            thoughts.add(t);
+            return t.reply().join();
+        }
+        try {
+            HttpResponse<String> r = HTTP.send(
+                    HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/chat/completions"))
+                            .header("Authorization", "Bearer " + realKey)
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+            for (JsonNode c : json.readTree(r.body())
+                    .path("choices")
+                    .path(0)
+                    .path("message")
+                    .path("tool_calls")) {
+                System.out.println("        [" + c.path("function").path("name").asString("") + " "
+                        + c.path("function").path("arguments").asString("") + "]");
+            }
+            return r.body();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -213,42 +265,93 @@ final class FakeVoiceAI implements AutoCloseable {
                 Map.of("text_tokens", 20, "audio_tokens", audioOut));
     }
 
-    /** The model calls a function; returns what the server told it. */
+    /**
+     * The text model calls a function. Returns what the assistant says then, or, when the model goes on, what the
+     * function answered.
+     */
     String calls(String name, Map<String, Object> input) {
         asks(name, input);
         return answer();
     }
 
-    /** What the server answers to a function. */
     String answer() {
-        return next("conversation.item.create").path("item").path("output").asString("");
+        for (int i = 0; i < 1000; i++) {
+            JsonNode e = received.poll();
+            if (e != null) {
+                assertThat(e.path("type").asString("")).as(e.toString()).isEqualTo("response.create");
+                told = e.path("response");
+                return sentence(told);
+            }
+            asked = thoughts.poll();
+            if (asked != null) {
+                JsonNode messages = asked.request().path("messages");
+                return messages.get(messages.size() - 1).path("content").asString("");
+            }
+            pause();
+        }
+        throw new AssertionError("nothing came after the function");
+    }
+
+    static String sentence(JsonNode told) {
+        String all = told.path("instructions").asString("");
+        return all.substring(all.indexOf(": \"") + 3, all.length() - 1);
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What the text model is asked. */
+    Thought thought() {
+        if (asked == null) {
+            try {
+                asked = thoughts.poll(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            assertThat(asked).as("the model is asked").isNotNull();
+        }
+        return asked;
+    }
+
+    /** Nobody asked the text model anything. */
+    void nothingAsked() {
+        assertThat(asked).isNull();
+        assertThat(thoughts).isEmpty();
     }
 
     void asks(String name, Map<String, Object> input) {
-        event(Map.of(
-                "type",
-                "response.done",
-                "response",
-                Map.of(
-                        "status",
-                        "completed",
-                        "output",
-                        List.of(Map.of(
-                                "type",
-                                "function_call",
-                                "call_id",
-                                "call_" + System.nanoTime(),
-                                "name",
-                                name,
-                                "arguments",
-                                json.writeValueAsString(input))),
-                        "usage",
-                        usage(0))));
+        reply(Map.of(
+                "role",
+                "assistant",
+                "tool_calls",
+                List.of(Map.of(
+                        "id",
+                        "call_" + System.nanoTime(),
+                        "type",
+                        "function",
+                        "function",
+                        Map.of("name", name, "arguments", json.writeValueAsString(input))))));
     }
 
-    /** Something added to the conversation, not as the answer to a function. */
-    JsonNode added() {
-        return next("conversation.item.create").path("item");
+    /** The text model answers in its own words. */
+    void writes(String text) {
+        reply(Map.of("role", "assistant", "content", text));
+    }
+
+    private void reply(Map<String, Object> message) {
+        Thought t = thought();
+        asked = null;
+        t.reply()
+                .complete(json.writeValueAsString(Map.of(
+                        "choices",
+                        List.of(Map.of("message", message)),
+                        "usage",
+                        Map.of("prompt_tokens", 3000, "completion_tokens", 30))));
     }
 
     /** The server stops what is being said. */
@@ -256,9 +359,11 @@ final class FakeVoiceAI implements AutoCloseable {
         next("output_audio_buffer.clear");
     }
 
-    /** What the server has the model do now: something fixed to say, or {@code null} to go on by itself. */
+    /** What the assistant says now. */
     JsonNode told() {
-        return next("response.create").path("response");
+        JsonNode now = told != null ? told : next("response.create").path("response");
+        told = null;
+        return now;
     }
 
     /** The model says the fixed sentence to the end, 60 tokens or 3 seconds long. */

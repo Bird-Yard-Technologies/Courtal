@@ -1,6 +1,5 @@
 package app.courtal.whatsapp;
 
-import app.courtal.whatsapp.LanguageModel.ToolSpec;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -143,7 +142,7 @@ class OpenAIVoiceLine implements VoiceLine {
     private ObjectNode session(Setup setup) {
         ObjectNode s = json.createObjectNode();
         s.put("type", "realtime").put("model", model).put("instructions", setup.instructions());
-        s.put("max_output_tokens", MAX_TOKENS).put("tool_choice", "auto");
+        s.put("max_output_tokens", MAX_TOKENS).put("tool_choice", "none");
         s.putArray("output_modalities").add("audio");
         ObjectNode audio = s.putObject("audio");
         ObjectNode input = audio.putObject("input");
@@ -163,19 +162,11 @@ class OpenAIVoiceLine implements VoiceLine {
         input.putObject("turn_detection")
                 // Waits when a sentence is not finished ("mâine seară la ora..."), which a pause alone would cut off.
                 .put("type", "semantic_vad")
-                .put("create_response", true)
+                // The answer comes from the written words (VoiceConversation), never from what this model makes of the
+                // sound.
+                .put("create_response", false)
                 .put("interrupt_response", true);
         audio.putObject("output").put("voice", voice);
-        ArrayNode tools = s.putArray("tools");
-        for (ToolSpec t : setup.tools()) {
-            ObjectNode function = tools.addObject()
-                    .put("type", "function")
-                    .put("name", t.name())
-                    .put("description", t.description());
-            ObjectNode parameters = function.putObject("parameters").put("type", "object");
-            parameters.set("properties", json.valueToTree(t.properties()));
-            parameters.set("required", json.valueToTree(t.required()));
-        }
         return s;
     }
 

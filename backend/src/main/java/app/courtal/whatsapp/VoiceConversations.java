@@ -45,6 +45,7 @@ class VoiceConversations {
 
     private final VoiceLine line;
     private final AssistantTools tools;
+    private final LanguageModel model;
     private final Texts texts;
     private final AiBudget budget;
     private final VoicePrices prices;
@@ -59,6 +60,7 @@ class VoiceConversations {
 
     VoiceConversations(
             VoiceLine line,
+            LanguageModel model,
             InAppCalendar calendar,
             GameTools games,
             Texts texts,
@@ -71,6 +73,7 @@ class VoiceConversations {
             JsonMapper json,
             @Value("${courtal.voice.for:off}") String forWhom) {
         this.line = line;
+        this.model = model;
         this.tools = new AssistantTools(calendar, texts, clock, json, games);
         this.texts = texts;
         this.budget = budget;
@@ -114,8 +117,8 @@ class VoiceConversations {
     Started start(UUID userId, String offer, String language, VoiceConversation.Where where, int secondsLeft) {
         UUID id = UUID.randomUUID();
         Chat chat = Chat.ofAccount(language, players.inApp(userId).name());
-        VoiceConversation c =
-                new VoiceConversation(id, userId, chat, where, tools, texts, budget, prices, clock, json, this::ended);
+        VoiceConversation c = new VoiceConversation(
+                id, userId, chat, where, tools, model, texts, budget, prices, clock, json, this::ended);
         VoiceLine.Call call;
         try {
             call = line.start(userId, offer, c.setup(), c::event, c::lost);
