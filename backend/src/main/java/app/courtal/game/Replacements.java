@@ -462,8 +462,10 @@ public class Replacements {
                 || !game.getStartsAt().isAfter(now)) {
             throw RosterService.conflict("offer-expired", "Offer ended", "The game has started.");
         }
+        boolean alreadyIn = game.getMemberships().stream()
+                .anyMatch(m -> me.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted);
         if (!offered(r)) { // an offer lasts until the game starts, also after every wave passed
-            if (filledBy(offerId, me)) {
+            if (alreadyIn && filledBy(offerId, me)) {
                 return game; // the answer was lost on the way, and they took it again (COURTAL-428)
             }
             // Somebody was faster, but another spot of the same kind is still offered to them.
@@ -474,8 +476,6 @@ public class Replacements {
                     .findFirst()
                     .orElseThrow(Replacements::taken);
         }
-        boolean alreadyIn = game.getMemberships().stream()
-                .anyMatch(m -> me.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted);
         if (alreadyIn || rawFree(game, rows(game), r.positionId()) <= 0) {
             throw taken();
         }
@@ -525,8 +525,7 @@ public class Replacements {
 
     private boolean filledBy(UUID replacementId, UUID userId) {
         return !jdbc.queryForList(
-                        "SELECT 1 FROM replacements r JOIN memberships m ON m.game_id = r.game_id"
-                                + " WHERE r.id = :id AND r.filled_by = :me AND m.user_id = :me AND m.status = 'accepted'",
+                        "SELECT 1 FROM replacements WHERE id = :id AND filled_by = :me",
                         Map.of("id", replacementId, "me", userId),
                         Integer.class)
                 .isEmpty();
