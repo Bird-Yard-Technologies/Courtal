@@ -50,6 +50,7 @@ import {
   factsOf,
   filledCount,
   hasPassed,
+  keepsStart,
   firstFreeRow,
   formatOf,
   freeSpots,
@@ -284,7 +285,13 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   if (needs.day) missing.day = t.missingDay;
   if (needs.start) missing.start = t.missingStart;
   else if (court.noTime) missing.start = t.missingFree;
-  else if (!court.on && state.court !== "find_later" && hasPassed(state.day, state.time, now))
+  else if (
+    !court.on &&
+    state.court !== "find_later" &&
+    hasPassed(state.day, state.time, now) &&
+    // A game that has started keeps its hour while something else in it is changed (COURTAL-419).
+    !(edited?.startsAt && keepsStart(state, edited.startsAt))
+  )
     missing.start = t.pastStart;
   if (needs.days) missing.days = t.missingDays;
   if (needs.times) missing.times = t.missingTimes;

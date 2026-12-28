@@ -20,7 +20,7 @@ import { SHARE_SHEET } from "../share/ShareSheet";
 
 import { CostSplitBlock, MoneyToGiveBack, PaidBeforeCancelling, PaidBeforeRemoving } from "./CostSplit";
 import { GroupSignUpList } from "./GroupSignUpList";
-import { closedNote, type GameDetail } from "./detail";
+import { closedNote, hasStarted, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
 import {
   doneText,
@@ -215,7 +215,8 @@ export function OrganiserBody({
 
   // A game that was cancelled or is over can only be read.
   const active = game.status === "scheduled";
-  const requests = active ? requestRows(game, reference, t, language) : [];
+  // Once it has started, no request can be answered any more.
+  const requests = active && !hasStarted(game, now) ? requestRows(game, reference, t, language) : [];
   const players = organiserPlayerRows(game, reference, t, unconfirmed(own));
   const series = liveSeries(own);
 
@@ -502,6 +503,7 @@ function SeriesBlock({
 /** The bottom of the organiser's sheet: Share invite and Edit game, or why the game takes no more changes. */
 export function OrganiserFooter({ game }: { game: GameDetail }) {
   const t = useMessages().gameSheet;
+  const started = hasStarted(game, useNow());
   if (game.status !== "scheduled") return <p className={styles.closed}>{closedNote(game, t)}</p>;
 
   function edit() {
@@ -510,9 +512,11 @@ export function OrganiserFooter({ game }: { game: GameDetail }) {
 
   return (
     <div className={styles.organiserFooter}>
-      <Button className={styles.footerButton} onClick={() => openSheet(`${SHARE_SHEET}:${game.id}`)}>
-        {t.shareInvite}
-      </Button>
+      {started ? null : (
+        <Button className={styles.footerButton} onClick={() => openSheet(`${SHARE_SHEET}:${game.id}`)}>
+          {t.shareInvite}
+        </Button>
+      )}
       <Button variant="dark" className={styles.footerButton} onClick={edit}>
         {t.editGame}
       </Button>

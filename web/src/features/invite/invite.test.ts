@@ -66,9 +66,9 @@ describe("the state of the page", () => {
     expect(inviteState(footballInvite({ status: "finished" }))).toBe("past");
   });
 
-  it("is past once the game has started, as the API refuses to join from then on", () => {
+  it("says that the game has started, as the API refuses to join from then on", () => {
     expect(isPast(footballInvite(), before)).toBe(false);
-    expect(inviteState(footballInvite(), after)).toBe("past");
+    expect(inviteState(footballInvite(), after)).toBe("started");
   });
 
   it("leaves the clock out on the server", () => {
@@ -93,10 +93,10 @@ describe("the state of the page", () => {
     expect(inviteState(laterInvite({ openPositions: [{ positionId: null, open: 0 }] }), before)).toBe("full");
   });
 
-  it("says cancelled before full, and past before full", () => {
+  it("says cancelled before full, and started before full", () => {
     const full = { openPositions: [{ positionId: "gk", open: 0 }] };
     expect(inviteState(footballInvite({ ...full, status: "cancelled" }), before)).toBe("cancelled");
-    expect(inviteState(footballInvite(full), after)).toBe("past");
+    expect(inviteState(footballInvite(full), after)).toBe("started");
   });
 });
 
