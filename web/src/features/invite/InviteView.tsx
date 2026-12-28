@@ -94,7 +94,10 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
   // Join game leaves the page once the visitor is in: the keyboard goes on from "You're in.".
   useEffect(() => {
-    if (joined) doneTitle.current?.focus();
+    if (!joined) return;
+    doneTitle.current?.focus({ preventScroll: true });
+    // In the middle: the buttons at the bottom of a short phone would cover it.
+    doneTitle.current?.scrollIntoView({ block: "center" });
   }, [joined]);
 
   /** Reads the invite again: I joined, or the API refused because the game changed while the page was open. */

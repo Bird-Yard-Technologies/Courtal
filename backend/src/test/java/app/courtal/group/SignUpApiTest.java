@@ -60,6 +60,9 @@ class SignUpApiTest extends SignUpTestSupport {
         assertThat(status(radu, game)).isEqualTo("declined_week");
         assertThat(status(dan, game)).isEqualTo("accepted");
         assertThat(inChat(dan, game)).isTrue();
+        assertThat(notifications(dan).getFirst())
+                .as("he did nothing himself, so he is told at once")
+                .startsWith("sign_up_result: You're in for Tennis doubles on ");
         assertThat(status(radu, ok(signUp(radu, game, null))))
                 .as("signing up again is a new sign-up, at the end")
                 .isEqualTo("signed_up");
@@ -402,6 +405,7 @@ class SignUpApiTest extends SignUpTestSupport {
                 .containsExactly(
                         "Andrei organiser", "Mara sign_up_order", "Radu moved_by_organiser", "Elena sign_up_order");
         assertThat(status(radu, game)).isEqualTo("accepted");
+        assertThat(notifications(radu).getFirst()).startsWith("sign_up_result: You're in for Tennis doubles on ");
         assertThat(ok(detail(radu, game)).get("signUp").get("myReason").asString())
                 .isEqualTo("moved_by_organiser");
     }

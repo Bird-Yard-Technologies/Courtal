@@ -75,7 +75,7 @@ export function YourRequests({ requests, reference }: YourRequestsProps) {
                   <span className={styles.requestText}>
                     <span className={styles.requestTitle}>{title}</span>
                     <span className={styles.requestWhen}>
-                      {whenText(request, reference, t)}, {cityText(request, reference, t)}
+                      {whenText(request, reference, t, language)}, {cityText(request, reference, t)}
                     </span>
                     <span className={styles.requestStatus}>
                       {cardStatus(request.matchCount, t, language)}

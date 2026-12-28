@@ -446,7 +446,7 @@ test.describe("A repeating game, for its organiser", () => {
       );
       const block = sheet(page).getByRole("group", { name: "Se repetă" });
       await expect(block.getByText("În fiecare sâmbătă la 19:00")).toBeVisible();
-      await expect(block.getByText("Meciul din Sâm 19 dec se adaugă cu 3 zile înainte.")).toBeVisible();
+      await expect(block.getByText("Meciul din sâm 19 dec se adaugă cu 3 zile înainte.")).toBeVisible();
       await block.getByRole("button", { name: "Pune pauză" }).click();
       await expect(toast(page, "Serie pusă pe pauză")).toBeVisible();
       await expect(block.getByText("În pauză. Nu se adaugă meciuri noi până reiei seria.")).toBeVisible();

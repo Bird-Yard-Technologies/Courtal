@@ -1,6 +1,6 @@
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, dayInText, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import { plural } from "../games/card";
@@ -134,7 +134,9 @@ export function requestRows(
         : null,
       request.availableTimes?.length
         ? format(t.canPlay, {
-            times: request.availableTimes.map((time) => timeLabel(time, ref, language)).join("; "),
+            times: request.availableTimes
+              .map((time) => dayInText(timeLabel(time, ref, language), language))
+              .join("; "),
           })
         : null,
     ].filter((line): line is string => line !== null);

@@ -29,6 +29,18 @@ describe("the Organise preset in the sheet's address", () => {
     expect(parsePreset(undefined)).toBeNull();
   });
 
+  it("carries the group it is for (COURTAL-396)", () => {
+    const entry = organiseEntry({ court: "have", sportId: "tennis", groupId: "7d1f-g" });
+    expect(entry).toBe("organise:have:tennis::::7d1f-g");
+    const preset = parsePreset(entry.slice("organise:".length))!;
+    expect(preset).toEqual({ court: "have", sportId: "tennis", groupId: "7d1f-g" });
+    expect(presetActions(preset)).toEqual([
+      { type: "sport", sportId: "tennis" },
+      { type: "court", court: "have" },
+      { type: "group", groupId: "7d1f-g" },
+    ]);
+  });
+
   it("carries days and time windows for Find one later", () => {
     const preset = {
       court: "find_later" as const,

@@ -1,6 +1,14 @@
 import { format, type Messages } from "@/i18n/messages";
 import type { ShareReference } from "@/lib/reference";
-import { bucharestDate, bucharestTime, longDate, nextDay, weekdayIndex, weekdayOf } from "@/lib/dates";
+import {
+  bucharestDate,
+  bucharestTime,
+  dayInText,
+  longDate,
+  nextDay,
+  weekdayIndex,
+  weekdayOf,
+} from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import type { Game } from "./game-cache";
@@ -11,6 +19,14 @@ type Texts = Messages["share"];
 export function listJoin(items: string[], and: string): string {
   if (items.length <= 1) return items[0] ?? "";
   return `${items.slice(0, -1).join(", ")} ${and} ${items[items.length - 1]}`;
+}
+
+/** "Thu and Sat", "Joi și sâm": days in a list, which starts the line. */
+export function daysJoin(days: string[], and: string, language: Language): string {
+  return listJoin(
+    days.map((day, i) => (i === 0 ? day : dayInText(day, language))),
+    and,
+  );
 }
 
 /**
@@ -29,7 +45,7 @@ export function whenLine(
   if (game.court === "find_later" || !game.startsAt) {
     const days = [...game.candidateDays].sort().map((date) => ref.weekdays[weekdayIndex(date)]);
     const windows = game.timeWindowIds.map((id) => ref.timeWindows[id]);
-    return [listJoin(days, t.and), listJoin(windows, t.or)].filter(Boolean).join(", ");
+    return [daysJoin(days, t.and, language), listJoin(windows, t.or)].filter(Boolean).join(", ");
   }
   const date = bucharestDate(game.startsAt);
   const weekday = weekdayOf(date, language);

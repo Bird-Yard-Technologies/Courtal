@@ -383,8 +383,15 @@ public class SignUps {
         for (Membership m : waiting(game)) {
             if (WhoPlays.takesAtOnce(rule, m.getUserId()) && replacements.free(game, m.getPositionId()) > 0) {
                 give(game, m, atOnce(rule));
+                tellTheyAreIn(game, m);
             }
         }
+    }
+
+    /** Someone who was waiting got a spot without doing anything themselves: they hear it at once (COURTAL-396). */
+    private void tellTheyAreIn(Game game, Membership m) {
+        events.publishEvent(new GameEvents.SignUpDecided(
+                game.getId(), List.of(new GameEvents.SignUpResult(m.getUserId(), true, null))));
     }
 
     /** The reason of a spot taken as soon as someone signs up. */
@@ -687,6 +694,10 @@ public class SignUps {
                 games.saveAndFlush(game);
             } else {
                 give(game, m, SignUpReasonDto.MOVED_BY_ORGANISER);
+                // Before the list is decided the organiser may still change it: then everyone hears the result.
+                if (game.getSignUpDecidedAt() != null) {
+                    tellTheyAreIn(game, m);
+                }
             }
         } else {
             int first = game.getMemberships().stream()

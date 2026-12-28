@@ -9,7 +9,7 @@ import { openSheet } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
-import { shortDate } from "@/lib/dates";
+import { dateInText } from "@/lib/dates";
 import { useNow } from "@/lib/use-now";
 
 import { canChange, refusalOf, refusalText } from "../booking/booking";
@@ -64,6 +64,10 @@ export type OrganiserActions = {
   playAnyway: () => Promise<void>;
 };
 
+/** Whether they have a spot: accepted from another device, for example. */
+const isIn = (game: GameDetail, member: Member) =>
+  game.players.some((player) => player.membershipId === member.membershipId);
+
 /**
  * What the organiser can do to their game: accept or decline a request, remove a player, cancel the game.
  * Each one says what happened and puts the game's new state on the sheet.
@@ -100,7 +104,10 @@ export function useOrganiserActions(
         const message = memberProblem((error as Problem | undefined)?.type, member.name, t);
         if (message) showToast(message);
         // Show how things are now: the request may be gone, or the position full.
-        await reload();
+        const now = await reload();
+        if (!message && action === "accept" && now.kind === "loaded" && !isIn(now.detail, member)) {
+          showToast(format(t.requestGone, { name: member.name }));
+        }
       }
     } catch {
       showToast(t.memberFailed);
@@ -363,7 +370,7 @@ export function OrganiserBody({
           t.cancelBody,
           lateForCourt ? t.courtLate : "",
           series?.status === "active" && series.nextDay && !endSeries
-            ? format(t.seriesGoesOn, { date: shortDate(series.nextDay, language) })
+            ? format(t.seriesGoesOn, { date: dateInText(series.nextDay, language) })
             : "",
         ]
           .filter(Boolean)
