@@ -826,6 +826,10 @@ test("a booking repeats every week, without the weeks that are taken", async ({ 
   await expect(open.getByText("3 rezervări, ultima pe")).toBeVisible();
   await expect(open.getByText(/^Teren 1 e ocupat pe 31 dec/)).toBeVisible();
   await expect(open.getByText(/^Teren 1 e închis pe 24 dec.*Poți salva oricum/)).toBeVisible();
+  const firstOnly = open.getByText("Doar prima săptămână se trece ca plătită.");
+  await expect(firstOnly).toHaveCount(0);
+  await open.getByRole("radio", { name: "Numerar" }).check({ force: true });
+  await expect(firstOnly).toBeVisible();
   await expectLayoutOk(page, { within: '[role="dialog"]' });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 

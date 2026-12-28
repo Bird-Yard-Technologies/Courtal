@@ -178,13 +178,16 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
       </dl>
       {booking.status === "confirmed" && !over ? (
         <p className={styles.note}>
-          {t.payThere}{" "}
+          {booking.paid ? t.paid : t.payThere}{" "}
           {!changeable
             ? t.tooLate
             : format(booking.gameId ? t.forGameMove : t.changeUntil, {
                 when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
               })}
         </p>
+      ) : null}
+      {booking.status === "cancelled" && booking.paid && booking.priceRon > 0 ? (
+        <p className={styles.note}>{t.paidCancelled}</p>
       ) : null}
       {organise ? (
         <Button variant="white" fullWidth className={styles.organise} onClick={() => openSheet(organise)}>

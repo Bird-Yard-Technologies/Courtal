@@ -78,6 +78,7 @@ export type Booking = {
   lengthMinutes: number;
   priceRon: number;
   member: boolean;
+  paid: boolean;
   status: "confirmed" | "cancelled";
   cancelledBy: "me" | "venue" | null;
   changeUntil: string;
@@ -98,6 +99,7 @@ export const booking = (id: string, startsAt: string, changes: Partial<Booking> 
     lengthMinutes: minutes,
     priceRon: (130 * minutes) / 60,
     member: false,
+    paid: false,
     status: "confirmed",
     cancelledBy: null,
     changeUntil: new Date(start - 4 * HOUR).toISOString(),

@@ -230,6 +230,7 @@ class CourtBookingsController implements CourtBookingsApi {
                 b.lengthMinutes(),
                 b.priceRon(),
                 b.member(),
+                b.paid(),
                 MyCourtBookingDto.StatusEnum.fromValue(b.status()),
                 b.cancelledBy() == null
                         ? null
