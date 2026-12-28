@@ -934,6 +934,8 @@ test.describe("Split the cost (COURTAL-94)", () => {
 
   test("sets the price, works out each share and sends the requests", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
+    // Vlad has no account, so only Mara can be asked.
+    server.cost.more = { Mara: { userId: ANDREI_ID } };
     await openSheet(page);
     await expect(cost(page)).toContainText("Each of 3 players pays");
     await expect(cost(page)).toContainText("0 RON");
@@ -966,6 +968,12 @@ test.describe("Split the cost (COURTAL-94)", () => {
     await cost(page).getByRole("button", { name: "Send a reminder" }).click();
     await expect(toast(page, "Reminder sent to who has not paid")).toBeVisible();
     expect(server.cost.calls.at(-1)).toBe("reminder");
+    await cost(page).getByRole("button", { name: "Mara, not paid" }).click();
+    await expect(cost(page).getByRole("button", { name: "Mara, paid" })).toBeVisible();
+    const calls = server.cost.calls.length;
+    await cost(page).getByRole("button", { name: "Send a reminder" }).click();
+    await expect(toast(page, "Nobody with an account still has to pay.")).toBeVisible();
+    expect(server.cost.calls).toHaveLength(calls);
 
     await expectLayoutOk(page, { within: SHEET });
     const results = await new AxeBuilder({ page }).include(SHEET).analyze();
