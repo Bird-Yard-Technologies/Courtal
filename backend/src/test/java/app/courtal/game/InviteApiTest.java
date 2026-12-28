@@ -111,11 +111,11 @@ class InviteApiTest extends IntegrationTest {
 
     /** The game sheet, as this person sees it. */
     JsonNode sheet(JsonNode game, String token) throws Exception {
-        HttpResponse<String> r = send(HttpRequest.newBuilder(
-                        url("/api/v1/games/" + game.get("id").asString() + "/detail"))
-                .header("Authorization", "Bearer " + token)
-                .GET()
-                .build());
+        HttpResponse<String> r = send(
+                HttpRequest.newBuilder(url("/api/v1/games/" + game.get("id").asString() + "/detail"))
+                        .header("Authorization", "Bearer " + token)
+                        .GET()
+                        .build());
         assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
         return json.readTree(r.body());
     }

@@ -180,8 +180,7 @@ public class GameSheet {
                 attendances.mine(game, viewer),
                 game.getNotes());
         dto.courtBooking(courts.view(game, organiserView));
-        if (organiserView
-                || accepted.stream().anyMatch(m -> viewer.equals(m.getUserId()))) {
+        if (organiserView || accepted.stream().anyMatch(m -> viewer.equals(m.getUserId()))) {
             playersTimes(dto, game, accepted, names, ro);
         }
         dto.turnedDown(mine == null && viewer != null && game.turnedDown(viewer));
@@ -212,7 +211,8 @@ public class GameSheet {
     }
 
     /** When the players can play, in a game still without a time: the time that suits most of them first. */
-    private void playersTimes(GameDetailDto dto, Game game, List<Membership> accepted, Map<UUID, String> names, boolean ro) {
+    private void playersTimes(
+            GameDetailDto dto, Game game, List<Membership> accepted, Map<UUID, String> names, boolean ro) {
         Map<AvailableTimeDto, List<String>> byTime = new LinkedHashMap<>();
         int answered = 0;
         for (Membership m : accepted) {
