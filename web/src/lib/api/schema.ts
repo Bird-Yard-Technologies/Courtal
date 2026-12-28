@@ -1729,6 +1729,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/court-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The taken times I wait for
+         * @description Soonest first, at most 10. One I was told about, or whose time has come, is no longer here.
+         */
+        get: operations["getMyCourtAlerts"];
+        put?: never;
+        /**
+         * Tell me when a taken time is free
+         * @description For a time that `getCourtTimes` shows as taken. When it can be booked again, I get one `court_free`
+         *     notification. The time is not held for me. Nobody sees who waits, not the venue either. Asking twice gives the
+         *     same alert, and it ends when I book that time.
+         */
+        post: operations["askForCourt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-alerts/{alertId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop waiting for a time
+         * @description One that is gone already is fine.
+         */
+        delete: operations["deleteMyCourtAlert"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/whatsapp": {
         parameters: {
             query?: never;
@@ -4716,6 +4764,7 @@ export interface components {
          *       booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
          *     - `court_booking_made`: a player who booked a court in the app, or moved it there, a minute later, with the
          *       price and until when it can be changed. It is never unread, and goes away when the booking is moved or cancelled.
+         *     - `court_free`: a player who asked for a taken time (`askForCourt`), once, when it can be booked again.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -4727,9 +4776,11 @@ export interface components {
          *       `https://courtal.app/g/{code}`.
          *     - `court_booking_made`, `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
          *       (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
+         *     - `court_free` carries `courtSheet` and opens the venue's times at that hour; its push `url` is
+         *       `https://courtal.app/courts?sheet=court:{courtSheet}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "added_to_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder" | "court_booking_made";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "added_to_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder" | "court_booking_made" | "court_free";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4756,6 +4807,11 @@ export interface components {
              * @description My court booking to open on tap, for the court booking types; `null` otherwise.
              */
             courtBookingId: string | null;
+            /**
+             * @description For `court_free`, the time to open: the venue, the sport, the length in minutes and the start in seconds
+             *     since 1970, `enjoy:tennis:60:1798561800`.
+             */
+            courtSheet?: string | null;
             /** @description How many events this notification groups. */
             count: number;
             read: boolean;
@@ -4827,6 +4883,8 @@ export interface components {
              * @description The court booking, for the court booking types; `null` otherwise.
              */
             courtBookingId: string | null;
+            /** @description As in `Notification`. */
+            courtSheet?: string | null;
             /**
              * @description Where to go on click: the game's link (`https://courtal.app/g/{code}`) when there is a game, the group
              *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, the booking
@@ -6481,6 +6539,27 @@ export interface components {
              */
             priceRon: number | null;
         };
+        CourtAlertInput: {
+            venueId: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+        };
+        CourtAlert: {
+            /** Format: uuid */
+            id: string;
+            venueId: string;
+            venueName: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+        };
         MyCourtBookingInput: {
             venueId: string;
             sportId: string;
@@ -7501,6 +7580,28 @@ export interface components {
                  *       "title": "Time taken",
                  *       "status": 409,
                  *       "detail": "Someone has just booked this time."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `type` says why:
+         *     - `time-free`: it can be booked now. Load the times again.
+         *     - `time-not-offered`: the venue does not offer this time, or it is too close or too far ahead.
+         *     - `too-many-alerts`: I already wait for 10 times.
+         */
+        CourtAlertRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/time-free",
+                 *       "title": "Time is free",
+                 *       "status": 409,
+                 *       "detail": "This time can be booked now."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -11015,6 +11116,76 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["MyCourtBookingNotFound"];
             409: components["responses"]["CourtBookingRefused"];
+        };
+    };
+    getMyCourtAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My open alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtAlert"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    askForCourt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourtAlertInput"];
+            };
+        };
+        responses: {
+            /** @description The alert. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtAlert"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["VenueNotBookable"];
+            409: components["responses"]["CourtAlertRefused"];
+        };
+    };
+    deleteMyCourtAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description I am not told about it any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getMyWhatsApp: {
