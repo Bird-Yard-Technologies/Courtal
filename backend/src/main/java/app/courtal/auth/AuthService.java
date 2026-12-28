@@ -45,11 +45,11 @@ public class AuthService {
     }
 
     /**
-     * Creates an email account. The first name starts as the first word of the email before "@" (decision D3) and can be
-     * changed later.
+     * Creates an email account. The first name is the one they gave, which the website always asks for (COURTAL-393), or
+     * the first word of the email before "@" (decision D3). It can be changed later.
      */
     @Transactional
-    public User signUp(String email, String password, Language language) {
+    public User signUp(String email, String password, String firstName, Language language) {
         String normalized = User.normalizeEmail(email);
         policy.check("password", password, normalized);
         if (users.findByNormalizedEmail(normalized).isPresent()) {
@@ -59,7 +59,9 @@ public class AuthService {
                     "Email already used",
                     "An account with this email already exists. Sign in instead.");
         }
-        User user = new User(normalized, nameFrom(normalized, language), language);
+        String given = firstName == null ? "" : firstName.trim();
+        ContactDetails.refuseInName("firstName", given);
+        User user = new User(normalized, given.isEmpty() ? nameFrom(normalized, language) : given, language);
         UserIdentity identity = user.addIdentity(SignInProvider.email, normalized);
         identity.setPasswordHash(passwords.encode(password));
         identity.setLastUsedAt(clock.instant());
@@ -99,16 +101,20 @@ public class AuthService {
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
 
     /**
-     * The first name of an account that gave none: the first word of the email's part before the "@" (decision D3).
+     * The first name of an email account that gave none: the first word of the email's part before the "@" (decision D3).
      * What follows is often a last name or a phone number, which other players never see (COURTAL-343).
      */
     static String nameFrom(String email, Language language) {
         Matcher word = WORD.matcher(email.substring(0, email.indexOf('@')));
         if (!word.find()) {
-            return language == Language.ro ? "Jucător" : "Player";
+            return nobody(language);
         }
         String name = word.group().toLowerCase(Locale.ROOT);
         return name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
+    }
+
+    private static String nobody(Language language) {
+        return language == Language.ro ? "Jucător" : "Player";
     }
 
     /** The result of signing in with an outside provider. */
@@ -172,7 +178,7 @@ public class AuthService {
             return new ProviderSignIn(existing, false);
         }
         String given = google.givenName() == null ? "" : google.givenName().trim();
-        String firstName = given.isEmpty() || ContactDetails.in(given) ? nameFrom(email, language) : given;
+        String firstName = given.isEmpty() || ContactDetails.in(given) ? nobody(language) : given;
         User user = new User(email, firstName, language);
         if (google.familyName() != null && !google.familyName().isBlank()) {
             user.setLastName(google.familyName().trim());

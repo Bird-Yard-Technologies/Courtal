@@ -353,6 +353,23 @@ class AuthTest extends IntegrationTest {
         return parts[0] + "." + parts[1] + "." + new StringBuilder(parts[2]).reverse();
     }
 
+    /** COURTAL-393. */
+    @Test
+    void theNameSomebodyGivesIsTheirs() throws Exception {
+        String given =
+                "{\"firstName\":\" Ion \",\"email\":\"popescu.ion@example.com\",\"password\":\"" + PASSWORD + "\"}";
+        assertThat(body(appPost("/api/v1/auth/sign-up", given))
+                        .path("user")
+                        .path("firstName")
+                        .asString())
+                .isEqualTo("Ion");
+        HttpResponse<String> phone = appPost(
+                "/api/v1/auth/sign-up",
+                "{\"firstName\":\"0722123456\",\"email\":\"mara@example.com\",\"password\":\"" + PASSWORD + "\"}");
+        assertThat(phone.statusCode()).isEqualTo(400);
+        assertThat(phone.body()).contains("firstName");
+    }
+
     /** The name other players see is never a phone number or a last name from the email (COURTAL-318, COURTAL-343). */
     @Test
     void onlyTheFirstWordOfTheEmailBecomesTheName() {

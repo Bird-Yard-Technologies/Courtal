@@ -23,6 +23,12 @@ describe("checkForm", () => {
     });
   });
 
+  it("asks a new person for a first name (COURTAL-393)", () => {
+    const good = ["ana@example.com", "correct-horse-battery", "signup", t] as const;
+    expect(checkForm(...good, "  ")).toEqual({ firstName: "Enter your first name." });
+    expect(checkForm(...good, "Ana")).toEqual({});
+  });
+
   it("tells a new person the length even when the password is empty", () => {
     expect(checkForm("ana@example.com", "", "signup", t).password).toBe("Use at least 10 characters.");
   });

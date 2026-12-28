@@ -14,7 +14,7 @@ import { checkForm, errorsFor, type AuthMode, type FormErrors } from "./errors";
 import { onGoogleCredential } from "./google";
 import { GoogleButton } from "./GoogleButton";
 import { SIGN_IN_SHEET, SIGN_UP_SHEET } from "./sheet-names";
-import { checkEmail, EMAIL_MAX, PASSWORD_MAX } from "./validate";
+import { checkEmail, EMAIL_MAX, FIRST_NAME_MAX, PASSWORD_MAX } from "./validate";
 
 /**
  * Create account and Welcome back (screenshot 02-signup and the prototype's sign-in sheet): Google, or email
@@ -78,9 +78,11 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   const t = useMessages().auth;
   const language = useLanguage();
   const signup = mode === "signup";
+  const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState(() => (signup ? "" : handedOver));
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
+  const firstNameField = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
   // The session ran out and could not be refreshed (/welcome?session=expired): say why the person is
@@ -121,21 +123,24 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   /** Shows the errors and puts the cursor in the first field that has one. */
   function show(next: FormErrors) {
     setErrors(next);
-    if (next.email) emailField.current?.focus();
+    if (next.firstName) firstNameField.current?.focus();
+    else if (next.email) emailField.current?.focus();
     else if (next.password) passwordField.current?.focus();
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const found = checkForm(email, password, mode, t);
-    if (found.email || found.password) {
+    const found = checkForm(email, password, mode, t, signup ? firstName : undefined);
+    if (found.firstName || found.email || found.password) {
       show(found);
       return;
     }
     setErrors({});
     setBusy(true);
-    const result = signup ? await signUp(email, password, language) : await signIn(email, password);
+    const result = signup
+      ? await signUp(firstName, email, password, language)
+      : await signIn(email, password);
     if (result.ok) {
       // Stays busy while Home loads.
       enterApp({ newUser: result.newUser });
@@ -195,6 +200,38 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
         noValidate
       >
         <div className={styles.fields}>
+          {signup ? (
+            <div className={styles.field}>
+              <input
+                ref={firstNameField}
+                className={styles.input}
+                type="text"
+                name="firstName"
+                autoComplete="given-name"
+                autoCapitalize="words"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                maxLength={FIRST_NAME_MAX}
+                aria-label={t.firstName}
+                placeholder={t.firstName}
+                value={firstName}
+                onChange={(event) => {
+                  setFirstName(event.target.value);
+                  if (errors.firstName || errors.form) {
+                    setErrors({ ...errors, firstName: undefined, form: undefined });
+                  }
+                }}
+                aria-invalid={errors.firstName ? true : undefined}
+                aria-describedby={errors.firstName ? `${formId}-first-name-error` : undefined}
+              />
+              {errors.firstName ? (
+                <p id={`${formId}-first-name-error`} className={styles.fieldError}>
+                  {errors.firstName}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <div className={styles.field}>
             <input
               ref={emailField}

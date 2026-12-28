@@ -82,7 +82,7 @@ class AuthController implements AuthApi {
         Language language = body.getLanguage() != null
                 ? Language.valueOf(body.getLanguage().getValue())
                 : languageFromHeader(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
-        User user = auth.signUp(body.getEmail(), body.getPassword(), language);
+        User user = auth.signUp(body.getEmail(), body.getPassword(), body.getFirstName(), language);
         emailConfirmation.send(user.getId());
         return session(HttpStatus.CREATED, user, true, delivery);
     }

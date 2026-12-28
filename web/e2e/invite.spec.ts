@@ -204,6 +204,7 @@ test.describe("The invite page, signed out", () => {
     expect(join.bodies).toEqual([]);
     const sheet = page.locator('dialog[data-sheet="signup"]');
     await expect(sheet).toHaveAttribute("data-state", "open");
+    await sheet.getByRole("textbox", { name: "First name" }).fill("Ana");
     await sheet.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await sheet.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await sheet.getByRole("button", { name: "Continue", exact: true }).click();

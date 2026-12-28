@@ -5686,6 +5686,11 @@ export interface components {
             refreshTokenExpiresAt?: string | null;
         };
         SignUpRequest: {
+            /**
+             * @description What other players see, so the website always asks for it. Without it, the first word of the email before
+             *     "@", which can be a last name.
+             */
+            firstName?: string;
             /** Format: email */
             email: string;
             /** @description At least 10 characters. Common passwords are refused. */
@@ -8394,6 +8399,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
+                 *       "firstName": "Andrei",
                  *       "email": "andrei.pop@example.com",
                  *       "password": "correct-horse-battery",
                  *       "language": "ro"

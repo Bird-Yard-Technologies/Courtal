@@ -201,6 +201,7 @@ paths:
             schema:
               $ref: "#/components/schemas/SignUpRequest"
             example:
+              firstName: Andrei
               email: andrei.pop@example.com
               password: correct-horse-battery
               language: ro
@@ -9692,6 +9693,12 @@ components:
       type: object
       required: [email, password]
       properties:
+        firstName:
+          type: string
+          maxLength: 100
+          description: |
+            What other players see, so the website always asks for it. Without it, the first word of the email before
+            "@", which can be a last name.
         email:
           type: string
           format: email
