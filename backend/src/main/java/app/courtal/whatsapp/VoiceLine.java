@@ -1,6 +1,5 @@
 package app.courtal.whatsapp;
 
-import app.courtal.whatsapp.LanguageModel.ToolSpec;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -9,8 +8,8 @@ import tools.jackson.databind.JsonNode;
 /** The provider of spoken conversations (COURTAL-305): the browser's sound goes to it, its events come here. */
 interface VoiceLine {
 
-    /** What the assistant is told at the start. */
-    record Setup(String instructions, List<ToolSpec> tools, List<String> names) {}
+    /** What the voice is told at the start, and the words and names the player may say. It gets no tools: it only reads out. */
+    record Setup(String instructions, List<String> names) {}
 
     /** Whether there is a key for it. */
     boolean on();

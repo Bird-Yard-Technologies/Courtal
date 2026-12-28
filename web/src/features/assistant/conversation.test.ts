@@ -41,6 +41,16 @@ describe("a conversation with the assistant", () => {
   test("shows what it does", () => {
     expect(NEW_TALK.phase).toBe("listening");
     expect(after({ type: "input_audio_buffer.committed", item_id: "a" }).phase).toBe("thinking");
+    expect(
+      after(
+        { type: "input_audio_buffer.committed", item_id: "a" },
+        {
+          type: "conversation.item.input_audio_transcription.completed",
+          item_id: "a",
+          transcript: "",
+        },
+      ).phase,
+    ).toBe("listening");
     expect(after({ type: "output_audio_buffer.started" }).phase).toBe("speaking");
     expect(
       after({ type: "output_audio_buffer.started" }, { type: "output_audio_buffer.stopped" }).phase,

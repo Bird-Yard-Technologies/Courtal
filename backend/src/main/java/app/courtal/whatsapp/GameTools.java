@@ -294,6 +294,19 @@ class GameTools {
                         || Texts.fold(c.en()).equals(wanted))
                 .toList();
         if (found.isEmpty()) {
+            // "Cluj" is Cluj-Napoca.
+            List<String> longer = jdbc
+                    .query(
+                            "SELECT id, name_ro FROM cities ORDER BY sort_order",
+                            (rs, i) -> Texts.fold(rs.getString("name_ro")).startsWith(wanted + "-")
+                                    ? rs.getString("id")
+                                    : "")
+                    .stream()
+                    .filter(id -> !id.isEmpty())
+                    .toList();
+            if (longer.size() == 1) {
+                return longer.getFirst();
+            }
             throw new Assistant.Refused("Courtal has no town called that. Ask the player for a town in Romania.");
         }
         if (found.size() > 1) {

@@ -70,7 +70,12 @@ export function follow(talk: Talk, event: TalkEvent): Talk {
       // The words come later, often after the answer: their place is kept.
       return { ...talk, phase: "thinking", lines: withLine(talk.lines, id, "you", (text) => text) };
     case "conversation.item.input_audio_transcription.completed":
-      return { ...talk, lines: withLine(talk.lines, id, "you", () => event.transcript?.trim() ?? "") };
+      return {
+        ...talk,
+        // A cough: nothing is thought about.
+        phase: event.transcript?.trim() || talk.phase !== "thinking" ? talk.phase : "listening",
+        lines: withLine(talk.lines, id, "you", () => event.transcript?.trim() ?? ""),
+      };
     case "response.created": {
       const metadata = event.response?.metadata;
       return {

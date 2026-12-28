@@ -208,6 +208,11 @@ class AssistantTools {
 
     /** What the model needs that changes: the next days with their weekdays, the language and the chat's venue. */
     String context(Session session) {
+        return context(session, true);
+    }
+
+    /** @param waiting also what waits for the player's answer, with the functions a typed chat has for it */
+    String context(Session session, boolean waiting) {
         Chat chat = session.chat;
         VenueCalendar calendar = session.calendar;
         ZonedDateTime now = clock.instant().atZone(Texts.ZONE);
@@ -235,7 +240,7 @@ class AssistantTools {
                 .append(chat.name == null ? "not known yet" : "known")
                 .append('.');
         Optional<Venue> venue = chat.venueId == null ? Optional.empty() : calendar.venue(chat.venueId);
-        if (chat.step == Chat.Step.CONFIRM && chat.startsAt != null && chat.venueId != null) {
+        if (waiting && chat.step == Chat.Step.CONFIRM && chat.startsAt != null && chat.venueId != null) {
             s.append("\nWaiting for the player's answer to this booking: venue_id ")
                     .append(chat.venueId)
                     .append(", date ")
@@ -248,12 +253,12 @@ class AssistantTools {
                     .append(chat.lengthMinutes)
                     .append(". If they agree in any words, call book with these details.");
         }
-        if (chat.pendingCancel != null) {
+        if (waiting && chat.pendingCancel != null) {
             s.append("\nWaiting for the player's answer to cancelling booking ")
                     .append(chat.pendingCancel)
                     .append(". If they agree in any words, call cancel_booking with it.");
         }
-        if (chat.pending != null) {
+        if (waiting && chat.pending != null) {
             s.append("\nWaiting for the player's answer to: \"")
                     .append(chat.pending.question())
                     .append("\" If they agree in any words, call confirm_action.");
