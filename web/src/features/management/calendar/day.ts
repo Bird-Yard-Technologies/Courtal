@@ -269,6 +269,20 @@ export function phoneText(phone: string): string {
 }
 
 /**
+ * Whom the staff may still have to call after moving or cancelling a booking they made themselves: nobody else writes
+ * to them (COURTAL-405). Often they called to ask for it, so it is only said, not kept as something to do.
+ */
+export function toldBy(
+  text: string,
+  booking: Pick<CourtBooking, "source" | "customerPhone">,
+  call: string,
+): string {
+  return booking.source === "manual" && booking.customerPhone
+    ? `${text}. ${call.replace("{phone}", phoneText(booking.customerPhone))}`
+    : text;
+}
+
+/**
  * A phone number as the backend saves it (`Phones`), or `null` when it is not one: "0700 000 124",
  * "+40 700 000 124" and "0040700000124" are all "+40700000124", and so are "700 000 124" and "+40 0700 000 124".
  */

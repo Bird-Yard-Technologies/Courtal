@@ -533,7 +533,8 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         .replace(/\p{Diacritic}/gu, "")
         .toLowerCase();
     const digits = text.replace(/\D/g, "").replace(/^0/, "");
-    const items = [...calendar.schedule.bookings, ...calendar.elsewhere].filter(
+    const { bookings, cancelled } = calendar.schedule;
+    const items = [...bookings, ...calendar.elsewhere, ...cancelled].filter(
       (one) =>
         plain(one.customerName ?? "").includes(plain(text)) ||
         (digits.length > 1 && one.customerPhone?.includes(digits)),

@@ -32,6 +32,7 @@ import {
   weekTitle,
   type CourtBooking,
   type Schedule,
+  toldBy,
 } from "./day";
 
 const DATE = "2026-12-18";
@@ -473,5 +474,19 @@ describe("bringing a cancelled booking back (COURTAL-332)", () => {
     expect(minutesIn("2026-12-18")).toBe(1440);
     expect(minutesIn("2027-03-28")).toBe(1380);
     expect(minutesIn("2027-10-31")).toBe(1500);
+  });
+});
+
+describe("whom the staff may have to call (COURTAL-405)", () => {
+  const say = (source: "manual" | "whatsapp" | "app", customerPhone: string | null) =>
+    toldBy("Booking cancelled", { source, customerPhone }, "If they do not know yet, call {phone}.");
+
+  it("is who booked by phone, when there is a number", () => {
+    expect(say("manual", "+40700000124")).toBe(
+      "Booking cancelled. If they do not know yet, call 0700 000 124.",
+    );
+    expect(say("manual", null)).toBe("Booking cancelled");
+    expect(say("whatsapp", "+40700000124")).toBe("Booking cancelled");
+    expect(say("app", "+40700000124")).toBe("Booking cancelled");
   });
 });

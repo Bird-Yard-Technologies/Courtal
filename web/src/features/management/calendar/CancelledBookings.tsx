@@ -9,7 +9,7 @@ import { bucharestDate, bucharestTime } from "@/lib/dates";
 
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
-import { dayTitle, isFree, toReturn, type CourtBooking, type Schedule } from "./day";
+import { dayTitle, isFree, phoneText, toReturn, type CourtBooking, type Schedule } from "./day";
 import { gaveBack, restoreBooking } from "./schedule";
 
 /**
@@ -21,6 +21,7 @@ export function CancelledBookings({
   schedule,
   today,
   week,
+  show,
   onRestored,
   onChanged,
   onStale,
@@ -30,6 +31,8 @@ export function CancelledBookings({
   today: string;
   /** Several days are shown, so each one says its day. */
   week: boolean;
+  /** The one the search found: the list starts open at it (COURTAL-405). */
+  show?: string;
   onRestored: (booking: CourtBooking) => void;
   onChanged: (booking: CourtBooking) => void;
   onStale: () => void;
@@ -38,7 +41,7 @@ export function CancelledBookings({
   const language = useLanguage();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(show !== undefined);
 
   async function run(booking: CourtBooking, call: typeof restoreBooking, done: typeof onRestored) {
     if (busy) return;
@@ -76,7 +79,10 @@ export function CancelledBookings({
               : booking.changedBy && format(t.cancelledBy, { name: booking.changedBy });
             const back = format(t.lei, { n: toReturn(booking) });
             return (
-              <li key={booking.id}>
+              <li
+                key={booking.id}
+                ref={booking.id === show ? (row) => row?.scrollIntoView({ block: "nearest" }) : undefined}
+              >
                 <span>
                   <b>{name}</b> {week && `${dayTitle(day, language)}, `}
                   {time}, {booking.courtName}
@@ -87,6 +93,9 @@ export function CancelledBookings({
                     </>
                   )}
                 </span>
+                {booking.customerPhone && (
+                  <a href={`tel:${booking.customerPhone}`}>{phoneText(booking.customerPhone)}</a>
+                )}
                 {toReturn(booking) > 0 && (
                   <Button
                     aria-label={`${format(t.gaveBack, { sum: back })}, ${name}`}

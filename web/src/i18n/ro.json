@@ -1154,6 +1154,8 @@
     "searchMore": "Sunt mai multe. Scrie mai mult din nume sau din număr.",
     "searchShowMore": "Arată mai multe",
     "searchNobody": "Nicio rezervare cu acest nume sau număr.",
+    "searchCancelled": "Anulată",
+    "callThem": "Dacă nu știe încă, sună la {phone}.",
     "lei": "{n} lei",
     "toCollect": "de încasat",
     "paid": "Plătit",

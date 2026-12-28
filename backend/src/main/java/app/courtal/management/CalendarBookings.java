@@ -458,7 +458,7 @@ public class CalendarBookings {
     /**
      * Bookings whose name has every word of the text, in any order, with or without diacritics and capitals, or whose
      * phone has its digits.
-     * Coming ones first, soonest first, then past ones, newest first. Cancelled ones are left out.
+     * Coming ones first, soonest first, with the cancelled ones after them (COURTAL-405), then past ones, newest first.
      */
     public List<Booking> search(UUID venueId, String text, int offset, int limit) {
         String[] words =
@@ -473,11 +473,11 @@ public class CalendarBookings {
         return jdbc.query(
                 "SELECT " + CalendarStore.BOOKING_COLUMNS + """
                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
-                WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'
+                WHERE b.venue_id = ? AND b.kind = 'booking'
                   AND (%s LIKE ALL (?::text[])
                        OR (?::text IS NOT NULL AND regexp_replace(coalesce(b.customer_phone, ''), '[^0-9]', '', 'g')
                                                    LIKE ?::text))
-                ORDER BY (b.ends_at > ?) DESC,
+                ORDER BY (b.ends_at > ?) DESC, (b.ends_at > ? AND b.status = 'confirmed') DESC,
                          CASE WHEN b.ends_at > ? THEN extract(epoch FROM b.starts_at)
                               ELSE -extract(epoch FROM b.starts_at) END,
                          b.id
@@ -488,6 +488,7 @@ public class CalendarBookings {
                 words,
                 phone,
                 phone,
+                Timestamp.from(clock.instant()),
                 Timestamp.from(clock.instant()),
                 Timestamp.from(clock.instant()),
                 limit,

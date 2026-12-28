@@ -43,6 +43,7 @@ import {
   type CourtMember,
   type Schedule,
   type Span,
+  toldBy,
 } from "./day";
 import { BlockRepeats, lastFits, useBlockTimes, usualLast, type Every } from "./blocks";
 import styles from "./panel.module.css";
@@ -686,7 +687,10 @@ export function BookingPanel({
       };
       return void run(
         () => changeBooking(open.booking.id, patch),
-        (booking) => onSaved({ bookings: [booking] }, savedText(t.changesSaved, booking)),
+        (booking) => {
+          const saved = savedText(t.changesSaved, booking);
+          onSaved({ bookings: [booking] }, moved ? toldBy(saved, booking, t.callThem) : saved);
+        },
         allMove,
       );
     }
@@ -847,7 +851,11 @@ export function BookingPanel({
               const { booking } = open;
               void run(
                 () => cancelBooking(booking, all),
-                (cancelled) => onRemoved({ booking: cancelled }, all ? t.cancelledFollowing : t.cancelled),
+                (cancelled) =>
+                  onRemoved(
+                    { booking: cancelled },
+                    toldBy(all ? t.cancelledFollowing : t.cancelled, cancelled, t.callThem),
+                  ),
               );
             }}
           />

@@ -92,7 +92,12 @@ export function CancelQuestion({
   const collected = collectedFor(booking);
   const collectedAll = weeks?.reduce((sum, week) => sum + week.collectedRon, 0) ?? 0;
   const cancelText =
-    booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
+    // Without a number nobody can write to them (COURTAL-405).
+    booking.source === "whatsapp" && booking.customerPhone
+      ? t.cancelWhatsApp
+      : booking.source === "app"
+        ? t.cancelApp
+        : t.cancelBody;
   return (
     <ConfirmDialog
       open={open}
