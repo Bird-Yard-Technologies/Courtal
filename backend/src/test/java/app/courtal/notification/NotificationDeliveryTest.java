@@ -322,6 +322,35 @@ class NotificationDeliveryTest extends GameTestSupport {
                 .isEqualTo("Andrei a cerut un loc în Fotbal 6v6");
     }
 
+    /** COURTAL-399: the email and the push open the venue's times at the hour. */
+    @Test
+    void aFreedHourOpensTheVenueAtThatHour() throws Exception {
+        UUID venue = UUID.randomUUID();
+        UUID alert = UUID.randomUUID();
+        String listed = jdbc.queryForObject("SELECT min(id) FROM venues", String.class);
+        jdbc.update(
+                "INSERT INTO managed_venues (id, slug, name, courtal_venue_id) VALUES (?, ?, 'Test', ?)",
+                venue,
+                "t-" + venue,
+                listed);
+        jdbc.update("""
+                INSERT INTO court_alerts (id, user_id, venue_id, sport_id, starts_at, length_minutes, created_at)
+                VALUES (?, ?, ?, 'tennis', to_timestamp(1798561800), 60, now())
+                """, alert, andrei.id(), venue);
+        try {
+            notifications.courtIsFree(andrei.id(), alert, lang -> "Free again: Test");
+            delivery.sendDue();
+            String hour = "court:" + listed + ":tennis:60:1798561800";
+            JsonNode message = inbox().get("messages").get(0);
+            assertThat(emailText(message.get("ID").asString())).contains("https://courtal.test/courts?sheet=" + hour);
+            JsonNode push = pushes(andreisPhone).getLast();
+            assertThat("court:" + push.get("courtSheet").asString()).isEqualTo(hour);
+            assertThat(push.get("url").asString()).endsWith(hour);
+        } finally {
+            jdbc.update("DELETE FROM managed_venues WHERE id = ?", venue);
+        }
+    }
+
     @Test
     void turningATypeOffStopsIt() throws Exception {
         set(andrei, "join_request", false, true);
