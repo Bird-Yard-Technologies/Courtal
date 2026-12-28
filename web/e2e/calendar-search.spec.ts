@@ -98,7 +98,7 @@ test("says when there are more than it shows (COURTAL-352)", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Arată mai multe" })).toHaveCount(0);
 
   // The arrows go past the last one shown (COURTAL-391).
-  await field(page).fill("ion ");
+  await field(page).fill("io");
   await page.clock.runFor(500);
   await expect(results(page)).toHaveCount(10);
   for (let i = 0; i < 11; i += 1) await page.keyboard.press("ArrowDown");
