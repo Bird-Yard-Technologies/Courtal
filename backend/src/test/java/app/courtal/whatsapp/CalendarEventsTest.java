@@ -179,6 +179,14 @@ class CalendarEventsTest extends IntegrationTest {
         return store.booking(b.id()).orElseThrow().status();
     }
 
+    /** The player's bookings at this test's venue; other tests leave theirs at their own. */
+    private int bookedHere() {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM court_bookings WHERE venue_id = ? AND status = 'confirmed'",
+                Integer.class,
+                venue);
+    }
+
     /** COURTAL-392. */
     @Test
     void aTypedYesAfterTheVenueWroteOnlyRepeatsTheQuestion() {
@@ -216,13 +224,13 @@ class CalendarEventsTest extends IntegrationTest {
         dispatcher.dispatch();
         String summary = say("da", null);
         assertThat(summary).contains("12:00-13:00");
-        assertThat(calendar.upcoming("+" + PHONE)).hasSize(1);
+        assertThat(bookedHere()).isEqualTo(1);
 
         bookings.cancel(venue, late.id(), late.version() + 1);
         dispatcher.dispatch();
         // The question's own button can only mean the question.
         assertThat(say("Rezervă", "ok")).startsWith("Gata, ai rezervat");
-        assertThat(calendar.upcoming("+" + PHONE)).hasSize(1);
+        assertThat(bookedHere()).isEqualTo(1);
     }
 
     @Test
