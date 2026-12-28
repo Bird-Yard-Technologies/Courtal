@@ -149,7 +149,7 @@ class NotificationsApiTest extends GameTestSupport {
                 .containsExactly("game_changed: Andrei a schimbat Fotbal 6v6 (ora): " + day + ", la 20:30, "
                         + venueName(game) + ".");
         assertThat(inbox(mara).get("items").get(0).get("count").asInt()).isEqualTo(2);
-        body.put("notes", "Aduceți apă").put("lengthMinutes", 90);
+        body.put("notes", "Aduceți apă").put("lengthMinutes", 60);
         ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
         assertThat(texts(mara).getFirst())
                 .as("also what she has not seen yet (COURTAL-403)")

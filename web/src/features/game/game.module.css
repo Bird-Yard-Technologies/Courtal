@@ -852,8 +852,10 @@ button.player:focus-visible {
   list-style: none;
 }
 
+/* Their buttons go under the name when both do not fit, as at 200% text (COURTAL-403). */
 .payer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 3px 0;
@@ -1074,15 +1076,6 @@ button.player:focus-visible {
   color: var(--color-ink-2);
 }
 
-/* Came, Did not come or Cancelled late next to Paid, from the game's start (COURTAL-165). */
-.payer:has(.attendance) {
-  flex-wrap: wrap;
-}
-
-.payer:has(.include) {
-  flex-wrap: wrap;
-}
-
 .payerLate {
   display: block;
   font-size: 0.8125rem;
@@ -1131,10 +1124,6 @@ button.player:focus-visible {
   gap: 4px;
   max-width: 100%;
   margin-left: auto;
-}
-
-.payer:has(.attendance) .payerName {
-  flex: 1 1 6rem;
 }
 
 .attendance {
