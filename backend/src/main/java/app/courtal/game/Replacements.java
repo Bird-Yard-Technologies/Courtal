@@ -194,8 +194,18 @@ public class Replacements {
 
     /** Everyone waiting is offered it at once, and the offer stays until somebody takes it or the game starts. */
     private void offerToTheLine(Game game, Row r, Instant now) {
-        List<UUID> told = waitingFor(game, r.positionId());
-        for (UUID u : told) {
+        List<UUID> waiting = waitingFor(game, r.positionId());
+        // Several spots opening together are one message: whoever is offered one of them already knows (COURTAL-430).
+        List<UUID> told = waiting.stream()
+                .filter(u -> jdbc.queryForList(
+                                "SELECT 1 FROM spot_offer_recipients s JOIN replacements o ON o.id = s.replacement_id"
+                                        + " WHERE o.game_id = :game AND o.id <> :r AND o.status = 'running'"
+                                        + " AND s.user_id = :u",
+                                Map.of("game", game.getId(), "r", r.id(), "u", u),
+                                Integer.class)
+                        .isEmpty())
+                .toList();
+        for (UUID u : waiting) {
             jdbc.update(
                     "INSERT INTO spot_offer_recipients (replacement_id, user_id, wave, offered_at)"
                             + " VALUES (:r, :u, 1, :now) ON CONFLICT DO NOTHING",
@@ -514,7 +524,7 @@ public class Replacements {
                 Map.of("me", me, "id", r.id()));
         events.publishEvent(new GameEvents.SpotGiven(game.getId(), membershipId, me));
         List<UUID> others =
-                recipients(r.id()).stream().filter(u -> !u.equals(me)).toList();
+                missed(game, r).stream().filter(u -> !u.equals(me)).toList();
         events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), me, others, game.getOrganiserId()));
         return game;
     }
@@ -564,13 +574,7 @@ public class Replacements {
                 jdbc.update(
                         "UPDATE replacements SET status = 'filled', next_wave_at = NULL WHERE id = :id",
                         Map.of("id", r.id()));
-                // Whoever is in now, as when the organiser moved them, does not hear that the spot went to somebody
-                // else.
-                List<UUID> others = recipients(r.id()).stream()
-                        .filter(u -> game.getMemberships().stream()
-                                .noneMatch(m -> u.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted))
-                        .toList();
-                events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), null, others, null));
+                events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), null, missed(game, r), null));
             }
         }
     }
@@ -663,6 +667,23 @@ public class Replacements {
                 "SELECT * FROM replacements WHERE game_id = :game ORDER BY started_at DESC, id DESC",
                 Map.of("game", gameId),
                 (rs, i) -> map(rs));
+    }
+
+    /**
+     * Who was offered this spot and has none now that it is filled: not those who are in, as when the organiser moved
+     * them, nor those offered another free spot of the same position (COURTAL-430).
+     */
+    private List<UUID> missed(Game game, Row r) {
+        Set<UUID> notMissed = new java.util.HashSet<>(jdbc.queryForList(
+                "SELECT s.user_id FROM spot_offer_recipients s JOIN replacements o ON o.id = s.replacement_id"
+                        + " WHERE o.game_id = :game AND o.id <> :r AND o.status IN ('running', 'no_taker')"
+                        + " AND coalesce(o.position_id, '') = :position",
+                Map.of("game", game.getId(), "r", r.id(), "position", r.positionId() == null ? "" : r.positionId()),
+                UUID.class));
+        game.getMemberships().stream()
+                .filter(m -> m.getUserId() != null && m.getStatus() == MembershipStatus.accepted)
+                .forEach(m -> notMissed.add(m.getUserId()));
+        return recipients(r.id()).stream().filter(u -> !notMissed.contains(u)).toList();
     }
 
     private List<UUID> recipients(UUID replacementId) {

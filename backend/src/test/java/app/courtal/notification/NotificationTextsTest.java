@@ -200,9 +200,9 @@ class NotificationTextsTest {
         assertThat(NotificationTexts.spotOffer(Language.ro, "Tenis dublu", START, null, false))
                 .isEqualTo("S-a eliberat un loc la Tenis dublu, joi, 17 decembrie, la 19:00. Primul care îl ia joacă.");
         assertThat(NotificationTexts.spotTaken(Language.en, "Football 6v6", START))
-                .isEqualTo("The free spot in Football 6v6 on Thursday 17 December was taken");
+                .isEqualTo("The free spot in Football 6v6 on Thursday 17 December at 19:00 was taken");
         assertThat(NotificationTexts.spotTaken(Language.ro, "Fotbal 6v6", START))
-                .isEqualTo("Locul liber la Fotbal 6v6, joi, 17 decembrie, a fost luat");
+                .isEqualTo("Locul liber la Fotbal 6v6, joi, 17 decembrie, la 19:00, a fost luat");
         assertThat(NotificationTexts.spotFilled(Language.en, "Mara", "Football 6v6", START))
                 .isEqualTo("Mara took the free spot in Football 6v6 on Thursday 17 December");
         assertThat(NotificationTexts.spotFilled(Language.ro, "Mara", "Fotbal 6v6", START))

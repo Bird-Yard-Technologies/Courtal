@@ -157,29 +157,40 @@ describe("players", () => {
       );
     }
     state = apply(state, { type: "format", formatId: "singles" });
-    expect(names(state)).toEqual([["you"]]);
+    // Who has no room is named, not lost (COURTAL-430).
+    expect(names(state)).toEqual([["you", "Ana"]]);
+    expect(state.leftOut).toEqual([{ kind: "name", name: "Dan" }]);
+    expect(apply(state, { type: "format", formatId: "doubles" }).leftOut).toEqual([]);
     expect(names(apply(state, { type: "format", formatId: "doubles" }))).toEqual([["you", "Ana", "Dan"]]);
 
     const add = (name: string) =>
       apply(
         state,
+        { type: "remove", row: 0, index: 1 },
         { type: "startAdding", row: 0 },
         { type: "draft", value: name },
         { type: "confirmAdding" },
       );
     expect(names(apply(add("Mara"), { type: "format", formatId: "doubles" }))).toEqual([
-      ["you", "Ana", "Dan", "Mara"],
+      ["you", "Dan", "Mara"],
     ]);
-    expect(names(apply(add("Ana"), { type: "format", formatId: "doubles" }))).toEqual([
-      ["you", "Ana", "Dan"],
-    ]);
+    expect(names(apply(add("Dan"), { type: "format", formatId: "doubles" }))).toEqual([["you", "Dan"]]);
   });
 
-  it("empties the spots when the sport or format changes", () => {
-    const state = apply(kitGame(), { type: "format", formatId: "5v5" });
-    expect(state.slots).toEqual([[{ kind: "you" }], [], []]);
-    const tennis = apply(kitGame(), { type: "sport", sportId: "tennis" });
-    expect(tennis).toMatchObject({ formatId: "doubles", venueId: null, slots: [[{ kind: "you" }]] });
+  it("keeps the players when the sport or format changes, at their position when it is there (COURTAL-430)", () => {
+    const people = (state: OrganiseState) =>
+      state.slots.map((row) => row.map((s) => (s.kind === "name" ? s.name : s.kind)));
+    const game = kitGame();
+    const at = (state: OrganiseState, name: string) =>
+      rowsOf(reference, state)[people(state).findIndex((row) => row.includes(name))].positionId;
+    for (const formatId of ["5v5", "7v7"]) {
+      const state = apply(game, { type: "format", formatId });
+      expect(people(state).flat().sort()).toEqual(["Mara", "Vlad", "you"]);
+      expect([at(state, "Vlad"), at(state, "Mara")]).toEqual([at(game, "Vlad"), at(game, "Mara")]);
+    }
+    const tennis = apply(game, { type: "sport", sportId: "tennis" });
+    expect(tennis).toMatchObject({ formatId: "doubles", venueId: null, leftOut: [] });
+    expect(people(tennis)).toEqual([["you", "Vlad", "Mara"]]);
   });
 });
 

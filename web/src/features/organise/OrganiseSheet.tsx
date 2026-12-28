@@ -573,6 +573,19 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           />
         ))}
       </div>
+      <div role="status">
+        {state.leftOut.length > 0 && (
+          <p className={styles.hint}>
+            {format(t.leftOut, {
+              names: state.leftOut
+                .map((spot) =>
+                  spot.kind === "name" ? spot.name : spot.kind === "friend" ? spot.firstName : "",
+                )
+                .join(", "),
+            })}
+          </p>
+        )}
+      </div>
       {state.slots.flat().some((spot) => spot.kind === "joined") && (
         <p className={styles.hint}>{t.joinedKeep}</p>
       )}
