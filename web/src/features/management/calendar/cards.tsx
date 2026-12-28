@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/chrome";
+import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
@@ -125,6 +126,16 @@ export function CancelQuestion({
         <>
           <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />
           <p role="status" className={styles.collectedAll}>
+            {weeks &&
+              weeks.length > 1 &&
+              `${format(
+                plural(
+                  weeks.length,
+                  { one: t.cancelCount, other: t.cancelCount, many: t.cancelCountMany },
+                  language,
+                ),
+                { day: spokenDate(weeks[weeks.length - 1].day, language) },
+              )} `}
             {collectedAll > 0 && format(t.cancelPaidAll, { sum: format(t.lei, { n: collectedAll }) })}
           </p>
           <p role="alert" className={styles.collectedAll}>

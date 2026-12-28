@@ -3383,6 +3383,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/bookings/{bookingId}/restore-following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring back a cancelled booking with the next weeks
+         * @description As `restoreCourtBooking`, also for the next bookings of its series that were cancelled together with it
+         *     (`nextCancelled`). Those whose court is taken now stay cancelled, and their days are in `taken`.
+         */
+        post: operations["restoreWeeklyBookings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/player-changes/seen": {
         parameters: {
             query?: never;
@@ -7177,6 +7200,12 @@ export interface components {
              *     booking; when its player does, it is the venue's again.
              */
             ownPrice: boolean;
+            /**
+             * Format: int32
+             * @description For a cancelled booking that repeats: how many of the next ones were cancelled together with it and still
+             *     are. `null` when none.
+             */
+            nextCancelled?: number | null;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
@@ -7303,6 +7332,12 @@ export interface components {
         };
         WeeklyBookings: {
             bookings: components["schemas"]["CourtBooking"][];
+        };
+        RestoredBookings: {
+            /** @description Soonest first. */
+            bookings: components["schemas"]["CourtBooking"][];
+            /** @description The days of those that stay cancelled, because their court is taken now. */
+            taken: string[];
         };
         /** @description As the admin writes it, for example "Ionescu D." or "Club juniori". */
         CustomerName: string;
@@ -13680,6 +13715,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
+            409: components["responses"]["CourtBookingConflict"];
+        };
+    };
+    restoreWeeklyBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "version": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtBookingRestore"];
+            };
+        };
+        responses: {
+            /** @description The bookings that are back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bookings": [
+                     *         {
+                     *           "id": "3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04",
+                     *           "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "courtName": "Teren 2",
+                     *           "sportId": "tennis",
+                     *           "startsAt": "2026-12-18T17:00:00Z",
+                     *           "endsAt": "2026-12-18T18:30:00Z",
+                     *           "lengthMinutes": 90,
+                     *           "customerName": "Club juniori",
+                     *           "customerPhone": null,
+                     *           "priceRon": 180,
+                     *           "member": false,
+                     *           "paid": false,
+                     *           "noShow": false,
+                     *           "status": "confirmed",
+                     *           "source": "manual",
+                     *           "version": 1,
+                     *           "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+                     *           "note": null,
+                     *           "addedAt": "2026-12-14T08:12:00Z",
+                     *           "addedBy": "Ana",
+                     *           "changedAt": null,
+                     *           "changedBy": null,
+                     *           "changedByPlayer": false,
+                     *           "paidWith": null,
+                     *           "collected": {
+                     *             "cashRon": 0,
+                     *             "cardRon": 0,
+                     *             "otherRon": 0
+                     *           },
+                     *           "ownPrice": false
+                     *         }
+                     *       ],
+                     *       "taken": [
+                     *         "2026-12-25"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RestoredBookings"];
                 };
             };
             400: components["responses"]["ValidationError"];

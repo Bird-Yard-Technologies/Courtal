@@ -210,6 +210,40 @@ class WeeklyBookingsTest extends ManagementTestSupport {
     }
 
     @Test
+    void aSeriesCancelledTogetherComesBackTogetherButForTheTakenWeeks() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana, "Teren 1");
+        JsonNode saved = save(ana, series(court, day, day.plusWeeks(4)));
+        // The last week was cancelled on its own before, so it stays cancelled.
+        ObjectNode one = json.createObjectNode().put("version", 1);
+        assertThat(ok(call(ana.token(), "POST", path(saved.path(4)) + "/cancel", one))
+                        .path("nextCancelled")
+                        .isNull())
+                .isTrue();
+        JsonNode gone = ok(call(
+                ana.token(),
+                "POST",
+                path(saved.path(1)) + "/cancel",
+                json.createObjectNode().put("version", 1).put("following", true)));
+        assertThat(gone.path("nextCancelled").asInt()).isEqualTo(2);
+        book(ana, court, day.plusWeeks(2), "19:00", 60, "Pop A.");
+
+        ObjectNode restore =
+                json.createObjectNode().put("version", gone.path("version").asInt());
+        String path = path(saved.path(1)) + "/restore-following";
+        assertProblem(call(admin("other").token(), "POST", path, restore), 404, "booking-not-found");
+        JsonNode back = ok(call(ana.token(), "POST", path, restore));
+        assertThat(back.path("bookings").valueStream().map(b -> b.path("id").asString()))
+                .containsExactly(
+                        saved.path(1).path("id").asString(),
+                        saved.path(3).path("id").asString());
+        assertThat(back.path("taken").valueStream().map(JsonNode::asString))
+                .containsExactly(day.plusWeeks(2).toString());
+        assertThat(saved.valueStream().map(b -> now(b).status()))
+                .containsExactly("confirmed", "confirmed", "cancelled", "confirmed", "cancelled");
+    }
+
+    @Test
     void theLocalTimeStaysWhenTheClocksChange() throws Exception {
         Admin ana = admin("ana");
         UUID court = court(ana, "Teren 1");

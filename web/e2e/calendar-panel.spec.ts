@@ -899,7 +899,9 @@ test("a booking that repeats changes and is cancelled alone, or with the next on
   await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Anulează" }).click();
   const question = page.getByRole("alertdialog", { name: "Anulezi rezervarea?" });
   await question.getByRole("checkbox", { name: "Și în săptămânile următoare" }).check();
-  await expect(question).toContainText("S-au încasat 240 lei pentru toate.");
+  await expect(question).toContainText(
+    /Se anulează \d+ rezervări, ultima .+\. S-au încasat 240 lei pentru toate\./,
+  );
   await expectLayoutOk(page, { within: "dialog[open]" });
   await question.getByRole("button", { name: "Anulează" }).click();
   await expect(page.getByRole("status").getByText("Rezervările au fost anulate")).toBeVisible();

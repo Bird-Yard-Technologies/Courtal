@@ -398,6 +398,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       schedule.bookings = [...schedule.bookings, ...bookings];
       return route.fulfill({ status: 201, json: { bookings } });
     }
+    if (action === "restore-following") {
+      const first = schedule.cancelled.find((one) => one.id === id)!;
+      const { nextCancelled, ...back } = first;
+      schedule.cancelled = schedule.cancelled.filter((one) => one.id !== id);
+      const booking = { ...back, status: "confirmed" as const, version: back.version + 1 };
+      schedule.bookings = [...schedule.bookings, booking];
+      // The week after is taken by now.
+      const taken = nextCancelled ? [utc(Date.parse(first.startsAt) + 7 * 86_400_000).slice(0, 10)] : [];
+      return route.fulfill({ json: { bookings: [booking], taken } });
+    }
     if (action === "restore") {
       const back = schedule.cancelled.find((one) => one.id === id)!;
       const held = schedule.bookings.some(

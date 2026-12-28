@@ -19,6 +19,7 @@ import app.courtal.api.model.CourtBookingRestoreDto;
 import app.courtal.api.model.CourtBookingSearchDto;
 import app.courtal.api.model.CourtBookingsPageDto;
 import app.courtal.api.model.PlayerToCallDto;
+import app.courtal.api.model.RestoredBookingsDto;
 import app.courtal.api.model.SavedBlockSeriesDto;
 import app.courtal.api.model.ScheduleCourtDayDto;
 import app.courtal.api.model.ScheduleCourtDto;
@@ -212,6 +213,12 @@ class BookingsController implements ManagementBookingsApi {
     public ResponseEntity<CourtBookingDto> restoreCourtBooking(UUID bookingId, CourtBookingRestoreDto in) {
         return ResponseEntity.ok(
                 booking(bookings.restore(admins.venueOf(CurrentUser.id()), bookingId, in.getVersion())));
+    }
+
+    @Override
+    public ResponseEntity<RestoredBookingsDto> restoreWeeklyBookings(UUID bookingId, CourtBookingRestoreDto in) {
+        WeeklyBookings.Restored back = weekly.restore(admins.venueOf(CurrentUser.id()), bookingId, in.getVersion());
+        return ResponseEntity.ok(new RestoredBookingsDto(records.views(back.bookings()), back.taken()));
     }
 
     @Override

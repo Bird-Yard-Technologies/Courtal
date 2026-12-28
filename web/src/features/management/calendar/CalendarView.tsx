@@ -3,10 +3,12 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
 import { closing, Button, ChoiceRow, Icon, IconButton, ListField, Notice, type NoticeContent } from "../ui";
+import { dayText } from "../members/members";
 import { useVenue } from "../venue-context";
 import { BookingPanel, type Chosen, type PanelFor, type PanelHandle } from "./BookingPanel";
 import { BookingSearch } from "./BookingSearch";
@@ -414,13 +416,23 @@ export function CalendarView() {
             schedule={schedule}
             today={today}
             week={view === "week"}
-            onRestored={(booking) =>
-              show(booking.source === "manual" ? t.restored : t.restoredPlayer, (day) => ({
-                ...day,
-                bookings: put(day.bookings, booking),
-                cancelled: without(day.cancelled, booking),
-              }))
-            }
+            onRestored={(back, taken) => {
+              const said =
+                back[0].source !== "manual"
+                  ? t.restoredPlayer
+                  : back.length > 1
+                    ? format(t.restoredAll, { n: back.length })
+                    : t.restored;
+              const left = taken.map((day) => dayText(day, language)).join(", ");
+              show(
+                left ? `${said.replace(/\.$/, "")}. ${format(t.restoredTaken, { days: left })}` : said,
+                (day) => ({
+                  ...day,
+                  bookings: back.reduce(put, day.bookings),
+                  cancelled: back.reduce(without, day.cancelled),
+                }),
+              );
+            }}
             onChanged={(booking) =>
               change((day) => ({
                 ...day,
