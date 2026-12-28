@@ -440,14 +440,6 @@ export function BookingPanel({
 
   // Someone else cancelled it, or moved it to another day: its day is here, and it is not in it.
   const gone = !busy && !shown && editing !== undefined && Boolean(schedule?.dates.includes(initial.date));
-  const reportGone = useRef(whenGone);
-  useEffect(() => {
-    reportGone.current = whenGone;
-  });
-  useEffect(() => {
-    if (gone) void reportGone.current();
-  }, [gone]);
-
   async function whenGone() {
     const typed = unsaved || Object.keys(kept ?? {}).length > 0;
     const saying = (message: string) => onGone(typed ? `${message} ${t.nothingSaved}` : message);
@@ -462,6 +454,14 @@ export function BookingPanel({
     const when = `${shortDate(bucharestDate(booking.startsAt), language)}, ${bucharestTime(booking.startsAt)}`;
     onGone(format(t.bookingMoved, { when, court: booking.courtName }));
   }
+
+  const reportGone = useRef(whenGone);
+  useEffect(() => {
+    reportGone.current = whenGone;
+  });
+  useEffect(() => {
+    if (gone) void reportGone.current();
+  }, [gone]);
 
   // Members are offered while a name or a number is typed, and pay their own price where there is one.
   const [members, setMembers] = useState<CourtMember[]>([]);
