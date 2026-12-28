@@ -3,6 +3,7 @@ package app.courtal.management;
 import app.courtal.management.CalendarEventHandler.Answer;
 import app.courtal.management.CalendarEventHandler.CalendarEvent;
 import app.courtal.management.CalendarEventHandler.Result;
+import app.courtal.management.CalendarStore.Booking;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -104,6 +105,11 @@ public class CalendarEventDispatcher {
                                 : rs.getTimestamp("previous_ends_at").toInstant(),
                         (Integer) rs.getObject("previous_price_ron")),
                 id);
+        if (event.type().equals("booking_moved") && cancelWaits(event.booking().id())) {
+            // The message about the cancel needs to know of it: next time.
+            return;
+        }
+        event = asTheyKnowIt(event);
         if (nothingToSay(event)) {
             jdbc.update(
                     "UPDATE calendar_events SET delivered_at = ?, attempts = attempts + 1 WHERE id = ?",
@@ -135,8 +141,51 @@ public class CalendarEventDispatcher {
                 """, now, answer.messageId(), onWhatsApp && !told && !inCourtal ? now : null, id);
     }
 
-    /** A move taken back before the player heard of it, or of a booking cancelled since, which they hear by itself. */
-    private static boolean nothingToSay(CalendarEvent e) {
+    private boolean cancelWaits(UUID bookingId) {
+        return !jdbc.queryForList("""
+                        SELECT id FROM calendar_events
+                        WHERE booking_id = ? AND type = 'booking_cancelled' AND delivered_at IS NULL AND attempts < ?
+                        """, UUID.class, bookingId, MAX_ATTEMPTS).isEmpty();
+    }
+
+    /** A booking moved and cancelled before the player heard of the move is cancelled at the hour they know. */
+    private CalendarEvent asTheyKnowIt(CalendarEvent e) {
+        if (!e.type().equals("booking_cancelled")) {
+            return e;
+        }
+        Booking b = e.booking();
+        return jdbc
+                .query(
+                        """
+                        SELECT previous_court_name, previous_starts_at, previous_ends_at FROM calendar_events
+                        WHERE booking_id = ? AND type = 'booking_moved' AND delivered_at IS NULL
+                        ORDER BY created_at LIMIT 1
+                        """,
+                        (rs, i) -> new CalendarEvent(
+                                e.id(),
+                                e.type(),
+                                b.at(
+                                        rs.getString("previous_court_name"),
+                                        rs.getTimestamp("previous_starts_at").toInstant(),
+                                        rs.getTimestamp("previous_ends_at").toInstant()),
+                                null,
+                                null,
+                                null,
+                                null),
+                        b.id())
+                .stream()
+                .findFirst()
+                .orElse(e);
+    }
+
+    /**
+     * A move taken back before the player heard of it, or of a booking cancelled since, which they hear by itself; or a
+     * booking cancelled once it is over.
+     */
+    private boolean nothingToSay(CalendarEvent e) {
+        if (e.type().equals("booking_cancelled")) {
+            return !e.booking().endsAt().isAfter(clock.instant());
+        }
         return e.type().equals("booking_moved")
                 && (e.booking().status().equals("cancelled")
                         || e.booking().courtName().equals(e.previousCourtName())

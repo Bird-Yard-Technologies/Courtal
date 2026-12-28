@@ -263,6 +263,7 @@ public class PlayerBookings {
                 if (moved.booking() != null) {
                     confirm(v, player, moved.booking());
                     noLongerWaiting(player, moved.booking());
+                    knowsWhereItIs(moved.booking());
                 }
                 return moved;
             }
@@ -287,6 +288,14 @@ public class PlayerBookings {
         gameOf(b.id()).ifPresent(game -> events.publishEvent(new GameCourtCancelled(game)));
         confirmations.forget(b);
         return Outcome.of(store.cancel(b.id(), "customer").orElseThrow());
+    }
+
+    /** The venue had just moved it and the player has not heard: they moved it from there, so there is nothing to tell. */
+    private void knowsWhereItIs(Booking b) {
+        jdbc.update("""
+                UPDATE calendar_events SET delivered_at = ?, not_told_at = NULL
+                WHERE booking_id = ? AND type = 'booking_moved' AND delivered_at IS NULL
+                """, java.sql.Timestamp.from(clock.instant()), b.id());
     }
 
     /** By email, for what was done in the app; on WhatsApp the bot has just said it. */

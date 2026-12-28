@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,8 +26,22 @@ final class TypedAnswer {
      * @param early as written
      * @param late twelve hours later, when it can be meant too: "6" but not "06:00", "18" or "6 dimineața"
      * @param lengthMinutes from "18-20"; {@code null} when only the start was written
+     * @param orElse twelve hours later, meant only when nothing can start at {@code early}: "7:30" at a venue that
+     *     opens at 8
      */
-    record Start(LocalTime early, LocalTime late, Integer lengthMinutes) {}
+    record Start(LocalTime early, LocalTime late, Integer lengthMinutes, LocalTime orElse) {
+
+        Start(LocalTime early, LocalTime late, Integer lengthMinutes) {
+            this(early, late, lengthMinutes, null);
+        }
+
+        /** The one time that is meant, once it is known when a booking can start. */
+        Start where(Predicate<LocalTime> canStart) {
+            return orElse != null && !canStart.test(early) && canStart.test(orElse)
+                    ? new Start(orElse, null, lengthMinutes)
+                    : this;
+        }
+    }
 
     private static final Map<String, Integer> NEAR = Map.ofEntries(
             Map.entry("azi", 0),
@@ -153,13 +168,15 @@ final class TypedAnswer {
                 return null;
             }
         }
+        // "7:30" is the morning, unless nothing can start then.
+        boolean shortHour = m.group(2) != null && !halfPast && m.group(1).length() == 1 && hour > 0 && !morning;
         boolean exact =
                 m.group(2) != null && !halfPast || m.group(1).startsWith("0") || hour == 0 || hour >= 12 || morning;
         LocalTime early = LocalTime.of(hour, minute);
         if (later && hour >= 1 && hour < 12) {
             return new Start(early.plusHours(12), null, length);
         }
-        return new Start(early, exact ? null : early.plusHours(12), length);
+        return new Start(early, exact ? null : early.plusHours(12), length, shortHour ? early.plusHours(12) : null);
     }
 
     /** How many minutes were written, or {@code null} when this is no length. */

@@ -347,6 +347,11 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public Optional<Booking> bookedWith(UUID idempotencyKey) {
+        return store.bookingByIdempotencyKey(idempotencyKey).map(InAppCalendar::booking);
+    }
+
+    @Override
     public Outcome move(
             Booking old, Instant startsAt, int lengthMinutes, String phone, Integer priceRon, UUID idempotencyKey) {
         if (players.gameOf(old.id()).isPresent()) {
