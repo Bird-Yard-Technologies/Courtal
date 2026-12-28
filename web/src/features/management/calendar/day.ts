@@ -283,6 +283,22 @@ export function toldBy(
 }
 
 /**
+ * Whether the time a booking leaves is between blocked times on its court, as when all courts were blocked for a
+ * tournament over bookings that were there: then it is free for players, and nobody meant it to be (COURTAL-413).
+ */
+export function leavesHole(
+  booking: Pick<CourtBooking, "courtId" | "startsAt" | "endsAt">,
+  blocks: readonly CourtBlock[],
+): boolean {
+  return blocks.some(
+    (block) =>
+      block.courtId === booking.courtId &&
+      (Date.parse(block.endsAt) === Date.parse(booking.startsAt) ||
+        Date.parse(block.startsAt) === Date.parse(booking.endsAt)),
+  );
+}
+
+/**
  * A phone number as the backend saves it (`Phones`), or `null` when it is not one: "0700 000 124",
  * "+40 700 000 124" and "0040700000124" are all "+40700000124", and so are "700 000 124" and "+40 0700 000 124".
  */
@@ -300,6 +316,8 @@ export function phoneNumber(typed: string): string | null {
           ? `+40${digits}`
           : `+${digits}`;
   const clean = number.replace(/^\+400([237]\d{8})$/, "+40$1");
+  // One digit missing or too many, as when it is typed in a hurry (COURTAL-413).
+  if (clean.startsWith("+40") && !/^\+40[2-9]\d{8}$/.test(clean)) return null;
   return /^\+[1-9][0-9]{6,14}$/.test(clean) ? clean : null;
 }
 

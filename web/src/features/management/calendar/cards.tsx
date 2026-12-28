@@ -9,6 +9,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
 import { Button, SmallCard, TickBox } from "../ui";
+import { Tiles } from "./Tiles";
 import styles from "./calendar.module.css";
 import {
   wholeDay,
@@ -147,7 +148,10 @@ export function CancelQuestion({
   );
 }
 
-/** Asked before money is marked as given back, since that cannot be taken back (COURTAL-410). */
+/**
+ * Asked before money is marked as given back, since that cannot be taken back (COURTAL-410), and how: paid by card
+ * and given back from the till, the cash is less (COURTAL-413).
+ */
 export function GaveBackQuestion({
   booking,
   open,
@@ -157,9 +161,13 @@ export function GaveBackQuestion({
   booking: CourtBooking;
   open: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (how: "cash" | "card") => void;
 }) {
   const t = useMessages().management;
+  const { cashRon, cardRon } = booking.collected;
+  // The way it came, until they say otherwise.
+  const [chosen, setChosen] = useState<"cash" | "card">();
+  const how = chosen ?? (cardRon > cashRon ? "card" : "cash");
   const sum = format(t.lei, { n: toReturn(booking) });
   return (
     <ConfirmDialog
@@ -169,8 +177,18 @@ export function GaveBackQuestion({
       cancelLabel={t.notYet}
       confirmLabel={t.gaveBackYes}
       onCancel={onCancel}
-      onConfirm={onConfirm}
-    />
+      onConfirm={() => onConfirm(how)}
+    >
+      <Tiles
+        legend={t.gaveBackHow}
+        options={[
+          { value: "cash", label: t.cash },
+          { value: "card", label: t.card },
+        ]}
+        value={how}
+        onChange={setChosen}
+      />
+    </ConfirmDialog>
   );
 }
 
@@ -339,8 +357,8 @@ export function BookingCard({
         booking={booking}
         open={giving !== null}
         onCancel={() => setGiving(null)}
-        onConfirm={() => {
-          if (giving) settle(giving, () => gaveBack(booking));
+        onConfirm={(how) => {
+          if (giving) settle(giving, () => gaveBack(booking, how));
           setGiving(null);
         }}
       />

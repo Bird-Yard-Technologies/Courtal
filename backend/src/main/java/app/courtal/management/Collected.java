@@ -36,9 +36,17 @@ record Collected(int cash, int card, int other) {
         return how == null || total() == 0 ? this : NOTHING.paid(total(), how);
     }
 
-    /** After what is above {@code price} was given back: from the cash first, as it is over the counter. */
-    Collected downTo(int price) {
+    /**
+     * After what is above {@code price} was given back.
+     *
+     * @param how {@code cash} or {@code card}, also when it was paid the other way, which then is below zero as in the
+     *     till; null for not saying: from the cash first, as it is over the counter
+     */
+    Collected downTo(int price, String how) {
         int back = Math.max(0, total() - price);
+        if (how != null) {
+            return "cash".equals(how) ? new Collected(cash - back, card, other) : new Collected(cash, card - back, other);
+        }
         int fromCash = Math.min(back, cash);
         int fromOther = Math.min(back - fromCash, other);
         return new Collected(cash - fromCash, card - (back - fromCash - fromOther), other - fromOther);

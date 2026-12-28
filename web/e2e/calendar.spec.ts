@@ -419,7 +419,12 @@ test("what a player did shows while the calendar is open, until someone has seen
   await expect(news).toHaveCount(0);
 
   const maria = booking(1, "15:00", "16:00", "Maria P.", { source: "whatsapp", addedBy: null });
-  const vlad = booking(2, "16:00", "17:00", "Vlad M.", { source: "app", status: "cancelled", version: 2 });
+  const vlad = booking(2, "16:00", "17:00", "Vlad M.", {
+    source: "app",
+    status: "cancelled",
+    version: 2,
+    collected: { cashRon: 0, cardRon: 120, otherRon: 0 },
+  });
   calendar.schedule.bookings = [...calendar.schedule.bookings, maria];
   calendar.schedule.cancelled = [vlad];
   calendar.schedule.playerChanges = [
@@ -428,6 +433,8 @@ test("what a player did shows while the calendar is open, until someone has seen
   ];
   await page.clock.fastForward(30_000);
   await expect(news.getByText("Maria P. a rezervat: Joi, 17 dec, 15:00, Teren 1")).toBeVisible();
+  // What a player had paid is to give back (COURTAL-413).
+  await expect(news.getByText(/Vlad M\. a anulat: .*De dat înapoi: 120 lei/)).toBeVisible();
   await expect(news.getByText("Vlad M. a anulat: Joi, 17 dec, 16:00, Teren 2")).toBeVisible();
   await expectLayoutOk(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

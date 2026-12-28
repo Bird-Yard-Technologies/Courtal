@@ -7,9 +7,9 @@ import { useLanguage, useMessages } from "@/i18n/client";
 
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
-import { momentOf, type CourtBooking, type PlayerChange } from "./day";
+import { momentOf, toReturn, type CourtBooking, type PlayerChange } from "./day";
 import { changesSeen } from "./schedule";
-import { usePhone } from "./use-phone";
+import { useSmallScreen } from "./use-phone";
 
 /**
  * What players did on WhatsApp or in the app that nobody at the venue has seen yet (COURTAL-332). It appears by
@@ -29,7 +29,7 @@ export function PlayerNews({
   const language = useLanguage();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const phone = usePhone();
+  const phone = useSmallScreen();
   const [unfolded, setUnfolded] = useState(false);
   const listed = !phone || unfolded;
 
@@ -71,6 +71,7 @@ export function PlayerNews({
             {news.map((change) => {
               const { booking } = change;
               const name = booking.customerName ?? t.player;
+              const back = toReturn(booking);
               const text = { booked: t.newsBooked, moved: t.newsMoved, cancelled: t.newsCancelled };
               return (
                 <li key={booking.id} data-change={change.change}>
@@ -80,8 +81,14 @@ export function PlayerNews({
                       when: momentOf(booking.startsAt, language),
                       court: booking.courtName,
                     })}
+                    {back > 0 && (
+                      <>
+                        . {t.totalBack} <b>{format(t.lei, { n: back })}</b>
+                      </>
+                    )}
                   </span>
-                  {booking.status === "confirmed" && (
+                  {/* A cancelled one too when it was paid: its money waits in the day's cancelled bookings. */}
+                  {(booking.status === "confirmed" || back > 0) && (
                     <Button
                       aria-label={format(t.showBooking, { name })}
                       onClick={() => void seen([change], booking)}

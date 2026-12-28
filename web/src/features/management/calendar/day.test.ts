@@ -12,6 +12,7 @@ import {
   isFree,
   isOpen,
   isMember,
+  leavesHole,
   minutesIn,
   momentOf,
   nextFree,
@@ -400,6 +401,10 @@ describe("members (COURTAL-323)", () => {
       expect(phoneNumber(typed)).toBe("+40700000124");
       expect(isMember(members, typed, "2026-12-17")).toBe(true);
     }
+    for (const typed of ["", "0700", "074455536", "0744 555 3611", "+40 744 555 36"]) {
+      expect(phoneNumber(typed)).toBeNull();
+    }
+    expect(phoneNumber("+36 30 123 4567")).toBe("+36301234567");
     for (const typed of ["", "0700", "Ionescu", "0700 000 125"]) {
       expect(isMember(members, typed, "2026-12-17")).toBe(false);
     }
@@ -488,5 +493,18 @@ describe("whom the staff may have to call (COURTAL-405)", () => {
     expect(say("manual", null)).toBe("Booking cancelled");
     expect(say("whatsapp", "+40700000124")).toBe("Booking cancelled");
     expect(say("app", "+40700000124")).toBe("Booking cancelled");
+  });
+});
+
+describe("a hole between blocked times", () => {
+  const at = (time: string) => `2026-12-18T${time}:00Z`;
+  const booking = { courtId: "one", startsAt: at("10:00"), endsAt: at("11:00") };
+  const block = (courtId: string, from: string, to: string) =>
+    ({ courtId, startsAt: at(from), endsAt: at(to) }) as Parameters<typeof leavesHole>[1][number];
+
+  it("is there when a blocked time touches the booking on its court", () => {
+    expect(leavesHole(booking, [block("one", "08:00", "10:00")])).toBe(true);
+    expect(leavesHole(booking, [block("one", "11:00", "14:00")])).toBe(true);
+    expect(leavesHole(booking, [block("two", "08:00", "10:00"), block("one", "12:00", "14:00")])).toBe(false);
   });
 });

@@ -7,17 +7,7 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
 
-import {
-  Button,
-  ChoiceRow,
-  Icon,
-  ListField,
-  SidePanel,
-  TextArea,
-  TextField,
-  TickBox,
-  type IconName,
-} from "../ui";
+import { Button, ChoiceRow, ListField, SidePanel, TextArea, TextField, TickBox } from "../ui";
 import { dayText, memberWith, offersFor } from "../members/members";
 import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
@@ -30,6 +20,7 @@ import {
   instantOf,
   isOpen,
   isMember,
+  leavesHole,
   minutesIn,
   phoneNumber,
   phoneText,
@@ -178,43 +169,6 @@ function changes<T extends object>(before: T, after: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(after).filter(([key, value]) => before[key as keyof T] !== value),
   ) as Partial<T>;
-}
-
-/** Choices shown as tiles, such as "Neplătit" and "Plătit": radio buttons, so arrows move between them. */
-function Tiles<T extends string>({
-  legend,
-  options,
-  value,
-  onChange,
-  big,
-}: {
-  legend: string;
-  options: { value: T; label: string; icon?: IconName; tone?: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  big?: boolean;
-}) {
-  const name = useId();
-  return (
-    <fieldset className={styles.tiles}>
-      <legend>{legend}</legend>
-      <div className={big ? styles.big : styles.small}>
-        {options.map((option) => (
-          <label key={option.value} data-tone={option.tone}>
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            {option.icon && <Icon name={option.icon} size={24} weight={2.2} />}
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
 
 /**
@@ -445,6 +399,13 @@ export function BookingPanel({
       asMember: ["", ""],
     }[key];
     return label && value ? `${label}: ${value}` : label || value || null;
+  }
+
+  // A colleague removed the chosen court: the one that is chosen now is the one that is sent (COURTAL-413).
+  const otherCourt = editing ? initial.courtId : venue.courts[0]?.id;
+  if (!busy && !court && otherCourt && draft.courtId !== otherCourt) {
+    setDraft({ ...draft, courtId: otherCourt });
+    if (!errors.all) setErrors({ ...errors, all: t.courtGoneOther });
   }
 
   // Someone else changed it meanwhile: show it as it is now. While saving, the new version may be this change.
@@ -696,7 +657,10 @@ export function BookingPanel({
           const untold = !moved && booking.source !== "manual" && booking.priceRon !== booked?.priceRon;
           onSaved(
             { bookings: [booking] },
-            moved ? toldBy(saved, booking, t.callThem) : untold ? `${saved}. ${t.priceNotTold}` : saved,
+            [
+              moved ? toldBy(saved, booking, t.callThem) : untold ? `${saved}. ${t.priceNotTold}` : saved,
+              ...(moved && booked && leavesHole(booked, schedule?.day.blocks ?? []) ? [t.holeLeft] : []),
+            ].join(". "),
           );
         },
         allMove,

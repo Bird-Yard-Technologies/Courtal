@@ -12020,7 +12020,7 @@ components:
       description: |
         What the venue collected for a booking, in RON. It stays when the price changes and when the booking is
         cancelled: less than `priceRon` leaves the difference to collect, and more, or anything on a cancelled booking,
-        is to give back.
+        is to give back. Paid one way and given back the other, one of them is below zero, and their sum never is.
       required: [cashRon, cardRon, otherRon]
       properties:
         cashRon:
@@ -12305,6 +12305,12 @@ components:
           description: |
             The player has back what was collected above the price, or all of it when the booking is cancelled. On a
             cancelled booking nothing else can change.
+        gaveBackWith:
+          type: string
+          enum: [cash, card]
+          description: |
+            With `gaveBack`: how the money went back, which can be another way than it came. That way is then below zero
+            in `collected`. Left out, it comes off the cash first.
         following:
           type: boolean
           description: Also for the next weeks of a booking that repeats. Only this one when left out.

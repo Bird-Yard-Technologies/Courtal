@@ -20,6 +20,7 @@ import {
   dateFrom,
   dayTitle,
   emptySchedule,
+  leavesHole,
   nextFree,
   openOn,
   weekdayAndDay,
@@ -581,11 +582,17 @@ export function CalendarView() {
             void reload();
           }}
           onCancelled={(cancelled, following) =>
-            show(toldBy(following ? t.cancelledFollowing : t.cancelled, cancelled, t.callThem), (day) => ({
-              ...day,
-              bookings: without(day.bookings, cancelled),
-              cancelled: put(day.cancelled, cancelled),
-            }))
+            show(
+              [
+                toldBy(following ? t.cancelledFollowing : t.cancelled, cancelled, t.callThem),
+                ...(leavesHole(cancelled, schedule?.blocks ?? []) ? [t.holeLeft] : []),
+              ].join(". "),
+              (day) => ({
+                ...day,
+                bookings: without(day.bookings, cancelled),
+                cancelled: put(day.cancelled, cancelled),
+              }),
+            )
           }
         />
       )}
