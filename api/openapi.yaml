@@ -9192,7 +9192,9 @@ components:
           type: string
           minLength: 1
           maxLength: 60
-          description: A friend without an account, by first name.
+          description: |
+            A friend without an account. The organiser sees it as typed; everyone else only its first word, with an
+            initial or a number after it ("Andrei P.").
         userId:
           type: string
           format: uuid
@@ -9828,7 +9830,8 @@ components:
           maxLength: 100
           description: |
             What other players see, so the website always asks for it. Without it, the first word of the email before
-            "@", which can be a last name.
+            "@", which can be a last name. Of several words only the first is kept, with an initial or a number after it
+            ("Andrei P."); the rest becomes the last name, which other players never see.
         email:
           type: string
           format: email
@@ -9951,6 +9954,9 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          description: |
+            Of several words only the first is kept, with an initial or a number after it. The rest becomes the last
+            name when there is none.
         lastName:
           type: string
           maxLength: 100

@@ -74,7 +74,7 @@ class InviteApiTest extends IntegrationTest {
         g.put("lengthMinutes", 90).put("repeat", "once").put("openToEveryone", false);
         g.putArray("publicPositionIds");
         g.put("linkJoin", linkJoin).put("organiserPositionId", "gk");
-        g.putArray("namedPlayers").addObject().put("positionId", "def").put("name", "Vlad");
+        g.putArray("namedPlayers").addObject().put("positionId", "def").put("name", "Vlad Ionescu");
         return g;
     }
 
@@ -146,6 +146,7 @@ class InviteApiTest extends IntegrationTest {
         assertThat(open(invite, "mid")).isEqualTo(2);
         assertThat(open(invite, "fwd")).isEqualTo(4);
         assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("Andrei", "Vlad");
+        assertThat(r.body()).as("a friend's last name (COURTAL-400)").doesNotContain("Ionescu");
         assertThat(invite.get("myStatus").isNull()).isTrue();
         assertThat(invite.get("gameId").isNull()).isTrue();
         assertThat(r.body()).doesNotContain("@").doesNotContain("example.com").doesNotContain("userId");

@@ -6,6 +6,8 @@ import { showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
 import { replaceSheet, Sheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
+import { format } from "@/i18n/messages";
+import { isShortened, publicName } from "@/lib/public-name";
 import { SESSION_EXPIRED, SESSION_PARAM } from "@/lib/session-paths";
 
 import { enterApp, requestPasswordReset, signIn, signInWithGoogle, signUp } from "./auth-api";
@@ -228,6 +230,10 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
               {errors.firstName ? (
                 <p id={`${formId}-first-name-error`} className={styles.fieldError}>
                   {errors.firstName}
+                </p>
+              ) : isShortened(firstName) ? (
+                <p id={`${formId}-first-name-shown`} className={styles.fieldNote} aria-live="polite">
+                  {format(t.firstNameShown, { name: publicName(firstName) })}
                 </p>
               ) : null}
             </div>
