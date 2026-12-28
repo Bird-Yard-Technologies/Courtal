@@ -247,11 +247,27 @@ final class TypedAnswer {
         return date(s, today);
     }
 
+    /** Two numbers that are no hour with its minutes: "17 19" is the 17th at 19. */
+    private static final Pattern DAY_THEN_HOUR = Pattern.compile("\\d{1,2} (?!00|30)\\d{2}");
+
+    /**
+     * Whether an hour was written where a day was asked for (COURTAL-426): "17:00", which comes here as "17 00", "ora 17"
+     * or "7 seara". A number alone is a day.
+     */
+    static boolean isHour(String said) {
+        return start(said) != null
+                && !said.matches("(?:(?:pe|la|in|on|the|de|at) )?\\d{1,2}")
+                && !DAY_THEN_HOUR.matcher(said).matches();
+    }
+
     /** A day and the hour written with it, as words for {@link #start}. */
     record DayAndTime(LocalDate day, String time) {}
 
     /** "maine la 7 seara", "7pm tomorrow", or {@code null} when it is not a day with an hour. */
     static DayAndTime dayAndTime(String said, LocalDate today) {
+        if (isHour(said)) {
+            return null;
+        }
         String[] words = said.split(" ");
         for (int i = words.length - 1; i > 0; i--) {
             String first = String.join(" ", Arrays.copyOfRange(words, 0, i));

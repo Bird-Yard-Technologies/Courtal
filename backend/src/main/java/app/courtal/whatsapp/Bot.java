@@ -279,6 +279,9 @@ class Bot implements MessageHandler {
             "anuleaza rezervarea",
             "anuleaza-mi rezervarea",
             "vreau sa anulez",
+            "pot anula",
+            "pot sa anulez",
+            "can i cancel",
             "vreau sa anulez rezervarea",
             "vreau sa anulez o rezervare",
             "cancel one",
@@ -536,12 +539,7 @@ class Bot implements MessageHandler {
             chat.language = "ro";
         }
         if (ENGLISH.contains(said) || ROMANIAN.contains(said)) {
-            chat.language = ENGLISH.contains(said) ? "en" : "ro";
-            if (chat.bookingStarted()) {
-                ask(chat, m);
-            } else {
-                menu(chat);
-            }
+            otherLanguage(chat, m, ENGLISH.contains(said) ? "en" : "ro", listed);
             return;
         }
         if (chat.interrupted && YES.contains(said) && askAgain(chat, m, toldRon)) {
@@ -886,6 +884,32 @@ class Bot implements MessageHandler {
                         .findFirst();
     }
 
+    /** The open question again, in the language that was asked for: a move or a cancellation is not lost (COURTAL-426). */
+    private void otherLanguage(Chat chat, IncomingMessage m, String language, Chat.Listed listed) {
+        boolean cancelling = chat.pendingCancel != null && justAskedToCancel(chat);
+        boolean which = askedWhich(chat);
+        boolean moving = lastSaid(chat).equals(whichToMove(chat));
+        Chat.Pending asked = chat.pending;
+        chat.language = language;
+        if (cancelling) {
+            proposeCancel(chat, chat.pendingCancel);
+        } else if (which) {
+            askWhich(chat, moving, 0);
+        } else if (asked != null && MOVE_HERE.equals(asked.tool())) {
+            proposeMove(
+                    chat,
+                    UUID.fromString(String.valueOf(asked.input().get("booking"))),
+                    Instant.parse(String.valueOf(asked.input().get("start"))));
+        } else if (listed != null && listed.booking() != null) {
+            chat.moving = listed;
+            goOn(chat, m, "");
+        } else if (chat.bookingStarted()) {
+            ask(chat, m);
+        } else {
+            menu(chat);
+        }
+    }
+
     private static boolean askedWhich(Chat chat) {
         return List.of(whichToCancel(chat), whichToMove(chat)).contains(lastSaid(chat));
     }
@@ -1018,6 +1042,12 @@ class Bot implements MessageHandler {
         }
         LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
         LocalDate day = TypedAnswer.day(said, today);
+        if (day == null && listed.day() == null && TypedAnswer.isHour(said)) {
+            // An hour alone: the same day, at that hour. The question that follows names the day (COURTAL-426).
+            Optional<Booking> sameDay = toMove(chat, booking);
+            sameDay.ifPresent(b -> moveToTyped(chat, booking, Texts.localDay(b.startsAt()), TypedAnswer.start(said)));
+            return true;
+        }
         TypedAnswer.DayAndTime both = day == null ? TypedAnswer.dayAndTime(said, today) : null;
         if (both != null) {
             day = both.day();
@@ -1663,6 +1693,17 @@ class Bot implements MessageHandler {
                     return true;
                 }
                 LocalDate day = TypedAnswer.day(said, today);
+                if (day == null && TypedAnswer.isHour(said)) {
+                    chat.wantedTime = said;
+                    text(
+                            chat,
+                            t(
+                                    chat,
+                                    "I'll keep that time in mind. Now choose the day.",
+                                    "Am reținut ora. Alege și ziua."));
+                    ask(chat, m);
+                    return true;
+                }
                 if (day == null) {
                     TypedAnswer.DayAndTime both = TypedAnswer.dayAndTime(said, today);
                     if (both != null) {
@@ -1894,6 +1935,7 @@ class Bot implements MessageHandler {
     private static boolean isName(String name) {
         String said = Texts.fold(name).replaceAll("[^a-z ]", "").trim();
         return name.length() >= 2
+                && !name.contains("?")
                 && name.codePoints().filter(Character::isLetter).count() >= 2
                 && name.codePoints().noneMatch(Character::isDigit)
                 && !name.matches("(?is).*([@/\\\\]|www\\.|\\.(ro|com|net|org|eu)\\b).*")
