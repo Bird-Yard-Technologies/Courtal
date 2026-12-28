@@ -3030,6 +3030,67 @@ paths:
         "409":
           $ref: "#/components/responses/CourtBookingRefused"
 
+  /api/v1/me/same-time:
+    get:
+      tags: [court-bookings]
+      operationId: getMyPlansAt
+      summary: What I already have at a time
+      description: |
+        The games I am in or organise and the courts I booked that overlap the time, soonest first, at most 5. To tell
+        me before I book, join or organise something else then. Nothing is refused because of it. A game with its court
+        is one entry.
+      parameters:
+        - name: day
+          in: query
+          required: true
+          description: In Europe/Bucharest.
+          schema:
+            type: string
+            format: date
+        - name: startTime
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            example: "19:00"
+        - name: lengthMinutes
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 1440
+        - name: exceptGameId
+          in: query
+          description: The game being changed or looked at, left out with its court.
+          schema:
+            type: string
+            format: uuid
+        - name: exceptBookingId
+          in: query
+          description: The booking being moved, left out with its game.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Empty when I am free.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MyPlan"
+              examples:
+                game:
+                  $ref: "#/components/examples/MyPlans"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/me/court-alerts:
     get:
       tags: [court-bookings]
@@ -11236,6 +11297,25 @@ components:
           type: integer
           format: int32
 
+    MyPlan:
+      type: object
+      required: [kind, title, venueName, startsAt, endsAt]
+      properties:
+        kind:
+          type: string
+          enum: [game, court]
+        title:
+          type: [string, "null"]
+          description: The game's name in my language. Null for a court.
+        venueName:
+          type: [string, "null"]
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+
     MyCourtBookingInput:
       type: object
       required: [venueId, sportId, startsAt, lengthMinutes, priceRon, idempotencyKey]
@@ -14452,6 +14532,14 @@ components:
           startsAt: "2026-12-29T16:30:00Z"
           endsAt: "2026-12-29T17:30:00Z"
           lengthMinutes: 60
+    MyPlans:
+      summary: A game of tennis
+      value:
+        - kind: game
+          title: Tenis simplu
+          venueName: Baza Sportivă Napoca
+          startsAt: "2026-12-29T16:00:00Z"
+          endsAt: "2026-12-29T17:30:00Z"
     MyCourtBookingInput:
       summary: An hour of tennis
       value:

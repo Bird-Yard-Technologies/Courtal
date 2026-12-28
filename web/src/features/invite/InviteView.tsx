@@ -10,6 +10,7 @@ import { Button, buttonClassName, RadioGroup, TimeTile } from "@/components/cont
 import { format } from "@/i18n/messages";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
+import { bucharestDate, bucharestTime } from "@/lib/dates";
 import { isLanguage } from "@/lib/language";
 import type { InviteReference } from "@/lib/reference";
 import { navigation, signedInHint } from "@/lib/session";
@@ -34,6 +35,8 @@ import {
   type InviteState,
   type Pick,
 } from "./invite";
+import { SameTime } from "../booking/SameTime";
+
 import { joinInvite, loadInvite } from "./invite-api";
 import styles from "./invite.module.css";
 
@@ -342,6 +345,14 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         ) : null}
         {member ? <p className={styles.yours}>{t.groupMember}</p> : null}
         {choosing && organiser ? <p className={styles.yours}>{t.yours}</p> : null}
+        {choosing && !organiser && invite.court === "have" && invite.startsAt ? (
+          <SameTime
+            day={bucharestDate(invite.startsAt)}
+            time={bucharestTime(invite.startsAt)}
+            lengthMinutes={invite.lengthMinutes}
+            exceptGameId={invite.gameId ?? undefined}
+          />
+        ) : null}
         {choosing && !organiser ? (
           <Button fullWidth disabled={!body || busy} onClick={join}>
             {joinLabel(invite, t)}

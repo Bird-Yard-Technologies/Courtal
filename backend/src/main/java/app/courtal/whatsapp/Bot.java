@@ -2587,6 +2587,7 @@ class Bot implements MessageHandler {
                 }
                 Instant end = chat.startsAt.plusSeconds(chat.lengthMinutes * 60L);
                 String full = fullPrice(chat, quote);
+                String already = Texts.already(chat, calendar.sameTime("+" + chat.phone, chat.startsAt, end));
                 String summary = texts.sport(chat, chat.sportId) + t(chat, " at ", " la ") + venue.name() + ", "
                         + quote.courtName() + "\n"
                         + Texts.capital(Texts.day(chat, Texts.localDay(chat.startsAt))) + ", "
@@ -2600,6 +2601,7 @@ class Bot implements MessageHandler {
                                 quote.memberUntil(),
                                 chat.startsAt)
                         + (full.isEmpty() ? "" : full + "\n")
+                        + (already.isEmpty() ? "" : already + "\n")
                         // The venue gets the name and the WhatsApp number with the booking; the player is told first.
                         + t(
                                 chat,

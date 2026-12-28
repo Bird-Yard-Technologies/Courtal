@@ -132,6 +132,8 @@
     "bookFor": "Book for {price}",
     "moveFor": "Move for {price}",
     "payThere": "You pay at the venue.",
+    "already": "You already have then: {what}.",
+    "aCourtAt": "a court at {venue}",
     "paid": "You paid at the venue.",
     "paidCancelled": "You had already paid. Ask the venue about your money.",
     "finalOnce": "It is too close to the start to move or cancel it here afterwards.",

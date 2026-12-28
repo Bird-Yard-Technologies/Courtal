@@ -272,6 +272,39 @@ class GamesWithACourtTest extends ManagementTestSupport {
         assertThat(coming()).isEqualTo(2);
     }
 
+    /** COURTAL-421. */
+    @Test
+    void whatIHaveAtATimeIsToldOnce() throws Exception {
+        JsonNode game = create(ana, with(game("19:00"), "book"));
+        String only = game.path("id").asString();
+        JsonNode at = plans(ana, "18:30", "");
+        assertThat(at).as("a game with its court is one thing").hasSize(1);
+        assertThat(at.get(0).path("kind").asString()).isEqualTo("game");
+        assertThat(at.get(0).path("title").isNull()).isFalse();
+        assertThat(plans(ana, "18:00", "")).as("ends when it starts").isEmpty();
+        assertThat(plans(ana, "18:30", "&exceptGameId=" + only)).isEmpty();
+        assertThat(plans(ana, "18:30", "&exceptBookingId=" + courtOf(game).id()))
+                .isEmpty();
+        assertThat(plans(vlad, "18:30", "")).as("somebody else's").isEmpty();
+
+        booked(vlad, "19:00");
+        JsonNode court = plans(vlad, "19:30", "");
+        assertThat(court).hasSize(1);
+        assertThat(court.get(0).path("kind").asString()).isEqualTo("court");
+        assertThat(court.get(0).path("venueName").asString()).isNotBlank();
+
+        ok(cancel(ana, game, "?cancelCourt=true"));
+        assertThat(plans(ana, "19:00", "")).isEmpty();
+    }
+
+    private JsonNode plans(Person p, String time, String more) throws Exception {
+        return ok(call(
+                p.token(),
+                "GET",
+                "/api/v1/me/same-time?day=" + day + "&startTime=" + time + "&lengthMinutes=60" + more,
+                null));
+    }
+
     @Test
     void aBookingAlreadyMadeBecomesAGame() throws Exception {
         String id = booked(ana, "19:00");

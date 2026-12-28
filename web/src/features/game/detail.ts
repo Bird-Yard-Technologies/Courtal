@@ -50,6 +50,13 @@ export function hasStarted(game: Pick<GameDetail, "startsAt">, now: Date | null)
   return !!now && !!game.startsAt && Date.parse(game.startsAt) <= now.getTime();
 }
 
+/** Whether its sheet offers a way in: I am not in it yet, and nothing closed it. */
+export function canStillJoin(game: GameDetail): boolean {
+  return (
+    (!game.myStatus || game.myStatus === "to_confirm") && game.status === "scheduled" && game.spotsOpen > 0
+  );
+}
+
 /** Every spot in the game: the players in it (organiser and friends added by name included) and the free ones. */
 export function totalSpots(game: GameDetail): number {
   // Who left after the late time is still listed for the organiser, but holds no spot (COURTAL-192).

@@ -241,6 +241,29 @@ class BotTest {
         return pick(from, at("2026-12-18T19:00"));
     }
 
+    /** COURTAL-421. */
+    @Test
+    void whatThePlayerAlreadyHasAtThatTimeIsToldBeforeBooking() {
+        calendar.already = List.of(
+                new app.courtal.management.SameTime.Plan(
+                        "Tenis simplu",
+                        "Tennis singles",
+                        "Baza Sportivă Napoca",
+                        java.time.Instant.parse("2026-12-18T16:30:00Z"),
+                        java.time.Instant.parse("2026-12-18T18:00:00Z")),
+                new app.courtal.management.SameTime.Plan(
+                        null,
+                        null,
+                        "Enjoy",
+                        java.time.Instant.parse("2026-12-18T17:00:00Z"),
+                        java.time.Instant.parse("2026-12-18T18:00:00Z")));
+        upToConfirmation(ANDREI, "Rezervare demo");
+        Sent confirm = pick(ANDREI, "n:profile");
+        assertThat(confirm.body())
+                .contains("\nAi deja atunci: Tenis simplu, 18:30-20:00; un teren la Enjoy, 19:00-20:00.\n");
+        assertThat(confirm.titles()).first().isEqualTo("Rezervă");
+    }
+
     @Test
     void aPlayerBooksFromTheVenuesLinkInRomanian() {
         Sent name = upToConfirmation(ANDREI, "Rezervare demo");

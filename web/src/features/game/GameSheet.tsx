@@ -21,10 +21,11 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
-import { bucharestDate, longDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, longDate } from "@/lib/dates";
 import { useToday } from "@/lib/use-today";
 
 import { BOOKING_SHEET, span } from "../booking/booking";
+import { SameTime } from "../booking/SameTime";
 import { openChat } from "../chat/open-chat";
 import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
 import { reportParam } from "../safety/safety-api";
@@ -34,6 +35,7 @@ import { offerPush } from "../notifications/push-offer";
 import {
   askLabel,
   calendarUrl,
+  canStillJoin,
   closedNote,
   courtMoved,
   heroDate,
@@ -367,6 +369,14 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       <>
         {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
         {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
+        {canStillJoin(game) && game.startsAt && game.endsAt ? (
+          <SameTime
+            day={bucharestDate(game.startsAt)}
+            time={bucharestTime(game.startsAt)}
+            lengthMinutes={(Date.parse(game.endsAt) - Date.parse(game.startsAt)) / 60_000}
+            exceptGameId={game.id}
+          />
+        ) : null}
         {game.signUp && game.status === "scheduled" && game.myStatus !== "requested" ? (
           <SignUpFooter
             game={{ ...game, signUp: game.signUp }}
