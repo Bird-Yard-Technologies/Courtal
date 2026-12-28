@@ -51,19 +51,36 @@ class DemoCalendar implements VenueCalendar {
         this.clock = clock;
     }
 
+    /** A second venue, with padel only and nothing to book, for the tests that change venues. */
+    static final Venue SECOND = new Venue(
+            UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b11"),
+            "vecina",
+            "Baza Vecină",
+            "0264 000 001",
+            List.of(new Court(UUID.fromString("6f1e2d3c-4444-4a2b-8c9d-0e1f2a3b4c5d"), "Teren P", List.of("padel"))),
+            VENUE.rules());
+
+    boolean withSecond;
+
+    private List<Venue> venues() {
+        return withSecond ? List.of(VENUE, SECOND) : List.of(VENUE);
+    }
+
     @Override
     public Optional<Venue> venueBySlug(String slug) {
-        return VENUE.slug().equals(slug) ? Optional.of(VENUE) : Optional.empty();
+        return venues().stream().filter(v -> v.slug().equals(slug)).findFirst();
     }
 
     @Override
     public List<VenueNames.Name> names() {
-        return List.of(new VenueNames.Name(VENUE.id(), VENUE.name()));
+        return venues().stream().map(v -> new VenueNames.Name(v.id(), v.name())).toList();
     }
 
     @Override
     public List<Venue> searchVenues(String text) {
-        return fold(VENUE.name()).contains(fold(text)) ? List.of(VENUE) : List.of();
+        return venues().stream()
+                .filter(v -> fold(v.name()).contains(fold(text)))
+                .toList();
     }
 
     /** 100 lei an hour, 140 from 18:00 and 120 for members then; closed on the Sunday of the tests' week. */
@@ -86,7 +103,7 @@ class DemoCalendar implements VenueCalendar {
 
     @Override
     public Optional<Venue> venue(UUID id) {
-        return VENUE_ID.equals(id) ? Optional.of(VENUE) : Optional.empty();
+        return venues().stream().filter(v -> v.id().equals(id)).findFirst();
     }
 
     @Override
