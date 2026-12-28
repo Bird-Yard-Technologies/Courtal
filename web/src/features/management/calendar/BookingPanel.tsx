@@ -1118,6 +1118,11 @@ export function BookingPanel({
           onChange={(pay) => set({ pay })}
         />
       )}
+      {weekly && draft.pay !== "due" && (
+        <p role="status" className={styles.note}>
+          {t.paidFirstWeek}
+        </p>
+      )}
       {couldBeMember && !typedPrice && (
         <div className={styles.repeats}>
           <TickBox

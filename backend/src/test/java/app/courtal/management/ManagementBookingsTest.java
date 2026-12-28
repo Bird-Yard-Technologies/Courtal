@@ -795,6 +795,32 @@ class ManagementBookingsTest extends ManagementTestSupport {
         assertMoney(b, false, 0, 0, 0);
     }
 
+    /** COURTAL-390. */
+    @Test
+    void aFreeBookingCanBeMarkedAsPaid() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        JsonNode b = json.readTree(call(
+                        ana.token(),
+                        "POST",
+                        "/api/v1/management/bookings",
+                        json.createObjectNode()
+                                .put("customerName", "Pop A.")
+                                .put("courtId", court.toString())
+                                .put("startsAt", at(day, "18:00"))
+                                .put("lengthMinutes", 60)
+                                .put("priceRon", 0)
+                                .put("paidWith", "cash"))
+                .body());
+        assertMoney(b, true, 0, 0, 0);
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                "/api/v1/management/bookings/" + b.path("id").asString(),
+                json.createObjectNode().put("version", 1).put("paidWith", "card")));
+        assertMoney(b, true, 0, 0, 0);
+    }
+
     private static void assertMoney(JsonNode b, boolean paid, int cash, int card, int other) {
         assertThat(b.path("paid").asBoolean()).isEqualTo(paid);
         JsonNode collected = b.path("collected");

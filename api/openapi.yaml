@@ -10957,7 +10957,7 @@ components:
 
     MyCourtBooking:
       type: object
-      required: [id, venueId, venueName, courtName, sportId, startsAt, endsAt, lengthMinutes, priceRon, member, status, cancelledBy, changeUntil, gameId]
+      required: [id, venueId, venueName, courtName, sportId, startsAt, endsAt, lengthMinutes, priceRon, member, paid, status, cancelledBy, changeUntil, gameId]
       properties:
         id:
           type: string
@@ -10987,6 +10987,10 @@ components:
         member:
           type: boolean
           description: Whether the price is a member's ("abonament").
+        paid:
+          type: boolean
+          description: |
+            Whether the venue marked it as paid. A cancelled one stays paid until the venue gave the money back.
         status:
           type: string
           enum: [confirmed, cancelled]
@@ -12037,7 +12041,7 @@ components:
           $ref: "#/components/schemas/CourtBookingLength"
         paid:
           type: boolean
-          description: Whether every week is paid. Not paid when left out.
+          description: Whether the first week is paid. The others never are. Not paid when left out.
         note:
           $ref: "#/components/schemas/BookingNote"
         paidWith:
@@ -14006,6 +14010,7 @@ components:
         lengthMinutes: 60
         priceRon: 150
         member: false
+        paid: false
         status: confirmed
         cancelledBy: null
         changeUntil: "2026-12-29T13:00:00Z"
@@ -14024,6 +14029,7 @@ components:
             lengthMinutes: 60
             priceRon: 150
             member: false
+            paid: false
             status: confirmed
             cancelledBy: null
             changeUntil: "2026-12-29T13:00:00Z"

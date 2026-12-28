@@ -524,11 +524,23 @@ class CourtBookingsTest extends ManagementTestSupport {
                     .endsWith(", la 20:00, Teren 1.");
             assertThat(n.path("courtBookingId").asString()).isEqualTo(id);
         });
+        // Paid at reception (COURTAL-390).
+        b = staff.change(
+                club.venueId(),
+                b.id(),
+                new CalendarBookings.BookingChange(b.version(), null, null, null, null, null, null, true, null));
+        assertThat(ok(call(ana.token(), "GET", MINE + "/" + id, null))
+                        .path("paid")
+                        .asBoolean())
+                .isTrue();
         staff.cancel(club.venueId(), b.id(), b.version());
         dispatcher.dispatch();
         assertThat(notifications(ana))
                 .extracting(n -> n.path("type").asString())
                 .containsExactlyInAnyOrder("court_booking_moved", "court_booking_cancelled");
+        assertThat(notifications(ana))
+                .extracting(n -> n.path("text").asString())
+                .anyMatch(text -> text.endsWith(", la 20:00. O plătiseși deja. Pentru bani, vorbește cu baza."));
         assertThat(ok(call(ana.token(), "GET", MINE + "/" + id, null))
                         .path("cancelledBy")
                         .asString())

@@ -89,7 +89,8 @@ public class WeeklyBookings {
     }
 
     /**
-     * Saves every week but those in {@code skip}. When another one is taken, nothing is saved.
+     * Saves every week but those in {@code skip}. When another one is taken, nothing is saved. Paid is only ever about
+     * the first one (COURTAL-390).
      */
     @Transactional
     public List<Booking> add(UUID venueId, NewSeries s, Set<LocalDate> skip) {
@@ -106,7 +107,10 @@ public class WeeklyBookings {
         if (starts.isEmpty()) {
             throw ProblemHandler.fieldProblem("skip", "At least one week has to stay.");
         }
+        CalendarBookings.Extras unpaid =
+                new CalendarBookings.Extras(s.extras().note(), null, s.extras().priceRon());
         for (Instant start : starts) {
+            boolean first = start.equals(starts.getFirst());
             Booking b = bookings.add(
                     venueId,
                     s.customerName(),
@@ -115,8 +119,8 @@ public class WeeklyBookings {
                     s.sportId(),
                     start,
                     s.lengthMinutes(),
-                    s.paid(),
-                    s.extras());
+                    first && s.paid(),
+                    first ? s.extras() : unpaid);
             // One just added on its own is found instead of saved again: it becomes this series' week.
             jdbc.update("UPDATE court_bookings SET series_id = ? WHERE id = ?", s.id(), b.id());
         }
