@@ -113,63 +113,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     return loaded.kind === "ok" ? loaded.invite : null;
   }
 
-  /** Back from signing up or in after tapping Join: it goes on with the choice they made (COURTAL-422). */
-  const goOn = useEffectEvent((latest: Invite) => {
-    if (!takeJoin(`g/${code}`) || latest.myStatus || latest.groupMember) return;
-    const asked = joinBody(latest, cleanPick(latest, pick));
-    if (asked && inviteState(latest, new Date()) === "open") void send(asked);
-  });
-
-  // The server read the invite as a signed-out visitor. A signed-in one reads it again here, and the
-  // answer says whether they are already in.
-  useEffect(() => {
-    let current = true;
-    const read = () => {
-      if (!signedInHint()) return;
-      void loadInvite(browserApi(), code, language).then((loaded) => {
-        if (!current) return;
-        if (loaded.kind === "ok") {
-          setInvite(loaded.invite);
-          goOn(loaded.invite);
-        }
-        if (loaded.kind === "missing") setGone(true);
-      });
-    };
-    read();
-    // A page the browser kept while the visitor signed up comes back as it was: read it again.
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) read();
-    };
-    window.addEventListener("pageshow", restored);
-    return () => {
-      current = false;
-      window.removeEventListener("pageshow", restored);
-    };
-  }, [code, language]);
-
-  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
-
   const chosen = cleanPick(invite, pick);
-  const body = joinBody(invite, chosen);
-  // Refused as over at its hour: it has only started.
-  const started = ended === "past" && invite.status === "scheduled" && invite.court === "have";
-  const state = started
-    ? "started"
-    : (ended ?? inviteState(invite, now === null ? undefined : new Date(now)));
-  const mine = joined ?? invite.myStatus;
-  const organiser = mine === "organiser";
-  // Anything else the API calls my place in the game counts as being in.
-  const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
-  // Those who play find the game from its link also once it has started, and after it.
-  const inIt = organiser || place === "accepted";
-  const rows = spotRows(invite, reference, t, language);
-  const left = spotsLeft(invite, t, language);
-  const tiles = timeTiles(invite, reference);
-  const over = state === "cancelled" || state === "past";
-  const closed = over || state === "started";
-  // In the game's group (COURTAL-383): they sign up in the game itself, also when its spots are taken.
-  const member = !closed && !mine && invite.groupMember === true;
-  const choosing = !closed && !place && !member && (state === "open" || organiser);
 
   function toWelcome(expired: boolean) {
     const { pathname } = window.location;
@@ -181,16 +125,6 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     // New visitors are the usual case, so Create account opens at once; it leads to Sign in too.
     if (!expired) address += `${address.includes("?") ? "&" : "?"}sheet=${SIGN_UP_SHEET}`;
     navigation.open(address);
-  }
-
-  async function join() {
-    if (!body || busy) return;
-    if (!signedInHint()) {
-      rememberJoin(`g/${code}`);
-      toWelcome(false);
-      return;
-    }
-    await send(body);
   }
 
   async function send(asked: NonNullable<ReturnType<typeof joinBody>>) {
@@ -228,6 +162,73 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
       }
     }
     setBusy(false);
+  }
+
+  /** Back from signing up or in after tapping Join: it goes on with the choice they made (COURTAL-422). */
+  const goOn = useEffectEvent((latest: Invite) => {
+    if (!takeJoin(`g/${code}`) || latest.myStatus || latest.groupMember) return;
+    const asked = joinBody(latest, cleanPick(latest, pick));
+    if (asked && inviteState(latest, new Date()) === "open") void send(asked);
+  });
+
+  // The server read the invite as a signed-out visitor. A signed-in one reads it again here, and the
+  // answer says whether they are already in.
+  useEffect(() => {
+    let current = true;
+    const read = () => {
+      if (!signedInHint()) return;
+      void loadInvite(browserApi(), code, language).then((loaded) => {
+        if (!current) return;
+        if (loaded.kind === "ok") {
+          setInvite(loaded.invite);
+          goOn(loaded.invite);
+        }
+        if (loaded.kind === "missing") setGone(true);
+      });
+    };
+    read();
+    // A page the browser kept while the visitor signed up comes back as it was: read it again.
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) read();
+    };
+    window.addEventListener("pageshow", restored);
+    return () => {
+      current = false;
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [code, language]);
+
+  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
+
+  const body = joinBody(invite, chosen);
+  // Refused as over at its hour: it has only started.
+  const started = ended === "past" && invite.status === "scheduled" && invite.court === "have";
+  const state = started
+    ? "started"
+    : (ended ?? inviteState(invite, now === null ? undefined : new Date(now)));
+  const mine = joined ?? invite.myStatus;
+  const organiser = mine === "organiser";
+  // Anything else the API calls my place in the game counts as being in.
+  const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
+  // Those who play find the game from its link also once it has started, and after it.
+  const inIt = organiser || place === "accepted";
+  const rows = spotRows(invite, reference, t, language);
+  const left = spotsLeft(invite, t, language);
+  const tiles = timeTiles(invite, reference);
+  const over = state === "cancelled" || state === "past";
+  const closed = over || state === "started";
+  // In the game's group (COURTAL-383): they sign up in the game itself, also when its spots are taken.
+  const member = !closed && !mine && invite.groupMember === true;
+  const choosing = !closed && !place && !member && (state === "open" || organiser);
+
+  async function join() {
+    if (!body || busy) return;
+    if (!signedInHint()) {
+      rememberJoin(`g/${code}`);
+      toWelcome(false);
+      return;
+    }
+    await send(body);
   }
 
   const gameId = joinedGame ?? invite.gameId;
