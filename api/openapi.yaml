@@ -9518,14 +9518,22 @@ components:
         positionId:
           type: [string, "null"]
           description: The spot's position. `null` when positions are off or for "Find one later" games.
+        availableTimes:
+          type: array
+          description: '"Find one later" games: when the person can play, each day with its time of day.'
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/AvailableTime"
         availableDays:
           type: array
-          description: '"Find one later" games: the days the person can play.'
+          deprecated: true
+          description: Use `availableTimes`. Without it, every one of these days at every one of the times of day.
           items:
             type: string
             format: date
         availableTimeWindowIds:
           type: array
+          deprecated: true
           items:
             $ref: "#/components/schemas/TimeWindowId"
 

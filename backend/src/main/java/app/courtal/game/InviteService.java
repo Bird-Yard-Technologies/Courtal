@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.api.model.AvailableTimeDto;
 import app.courtal.api.model.JoinInviteRequestDto;
 import app.courtal.api.model.TimeWindowIdDto;
 import app.courtal.common.error.ApiException;
@@ -128,7 +129,18 @@ public class InviteService {
 
         // "Find one later": when the person can play, within the organiser's days and windows.
         Set<Membership.Availability> availability = new HashSet<>();
-        if (game.getCourt() == Court.find_later) {
+        if (game.getCourt() == Court.find_later && !request.getAvailableTimes().isEmpty()) {
+            // Exactly the pairs they chose: "Wednesday morning" and "Sunday evening" are not Sunday morning
+            // (COURTAL-394).
+            for (AvailableTimeDto time : request.getAvailableTimes()) {
+                String window = time.getTimeWindowId().getValue();
+                if (!game.getCandidateDays().contains(time.getDay())
+                        || !game.getTimeWindowIds().contains(window)) {
+                    throw ProblemHandler.fieldProblem("availableTimes", "Pick at least one of the game's times.");
+                }
+                availability.add(new Membership.Availability(time.getDay(), window));
+            }
+        } else if (game.getCourt() == Court.find_later) {
             List<LocalDate> days = request.getAvailableDays();
             List<String> windows = request.getAvailableTimeWindowIds().stream()
                     .map(TimeWindowIdDto::getValue)

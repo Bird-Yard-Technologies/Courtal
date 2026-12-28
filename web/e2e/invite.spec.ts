@@ -395,8 +395,10 @@ test.describe("The invite page, signed in", () => {
     expect(join.bodies).toEqual([
       {
         positionId: null,
-        availableDays: ["2026-12-12", "2026-12-13"],
-        availableTimeWindowIds: ["evening", "morning"],
+        availableTimes: [
+          { day: "2026-12-12", timeWindowId: "evening" },
+          { day: "2026-12-13", timeWindowId: "morning" },
+        ],
       },
     ]);
     // No time and no court yet: nothing for a calendar or a map.

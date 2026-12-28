@@ -206,14 +206,16 @@ describe("what Join sends", () => {
     expect(joinBody(off, { positionId: "def", times: [] })).toEqual({ positionId: null });
   });
 
-  it("sends the days and times of day of the chosen tiles, for a Find one later game", () => {
+  it("sends exactly the chosen tiles, for a Find one later game (COURTAL-394)", () => {
     expect(joinBody(laterInvite(), NO_PICK)).toBeNull();
     expect(
       joinBody(laterInvite(), { positionId: null, times: ["2026-12-13.morning", "2026-12-12.evening"] }),
     ).toEqual({
       positionId: null,
-      availableDays: ["2026-12-12", "2026-12-13"],
-      availableTimeWindowIds: ["evening", "morning"],
+      availableTimes: [
+        { day: "2026-12-12", timeWindowId: "evening" },
+        { day: "2026-12-13", timeWindowId: "morning" },
+      ],
     });
   });
 

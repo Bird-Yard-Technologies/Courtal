@@ -268,6 +268,17 @@ class InviteApiTest extends IntegrationTest {
         assertThat(join(code, newPlayer(), otherDay).statusCode()).isEqualTo(400);
         String noWindow = "{\"availableDays\":[\"" + tomorrow + "\"],\"availableTimeWindowIds\":[]}";
         assertThat(join(code, newPlayer(), noWindow).statusCode()).isEqualTo(400);
+
+        // Each day with its own time of day, and nothing they did not choose (COURTAL-394).
+        jdbc.update("DELETE FROM membership_availability");
+        String chosen = "{\"availableTimes\":[{\"day\":\"" + tomorrow + "\",\"timeWindowId\":\"evening\"},"
+                + "{\"day\":\"" + tomorrow.plusDays(1) + "\",\"timeWindowId\":\"afternoon\"}]}";
+        assertThat(join(code, newPlayer(), chosen).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForList(
+                        "SELECT day || ' ' || time_window_id FROM membership_availability ORDER BY day", String.class))
+                .containsExactly(tomorrow + " evening", tomorrow.plusDays(1) + " afternoon");
+        String notOffered = "{\"availableTimes\":[{\"day\":\"" + tomorrow + "\",\"timeWindowId\":\"morning\"}]}";
+        assertThat(join(code, newPlayer(), notOffered).statusCode()).isEqualTo(400);
     }
 
     @Test
