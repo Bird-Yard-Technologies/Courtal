@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.SignUps;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -476,5 +477,23 @@ class SignUpApiTest extends SignUpTestSupport {
         assertThat(reasons(picked.get("playing"))).containsExactly("Andrei organiser", "Ioana moved_by_organiser");
         assertThat(status(ioana, game)).isEqualTo("accepted");
         assertThat(inChat(ioana, game)).isTrue();
+    }
+
+    /** COURTAL-415: their spot goes to the first one waiting, as when they leave. */
+    @Test
+    void deletingTheAccountGivesTheSpotAway() throws Exception {
+        JsonNode group = group("tennis", settings("first_come", null, false), mara, ioana, radu, elena, dan);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)));
+        open(game);
+        for (var player : List.of(mara, radu, elena, dan)) {
+            ok(signUp(player, game, null));
+        }
+        assertThat(status(dan, game)).isEqualTo("signed_up");
+
+        assertThat(call(radu.token(), "DELETE", "/api/v1/me?confirm=true", null).statusCode())
+                .isEqualTo(204);
+
+        assertThat(status(dan, game)).isEqualTo("accepted");
+        assertThat(names(list(game).get("playing"))).containsExactly("Andrei", "Mara", "Elena", "Dan");
     }
 }

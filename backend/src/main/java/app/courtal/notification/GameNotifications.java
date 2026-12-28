@@ -199,7 +199,8 @@ class GameNotifications {
                     e.gameId(),
                     null,
                     e.gameId().toString(),
-                    (lang, n) -> NotificationTexts.playerLeft(lang, n, name, g.title(lang), position.in(lang)));
+                    (lang, n) -> NotificationTexts.playerLeft(
+                            lang, n, name.equals(GONE) ? null : name, g.title(lang), position.in(lang)));
         });
     }
 
@@ -370,10 +371,13 @@ class GameNotifications {
                 UUID.class);
     }
 
+    /** Instead of the name of someone whose account is deleted. */
+    private static final String GONE = "?";
+
     private String firstName(UUID userId) {
         List<String> names =
                 jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", userId), String.class);
-        return names.isEmpty() ? "?" : names.getFirst();
+        return names.isEmpty() ? GONE : names.getFirst();
     }
 
     private static void safely(Object event, Runnable work) {
