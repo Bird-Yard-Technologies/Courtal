@@ -125,7 +125,8 @@ public class MyGames {
                                         + " AND g.organiser_id <> :me AND EXISTS (SELECT 1 FROM group_members gm"
                                         + " WHERE gm.group_id = g.group_id AND gm.user_id = :me"
                                         + " AND gm.status = 'member')))");
-        sql.append(past ? " AND NOT (" : " AND (").append(NOT_OVER)
+        sql.append(past ? " AND NOT (" : " AND (")
+                .append(NOT_OVER)
                 .append(organised && !past ? " OR " + TO_GIVE_BACK : "")
                 .append(")) t");
         if (after != null) {

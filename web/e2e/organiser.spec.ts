@@ -241,7 +241,8 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
   await page.route("**/api/v1/me/games?*", (route: Route) => {
     const role = new URL(route.request().url()).searchParams.get("role");
     const items =
-      role === "organised" && server.status === "scheduled"
+      role === "organised" &&
+      (server.status === "scheduled" || Object.values(server.cost.paid).includes(true))
         ? [
             {
               id: GAME_ID,
@@ -249,7 +250,7 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
               sportId: "football",
               venue: { id: "faget", name: "Făget Sport Arena" },
               startsAt: "2026-12-12T17:00:00Z",
-              status: "scheduled",
+              status: server.status,
               myStatus: "organiser",
               organiserFirstName: "Iarina",
               filled: server.players.length,
@@ -593,6 +594,33 @@ test.describe("Organiser sheet", () => {
     await expect(sheet(page)).toBeHidden();
     await expect(card).toHaveCount(0);
     expect(server.cancelled).toBe(1);
+  });
+
+  test("says who has paid before cancelling, and keeps the list until the money is given back", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    const vlad = server.players.find((p) => p.firstName === "Vlad")!.membershipId;
+    server.cost = { ...server.cost, priceRon: 200, paid: { [vlad]: true }, more: { Vlad: { paidRon: 67 } } };
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Cancel game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Cancel this game?" });
+    await expect(confirm).toContainText("Already paid: Vlad 67 RON. Give the money back outside Courtal.");
+    await expectLayoutOk(page, { within: '[role="alertdialog"]' });
+    await confirm.getByRole("button", { name: "Cancel game" }).click();
+    await expect(sheet(page)).toBeHidden();
+
+    const section = page.getByRole("region", { name: "Money to give back" });
+    const card = section.getByRole("button", { name: /^Football 6v6.*Cancelled/ });
+    await card.click();
+    const money = sheet(page).getByRole("group", { name: "Money to give back" });
+    await expect(money).toContainText("Paid 67 RON");
+    await expectLayoutOk(page, { within: SHEET });
+    await money.getByRole("button", { name: "Vlad, I gave the money back" }).click();
+    await expect(money).toHaveCount(0);
+    await expect(section).toHaveCount(0);
+    expect(server.cost.calls.at(-1)).toBe(`not paid ${vlad}`);
   });
 
   test("opens the group chat and the Share sheet on top", async ({ page, baseURL }) => {
