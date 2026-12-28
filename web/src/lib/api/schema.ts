@@ -785,6 +785,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites/{code}/waiting-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
+                 *     people type links by hand.
+                 */
+                code: components["parameters"]["InviteCode"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for a free spot
+         * @description From the invite link of a full game, or for a position that is full.
+         *     The same waiting list as in groups (D29, Q18): when a spot opens, everyone waiting for it is offered it
+         *     (`spot_offer`, `mySpotOffers`) and the first to take it (`takeSpotOffer`) gets it. When the organiser accepts
+         *     each player, taking it sends a request. Asking again for another position moves me to the end of its line.
+         *     `leaveGame` stops the waiting.
+         *
+         *     409 `spot-free` when there is a free spot to take instead, `not-for-groups` in a group's game, where members
+         *     sign up, `time-not-set` for "Find one later", and `request-declined` when the organiser declined or removed me.
+         */
+        post: operations["waitFromInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/open-games": {
         parameters: {
             query?: never;
@@ -831,6 +864,35 @@ export interface paths {
         get: operations["getGameDetail"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/waiting-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for a free spot
+         * @description From an open game, for one of its public positions, when it is full.
+         *     The same waiting list as in groups (D29, Q18): when a spot opens, everyone waiting for it is offered it
+         *     (`spot_offer`, `mySpotOffers`) and the first to take it (`takeSpotOffer`) gets it. When the organiser accepts
+         *     each player, taking it sends a request. Asking again for another position moves me to the end of its line.
+         *     `leaveGame` stops the waiting.
+         *
+         *     409 `spot-free` when there is a free spot to take instead, `not-for-groups` in a group's game, where members
+         *     sign up, `time-not-set` for "Find one later", and `request-declined` when the organiser declined or removed me.
+         */
+        post: operations["waitForSpot"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5126,7 +5188,9 @@ export interface components {
          *     - `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this week yet (D8). It
          *       counts as a filled spot. Never used for a series linked to a group (D29 Q25).
          *     - `signed_up`: a game of my group; I signed up and wait for the list to be decided at `closesAt`.
-         *     - `reserve`: a game of my group; I am among the reserves, at the place in `myReservePlace`. I get the next
+         *     - `reserve`: I wait for a free spot, at the place in `myReservePlace`: among the reserves of my group's game, or
+         *       on the waiting list of a full game outside a group (`waitForSpot`), where a free spot is offered to everyone
+         *       waiting for it at once. In a group I get the next
          *       free spot offered first, in that order. It does not count as a filled spot.
          *     - `declined_week`: a game of my group; I said "Not this week", or I left it after signing up, from a place
          *       among the reserves or from a spot. I am not asked to sign up again, and I can still sign up until the game
@@ -5302,6 +5366,11 @@ export interface components {
              *     otherwise.
              */
             myLeftLate: boolean;
+            /**
+             * @description Organiser view only, outside groups: the first names of those waiting for a free spot, in order. Missing for
+             *     anyone else, and in a group's game, whose reserves are in `listSignUps`.
+             */
+            waiting?: string[];
             /**
              * @description `true` when the organiser declined my request or took me out of the game: asking again from the public list
              *     answers `request-declined`. With the invite link I can still ask, also when others join with it straight
@@ -5714,6 +5783,13 @@ export interface components {
         MyInviteStatus: "organiser" | "accepted" | "requested";
         /** @description What anyone with the link may see. First names and open spots only. */
         PublicInvite: {
+            /**
+             * @description Whether somebody can wait for a spot when the game or a position is full (`waitFromInvite`): games outside a
+             *     group that have a time.
+             */
+            waitingList?: boolean;
+            /** @description My place on the waiting list of a full game (`waitFromInvite`); `null` or missing otherwise. */
+            myWaitingPlace?: number | null;
             code: string;
             status: components["schemas"]["GameStatus"];
             /** @description In the viewer's language (`Accept-Language`, D4). */
@@ -5769,6 +5845,13 @@ export interface components {
         };
         /** @enum {string} */
         JoinStatus: "accepted" | "requested";
+        WaitingPlace: {
+            /** Format: uuid */
+            gameId: string;
+            positionId: string | null;
+            /** @description My place among those waiting for this position, or for the game when positions are off. */
+            place: number;
+        };
         JoinResult: {
             /** Format: uuid */
             gameId: string;
@@ -9921,6 +10004,53 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    waitFromInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
+                 *     people type links by hand.
+                 */
+                code: components["parameters"]["InviteCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "positionId": "def"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AskToJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description My place in the line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "gameId": "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
+                     *       "positionId": "def",
+                     *       "place": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WaitingPlace"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["InviteNotFound"];
+            409: components["responses"]["JoinConflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listOpenGames: {
         parameters: {
             query?: {
@@ -9981,6 +10111,49 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
+        };
+    };
+    waitForSpot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "positionId": "def"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AskToJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description My place in the line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "gameId": "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
+                     *       "positionId": "def",
+                     *       "place": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WaitingPlace"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["JoinConflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     askToJoin: {
