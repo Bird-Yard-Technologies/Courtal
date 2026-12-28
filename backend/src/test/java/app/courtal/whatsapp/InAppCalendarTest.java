@@ -341,7 +341,9 @@ class InAppCalendarTest extends IntegrationTest {
                 .contains("Baza Vânătorul");
         send.accept("", "c:" + id);
         assertThat(sender.last().body()).startsWith("Anulez rezervarea: Teren 1,");
-        send.accept("", "cy:" + id);
+        send.accept(
+                "",
+                "cy:" + id + "/" + store.booking(id).orElseThrow().startsAt().getEpochSecond());
         assertThat(sender.last().body()).startsWith("Am anulat: Teren 1,");
 
         // Its link says so once the venue is in Courtal's list; before that, nothing tells it is a customer.

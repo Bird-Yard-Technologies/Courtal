@@ -66,6 +66,7 @@ class TypedAnswerTest {
         assertThat(TypedAnswer.start("6-7").late()).isEqualTo(LocalTime.of(18, 0));
         assertThat(TypedAnswer.start("6-7").lengthMinutes()).isEqualTo(60);
         assertThat(TypedAnswer.start("11-1").lengthMinutes()).isEqualTo(120);
+        assertThat(TypedAnswer.start("9am")).isEqualTo(new TypedAnswer.Start(LocalTime.of(9, 0), null, null));
         assertThat(TypedAnswer.start("20-18")).as("ends before it starts").isNull();
     }
 
@@ -155,6 +156,7 @@ class TypedAnswerTest {
     @Test
     void aDateOfLastMonthHasPassedAlsoInJanuary() {
         assertThat(TypedAnswer.day("31 12", LocalDate.of(2027, 1, 5))).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(TypedAnswer.day("31dec", LocalDate.of(2026, 12, 28))).isEqualTo(LocalDate.of(2026, 12, 31));
     }
 
     @ParameterizedTest

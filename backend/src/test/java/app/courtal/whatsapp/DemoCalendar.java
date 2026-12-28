@@ -241,6 +241,24 @@ class DemoCalendar implements VenueCalendar {
                 .toList();
     }
 
+    /** The venue moves a booking: it stays the same one, as in the real calendar. */
+    synchronized void venueMoves(UUID bookingId, Instant startsAt) {
+        bookings.replaceAll(b -> !b.id().equals(bookingId)
+                ? b
+                : new Booking(
+                        b.id(),
+                        b.venueId(),
+                        b.courtName(),
+                        b.sportId(),
+                        startsAt,
+                        startsAt.plus(Duration.between(b.startsAt(), b.endsAt())),
+                        b.status(),
+                        b.customerName(),
+                        b.customerPhone(),
+                        b.priceRon(),
+                        b.member()));
+    }
+
     @Override
     public synchronized Outcome cancel(UUID bookingId) {
         for (int i = 0; i < bookings.size(); i++) {

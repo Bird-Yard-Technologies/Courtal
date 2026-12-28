@@ -165,6 +165,9 @@ class Texts {
         String now = day(chat, localDay(startsAt)) + ", " + hours(startsAt, endsAt);
         String before = day(chat, localDay(old.startsAt())) + ", " + hours(old.startsAt(), old.endsAt());
         String cost = priceRon == 0 ? "" : ", " + lei(chat, priceRon);
+        if (old.priceRon() > 0 && old.priceRon() != priceRon) {
+            cost += t(chat, " instead of ", " în loc de ") + lei(chat, old.priceRon());
+        }
         return t(
                 chat,
                 "Shall I move your booking at " + venue + " from " + before + " to " + now + cost + "?",

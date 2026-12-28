@@ -121,6 +121,8 @@ class WhatsAppChats {
                     c.toldRon = (Integer) rs.getObject("told_ron");
                     c.toldCourt = rs.getString("told_court");
                     c.pendingCancel = rs.getObject("pending_cancel", UUID.class);
+                    Timestamp cancelStart = rs.getTimestamp("pending_cancel_start");
+                    c.pendingCancelStart = cancelStart == null ? null : cancelStart.toInstant();
                     c.interrupted = rs.getBoolean("interrupted");
                     c.wantedTime = rs.getString("wanted_time");
                     String listed = rs.getString("listed");
@@ -144,8 +146,8 @@ class WhatsAppChats {
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
                    last_message_at, history, pending_cancel, pending_action, told_ron, told_court,
-                   interrupted, listed, wanted_time)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?)
+                   interrupted, listed, wanted_time, pending_cancel_start)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
@@ -154,7 +156,8 @@ class WhatsAppChats {
                   history = EXCLUDED.history, pending_cancel = EXCLUDED.pending_cancel,
                   pending_action = EXCLUDED.pending_action, told_ron = EXCLUDED.told_ron,
                   told_court = EXCLUDED.told_court, interrupted = EXCLUDED.interrupted,
-                  listed = EXCLUDED.listed, wanted_time = EXCLUDED.wanted_time
+                  listed = EXCLUDED.listed, wanted_time = EXCLUDED.wanted_time,
+                  pending_cancel_start = EXCLUDED.pending_cancel_start
                 """,
                 c.phone,
                 c.language,
@@ -177,7 +180,8 @@ class WhatsAppChats {
                 c.toldCourt,
                 c.interrupted,
                 c.listed == null ? null : json.writeValueAsString(c.listed),
-                c.wantedTime);
+                c.wantedTime,
+                c.pendingCancelStart == null ? null : Timestamp.from(c.pendingCancelStart));
     }
 
     @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")

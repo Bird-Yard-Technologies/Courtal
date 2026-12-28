@@ -1036,6 +1036,7 @@ final class VoiceConversation {
             case PROPOSED_CANCEL -> {
                 UUID booking = session.proposal.bookingId();
                 chat.pendingCancel = booking;
+                chat.pendingCancelStart = tools.startOf(session, booking);
                 yield ask("cancel", cancelQuestion(session, booking), () -> {
                     session.proposal = null;
                     ToolAnswer done = tools.run(
@@ -1185,6 +1186,7 @@ final class VoiceConversation {
         question = null;
         chat.pending = null;
         chat.pendingCancel = null;
+        chat.pendingCancelStart = null;
     }
 
     private Map<String, Object> arguments(String raw) {

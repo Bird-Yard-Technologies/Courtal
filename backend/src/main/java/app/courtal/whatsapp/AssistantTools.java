@@ -650,6 +650,15 @@ class AssistantTools {
         }
     }
 
+    /** When one of the player's coming bookings starts now; {@code null} when it is not among them. */
+    static Instant startOf(Session session, UUID booking) {
+        return session.calendar.upcoming(session.chat.e164()).stream()
+                .filter(b -> b.id().equals(booking))
+                .map(Booking::startsAt)
+                .findFirst()
+                .orElse(null);
+    }
+
     private String cancelBooking(Session session, Map<String, Object> in) {
         UUID id;
         try {
@@ -661,7 +670,14 @@ class AssistantTools {
             throw new Refused("The player has not been asked to confirm cancelling that booking. Call propose_cancel.");
         }
         notInterrupted(session.chat);
+        Instant asked = session.chat.pendingCancelStart;
         session.chat.pendingCancel = null;
+        session.chat.pendingCancelStart = null;
+        Instant now = startOf(session, id);
+        if (now != null && !now.equals(asked)) {
+            throw new Refused("That booking has another time than when the player was asked, so nothing was cancelled. "
+                    + "Tell them its new time and call propose_cancel again.");
+        }
         VenueCalendar.Outcome o = session.calendar.cancel(id);
         Chat chat = session.chat;
         String text;

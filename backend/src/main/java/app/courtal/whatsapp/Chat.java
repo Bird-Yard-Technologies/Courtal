@@ -44,6 +44,9 @@ final class Chat {
     /** A booking the player was asked to confirm cancelling, until they answer. */
     UUID pendingCancel;
 
+    /** When that booking started as the player was asked: a yes is only for that time (COURTAL-404). */
+    Instant pendingCancelStart;
+
     /**
      * Something about a game the player was asked to confirm, until they answer (COURTAL-285).
      *
@@ -196,6 +199,7 @@ final class Chat {
         toldRon = null;
         toldCourt = null;
         pendingCancel = null;
+        pendingCancelStart = null;
         pending = null;
         listed = null;
         wantedTime = null;
