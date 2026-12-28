@@ -84,3 +84,40 @@ export async function joinInvite(api: ApiClient, code: string, body: JoinBody): 
     return { ok: false, why: "failed" };
   }
 }
+
+export type WaitFailure = JoinFailure | "spot-free" | "request-declined";
+export type Waited = { ok: true; gameId: string; place: number } | { ok: false; why: WaitFailure };
+
+const WAIT_CONFLICTS: readonly WaitFailure[] = [...CONFLICTS, "spot-free", "request-declined"];
+
+/** Waits for a spot of a full game, or of a full position (COURTAL-424). Needs an account, as joining does. */
+export async function waitInvite(api: ApiClient, code: string, positionId: string | null): Promise<Waited> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/invites/{code}/waiting-list", {
+      params: { path: { code } },
+      body: { positionId },
+      headers: await csrfHeaders(api),
+    });
+    if (data) return { ok: true, gameId: data.gameId, place: data.place };
+    if (response.status === 401) return { ok: false, why: "sign-in" };
+    if (response.status === 404) return { ok: false, why: "missing" };
+    const type = (error as Problem | undefined)?.type ?? "";
+    const kind = type.startsWith(PROBLEM) ? type.slice(PROBLEM.length) : "";
+    return { ok: false, why: WAIT_CONFLICTS.find((reason) => reason === kind) ?? "failed" };
+  } catch {
+    return { ok: false, why: "failed" };
+  }
+}
+
+/** Stops waiting. True when I no longer wait, also when I had already stopped. */
+export async function stopWaiting(api: ApiClient, gameId: string): Promise<boolean> {
+  try {
+    const { response } = await api.DELETE("/api/v1/games/{gameId}/my-spot", {
+      params: { path: { gameId } },
+      headers: await csrfHeaders(api),
+    });
+    return response.ok || response.status === 409;
+  } catch {
+    return false;
+  }
+}

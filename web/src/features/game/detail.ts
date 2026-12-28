@@ -138,12 +138,28 @@ export function pickablePositions(
 ): { positionId: string; label: string; open: number }[] {
   if (!game.positionsEnabled) return [];
   // In a group's game a member may sign up for a full position too, and waits among its reserves.
-  const group = !!game.signUp;
+  // Outside a group a full one can be waited for (COURTAL-424).
+  const group = !!game.signUp || takesWaiting(game);
   return game.openPositions.flatMap(({ positionId, open }) =>
     positionId && (open > 0 || group)
       ? [{ positionId, label: ref.positions[positionId]?.label ?? positionId, open }]
       : [],
   );
+}
+
+/** Whether a full game or position of it can be waited for (COURTAL-424): outside a group, with a time. */
+export function takesWaiting(game: GameDetail): boolean {
+  return (
+    !game.groupId && !game.myStatus && game.status === "scheduled" && !!game.startsAt && !game.turnedDown
+  );
+}
+
+/** Whether the button waits for a spot instead of asking for one: the game is full, or the picked position is. */
+export function waits(game: GameDetail, picked: string | null): boolean {
+  // Without a single position open to everyone there is nothing to wait for.
+  if (!takesWaiting(game) || !game.openPositions.length) return false;
+  if (game.spotsOpen <= 0) return true;
+  return !!picked && game.openPositions.some((p) => p.positionId === picked && p.open <= 0);
 }
 
 /**
@@ -173,7 +189,7 @@ export function showsPicker(game: GameDetail, t: Texts): boolean {
       (!game.myStatus || game.myStatus === "declined_week")
     );
   }
-  return game.positionsEnabled && !game.myStatus && closedNote(game, t) === null;
+  return game.positionsEnabled && !game.myStatus && (closedNote(game, t) === null || waits(game, null));
 }
 
 /** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. Always inside a sentence. */
@@ -206,8 +222,15 @@ export function askLabel(
   ref: GameSheetReference,
   t: Texts,
 ): { label: string; ready: boolean } {
-  if (!game.positionsEnabled) return { label: t.ask, ready: true };
+  const wait = waits(game, picked);
+  if (!game.positionsEnabled) return { label: wait ? t.wait : t.ask, ready: true };
   if (!picked) return { label: t.pickFirst, ready: false };
+  if (wait) {
+    return {
+      label: format(t.waitAs, { position: ref.positions[picked]?.inSentence ?? picked }),
+      ready: true,
+    };
+  }
   return { label: format(t.askAs, { position: ref.positions[picked]?.inSentence ?? picked }), ready: true };
 }
 
@@ -322,6 +345,8 @@ export function problemMessage(type: string | undefined, fallback: string, t: Te
       return t.gamePast;
     case "request-declined":
       return t.declined;
+    case "spot-free":
+      return t.spotFree;
     case "time-not-set":
       return t.timeNotSet;
     default:

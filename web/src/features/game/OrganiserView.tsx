@@ -296,6 +296,14 @@ export function OrganiserBody({
         </>
       ) : null}
 
+      {/* Who waits for a spot, in order (COURTAL-424). They are offered one that opens, by themselves. */}
+      {active && game.waiting?.length ? (
+        <>
+          <h3 className={styles.orgLine}>{t.waitingTitle}</h3>
+          <p className={styles.waitingNames}>{game.waiting.join(", ")}</p>
+        </>
+      ) : null}
+
       {game.groupId ? (
         // A game of a group: the organiser's list with Playing, Reserves and the rest (COURTAL-163).
         <GroupSignUpList game={game} reference={reference} onChanged={() => onListChanged?.()} />

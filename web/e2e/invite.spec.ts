@@ -524,6 +524,44 @@ test.describe("The invite page, signed in", () => {
     });
   }
 
+  test("waits for a spot of a full game, and stops waiting (COURTAL-424)", async ({ page }) => {
+    let place: number | null = null;
+    const asked: unknown[] = [];
+    await answerInvite(page, () => ({
+      openPositions: example.openPositions.map((position) => ({ ...position, open: 0 })),
+      waitingList: true,
+      myWaitingPlace: place,
+      gameId: place ? GAME_ID : null,
+    }));
+    await page.route(`**/api/v1/invites/${CODE}/waiting-list`, (route) => {
+      asked.push(route.request().postDataJSON());
+      place = 2;
+      return route.fulfill({ json: { gameId: GAME_ID, positionId: "def", place } });
+    });
+    await page.route(`**/api/v1/games/${GAME_ID}/my-spot`, (route) => {
+      place = null;
+      return route.fulfill({ status: 204 });
+    });
+    await openInvite(page);
+    await expect(page.getByText("This game is full. You can wait for a spot")).toBeVisible();
+    const wait = page.getByRole("button", { name: "Wait for a spot" });
+    await expect(wait).toBeDisabled();
+    await spots(page).getByRole("radio", { name: "Defender Full" }).check();
+    await expectLayoutOk(page);
+    await wait.click();
+    await expect(page.getByText("You're waiting for a spot, number 2")).toBeVisible();
+    expect(asked).toEqual([{ positionId: "def" }]);
+    await expect(spots(page)).toHaveCount(0);
+    await expect(joinButton(page)).toHaveCount(0);
+    await expectLayoutOk(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+
+    await page.getByRole("button", { name: "Stop waiting" }).click();
+    await expect(page.getByText("You're waiting for a spot")).toHaveCount(0);
+    await expect(wait).toBeVisible();
+  });
+
   test("asks for another position when yours just filled up", async ({ page }) => {
     let taken = false;
     await answerInvite(page, () =>
