@@ -576,6 +576,7 @@
   "organise": {
     "joinedKeep": "People who joined keep their spots.",
     "clear": "Clear the form",
+    "kept": "We kept what you filled in last time.",
     "clearTitle": "Clear the form?",
     "clearBody": "What you filled in is deleted.",
     "clearKeep": "Keep it",
@@ -1524,7 +1525,7 @@
     "subgroupsFailed": "The groups could not be saved. Try again.",
     "unpaidTitle": "Not paid yet",
     "unpaidTotal": "{amount} RON in total",
-    "unpaidNone": "Everyone has paid.",
+    "unpaidNone": "Nobody has anything to pay.",
     "unpaidFailed": "The list could not be loaded.",
     "markPaid": "Mark as paid",
     "markPaidLabel": "Mark as paid: {name}, {game}",

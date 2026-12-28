@@ -538,3 +538,36 @@ button.spot {
 .oldCourt > :last-child {
   margin-top: 10px;
 }
+
+/* The form they left last time, above it (COURTAL-423). */
+.kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin: 0 0 12px;
+  color: var(--color-ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.keptClear {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-row-button);
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.keptClear:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}

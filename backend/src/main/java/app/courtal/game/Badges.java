@@ -34,7 +34,7 @@ public class Badges {
 
     /** My finished games. Aliases: {@code g} game, {@code m} my membership. */
     private static final String FINISHED = "FROM memberships m JOIN games g ON g.id = m.game_id"
-            + " WHERE m.user_id = :me AND m.status = 'accepted' AND g.status = 'finished'";
+            + " WHERE m.user_id = :me AND m.status = 'accepted' AND g.status = 'finished' AND" + PlayerStats.CAME;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ApplicationEventPublisher events;

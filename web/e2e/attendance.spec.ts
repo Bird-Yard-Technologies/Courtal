@@ -452,7 +452,9 @@ test.describe("Not paid yet, on the group sheet", () => {
     const server = await setUp(page, baseURL);
     server.unpaid = [];
     await page.goto(`/games?view=list&sheet=group:${GROUP_ID}`);
-    await expect(page.locator('dialog[data-sheet="group"]').getByText("Everyone has paid.")).toBeVisible();
+    await expect(
+      page.locator('dialog[data-sheet="group"]').getByText("Nobody has anything to pay."),
+    ).toBeVisible();
   });
 });
 

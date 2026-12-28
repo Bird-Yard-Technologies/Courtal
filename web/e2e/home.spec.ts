@@ -247,6 +247,14 @@ test.describe("Home", () => {
       "true",
     );
     await expectLayoutOk(page, { within: '[role="menu"]' });
+    // The last one is above the tab bar, also on a short phone (COURTAL-423).
+    const last = menu(page).getByRole("menuitemradio", { name: "Basketball" });
+    expect(
+      await last.evaluate((item) => {
+        const box = item.getBoundingClientRect();
+        return item.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 4));
+      }),
+    ).toBe(true);
 
     await menu(page).getByRole("menuitemradio", { name: "Tennis" }).click();
     await expect(menu(page)).toHaveCount(0);

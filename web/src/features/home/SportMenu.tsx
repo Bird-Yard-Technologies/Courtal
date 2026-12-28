@@ -27,6 +27,7 @@ export function SportMenu({ value, options, allLabel, title, onChange }: SportMe
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const items = useRef<Array<HTMLButtonElement | null>>([]);
   const menuId = useId();
   const titleId = useId();
@@ -49,7 +50,9 @@ export function SportMenu({ value, options, allLabel, title, onChange }: SportMe
       0,
       options.findIndex((o) => o.id === value),
     );
-    items.current[index]?.focus();
+    items.current[index]?.focus({ preventScroll: true });
+    // On a short phone the last sports would be under the tab bar.
+    menu.current?.scrollIntoView({ block: "nearest" });
     // Only when it opens: moving with the arrows must not jump back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -111,6 +114,7 @@ export function SportMenu({ value, options, allLabel, title, onChange }: SportMe
       </button>
       {open ? (
         <div
+          ref={menu}
           id={menuId}
           role="menu"
           aria-labelledby={titleId}
