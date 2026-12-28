@@ -131,7 +131,16 @@ class TypedAnswerTest {
         "miercuri 5 ianuarie, 2027-01-05",
         "peste 3 zile, 2026-12-31",
         "peste doua zile, 2026-12-30",
-        "05 01 2020, 2020-01-05"
+        "05 01 2020, 2020-01-05",
+        "27 12, 2026-12-27",
+        "27 decembrie, 2026-12-27",
+        "1 decembrie, 2026-12-01",
+        "27 noiembrie, 2027-11-27",
+        "lunea viitoare, 2027-01-04",
+        "vinerea viitoare, 2027-01-08",
+        "next friday, 2027-01-08",
+        "joi saptamana viitoare, 2027-01-07",
+        "friday next week, 2027-01-08"
     })
     void aDay(String said, LocalDate day) {
         assertThat(TypedAnswer.day(said, TODAY)).isEqualTo(day);
@@ -141,6 +150,26 @@ class TypedAnswerTest {
     @ValueSource(strings = {"tenis", "", "31 02", "99", "45 ianuarie", "18 30", "baza test"})
     void notADay(String said) {
         assertThat(TypedAnswer.day(said, TODAY)).isNull();
+    }
+
+    @Test
+    void aDateOfLastMonthHasPassedAlsoInJanuary() {
+        assertThat(TypedAnswer.day("31 12", LocalDate.of(2027, 1, 5))).isEqualTo(LocalDate.of(2026, 12, 31));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "cat costa pe 1 ianuarie, 2027-01-01",
+        "cat costa sambata seara, 2027-01-02",
+        "how much is it tomorrow, 2026-12-29",
+        "cat costa vinerea viitoare, 2027-01-08",
+        "cat costa, ",
+        "cat costa la 19, ",
+        "cat costa 2 ore, ",
+        "pretul pentru 90 de minute, "
+    })
+    void aDayInAQuestion(String said, LocalDate day) {
+        assertThat(TypedAnswer.dayIn(said, TODAY)).isEqualTo(day);
     }
 
     @Test

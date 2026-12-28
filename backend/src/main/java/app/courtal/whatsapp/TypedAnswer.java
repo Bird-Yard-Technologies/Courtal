@@ -109,6 +109,15 @@ final class TypedAnswer {
     private static final Pattern YEAR_FIRST = Pattern.compile("(\\d{4})[ -](\\d{1,2})[ -](\\d{1,2})");
     private static final Pattern IN_DAYS = Pattern.compile("(?:peste|in) (\\d{1,2}) (?:de )?(?:zile|zi|days|day)");
 
+    /** "lunea viitoare", "next friday", "vineri saptamana viitoare": the one of next week. */
+    private static final Pattern OF_NEXT_WEEK =
+            Pattern.compile("(?:next ([a-z]+)|([a-z]+) (?:viitoare|(?:din )?saptamana viitoare|next week))");
+
+    /** How long ago a date without its year may be, to be the one that passed and not next year's. */
+    private static final int JUST_PASSED_DAYS = 30;
+
+    private static final String BEFORE_A_DAY = "(pe|la|in|on|the|de|data|ziua|asta|aceasta|this)";
+
     private TypedAnswer() {}
 
     /** The start that was written, or {@code null} when this is no hour. */
@@ -171,10 +180,10 @@ final class TypedAnswer {
 
     /**
      * The day that was written, or {@code null} when this is no day. The next such date from today on; a date before
-     * today only when it was written with its year.
+     * today only when it was written with its year, or when it passed less than a month ago.
      */
     static LocalDate day(String said, LocalDate today) {
-        String s = bare(said, "(pe|la|in|on|the|de|data|ziua|asta|aceasta|this)");
+        String s = bare(said, BEFORE_A_DAY);
         Integer near = NEAR.get(s);
         if (near != null) {
             return today.plusDays(near);
@@ -185,6 +194,13 @@ final class TypedAnswer {
         Matcher in = IN_DAYS.matcher(digits(said));
         if (in.matches()) {
             return today.plusDays(Integer.parseInt(in.group(1)));
+        }
+        Matcher next = OF_NEXT_WEEK.matcher(s);
+        if (next.matches()) {
+            int named = index(WEEKDAYS, next.group(1) != null ? next.group(1) : next.group(2));
+            return named < 0
+                    ? null
+                    : today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusDays(named);
         }
         int weekday = index(WEEKDAYS, s);
         if (weekday >= 0) {
@@ -224,6 +240,28 @@ final class TypedAnswer {
                 if (day != null && !day.isBefore(today) && start(both[1]) != null) {
                     boolean evening = LATER.matcher(both[0]).find();
                     return new DayAndTime(day, evening ? both[1] + " seara" : both[1]);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Whether a day of next week was written: which one is meant is worth saying back. */
+    static boolean saysNextWeek(String said) {
+        return said.matches(".*\\b(next|viitoare)\\b.*");
+    }
+
+    /** The day named somewhere in a question, "cat costa pe 1 ianuarie", or {@code null}. A number alone is none. */
+    static LocalDate dayIn(String said, LocalDate today) {
+        String[] words = said.split(" ");
+        for (int size = Math.min(4, words.length); size > 0; size--) {
+            for (int i = 0; i + size <= words.length; i++) {
+                String part = String.join(" ", Arrays.copyOfRange(words, i, i + size));
+                String day = bare(part, BEFORE_A_DAY);
+                boolean told = day.contains(" ") || day.contains("-") || isDayWord(day);
+                LocalDate date = told ? day(part, today) : null;
+                if (date != null) {
+                    return date;
                 }
             }
         }
@@ -278,6 +316,10 @@ final class TypedAnswer {
                 return LocalDate.of(year, month, day);
             }
             LocalDate date = LocalDate.of(today.getYear(), month, day);
+            LocalDate passed = date.isBefore(today) ? date : date.minusYears(1);
+            if (!passed.isBefore(today.minusDays(JUST_PASSED_DAYS))) {
+                return passed;
+            }
             return date.isBefore(today) ? date.plusYears(1) : date;
         } catch (DateTimeException e) {
             return null;

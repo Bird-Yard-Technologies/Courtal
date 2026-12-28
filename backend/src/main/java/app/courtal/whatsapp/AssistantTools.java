@@ -485,7 +485,7 @@ class AssistantTools {
         chat.startsAt = startsAt;
         String name = in.get("name") instanceof String n ? n.trim() : "";
         if (!name.isEmpty()) {
-            chat.name = name.length() > 60 ? name.substring(0, 60).trim() : name;
+            chat.name = Bot.shortened(name);
         } else if (chat.name == null && session.profileName != null) {
             chat.name = session.profileName;
         }
@@ -532,12 +532,13 @@ class AssistantTools {
         }
         return new MoveQuestion(
                 Texts.moveQuestion(
-                        session.chat,
-                        m.venue().name(),
-                        m.old(),
-                        m.startsAt(),
-                        m.startsAt().plusSeconds(m.length() * 60L),
-                        price.priceRon()),
+                                session.chat,
+                                m.venue().name(),
+                                m.old(),
+                                m.startsAt(),
+                                m.startsAt().plusSeconds(m.length() * 60L),
+                                price.priceRon())
+                        + Texts.lastChange(session.chat, m.venue(), m.startsAt(), clock.instant()),
                 price.priceRon());
     }
 
