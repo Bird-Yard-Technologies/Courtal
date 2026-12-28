@@ -102,6 +102,7 @@ test.describe("A signed-out visitor", () => {
     await page.goto("/profile");
     await page.getByRole("button", { name: "Get started", exact: true }).click();
     const s = page.locator('dialog[data-sheet="signup"]');
+    await s.getByRole("textbox", { name: "First name" }).fill("Ana");
     await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await s.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await s.getByRole("button", { name: "Continue", exact: true }).click();
