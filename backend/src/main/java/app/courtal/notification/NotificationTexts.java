@@ -500,6 +500,13 @@ public final class NotificationTexts {
         return organiser + (ro ? " te-a scos din " : " removed you from ") + title + at(lang, start, venue) + money;
     }
 
+    /** To the members of a group its organiser deleted, or whose organiser deleted their account (COURTAL-417). */
+    public static String groupDeleted(Language lang, String group) {
+        return lang == Language.ro
+                ? "Grupul " + group + " a fost șters de organizator. Meciurile în care ești deja rămân."
+                : "The organiser deleted the group " + group + ". You keep your place in games already made.";
+    }
+
     /** To the reserves of a game whose group was deleted (COURTAL-402). */
     public static String leftOutWithGroup(
             Language lang, String group, String title, ZonedDateTime start, String venue) {
