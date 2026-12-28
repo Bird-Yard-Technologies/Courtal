@@ -224,12 +224,18 @@ class CalendarEventsTest extends IntegrationTest {
         dispatcher.dispatch();
         String summary = say("da", null);
         assertThat(summary).contains("12:00-13:00");
+        String book = META.sent()
+                .getLast()
+                .body()
+                .at("/interactive/action/buttons/0/reply/id")
+                .asString();
+        assertThat(book).startsWith("ok:");
         assertThat(bookedHere()).isEqualTo(1);
 
         bookings.cancel(venue, late.id(), late.version() + 1);
         dispatcher.dispatch();
         // The question's own button can only mean the question.
-        assertThat(say("Rezervă", "ok")).startsWith("Gata, ai rezervat");
+        assertThat(say("Rezervă", book)).startsWith("Gata, ai rezervat");
         assertThat(bookedHere()).isEqualTo(1);
     }
 
