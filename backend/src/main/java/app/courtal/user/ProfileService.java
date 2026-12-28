@@ -67,7 +67,7 @@ public class ProfileService {
                 throw ProblemHandler.fieldProblem("firstName", "Enter a name.");
             }
             ContactDetails.refuseInName("firstName", name);
-            user.setFirstName(name);
+            user.setTypedName(name);
         }
         if (change.getLastName() != null) {
             String last = change.getLastName().trim();

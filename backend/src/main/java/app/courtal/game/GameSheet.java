@@ -116,16 +116,16 @@ public class GameSheet {
         }
 
         List<PlayerSummaryDto> players = new ArrayList<>(accepted.stream()
-                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, organiserView))
+                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, organiserView, organiserView))
                 .toList());
         for (Membership m : leftLate) {
-            players.add(summary(m, names, photos, surveyLevels, levels, played, ro, true)
+            players.add(summary(m, names, photos, surveyLevels, levels, played, ro, true, organiserView)
                     .leftLate(true));
         }
         PlayerSummaryDto organiser = accepted.stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
                 .findFirst()
-                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, false))
+                .map(m -> summary(m, names, photos, surveyLevels, levels, played, ro, false, organiserView))
                 .orElseGet(() -> new PlayerSummaryDto(
                         null,
                         ro ? "Fost jucător" : "Former player",
@@ -181,7 +181,7 @@ public class GameSheet {
         dto.courtBooking(courts.view(game, organiserView));
         Map<UUID, List<AvailableTimeDto>> times = mapper.times(game, shown);
         if (organiserView || accepted.stream().anyMatch(m -> viewer.equals(m.getUserId()))) {
-            playersTimes(dto, times, accepted, names, ro);
+            playersTimes(dto, times, accepted, names, ro, organiserView);
         }
         dto.turnedDown(mine == null && viewer != null && game.turnedDown(viewer));
         if (organiserView) {
@@ -196,7 +196,7 @@ public class GameSheet {
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),
-                                    summary(m, names, photos, surveyLevels, levels, played, ro, false)
+                                    summary(m, names, photos, surveyLevels, levels, played, ro, false, organiserView)
                                             .preferredPositionId(
                                                     m.getUserId() == null ? null : preferred.get(m.getUserId())),
                                     m.getPositionId(),
@@ -216,14 +216,15 @@ public class GameSheet {
             Map<UUID, List<AvailableTimeDto>> times,
             List<Membership> accepted,
             Map<UUID, String> names,
-            boolean ro) {
+            boolean ro,
+            boolean organiserView) {
         Map<AvailableTimeDto, List<String>> byTime = new LinkedHashMap<>();
         int answered = 0;
         for (Membership m : accepted) {
             List<AvailableTimeDto> mine = times.getOrDefault(m.getId(), List.of());
             answered += mine.isEmpty() ? 0 : 1;
             mine.forEach(t -> byTime.computeIfAbsent(t, k -> new ArrayList<>())
-                    .add(GameMapper.player(m, names, ro).getFirstName()));
+                    .add(GameMapper.player(m, names, ro, organiserView).getFirstName()));
         }
         dto.playersWithTimes(answered);
         dto.playersTimes(byTime.entrySet().stream()
@@ -267,8 +268,9 @@ public class GameSheet {
             Map<UUID, String> levels,
             Map<UUID, Integer> played,
             boolean ro,
-            boolean withMembership) {
-        var p = GameMapper.player(m, names, ro);
+            boolean withMembership,
+            boolean organiserView) {
+        var p = GameMapper.player(m, names, ro, organiserView);
         String level = m.getUserId() == null ? null : levels.get(m.getUserId());
         PlayerSummaryDto dto = new PlayerSummaryDto(
                 m.getUserId(),
