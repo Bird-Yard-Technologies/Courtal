@@ -383,7 +383,7 @@ test("a booking moved to another day takes along what was typed (COURTAL-377)", 
     );
   };
   const open = await editIonescu(page);
-  await open.getByRole("textbox", { name: "Notiță" }).fill("Aduce mingi");
+  await open.getByRole("textbox", { name: "Notă pentru echipă" }).fill("Aduce mingi");
   move();
   await page.clock.runFor(31_000);
   await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
@@ -391,7 +391,7 @@ test("a booking moved to another day takes along what was typed (COURTAL-377)", 
     "Ce ai completat tu a rămas, dar nu e salvat încă.",
   );
   await expect(open.getByRole("combobox", { name: "Ora" })).toHaveValue(String(14 * 60));
-  await expect(open.getByRole("textbox", { name: "Notiță" })).toHaveValue("Aduce mingi");
+  await expect(open.getByRole("textbox", { name: "Notă pentru echipă" })).toHaveValue("Aduce mingi");
   await open.getByRole("button", { name: "Salvează" }).click();
   await expect(open).toHaveCount(0);
   expect(calendar.changes).toEqual([{ call: "PATCH b-2-19:00", body: { version: 2, note: "Aduce mingi" } }]);
@@ -418,7 +418,7 @@ test("a booking moved or cancelled elsewhere says where it went (COURTAL-377)", 
   calendar.schedule.bookings = [...others, { ...its, version: 3 }];
   await page.clock.runFor(31_000);
   open = await editIonescu(page);
-  await open.getByRole("textbox", { name: "Notiță" }).fill("Aduce mingi");
+  await open.getByRole("textbox", { name: "Notă pentru echipă" }).fill("Aduce mingi");
   calendar.schedule.bookings = others;
   calendar.schedule.cancelled = [{ ...its, status: "cancelled", version: 4 }];
   await page.clock.runFor(31_000);
