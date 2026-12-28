@@ -65,10 +65,12 @@ export function SpotOfferCard({
       {over ? null : (
         <>
           <Button variant="primary" size="large" fullWidth disabled={busy} onClick={onTake}>
-            {t.takeSpot}
+            {offer.asksOrganiser ? t.askForSpot : t.takeSpot}
           </Button>
           <p className={styles.offerEnds}>
-            {format(t.offerEnds, { when: whenAt(offer.expiresAt, t, language) })}
+            {format(offer.asksOrganiser ? t.offerEndsAsk : t.offerEnds, {
+              when: whenAt(offer.expiresAt, t, language),
+            })}
           </p>
         </>
       )}

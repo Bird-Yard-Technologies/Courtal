@@ -335,7 +335,13 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
               <p className={styles.waitingPlace}>
                 {invite.spotOffered ? t.spotOffered : format(t.waitingPlace, { n: waiting })}
               </p>
-              <p className={styles.notes}>{invite.spotOffered ? t.spotOfferedNote : t.waitingNote}</p>
+              <p className={styles.notes}>
+                {!invite.spotOffered
+                  ? t.waitingNote
+                  : invite.linkJoin === "approval"
+                    ? t.spotOfferedAsk
+                    : t.spotOfferedNote}
+              </p>
               <ConfirmEmailToHear />
             </div>
           ) : null}
@@ -443,7 +449,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         ) : null}
         {member ? <p className={styles.yours}>{t.groupMember}</p> : null}
         {choosing && organiser ? <p className={styles.yours}>{t.yours}</p> : null}
-        {choosing && !organiser && !waits && invite.court === "have" && invite.startsAt ? (
+        {choosing && !organiser && invite.court === "have" && invite.startsAt ? (
           <SameTime
             day={bucharestDate(invite.startsAt)}
             time={bucharestTime(invite.startsAt)}

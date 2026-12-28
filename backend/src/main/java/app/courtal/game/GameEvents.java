@@ -83,6 +83,8 @@ public final class GameEvents {
     public record MovedToReserves(UUID gameId, UUID membershipId, UUID userId) {}
 
     /** A free spot was offered to these people, in a wave of a replacement (COURTAL-158). */
+    public record PlayersSaved(UUID gameId) {}
+
     public record SpotOffered(UUID gameId, UUID replacementId, String positionId, List<UUID> userIds) {}
 
     /**

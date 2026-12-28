@@ -11146,6 +11146,11 @@ components:
           type: string
           format: date-time
           description: When the offer ends if nobody takes it, which is the game's start.
+        asksOrganiser:
+          type: boolean
+          description: |
+            Whether taking it only asks for the spot, because the organiser accepts each player. Then the first person
+            to take it does not have it yet.
 
     Attendance:
       type: string

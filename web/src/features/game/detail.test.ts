@@ -514,6 +514,8 @@ describe("spots offered to you (COURTAL-164)", () => {
   it("leaves out an offer someone else took", () => {
     expect(spotOffers(withOffers(["a", "b"]), false, ["a"], []).offers.map((o) => o.id)).toEqual(["b"]);
     expect(spotOffers(withOffers(["a"]), false, ["a"], []).offering).toBe(false);
+    // Two free spots of one position are one card.
+    expect(spotOffers(withOffers(["a", "b"]), false, [], []).offers.map((o) => o.id)).toEqual(["a"]);
   });
 
   it("keeps an offer that ended, without anything to take", () => {

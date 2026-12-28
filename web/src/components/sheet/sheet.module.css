@@ -155,6 +155,9 @@
 
 .footer {
   flex: none;
+  /* With large text it scrolls by itself, and leaves room for what the sheet is about (COURTAL-428). */
+  max-height: 55%;
+  overflow: hidden auto;
   padding: 12px 20px 22px;
 }
 

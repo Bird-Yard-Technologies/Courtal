@@ -369,6 +369,9 @@ export function spotOffers(
   // Older answers may lack the field: no offers then.
   const listed = (game.mySpotOffers ?? []).filter((offer) => !lost.includes(offer.id));
   const gone = ended.filter((offer) => offer.gameId === game.id && !listed.some((o) => o.id === offer.id));
-  const offers = [...listed, ...gone];
+  // Two free spots of one position are one card: taking it gets either (COURTAL-428).
+  const offers = [...listed, ...gone].filter(
+    (offer, i, all) => all.findIndex((o) => o.positionId === offer.positionId) === i,
+  );
   return { offers, offering: offers.some((offer) => !ended.some((e) => e.id === offer.id)) };
 }

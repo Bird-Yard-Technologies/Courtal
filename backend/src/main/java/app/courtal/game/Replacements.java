@@ -259,6 +259,12 @@ public class Replacements {
         games.findById(e.gameId()).ifPresent(this::reconcile);
     }
 
+    /** The organiser added or took out somebody by name: a spot is gone, or free for who waits (COURTAL-428). */
+    @EventListener
+    public void on(GameEvents.PlayersSaved e) {
+        games.findById(e.gameId()).filter(game -> game.getGroupId() == null).ifPresent(this::moreRoom);
+    }
+
     private void opened(UUID gameId, UUID membershipId) {
         games.findById(gameId)
                 .ifPresent(game -> game.getMemberships().stream()
@@ -456,8 +462,17 @@ public class Replacements {
                 || !game.getStartsAt().isAfter(now)) {
             throw RosterService.conflict("offer-expired", "Offer ended", "The game has started.");
         }
-        if (!"running".equals(r.status()) && !"no_taker".equals(r.status())) {
-            throw taken(); // an offer lasts until the game starts, also after every wave passed
+        if (!offered(r)) { // an offer lasts until the game starts, also after every wave passed
+            if (filledBy(offerId, me)) {
+                return game; // the answer was lost on the way, and they took it again (COURTAL-428)
+            }
+            // Somebody was faster, but another spot of the same kind is still offered to them.
+            r = rows(gameId).stream()
+                    .filter(other -> offered(other)
+                            && Objects.equals(other.positionId(), row(offerId).positionId())
+                            && recipients(other.id()).contains(me))
+                    .findFirst()
+                    .orElseThrow(Replacements::taken);
         }
         boolean alreadyIn = game.getMemberships().stream()
                 .anyMatch(m -> me.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted);
@@ -502,6 +517,19 @@ public class Replacements {
                 recipients(r.id()).stream().filter(u -> !u.equals(me)).toList();
         events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), me, others, game.getOrganiserId()));
         return game;
+    }
+
+    private static boolean offered(Row r) {
+        return "running".equals(r.status()) || "no_taker".equals(r.status());
+    }
+
+    private boolean filledBy(UUID replacementId, UUID userId) {
+        return !jdbc.queryForList(
+                        "SELECT 1 FROM replacements r JOIN memberships m ON m.game_id = r.game_id"
+                                + " WHERE r.id = :id AND r.filled_by = :me AND m.user_id = :me AND m.status = 'accepted'",
+                        Map.of("id", replacementId, "me", userId),
+                        Integer.class)
+                .isEmpty();
     }
 
     /** The organiser accepts each player: the offer stays open for the others until somebody is in. */
@@ -576,7 +604,9 @@ public class Replacements {
                 "SELECT r.id, r.game_id, r.position_id, r.next_wave_at, o.wave, g.sport_id, g.starts_at, g.venue_id,"
                         + " coalesce(v.name, g.custom_venue_name, '') AS venue_name, f."
                         + (ro ? "title_ro" : "title_en")
-                        + " AS title FROM spot_offer_recipients o JOIN replacements r ON r.id = o.replacement_id"
+                        + " AS title, (g.group_id IS NULL AND (g.link_join = 'approval' OR EXISTS (SELECT 1"
+                        + " FROM memberships w WHERE w.game_id = g.id AND w.user_id = :me AND w.status = 'reserve'"
+                        + " AND w.source = 'public_list'))) AS asks FROM spot_offer_recipients o JOIN replacements r ON r.id = o.replacement_id"
                         + " JOIN games g ON g.id = r.game_id"
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
                         + " LEFT JOIN venues v ON v.id = g.venue_id"
@@ -597,7 +627,7 @@ public class Replacements {
         }
         Timestamp next = rs.getTimestamp("next_wave_at");
         Instant starts = rs.getTimestamp("starts_at").toInstant();
-        return new SpotOfferDto(
+        SpotOfferDto offer = new SpotOfferDto(
                 rs.getObject("id", UUID.class),
                 rs.getObject("game_id", UUID.class),
                 rs.getString("title"),
@@ -608,6 +638,7 @@ public class Replacements {
                 rs.getInt("wave"),
                 next == null ? null : GameMapper.utc(next.toInstant()),
                 GameMapper.utc(starts));
+        return offer.asksOrganiser(rs.getBoolean("asks"));
     }
 
     /** Whether this person has an open offer for the game: then they may open its sheet. */

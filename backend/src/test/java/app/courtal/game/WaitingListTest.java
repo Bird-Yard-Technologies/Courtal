@@ -101,12 +101,71 @@ class WaitingListTest extends GameTestSupport {
                 "/api/v1/games/" + game.get("id").asString() + "/waiting-list",
                 json.createObjectNode()));
         ok(leave(mara, game));
+        assertThat(offers(ioana, game).get(0).get("asksOrganiser").asBoolean()).isTrue();
+        assertThat(texts(ioana, "spot_offer"))
+                .singleElement()
+                .satisfies(text -> assertThat(text).endsWith("Deschide meciul ca să îl ceri."));
 
         ok(take(ioana, game));
         assertThat(ok(detail(ioana, game)).get("myStatus").asString()).isEqualTo("requested");
         assertThat(offers(ioana, game)).isEmpty();
         ok(act(andrei, game, request(andrei, game), "accept"));
         assertThat(ok(detail(ioana, game)).get("myStatus").asString()).isEqualTo("accepted");
+    }
+
+    /** COURTAL-428: "we will tell you" is kept, and the organiser hears who came. */
+    @Test
+    void whoWaitsHearsThatASpotOpened() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ioana = person("ioana", "ro");
+        Person dan = person("dan", "ro");
+        JsonNode game = create(andrei, singles(tomorrow, "18:00").put("linkJoin", "instant"));
+        ok(joinByLink(mara, game, null));
+        ok(waitByLink(ioana, game));
+        ok(waitByLink(dan, game));
+        assertThat(texts(ioana, "spot_offer")).isEmpty();
+
+        ok(leave(mara, game));
+        assertThat(texts(ioana, "spot_offer"))
+                .singleElement()
+                .satisfies(text -> assertThat(text)
+                        .startsWith("S-a eliberat un loc la ")
+                        .endsWith(", la 18:00. Primul care îl ia joacă."));
+        assertThat(texts(dan, "spot_offer")).hasSize(1);
+        assertThat(texts(mara, "spot_offer")).isEmpty();
+
+        String offer = offers(ioana, game).get(0).get("id").asString();
+        ok(take(ioana, game, offer));
+        assertThat(ok(take(ioana, game, offer)).get("myStatus").asString())
+                .as("the answer was lost, and she taps again")
+                .isEqualTo("accepted");
+        assertThat(texts(dan, "spot_filled")).hasSize(1);
+        assertThat(texts(andrei, "spot_filled"))
+                .singleElement()
+                .satisfies(text -> assertThat(text).contains("Ioana"));
+        assertProblem(take(dan, game, offer), 409, "offer-taken");
+    }
+
+    @Test
+    void anOfferEndsWhenTheOrganiserFillsTheSpotAndStartsWhenTheyFreeOne() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ioana = person("ioana", "ro");
+        JsonNode game = create(andrei, singles(tomorrow, "18:00").put("linkJoin", "instant"));
+        String path = "/api/v1/games/" + game.get("id").asString();
+        ok(joinByLink(mara, game, null));
+        ok(waitByLink(ioana, game));
+        ok(leave(mara, game));
+        assertThat(offers(ioana, game)).hasSize(1);
+
+        ok(call(andrei.token(), "PUT", path, singles(tomorrow, "18:00", "Gigi").put("linkJoin", "instant")));
+        assertThat(offers(ioana, game)).isEmpty();
+        assertThat(invite(ioana, game).get("spotOffered").asBoolean()).isFalse();
+        assertThat(invite(ioana, game).get("myWaitingPlace").asInt()).isEqualTo(1);
+
+        ok(call(andrei.token(), "PUT", path, singles(tomorrow, "18:00").put("linkJoin", "instant")));
+        assertThat(offers(ioana, game)).hasSize(1);
     }
 
     @Test
@@ -127,6 +186,15 @@ class WaitingListTest extends GameTestSupport {
         ok(act(andrei, game, spot, "remove"));
         ok(joinByLink(ioana, game, null));
         assertProblem(waitByLink(mara, game), 409, "request-declined");
+    }
+
+    private List<String> texts(Person who, String type) throws Exception {
+        return ok(call(who.token(), "GET", "/api/v1/me/notifications", null))
+                .get("items")
+                .valueStream()
+                .filter(n -> type.equals(n.get("type").asString()))
+                .map(n -> n.get("text").asString())
+                .toList();
     }
 
     private String request(Person organiser, JsonNode game) throws Exception {
