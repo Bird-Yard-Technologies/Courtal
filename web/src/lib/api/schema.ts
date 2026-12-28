@@ -3280,9 +3280,10 @@ export interface paths {
          * Find a booking by name or phone
          * @description "Caută un nume". Finds a part of the name, with or without diacritics and capitals ("muresan" finds
          *     "Mureșan"), or of the phone number, with or without spaces and the country code ("0700 000" finds
-         *     "+40700000124"). Cancelled bookings are left out.
+         *     "+40700000124").
          *
-         *     Bookings that have not ended come first, soonest first; then the past ones, newest first.
+         *     Bookings that have not ended come first, soonest first, then the cancelled ones among them, and then the past
+         *     ones, newest first. A cancelled booking has the `status` `cancelled`.
          *
          *     The text is in the body, never in the address, because it can be a phone number.
          */
