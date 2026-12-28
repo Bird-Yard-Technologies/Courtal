@@ -771,6 +771,7 @@ test("a member is quoted the price for members (COURTAL-323)", async ({ page }) 
 test("Rezervare says when it is on another day, and Enter saves (COURTAL-330)", async ({ page }) => {
   const calendar = await setUpCalendar(page, 1);
   calendar.closed = "Sărbătoare";
+  calendar.closedOn = "2026-12-17";
   await page.goto("/");
   await expect(page.getByText("Sărbătoare")).toBeVisible();
   await page.getByRole("button", { name: "Rezervare" }).click();
@@ -794,6 +795,7 @@ test("Rezervare says when it is on another day, and Enter saves (COURTAL-330)", 
 test("Rezervare skips an hour that is taken on a day that is not shown (COURTAL-391)", async ({ page }) => {
   const calendar = await setUpCalendar(page, 1);
   calendar.closed = "Sărbătoare";
+  calendar.closedOn = "2026-12-17";
   calendar.elsewhere = [
     booking(1, "07:00", "08:00", "Fam. Mureșan", {
       id: "b-tomorrow",

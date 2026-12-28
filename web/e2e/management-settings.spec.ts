@@ -178,7 +178,7 @@ test("a court with bookings to come stays until they are moved", async ({ page }
   await ask.getByRole("button", { name: "Scoate terenul" }).click();
   await expect(page.getByText("Teren 2 mai are 21 de rezervări.")).toBeVisible();
   // Which ones, with the way to them (COURTAL-391).
-  await expect(page.getByRole("link", { name: /17 decembrie/ }).first()).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /^Joi 17 dec,/ }).first()).toHaveAttribute(
     "href",
     "/?date=2026-12-17",
   );

@@ -98,6 +98,8 @@ export type Calendar = {
   down?: boolean;
   /** Why the first court is closed, on every day. It is open when this is not set. */
   closed?: string;
+  /** The only day it is closed, instead of every day. */
+  closedOn?: string;
   /** The schedule's answers wait for this. */
   hold?: Promise<void>;
 };
@@ -240,7 +242,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
     const days = dates.flatMap((date) =>
       columns.map(({ id }, index) =>
-        calendar.closed && index === 0
+        calendar.closed && index === 0 && (calendar.closedOn ?? date) === date
           ? { courtId: id, date, hours: [], closedReason: calendar.closed }
           : { courtId: id, date, hours: OPEN, closedReason: null },
       ),
