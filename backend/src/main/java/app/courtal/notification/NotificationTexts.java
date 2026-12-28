@@ -115,8 +115,15 @@ public final class NotificationTexts {
                         + more;
     }
 
-    public static String courtBookingCancelled(Language lang, String venue, ZonedDateTime start, boolean gameIsOff) {
-        String more = !gameIsOff
+    /** {@code paid}: the venue still has the player's money. Courtal does not know how it goes back. */
+    public static String courtBookingCancelled(
+            Language lang, String venue, ZonedDateTime start, boolean paid, boolean gameIsOff) {
+        String more = !paid
+                ? ""
+                : lang == Language.ro
+                        ? " O plătiseși deja. Pentru bani, vorbește cu baza."
+                        : " You had already paid. Ask the venue about your money.";
+        more += !gameIsOff
                 ? ""
                 : lang == Language.ro ? " Meciul tău nu mai are teren." : " Your game has no court now.";
         return lang == Language.ro

@@ -59,6 +59,21 @@ class WeeklyBookingsTest extends ManagementTestSupport {
         assertProblem(call(other.token(), "POST", BOOKINGS + "/weekly", series), 400, "validation");
     }
 
+    /** COURTAL-390: the money for one week was taken, not for the whole season. */
+    @Test
+    void onlyTheFirstWeekOfANewOneIsPaid() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana, "Teren 1");
+        ObjectNode series = series(court, day, day.plusWeeks(3)).put("paidWith", "cash");
+        series.putArray("skip").add(day.toString());
+        JsonNode saved = save(ana, series);
+        assertThat(saved.valueStream().map(b -> b.path("paid").asBoolean())).containsExactly(true, false, false);
+        assertThat(saved.valueStream()
+                        .map(b -> b.path("collected").path("cashRon").asInt()))
+                .containsExactly(100, 0, 0);
+        assertThat(save(ana, series)).as("sent again").isEqualTo(saved);
+    }
+
     @Test
     void eachWeekIsItsOwnBooking() throws Exception {
         Admin ana = admin("ana");

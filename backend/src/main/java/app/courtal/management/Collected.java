@@ -21,7 +21,7 @@ record Collected(int cash, int card, int other) {
 
     /**
      * After someone paid the whole price: what was missing came this way. When nothing was missing, it only corrects how
-     * all of it was paid; without saying how, it stays.
+     * all of it was paid; without saying how, it stays. Nothing is ever collected for a free booking.
      *
      * @param how {@code cash}, {@code card}, or null for not saying
      */
@@ -33,7 +33,7 @@ record Collected(int cash, int card, int other) {
                     card + ("card".equals(how) ? missing : 0),
                     other + (how == null ? missing : 0));
         }
-        return how == null ? this : NOTHING.paid(total(), how);
+        return how == null || total() == 0 ? this : NOTHING.paid(total(), how);
     }
 
     /** After what is above {@code price} was given back: from the cash first, as it is over the counter. */

@@ -6494,6 +6494,8 @@ export interface components {
             priceRon: number;
             /** @description Whether the price is a member's ("abonament"). */
             member: boolean;
+            /** @description Whether the venue marked it as paid. A cancelled one stays paid until the venue gave the money back. */
+            paid: boolean;
             /** @enum {string} */
             status: "confirmed" | "cancelled";
             /**
@@ -7151,7 +7153,7 @@ export interface components {
              */
             startsAt: string;
             lengthMinutes: components["schemas"]["CourtBookingLength"];
-            /** @description Whether every week is paid. Not paid when left out. */
+            /** @description Whether the first week is paid. The others never are. Not paid when left out. */
             paid?: boolean;
             note?: components["schemas"]["BookingNote"];
             paidWith?: components["schemas"]["PaidWith"];
