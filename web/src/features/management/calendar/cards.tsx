@@ -6,8 +6,9 @@ import { ConfirmDialog } from "@/components/chrome";
 import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
-import type { Language, Messages } from "@/i18n/messages";
+import type { Messages } from "@/i18n/messages";
 import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
+import type { Language } from "@/lib/language";
 
 import { Button, SmallCard, TickBox } from "../ui";
 import { Tiles } from "./Tiles";
