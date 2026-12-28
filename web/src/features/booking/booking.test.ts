@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { messagesFor } from "@/i18n/messages";
 
 import {
+  alertEntry,
+  alertFor,
   canChange,
   changeableOnce,
   courtEntry,
   daysToChoose,
   dayState,
   firstLength,
+  hourIn,
   refusalOf,
   refusalText,
   sameTime,
@@ -77,6 +80,44 @@ describe("the times", () => {
     const booking = { startsAt: "2026-12-10T17:00:00.000Z", lengthMinutes: 60 };
     expect(sameTime(booking, { startsAt: "2026-12-10T17:00:00Z" }, 60)).toBe(true);
     expect(sameTime(booking, { startsAt: "2026-12-10T17:00:00Z" }, 90)).toBe(false);
+  });
+});
+
+describe("a taken time I wait for (COURTAL-399)", () => {
+  const alert = {
+    id: "6c1e8b2d-4f7a-4a3c-9d5e-2b8f0c7a1e64",
+    venueId: "enjoy",
+    venueName: "Enjoy",
+    sportId: "tennis",
+    startsAt: "2026-12-10T17:00:00Z",
+    endsAt: "2026-12-10T18:00:00Z",
+    lengthMinutes: 60,
+  };
+
+  it("opens the venue's times at that hour", () => {
+    expect(alertEntry(alert)).toBe("court:enjoy:tennis:60:1796922000");
+    expect(hourIn("enjoy:tennis:60:1796922000")).toEqual({
+      lengthMinutes: 60,
+      startsAt: "2026-12-10T17:00:00.000Z",
+    });
+    expect(hourIn("enjoy:tennis")).toBeNull();
+    expect(hourIn("enjoy:tennis:60:soon")).toBeNull();
+    expect(hourIn(undefined)).toBeNull();
+  });
+
+  it("is mine only for the same venue, sport, length and start", () => {
+    const choice = { sportId: "tennis", lengthMinutes: 60 };
+    const start = "2026-12-10T17:00:00.000Z";
+    expect(alertFor([alert], "enjoy", choice, start)).toBe(alert);
+    expect(alertFor([alert], "porumb", choice, start)).toBeUndefined();
+    expect(alertFor([alert], "enjoy", { ...choice, lengthMinutes: 90 }, start)).toBeUndefined();
+    expect(alertFor([alert], "enjoy", choice, "2026-12-10T17:30:00Z")).toBeUndefined();
+  });
+
+  it("says why it cannot be waited for", () => {
+    expect(refusalText("time-free", t)).toBe(t.freeNow);
+    expect(refusalText("too-many-alerts", t)).toBe(t.tooManyAlerts);
+    expect(timesChanged("time-free")).toBe(true);
   });
 });
 

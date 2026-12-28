@@ -45,6 +45,9 @@ class CourtBookingsTest extends ManagementTestSupport {
     @Autowired
     CalendarEventDispatcher dispatcher;
 
+    @Autowired
+    CourtAlerts alerts;
+
     private String listed;
     private Admin club;
     private UUID court;
@@ -162,6 +165,156 @@ class CourtBookingsTest extends ManagementTestSupport {
         assertProblem(call(person("vlad", "ro").token(), "GET", path, null), 404, "booking-not-found");
         ok(call(ana.token(), "POST", MINE + "/" + id + "/cancel", null));
         assertThat(call(ana.token(), "GET", path, null).body()).contains("STATUS:CANCELLED");
+    }
+
+    private static final String ALERTS = "/api/v1/me/court-alerts";
+
+    private HttpResponse<String> ask(Person p, String time, int minutes) throws Exception {
+        return call(
+                p.token(),
+                "POST",
+                ALERTS,
+                json.createObjectNode()
+                        .put("venueId", listed)
+                        .put("sportId", "tennis")
+                        .put("startsAt", at(day, time))
+                        .put("lengthMinutes", minutes));
+    }
+
+    private List<JsonNode> freed(Person p) throws Exception {
+        return notifications(p).stream()
+                .filter(n -> n.path("type").asString().equals("court_free"))
+                .toList();
+    }
+
+    /** COURTAL-399. */
+    @Test
+    void whoeverWaitsForATakenHourHearsOnceWhenItIsFree() throws Exception {
+        Person ana = person("ana", "ro");
+        Person vlad = person("vlad", "ro");
+        Person tom = person("tom", "en");
+        String id = booked(ana, "19:00").path("id").asString();
+        assertProblem(ask(vlad, "17:00", 60), 409, "time-free");
+        assertProblem(ask(vlad, "07:00", 60), 409, "time-not-offered");
+        HttpResponse<String> asked = ask(vlad, "19:00", 60);
+        assertThat(asked.statusCode()).as(asked.body()).isEqualTo(201);
+        assertThat(asked.body()).doesNotContainIgnoringCase("ana");
+        String alert = json.readTree(asked.body()).path("id").asString();
+        assertThat(json.readTree(ask(vlad, "19:00", 60).body()).path("id").asString())
+                .as("the same one, asked again")
+                .isEqualTo(alert);
+        ask(tom, "19:00", 60);
+        assertThat(ok(call(vlad.token(), "GET", ALERTS, null))).hasSize(1);
+
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).as("still taken").isEmpty();
+
+        // Moved half an hour: 19:00 to 20:00 still overlaps it.
+        ok(move(ana, id, "19:30", 60, 100));
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).isEmpty();
+
+        ok(move(ana, id, "20:00", 60, 100));
+        alerts.tellWhoWaits();
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).singleElement().satisfies(n -> {
+            assertThat(n.path("text").asString())
+                    .startsWith("S-a eliberat: ")
+                    .contains("19:00-20:00, la ")
+                    .endsWith("O ia primul care o rezervă.")
+                    .doesNotContainIgnoringCase("ana.");
+            assertThat(n.path("courtSheet").asString())
+                    .isEqualTo(listed + ":tennis:60:"
+                            + java.time.OffsetDateTime.parse(at(day, "19:00")).toEpochSecond());
+        });
+        assertThat(freed(tom))
+                .singleElement()
+                .satisfies(n -> assertThat(n.path("text").asString()).startsWith("Free again: "));
+        assertThat(ok(call(vlad.token(), "GET", ALERTS, null))).as("answered").isEmpty();
+    }
+
+    /** COURTAL-399. */
+    @Test
+    void aCancelledBookingAndARemovedBlockFreeTheHourToo() throws Exception {
+        Person ana = person("ana", "ro");
+        Person vlad = person("vlad", "ro");
+        String id = booked(ana, "19:00").path("id").asString();
+        ask(vlad, "18:30", 90);
+        ok(call(ana.token(), "POST", MINE + "/" + id + "/cancel", null));
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).hasSize(1);
+        assertThat(freed(ana)).isEmpty();
+
+        JsonNode block = ok(call(
+                club.token(),
+                "POST",
+                "/api/v1/management/blocks",
+                json.createObjectNode()
+                        .put("courtId", court.toString())
+                        .put("reason", "rain")
+                        .put("startsAt", at(day, "12:00"))
+                        .put("lengthMinutes", 60)));
+        assertThat(ask(vlad, "12:00", 60).statusCode()).isEqualTo(201);
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).hasSize(1);
+        assertThat(call(
+                                club.token(),
+                                "DELETE",
+                                "/api/v1/management/blocks/" + block.path("id").asString(),
+                                null)
+                        .statusCode())
+                .isLessThan(300);
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).hasSize(2);
+
+        // A venue that takes no bookings now tells nobody, until it does again.
+        JsonNode second = booked(ana, "15:00");
+        assertThat(ask(vlad, "15:00", 60).statusCode()).isEqualTo(201);
+        ok(call(ana.token(), "POST", MINE + "/" + second.path("id").asString() + "/cancel", null));
+        jdbc.update("UPDATE managed_venues SET app_bookings_enabled = FALSE WHERE id = ?", club.venueId());
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).hasSize(2);
+        jdbc.update("UPDATE managed_venues SET app_bookings_enabled = TRUE WHERE id = ?", club.venueId());
+        alerts.tellWhoWaits();
+        assertThat(freed(vlad)).hasSize(3);
+    }
+
+    /** COURTAL-399. */
+    @Test
+    void anAlertCanBeTakenBackEndsWithABookingAndThereAreAtMostTen() throws Exception {
+        Person ana = person("ana", "ro");
+        Person vlad = person("vlad", "ro");
+        for (String time : List.of("10:00", "11:00", "12:00", "13:00", "14:00", "15:00")) {
+            booked(ana, time);
+        }
+        String first = json.readTree(ask(vlad, "10:00", 60).body()).path("id").asString();
+        assertThat(call(ana.token(), "DELETE", ALERTS + "/" + first, null).statusCode())
+                .isEqualTo(204);
+        assertThat(ok(call(vlad.token(), "GET", ALERTS, null)))
+                .as("only their own")
+                .hasSize(1);
+        assertThat(call(vlad.token(), "DELETE", ALERTS + "/" + first, null).statusCode())
+                .isEqualTo(204);
+        assertThat(ok(call(vlad.token(), "GET", ALERTS, null))).isEmpty();
+
+        // Not told of an hour next to the one they book themselves, once it overlaps.
+        ask(vlad, "15:30", 60);
+        String own = booked(vlad, "16:00").path("id").asString();
+        assertThat(ok(call(vlad.token(), "GET", ALERTS, null))).isEmpty();
+        booked(ana, "18:00");
+        ask(vlad, "17:30", 60);
+        ok(move(vlad, own, "17:00", 60, 100));
+        assertThat(ok(call(vlad.token(), "GET", ALERTS, null)))
+                .as("moved onto it")
+                .isEmpty();
+
+        List<String> times =
+                List.of("10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30");
+        for (String time : times) {
+            assertThat(ask(vlad, time, 60).statusCode()).isEqualTo(201);
+        }
+        assertProblem(ask(vlad, "15:00", 60), 409, "too-many-alerts");
+        jdbc.update("DELETE FROM court_alerts WHERE user_id = ?", vlad.id());
     }
 
     @Test

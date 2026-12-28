@@ -9,9 +9,11 @@ import { keepPushSignUp } from "./push";
 import { OPEN_SHEET_MESSAGE } from "./push-support";
 
 /**
- * The sheets a notification may open: a game or its chat by the game's id, a group (COURTAL-177), or a court
- * booking (COURTAL-276). */
-const SHEET = /^(game|chat|group|booking):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+ * The sheets a notification may open: a game or its chat by the game's id, a group (COURTAL-177), a court
+ * booking (COURTAL-276), or a venue's times at an hour that became free (COURTAL-399).
+ */
+const SHEET =
+  /^(?:(game|chat|group|booking):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|court:[a-z0-9-]+:[a-z0-9_-]+:\d+:\d+)$/;
 
 /**
  * What ties push to the open app (COURTAL-80), mounted with the tabs:

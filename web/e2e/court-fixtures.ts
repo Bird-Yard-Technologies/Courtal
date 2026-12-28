@@ -112,6 +112,7 @@ export type Server = {
   bookings: Booking[];
   taken: string[];
   posts: Record<string, unknown>[];
+  alerts: Record<string, unknown>[];
   refuse: string | null;
 };
 
@@ -129,7 +130,7 @@ export async function setUpCourts(
   bookings: Booking[] = [],
   taken: string[] = [],
 ) {
-  const server: Server = { bookings, taken, posts: [], refuse: null };
+  const server: Server = { bookings, taken, posts: [], alerts: [], refuse: null };
   await page.context().addCookies([{ name: "courtal_session", value: "e2e", url: baseURL! }]);
   await page.clock.setFixedTime(new Date(NOW));
   const path = (url: URL) => url.pathname;
@@ -211,6 +212,24 @@ export async function setUpCourts(
       return route.fulfill({ status: 201, json: made });
     },
   );
+  await page.route("**/api/v1/me/court-alerts**", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") return route.fulfill({ json: server.alerts });
+    if (request.method() === "DELETE") {
+      server.alerts = server.alerts.filter((alert) => !request.url().endsWith(String(alert.id)));
+      return route.fulfill({ status: 204 });
+    }
+    const body = request.postDataJSON() as { startsAt: string; lengthMinutes: number };
+    server.posts.push(body);
+    const alert = {
+      ...body,
+      id: "6c1e8b2d-4f7a-4a3c-9d5e-2b8f0c7a1e64",
+      venueName: ENJOY.name,
+      endsAt: new Date(Date.parse(body.startsAt) + body.lengthMinutes * 60_000).toISOString(),
+    };
+    server.alerts.push(alert);
+    return route.fulfill({ status: 201, json: alert });
+  });
   return server;
 }
 

@@ -153,6 +153,7 @@ describe("settings", () => {
       "court_booking_moved",
       "court_booking_cancelled",
       "court_booking_reminder",
+      "court_free",
       "payment_request",
       "payment_reminder",
       "chat_message",

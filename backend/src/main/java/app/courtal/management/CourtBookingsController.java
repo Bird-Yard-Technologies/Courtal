@@ -1,6 +1,8 @@
 package app.courtal.management;
 
 import app.courtal.api.CourtBookingsApi;
+import app.courtal.api.model.CourtAlertDto;
+import app.courtal.api.model.CourtAlertInputDto;
 import app.courtal.api.model.CourtTimeDto;
 import app.courtal.api.model.CourtTimesDto;
 import app.courtal.api.model.MyCourtBookingDto;
@@ -43,6 +45,7 @@ class CourtBookingsController implements CourtBookingsApi {
 
     private final PlayerBookings bookings;
     private final CalendarStore store;
+    private final CourtAlerts alerts;
     private final CourtMembers members;
     private final LinkedPhones phones;
     private final CalendarFiles files;
@@ -53,6 +56,7 @@ class CourtBookingsController implements CourtBookingsApi {
     CourtBookingsController(
             PlayerBookings bookings,
             CalendarStore store,
+            CourtAlerts alerts,
             CourtMembers members,
             LinkedPhones phones,
             CalendarFiles files,
@@ -61,6 +65,7 @@ class CourtBookingsController implements CourtBookingsApi {
             @Value("${courtal.web-url}") String webUrl) {
         this.bookings = bookings;
         this.store = store;
+        this.alerts = alerts;
         this.members = members;
         this.phones = phones;
         this.files = files;
@@ -189,7 +194,45 @@ class CourtBookingsController implements CourtBookingsApi {
         return ResponseEntity.ok(booking(bookings.cancel(own(bookingId)).orProblem()));
     }
 
+    @Override
+    public ResponseEntity<List<CourtAlertDto>> getMyCourtAlerts() {
+        return ResponseEntity.ok(alerts.open(CurrentUser.id()).stream()
+                .map(a -> alert(a, store.venue(a.venueId()).orElseThrow()))
+                .toList());
+    }
+
+    @Override
+    public ResponseEntity<CourtAlertDto> askForCourt(CourtAlertInputDto in) {
+        Venue v = venue(in.getVenueId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(alert(
+                        alerts.ask(
+                                CurrentUser.id(),
+                                v,
+                                in.getSportId(),
+                                in.getStartsAt().toInstant(),
+                                in.getLengthMinutes()),
+                        v));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteMyCourtAlert(UUID alertId) {
+        alerts.takeBack(CurrentUser.id(), alertId);
+        return ResponseEntity.noContent().build();
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private static CourtAlertDto alert(CourtAlerts.Alert a, Venue v) {
+        return new CourtAlertDto(
+                a.id(),
+                v.courtalVenueId(),
+                v.name(),
+                a.sportId(),
+                a.startsAt().atOffset(ZoneOffset.UTC),
+                a.endsAt().atOffset(ZoneOffset.UTC),
+                a.lengthMinutes());
+    }
 
     private Venue venue(String courtalId) {
         return store.appVenues().stream()

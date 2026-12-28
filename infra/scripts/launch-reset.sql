@@ -38,6 +38,7 @@
 -- points to one of these and is not listed stops the reset, instead of being emptied unseen.
 TRUNCATE TABLE
     ai_links,
+    court_alerts,
     ai_usage,
     voice_conversations,
     attendance_records,

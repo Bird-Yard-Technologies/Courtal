@@ -206,12 +206,26 @@ public class PlayerBookings {
                         member,
                         player.userId()));
                 confirm(v, player, made);
+                noLongerWaiting(player, made);
                 return Outcome.of(made);
             } catch (DuplicateKeyException e) {
                 // The same request, sent twice at the same instant.
                 return repeated(store.bookingByIdempotencyKey(idempotencyKey).orElseThrow(), venueId, player, w);
             }
         });
+    }
+
+    /** Whoever has a court does not wait for the same hour any more (COURTAL-399). */
+    private void noLongerWaiting(Player player, Booking b) {
+        if (player.userId() != null) {
+            jdbc.update(
+                    "DELETE FROM court_alerts WHERE user_id = ? AND venue_id = ? AND told_at IS NULL"
+                            + " AND starts_at < ? AND starts_at + length_minutes * interval '1 minute' > ?",
+                    player.userId(),
+                    b.venueId(),
+                    Timestamp.from(b.endsAt()),
+                    Timestamp.from(b.startsAt()));
+        }
     }
 
     /**
@@ -248,6 +262,7 @@ public class PlayerBookings {
             if (moved != null) {
                 if (moved.booking() != null) {
                     confirm(v, player, moved.booking());
+                    noLongerWaiting(player, moved.booking());
                 }
                 return moved;
             }
@@ -357,6 +372,7 @@ public class PlayerBookings {
      * and its name and number go from all of them. Bookings made on WhatsApp are the number's, not the account's.
      */
     public void forget(UUID userId) {
+        jdbc.update("DELETE FROM court_alerts WHERE user_id = ?", userId);
         jdbc.update("""
                 UPDATE court_bookings SET status = 'cancelled', cancelled_by = 'customer', version = version + 1,
                        changed_at = now(), changed_by = NULL, changed_by_player = TRUE,
