@@ -110,7 +110,11 @@ class Bot implements MessageHandler {
             "perfect",
             "yes",
             "yep",
+            "yeah",
+            "da da",
+            "da sigur",
             "sure",
+            "yes sure",
             "yes link it");
     /** Nothing to answer to: after a booking was made, say. */
     private static final Set<String> ALL_RIGHT = Set.of(
@@ -131,6 +135,13 @@ class Bot implements MessageHandler {
             "got it",
             "all right",
             "alright");
+
+    /** "te rog", "please": said next to an answer, never one of their own (COURTAL-404). */
+    private static final Pattern POLITE = Pattern.compile(
+            "\\b(va rog frumos|te rog frumos|va rog|te rog|multumesc|mersi|merci|please|pls|thank you|thanks|thx)\\b");
+
+    /** "da, rezervă": the yes in front of the answer itself. */
+    private static final Pattern YES_AND = Pattern.compile("^(?:da|yes|ok|yeah|yep) (?=.)");
 
     private static final Set<String> NO =
             Set.of("nu", "no", "nope", "nu multumesc", "no thanks", "pastreaza", "keep it");
@@ -421,7 +432,7 @@ class Bot implements MessageHandler {
     }
 
     private void answer(Chat chat, IncomingMessage m) {
-        String said = plain(m.text());
+        String said = answerIn(plain(m.text()));
         String choice = m.choice();
         // A typed yes answers the summary only when nothing else was said in between (COURTAL-369).
         Integer toldRon = chat.toldRon;
@@ -458,6 +469,18 @@ class Bot implements MessageHandler {
         if (chat.interrupted && YES.contains(said) && askAgain(chat, m, toldRon)) {
             return;
         }
+        if (chat.interrupted && chat.pending != null && MOVE_HERE.equals(chat.pending.tool()) && MOVE.contains(said)) {
+            // Which one is no longer sure: the venue may have written about another booking.
+            askWhich(chat, true, 0);
+            return;
+        }
+        if (chat.interrupted
+                && chat.step == Step.CONFIRM
+                && toldRon != null
+                && (said.equals("rezerva") || said.equals("book"))) {
+            ask(chat, m);
+            return;
+        }
         if (chat.pending != null && (YES.contains(said) || NO.contains(said))) {
             if (YES.contains(said)) {
                 agreed(chat);
@@ -478,14 +501,28 @@ class Bot implements MessageHandler {
         if (chat.pendingCancel != null && CANCEL_IT.contains(said) && justAskedToCancel(chat)) {
             UUID cancelling = chat.pendingCancel;
             chat.pendingCancel = null;
-            cancel(chat, cancelling);
+            cancel(chat, cancelling, chat.pendingCancelStart);
             return;
+        }
+        Chat.Pending asked = chat.pending;
+        if (listed == null && asked != null && MOVE_HERE.equals(asked.tool())) {
+            // Instead of a yes, another day or hour for the same booking.
+            Instant to = Instant.parse(String.valueOf(asked.input().get("start")));
+            listed = new Chat.Listed(
+                    UUID.fromString(String.valueOf(asked.input().get("booking"))), Texts.localDay(to), Map.of());
         }
         if (!assistant.on()) {
             // Another subject: a later yes answers that one. The language model sees the question and can tell.
             chat.pending = null;
         }
         if (listed != null && typedRow(chat, m, said, listed)) {
+            if (chat.pending == asked) {
+                chat.pending = null;
+            }
+            return;
+        }
+        if (NO.contains(said) && !chat.bookingStarted() && whichToCancel(chat).equals(lastSaid(chat))) {
+            text(chat, nothingChanged(chat));
             return;
         }
         if (MINE.contains(said)) {
@@ -657,8 +694,32 @@ class Bot implements MessageHandler {
     }
 
     /** Whether the last thing said to the player is the question about cancelling. */
+    /** What was answered, without the politeness around it. A thank you alone stays one. */
+    private static String answerIn(String said) {
+        if (THANKS.contains(said) || NO.contains(said) || YES.contains(said)) {
+            return said;
+        }
+        String short_ =
+                POLITE.matcher(said).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        if (short_.isEmpty()) {
+            return said;
+        }
+        if (YES.contains(short_)) {
+            return short_;
+        }
+        String rest = YES_AND.matcher(short_).replaceFirst("");
+        return rest.equals("rezerva")
+                        || rest.equals("book")
+                        || rest.equals("book it")
+                        || rest.equals("rezerv-o")
+                        || MOVE.contains(rest)
+                        || CANCEL_IT.contains(rest)
+                ? rest.replace("book it", "book").replace("rezerv-o", "rezerva")
+                : short_;
+    }
+
     private static boolean justAskedToCancel(Chat chat) {
-        return lastSaid(chat).startsWith(cancelQuestion(chat));
+        return lastSaid(chat).contains(cancelQuestion(chat));
     }
 
     private static String lastSaid(Chat chat) {
@@ -751,7 +812,7 @@ class Bot implements MessageHandler {
             askTimeToMoveTo(chat, booking, listed.day(), 0, "");
             return true;
         }
-        if (EARLIER.contains(said) && listed.day() != null) {
+        if ((EARLIER.contains(said) || LATER.contains(said)) && listed.day() != null) {
             askTimeToMoveTo(chat, booking, listed.day(), 0, "");
             return true;
         }
@@ -870,7 +931,15 @@ class Bot implements MessageHandler {
 
     /** Repeats what waits for the player's yes. Returns whether something does. */
     private boolean askAgain(Chat chat, IncomingMessage m, Integer toldRon) {
-        if (chat.pending != null) {
+        if (chat.pending != null && MOVE_HERE.equals(chat.pending.tool())) {
+            // As the booking is now: the venue may have moved it.
+            Map<String, Object> to = chat.pending.input();
+            chat.pending = null;
+            proposeMove(
+                    chat,
+                    UUID.fromString(String.valueOf(to.get("booking"))),
+                    Instant.parse(String.valueOf(to.get("start"))));
+        } else if (chat.pending != null) {
             sender.buttons(
                     chat.phone,
                     chat.pending.question(),
@@ -924,7 +993,7 @@ class Bot implements MessageHandler {
         UUID cancelling = chat.pendingCancel;
         chat.pendingCancel = null;
         if (cancelling != null && YES.contains(said)) {
-            cancel(chat, cancelling);
+            cancel(chat, cancelling, chat.pendingCancelStart);
             return true;
         }
         if (cancelling != null && NO.contains(said)) {
@@ -1009,6 +1078,7 @@ class Bot implements MessageHandler {
             return true;
         }
         if (here != null
+                && TypedAnswer.length(said) == null
                 && (WHERE.matcher(said).find()
                         || HOURS.matcher(said).find()
                         || THERE.matcher(said).find())) {
@@ -1285,7 +1355,8 @@ class Bot implements MessageHandler {
         String word = said.replaceFirst("^(la|at|ora|pe|on) ", "");
         String sport = SPORTS.get(FILLER.matcher(said).replaceAll(" ").trim());
         if (sport != null
-                && Set.of(Step.SPORT, Step.DAY, Step.LENGTH, Step.TIME).contains(chat.step)) {
+                && Set.of(Step.SPORT, Step.DAY, Step.LENGTH, Step.TIME, Step.CONFIRM)
+                        .contains(chat.step)) {
             if (!venue.sportIds().contains(sport)) {
                 String name = texts.sport(chat, sport).toLowerCase(Locale.ROOT);
                 text(
@@ -1709,6 +1780,11 @@ class Bot implements MessageHandler {
 
     /** Asks the player to confirm cancelling a booking they or the language model picked (decision D34). */
     private void proposeCancel(Chat chat, UUID bookingId) {
+        proposeCancel(chat, bookingId, "");
+    }
+
+    /** {@code before} is said in front of the question. */
+    private void proposeCancel(Chat chat, UUID bookingId, String before) {
         Optional<Booking> booking = calendar.upcoming("+" + chat.phone).stream()
                 .filter(b -> b.id().equals(bookingId))
                 .findFirst();
@@ -1725,8 +1801,10 @@ class Bot implements MessageHandler {
             return;
         }
         chat.pendingCancel = b.id();
+        chat.pendingCancelStart = b.startsAt();
         String where = venue.map(Venue::name).orElse("");
-        String body = cancelQuestion(chat)
+        String body = before
+                + cancelQuestion(chat)
                 + Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt())
                 + (where.isEmpty() ? "" : t(chat, ", at ", ", la ") + where) + "?";
         chat.remember(false, body);
@@ -1734,7 +1812,8 @@ class Bot implements MessageHandler {
                 chat.phone,
                 body,
                 List.of(
-                        new Choice("cy:" + b.id(), t(chat, "Cancel it", "Anulează")),
+                        new Choice(
+                                "cy:" + b.id() + "/" + b.startsAt().getEpochSecond(), t(chat, "Cancel it", "Anulează")),
                         new Choice("keep", t(chat, "Keep it", "Păstrează"))));
     }
 
@@ -2034,7 +2113,12 @@ class Bot implements MessageHandler {
                 case "c" -> proposeCancel(chat, UUID.fromString(value));
                 case "cy" -> {
                     chat.pendingCancel = null;
-                    cancel(chat, UUID.fromString(value));
+                    String[] v = value.split("/");
+                    // A button from before the time was in it asks once more.
+                    cancel(
+                            chat,
+                            UUID.fromString(v[0]),
+                            v.length > 1 ? Instant.ofEpochSecond(Long.parseLong(v[1])) : null);
                 }
                 default -> ask(chat, m);
             }
@@ -2583,6 +2667,10 @@ class Bot implements MessageHandler {
         return t(chat, "Which booking do you want to move?", "Ce rezervare vrei să muți?");
     }
 
+    private static String whichToCancel(Chat chat) {
+        return t(chat, "Which booking do you want to cancel?", "Ce rezervare vrei să anulezi?");
+    }
+
     /** Which booking to cancel or to move: nine at a time when they do not fit in one list. */
     private void askWhich(Chat chat, boolean moving, int page) {
         chat.pendingCancel = null;
@@ -2619,9 +2707,7 @@ class Bot implements MessageHandler {
         if (!chat.bookingStarted()) {
             chat.page = from / most;
         }
-        String question = moving
-                ? whichToMove(chat)
-                : t(chat, "Which booking do you want to cancel?", "Ce rezervare vrei să anulezi?");
+        String question = moving ? whichToMove(chat) : whichToCancel(chat);
         chat.remember(false, question);
         sender.list(chat.phone, question, t(chat, "Bookings", "Rezervări"), rows);
     }
@@ -2833,12 +2919,25 @@ class Bot implements MessageHandler {
         }
     }
 
-    private void cancel(Chat chat, UUID bookingId) {
+    /** Cancels it when it is still at the time the player was asked about; otherwise asks again (COURTAL-404). */
+    private void cancel(Chat chat, UUID bookingId, Instant asked) {
         Optional<Booking> mine = calendar.upcoming("+" + chat.phone).stream()
                 .filter(b -> b.id().equals(bookingId))
                 .findFirst();
         if (mine.isEmpty()) {
             notUpcoming(chat);
+            return;
+        }
+        if (!mine.get().startsAt().equals(asked)) {
+            proposeCancel(
+                    chat,
+                    bookingId,
+                    asked == null
+                            ? ""
+                            : t(
+                                    chat,
+                                    "This booking was moved meanwhile, so nothing was cancelled. ",
+                                    "Rezervarea a fost mutată între timp, așa că nu am anulat nimic. "));
             return;
         }
         Outcome o = calendar.cancel(bookingId);

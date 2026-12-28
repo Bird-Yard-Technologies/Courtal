@@ -87,7 +87,7 @@ final class TypedAnswer {
             Set.of("nouasprezece", "nouaspe"),
             Set.of("douazeci", "douajde"));
 
-    private static final Pattern MORNING = Pattern.compile("\\b(dimineata|dimineati|morning|am|a m)\\b");
+    private static final Pattern MORNING = Pattern.compile("\\b(dimineata|dimineati|morning|am|a m)\\b|(?<=\\d)am\\b");
     private static final Pattern LATER =
             Pattern.compile("\\b(seara|diseara|deseara|dupa amiaza|dupa-amiaza|dupa masa|dupamasa|noaptea|evening|"
                     + "afternoon|tonight|pm|p m)\\b|(?<=\\d)pm\\b");
@@ -115,6 +115,9 @@ final class TypedAnswer {
 
     /** How long ago a date without its year may be, to be the one that passed and not next year's. */
     private static final int JUST_PASSED_DAYS = 30;
+
+    private static final String MONTH_STARTS =
+            "(?:ian|jan|feb|mar|apr|mai|may|iun|jun|iul|jul|aug|sep|oct|noi|nov|dec)";
 
     private static final String BEFORE_A_DAY = "(pe|la|in|on|the|de|data|ziua|asta|aceasta|this)";
 
@@ -183,7 +186,8 @@ final class TypedAnswer {
      * today only when it was written with its year, or when it passed less than a month ago.
      */
     static LocalDate day(String said, LocalDate today) {
-        String s = bare(said, BEFORE_A_DAY);
+        // "31dec", as phones write it.
+        String s = bare(said.replaceAll("\\b(\\d{1,2})(?=" + MONTH_STARTS + ")", "$1 "), BEFORE_A_DAY);
         Integer near = NEAR.get(s);
         if (near != null) {
             return today.plusDays(near);
