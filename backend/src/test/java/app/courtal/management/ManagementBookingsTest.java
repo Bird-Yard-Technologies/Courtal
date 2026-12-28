@@ -441,7 +441,11 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 path,
                 json.createObjectNode().put("version", 2).put("paidWith", "card")));
         assertTaken(ana, today, 0, 100);
-        ok(call(ana.token(), "PATCH", path, json.createObjectNode().put("version", 3).put("paid", false)));
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 3).put("paid", false)));
         assertTaken(ana, today, 0, 0);
         assertThat(ok(call(
                                 admin("ion").token(),

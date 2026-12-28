@@ -122,27 +122,28 @@ class BookingsController implements ManagementBookingsApi {
             }
         }
         return ResponseEntity.ok(new ScheduleDto(
-                columns.stream()
-                        .map(c -> new ScheduleCourtDto(c.id(), c.name(), c.active()))
-                        .toList(),
-                days,
-                records.views(
-                        items.stream().filter(b -> b.kind().equals("booking")).toList()),
-                items.stream()
-                        .filter(b -> b.kind().equals("block"))
-                        .map(BookingsController::block)
-                        .toList(),
-                toCall.of(venue).stream()
-                        .map(p -> new PlayerToCallDto(
-                                p.bookingId(),
-                                PlayerToCallDto.ChangeEnum.fromValue(p.change()),
-                                p.name(),
-                                p.phone(),
-                                p.courtName(),
-                                p.startsAt().atOffset(ZoneOffset.UTC)))
-                        .toList(),
-                records.views(bookings.cancelledBetween(venue, courtId, start, end)),
-                records.news(venue))
+                        columns.stream()
+                                .map(c -> new ScheduleCourtDto(c.id(), c.name(), c.active()))
+                                .toList(),
+                        days,
+                        records.views(items.stream()
+                                .filter(b -> b.kind().equals("booking"))
+                                .toList()),
+                        items.stream()
+                                .filter(b -> b.kind().equals("block"))
+                                .map(BookingsController::block)
+                                .toList(),
+                        toCall.of(venue).stream()
+                                .map(p -> new PlayerToCallDto(
+                                        p.bookingId(),
+                                        PlayerToCallDto.ChangeEnum.fromValue(p.change()),
+                                        p.name(),
+                                        p.phone(),
+                                        p.courtName(),
+                                        p.startsAt().atOffset(ZoneOffset.UTC)))
+                                .toList(),
+                        records.views(bookings.cancelledBetween(venue, courtId, start, end)),
+                        records.news(venue))
                 .taken(records.taken(venue, from, to)));
     }
 
