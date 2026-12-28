@@ -6812,6 +6812,7 @@ export interface components {
         };
         ClosedDaySaved: {
             closedDays: components["schemas"]["ClosedDay"][];
+            /** @description Only the bookings on the days and court just closed. */
             outside: components["schemas"]["BookingsOutside"];
         };
         ClosedDaysToReopen: {
@@ -7297,7 +7298,7 @@ export interface components {
          * @description Up to a whole day, also the one that has 25 hours.
          */
         CourtBlockLength: number;
-        /** @description A `Problem` that also says how many bookings are in the way. */
+        /** @description A `Problem` that also says how many bookings are in the way, and which. */
         CourtHasBookingsProblem: {
             /** Format: uri */
             type: string;
@@ -7308,6 +7309,8 @@ export interface components {
             instance?: string;
             /** Format: int32 */
             bookingCount: number;
+            /** @description The first 50, soonest first. */
+            bookings: components["schemas"]["CourtBooking"][];
         };
         /** @description A venue as the Courtal team sees it. Never has customers or bookings. */
         TeamVenue: {
@@ -13911,7 +13914,8 @@ export interface operations {
                      *       "title": "Court has bookings",
                      *       "status": 409,
                      *       "detail": "Move or cancel this court's bookings first.",
-                     *       "bookingCount": 3
+                     *       "bookingCount": 0,
+                     *       "bookings": []
                      *     }
                      */
                     "application/problem+json": components["schemas"]["CourtHasBookingsProblem"];

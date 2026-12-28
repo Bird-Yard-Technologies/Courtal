@@ -153,17 +153,15 @@ class SettingsController implements ManagementSettingsApi {
     public ResponseEntity<Void> deleteManagedCourt(UUID courtId) {
         UUID venue = admins.venueOf(CurrentUser.id());
         bookings.activeCourt(venue, courtId, "court-not-found");
-        Integer coming = jdbc.queryForObject("""
-                SELECT count(*) FROM court_bookings
-                WHERE court_id = ? AND kind = 'booking' AND status = 'confirmed' AND ends_at > ?
-                """, Integer.class, courtId, Timestamp.from(clock.instant()));
-        if (coming != null && coming > 0) {
+        List<Booking> coming = coming(venue, courtId);
+        if (!coming.isEmpty()) {
             throw new ApiException(
                             HttpStatus.CONFLICT,
                             "court-has-bookings",
                             "The court has bookings",
                             "Move or cancel this court's bookings first.")
-                    .with("bookingCount", coming);
+                    .with("bookingCount", coming.size())
+                    .with("bookings", records.views(coming.stream().limit(50).toList()));
         }
         jdbc.update("UPDATE managed_courts SET active = FALSE WHERE id = ?", courtId);
         return ResponseEntity.noContent().build();
@@ -287,7 +285,15 @@ class SettingsController implements ManagementSettingsApi {
                 .datesUntil(until.plusDays(1))
                 .map(day -> new ClosedDayDto(close(venue, in.getCourtId(), day, reason), day, in.getCourtId(), reason))
                 .toList();
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ClosedDaySavedDto(closed, outside(venue, null)));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new ClosedDaySavedDto(
+                        closed,
+                        outside(coming(venue, in.getCourtId()).stream()
+                                .filter(b -> {
+                                    LocalDate day = LocalDate.ofInstant(b.startsAt(), Availability.ZONE);
+                                    return !day.isBefore(in.getDate()) && !day.isAfter(until);
+                                })
+                                .toList())));
     }
 
     /** One entry for each day and court: closing it again only changes the reason. */
@@ -432,7 +438,12 @@ class SettingsController implements ManagementSettingsApi {
      * the first 50, soonest first. For the whole venue, or one court.
      */
     private BookingsOutsideDto outside(UUID venue, UUID courtId) {
-        List<Booking> coming = jdbc.query(
+        return outside(coming(venue, courtId));
+    }
+
+    /** The bookings that have not ended, on one court or on all of them, soonest first. */
+    private List<Booking> coming(UUID venue, UUID courtId) {
+        return jdbc.query(
                 "SELECT " + CalendarStore.BOOKING_COLUMNS
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
                         + " WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ?"
@@ -441,6 +452,9 @@ class SettingsController implements ManagementSettingsApi {
                 CalendarStore.BOOKING,
                 venue,
                 Timestamp.from(clock.instant()));
+    }
+
+    private BookingsOutsideDto outside(List<Booking> coming) {
         Map<UUID, Court> courts = new HashMap<>();
         List<Booking> out = new ArrayList<>();
         for (Booking b : coming) {

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type SyntheticEvent,
+} from "react";
 
 import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
@@ -30,9 +38,12 @@ import {
 import { hoursFit, hoursText } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { MoveButtons } from "./MoveButtons";
-import { Outside, type BookingsOutside } from "./Outside";
+import { BookingLinks, Outside, type BookingsOutside } from "./Outside";
 import { addCourt, removeCourt, saveCourt, saveOrder } from "./save";
 import styles from "./settings.module.css";
+
+/** How many of the bookings that keep a court are listed. */
+const SHOWN_COMING = 5;
 
 export type SportOption = { id: string; label: string };
 
@@ -53,6 +64,8 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  /** The bookings the problem with this text is about. */
+  const [coming, setComing] = useState<(BookingsOutside & { text: string }) | null>(null);
   const [outside, setOutside] = useState<BookingsOutside | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
@@ -96,15 +109,19 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
       setCourts((now) => now.filter(({ id }) => id !== court.id));
       setNotice(null);
       add.current?.focus();
-    } else if (outcome.status === "coming") setProblem(comingText(court, outcome.count));
+    } else if (outcome.status === "coming") showComing(court, outcome.coming);
     else setProblem(messages.management.actionFailed);
   }
 
-  const comingText = (court: Court, n: number) =>
-    format(plural(n, { one: t.comingOne, other: t.comingOther, many: t.comingMany }, language), {
+  /** The court cannot go yet: how many bookings are in the way, and the first of them. */
+  function showComing(court: Court, { count: n, bookings }: BookingsOutside) {
+    const text = format(plural(n, { one: t.comingOne, other: t.comingOther, many: t.comingMany }, language), {
       court: court.name,
       n,
     });
+    setProblem(text);
+    setComing({ text, count: n, bookings: bookings.slice(0, SHOWN_COMING) });
+  }
 
   function added(court: Court) {
     setCourts((now) => [...now, court]);
@@ -181,6 +198,13 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
     );
   }
 
+  const inTheWay =
+    coming && coming.text === problem && coming.bookings.length > 0 ? (
+      <div className={styles.coming}>
+        <BookingLinks count={coming.count} bookings={coming.bookings} />
+      </div>
+    ) : null;
+
   return (
     <>
       <ul ref={list} className={styles.list}>
@@ -195,6 +219,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                 focus="name"
                 busy={busy}
                 problem={problem}
+                inTheWay={inTheWay}
                 hourPrices={hasHourPrices(venue, court.id)}
                 position={{ first: index === 0, last: index === courts.length - 1 }}
                 onMove={(by) => reorder(index, by)}
@@ -227,7 +252,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                     setCourts((now) => now.filter(({ id }) => id !== court.id));
                     say(format(t.removed, { court: court.name }));
                     add.current?.focus();
-                  } else if (outcome?.status === "coming") setProblem(comingText(court, outcome.count));
+                  } else if (outcome?.status === "coming") showComing(court, outcome.coming);
                   else if (outcome) setProblem(messages.management.actionFailed);
                 }}
               />
@@ -250,6 +275,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
       <p role="alert" className={styles.problem}>
         {editing === null ? problem : ""}
       </p>
+      {editing === null && inTheWay}
       <Button
         ref={add}
         variant="primary"
@@ -323,6 +349,7 @@ function CourtForm({
   focus,
   busy,
   problem,
+  inTheWay,
   hourPrices,
   position,
   onMove,
@@ -340,6 +367,8 @@ function CourtForm({
   focus: "name" | "price";
   busy: boolean;
   problem: string;
+  /** The bookings the problem is about, under it. */
+  inTheWay?: ReactNode;
   /** The court has prices by hour, set for the whole venue. */
   hourPrices?: boolean;
   position?: { first: boolean; last: boolean };
@@ -498,6 +527,7 @@ function CourtForm({
       <p role="alert" className={styles.problem}>
         {problem}
       </p>
+      {inTheWay}
       <div className={styles.actions}>
         <Button type="submit" variant="primary" icon="check" aria-busy={busy || undefined}>
           {t.done}

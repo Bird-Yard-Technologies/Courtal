@@ -99,6 +99,13 @@ class ManagementSettingsTest extends ManagementTestSupport {
         HttpResponse<String> refused = call(ana.token(), "DELETE", "/api/v1/management/courts/" + one, null);
         assertProblem(refused, 409, "court-has-bookings");
         assertThat(json.readTree(refused.body()).path("bookingCount").asInt()).isEqualTo(1);
+        assertThat(json.readTree(refused.body())
+                        .path("bookings")
+                        .path(0)
+                        .path("startsAt")
+                        .asString())
+                .as("which one, so that it can be moved")
+                .isNotEmpty();
         assertThat(call(ana.token(), "DELETE", "/api/v1/management/courts/" + two, null)
                         .statusCode())
                 .isEqualTo(204);
@@ -136,6 +143,20 @@ class ManagementSettingsTest extends ManagementTestSupport {
         assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
         JsonNode c = json.readTree(r.body());
         assertThat(c.path("outside").path("count").asInt()).isEqualTo(2);
+        // Another closed day has nothing to do with these two (COURTAL-391).
+        JsonNode later = json.readTree(call(
+                        ana.token(),
+                        "POST",
+                        "/api/v1/management/closed-days",
+                        json.createObjectNode().put("date", day.plusDays(1).toString()))
+                .body());
+        assertThat(later.path("outside").path("count").asInt()).isZero();
+        call(
+                ana.token(),
+                "DELETE",
+                "/api/v1/management/closed-days/"
+                        + later.path("closedDays").path(0).path("id").asString(),
+                null);
         // The same day again keeps one entry, with the new reason.
         JsonNode again = json.readTree(
                 call(ana.token(), "POST", "/api/v1/management/closed-days", closed.put("reason", "Revelion"))

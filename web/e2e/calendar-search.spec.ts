@@ -86,11 +86,24 @@ test("says when there are more than it shows (COURTAL-352)", async ({ page }) =>
   await field(page).fill("ion ");
   await page.clock.runFor(500);
   await expect(results(page)).toHaveCount(10);
-  await expect(page.getByText("Sunt mai multe. Scrie mai mult din nume sau din număr.")).toBeVisible();
+  await page.getByRole("button", { name: "Arată mai multe" }).click();
+  await page.clock.runFor(100);
+  // And the one on the day shown.
+  await expect(results(page)).toHaveCount(12);
+  await expect(page.getByRole("button", { name: "Arată mai multe" })).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
   await field(page).fill("ion 10");
   await page.clock.runFor(500);
   await expect(results(page)).toHaveCount(1);
-  await expect(page.getByText("Sunt mai multe.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Arată mai multe" })).toHaveCount(0);
+
+  // The arrows go past the last one shown (COURTAL-391).
+  await field(page).fill("io");
+  await page.clock.runFor(500);
+  await expect(results(page)).toHaveCount(10);
+  for (let i = 0; i < 11; i += 1) await page.keyboard.press("ArrowDown");
+  await page.clock.runFor(100);
+  await expect(results(page).nth(10)).toHaveAttribute("aria-selected", "true");
 });
 
 test("finds a booking by phone with the keyboard, on the day shown", async ({ page }) => {
