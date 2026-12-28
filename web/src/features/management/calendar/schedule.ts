@@ -134,6 +134,17 @@ export function restoreBooking({ id, version }: CourtBooking, api: ApiClient = b
   );
 }
 
+/** The same with the next weeks that were cancelled together with it, but for those taken now (COURTAL-406). */
+export function restoreFollowing({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+  return outcomeOf<components["schemas"]["RestoredBookings"]>(async () =>
+    api.POST("/api/v1/management/bookings/{bookingId}/restore-following", {
+      params: { path: { bookingId: id } },
+      body: { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
 /** Someone saw what players did, so nobody at the venue is told again. */
 export function changesSeen(changes: PlayerChange[], api: ApiClient = browserApi()) {
   return outcomeOf<unknown>(async () =>

@@ -33,7 +33,8 @@ class BookingRecords {
             String changedBy,
             boolean byPlayer,
             Collected collected,
-            boolean ownPrice) {}
+            boolean ownPrice,
+            int cancelledWithIt) {}
 
     /** More than this at once is not news any more; the calendar has them all. */
     private static final int MOST = 50;
@@ -122,7 +123,12 @@ class BookingRecords {
                 """
                 SELECT b.id, b.note, b.created_at, a.first_name AS added_by, b.changed_at, c.first_name AS changed_by,
                        b.changed_by_player, b.collected_cash_ron, b.collected_card_ron, b.collected_other_ron,
-                       b.own_price
+                       b.own_price,
+                       CASE WHEN b.status = 'cancelled' AND b.series_id IS NOT NULL
+                            THEN (SELECT count(*) FROM court_bookings n
+                                  WHERE n.series_id = b.series_id AND n.starts_at > b.starts_at
+                                    AND n.status = 'cancelled' AND n.changed_at = b.changed_at)
+                            ELSE 0 END AS cancelled_with_it
                 FROM court_bookings b LEFT JOIN users a ON a.id = b.added_by LEFT JOIN users c ON c.id = b.changed_by
                 WHERE b.id = ANY (?)
                 """,
@@ -138,7 +144,8 @@ class BookingRecords {
                                     rs.getString("changed_by"),
                                     rs.getBoolean("changed_by_player"),
                                     collected(rs),
-                                    rs.getBoolean("own_price")));
+                                    rs.getBoolean("own_price"),
+                                    rs.getInt("cancelled_with_it")));
                 },
                 (Object) bookings.stream().map(Booking::id).distinct().toArray(UUID[]::new));
         return bookings.stream().map(b -> view(b, details.get(b.id()))).toList();
@@ -180,7 +187,7 @@ class BookingRecords {
 
     private static CourtBookingDto view(Booking b, Details d) {
         String paidWith = b.paid() ? d.collected().with() : null;
-        return new CourtBookingDto(
+        CourtBookingDto dto = new CourtBookingDto(
                 b.id(),
                 b.courtId(),
                 b.courtName(),
@@ -210,5 +217,6 @@ class BookingRecords {
                         d.collected().card(),
                         d.collected().other()),
                 d.ownPrice());
+        return d.cancelledWithIt() == 0 ? dto : dto.nextCancelled(d.cancelledWithIt());
     }
 }

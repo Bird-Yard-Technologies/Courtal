@@ -10,7 +10,7 @@ import { bucharestDate, bucharestTime } from "@/lib/dates";
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
 import { dayTitle, isFree, phoneText, toReturn, type CourtBooking, type Schedule } from "./day";
-import { gaveBack, restoreBooking } from "./schedule";
+import { gaveBack, restoreBooking, restoreFollowing, type Outcome } from "./schedule";
 
 /**
  * The cancelled bookings of what is shown, closed until asked for, each with a way back while its time is free. One
@@ -33,7 +33,8 @@ export function CancelledBookings({
   week: boolean;
   /** The one the search found: the list starts open at it (COURTAL-405). */
   show?: string;
-  onRestored: (booking: CourtBooking) => void;
+  /** `taken`: the days of the next weeks that could not come back. */
+  onRestored: (bookings: CourtBooking[], taken: string[]) => void;
   onChanged: (booking: CourtBooking) => void;
   onStale: () => void;
 }) {
@@ -43,7 +44,11 @@ export function CancelledBookings({
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(show !== undefined);
 
-  async function run(booking: CourtBooking, call: typeof restoreBooking, done: typeof onRestored) {
+  async function run<T>(
+    booking: CourtBooking,
+    call: (booking: CourtBooking) => Promise<Outcome<T>>,
+    done: (value: T) => void,
+  ) {
     if (busy) return;
     setBusy(booking.id);
     setProblem("");
@@ -113,13 +118,26 @@ export function CancelledBookings({
                   </Button>
                 )}
                 {day < today ? null : isFree(schedule, booking) ? (
-                  <Button
-                    aria-label={format(t.restoreOne, { name })}
-                    aria-busy={busy === booking.id || undefined}
-                    onClick={() => void run(booking, restoreBooking, onRestored)}
-                  >
-                    {t.restore}
-                  </Button>
+                  <>
+                    <Button
+                      aria-label={format(t.restoreOne, { name })}
+                      aria-busy={busy === booking.id || undefined}
+                      onClick={() => void run(booking, restoreBooking, (back) => onRestored([back], []))}
+                    >
+                      {t.restore}
+                    </Button>
+                    {booking.nextCancelled && (
+                      <Button
+                        aria-label={`${format(t.restoreAll, { n: booking.nextCancelled + 1 })}: ${name}`}
+                        aria-busy={busy === booking.id || undefined}
+                        onClick={() =>
+                          void run(booking, restoreFollowing, (back) => onRestored(back.bookings, back.taken))
+                        }
+                      >
+                        {format(t.restoreAll, { n: booking.nextCancelled + 1 })}
+                      </Button>
+                    )}
+                  </>
                 ) : (
                   <em>{t.timeTaken}</em>
                 )}

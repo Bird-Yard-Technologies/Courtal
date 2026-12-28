@@ -179,6 +179,47 @@ public class WeeklyBookings {
         return cancelled;
     }
 
+    /**
+     * What came back of a series, soonest first.
+     *
+     * @param taken the days of those that stay cancelled, because their court is taken now
+     */
+    public record Restored(List<Booking> bookings, List<LocalDate> taken) {}
+
+    /**
+     * Brings a cancelled booking back with the next ones of its series that were cancelled together with it
+     * (COURTAL-406), which have the time of the same change. Those whose time was taken meanwhile stay cancelled.
+     */
+    @Transactional
+    public Restored restore(UUID venueId, UUID bookingId, int version) {
+        Booking first = bookings.own(venueId, bookingId, "booking", "booking-not-found");
+        List<Booking> next = first.seriesId() == null
+                ? List.of()
+                : jdbc.query(
+                        "SELECT " + CalendarStore.BOOKING_COLUMNS
+                                + """
+                                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
+                                 JOIN court_bookings f ON f.id = ?
+                                WHERE b.series_id = f.series_id AND b.starts_at > f.starts_at
+                                  AND b.status = 'cancelled' AND b.changed_at = f.changed_at
+                                ORDER BY b.starts_at
+                                """,
+                        CalendarStore.BOOKING,
+                        bookingId);
+        List<Booking> back = new ArrayList<>();
+        List<LocalDate> taken = new ArrayList<>();
+        back.add(bookings.restore(venueId, bookingId, version));
+        for (Booking b : next) {
+            Court court = store.court(b.courtId()).orElseThrow();
+            if (week(court, b.startsAt(), b.lengthMinutes(), null, null).free()) {
+                back.add(bookings.restore(venueId, b.id(), b.version()));
+            } else {
+                taken.add(day(b.startsAt()));
+            }
+        }
+        return new Restored(back, taken);
+    }
+
     // ---------------------------------------------------------------- the weeks
 
     /** The same local time every week, up to and with the last day. */

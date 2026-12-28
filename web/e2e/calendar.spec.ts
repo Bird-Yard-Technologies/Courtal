@@ -612,3 +612,23 @@ test("any day is one choice away (COURTAL-333)", async ({ page }) => {
   await page.getByLabel("Mergi la data").fill("2027-05-04");
   await expect(page.getByRole("heading", { level: 1, name: "Marți, 4 mai" })).toBeVisible();
 });
+
+test("brings back a whole cancelled series, and says which weeks are taken (COURTAL-406)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.cancelled = [
+    booking(2, "15:00", "16:00", "Club juniori", {
+      status: "cancelled",
+      seriesId: "series-1",
+      nextCancelled: 2,
+    }),
+  ];
+  await page.goto("/");
+  await page.getByText("O rezervare anulată").click();
+  await page.getByRole("button", { name: "Adu-le pe toate (3): Club juniori" }).click();
+  await expect(tile(page, "Club juniori")).toBeVisible();
+  await expect(
+    page.getByRole("status").getByText(/Au rămas anulate, pentru că terenul e ocupat: 24 dec/),
+  ).toBeVisible();
+});
