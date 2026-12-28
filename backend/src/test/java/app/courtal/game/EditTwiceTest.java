@@ -40,11 +40,10 @@ class EditTwiceTest extends GameTestSupport {
         assertThat(now.get("notes").isNull()).isTrue();
 
         // From the game as it is now it is saved, and so is an edit that does not say what it started from.
-        onThePhone
-                .put("basedOn", now.get("revision").asString())
-                .put("notes", "Aduceți mingi.");
+        onThePhone.put("basedOn", now.get("revision").asString()).put("notes", "Aduceți mingi.");
         JsonNode both = ok(call(ana.token(), "PUT", path, onThePhone));
-        assertThat(both.get("startsAt").asString()).isEqualTo(now.get("startsAt").asString());
+        assertThat(both.get("startsAt").asString())
+                .isEqualTo(now.get("startsAt").asString());
         assertThat(both.get("notes").asString()).isEqualTo("Aduceți mingi.");
         onThePhone.remove("basedOn");
         JsonNode again = ok(call(ana.token(), "PUT", path, onThePhone));
