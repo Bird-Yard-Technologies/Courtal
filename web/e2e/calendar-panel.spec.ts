@@ -164,12 +164,15 @@ test("a time taken by someone else while the panel is open is not saved", async 
   await expect(time).toHaveAccessibleDescription("Teren 1 e ocupat atunci.");
   await expect(time).toBeFocused();
   await expect(tile(page, "Vlad M.")).toBeVisible();
-  // The other customer's name can be read: no hours are printed over it (COURTAL-432).
-  await expect(page.locator("[data-chosen]")).toHaveText("");
+  await expect(page.locator("[data-chosen]")).toHaveText("15:00-16:00");
 
   // 16:30 runs into Club juniori at 17:00, which is known before saving.
   await time.selectOption(String(16 * 60 + 30));
   await expect(time).toHaveAccessibleDescription("Teren 1 e ocupat atunci.");
+  // At the same hour as another one, no hours are printed over its name (COURTAL-432).
+  await time.selectOption(String(17 * 60));
+  await expect(time).toHaveAccessibleDescription("Teren 1 e ocupat atunci.");
+  await expect(page.locator("[data-chosen]")).toHaveText("");
   await time.selectOption(String(18 * 60));
   await expect(time).not.toHaveAttribute("aria-invalid");
   await open.getByRole("button", { name: "Salvează" }).click();

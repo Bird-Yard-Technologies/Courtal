@@ -279,8 +279,11 @@ export function TimeGrid({
                       to: Math.min(chosen.to, shown.to),
                     })}
                   >
-                    {/* A taken time leaves the other customer's name to be read: the form says the hours. */}
-                    {chosen.taken
+                    {/* Never over another customer's name, which is at the top of theirs: the form says the hours. */}
+                    {chosen.taken &&
+                    [...itemsIn(schedule.bookings, column), ...itemsIn(schedule.blocks, column)].some(
+                      ({ span }) => Math.abs(span.from - chosen.from) < 30,
+                    )
                       ? null
                       : chosen.from === 0 && chosen.to === DAY
                         ? t.allDay
