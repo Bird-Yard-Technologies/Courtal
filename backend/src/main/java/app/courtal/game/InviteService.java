@@ -148,7 +148,7 @@ public class InviteService {
         }
 
         // Someone the organiser said no to does not walk back in through the link: the organiser is asked.
-        MembershipStatus status = game.getLinkJoin() == LinkJoin.instant && !game.turnedDown(userId)
+        MembershipStatus status = linkJoin(game) == LinkJoin.instant && !game.turnedDown(userId)
                 ? MembershipStatus.accepted
                 : MembershipStatus.requested;
         Membership m = game.addMembership(MembershipRole.player, MembershipSource.invite_link, status);
@@ -161,6 +161,21 @@ public class InviteService {
                         ? new GameEvents.PlayerJoined(game.getId(), m.getId(), userId, m.getSource())
                         : new GameEvents.JoinRequested(game.getId(), m.getId(), userId, m.getSource()));
         return new Joined(game, m);
+    }
+
+    /**
+     * How the link lets people in now. Until the list of a group's game is decided its spots belong to the members
+     * who sign up, so anyone else asks the organiser, whatever the game's own setting (COURTAL-383).
+     */
+    static LinkJoin linkJoin(Game game) {
+        boolean listOpen =
+                game.getGroupId() != null && game.getSignUpOpensAt() != null && game.getSignUpDecidedAt() == null;
+        return listOpen ? LinkJoin.approval : game.getLinkJoin();
+    }
+
+    /** Whether the viewer is in the game's group: they sign up in the game itself, not through its link. */
+    boolean isGroupMember(Game game, UUID viewer) {
+        return viewer != null && game.getGroupId() != null && groups.isMember(game.getGroupId(), viewer);
     }
 
     /** What the signed-in viewer is in this game, if anything. */

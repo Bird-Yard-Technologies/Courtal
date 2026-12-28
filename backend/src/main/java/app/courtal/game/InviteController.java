@@ -109,27 +109,31 @@ class InviteController implements InvitesApi {
         MyInviteStatusDto mine = InviteService.statusOf(game, viewer)
                 .map(MyInviteStatusDto::fromValue)
                 .orElse(null);
+        boolean groupMember = invites.isGroupMember(game, viewer);
         return ResponseEntity.ok(new PublicInviteDto(
-                game.getInviteCode(),
-                GameStatusDto.fromValue(game.getStatus().name()),
-                reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
-                game.getSportId(),
-                game.getFormatId(),
-                organiser,
-                venue,
-                LevelIdDto.fromValue(game.getLevelId()),
-                CourtStatusDto.fromValue(game.getCourt().name()),
-                GameMapper.utc(game.getStartsAt()),
-                game.getLengthMinutes(),
-                List.copyOf(game.getCandidateDays()),
-                game.getTimeWindowIds().stream().map(TimeWindowIdDto::fromValue).toList(),
-                game.isPositionsEnabled(),
-                LinkJoinDto.fromValue(game.getLinkJoin().name()),
-                open,
-                players,
-                mine,
-                mine == null ? null : game.getId(),
-                game.getNotes()));
+                        game.getInviteCode(),
+                        GameStatusDto.fromValue(game.getStatus().name()),
+                        reference.formatTitle(game.getSportId(), game.getFormatId(), ro),
+                        game.getSportId(),
+                        game.getFormatId(),
+                        organiser,
+                        venue,
+                        LevelIdDto.fromValue(game.getLevelId()),
+                        CourtStatusDto.fromValue(game.getCourt().name()),
+                        GameMapper.utc(game.getStartsAt()),
+                        game.getLengthMinutes(),
+                        List.copyOf(game.getCandidateDays()),
+                        game.getTimeWindowIds().stream()
+                                .map(TimeWindowIdDto::fromValue)
+                                .toList(),
+                        game.isPositionsEnabled(),
+                        LinkJoinDto.fromValue(InviteService.linkJoin(game).name()),
+                        open,
+                        players,
+                        mine,
+                        mine == null && !groupMember ? null : game.getId(),
+                        game.getNotes())
+                .groupMember(groupMember));
     }
 
     @Override

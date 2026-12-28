@@ -39,6 +39,7 @@ export async function loadInvite(
  * Why joining did not work:
  * - sign-in: no session, or it ran out (401);
  * - position-full, game-full, game-cancelled, game-past, already-joined: the API's reasons (409);
+ * - already-member: in the game's group, so they sign up in the game itself (409);
  * - missing: the game is gone (404);
  * - failed: anything else, too many tries and an unreachable API included.
  */
@@ -49,6 +50,7 @@ export type JoinFailure =
   | "game-cancelled"
   | "game-past"
   | "already-joined"
+  | "already-member"
   | "missing"
   | "failed";
 
@@ -60,6 +62,7 @@ const CONFLICTS: readonly JoinFailure[] = [
   "game-cancelled",
   "game-past",
   "already-joined",
+  "already-member",
 ];
 
 /** Takes a spot from the invite link. Needs an account (decision D2). */

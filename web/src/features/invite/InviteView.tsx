@@ -142,7 +142,9 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   const left = spotsLeft(invite, t, language);
   const tiles = timeTiles(invite, reference);
   const closed = state === "cancelled" || state === "past";
-  const choosing = !closed && !place && (state === "open" || organiser);
+  // In the game's group (COURTAL-383): they sign up in the game itself, also when its spots are taken.
+  const member = !closed && !mine && invite.groupMember === true;
+  const choosing = !closed && !place && !member && (state === "open" || organiser);
 
   function toWelcome(expired: boolean) {
     const { pathname } = window.location;
@@ -188,6 +190,9 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         setProblem(t.positionFull);
       } else if (outcome.why === "already-joined") {
         if (!latest?.myStatus) setJoined(invite.linkJoin === "approval" ? "requested" : "accepted");
+      } else if (outcome.why === "already-member") {
+        // The page now shows the way to the game, unless it could not be read again.
+        if (!latest?.groupMember) setProblem(t.failed);
       } else {
         setEnded(ENDED[outcome.why] ?? null);
       }
@@ -221,7 +226,9 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
         {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
         {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
-        {state === "full" && !place && !organiser ? <p className={styles.notice}>{t.gameFull}</p> : null}
+        {state === "full" && !place && !organiser && !member ? (
+          <p className={styles.notice}>{t.gameFull}</p>
+        ) : null}
 
         {/* Who plays already, by first name, and how much room there is (COURTAL-331) */}
         {!closed && invite.players.length > 0 ? (
@@ -322,6 +329,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
             {problem}
           </p>
         ) : null}
+        {member ? <p className={styles.yours}>{t.groupMember}</p> : null}
         {choosing && organiser ? <p className={styles.yours}>{t.yours}</p> : null}
         {choosing && !organiser ? (
           <Button fullWidth disabled={!body || busy} onClick={join}>
@@ -329,7 +337,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
           </Button>
         ) : null}
         {/* The way on: into the game when you are in it or asked, else into the app (COURTAL-316). */}
-        {!closed && mine && gameId ? (
+        {!closed && (mine || member) && gameId ? (
           <a className={buttonClassName({ fullWidth: true })} href={`/games?sheet=game:${gameId}`}>
             {t.openGame}
           </a>
