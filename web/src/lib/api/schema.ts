@@ -4136,6 +4136,12 @@ export interface components {
         SendChatMessageRequest: {
             /** @description Leading and trailing spaces are trimmed; a message of only spaces is a 400. */
             text: string;
+            /**
+             * Format: uuid
+             * @description A new key for each message, and the same one when repeating a request that got no answer. A key already
+             *     used in this chat gives back the message sent with it.
+             */
+            requestKey?: string | null;
         };
         /** @description The chat screen's header. */
         Chat: {
@@ -5432,6 +5438,12 @@ export interface components {
              *     changed meanwhile.
              */
             basedOn?: string | null;
+            /**
+             * Format: uuid
+             * @description Only for a new game: a new key for each game the organiser makes, and the same one when repeating a
+             *     request that got no answer. A key already used gives back the game made with it.
+             */
+            requestKey?: string | null;
             sportId: string;
             /** @description A format of the sport, for example `6v6`. */
             formatId: string;
