@@ -65,9 +65,12 @@ import {
 } from "./schedule";
 import { closedWeeks, Repeats, TakenWeeks, takenWeeks, untilFits, useWeeks, usualUntil } from "./weekly";
 
-/** What the panel is open for. `instead`: the day on the screen, when a new booking did not fit on it. */
+/** The day on the screen, when a new booking did not fit on it, and why. */
+export type Instead = { day: string; why: "past" | "closed" | "full" };
+
+/** What the panel is open for. */
 export type PanelFor =
-  | { mode: "new"; courtId: string; date: string; from: number; length: number; instead?: string }
+  | { mode: "new"; courtId: string; date: string; from: number; length: number; instead?: Instead }
   | { mode: "booking"; booking: CourtBooking }
   | { mode: "block"; block: CourtBlock };
 
@@ -78,10 +81,17 @@ export type Chosen = Span & { courtId: string; date: string; taken: boolean };
 type Pay = "due" | "cash" | "card" | "paid";
 
 /** For the check of a series, which is about its times: any id will do. */
+const OTHER = "other";
 const NO_ID = "00000000-0000-4000-8000-000000000000";
 
 /** More choices than this go in a list, so they still fit in the panel. */
 const IN_A_ROW = 4;
+
+/** Staff can choose a start this often, also when players start on the hour. */
+const STAFF_STEP = 30;
+
+/** Every length a booking can have. */
+const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240];
 
 type Reason = CourtBlock["reason"];
 export type PanelHandle = {
@@ -243,6 +253,8 @@ export function BookingPanel({
   const language = useLanguage();
   const venue = useVenue();
   const { slotStepMinutes, lengthsMinutes } = venue.bookingRules;
+  // The rules are for players: staff can book at every half hour, and for any length (COURTAL-378).
+  const step = Math.min(STAFF_STEP, slotStepMinutes);
   // What is being changed, as the form was filled from it, and the form.
   const [open, setOpen] = useState(opened);
   /** The booking on the day somebody else moved it to, until that day is on the screen. */
@@ -277,6 +289,13 @@ export function BookingPanel({
   // A new blocked time on every court, every day or every week (COURTAL-333).
   const [every, setEvery] = useState<Every>("no");
   const [allCourts, setAllCourts] = useState(false);
+  /** Whether every length is offered, and not only the ones players have. */
+  const [anyLength, setAnyLength] = useState(false);
+  const lengthList = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    // The keyboard was on "Alta", which the list takes the place of.
+    if (anyLength) lengthList.current?.focus();
+  }, [anyLength]);
   /** The time from before "all day", for when that is taken back. */
   const partOfDay = useRef<Span>(undefined);
 
@@ -328,8 +347,11 @@ export function BookingPanel({
   const span = { courtId: draft.courtId, from: draft.from, to: draft.from + draft.length };
   const known = schedule?.dates.includes(draft.date) ? schedule.day : undefined;
   // One that repeats or is on every court leaves the taken times out, and lists them.
-  const isSeries = isNew && draft.kind === "block" && (every !== "no" || allCourts);
-  const taken = !isSeries && known ? takenOn(known, draft.date, span, editing?.id) : false;
+  // So does one that takes the whole day of a court with bookings (COURTAL-378).
+  const held = known ? takenOn(known, draft.date, span, editing?.id) : false;
+  const allDay = draft.kind === "block" && draft.from === 0 && draft.length === DAY;
+  const isSeries = isNew && draft.kind === "block" && (every !== "no" || allCourts || (allDay && held));
+  const taken = !isSeries && held;
   const court = venue.courts.find(({ id }) => id === draft.courtId);
   const courtName = court?.name ?? (editing as CourtBooking | undefined)?.courtName ?? "";
   const timeProblem = errors.time ?? (taken ? format(t.taken, { court: courtName }) : undefined);
@@ -711,17 +733,18 @@ export function BookingPanel({
     value: date,
     label: shortDate(date, language),
   }));
-  const starts = startOptions(slotStepMinutes, [initial.from]).map((from) => ({
+  const starts = startOptions(step, [initial.from]).map((from) => ({
     value: String(from),
     label: timeOf(from),
   }));
-  const lengths = [...new Set([...lengthsMinutes, initial.length])]
-    .sort((a, b) => a - b)
-    .map((length) => ({ value: String(length), label: format(t.minutes, { n: length }) }));
+  const usual = [...new Set([...lengthsMinutes, initial.length])].sort((a, b) => a - b);
+  const inARow = usual.length < IN_A_ROW && !anyLength;
+  const lengths = (
+    inARow ? usual : [...new Set([...LENGTHS, ...usual, draft.length])].sort((a, b) => a - b)
+  ).map((length) => ({ value: String(length), label: format(t.minutes, { n: length }) }));
 
-  const allDay = draft.kind === "block" && draft.from === 0 && draft.length === DAY;
   // When a blocked time ends: up to midnight, or later for one that already does.
-  const ends = startOptions(slotStepMinutes, [draft.from + draft.length, DAY])
+  const ends = startOptions(step, [draft.from + draft.length, DAY])
     .filter((to) => to >= draft.from + 30)
     .map((to) => ({ value: String(to - draft.from), label: timeOf(to > DAY ? to - DAY : to) }));
 
@@ -741,22 +764,22 @@ export function BookingPanel({
         onChange={(event) => set({ courtId: event.target.value })}
       />
     );
-  const lengthField =
-    lengths.length <= IN_A_ROW ? (
-      <ChoiceRow
-        label={t.length}
-        options={lengths}
-        value={String(draft.length)}
-        onChange={(length) => set({ length: Number(length) })}
-      />
-    ) : (
-      <ListField
-        label={t.length}
-        options={lengths}
-        value={String(draft.length)}
-        onChange={(event) => set({ length: Number(event.target.value) })}
-      />
-    );
+  const lengthField = inARow ? (
+    <ChoiceRow
+      label={t.length}
+      options={[...lengths, { value: OTHER, label: t.otherLength }]}
+      value={String(draft.length)}
+      onChange={(length) => (length === OTHER ? setAnyLength(true) : set({ length: Number(length) }))}
+    />
+  ) : (
+    <ListField
+      ref={lengthList}
+      label={t.length}
+      options={lengths}
+      value={String(draft.length)}
+      onChange={(event) => set({ length: Number(event.target.value) })}
+    />
+  );
 
   const title = isNew ? spotTitle(draft.date, draft.from, language) : t.edit;
   const footer = (
@@ -1002,7 +1025,9 @@ export function BookingPanel({
         )}
         {instead && (
           <p role="status" className={styles.note}>
-            {format(t.dayInstead, { day: dayTitle(instead, language) })}
+            {format({ past: t.dayPast, closed: t.dayClosed, full: t.dayFull }[instead.why], {
+              day: dayTitle(instead.day, language),
+            })}
           </p>
         )}
         {closed && (

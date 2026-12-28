@@ -58,6 +58,8 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   const notices = useRef(0);
   const list = useRef<HTMLUListElement>(null);
   const add = useRef<HTMLButtonElement>(null);
+  /** The court that was just added and not saved yet: "Renunță" on its row takes it back (COURTAL-378). */
+  const [fresh, setFresh] = useState<string | null>(null);
   const open = useRef<FormHandle>(null);
 
   const setCourts = (edit: (courts: Court[]) => Court[]) =>
@@ -92,6 +94,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
     if (outcome.status === "done" || outcome.status === "changed") {
       setEditing((now) => (now === court.id ? null : now));
       setCourts((now) => now.filter(({ id }) => id !== court.id));
+      setNotice(null);
       add.current?.focus();
     } else if (outcome.status === "coming") setProblem(comingText(court, outcome.count));
     else setProblem(messages.management.actionFailed);
@@ -139,6 +142,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
     if (outcome?.status === "done") {
       added(outcome.value);
       setEditing(outcome.value.id);
+      setFresh(outcome.value.id);
     } else if (outcome) setProblem(messages.management.actionFailed);
   }
 
@@ -196,12 +200,19 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                 onMove={(by) => reorder(index, by)}
                 onClose={() => {
                   setProblem("");
+                  setFresh(null);
                   close(court);
+                }}
+                onCancel={() => {
+                  setProblem("");
+                  if (fresh === court.id) void run(() => takeBack(court));
+                  else close(court);
                 }}
                 onSave={async (input) => {
                   const outcome = await run(() => saveCourt(court.id, input));
                   if (outcome?.status === "done") {
                     const { court: saved, outside: left } = outcome.value;
+                    setFresh(null);
                     setCourts((now) => now.map((one) => (one.id === saved.id ? saved : one)));
                     setOutside(left.count > 0 ? left : null);
                     say(messages.management.changesSaved);
@@ -229,6 +240,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
               onEdit={async () => {
                 if (!(await leave())) return;
                 setProblem("");
+                setFresh(null);
                 setEditing(court.id);
               }}
             />
@@ -316,6 +328,7 @@ function CourtForm({
   onMove,
   onSave,
   onClose,
+  onCancel,
   onRemove,
 }: {
   ref?: Ref<FormHandle>;
@@ -334,7 +347,10 @@ function CourtForm({
   /** False when it was not saved. */
   onSave: (input: CourtInput) => Promise<boolean>;
   /** Not for the very first court: there is no row to go back to. */
+  /** Once it is saved, or nothing was changed. */
   onClose?: () => void;
+  /** "Renunță" and Escape. */
+  onCancel?: () => void;
   onRemove?: () => Promise<void>;
 }) {
   const messages = useMessages();
@@ -412,7 +428,7 @@ function CourtForm({
       noValidate
       onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing && !removing) onClose?.();
+        if (event.key === "Escape" && !event.nativeEvent.isComposing && !removing) onCancel?.();
       }}
     >
       <CourtPicture sportId={sportId} surface={draft.surface} />
@@ -486,7 +502,7 @@ function CourtForm({
         <Button type="submit" variant="primary" icon="check" aria-busy={busy || undefined}>
           {t.done}
         </Button>
-        {onClose && <Button onClick={onClose}>{t.cancel}</Button>}
+        {onCancel && <Button onClick={onCancel}>{t.cancel}</Button>}
         {onMove && position && (
           <MoveButtons
             up={format(t.moveUp, { court: initial.name })}

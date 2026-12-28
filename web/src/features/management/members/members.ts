@@ -64,6 +64,24 @@ export function shownOf(
     );
 }
 
+/**
+ * The days some months give. A new membership starts on its first day, and one that ended is renewed from today
+ * (COURTAL-359). One that still runs gets the months after its last day, so renewing early loses none (COURTAL-378).
+ */
+export function monthsFor(
+  member: CourtMember | null,
+  firstDay: string,
+  months: number,
+  today: string,
+): { firstDay: string; lastDay: string } {
+  // Another first day was chosen: the months count from there.
+  if (!member || firstDay !== member.firstDay) return { firstDay, lastDay: lastDayOf(firstDay, months) };
+  const standing = standingOf(member, today);
+  if (standing === "ended") return { firstDay: today, lastDay: lastDayOf(today, months) };
+  if (standing === "coming") return { firstDay, lastDay: lastDayOf(firstDay, months) };
+  return { firstDay, lastDay: lastDayOf(addDays(member.lastDay, 1), months) };
+}
+
 /** The last day of a membership of some months: 1 November and 3 months is 31 January. */
 export function lastDayOf(firstDay: string, months: number): string {
   const [year, month, day] = firstDay.split("-").map(Number);

@@ -487,6 +487,44 @@ test("a booking from before the membership can take the member price (COURTAL-37
   ).toBeVisible();
 });
 
+test("staff book at any half hour and for any length (COURTAL-378)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.bookingRules = { ...calendar.venue.bookingRules, slotStepMinutes: 60 };
+  await page.goto("/");
+  await clickSpot(page, 1, "10:45");
+  const open = panel(page, "Joi, 10:30");
+  await open.getByRole("combobox", { name: "Ora" }).selectOption(String(11 * 60 + 30));
+  await open.getByRole("radio", { name: "Alta" }).click();
+  await open.getByRole("combobox", { name: "Durata" }).selectOption("150");
+  await expect(open.getByText("Plata, 300 lei")).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await page.getByRole("textbox", { name: "Nume" }).fill("Maria P.");
+  await page.getByRole("dialog").getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(calendar.changes).toMatchObject([
+    { call: "POST", body: { startsAt: "2026-12-17T09:30:00Z", lengthMinutes: 150 } },
+  ]);
+});
+
+test("one court is blocked all day around its bookings (COURTAL-378)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const own = calendar.schedule.bookings.filter(({ courtId }) => courtId === "court-1");
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  await panel(page, "Joi, 15:00").getByRole("radio", { name: "Blocare" }).click();
+  const open = page.getByRole("dialog");
+  await open.getByRole("checkbox", { name: "Toată ziua" }).click();
+  await expect(open.getByRole("listitem")).toContainText("Teren 1 (");
+  await open.getByRole("button", { name: "Blochează" }).click();
+  await expect(page.getByRole("status").getByText("Orele sunt blocate")).toBeVisible();
+  const { blocks } = calendar.schedule;
+  const its = blocks.filter(({ courtId, seriesId }) => courtId === "court-1" && seriesId !== null);
+  expect(its.length).toBeGreaterThan(1);
+  for (const booked of own) {
+    expect(its.some((one) => one.startsAt < booked.endsAt && booked.startsAt < one.endsAt)).toBe(false);
+  }
+});
+
 test("many courts and lengths become lists, and still fit", async ({ page }) => {
   const calendar = await setUpCalendar(page, 6);
   calendar.schedule.bookings = [];
@@ -704,7 +742,7 @@ test("Rezervare says when it is on another day, and Enter saves (COURTAL-330)", 
   await page.getByRole("button", { name: "Rezervare" }).click();
   const open = page.getByRole("dialog");
   await expect(open).toHaveAccessibleName("Vineri, 07:00");
-  const note = open.getByText("Joi, 17 dec: nu se mai poate rezerva. Aceasta e următoarea oră liberă.");
+  const note = open.getByText("Joi, 17 dec e închis. Aceasta e următoarea oră liberă.");
   await expect(note).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
   await open.getByRole("combobox", { name: "Ora" }).selectOption(String(10 * 60));
