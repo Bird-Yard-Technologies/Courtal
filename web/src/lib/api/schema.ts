@@ -5568,8 +5568,14 @@ export interface components {
         JoinInviteRequest: {
             /** @description The spot's position. `null` when positions are off or for "Find one later" games. */
             positionId?: string | null;
-            /** @description "Find one later" games: the days the person can play. */
+            /** @description "Find one later" games: when the person can play, each day with its time of day. */
+            availableTimes?: components["schemas"]["AvailableTime"][];
+            /**
+             * @deprecated
+             * @description Use `availableTimes`. Without it, every one of these days at every one of the times of day.
+             */
             availableDays?: string[];
+            /** @deprecated */
             availableTimeWindowIds?: components["schemas"]["TimeWindowId"][];
         };
         /** @enum {string} */

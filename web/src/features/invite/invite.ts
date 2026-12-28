@@ -154,8 +154,8 @@ export function cleanPick(invite: Invite, pick: Pick): Pick {
 }
 
 /**
- * What Join sends, or `null` while something is still to be picked. The API takes days and times of day
- * as two lists, so the tiles are sent as every day and every time of day among them.
+ * What Join sends, or `null` while something is still to be picked: the chosen tiles, each a day with its time of
+ * day (COURTAL-394).
  */
 export function joinBody(invite: Invite, pick: Pick): JoinBody | null {
   const positionId = positionOf(invite, pick);
@@ -163,17 +163,12 @@ export function joinBody(invite: Invite, pick: Pick): JoinBody | null {
   if (invite.court !== "find_later") return { positionId };
   const times = timesOf(invite, pick);
   if (times.length === 0) return null;
-  const days = new Set<string>();
-  const windows = new Set<TimeWindowId>();
-  for (const id of times) {
-    const [date, windowId] = id.split(".");
-    days.add(date);
-    windows.add(windowId as TimeWindowId);
-  }
   return {
     positionId,
-    availableDays: [...days].sort(),
-    availableTimeWindowIds: invite.timeWindowIds.filter((id) => windows.has(id)),
+    availableTimes: [...times].sort().map((id) => {
+      const [day, windowId] = id.split(".");
+      return { day, timeWindowId: windowId as TimeWindowId };
+    }),
   };
 }
 
