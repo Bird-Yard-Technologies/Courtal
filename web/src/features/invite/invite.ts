@@ -229,7 +229,12 @@ export function joinedLine(
   texts: { invite: Texts; share: ShareTexts },
   language: Language,
 ): string {
-  if (status === "requested") return format(texts.invite.waiting, { name: invite.organiserFirstName });
+  if (status === "requested") {
+    const full = spotsLeft(invite, texts.invite, language) === null;
+    return format(full ? texts.invite.waitingFull : texts.invite.waiting, {
+      name: invite.organiserFirstName,
+    });
+  }
   if (invite.court === "find_later" || !invite.startsAt) {
     return format(texts.invite.willConfirmTime, { name: invite.organiserFirstName });
   }

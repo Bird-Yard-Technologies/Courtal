@@ -164,8 +164,15 @@ class NotificationsApiTest extends GameTestSupport {
         assertThat(inbox(ioana).get("unreadCount").asInt()).isZero();
 
         ok(call(andrei.token(), "POST", "/api/v1/games/" + game.get("id").asString() + "/cancel", null));
-        assertThat(texts(mara)).first().isEqualTo("game_cancelled: Andrei a anulat Fotbal 6v6");
-        assertThat(texts(ioana)).first().isEqualTo("game_cancelled: Andrei cancelled Football 6v6");
+        assertThat(texts(mara))
+                .first()
+                .isEqualTo(
+                        "game_cancelled: Andrei a anulat Fotbal 6v6: " + day + ", la 20:30, " + venueName(game) + ".");
+        assertThat(texts(ioana))
+                .first()
+                .isEqualTo("game_cancelled: Andrei cancelled Football 6v6: "
+                        + tomorrow.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)) + " at 20:30, "
+                        + venueName(game) + ".");
         assertThat(inbox(andrei).get("unreadCount").asInt()).isZero();
     }
 
@@ -183,8 +190,12 @@ class NotificationsApiTest extends GameTestSupport {
                         .statusCode())
                 .isEqualTo(204);
 
-        assertThat(texts(mara)).first().isEqualTo("game_cancelled: Organizatorul a anulat Fotbal 6v6");
-        assertThat(texts(ioana)).first().isEqualTo("game_cancelled: The organiser cancelled Football 6v6");
+        assertThat(texts(mara).getFirst())
+                .startsWith("game_cancelled: Organizatorul a anulat Fotbal 6v6: ")
+                .endsWith(", la 19:00, " + venueName(game) + ".");
+        assertThat(texts(ioana).getFirst())
+                .startsWith("game_cancelled: The organiser cancelled Football 6v6: ")
+                .endsWith(" at 19:00, " + venueName(game) + ".");
         assertThat(status(game)).isEqualTo("cancelled");
         assertThat(status(played)).isNotEqualTo("cancelled");
         assertThat(status(maras)).isEqualTo("scheduled");
@@ -224,7 +235,7 @@ class NotificationsApiTest extends GameTestSupport {
         assertThat(texts(mara)).hasSize(before + 1).first().asString().startsWith("game_changed: ");
         body.withArray("namedPlayers").remove(1);
         ok(call(andrei.token(), "PUT", path, body));
-        assertThat(texts(mara)).first().isEqualTo("removed_from_game: Andrei te-a scos din Fotbal 6v6");
+        assertThat(texts(mara).getFirst()).isEqualTo("removed_from_game: Andrei te-a scos din Fotbal 6v6");
 
         // Put back by an edit, and out by herself.
         body.withArray("namedPlayers")

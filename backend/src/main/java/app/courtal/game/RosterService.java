@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -129,6 +130,25 @@ public class RosterService {
         games.saveAndFlush(game);
         events.publishEvent(new GameEvents.JoinRequested(game.getId(), m.getId(), userId, m.getSource()));
         return m;
+    }
+
+    /**
+     * Whoever blocks an organiser no longer wants to play with them: a request still waiting is taken back, so it
+     * cannot be accepted any more (COURTAL-384). A spot they already have stays, theirs to leave.
+     */
+    @EventListener
+    @Transactional
+    public void on(Blocks.PlayerBlocked e) {
+        for (UUID gameId : games.requestedGames(e.blocker(), e.blocked())) {
+            Game game = games.lockById(gameId).orElseThrow();
+            active(game, e.blocker())
+                    .filter(m -> m.getStatus() == MembershipStatus.requested)
+                    .ifPresent(m -> {
+                        m.setStatus(MembershipStatus.left);
+                        games.saveAndFlush(game);
+                        events.publishEvent(new GameEvents.RequestCancelled(game.getId(), m.getId(), e.blocker()));
+                    });
+        }
     }
 
     /**

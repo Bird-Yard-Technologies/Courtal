@@ -4,7 +4,13 @@ import type { AuthFailure } from "./auth-api";
 import { checkEmail, checkPassword, PASSWORD_MIN } from "./validate";
 
 /** What the form shows: a line under a field, or one under both for what is not about a field. */
-export type FormErrors = { email?: string; password?: string; form?: string };
+export type FormErrors = {
+  email?: string;
+  password?: string;
+  form?: string;
+  /** The email has an account: the form offers to sign in with it (COURTAL-384). */
+  taken?: boolean;
+};
 
 type Texts = Messages["auth"];
 
@@ -37,7 +43,7 @@ export function errorsFor(failure: AuthFailure, mode: AuthMode, t: Texts): FormE
       return errors;
     }
     case "email-taken":
-      return { email: t.emailTaken };
+      return { email: t.emailTaken, taken: true };
     case "wrong":
       return { password: t.wrong };
     case "too-many":

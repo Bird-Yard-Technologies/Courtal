@@ -607,7 +607,9 @@ function Footer({
   if (game.myStatus === "requested") {
     return (
       <div className={styles.pending} aria-live="polite">
-        <span className={styles.pendingText}>{format(t.waiting, { name: game.organiser.firstName })}</span>
+        <span className={styles.pendingText}>
+          {format(game.spotsOpen > 0 ? t.waiting : t.waitingFull, { name: game.organiser.firstName })}
+        </span>
         <button
           type="button"
           className={styles.rowButton}

@@ -277,6 +277,10 @@ describe("joining and after", () => {
     expect(joinedLine(footballInvite(), "requested", ref, texts, "en")).toBe(
       "Waiting for Andrei to accept you",
     );
+    // It filled up while they waited (COURTAL-384).
+    expect(joinedLine(footballInvite({ openPositions: [] }), "requested", ref, texts, "en")).toBe(
+      "The game is full. Andrei can accept you if a spot opens.",
+    );
   });
 
   it("links the venue in Google Maps and the game's calendar file", () => {

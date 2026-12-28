@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
-import { Sheet } from "@/components/sheet";
+import { replaceSheet, Sheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { SESSION_EXPIRED, SESSION_PARAM } from "@/lib/session-paths";
 
@@ -59,6 +59,12 @@ function AuthSheet({ mode, management = false }: { mode: AuthMode; management?: 
   );
 }
 
+/**
+ * The email typed in Create account when it turned out to have an account, for Welcome back to start with.
+ * Kept here and not in the sheet's address, which must not hold an email.
+ */
+let handedOver = "";
+
 type AuthFormProps = {
   mode: AuthMode;
   management: boolean;
@@ -72,7 +78,7 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   const t = useMessages().auth;
   const language = useLanguage();
   const signup = mode === "signup";
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => (signup ? "" : handedOver));
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const emailField = useRef<HTMLInputElement>(null);
@@ -82,6 +88,11 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   const [ended] = useState(
     () => !signup && new URLSearchParams(window.location.search).get(SESSION_PARAM) === SESSION_EXPIRED,
   );
+
+  // Only for the sheet opened by "Sign in": the next time it starts empty.
+  useEffect(() => {
+    handedOver = "";
+  }, []);
 
   // Google's button hands its ID token to whichever sheet is open.
   useEffect(
@@ -132,6 +143,12 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
     }
     setBusy(false);
     show(errorsFor(result, mode, t));
+  }
+
+  /** The email has an account: Welcome back takes this sheet's place, with the email and the page they came for. */
+  function signInInstead() {
+    handedOver = email;
+    replaceSheet(SIGN_IN_SHEET);
   }
 
   /** The prototype's "Reset link sent": the link goes to the email typed in the field. */
@@ -196,7 +213,9 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
-                if (errors.email || errors.form) setErrors({ ...errors, email: undefined, form: undefined });
+                if (errors.email || errors.form) {
+                  setErrors({ ...errors, email: undefined, form: undefined, taken: undefined });
+                }
               }}
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={errors.email ? `${formId}-email-error` : undefined}
@@ -205,6 +224,11 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
               <p id={`${formId}-email-error`} className={styles.fieldError}>
                 {errors.email}
               </p>
+            ) : null}
+            {errors.taken ? (
+              <button type="button" className={styles.signInInstead} onClick={signInInstead}>
+                {t.signIn}
+              </button>
             ) : null}
           </div>
           <div className={styles.field}>
