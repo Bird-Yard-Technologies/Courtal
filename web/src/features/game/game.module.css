@@ -269,6 +269,27 @@ button.maps {
   text-align: left;
 }
 
+.times li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+}
+
+.timeCount {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.timesNote {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--color-ink-2);
+}
+
 button.player {
   cursor: pointer;
 }

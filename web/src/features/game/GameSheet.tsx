@@ -48,6 +48,7 @@ import {
   showsPicker,
   sportImage,
   spotOffers,
+  timeLabel,
   validPick,
   type GameDetail,
   type PlayerRow,
@@ -501,6 +502,10 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               </section>
             ) : null}
 
+            {!game.startsAt && game.status === "scheduled" ? (
+              <PlayersTimes game={game} mine={mine} reference={reference} />
+            ) : null}
+
             {mine ? (
               <OrganiserBody
                 game={game}
@@ -810,5 +815,47 @@ function ChatIcon() {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+/**
+ * A game without a time: when its players can play, the time that suits most of them first (COURTAL-382). The
+ * organiser picks the hour from it, by editing the game.
+ */
+function PlayersTimes({
+  game,
+  mine,
+  reference,
+}: {
+  game: GameDetail;
+  mine: boolean;
+  reference: GameSheetReference;
+}) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const times = game.playersTimes ?? [];
+  if (!times.length && !mine) return null;
+  return (
+    <section aria-labelledby={`times-${game.id}`}>
+      <h3 id={`times-${game.id}`} className={styles.orgLine}>
+        {t.whenTheyCan}
+      </h3>
+      {times.length ? (
+        <ul className={`${styles.players} ${styles.times}`} aria-labelledby={`times-${game.id}`}>
+          {times.map((time) => (
+            <li key={`${time.day} ${time.timeWindowId}`}>
+              <span className={styles.playerText}>
+                <span className={styles.playerName}>{timeLabel(time, reference, language)}</span>
+                <span className={styles.playerSub}>{time.firstNames.join(", ")}</span>
+              </span>
+              <span className={styles.timeCount}>
+                {format(t.canOf, { n: time.firstNames.length, total: game.playersWithTimes ?? 0 })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {mine ? <p className={styles.timesNote}>{times.length ? t.pickTheHour : t.nobodyPicked}</p> : null}
+    </section>
   );
 }

@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.api.model.AvailableTimeDto;
 import app.courtal.api.model.CourtStatusDto;
 import app.courtal.api.model.GameDetailDto;
 import app.courtal.api.model.GameStatusDto;
@@ -9,6 +10,7 @@ import app.courtal.api.model.LevelIdDto;
 import app.courtal.api.model.MyGameStatusDto;
 import app.courtal.api.model.OpenPositionDto;
 import app.courtal.api.model.PlayerSummaryDto;
+import app.courtal.api.model.PlayersTimeDto;
 import app.courtal.api.model.VenueDto;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.reference.ReferenceData;
@@ -16,6 +18,8 @@ import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -175,6 +179,10 @@ public class GameSheet {
                 attendances.mine(game, viewer),
                 game.getNotes());
         dto.courtBooking(courts.view(game, organiserView));
+        Map<UUID, List<AvailableTimeDto>> times = mapper.times(game, shown);
+        if (organiserView || accepted.stream().anyMatch(m -> viewer.equals(m.getUserId()))) {
+            playersTimes(dto, times, accepted, names, ro);
+        }
         dto.turnedDown(mine == null && viewer != null && game.turnedDown(viewer));
         if (organiserView) {
             // Where each person asking likes to play in this sport (COURTAL-191), for the organiser only.
@@ -195,10 +203,36 @@ public class GameSheet {
                                     GameMapper.utc(m.getCreatedAt()),
                                     JoinRequestDto.SourceEnum.fromValue(
                                             m.getSource().name()))
-                            .positionFull(isFull(game, rows, m.getPositionId())))
+                            .positionFull(isFull(game, rows, m.getPositionId()))
+                            .availableTimes(times.getOrDefault(m.getId(), List.of())))
                     .toList());
         }
         return dto;
+    }
+
+    /** When the players can play, in a game still without a time: the time that suits most of them first. */
+    private void playersTimes(
+            GameDetailDto dto,
+            Map<UUID, List<AvailableTimeDto>> times,
+            List<Membership> accepted,
+            Map<UUID, String> names,
+            boolean ro) {
+        Map<AvailableTimeDto, List<String>> byTime = new LinkedHashMap<>();
+        int answered = 0;
+        for (Membership m : accepted) {
+            List<AvailableTimeDto> mine = times.getOrDefault(m.getId(), List.of());
+            answered += mine.isEmpty() ? 0 : 1;
+            mine.forEach(t -> byTime.computeIfAbsent(t, k -> new ArrayList<>())
+                    .add(GameMapper.player(m, names, ro).getFirstName()));
+        }
+        dto.playersWithTimes(answered);
+        dto.playersTimes(byTime.entrySet().stream()
+                .sorted(Comparator.<Map.Entry<AvailableTimeDto, List<String>>>comparingInt(
+                                e -> -e.getValue().size())
+                        .thenComparing(e -> e.getKey().getDay())
+                        .thenComparing(e -> e.getKey().getTimeWindowId()))
+                .map(e -> new PlayersTimeDto(e.getKey().getDay(), e.getKey().getTimeWindowId(), e.getValue()))
+                .toList());
     }
 
     /** Accepted players in this position, or in the game when positions are off. */

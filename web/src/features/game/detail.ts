@@ -51,6 +51,15 @@ export function totalSpots(game: GameDetail): number {
   return game.players.filter((player) => !player.leftLate).length + game.spotsOpen;
 }
 
+/** A time of day as the players picked it: "Sat 12 Dec, evening". */
+export function timeLabel(
+  time: { day: string; timeWindowId: string },
+  ref: GameSheetReference,
+  language: Language,
+): string {
+  return `${shortDate(time.day, language)}, ${ref.timeWindows[time.timeWindowId] ?? ""}`;
+}
+
 /** The four boxes under the hero: When, Format, Level, Spots open. */
 export function infoGrid(
   game: GameDetail,

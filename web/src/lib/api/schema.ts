@@ -5070,6 +5070,21 @@ export interface components {
             source: "invite_link" | "public_list";
             /** @description True when the position filled up; the organiser sheet then offers no Accept. */
             positionFull?: boolean;
+            /** @description A game without a time only, for someone who came with the link (COURTAL-382). When they can play. */
+            availableTimes?: components["schemas"]["AvailableTime"][];
+        };
+        AvailableTime: {
+            /** Format: date */
+            day: string;
+            timeWindowId: components["schemas"]["TimeWindowId"];
+        };
+        /** @description A day and time of day that players of a game without a time picked. */
+        PlayersTime: {
+            /** Format: date */
+            day: string;
+            timeWindowId: components["schemas"]["TimeWindowId"];
+            /** @description The accepted players who can play then. Never empty. */
+            firstNames: string[];
         };
         /**
          * @description The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
@@ -5153,6 +5168,17 @@ export interface components {
             notes: string | null;
             /** @description The court booked for it; left out when none is. */
             courtBooking?: components["schemas"]["GameCourt"];
+            /**
+             * @description A game without a time (`court: find_later`): when its accepted players can play, the time that suits most
+             *     first (COURTAL-382). For the organiser and the accepted players; empty for anyone else and other games.
+             *     The organiser and friends added by name do not pick.
+             */
+            playersTimes?: components["schemas"]["PlayersTime"][];
+            /**
+             * Format: int32
+             * @description How many accepted players picked at least one time that is still offered.
+             */
+            playersWithTimes?: number;
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
