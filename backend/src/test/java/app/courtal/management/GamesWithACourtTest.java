@@ -287,6 +287,7 @@ class GamesWithACourtTest extends ManagementTestSupport {
                 .isEmpty();
         assertThat(plans(vlad, "18:30", "")).as("somebody else's").isEmpty();
 
+        store.addCourt(club.venueId(), "Teren 2", List.of("tennis"), "clay", false, 100);
         booked(vlad, "19:00");
         JsonNode court = plans(vlad, "19:30", "");
         assertThat(court).hasSize(1);
