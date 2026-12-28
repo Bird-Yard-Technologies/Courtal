@@ -15,7 +15,7 @@ import {
   TextArea,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
-import { format, plural, type Messages } from "@/i18n";
+import { format, type Messages } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -27,6 +27,7 @@ import { useFormSteps } from "@/lib/use-form-steps";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
+import { plural } from "@/features/games/card";
 import { offerPush } from "@/features/notifications/push-offer";
 import { useMyGroups } from "@/features/groups/groups-api";
 import { rememberGame } from "@/features/share/game-cache";
