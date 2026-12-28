@@ -234,7 +234,7 @@ test("your courts come first on the Games tab, and the next one is on Home (COUR
   const courts = page.getByRole("region", { name: "Your courts" });
   await expect(courts.getByRole("listitem")).toHaveCount(3);
   const top = async (of: ReturnType<typeof page.getByRole>) => (await of.boundingBox())!.y;
-  expect(await top(courts)).toBeLessThan(await top(page.getByRole("heading", { name: "Players needed" })));
+  expect(await top(courts)).toBeLessThan(await top(page.getByRole("radio", { name: "Calendar" })));
   await expectLayoutOk(page);
   await courts.getByRole("button", { name: "Show all (4)" }).click();
   await expect(courts.getByRole("listitem")).toHaveCount(4);
