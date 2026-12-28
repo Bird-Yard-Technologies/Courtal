@@ -147,6 +147,33 @@ export function CancelQuestion({
   );
 }
 
+/** Asked before money is marked as given back, since that cannot be taken back (COURTAL-410). */
+export function GaveBackQuestion({
+  booking,
+  open,
+  onCancel,
+  onConfirm,
+}: {
+  booking: CourtBooking;
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useMessages().management;
+  const sum = format(t.lei, { n: toReturn(booking) });
+  return (
+    <ConfirmDialog
+      open={open}
+      title={format(t.gaveBackTitle, { sum })}
+      body={format(t.gaveBackBody, { name: booking.customerName ?? t.noName })}
+      cancelLabel={t.notYet}
+      confirmLabel={t.gaveBackYes}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
 /** Who made a booking and who changed it last, and when (COURTAL-332). */
 function History({ booking }: { booking: CourtBooking }) {
   const t = useMessages().management;
@@ -211,6 +238,8 @@ export function BookingCard({
   const started = booking.noShow || Date.parse(booking.startsAt) <= now.getTime();
 
   /** The button goes away once it is saved, so the keyboard moves to the card it was in. */
+  /** The button of "Am dat înapoi", while its question is open. */
+  const [giving, setGiving] = useState<HTMLElement | null>(null);
   function settle(button: HTMLElement, call: () => Promise<Outcome<CourtBooking>>) {
     const card = button.closest<HTMLElement>('[role="dialog"]');
     void run(call, (settled) => {
@@ -276,7 +305,7 @@ export function BookingCard({
         <Button
           variant="primary"
           aria-busy={busy || undefined}
-          onClick={(event) => settle(event.currentTarget, () => gaveBack(booking))}
+          onClick={(event) => setGiving(event.currentTarget)}
         >
           {format(t.gaveBack, { sum: lei(back) })}
         </Button>
@@ -306,6 +335,15 @@ export function BookingCard({
       </div>
       <Problem text={problem} />
       {/* Inside the card, so a click in the question does not close it. */}
+      <GaveBackQuestion
+        booking={booking}
+        open={giving !== null}
+        onCancel={() => setGiving(null)}
+        onConfirm={() => {
+          if (giving) settle(giving, () => gaveBack(booking));
+          setGiving(null);
+        }}
+      />
       <CancelQuestion
         booking={booking}
         open={asking}

@@ -9,6 +9,7 @@ import { bucharestDate, bucharestTime } from "@/lib/dates";
 
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
+import { GaveBackQuestion } from "./cards";
 import { dayTitle, isFree, phoneText, toReturn, type CourtBooking, type Schedule } from "./day";
 import { gaveBack, restoreBooking, restoreFollowing, type Outcome } from "./schedule";
 
@@ -42,6 +43,8 @@ export function CancelledBookings({
   const language = useLanguage();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  /** What is marked as given back, once the staff say yes, and where the keyboard goes then. */
+  const [giving, setGiving] = useState<{ booking: CourtBooking; list?: HTMLElement | null } | null>(null);
   const [open, setOpen] = useState(show !== undefined);
 
   async function run<T>(
@@ -105,14 +108,12 @@ export function CancelledBookings({
                   <Button
                     aria-label={`${format(t.gaveBack, { sum: back })}, ${name}`}
                     aria-busy={busy === booking.id || undefined}
-                    onClick={(event) => {
-                      // The button goes away, so the keyboard goes to the list's own.
-                      const list = event.currentTarget.closest("details")?.querySelector("summary");
-                      void run(booking, gaveBack, (settled) => {
-                        list?.focus();
-                        onChanged(settled);
-                      });
-                    }}
+                    onClick={(event) =>
+                      setGiving({
+                        booking,
+                        list: event.currentTarget.closest("details")?.querySelector("summary"),
+                      })
+                    }
                   >
                     {format(t.gaveBack, { sum: back })}
                   </Button>
@@ -149,6 +150,22 @@ export function CancelledBookings({
       <p role="alert" className={styles.toCallProblem}>
         {problem}
       </p>
+      {giving && (
+        <GaveBackQuestion
+          booking={giving.booking}
+          open
+          onCancel={() => setGiving(null)}
+          onConfirm={() => {
+            const { booking, list } = giving;
+            setGiving(null);
+            void run(booking, gaveBack, (settled) => {
+              // The button goes away, so the keyboard goes to the list's own.
+              list?.focus();
+              onChanged(settled);
+            });
+          }}
+        />
+      )}
     </details>
   );
 }

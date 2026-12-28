@@ -572,6 +572,9 @@ export function BookingPanel({
         setErrors({ time: format(t.taken, { court: courtName }) });
         timeField.current?.focus();
         return onStale();
+      case "court-gone":
+        setErrors({ all: format(t.courtGone, { court: courtName }) });
+        return onStale();
       case "invalid":
         if (outcome.fields.includes("customerPhone")) {
           setErrors({ phone: t.phoneInvalid });
@@ -689,7 +692,12 @@ export function BookingPanel({
         () => changeBooking(open.booking.id, patch),
         (booking) => {
           const saved = savedText(t.changesSaved, booking);
-          onSaved({ bookings: [booking] }, moved ? toldBy(saved, booking, t.callThem) : saved);
+          // A move says the new price too; a price alone is not written to anyone.
+          const untold = !moved && booking.source !== "manual" && booking.priceRon !== booked?.priceRon;
+          onSaved(
+            { bookings: [booking] },
+            moved ? toldBy(saved, booking, t.callThem) : untold ? `${saved}. ${t.priceNotTold}` : saved,
+          );
         },
         allMove,
       );

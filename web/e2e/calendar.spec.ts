@@ -588,6 +588,13 @@ test("what was collected stays when a booking gets longer or is cancelled (COURT
   const shorter = card(page, "Radu I.");
   await expect(shorter.getByText("Acum costă 120 lei. De dat înapoi: 60 lei.")).toBeVisible();
   await shorter.getByRole("button", { name: "Am dat înapoi 60 lei" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Ai dat înapoi 60 lei?" })
+    .getByRole("button", { name: "Încă nu" })
+    .click();
+  await expect(shorter.getByText("Acum costă 120 lei. De dat înapoi: 60 lei.")).toBeVisible();
+  await shorter.getByRole("button", { name: "Am dat înapoi 60 lei" }).click();
+  await page.getByRole("button", { name: "Da, i-am dat" }).click();
   await expect(shorter.getByText(/De dat înapoi/)).toHaveCount(0);
   expect(calendar.changes.at(-1)?.body).toEqual({ version: 1, gaveBack: true });
   await page.keyboard.press("Escape");
@@ -601,6 +608,7 @@ test("what was collected stays when a booking gets longer or is cancelled (COURT
   await page.getByText("O rezervare anulată").click();
   await expectLayoutOk(page);
   await page.getByRole("button", { name: "Am dat înapoi 120 lei, Ana T." }).click();
+  await page.getByRole("button", { name: "Da, i-am dat" }).click();
   await expect(page.getByText(/De dat înapoi/)).toHaveCount(0);
   await expect(page.getByText("O rezervare anulată")).toBeVisible();
 });
@@ -651,4 +659,47 @@ test("money taken today for another day is said next to the day's bookings (COUR
   await page.reload();
   await expect(page.getByText("Încasat: 120 lei (numerar 120 lei)")).toBeVisible();
   await expect(page.getByText(/Primit azi/)).toHaveCount(0);
+});
+
+test("customers leave the screen when the access was taken away (COURTAL-410)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/");
+  await tile(page, "Iarina").click();
+  const refused = {
+    status: 403,
+    contentType: "application/problem+json",
+    body: JSON.stringify({
+      type: "https://courtal.app/problems/not-a-venue-admin",
+      title: "No",
+      status: 403,
+    }),
+  };
+  await page.route("**/api/v1/management/**", (route) => route.fulfill(refused));
+  await card(page, "Iarina").getByRole("button", { name: "Anulează" }).click();
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  await expect(page.getByText(/Contul acesta nu/)).toBeVisible();
+  await expect(tile(page, "Iarina")).toHaveCount(0);
+});
+
+test("a court removed meanwhile is said once, and leaves the choices (COURTAL-410)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/");
+  const spot = await spotAt(page, 1, "12:15");
+  await page.mouse.click(spot.x, spot.y);
+  const open = page.locator('section[role="dialog"]');
+  await open.getByLabel("Nume", { exact: true }).fill("Dan P.");
+  await page.route("**/api/v1/management/bookings", (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/problem+json",
+      body: JSON.stringify({
+        type: "https://courtal.app/problems/court-not-found",
+        title: "No",
+        status: 404,
+      }),
+    }),
+  );
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open.getByText("Teren 1 nu mai e în calendar. Alege alt teren.")).toBeVisible();
+  await expect(open.getByLabel("Nume", { exact: true })).toHaveValue("Dan P.");
 });

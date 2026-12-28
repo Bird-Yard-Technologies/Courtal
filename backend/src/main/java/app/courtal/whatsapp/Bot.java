@@ -36,6 +36,9 @@ import org.springframework.stereotype.Component;
 @Component
 class Bot implements MessageHandler {
 
+    /** Upcoming at one venue, as the calendar allows (PlayerBookings). */
+    private static final int MOST_BOOKINGS = 10;
+
     private static final Logger log = LoggerFactory.getLogger(Bot.class);
 
     /** Times per list: Meta allows 10 rows, and the last two are "Later" and "Another day". */
@@ -2181,6 +2184,14 @@ class Bot implements MessageHandler {
             }
         }
         Venue venue = found.get();
+        // Said before they choose anything, not after the last yes (COURTAL-410).
+        if (calendar.upcoming("+" + chat.phone).stream()
+                        .filter(b -> b.venueId().equals(venue.id()))
+                        .count()
+                >= MOST_BOOKINGS) {
+            tooMany(chat, venue);
+            return;
+        }
         String hello = chat.hello;
         switch (chat.step) {
             case SPORT -> {
@@ -2582,18 +2593,22 @@ class Bot implements MessageHandler {
             return;
         }
         if ("too-many-bookings".equals(o.refusal())) {
-            chat.restart(true);
-            menu(
-                    chat,
-                    t(
-                            chat,
-                            "You already have 10 upcoming bookings at " + venue.name()
-                                    + ", so nothing was booked. You can cancel one from My bookings. ",
-                            "Ai deja 10 rezervări viitoare la " + venue.name()
-                                    + ", așa că nu am rezervat nimic. Poți anula una din „Rezervările mele”. "));
+            tooMany(chat, venue);
             return;
         }
         gone(chat, m, "slot-taken".equals(o.refusal()));
+    }
+
+    private void tooMany(Chat chat, Venue venue) {
+        chat.restart(true);
+        menu(
+                chat,
+                t(
+                        chat,
+                        "You already have 10 upcoming bookings at " + venue.name()
+                                + ", the most there can be. You can cancel one from My bookings. ",
+                        "Ai deja 10 rezervări viitoare la " + venue.name()
+                                + ", cât se poate cel mult. Poți anula una din „Rezervările mele”. "));
     }
 
     /** The time cannot be booked: says why, and shows the ones that can. */

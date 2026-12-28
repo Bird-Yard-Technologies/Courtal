@@ -285,6 +285,39 @@ class CalendarEventsTest extends IntegrationTest {
         assertThat(buttons()).containsExactly("c:" + b.id(), "menu:mine");
     }
 
+    /** COURTAL-410. */
+    @Test
+    void aMoveCorrectedAtOnceIsOneMessageOrNone() {
+        UUID one = store.booking(whatsappBooking("19:00").id()).orElseThrow().id();
+        CalendarStore.Booking b = store.booking(one).orElseThrow();
+        UUID first = b.courtId();
+        move(b);
+        bookings.change(
+                venue,
+                one,
+                new CalendarBookings.BookingChange(
+                        b.version() + 1, null, null, null, null, at("21:00"), null, null, null));
+        dispatcher.dispatch();
+        assertThat(texts())
+                .singleElement()
+                .satisfies(t -> assertThat(t).contains("21:00-22:00").contains("19:00-20:00"));
+
+        // To another hour and back: they never knew.
+        bookings.change(
+                venue,
+                one,
+                new CalendarBookings.BookingChange(
+                        b.version() + 2, null, null, first, null, at("19:00"), null, null, null));
+        bookings.change(
+                venue,
+                one,
+                new CalendarBookings.BookingChange(
+                        b.version() + 3, null, null, two, null, at("21:00"), null, null, null));
+        dispatcher.dispatch();
+        assertThat(texts()).hasSize(1);
+        assertThat(waiting()).isZero();
+    }
+
     /** COURTAL-371. */
     @Test
     void aMoveSaysANewPriceAndOffersNoCancellingThatIsTooLate() {
