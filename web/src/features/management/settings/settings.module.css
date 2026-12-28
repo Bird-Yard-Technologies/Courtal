@@ -246,10 +246,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
 }
 
+/* As wide as this when there is room: with large text on a phone, both hours share the line. */
 .part select {
-  min-width: 6.25rem;
+  width: 100%;
+  min-width: min(6.25rem, 36vw);
 }
 
 /* ---------- Bookings left outside ---------- */

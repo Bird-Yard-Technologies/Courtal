@@ -165,6 +165,15 @@
   min-width: 2.75rem;
 }
 
+/* With large text on a phone the choices go on more lines, and never break inside a word. */
+.fit.fit {
+  flex-wrap: wrap;
+}
+
+.fit.fit button > span {
+  overflow-wrap: normal;
+}
+
 .fit.fit button > span {
   padding-inline: 0.875rem;
 }
