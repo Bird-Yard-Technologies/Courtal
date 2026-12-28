@@ -661,6 +661,7 @@
     "save": "Salvează modificările",
     "saved": "Meci actualizat",
     "saveFailed": "Meciul nu a putut fi actualizat. Încearcă din nou.",
+    "changedMeanwhile": "Meciul a fost schimbat între timp. Verifică-l, apoi salvează din nou.",
     "spotTaken": "Jucătorii care sunt deja în meci își păstrează locurile. Lasă-le loc.",
     "loadFailed": "Meciul nu a putut fi încărcat.",
     "forGroup": "Pentru un grup",

@@ -590,6 +590,9 @@ export interface paths {
          *
          *     When a game with a court booked goes to another time or place, `courtBooking` has to say what happens to the
          *     court; without it the answer is `court-booked` and nothing is changed.
+         *
+         *     With `basedOn`, an edit of a game that was changed since it was read is refused with `game-changed`, so that it
+         *     does not undo the other change.
          */
         put: operations["updateGame"];
         post?: never;
@@ -5366,6 +5369,11 @@ export interface components {
         };
         /** @description The Organise form. Creating and editing a game send the same fields. */
         GameInput: {
+            /**
+             * @description Only for an edit: the `Game.revision` the form was filled in from. Left out, the edit is saved whatever
+             *     changed meanwhile.
+             */
+            basedOn?: string | null;
             sportId: string;
             /** @description A format of the sport, for example `6v6`. */
             formatId: string;
@@ -5579,6 +5587,11 @@ export interface components {
             notes: string | null;
             /** @description The court booked for it; left out when none is. */
             courtBooking?: components["schemas"]["GameCourt"];
+            /**
+             * @description Changes whenever something `GameInput` holds does; people joining do not change it. Send it as
+             *     `GameInput.basedOn` with an edit.
+             */
+            revision?: string;
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -7942,7 +7955,8 @@ export interface components {
             };
         };
         /**
-         * @description The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
+         * @description The game was changed since it was read (`game-changed`, only with `basedOn`): load it again. Or the change would
+         *     push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
          *     or already happened (`game-past`). Its court is booked for the old time (`court-booked`), or cannot be had, with
          *     the types of `CourtBookingRefused`.
          */

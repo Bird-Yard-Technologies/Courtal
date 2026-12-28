@@ -39,7 +39,33 @@ export function hidesRepeat(game: Game | null | undefined, scope: EditScope): bo
 
 /** What Save changes sends: an edit that cannot change how the game repeats sends that as the game has it. */
 export function editInput(input: GameInput, game: Game, scope: EditScope): GameInput {
-  return hidesRepeat(game, scope) ? { ...input, repeat: game.repeat } : input;
+  return { ...input, ...(hidesRepeat(game, scope) ? { repeat: game.repeat } : {}), basedOn: game.revision };
+}
+
+/** Parts of the form that only make sense together. */
+const TOGETHER: (keyof OrganiseState)[][] = [
+  ["sportId", "formatId", "positionsOn", "slots", "openToEveryone", "closedRows", "openedRows", "groupId"],
+  ["cityId", "venueId", "venueText", "court", "day", "time", "days", "windows", "lengthMinutes", "bookCourt"],
+  ["levelId"],
+  ["repeat"],
+  ["linkJoin"],
+  ["lateCancelHours"],
+  ["notes"],
+];
+
+/**
+ * The form after the game was changed elsewhere while it was open (COURTAL-401): the game as it is now, with what the
+ * organiser changed here, unless the same part was changed there too. `before` is what the form started from.
+ */
+export function rebased(state: OrganiseState, before: OrganiseState, now: OrganiseState): OrganiseState {
+  const same = (a: OrganiseState, b: OrganiseState, keys: (keyof OrganiseState)[]) =>
+    keys.every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
+  const mine = TOGETHER.filter((keys) => !same(state, before, keys) && same(now, before, keys)).flat();
+  return {
+    ...now,
+    ...Object.fromEntries(mine.map((key) => [key, state[key]])),
+    ...(mine.includes("venueId") ? { venueFacts: state.venueFacts } : {}),
+  };
 }
 
 /** The Edit game sheet's name in the URL: `?sheet=edit:{gameId}`. */

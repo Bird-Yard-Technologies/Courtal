@@ -1126,6 +1126,9 @@ paths:
 
         When a game with a court booked goes to another time or place, `courtBooking` has to say what happens to the
         court; without it the answer is `court-booked` and nothing is changed.
+
+        With `basedOn`, an edit of a game that was changed since it was read is refused with `game-changed`, so that it
+        does not undo the other change.
       parameters:
         - name: scope
           in: query
@@ -9206,6 +9209,12 @@ components:
       description: The Organise form. Creating and editing a game send the same fields.
       required: [sportId, formatId, positionsEnabled, levelId, cityId, court, lengthMinutes, repeat, openToEveryone, publicPositionIds, linkJoin, namedPlayers]
       properties:
+        basedOn:
+          type: [string, "null"]
+          maxLength: 64
+          description: |
+            Only for an edit: the `Game.revision` the form was filled in from. Left out, the edit is saved whatever
+            changed meanwhile.
         sportId:
           type: string
         formatId:
@@ -9513,6 +9522,11 @@ components:
         courtBooking:
           $ref: "#/components/schemas/GameCourt"
           description: The court booked for it; left out when none is.
+        revision:
+          type: string
+          description: |
+            Changes whenever something `GameInput` holds does; people joining do not change it. Send it as
+            `GameInput.basedOn` with an edit.
 
     InviteMessage:
       type: object
@@ -13002,7 +13016,8 @@ components:
             detail: This link does not lead to a game. Check it with the person who sent it.
     GameConflict:
       description: |
-        The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
+        The game was changed since it was read (`game-changed`, only with `basedOn`): load it again. Or the change would
+        push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
         or already happened (`game-past`). Its court is booked for the old time (`court-booked`), or cannot be had, with
         the types of `CourtBookingRefused`.
       content:
@@ -15334,6 +15349,7 @@ components:
         code: 7KQ2
         inviteLink: https://courtal.app/g/7KQ2
         status: scheduled
+        revision: 5f1c0a9e3b7d4c2286aa10ff
         title: Football 6v6
         sportId: football
         formatId: 6v6

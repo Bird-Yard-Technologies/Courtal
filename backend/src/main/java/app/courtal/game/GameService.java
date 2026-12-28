@@ -58,6 +58,7 @@ public class GameService {
     private final GameCourts courts;
     private final PlayedWith playedWith;
     private final Blocks blocks;
+    private final GameFields fields;
 
     GameService(
             GameRepository games,
@@ -70,7 +71,8 @@ public class GameService {
             CostSplits costs,
             GameCourts courts,
             PlayedWith playedWith,
-            Blocks blocks) {
+            Blocks blocks,
+            GameFields fields) {
         this.games = games;
         this.reference = reference;
         this.jdbc = jdbc;
@@ -82,6 +84,7 @@ public class GameService {
         this.courts = courts;
         this.playedWith = playedWith;
         this.blocks = blocks;
+        this.fields = fields;
     }
 
     /**
@@ -152,6 +155,8 @@ public class GameService {
 
     @Transactional
     public Game update(UUID organiserId, UUID gameId, GameInputDto input, Scope scope) {
+        // One edit at a time, so that two sent together cannot both be the first.
+        games.lockById(gameId);
         Game game = owned(organiserId, gameId);
         if (game.getStatus() == GameStatus.finished) {
             throw new ApiException(
@@ -160,6 +165,13 @@ public class GameService {
         if (game.getStatus() != GameStatus.scheduled) {
             throw new ApiException(
                     HttpStatus.CONFLICT, "game-cancelled", "Game cancelled", "A cancelled game cannot be edited.");
+        }
+        if (input.getBasedOn() != null && !input.getBasedOn().equals(fields.revision(game))) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "game-changed",
+                    "Game changed meanwhile",
+                    "The game was changed after this form was opened. Load it again.");
         }
         List<Membership> namedBefore = game.getMemberships().stream()
                 .filter(m ->

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { organiseReference } from "@/lib/reference/seed";
 
-import { asksScope, editInput, hidesRepeat, stateFromGame, type Game } from "./edit";
+import { asksScope, editInput, hidesRepeat, rebased, stateFromGame, type Game } from "./edit";
 import { canCreate, makeReducer, toGameInput } from "./form";
 
 const reference = organiseReference("en");
@@ -290,5 +290,34 @@ describe("Edit game", () => {
       // Football 5v5 has no midfielders: the server refuses that, and the form still shows who is in.
       expect(change(state, { type: "format", formatId: "5v5" }).slots.flat()).toContainEqual(theirs);
     });
+  });
+});
+
+describe("a game changed on another device while its form was open (COURTAL-401)", () => {
+  const before = stateFromGame(reference, football(), TODAY);
+  const later = stateFromGame(
+    reference,
+    football({
+      startsAt: "2026-12-13T08:00:00Z",
+      endsAt: "2026-12-13T10:00:00Z",
+      venue: { id: "gheorgheni", name: "Baza Sportivă Gheorgheni" },
+    }),
+    TODAY,
+  );
+
+  it("keeps the new time and place, and what was typed here", () => {
+    const merged = rebased({ ...before, notes: "Aduceți mingi." }, before, later);
+    expect(merged).toMatchObject({ venueId: "gheorgheni", day: "2026-12-13", time: "10:00" });
+    expect(merged.notes).toBe("Aduceți mingi.");
+  });
+
+  it("does not put back a time that was changed there too", () => {
+    expect(rebased({ ...before, time: "21:00" }, before, later).time).toBe("10:00");
+  });
+
+  it("sends what the form started from", () => {
+    const game = football({ revision: "abc" });
+    const input = toGameInput(reference, stateFromGame(reference, game, TODAY));
+    expect(editInput(input, game, "this").basedOn).toBe("abc");
   });
 });

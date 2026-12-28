@@ -661,6 +661,7 @@
     "save": "Save changes",
     "saved": "Game updated",
     "saveFailed": "The game could not be updated. Try again.",
+    "changedMeanwhile": "The game was changed meanwhile. Check it, then save again.",
     "spotTaken": "Players already in keep their spots. Leave room for them.",
     "loadFailed": "This game could not be loaded.",
     "forGroup": "For a group",

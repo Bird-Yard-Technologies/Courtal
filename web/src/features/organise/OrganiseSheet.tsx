@@ -41,6 +41,7 @@ import {
   EDIT_SHEET,
   editInput,
   hidesRepeat,
+  rebased,
   stateFromGame,
   type EditScope,
   type Game,
@@ -375,6 +376,17 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         showToast(t.saved);
         // Back to the organiser sheet, which loads the game again.
         closeSheet();
+      } else if ((error as Problem | undefined)?.type?.endsWith("/game-changed") && today) {
+        // Changed on another device since the form was opened: it shows the game as it is now, to be saved again.
+        const { data: now } = await api.GET("/api/v1/games/{gameId}", {
+          params: { path: { gameId: editId } },
+        });
+        if (now) {
+          const before = stateFromGame(reference, edited, today);
+          dispatch({ type: "reset", state: rebased(state, before, stateFromGame(reference, now, today)) });
+          setFetched({ id: editId, game: now });
+        }
+        showToast(now ? t.changedMeanwhile : t.saveFailed);
       } else if ((error as Problem | undefined)?.type?.endsWith("/spot-taken")) {
         showToast(t.spotTaken);
       } else if ((error as Problem | undefined)?.type?.endsWith("/game-cancelled")) {

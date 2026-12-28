@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class GameForms {
 
     private final GameService games;
-    private final GameSeries series;
+    private final GameFields fields;
     private final GameMapper mapper;
     private final InviteMessages messages;
     private final ReferenceData reference;
@@ -29,14 +28,14 @@ public class GameForms {
 
     GameForms(
             GameService games,
-            GameSeries series,
+            GameFields fields,
             GameMapper mapper,
             InviteMessages messages,
             ReferenceData reference,
             JsonMapper json,
             Clock clock) {
         this.games = games;
-        this.series = series;
+        this.fields = fields;
         this.mapper = mapper;
         this.messages = messages;
         this.reference = reference;
@@ -51,51 +50,7 @@ public class GameForms {
     @Transactional(readOnly = true)
     public GameInputDto of(UUID organiserId, UUID gameId) {
         Game g = games.get(organiserId, gameId);
-        Map<String, Object> f = new LinkedHashMap<>();
-        f.put("sportId", g.getSportId());
-        f.put("formatId", g.getFormatId());
-        f.put("positionsEnabled", g.isPositionsEnabled());
-        f.put("levelId", g.getLevelId());
-        f.put("cityId", g.getCityId());
-        f.put("venueId", g.getVenueId());
-        String typed = g.getVenueId() != null ? null : g.typedVenue();
-        f.put("customVenueName", typed == null || typed.isBlank() ? null : typed);
-        f.put("court", g.getCourt().name());
-        ZonedDateTime start = g.getStartsAt() == null ? null : g.getStartsAt().atZone(GameService.CLUJ);
-        f.put("day", start == null ? null : start.toLocalDate().toString());
-        f.put("startTime", start == null ? null : start.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
-        f.put(
-                "candidateDays",
-                g.getCandidateDays().stream().map(LocalDate::toString).toList());
-        f.put("timeWindowIds", List.copyOf(g.getTimeWindowIds()));
-        f.put("lengthMinutes", g.getLengthMinutes());
-        f.put("repeat", (g.getSeriesId() == null ? g.getRepeat() : series.repeatOf(g.getSeriesId())).name());
-        f.put("openToEveryone", g.isOpenToEveryone());
-        f.put("publicPositionIds", List.copyOf(g.getPublicPositionIds()));
-        f.put("linkJoin", g.getLinkJoin().name());
-        f.put(
-                "organiserPositionId",
-                g.getMemberships().stream()
-                        .filter(m -> m.getRole() == MembershipRole.organiser && m.isActive())
-                        .findFirst()
-                        .map(Membership::getPositionId)
-                        .orElse(null));
-        f.put(
-                "namedPlayers",
-                g.getMemberships().stream()
-                        .filter(m -> m.isActive() && m.getSource() == MembershipSource.added_by_organiser)
-                        .map(m -> {
-                            Map<String, Object> spot = new HashMap<>();
-                            spot.put("positionId", m.getPositionId());
-                            spot.put("name", m.getUserId() == null ? m.getGuestName() : null);
-                            spot.put("userId", m.getUserId());
-                            return spot;
-                        })
-                        .toList());
-        f.put("groupId", g.getGroupId());
-        f.put("lateCancelHours", g.getLateCancelHours());
-        f.put("notes", g.getNotes());
-        return json.convertValue(f, GameInputDto.class);
+        return json.convertValue(fields.of(g), GameInputDto.class);
     }
 
     /** The invite message of the organiser's game as it is now, with its link. */
