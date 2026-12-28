@@ -233,6 +233,7 @@ class DemoCalendar implements VenueCalendar {
                 b.customerName(),
                 b.customerPhone(),
                 price,
+                false,
                 false);
         bookings.add(made);
         byIdempotencyKey.put(idempotencyKey, made.id());
@@ -271,7 +272,27 @@ class DemoCalendar implements VenueCalendar {
                         b.customerName(),
                         b.customerPhone(),
                         b.priceRon(),
-                        b.member()));
+                        b.member(),
+                        b.paid()));
+    }
+
+    /** The venue marks a booking as paid. */
+    synchronized void venueIsPaid(UUID bookingId) {
+        bookings.replaceAll(b -> !b.id().equals(bookingId)
+                ? b
+                : new Booking(
+                        b.id(),
+                        b.venueId(),
+                        b.courtName(),
+                        b.sportId(),
+                        b.startsAt(),
+                        b.endsAt(),
+                        b.status(),
+                        b.customerName(),
+                        b.customerPhone(),
+                        b.priceRon(),
+                        b.member(),
+                        true));
     }
 
     @Override
@@ -302,7 +323,8 @@ class DemoCalendar implements VenueCalendar {
                     b.customerName(),
                     b.customerPhone(),
                     b.priceRon(),
-                    b.member());
+                    b.member(),
+                    b.paid());
             bookings.set(i, cancelled);
             return Outcome.of(cancelled);
         }

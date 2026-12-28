@@ -95,6 +95,9 @@ final class Chat {
     /** The hour written together with the day, until the length is known: "mâine la 7 seara". */
     String wantedTime;
 
+    /** The venues offered in the bot's last question, "v:" and the id, when this message came; never stored. */
+    List<String> offered = List.of();
+
     final boolean isNew;
 
     /** The start the player asked for, when the next list of times should begin close to it; never stored. */

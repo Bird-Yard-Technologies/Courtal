@@ -71,7 +71,8 @@ interface VenueCalendar {
             String customerName,
             String customerPhone,
             int priceRon,
-            boolean member) {}
+            boolean member,
+            boolean paid) {}
 
     /** {@code priceRon} is what the player was told, so that another price is refused; {@code null} if nothing was. */
     record NewBooking(
