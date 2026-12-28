@@ -12,7 +12,7 @@ import { BOOKING_SHEET, dayOf, span, type MyCourtBooking } from "./booking";
 import { useComingBookings } from "./use-bookings";
 
 /** How many show at first, so the games below stay in sight. */
-const SHOWN = 3;
+const SHOWN = 2;
 
 /**
  * "Your courts", first on the Games tab (COURTAL-276, COURTAL-385): the coming bookings, soonest first. Not there

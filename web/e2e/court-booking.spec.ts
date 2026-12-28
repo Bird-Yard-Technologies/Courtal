@@ -232,7 +232,7 @@ test("your courts come first on the Games tab, and the next one is on Home (COUR
   ]);
   await page.goto("/games");
   const courts = page.getByRole("region", { name: "Your courts" });
-  await expect(courts.getByRole("listitem")).toHaveCount(3);
+  await expect(courts.getByRole("listitem")).toHaveCount(2);
   const top = async (of: ReturnType<typeof page.getByRole>) => (await of.boundingBox())!.y;
   expect(await top(courts)).toBeLessThan(await top(page.getByRole("radio", { name: "Calendar" })));
   await expectLayoutOk(page);
