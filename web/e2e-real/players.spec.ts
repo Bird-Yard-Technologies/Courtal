@@ -9,6 +9,7 @@ test("a new player signs up, gets to Home and confirms the email", async ({ page
   await go(page, "/welcome");
   await page.getByRole("button", { name: "Get started", exact: true }).click();
   const form = await opened(page, "signup");
+  await form.getByRole("textbox", { name: "First name" }).fill("Ana");
   await form.getByRole("textbox", { name: "Email" }).fill(email);
   await form.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
   await form.getByRole("button", { name: "Continue", exact: true }).click();
