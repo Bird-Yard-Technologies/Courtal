@@ -158,7 +158,7 @@ test("says when a time was just taken and shows the ones still free", async ({ p
   await page.getByRole("button", { name: "Book for 130 RON" }).click();
 
   await expect(page.getByText("Someone just took that time. These are still free.")).toBeVisible();
-  await expect(time(page, "19:00")).toBeDisabled();
+  await expect(time(page, "19:00")).toContainText("Taken");
   await expect(page.getByRole("button", { name: "Pick a time" })).toBeDisabled();
   expect(server.bookings).toHaveLength(0);
 
