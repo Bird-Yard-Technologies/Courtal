@@ -18,6 +18,7 @@ import app.courtal.user.RequestLanguage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -175,10 +176,11 @@ public class Chats {
 
     /**
      * Sends a message: trimmed, plain text, at most {@value #MAX_LENGTH} characters. The chat must still be open.
-     * Everyone connected to the chat gets it once the message is saved.
+     * Everyone connected to the chat gets it once the message is saved. Sent again with the same {@code key}, because
+     * the answer was lost, it is the message already there (COURTAL-420).
      */
     @Transactional
-    public ChatMessageDto send(UUID me, UUID chatId, String raw) {
+    public ChatMessageDto send(UUID me, UUID chatId, String raw, UUID key) {
         String text = clean(raw);
         if (text.isEmpty()) {
             throw ProblemHandler.fieldProblem("text", "Write a message.");
@@ -202,6 +204,28 @@ public class Chats {
                 .stream()
                 .findFirst()
                 .orElseThrow(Chats::notFound);
+        String firstName =
+                jdbc.queryForObject("SELECT first_name FROM users WHERE id = :me", Map.of("me", me), String.class);
+        if (key != null) {
+            Optional<ChatMessageDto> sent = jdbc
+                    .query(
+                            "SELECT id, text, sent_at FROM chat_messages"
+                                    + " WHERE chat_id = :chat AND user_id = :me AND request_key = :key",
+                            Map.of("chat", chatId, "me", me, "key", key),
+                            (rs, i) -> mine(
+                                    rs.getObject("id", UUID.class),
+                                    chatId,
+                                    target.gameId(),
+                                    me,
+                                    firstName,
+                                    rs.getString("text"),
+                                    rs.getTimestamp("sent_at").toInstant()))
+                    .stream()
+                    .findFirst();
+            if (sent.isPresent()) {
+                return sent.get();
+            }
+        }
         if (target.readOnly()) {
             throw new ApiException(
                     HttpStatus.CONFLICT, "chat-closed", "Chat closed", "This chat has closed. You can still read it.");
@@ -209,16 +233,23 @@ public class Chats {
         limiter.hit("chat-send:" + me, sendLimit, sendWindow);
 
         UUID id = UUID.randomUUID();
-        Map<String, Object> p = Map.of("id", id, "chat", chatId, "me", me, "text", text, "now", Timestamp.from(now));
+        MapSqlParameterSource p = new MapSqlParameterSource(
+                        Map.of("id", id, "chat", chatId, "me", me, "text", text, "now", Timestamp.from(now)))
+                .addValue("key", key, Types.OTHER);
         jdbc.update(
-                "INSERT INTO chat_messages (id, chat_id, user_id, kind, text, sent_at)"
-                        + " VALUES (:id, :chat, :me, 'text', :text, :now)",
+                "INSERT INTO chat_messages (id, chat_id, user_id, kind, text, sent_at, request_key)"
+                        + " VALUES (:id, :chat, :me, 'text', :text, :now, :key)",
                 p);
         jdbc.update("UPDATE chats SET last_activity_at = :now WHERE id = :chat", p);
         jdbc.update("UPDATE chat_members SET last_read_at = :now WHERE chat_id = :chat AND user_id = :me", p);
 
-        String firstName =
-                jdbc.queryForObject("SELECT first_name FROM users WHERE id = :me", Map.of("me", me), String.class);
+        ChatMessageDto message = mine(id, chatId, target.gameId(), me, firstName, text, now);
+        events.publishEvent(new ChatEvents.MessageSent(chatId, target.gameId(), me, message));
+        return message;
+    }
+
+    private ChatMessageDto mine(
+            UUID id, UUID chatId, UUID gameId, UUID me, String firstName, String text, Instant sentAt) {
         ChatMessageDto message = new ChatMessageDto(
                 id,
                 chatId,
@@ -226,10 +257,9 @@ public class Chats {
                 null,
                 person(me, firstName, Language.en),
                 text,
-                now.atOffset(ZoneOffset.UTC));
+                sentAt.atOffset(ZoneOffset.UTC));
         // Everyone in the game gets this same message live, and everyone in the game may see my photo.
-        message.getSender().setAvatarUrl(photos.addressForGame(target.gameId(), me));
-        events.publishEvent(new ChatEvents.MessageSent(chatId, target.gameId(), me, message));
+        message.getSender().setAvatarUrl(photos.addressForGame(gameId, me));
         return message;
     }
 

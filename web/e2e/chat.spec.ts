@@ -91,6 +91,8 @@ type Server = {
   /** Every message the server has, in any order. */
   messages: Message[];
   sent: string[];
+  /** The key each message came with. */
+  keys: string[];
   reads: number;
   cursors: (string | null)[];
   /** The status the next sends get instead of 201. */
@@ -113,6 +115,7 @@ async function setUp(
     chat: { ...CHAT, ...changes.chat },
     messages: changes.messages ?? SCREENSHOT(),
     sent: [],
+    keys: [],
     reads: 0,
     cursors: [],
     sendStatus: null,
@@ -162,8 +165,9 @@ async function setUp(
         return;
       }
       if (request.method() === "POST") {
-        const body = request.postDataJSON() as { text: string };
+        const body = request.postDataJSON() as { text: string; requestKey: string };
         server.sent.push(body.text);
+        server.keys.push(body.requestKey);
         if (server.sendStatus) {
           const types: Record<number, string> = { 404: "chat-not-found", 409: "chat-closed" };
           await problem(server.sendStatus, types[server.sendStatus] ?? "internal");
@@ -542,6 +546,12 @@ test.describe("Chat sheet", () => {
     server.sendStatus = null;
     await field(page).press("Enter");
     await expect(messages(page).getByText("Nu a plecat")).toBeVisible();
+    // It may have arrived the first time: the same key keeps it one message, and the next one has its own.
+    await field(page).fill("Nu a plecat");
+    await field(page).press("Enter");
+    await expect.poll(() => server.keys.length).toBe(3);
+    expect(server.keys[1]).toBe(server.keys[0]);
+    expect(server.keys[2]).not.toBe(server.keys[0]);
     await expect(sheet(page).getByRole("alert")).toHaveCount(0);
   });
 

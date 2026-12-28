@@ -139,13 +139,15 @@ export type SendResult = { ok: true; message: ChatMessage } | { ok: false; why: 
 export async function sendMessage(
   chatId: string,
   text: string,
+  /** The same one when a message whose answer never came is sent again (COURTAL-420). */
+  requestKey: string,
   api: ApiClient = browserApi(),
 ): Promise<SendResult> {
   try {
     const { data, error, response } = await withSession(api, async () =>
       api.POST("/api/v1/chats/{chatId}/messages", {
         params: { path: { chatId } },
-        body: { text },
+        body: { text, requestKey },
         headers: await csrfHeaders(api),
       }),
     );

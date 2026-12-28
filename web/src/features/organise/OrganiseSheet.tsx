@@ -117,6 +117,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const reduce = useMemo(() => makeReducer(reference), [reference]);
   const [state, dispatch] = useReducer(reduce, reference, (ref) => initialState(ref));
   const touched = useRef(false);
+  const requestKey = useRef<{ of: string; id: string } | null>(null);
   const act: typeof dispatch = (action) => {
     touched.current = true;
     dispatch(action);
@@ -346,15 +347,20 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   async function create() {
     if (busy || !steps.check() || court.loading) return;
     setBusy(true);
+    const body = input();
+    // Sent again as it was after no answer came, the game may be there already: the same key keeps it one.
+    const of = JSON.stringify(body);
+    if (requestKey.current?.of !== of) requestKey.current = { of, id: crypto.randomUUID() };
     try {
       const api = browserApi();
       const { data, error, response } = await api.POST("/api/v1/games", {
-        body: input(),
+        body: { ...body, requestKey: requestKey.current.id },
         headers: await csrfHeaders(api),
       });
       if (data) {
         rememberGame(data);
         touched.current = false;
+        requestKey.current = null;
         dispatch({ type: "reset", state: initialState(reference, state.sportId, state.cityId) });
         showToast(data.courtBooking ? t.createdWithCourt : t.created);
         court.done();
