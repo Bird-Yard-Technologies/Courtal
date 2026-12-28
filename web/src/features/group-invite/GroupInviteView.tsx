@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { Wordmark } from "@/components/chrome/Wordmark";
@@ -10,9 +10,11 @@ import { Button, buttonClassName } from "@/components/controls";
 import { format } from "@/i18n/messages";
 import { useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
+import { rememberJoin, takeJoin } from "@/lib/join-later";
 import { isLanguage } from "@/lib/language";
 import { navigation, signedInHint } from "@/lib/session";
 import { welcomeAddress } from "@/lib/session-paths";
+import { ConfirmEmailToHear } from "@/features/auth/ConfirmEmailLine";
 import { SIGN_UP_SHEET } from "@/features/auth/sheet-names";
 import { InviteNotice } from "@/features/invite/InviteView";
 import styles from "@/features/invite/invite.module.css";
@@ -54,34 +56,7 @@ export function GroupInviteView({
   const [problem, setProblem] = useState<string | null>(null);
   const doneTitle = useRef<HTMLHeadingElement>(null);
 
-  // The server read the link as a signed-out visitor; a signed-in one reads it again to see where they stand.
-  useEffect(() => {
-    let current = true;
-    const read = () => {
-      if (!signedInHint()) return;
-      void loadGroupInvite(browserApi(), code).then((loaded) => {
-        if (!current) return;
-        if (loaded.kind === "ok") setInvite(loaded.invite);
-        if (loaded.kind === "missing") setGone(true);
-      });
-    };
-    read();
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) read();
-    };
-    window.addEventListener("pageshow", restored);
-    return () => {
-      current = false;
-      window.removeEventListener("pageshow", restored);
-    };
-  }, [code]);
-
   const mine: Place | null = place ?? invite.myStatus;
-  useEffect(() => {
-    if (place) doneTitle.current?.focus();
-  }, [place]);
-
-  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
 
   function toWelcome(expired: boolean) {
     const { pathname } = window.location;
@@ -104,16 +79,57 @@ export function GroupInviteView({
     } else setProblem(answer.kind === "too-many" ? t.tooMany : t.failed);
   }
 
-  async function join() {
-    if (busy) return;
-    if (!signedInHint()) {
-      toWelcome(false);
-      return;
-    }
+  async function send() {
     setBusy(true);
     setProblem(null);
     await settle(await joinGroup(browserApi(), code));
     setBusy(false);
+  }
+
+  /** Back from signing up or in after tapping Join: it goes on (COURTAL-422). */
+  const goOn = useEffectEvent((latest: GroupInvite) => {
+    if (takeJoin(`j/${code}`) && !latest.myStatus) void send();
+  });
+
+  // The server read the link as a signed-out visitor; a signed-in one reads it again to see where they stand.
+  useEffect(() => {
+    let current = true;
+    const read = () => {
+      if (!signedInHint()) return;
+      void loadGroupInvite(browserApi(), code).then((loaded) => {
+        if (!current) return;
+        if (loaded.kind === "ok") {
+          setInvite(loaded.invite);
+          goOn(loaded.invite);
+        }
+        if (loaded.kind === "missing") setGone(true);
+      });
+    };
+    read();
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) read();
+    };
+    window.addEventListener("pageshow", restored);
+    return () => {
+      current = false;
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [code]);
+
+  useEffect(() => {
+    if (place) doneTitle.current?.focus();
+  }, [place]);
+
+  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
+
+  async function join() {
+    if (busy) return;
+    if (!signedInHint()) {
+      rememberJoin(`j/${code}`);
+      toWelcome(false);
+      return;
+    }
+    await send();
   }
 
   async function answer(accept: boolean) {
@@ -185,6 +201,7 @@ export function GroupInviteView({
                 {done.title}
               </h2>
               <p className={styles.doneLine}>{done.line}</p>
+              {mine === "organiser" ? null : <ConfirmEmailToHear />}
             </div>
           ) : null}
         </div>

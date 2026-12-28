@@ -76,6 +76,25 @@ async function signedIn(page: Page, baseURL: string | undefined) {
   await page.context().addCookies([{ name: "courtal_signed_in", value: "1", url: baseURL! }]);
 }
 
+/** Just signed up: the email is not confirmed yet. */
+const ANA = {
+  id: "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63",
+  email: "ana@example.com",
+  emailConfirmedAt: null,
+  firstName: "Ana",
+  lastName: null,
+  cityId: "cluj",
+  place: null,
+  location: null,
+  mainSport: "all",
+  language: "en",
+  languageSetByHand: false,
+  avatarUrl: null,
+  sports: [],
+  signInMethods: ["email"],
+  createdAt: "2026-12-09T10:00:00Z",
+};
+
 const button = (page: Page, name: string) => page.getByRole("button", { name });
 
 test.describe("A group's link, signed out", () => {
@@ -100,6 +119,26 @@ test.describe("A group's link, signed out", () => {
     await button(page, "Ask to join").click();
     // Create account opens, and the person comes back here after.
     await expect(page).toHaveURL(/\/welcome\?next=%2Fj%2FV6MR&sheet=signup$/);
+  });
+
+  test("asks to join by itself once they are back with an account, and says to confirm the email", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page);
+    await page.goto("/j/V6MR");
+    await button(page, "Ask to join").click();
+    await expect(page).toHaveURL(/\/welcome\?next=/);
+    await signedIn(page, baseURL);
+    await page.route("**/api/v1/me", (route) => route.fulfill({ json: ANA }));
+    await page.goto("/j/V6MR");
+    await expect(page.getByRole("heading", { name: "Request sent" })).toBeVisible();
+    expect(server.joins).toBe(1);
+    await expect(page.getByText(/^Confirm ana@example\.com from the email we sent/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send the link again" })).toBeVisible();
+    await expectLayoutOk(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test("says when the link leads to no group", async ({ page }) => {

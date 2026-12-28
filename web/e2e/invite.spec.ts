@@ -185,7 +185,7 @@ test.describe("The invite page, signed out", () => {
     expect(head).toContain('property="og:locale" content="ro_RO"');
   });
 
-  test("sends you to create an account, then back with your spot still picked, and you join", async ({
+  test("sends you to create an account, then back, and joins with the spot you picked", async ({
     page,
     baseURL,
   }) => {
@@ -209,13 +209,8 @@ test.describe("The invite page, signed out", () => {
     await sheet.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await sheet.getByRole("button", { name: "Continue", exact: true }).click();
 
+    // They asked to join before signing up, so it goes on by itself (COURTAL-422).
     await expect(page).toHaveURL(`/g/${CODE}?spot=def`);
-    await expect(spots(page).getByRole("radio", { name: /^Defender/ })).toBeChecked();
-    // The website went back by itself, not through page.goto: wait for React to take the page over, as the
-    // fixture does after every load, or the tap on Join is lost.
-    await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-    await joinButton(page).click();
-
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
     await expect(page.getByText("Saturday 12 Dec, 19:00-20:30")).toHaveCount(2);
     expect(join.bodies).toEqual([{ positionId: "def" }]);
@@ -233,6 +228,18 @@ test.describe("The invite page, signed out", () => {
     await expectLayoutOk(page);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("does not join somebody who signed in without tapping Join", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    const join = await answerJoin(page, () => joined("accepted", "def"));
+    await signedIn(page, baseURL);
+    const read = page.waitForResponse(`**/api/v1/public/invites/${CODE}`);
+    await openInvite(page, `/g/${CODE}?spot=def`);
+    await read;
+    await expect(spots(page).getByRole("radio", { name: /^Defender/ })).toBeChecked();
+    await expect(joinButton(page)).toBeEnabled();
+    expect(join.bodies).toEqual([]);
   });
 
   test("goes back to the invite with the Back button, from Welcome", async ({ page }) => {
