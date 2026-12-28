@@ -22,6 +22,7 @@ import app.courtal.auth.RateLimiter;
 import app.courtal.notification.Notifications;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
+import app.courtal.user.Language;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,7 @@ class InviteController implements InvitesApi {
     private final AuthProperties props;
     private final HttpServletRequest request;
     private final Notifications notifications;
+    private final Replacements replacements;
 
     InviteController(
             InviteService invites,
@@ -57,7 +59,8 @@ class InviteController implements InvitesApi {
             RateLimiter limiter,
             AuthProperties props,
             HttpServletRequest request,
-            Notifications notifications) {
+            Notifications notifications,
+            Replacements replacements) {
         this.invites = invites;
         this.waiting = waiting;
         this.calendars = calendars;
@@ -68,6 +71,7 @@ class InviteController implements InvitesApi {
         this.props = props;
         this.request = request;
         this.notifications = notifications;
+        this.replacements = replacements;
     }
 
     @Override
@@ -144,6 +148,10 @@ class InviteController implements InvitesApi {
                                 : game.getId(),
                         game.getNotes())
                 .groupMember(groupMember)
+                .spotOffered(viewer != null
+                        && !replacements
+                                .mine(viewer, game.getId(), ro ? Language.ro : Language.en)
+                                .isEmpty())
                 .waitingList(game.getGroupId() == null && game.getCourt() == Court.have)
                 .myWaitingPlace(game.getGroupId() == null ? SignUps.myReservePlace(game, viewer) : null));
     }
