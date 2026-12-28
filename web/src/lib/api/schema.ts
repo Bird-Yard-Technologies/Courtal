@@ -3706,6 +3706,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/member-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The bookings a membership changed the price of
+         * @description After a membership began, was renewed or ended: how many coming bookings of these phone numbers were made at a
+         *     price that is no longer theirs. With `change`, they get the price of today's membership. Those with something
+         *     collected, or with a price of the staff's own, are never counted nor changed.
+         */
+        post: operations["checkMemberPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/prices": {
         parameters: {
             query?: never;
@@ -6795,6 +6817,29 @@ export interface components {
              * @description Not before `firstDay`.
              */
             lastDay: string;
+        };
+        MemberPricesCheck: {
+            /** @description The member's number, and the one they had before when it changed. */
+            phones: string[];
+            /** @description Gives the bookings the new price. Only counts them when left out. */
+            change?: boolean;
+        };
+        MemberPrices: {
+            /**
+             * Format: int32
+             * @description How many coming unpaid bookings would cost something else.
+             */
+            bookings: number;
+            /**
+             * Format: int32
+             * @description What they cost together.
+             */
+            nowRon: number;
+            /**
+             * Format: int32
+             * @description What they cost together with the membership as it is now.
+             */
+            newRon: number;
         };
         /** @description What an hour costs at a venue (COURTAL-269). */
         ManagedPrices: {
@@ -14526,6 +14571,48 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["CourtMemberNotFound"];
+        };
+    };
+    checkMemberPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "phones": [
+                 *         "+40700000124"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MemberPricesCheck"];
+            };
+        };
+        responses: {
+            /** @description The bookings, as they were before a change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bookings": 3,
+                     *       "nowRon": 450,
+                     *       "newRon": 390
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberPrices"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            409: components["responses"]["CourtBookingConflict"];
         };
     };
     setManagedPrices: {
