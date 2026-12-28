@@ -811,7 +811,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
         Admin ana = admin("ana");
         UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 150);
         String prices = """
-                {"prices": [{"weekdays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "fromTime": "00:00",
+                {"prices": [{"courtIds": [], "weekdays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "fromTime": "00:00",
                  "toTime": "24:00", "perHourRon": 150, "memberPerHourRon": 130}], "extras": []}""";
         ok(call(ana.token(), "PUT", "/api/v1/management/prices", (ObjectNode) json.readTree(prices)));
         JsonNode b = json.readTree(call(
@@ -850,8 +850,7 @@ class ManagementBookingsTest extends ManagementTestSupport {
         assertThat(b.path("member").asBoolean()).isTrue();
 
         // Also once it is cancelled, and never another venue's.
-        ok(call(
-                ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 2)));
+        ok(call(ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 2)));
         assertThat(ok(call(ana.token(), "GET", path, null)).path("status").asString())
                 .isEqualTo("cancelled");
         assertProblem(call(admin("dan").token(), "GET", path, null), 404, "booking-not-found");

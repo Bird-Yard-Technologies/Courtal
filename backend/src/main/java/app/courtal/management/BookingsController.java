@@ -171,8 +171,8 @@ class BookingsController implements ManagementBookingsApi {
 
     @Override
     public ResponseEntity<CourtBookingDto> getCourtBooking(UUID bookingId) {
-        return ResponseEntity.ok(booking(
-                bookings.own(admins.venueOf(CurrentUser.id()), bookingId, "booking", "booking-not-found")));
+        return ResponseEntity.ok(
+                booking(bookings.own(admins.venueOf(CurrentUser.id()), bookingId, "booking", "booking-not-found")));
     }
 
     @Override
