@@ -18,12 +18,15 @@ export type NoticeContent = {
   undo?: { label: string; onUndo: () => void };
 };
 
+/** Closes the message with this id, and leaves one that came after it: `setNotice(without(id))`. */
+export const without = (id: number) => (notice: NoticeContent | null) => (notice?.id === id ? null : notice);
+
 /**
  * The message at the bottom after something was saved, with a way to take it back. It goes away by itself,
  * but not while the mouse or the keyboard is on it. Keep it on the page and give it `null` for no message:
  * screen readers only announce changes inside something that was already there.
  */
-export function Notice({ notice, onClose }: { notice: NoticeContent | null; onClose: () => void }) {
+export function Notice({ notice, onClose }: { notice: NoticeContent | null; onClose: (id: number) => void }) {
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -35,7 +38,7 @@ export function Notice({ notice, onClose }: { notice: NoticeContent | null; onCl
   const held = id !== undefined && heldId === id;
   useEffect(() => {
     if (id === undefined || held) return;
-    const timer = setTimeout(() => close.current(), NOTICE_MS);
+    const timer = setTimeout(() => close.current(id), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [id, held]);
 
@@ -57,7 +60,7 @@ export function Notice({ notice, onClose }: { notice: NoticeContent | null; onCl
               type="button"
               onClick={() => {
                 notice.undo?.onUndo();
-                onClose();
+                onClose(notice.id);
               }}
             >
               {notice.undo.label}

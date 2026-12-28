@@ -7,7 +7,7 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { addDays, bucharestToday, dateWithYear, fullDate } from "@/lib/dates";
 
-import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { closing, Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { closuresOf, hoursFit, mergedDays, type Closure } from "./hours";
@@ -156,7 +156,7 @@ export function HoursSettings() {
           <ClosedDays onOpen={(day) => void open(day)} onOpenAll={(all) => void openAll(all)} />
         )}
       </section>
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+      <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
     </>
   );
 }

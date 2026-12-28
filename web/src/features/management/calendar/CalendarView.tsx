@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { addDays, bucharestDate, bucharestTime, bucharestToday, spokenDate } from "@/lib/dates";
 
-import { Button, ChoiceRow, Icon, IconButton, ListField, Notice, type NoticeContent } from "../ui";
+import { closing, Button, ChoiceRow, Icon, IconButton, ListField, Notice, type NoticeContent } from "../ui";
 import { useVenue } from "../venue-context";
 import { BookingPanel, type Chosen, type PanelFor, type PanelHandle } from "./BookingPanel";
 import { BookingSearch } from "./BookingSearch";
@@ -521,7 +521,7 @@ export function CalendarView() {
           }
         />
       )}
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+      <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
     </>
   );
 }

@@ -14,7 +14,16 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestToday } from "@/lib/dates";
 
-import { Button, ChoiceRow, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import {
+  closing,
+  Button,
+  ChoiceRow,
+  IconButton,
+  ListField,
+  Notice,
+  TextField,
+  type NoticeContent,
+} from "../ui";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { moved } from "./courts";
 import { choicesFor, endsAfter, openHours, weekdayName } from "./hours";
@@ -210,7 +219,7 @@ export function PricesSettings() {
       <p role="alert" className={styles.problem}>
         {editing ? "" : problem}
       </p>
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+      <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
     </div>
   );
 }

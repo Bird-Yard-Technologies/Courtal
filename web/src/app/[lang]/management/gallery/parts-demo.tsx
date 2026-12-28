@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react";
 
 import { ManagementFrame, Page } from "@/features/management/ManagementFrame";
 import {
+  closing,
   Button,
   ChoiceRow,
   ListField,
@@ -153,7 +154,7 @@ export function PartsDemo() {
             </div>
           </SmallCard>
         )}
-        <Notice notice={notice} onClose={() => setNotice(null)} />
+        <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
       </ManagementFrame>
     </div>
   );

@@ -9,7 +9,7 @@ import { bucharestToday } from "@/lib/dates";
 
 import { phoneText, type CourtMember } from "../calendar/day";
 import { Page } from "../ManagementFrame";
-import { Button, ChoiceRow, Notice, TextField, type NoticeContent } from "../ui";
+import { closing, Button, ChoiceRow, Notice, TextField, type NoticeContent } from "../ui";
 import { MemberPanel } from "./MemberPanel";
 import { dayText, daysBetween, shownOf, standingOf, type Shown } from "./members";
 import styles from "./members.module.css";
@@ -125,7 +125,7 @@ export function MembersScreen() {
             </ul>
           </>
         )}
-        <Notice notice={notice} onClose={() => setNotice(null)} />
+        <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
       </Page>
       {panel && (
         <MemberPanel

@@ -7,7 +7,7 @@ import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 
-import { Button, ChoiceRow, Icon, ListField, Notice, TextArea, type NoticeContent } from "../ui";
+import { closing, Button, ChoiceRow, Icon, ListField, Notice, TextArea, type NoticeContent } from "../ui";
 import { merged } from "../merge";
 import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
@@ -106,7 +106,7 @@ export function PlayersSettings() {
       </p>
       <AboutForm onSaved={() => say(messages.management.changesSaved)} />
       <RulesForm onSaved={() => say(messages.management.changesSaved)} />
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+      <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
     </div>
   );
 }
