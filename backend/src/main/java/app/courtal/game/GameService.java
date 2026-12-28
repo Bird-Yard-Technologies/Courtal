@@ -116,7 +116,7 @@ public class GameService {
             }
             onlyWhenNew(input.getCourtBooking());
         }
-        Plan plan = validate(input, organiserId, Set.of());
+        Plan plan = validate(input, organiserId, Set.of(), null);
         String code = InviteCodes.next();
         while (games.existsByInviteCode(code)) {
             code = InviteCodes.next();
@@ -152,7 +152,7 @@ public class GameService {
     /** Whether a new game could be made of this, without making it; its court is not looked at. */
     @Transactional(readOnly = true)
     public void check(UUID organiserId, GameInputDto input) {
-        validate(input, organiserId, Set.of());
+        validate(input, organiserId, Set.of(), null);
     }
 
     @Transactional(readOnly = true)
@@ -197,7 +197,7 @@ public class GameService {
                         m.isActive() && m.getSource() == MembershipSource.added_by_organiser && m.getUserId() != null)
                 .toList();
         Set<UUID> alreadyIn = namedBefore.stream().map(Membership::getUserId).collect(Collectors.toSet());
-        Plan plan = validate(input, organiserId, alreadyIn);
+        Plan plan = validate(input, organiserId, alreadyIn, game.getStartsAt());
         Repeat wanted = Repeat.valueOf(input.getRepeat().getValue());
         if (game.getSeriesId() != null && scope == Scope.this_game && wanted != series.repeatOf(game.getSeriesId())) {
             throw field("repeat", "To change how it repeats, edit this game and the next ones.");
@@ -319,8 +319,11 @@ public class GameService {
             Instant startsAt,
             UUID groupId) {}
 
-    /** {@code alreadyIn}: the people the organiser put into this game before, who may stay whatever happened since. */
-    private Plan validate(GameInputDto in, UUID organiserId, Set<UUID> alreadyIn) {
+    /**
+     * {@code alreadyIn}: the people the organiser put into this game before, who may stay whatever happened since.
+     * {@code startBefore}: when the changed game starts, which may stay also once it has started (COURTAL-419).
+     */
+    private Plan validate(GameInputDto in, UUID organiserId, Set<UUID> alreadyIn, Instant startBefore) {
         String sport = in.getSportId();
         if (!reference.sportExists(sport)) {
             throw field("sportId", "Choose a sport from the list.");
@@ -353,7 +356,6 @@ public class GameService {
             if (in.getDay() == null) {
                 throw field("day", "Choose a day.");
             }
-            checkDay("day", in.getDay(), today);
             if (in.getStartTime() == null) {
                 throw field("startTime", "Choose a start time.");
             }
@@ -362,8 +364,11 @@ public class GameService {
                 throw field("startTime", "Start between 06:00 and 23:30, on the hour or half hour.");
             }
             startsAt = in.getDay().atTime(time).atZone(CLUJ).toInstant();
-            if (!startsAt.isAfter(clock.instant())) {
-                throw field("startTime", "This time has already passed. Choose a later one.");
+            if (!startsAt.equals(startBefore)) {
+                checkDay("day", in.getDay(), today);
+                if (!startsAt.isAfter(clock.instant())) {
+                    throw field("startTime", "This time has already passed. Choose a later one.");
+                }
             }
             if (!in.getCandidateDays().isEmpty() || !in.getTimeWindowIds().isEmpty()) {
                 throw field("candidateDays", "Days and time windows are only for \"Find one later\".");

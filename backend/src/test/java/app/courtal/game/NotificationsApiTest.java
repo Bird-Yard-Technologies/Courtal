@@ -256,6 +256,24 @@ class NotificationsApiTest extends GameTestSupport {
         assertThat(second.get("id")).as("without a key").isNotEqualTo(first.get("id"));
     }
 
+    /** COURTAL-419. */
+    @Test
+    void aGameThatHasStartedKeepsItsHourWhileItsNotesChange() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false));
+        var yesterday = tomorrow.minusDays(2);
+        jdbc.update(
+                "UPDATE games SET starts_at = ? WHERE id = ?::uuid",
+                java.sql.Timestamp.from(
+                        yesterday.atTime(18, 0).atZone(GameService.CLUJ).toInstant()),
+                game.get("id").asString());
+        String path = "/api/v1/games/" + game.get("id").asString();
+        ok(call(andrei.token(), "PUT", path, football(yesterday, "18:00", false).put("notes", "Terenul 2")));
+        assertThat(call(andrei.token(), "PUT", path, football(yesterday, "17:00", false))
+                        .statusCode())
+                .as("another hour that has passed")
+                .isEqualTo(400);
+    }
+
     @Test
     void onlyPeopleTheOrganiserPlayedWithCanBeAddedAndTheyAreTold() throws Exception {
         ObjectNode body = football(tomorrow, "19:00", false);

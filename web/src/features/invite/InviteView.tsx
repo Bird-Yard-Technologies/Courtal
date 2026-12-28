@@ -136,15 +136,22 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
   const chosen = cleanPick(invite, pick);
   const body = joinBody(invite, chosen);
-  const state = ended ?? inviteState(invite, now === null ? undefined : new Date(now));
+  // Refused as over at its hour: it has only started.
+  const started = ended === "past" && invite.status === "scheduled" && invite.court === "have";
+  const state = started
+    ? "started"
+    : (ended ?? inviteState(invite, now === null ? undefined : new Date(now)));
   const mine = joined ?? invite.myStatus;
   const organiser = mine === "organiser";
   // Anything else the API calls my place in the game counts as being in.
   const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
+  // Those who play find the game from its link also once it has started, and after it.
+  const inIt = organiser || place === "accepted";
   const rows = spotRows(invite, reference, t, language);
   const left = spotsLeft(invite, t, language);
   const tiles = timeTiles(invite, reference);
-  const closed = state === "cancelled" || state === "past";
+  const over = state === "cancelled" || state === "past";
+  const closed = over || state === "started";
   // In the game's group (COURTAL-383): they sign up in the game itself, also when its spots are taken.
   const member = !closed && !mine && invite.groupMember === true;
   const choosing = !closed && !place && !member && (state === "open" || organiser);
@@ -229,25 +236,26 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
         {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
         {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
+        {state === "started" ? <p className={styles.notice}>{t.started}</p> : null}
         {state === "full" && !place && !organiser && !member ? (
           <p className={styles.notice}>{t.gameFull}</p>
         ) : null}
 
         {/* Who plays already, by first name, and how much room there is (COURTAL-331) */}
-        {!closed && invite.players.length > 0 ? (
+        {!over && invite.players.length > 0 ? (
           <section className={styles.section} aria-labelledby={playersHeading}>
             <div className={styles.playersHead}>
               <h2 id={playersHeading} className={`text-label ${styles.sectionTitle}`}>
                 {t.whosIn}
               </h2>
-              {left ? <p className={styles.left}>{left}</p> : null}
+              {left && !closed ? <p className={styles.left}>{left}</p> : null}
             </div>
             <p className={styles.notes}>{invite.players.map((p) => p.firstName).join(", ")}</p>
           </section>
         ) : null}
 
         {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
-        {!closed && invite.notes ? (
+        {!over && invite.notes ? (
           <section className={styles.section} aria-labelledby={notesHeading}>
             <h2 id={notesHeading} className={`text-label ${styles.sectionTitle}`}>
               {t.notes}
@@ -303,7 +311,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         ) : null}
 
         <div aria-live="polite">
-          {!closed && place ? (
+          {!over && place && !(closed && place === "requested") ? (
             <div className={styles.done}>
               <div className={styles.check} aria-hidden="true">
                 <svg width="30" height="30" viewBox="0 0 24 24">
@@ -340,7 +348,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
           </Button>
         ) : null}
         {/* The way on: into the game when you are in it or asked, else into the app (COURTAL-316). */}
-        {!closed && (mine || member) && gameId ? (
+        {gameId && (inIt ? state !== "cancelled" : !closed && (mine || member)) ? (
           <a className={buttonClassName({ fullWidth: true })} href={`/games?sheet=game:${gameId}`}>
             {t.openGame}
           </a>

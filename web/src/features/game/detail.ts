@@ -45,6 +45,11 @@ export function whenText(game: GameDetail, t: Texts, language: Language, today: 
   return `${dayName(date, today, t, longDate(date, language))}, ${bucharestTime(game.startsAt)}${end}`;
 }
 
+/** Whether it has started: from then on nobody can come in any more, as the API decides it. */
+export function hasStarted(game: Pick<GameDetail, "startsAt">, now: Date | null): boolean {
+  return !!now && !!game.startsAt && Date.parse(game.startsAt) <= now.getTime();
+}
+
 /** Every spot in the game: the players in it (organiser and friends added by name included) and the free ones. */
 export function totalSpots(game: GameDetail): number {
   // Who left after the late time is still listed for the organiser, but holds no spot (COURTAL-192).

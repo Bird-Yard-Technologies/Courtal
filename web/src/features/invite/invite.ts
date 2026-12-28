@@ -31,9 +31,9 @@ export const NO_PICK: Pick = { positionId: null, times: [] };
 /**
  * What the page shows instead of the choices:
  * - `open`: the visitor can pick and join;
- * - `cancelled`, `past`, `full`: one sentence, and no button.
+ * - `cancelled`, `past`, `started`, `full`: one sentence, and no button to join.
  */
-export type InviteState = "open" | "cancelled" | "past" | "full";
+export type InviteState = "open" | "cancelled" | "past" | "started" | "full";
 
 /** Whether the game has started, or for "Find one later" games every day has gone by. As the API decides it. */
 export function isPast(invite: Invite, now: Date): boolean {
@@ -50,7 +50,9 @@ export function isPast(invite: Invite, now: Date): boolean {
  */
 export function inviteState(invite: Invite, now?: Date): InviteState {
   if (invite.status === "cancelled") return "cancelled";
-  if (invite.status === "finished" || (now && isPast(invite, now))) return "past";
+  if (invite.status === "finished") return "past";
+  // On its day the game is not over at its first minute: its players still look for it (COURTAL-419).
+  if (now && isPast(invite, now)) return invite.court === "have" ? "started" : "past";
   if (invite.openPositions.every((position) => position.open <= 0)) return "full";
   return "open";
 }
