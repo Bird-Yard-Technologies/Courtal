@@ -10,6 +10,7 @@ import {
   LATE_HOURS,
   makeReducer,
   missingIn,
+  notesExampleOf,
   partOfField,
   partsOf,
   partValues,
@@ -22,6 +23,14 @@ import {
 
 const reference = organiseReference("en");
 const reduce = makeReducer(reference);
+
+it("suggests notes that fit the sport (COURTAL-386)", () => {
+  expect(notesExampleOf("football")).toBe("notesExample");
+  expect(notesExampleOf("tennis")).toBe("notesExampleRacket");
+  expect(notesExampleOf("padel")).toBe("notesExampleRacket");
+  expect(notesExampleOf("basketball")).toBe("notesExampleTeam");
+});
+
 const apply = (state: OrganiseState, ...actions: Action[]) => actions.reduce(reduce, state);
 
 /** The game in screenshot 09-organise: Football 6v6 at Făget, with Vlad in defence and Mara up front. */

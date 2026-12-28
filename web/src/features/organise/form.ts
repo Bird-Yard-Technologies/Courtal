@@ -23,6 +23,12 @@ export type Spot =
 /** One row of "Players". `positionId` is null for the single row of a game without positions. */
 export type Row = { positionId: string | null; labelId: string; total: number };
 
+/** The example in the empty notes, one that fits the sport (COURTAL-386). */
+export function notesExampleOf(sportId: string): "notesExample" | "notesExampleRacket" | "notesExampleTeam" {
+  if (sportId === "football") return "notesExample";
+  return sportId === "tennis" || sportId === "padel" ? "notesExampleRacket" : "notesExampleTeam";
+}
+
 export type OrganiseState = {
   sportId: string;
   formatId: string;

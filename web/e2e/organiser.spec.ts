@@ -379,6 +379,11 @@ test.describe("Organiser sheet", () => {
     await expect(requests(page).getByRole("listitem").nth(1)).toContainText("SorinDefender, unleveled");
     await expect(s.getByRole("button", { name: "Decline Andrei" })).toHaveText("Decline");
     await expect(s.getByRole("button", { name: "Accept Andrei" })).toHaveText("Accept");
+    // Next to each other, also on a narrow phone (COURTAL-386).
+    if (test.info().project.name !== "text-zoom-200") {
+      const y = async (name: string) => (await s.getByRole("button", { name }).boundingBox())!.y;
+      expect(await y("Accept Andrei")).toBe(await y("Decline Andrei"));
+    }
 
     await expect(players(page).getByRole("listitem")).toHaveCount(3);
     await expect(players(page).getByRole("listitem").nth(0)).toContainText("You, organiserGoalkeeper");

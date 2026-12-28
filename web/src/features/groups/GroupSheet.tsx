@@ -303,24 +303,26 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
                       line={levelOf(person.level)}
                       onOpen={() => openPerson(person)}
                     />
-                    <button
-                      type="button"
-                      className={styles.rowButton}
-                      aria-label={format(t.declineLabel, { name: person.firstName })}
-                      disabled={busy}
-                      onClick={() => answer(person, false)}
-                    >
-                      {t.decline}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.rowButton} ${styles.accept}`}
-                      aria-label={format(t.acceptLabel, { name: person.firstName })}
-                      disabled={busy}
-                      onClick={() => answer(person, true)}
-                    >
-                      {t.accept}
-                    </button>
+                    <span className={styles.answers}>
+                      <button
+                        type="button"
+                        className={styles.rowButton}
+                        aria-label={format(t.declineLabel, { name: person.firstName })}
+                        disabled={busy}
+                        onClick={() => answer(person, false)}
+                      >
+                        {t.decline}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.rowButton} ${styles.accept}`}
+                        aria-label={format(t.acceptLabel, { name: person.firstName })}
+                        disabled={busy}
+                        onClick={() => answer(person, true)}
+                      >
+                        {t.accept}
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -15,7 +15,7 @@ import {
   TextArea,
 } from "@/components/controls";
 import { closeSheet, parseEntry, replaceSheet, Sheet, useSheetStack } from "@/components/sheet";
-import { format, type Messages } from "@/i18n";
+import { format, plural, type Messages } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -57,6 +57,7 @@ import {
   makeReducer,
   MAX_NOTES,
   missingIn,
+  notesExampleOf,
   partOfField,
   partsOf,
   partValues,
@@ -847,7 +848,11 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
                     key={`${fmt.id}-${row.labelId}`}
                     className={styles.cardRow}
                     label={withPositions ? positionLabel(row.labelId) : t.openSpots}
-                    detail={format(t.left, { count: free[r] })}
+                    detail={plural(
+                      free[r],
+                      { one: t.leftOne, other: t.leftOther, many: t.leftMany },
+                      language,
+                    )}
                     checked={!state.closedRows.includes(r)}
                     onChange={() => act({ type: "toggleOpenRow", row: r })}
                   />
@@ -882,7 +887,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           hideLabel
           rows={3}
           maxLength={MAX_NOTES}
-          placeholder={t.notesExample}
+          placeholder={t[notesExampleOf(state.sportId)]}
           aria-invalid={steps.error("notes") ? true : undefined}
           aria-describedby={`${steps.error("notes") ? `${id}-notes-line ` : ""}${id}-notes-hint`}
           value={state.notes}
