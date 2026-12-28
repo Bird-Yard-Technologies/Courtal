@@ -1319,6 +1319,8 @@
     "costsLess": "Acum costă {price}. De dat înapoi: {sum}.",
     "gaveBack": "Am dat înapoi {sum}",
     "totalBack": "De dat înapoi:",
+    "takenToday": "Primit azi, și pentru alte zile:",
+    "takenThatDay": "Primit în ziua aceasta, și pentru alte zile:",
     "paidMore": "S-au încasat deja {sum}. Diferența rămâne de încasat.",
     "paidLess": "S-au încasat deja {sum}. Diferența e de dat înapoi.",
     "totalCash": "numerar {sum}",

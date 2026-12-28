@@ -281,6 +281,12 @@ export function CalendarView() {
   const backElsewhere = otherCourts
     ? (schedule?.bookings ?? []).filter((one) => !isShown(one) && toReturn(one) > 0)
     : [];
+  // What was taken on this day, also for bookings on other days (COURTAL-409).
+  const taken =
+    date <= today && schedule?.taken
+      ? (schedule.taken.find(({ day }) => day === date) ?? { cashRon: 0, cardRon: 0, otherRon: 0 })
+      : undefined;
+  const tookSome = taken && (taken.cashRon !== 0 || taken.cardRon !== 0 || taken.otherRon !== 0);
   const booking = card?.kind === "booking" && schedule?.bookings.find(({ id }) => id === card.id);
   const block = card?.kind === "block" && schedule?.blocks.find(({ id }) => id === card.id);
   const cardProps = card && {
@@ -433,24 +439,29 @@ export function CalendarView() {
                 }),
               );
             }}
-            onChanged={(booking) =>
+            onChanged={(booking) => {
               change((day) => ({
                 ...day,
                 cancelled: day.cancelled.map((one) => (one.id === booking.id ? booking : one)),
-              }))
-            }
+              }));
+              void reload();
+            }}
             onStale={() => void reload()}
           />
         )}
-        {schedule && view === "day" && schedule.bookings.length + schedule.cancelled.length > 0 && (
-          <DayTotal
-            bookings={[...schedule.bookings, ...schedule.cancelled].filter(
-              ({ startsAt }) => bucharestDate(startsAt) === date,
-            )}
-            elsewhere={backElsewhere}
-            onShow={openFound}
-          />
-        )}
+        {schedule &&
+          view === "day" &&
+          (tookSome || schedule.bookings.length + schedule.cancelled.length > 0) && (
+            <DayTotal
+              bookings={[...schedule.bookings, ...schedule.cancelled].filter(
+                ({ startsAt }) => bucharestDate(startsAt) === date,
+              )}
+              elsewhere={backElsewhere}
+              taken={taken}
+              isToday={date === today}
+              onShow={openFound}
+            />
+          )}
         {failed && !schedule ? (
           // Never an empty grid: that would look like a free day (COURTAL-327).
           <div role="alert" className={styles.noDay}>
@@ -526,6 +537,7 @@ export function CalendarView() {
                 : { ...day, blocks: done.blocks.reduce(put, day.blocks) },
             );
             setSaved(("bookings" in done ? done.bookings : done.blocks)[0]?.id ?? null);
+            if ("bookings" in done) void reload();
           }}
           onRemoved={(removed, message) =>
             show(message, (day) =>
@@ -560,12 +572,14 @@ export function CalendarView() {
           booking={booking}
           now={now}
           onEdit={() => edit({ booking })}
-          onChanged={(next) =>
+          onChanged={(next) => {
             change((day) => ({
               ...day,
               bookings: day.bookings.map((one) => (one.id === next.id ? next : one)),
-            }))
-          }
+            }));
+            // What was taken today is added up by the server.
+            void reload();
+          }}
           onCancelled={(cancelled, following) =>
             show(toldBy(following ? t.cancelledFollowing : t.cancelled, cancelled, t.callThem), (day) => ({
               ...day,

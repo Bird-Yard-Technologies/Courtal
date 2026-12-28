@@ -3,6 +3,7 @@ package app.courtal.management;
 import app.courtal.api.model.CollectedMoneyDto;
 import app.courtal.api.model.CourtBookingDto;
 import app.courtal.api.model.PlayerChangeDto;
+import app.courtal.api.model.TakenMoneyDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.management.CalendarStore.Booking;
 import java.sql.ResultSet;
@@ -10,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -60,7 +62,22 @@ class BookingRecords {
         collected(b.id(), b.paid() ? Collected.NOTHING.paid(b.priceRon(), extras.paidWith()) : Collected.NOTHING);
     }
 
+    /** Also writes down what was taken or given back just now (COURTAL-409). */
     void collected(UUID bookingId, Collected collected) {
+        jdbc.update(
+                """
+                INSERT INTO court_money (booking_id, venue_id, cash_ron, card_ron, other_ron)
+                SELECT id, venue_id, ? - collected_cash_ron, ? - collected_card_ron, ? - collected_other_ron
+                FROM court_bookings
+                WHERE id = ? AND (collected_cash_ron, collected_card_ron, collected_other_ron) <> (?, ?, ?)
+                """,
+                collected.cash(),
+                collected.card(),
+                collected.other(),
+                bookingId,
+                collected.cash(),
+                collected.card(),
+                collected.other());
         jdbc.update("""
                 UPDATE court_bookings
                 SET collected_cash_ron = ?, collected_card_ron = ?, collected_other_ron = ? WHERE id = ?
@@ -153,6 +170,23 @@ class BookingRecords {
 
     CourtBookingDto view(Booking b) {
         return views(List.of(b)).getFirst();
+    }
+
+    /** What was taken on each of these days, whatever day the bookings are on. None for a day without any. */
+    List<TakenMoneyDto> taken(UUID venueId, LocalDate from, LocalDate to) {
+        return jdbc.query(
+                """
+                SELECT (taken_at AT TIME ZONE 'Europe/Bucharest')::date AS day,
+                       sum(cash_ron) AS cash, sum(card_ron) AS card, sum(other_ron) AS other
+                FROM court_money
+                WHERE venue_id = ? AND taken_at >= ? AND taken_at < ?
+                GROUP BY day ORDER BY day
+                """,
+                (rs, i) -> new TakenMoneyDto(
+                        rs.getDate("day").toLocalDate(), rs.getInt("cash"), rs.getInt("card"), rs.getInt("other")),
+                venueId,
+                Timestamp.from(from.atStartOfDay(Availability.ZONE).toInstant()),
+                Timestamp.from(to.plusDays(1).atStartOfDay(Availability.ZONE).toInstant()));
     }
 
     /** What players did that nobody has seen, newest first, until the booking's time has passed. */

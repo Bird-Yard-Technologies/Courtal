@@ -11947,6 +11947,32 @@ components:
             them out.
           items:
             $ref: "#/components/schemas/PlayerChange"
+        taken:
+          type: array
+          description: |
+            What was taken at the venue on each of these days, for bookings on any day and on any court, with what was
+            given back taken off. A day without any is not here.
+          items:
+            $ref: "#/components/schemas/TakenMoney"
+
+    TakenMoney:
+      type: object
+      description: In RON. Below zero when more was given back than taken.
+      required: [day, cashRon, cardRon, otherRon]
+      properties:
+        day:
+          type: string
+          format: date
+        cashRon:
+          type: integer
+          format: int32
+        cardRon:
+          type: integer
+          format: int32
+        otherRon:
+          type: integer
+          format: int32
+          description: Marked as paid without saying how.
 
     PlayerChange:
       type: object

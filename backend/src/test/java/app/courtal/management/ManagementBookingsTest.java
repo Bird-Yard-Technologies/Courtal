@@ -419,6 +419,52 @@ class ManagementBookingsTest extends ManagementTestSupport {
     @Autowired
     private PlayersToCall toCall;
 
+    @Test
+    void moneyCountsOnTheDayItWasTakenAlsoForOtherDays() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        LocalDate today = LocalDate.now(Availability.ZONE);
+        String path = "/api/v1/management/bookings/"
+                + book(ana, court, day, "19:00", 60, "Pop A.").path("id").asString();
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 1).put("paidWith", "cash")));
+        assertTaken(ana, today, 100, 0);
+        assertThat(schedule(ana).path("taken")).isEmpty();
+
+        // Changed to card, then not paid after all.
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 2).put("paidWith", "card")));
+        assertTaken(ana, today, 0, 100);
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 3).put("paid", false)));
+        assertTaken(ana, today, 0, 0);
+        assertThat(ok(call(
+                                admin("ion").token(),
+                                "GET",
+                                "/api/v1/management/schedule?from=" + today + "&to=" + today,
+                                null))
+                        .path("taken"))
+                .isEmpty();
+    }
+
+    private void assertTaken(Admin a, LocalDate on, int cash, int card) throws Exception {
+        JsonNode taken = ok(call(a.token(), "GET", "/api/v1/management/schedule?from=" + on + "&to=" + on, null))
+                .path("taken");
+        assertThat(taken).hasSize(1);
+        assertThat(taken.get(0).path("day").asString()).isEqualTo(on.toString());
+        assertThat(taken.get(0).path("cashRon").asInt()).isEqualTo(cash);
+        assertThat(taken.get(0).path("cardRon").asInt()).isEqualTo(card);
+    }
+
     private JsonNode schedule(Admin a) throws Exception {
         return ok(call(a.token(), "GET", "/api/v1/management/schedule?from=" + day + "&to=" + day, null));
     }

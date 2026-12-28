@@ -1319,6 +1319,8 @@
     "costsLess": "Now costs {price}. To give back: {sum}.",
     "gaveBack": "Gave back {sum}",
     "totalBack": "To give back:",
+    "takenToday": "Taken today, also for other days:",
+    "takenThatDay": "Taken on this day, also for other days:",
     "paidMore": "{sum} was already collected. The difference stays to collect.",
     "paidLess": "{sum} was already collected. The difference is to give back.",
     "totalCash": "cash {sum}",

@@ -7082,6 +7082,25 @@ export interface components {
              *     them out.
              */
             playerChanges: components["schemas"]["PlayerChange"][];
+            /**
+             * @description What was taken at the venue on each of these days, for bookings on any day and on any court, with what was
+             *     given back taken off. A day without any is not here.
+             */
+            taken?: components["schemas"]["TakenMoney"][];
+        };
+        /** @description In RON. Below zero when more was given back than taken. */
+        TakenMoney: {
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            cashRon: number;
+            /** Format: int32 */
+            cardRon: number;
+            /**
+             * Format: int32
+             * @description Marked as paid without saying how.
+             */
+            otherRon: number;
         };
         PlayerChange: {
             /** @enum {string} */

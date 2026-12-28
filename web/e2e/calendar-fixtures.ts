@@ -273,6 +273,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         playersToCall: calendar.schedule.playersToCall,
         cancelled: calendar.schedule.cancelled.filter(inRange),
         playerChanges: calendar.schedule.playerChanges,
+        taken: calendar.schedule.taken,
       },
     });
   });
