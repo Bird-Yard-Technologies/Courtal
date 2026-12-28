@@ -201,6 +201,22 @@ test("says so when a change could not be saved, and keeps it", async ({ page }) 
 
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Setări" });
 
+test("the hours are never cut, also with large text (COURTAL-380)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/settings/hours");
+  const closes = page.getByRole("main").getByRole("combobox").nth(1);
+  await expect(closes).toHaveValue("23:00");
+  const room = await closes.evaluate((field: HTMLSelectElement) => {
+    const { paddingLeft, paddingRight, font } = getComputedStyle(field);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = font;
+    const inside = field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    return inside - pen.measureText("23:00").width;
+  });
+  expect(room).toBeGreaterThanOrEqual(0);
+  await expectLayoutOk(page);
+});
+
 test("the venue's hours, with the bookings they leave outside", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.outside = [booking(1, "21:00", "22:00", "Andrei M."), booking(3, "20:00", "21:00", "Vlad T.")];

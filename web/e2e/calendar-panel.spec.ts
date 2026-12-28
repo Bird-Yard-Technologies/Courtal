@@ -527,6 +527,38 @@ test("one court is blocked all day around its bookings (COURTAL-378)", async ({ 
   }
 });
 
+test("a block on every court shows on all of them, under what is booked (COURTAL-380)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  await panel(page, "Joi, 15:00").getByRole("radio", { name: "Blocare" }).click();
+  const open = page.getByRole("dialog");
+  await open.getByRole("checkbox", { name: "Toată ziua" }).click();
+  await open.getByRole("checkbox", { name: "Pe toate terenurile" }).click();
+  const chosen = page.getByRole("region").getByText("Toată ziua", { exact: true });
+  await expect(chosen).toHaveCount(3);
+  // The booking is what is under the mouse, not the colour of the block.
+  const box = (await tile(page, "David B.").boundingBox())!;
+  const seen = await page.evaluate(
+    ([x, y]) => document.elementsFromPoint(x, y)[0]?.closest("[data-item]")?.getAttribute("aria-label"),
+    [box.x + 20, box.y + 12],
+  );
+  expect(seen).toContain("David B.");
+});
+
+test("a booking saved late in the evening comes into view (COURTAL-380)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.goto("/");
+  await clickSpot(page, 3, "15:15");
+  const open = page.getByRole("dialog");
+  await open.getByRole("combobox", { name: "Ora" }).selectOption(String(23 * 60));
+  await open.getByRole("textbox", { name: "Nume" }).fill("Maria P.");
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  await expect(tile(page, "Maria P.")).toBeInViewport({ ratio: 0.9 });
+});
+
 test("many courts and lengths become lists, and still fit", async ({ page }) => {
   const calendar = await setUpCalendar(page, 6);
   calendar.schedule.bookings = [];

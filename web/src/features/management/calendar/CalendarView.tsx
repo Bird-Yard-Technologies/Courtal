@@ -90,6 +90,8 @@ export function CalendarView() {
   const [card, setCard] = useState<(Opened & { anchor: HTMLElement; unsaved?: boolean }) | null>(null);
   const [panel, setPanel] = useState<(PanelFor & { key: number }) | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  /** The booking or block that was just saved, until it is in view. */
+  const [saved, setSaved] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   /** A booking the search found, until its day is here and its card opens. */
   const [found, setFound] = useState<CourtBooking | null>(null);
@@ -101,6 +103,7 @@ export function CalendarView() {
   function go(next: { date?: string; view?: View; court?: string }) {
     setCard(null);
     setFound(null);
+    setSaved(null);
     const shown = { date, view, court: court.id, ...next };
     const query = new URLSearchParams();
     if (shown.date !== today) query.set("date", shown.date);
@@ -143,6 +146,15 @@ export function CalendarView() {
     setCard({ kind: "booking", id: found.id, anchor: tile });
     // With one court shown it can change as well, and its tiles come after it.
   }, [found, schedule, date, court.id]);
+
+  // What was just saved can be outside the hours in view, such as a booking at 23:30 (COURTAL-380).
+  useEffect(() => {
+    if (!saved) return;
+    const tile = calendar.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(saved)}"]`);
+    if (!tile) return;
+    tile.scrollIntoView({ block: "nearest", inline: "nearest" });
+    setSaved(null);
+  }, [saved, schedule]);
 
   const put = <T extends { id: string }>(list: T[], item: T) => [
     ...list.filter(({ id }) => id !== item.id),
@@ -459,13 +471,14 @@ export function CalendarView() {
             const switched = oneCourt && next.courtId !== court.id ? { court: next.courtId } : {};
             if ("date" in moved || "court" in switched) go({ ...moved, ...switched });
           }}
-          onSaved={(saved, message) =>
+          onSaved={(done, message) => {
             show(message, (day) =>
-              "bookings" in saved
-                ? { ...day, bookings: saved.bookings.reduce(put, day.bookings) }
-                : { ...day, blocks: saved.blocks.reduce(put, day.blocks) },
-            )
-          }
+              "bookings" in done
+                ? { ...day, bookings: done.bookings.reduce(put, day.bookings) }
+                : { ...day, blocks: done.blocks.reduce(put, day.blocks) },
+            );
+            setSaved(("bookings" in done ? done.bookings : done.blocks)[0]?.id ?? null);
+          }}
           onRemoved={(removed, message) =>
             show(message, (day) =>
               "booking" in removed

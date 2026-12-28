@@ -163,16 +163,13 @@ export function shownHours(schedule: Schedule, places: Place[]): Span {
     to: Math.ceil(Math.max(...spans.map((span) => span.to)) / 60) * 60,
   });
 
-  const spans = [
-    ...places.flatMap(({ courtId, date }) => openOn(schedule, courtId, date)),
-    ...on(schedule.bookings),
-  ];
-  let shown = spans.length ? around(spans) : null;
+  // With every court closed it is a plain day, and not only the hours of the one booking that is left (COURTAL-380).
+  const open = places.flatMap(({ courtId, date }) => openOn(schedule, courtId, date));
+  let shown = around([...(open.length ? open : [PLAIN_DAY]), ...on(schedule.bookings)]);
   for (const block of on(schedule.blocks)) {
-    if (!shown) shown = around([block]);
-    else if (block.to <= shown.from || block.from >= shown.to) shown = around([shown, block]);
+    if (block.to <= shown.from || block.from >= shown.to) shown = around([shown, block]);
   }
-  return shown ?? PLAIN_DAY;
+  return shown;
 }
 
 /** Whether a court is open for a whole time of a day, also across two opening times that touch. */
