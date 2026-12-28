@@ -139,6 +139,7 @@ test.describe("Organise a game", () => {
     await expect(s.getByRole("button", { name: "Remove Vlad" })).toBeVisible();
     await expect(s.getByRole("button", { name: "19:00" })).toHaveAttribute("aria-pressed", "true");
     await expect(s.getByRole("combobox")).toHaveValue("Făget Sport Arena");
+    await expect(s.getByText("We kept what you filled in last time.")).toBeVisible();
     await expectLayoutOk(page, { within: 'dialog[data-sheet="organise"]' });
 
     await s.getByRole("button", { name: "Clear the form" }).click();
@@ -148,6 +149,7 @@ test.describe("Organise a game", () => {
     await s.getByRole("button", { name: "Clear the form" }).click();
     await question.getByRole("button", { name: "Clear" }).click();
     await expect(s.getByRole("button", { name: "Remove Vlad" })).toHaveCount(0);
+    await expect(s.getByText("We kept what you filled in last time.")).toHaveCount(0);
     await page.reload();
     await expect(s).toHaveAttribute("data-state", "open");
     await expect(s.getByRole("combobox")).toHaveValue("");

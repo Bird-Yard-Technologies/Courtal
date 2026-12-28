@@ -576,6 +576,7 @@
   "organise": {
     "joinedKeep": "Cine a intrat în meci își păstrează locul.",
     "clear": "Golește formularul",
+    "kept": "Am păstrat ce ai completat data trecută.",
     "clearTitle": "Golești formularul?",
     "clearBody": "Ce ai completat se șterge.",
     "clearKeep": "Păstrează",
@@ -1524,7 +1525,7 @@
     "subgroupsFailed": "Grupele nu au putut fi salvate. Încearcă din nou.",
     "unpaidTitle": "Încă neplătit",
     "unpaidTotal": "{amount} RON în total",
-    "unpaidNone": "Toată lumea a plătit.",
+    "unpaidNone": "Nimeni nu are nimic de plătit.",
     "unpaidFailed": "Lista nu a putut fi încărcată.",
     "markPaid": "Marchează plătit",
     "markPaidLabel": "Marchează plătit: {name}, {game}",

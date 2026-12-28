@@ -182,6 +182,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const userId = me?.id;
   const known = !!today && meState.status !== "loading";
   const restored = useRef(false);
+  /** The form is the one they left, and says so until it is cleared or the game is made (COURTAL-423). */
+  const [wasKept, setWasKept] = useState(false);
   useEffect(() => {
     if (edit || !open || !known || restored.current) return;
     restored.current = true;
@@ -190,6 +192,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
     touched.current = true;
     appliedPreset.current = kept.preset;
     dispatch({ type: "reset", state: kept.state });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- known only once the browser's storage is read
+    setWasKept(true);
   }, [edit, open, known, userId, today, reference]);
 
   useEffect(() => {
@@ -233,6 +237,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const [clearing, setClearing] = useState(false);
   function clear() {
     setClearing(false);
+    setWasKept(false);
     touched.current = false;
     const favourite = !mainSport || mainSport === "all" ? undefined : mainSport;
     dispatch({ type: "reset", state: initialState(reference, favourite, homeCity) });
@@ -363,6 +368,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         rememberGame(data);
         touched.current = false;
         requestKey.current = null;
+        setWasKept(false);
         dispatch({ type: "reset", state: initialState(reference, state.sportId, state.cityId) });
         showToast(data.courtBooking ? t.createdWithCourt : t.created);
         court.done();
@@ -472,6 +478,14 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
         </>
       }
     >
+      {wasKept && !edit ? (
+        <p className={styles.kept}>
+          <span>{t.kept}</span>
+          <button type="button" className={styles.keptClear} onClick={() => setClearing(true)}>
+            {t.clearYes}
+          </button>
+        </p>
+      ) : null}
       {scoped ? (
         <>
           <h3 id={`${id}-scope`} className={styles.label}>

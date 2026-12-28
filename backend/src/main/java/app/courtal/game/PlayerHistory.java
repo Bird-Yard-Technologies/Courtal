@@ -22,14 +22,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Profile tab's numbers and History, computed from finished games: games whose end time has passed and that were
- * not cancelled ({@link PlayerStats#PLAYED}), so they are right even before {@link GameFinisher} has run.
+ * not cancelled ({@link PlayerStats#PLAYED}), so they are right even before {@link GameFinisher} has run. A game I was
+ * marked as missing stays in History, but the numbers leave it out.
  */
 @Service
 public class PlayerHistory {
 
     /** The games I played, as a player or the organiser. Aliases: {@code g} game, {@code m} my membership. */
     private static final String MINE =
-            "FROM memberships m JOIN games g ON g.id = m.game_id WHERE m.user_id = :me AND " + PlayerStats.PLAYED;
+            "FROM memberships m JOIN games g ON g.id = m.game_id WHERE m.user_id = :me AND " + PlayerStats.PLAYED
+                    + " AND" + PlayerStats.CAME;
 
     /**
      * People with an account I met for the first time in game {@code g}: in it with me, and in no finished game with
@@ -68,7 +70,7 @@ public class PlayerHistory {
                 "SELECT count(DISTINCT o.user_id) FROM memberships m JOIN games g ON g.id = m.game_id"
                         + " JOIN memberships o ON o.game_id = g.id AND o.status = 'accepted'"
                         + " AND o.user_id IS NOT NULL AND o.user_id <> :me"
-                        + " WHERE m.user_id = :me AND " + PlayerStats.PLAYED,
+                        + " WHERE m.user_id = :me AND " + PlayerStats.PLAYED + " AND" + PlayerStats.CAME,
                 p,
                 Integer.class);
         List<SportStatsDto> sports = jdbc.query(
