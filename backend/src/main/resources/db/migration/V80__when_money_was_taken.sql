@@ -3,7 +3,7 @@
 CREATE TABLE court_money (
     id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     booking_id UUID        NOT NULL REFERENCES court_bookings (id) ON DELETE CASCADE,
-    venue_id   UUID        NOT NULL REFERENCES venues (id) ON DELETE CASCADE,
+    venue_id   UUID        NOT NULL REFERENCES managed_venues (id) ON DELETE CASCADE,
     taken_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     cash_ron   INTEGER     NOT NULL,
     card_ron   INTEGER     NOT NULL,
