@@ -579,7 +579,7 @@
     "positionFailed": "Your position could not be saved. Try again.",
     "signUpBy": "Sign up by {when}",
     "waitingList": "Waiting for the list",
-    "reserve": "Reserve, number {n}",
+    "reserve": "Waiting for a spot, number {n}",
     "notThisWeek": "Not this week"
   },
   "organise": {
