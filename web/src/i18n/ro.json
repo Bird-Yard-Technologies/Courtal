@@ -1245,7 +1245,7 @@
     "courtGone": "{court} nu mai e în calendar. Alege alt teren.",
     "priceNotTold": "Jucătorul nu primește mesaj despre preț.",
     "gaveBackTitle": "Ai dat înapoi {sum}?",
-    "gaveBackBody": "Pentru {name}. Banii ies din totalul zilei.",
+    "gaveBackBody": "Banii pentru {name} ies din totalul zilei.",
     "notYet": "Încă nu",
     "gaveBackYes": "Da, i-am dat",
     "gaveBackHow": "Cum i-ai dat?",

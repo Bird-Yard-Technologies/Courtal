@@ -983,6 +983,10 @@
   white-space: nowrap;
 }
 
+.how {
+  margin-top: 14px;
+}
+
 .strip li > a {
   color: inherit;
   text-underline-offset: 3px;

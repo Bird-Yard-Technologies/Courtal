@@ -179,15 +179,17 @@ export function GaveBackQuestion({
       onCancel={onCancel}
       onConfirm={() => onConfirm(how)}
     >
-      <Tiles
-        legend={t.gaveBackHow}
-        options={[
-          { value: "cash", label: t.cash },
-          { value: "card", label: t.card },
-        ]}
-        value={how}
-        onChange={setChosen}
-      />
+      <div className={styles.how}>
+        <Tiles
+          legend={t.gaveBackHow}
+          options={[
+            { value: "cash", label: t.cash },
+            { value: "card", label: t.card },
+          ]}
+          value={how}
+          onChange={setChosen}
+        />
+      </div>
     </ConfirmDialog>
   );
 }
