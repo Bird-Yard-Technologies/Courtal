@@ -618,7 +618,7 @@ test("brings back a whole cancelled series, and says which weeks are taken (COUR
 }) => {
   const calendar = await setUpCalendar(page);
   calendar.schedule.cancelled = [
-    booking(2, "15:00", "16:00", "Club juniori", {
+    booking(2, "15:00", "16:00", "Grupa nouă", {
       status: "cancelled",
       seriesId: "series-1",
       nextCancelled: 2,
@@ -626,8 +626,8 @@ test("brings back a whole cancelled series, and says which weeks are taken (COUR
   ];
   await page.goto("/");
   await page.getByText("O rezervare anulată").click();
-  await page.getByRole("button", { name: "Adu-le pe toate (3): Club juniori" }).click();
-  await expect(tile(page, "Club juniori")).toBeVisible();
+  await page.getByRole("button", { name: "Adu-le pe toate (3): Grupa nouă" }).click();
+  await expect(tile(page, "Grupa nouă")).toBeVisible();
   await expect(
     page.getByRole("status").getByText(/Au rămas anulate, pentru că terenul e ocupat: 24 dec/),
   ).toBeVisible();
