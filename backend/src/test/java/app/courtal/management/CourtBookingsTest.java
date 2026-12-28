@@ -700,6 +700,32 @@ class CourtBookingsTest extends ManagementTestSupport {
                 .isEqualTo("venue");
     }
 
+    /** COURTAL-427: the first email says a time that is no longer true. */
+    @Test
+    void everyMoveIsEmailedAlsoWhileTheOneBeforeIsUnread() throws Exception {
+        Person ana = person("ana", "ro");
+        UUID id = UUID.fromString(booked(ana, "18:00").path("id").asString());
+        for (int move = 1; move <= 2; move++) {
+            Booking b = store.booking(id).orElseThrow();
+            staff.change(
+                    club.venueId(),
+                    id,
+                    new CalendarBookings.BookingChange(
+                            b.version(), null, null, null, null, b.startsAt().plusSeconds(3600), null, null, null));
+            dispatcher.dispatch();
+            dispatcher.dispatch();
+            // An email that was sent leaves the queue.
+            assertThat(jdbc.update("""
+                            DELETE FROM notification_deliveries d USING notifications n
+                            WHERE n.id = d.notification_id AND n.court_booking_id = ? AND d.channel = 'email'
+                              AND n.type = 'court_booking_moved'
+                            """, id)).as("move " + move).isEqualTo(1);
+        }
+        assertThat(notifications(ana))
+                .singleElement()
+                .satisfies(n -> assertThat(n.path("text").asString()).contains(", 20:00-21:00, "));
+    }
+
     @Test
     void deletingTheAccountFreesTheCourtAndForgetsTheName() throws Exception {
         Person ana = person("ana", "ro");

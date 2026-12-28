@@ -67,12 +67,13 @@ public class Notifications {
 
     /**
      * Notifies a player about their court booking (COURTAL-274); {@code gameId} is the game the court is for,
-     * if any. A second change before they read it updates the text.
+     * if any. A second change before they read it updates the text, and is emailed too: the email before it says another
+     * time (COURTAL-427).
      */
     @Transactional
     public void notifyAboutCourt(
             UUID recipient, NotificationType type, UUID gameId, UUID courtBookingId, Function<Language, String> text) {
-        send(
+        UUID sent = send(
                 recipient,
                 type,
                 gameId,
@@ -81,6 +82,10 @@ public class Notifications {
                 courtBookingId,
                 courtBookingId.toString(),
                 (lang, n) -> text.apply(lang));
+        if (sent != null && settings.of(recipient, type).email()) {
+            // One that still waits is sent with the new text.
+            deliver(sent, "email", Timestamp.from(clock.instant()));
+        }
     }
 
     /**

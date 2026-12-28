@@ -76,7 +76,8 @@ class AppBookingNotifications {
                                         start,
                                         b.endsAt().atZone(Availability.ZONE),
                                         b.courtName(),
-                                        event.newPriceRon(), gameIsOff)
+                                        event.newPriceRon(),
+                                        gameIsOff)
                                 : NotificationTexts.courtBookingCancelled(
                                         lang, venue, start, b.paid() && b.priceRon() > 0, gameIsOff));
         return true;

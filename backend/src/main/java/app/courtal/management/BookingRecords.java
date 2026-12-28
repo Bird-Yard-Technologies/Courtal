@@ -190,7 +190,8 @@ class BookingRecords {
                 rs -> {
                     money.computeIfAbsent(rs.getObject("booking_id", UUID.class), id -> new ArrayList<>())
                             .add(new MoneyMoveDto(
-                                    BookingsController.utc(rs.getTimestamp("taken_at").toInstant()),
+                                    BookingsController.utc(
+                                            rs.getTimestamp("taken_at").toInstant()),
                                     rs.getString("first_name"),
                                     rs.getInt("cash_ron"),
                                     rs.getInt("card_ron"),
