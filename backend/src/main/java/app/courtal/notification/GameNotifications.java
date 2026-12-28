@@ -118,8 +118,7 @@ class GameNotifications {
      * was made just before it.
      */
     private List<String> unseenChanges(UUID gameId, UUID player) {
-        return jdbc.queryForList(
-                """
+        return jdbc.queryForList("""
                 SELECT DISTINCT jsonb_object_keys(c.changes)
                 FROM game_changes c
                 JOIN notifications n ON n.game_id = c.game_id AND n.user_id = :player

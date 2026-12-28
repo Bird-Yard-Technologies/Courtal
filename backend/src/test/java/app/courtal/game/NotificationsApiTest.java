@@ -146,8 +146,8 @@ class NotificationsApiTest extends GameTestSupport {
         ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
         String day = tomorrow.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
         assertThat(texts(mara))
-                .containsExactly(
-                        "game_changed: Andrei a schimbat Fotbal 6v6 (ora): " + day + ", la 20:30, " + venueName(game) + ".");
+                .containsExactly("game_changed: Andrei a schimbat Fotbal 6v6 (ora): " + day + ", la 20:30, "
+                        + venueName(game) + ".");
         assertThat(inbox(mara).get("items").get(0).get("count").asInt()).isEqualTo(2);
         body.put("notes", "Aduceți apă").put("lengthMinutes", 90);
         ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
