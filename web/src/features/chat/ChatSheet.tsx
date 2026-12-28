@@ -126,6 +126,8 @@ function ChatRoom({ chat }: { chat: Chat }) {
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const nextKey = useRef(0);
+  /** The message that got no answer, for sending it again. */
+  const unsent = useRef<{ text: string; requestKey: string } | null>(null);
   /** What the next redraw does with the scroll position. */
   const scrollIntent = useRef<{ kind: "bottom" } | { kind: "keep"; height: number; top: number } | null>(
     null,
@@ -357,9 +359,12 @@ function ChatRoom({ chat }: { chat: Chat }) {
     setNotSent(false);
     scrollIntent.current = { kind: "bottom" };
     setPending((list) => [...list, { key, text }]);
-    const result = await sendMessage(chat.id, text);
+    // Sent again after no answer came, it may be there already: the same key keeps it one message.
+    const requestKey = unsent.current?.text === text ? unsent.current.requestKey : crypto.randomUUID();
+    const result = await sendMessage(chat.id, text, requestKey);
     const wasPending = (list: Pending[]) => list.some((p) => p.key === key);
     setPending((list) => (wasPending(list) ? list.filter((p) => p.key !== key) : list));
+    unsent.current = !result.ok && result.why === "failed" ? { text, requestKey } : null;
     if (result.ok) {
       addMessages([result.message], "bottom");
     } else if (result.why === "closed") {

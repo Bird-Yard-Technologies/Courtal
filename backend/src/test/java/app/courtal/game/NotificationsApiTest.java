@@ -243,6 +243,19 @@ class NotificationsApiTest extends GameTestSupport {
                 game.get("id").asString());
     }
 
+    /** COURTAL-420. */
+    @Test
+    void theSameNewGameSentAgainStaysOne() throws Exception {
+        String key = java.util.UUID.randomUUID().toString();
+        JsonNode first = create(andrei, football(tomorrow, "18:00", false).put("requestKey", key));
+        JsonNode again = create(andrei, football(tomorrow, "18:00", false).put("requestKey", key));
+        assertThat(again.get("id")).isEqualTo(first.get("id"));
+        JsonNode other = create(mara, football(tomorrow, "18:00", false).put("requestKey", key));
+        assertThat(other.get("id")).as("a key is one person's").isNotEqualTo(first.get("id"));
+        JsonNode second = create(andrei, football(tomorrow, "18:00", false));
+        assertThat(second.get("id")).as("without a key").isNotEqualTo(first.get("id"));
+    }
+
     @Test
     void onlyPeopleTheOrganiserPlayedWithCanBeAddedAndTheyAreTold() throws Exception {
         ObjectNode body = football(tomorrow, "19:00", false);

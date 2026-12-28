@@ -44,7 +44,8 @@ class ChatController implements ChatsApi {
 
     @Override
     public ResponseEntity<ChatMessageDto> sendChatMessage(UUID chatId, SendChatMessageRequestDto body) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(chats.send(CurrentUser.id(), chatId, body.getText()));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(chats.send(CurrentUser.id(), chatId, body.getText(), body.getRequestKey()));
     }
 
     @Override

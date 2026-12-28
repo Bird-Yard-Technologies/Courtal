@@ -7283,6 +7283,12 @@ components:
           minLength: 1
           maxLength: 1000
           description: Leading and trailing spaces are trimmed; a message of only spaces is a 400.
+        requestKey:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            A new key for each message, and the same one when repeating a request that got no answer. A key already
+            used in this chat gives back the message sent with it.
 
     Chat:
       type: object
@@ -9330,6 +9336,12 @@ components:
           description: |
             Only for an edit: the `Game.revision` the form was filled in from. Left out, the edit is saved whatever
             changed meanwhile.
+        requestKey:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            Only for a new game: a new key for each game the organiser makes, and the same one when repeating a
+            request that got no answer. A key already used gives back the game made with it.
         sportId:
           type: string
         formatId:

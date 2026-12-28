@@ -15,6 +15,7 @@ import {
 } from "./chat-api";
 
 const CHAT = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+const KEY = "8d1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b";
 
 const message = (id: string) => ({
   id,
@@ -139,7 +140,7 @@ describe("a session that ran out", () => {
 
   it("is refreshed once, and the message is sent again", async () => {
     const { api, calls } = expiring();
-    expect(await sendMessage(CHAT, "Salut", api)).toMatchObject({ ok: true, message: { id: "new" } });
+    expect(await sendMessage(CHAT, "Salut", KEY, api)).toMatchObject({ ok: true, message: { id: "new" } });
     expect(refreshes(calls)).toBe(1);
     expect(calls.filter((c) => c.endsWith("/messages"))).toHaveLength(2);
   });
@@ -173,9 +174,9 @@ describe("sendMessage", () => {
       sent = await (input as Request).json();
       return Response.json(message("new"), { status: 201 });
     });
-    const result = await sendMessage(CHAT, "Eu aduc mingea.", createApiClient("http://api.test", fetch));
+    const result = await sendMessage(CHAT, "Eu aduc mingea.", KEY, createApiClient("http://api.test", fetch));
     expect(result).toMatchObject({ ok: true, message: { id: "new" } });
-    expect(sent).toEqual({ text: "Eu aduc mingea." });
+    expect(sent).toEqual({ text: "Eu aduc mingea.", requestKey: KEY });
   });
 
   it("tells a closed chat and a chat that is not yours apart from other failures", async () => {
@@ -186,10 +187,16 @@ describe("sendMessage", () => {
           { status, headers: { "Content-Type": "application/problem+json" } },
         ),
       );
-    expect(await sendMessage(CHAT, "x", problem("chat-closed", 409))).toEqual({ ok: false, why: "closed" });
-    expect(await sendMessage(CHAT, "x", problem("internal", 500))).toEqual({ ok: false, why: "failed" });
+    expect(await sendMessage(CHAT, "x", KEY, problem("chat-closed", 409))).toEqual({
+      ok: false,
+      why: "closed",
+    });
+    expect(await sendMessage(CHAT, "x", KEY, problem("internal", 500))).toEqual({ ok: false, why: "failed" });
     // You left the game, or were removed.
-    expect(await sendMessage(CHAT, "x", problem("chat-not-found", 404))).toEqual({ ok: false, why: "gone" });
+    expect(await sendMessage(CHAT, "x", KEY, problem("chat-not-found", 404))).toEqual({
+      ok: false,
+      why: "gone",
+    });
   });
 });
 

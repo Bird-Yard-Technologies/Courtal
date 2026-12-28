@@ -670,6 +670,31 @@ test.describe("Organise a game", () => {
   });
 });
 
+test.describe("Organise a game when no answer comes", () => {
+  test("sends the same game again with the same key, and a changed one with another", async ({ page }) => {
+    const keys: string[] = [];
+    await page.route("**/api/v1/games", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      keys.push((route.request().postDataJSON() as { requestKey: string }).requestKey);
+      return route.abort();
+    });
+    await setUpVenues(page);
+    await openOrganise(page);
+    await fillKitGame(page);
+    for (const times of [1, 2]) {
+      await createButton(page).click();
+      await expect.poll(() => keys.length).toBe(times);
+      await expect(createButton(page)).toBeEnabled();
+    }
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    await sheet(page).getByRole("button", { name: "20:00" }).click();
+    await createButton(page).click();
+    await expect.poll(() => keys.length).toBe(3);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+});
+
 test.describe("Organise a game with a session the API refuses", () => {
   test("says to sign in when the API refuses", async ({ page }) => {
     // A signed-out visitor never gets this far (they are sent to Welcome), so this is a session the API

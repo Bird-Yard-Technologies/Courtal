@@ -89,10 +89,26 @@ public class GameService {
 
     /**
      * Makes the game, with its court when the organiser asked for one: a court that cannot be had leaves no game. The
-     * same court request sent again gives the game already made.
+     * same court request sent again gives the game already made, and so does the same request key (COURTAL-420).
      */
     @Transactional
     public Game create(UUID organiserId, GameInputDto input) {
+        UUID key = input.getRequestKey();
+        if (key != null) {
+            // Two of the same request at once: the second waits, then finds the game of the first.
+            jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))", "game " + organiserId + key);
+            Optional<UUID> made = jdbc
+                    .queryForList(
+                            "SELECT id FROM games WHERE organiser_id = ? AND request_key = ?",
+                            UUID.class,
+                            organiserId,
+                            key)
+                    .stream()
+                    .findFirst();
+            if (made.isPresent()) {
+                return owned(organiserId, made.get());
+            }
+        }
         if (input.getCourtBooking() != null) {
             Optional<UUID> made = courts.madeWith(organiserId, input.getCourtBooking());
             if (made.isPresent()) {
@@ -114,6 +130,9 @@ public class GameService {
         organiser.setPositionId(plan.organiserPositionId);
         addNamed(game, plan.named);
         Game saved = games.saveAndFlush(game);
+        if (key != null) {
+            jdbc.update("UPDATE games SET request_key = ? WHERE id = ?", key, saved.getId());
+        }
         if (saved.getRepeat() != Repeat.once) {
             series.start(saved);
             saved = games.saveAndFlush(saved);
