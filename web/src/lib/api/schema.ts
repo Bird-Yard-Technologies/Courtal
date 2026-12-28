@@ -1735,6 +1735,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/same-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What I already have at a time
+         * @description The games I am in or organise and the courts I booked that overlap the time, soonest first, at most 5. To tell
+         *     me before I book, join or organise something else then. Nothing is refused because of it. A game with its court
+         *     is one entry.
+         */
+        get: operations["getMyPlansAt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/court-alerts": {
         parameters: {
             query?: never;
@@ -6651,6 +6673,17 @@ export interface components {
             /** Format: int32 */
             lengthMinutes: number;
         };
+        MyPlan: {
+            /** @enum {string} */
+            kind: "game" | "court";
+            /** @description The game's name in my language. Null for a court. */
+            title: string | null;
+            venueName: string | null;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
         MyCourtBookingInput: {
             venueId: string;
             sportId: string;
@@ -11268,6 +11301,37 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["MyCourtBookingNotFound"];
             409: components["responses"]["CourtBookingRefused"];
+        };
+    };
+    getMyPlansAt: {
+        parameters: {
+            query: {
+                /** @description In Europe/Bucharest. */
+                day: string;
+                startTime: string;
+                lengthMinutes: number;
+                /** @description The game being changed or looked at, left out with its court. */
+                exceptGameId?: string;
+                /** @description The booking being moved, left out with its game. */
+                exceptBookingId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty when I am free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPlan"][];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     getMyCourtAlerts: {
