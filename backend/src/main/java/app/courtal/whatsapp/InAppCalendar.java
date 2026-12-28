@@ -465,6 +465,7 @@ class InAppCalendar implements VenueCalendar {
                 b.customerName(),
                 b.customerPhone(),
                 b.priceRon(),
-                b.member());
+                b.member(),
+                b.paid());
     }
 }

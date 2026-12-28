@@ -1760,4 +1760,66 @@ class BotTest {
         assertThat(starts).doesNotContain(Instant.parse("2026-12-18T18:00:00Z"));
         assertThat(starts).contains(Instant.parse("2026-12-18T18:30:00Z"));
     }
+
+    /** COURTAL-431: "2" is the second row, not the second booking after today's date. */
+    @Test
+    void aNumberAtTheListOfBookingsIsItsRow() {
+        booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        // The venue's own bookings can be further ahead than a player's.
+        calendar.venueMoves(
+                booked(ANDREI, Instant.parse("2026-12-21T17:00:00Z")), Instant.parse("2027-01-01T17:00:00Z"));
+        calendar.venueMoves(
+                booked(ANDREI, Instant.parse("2026-12-22T17:00:00Z")), Instant.parse("2027-01-02T17:00:00Z"));
+        assertThat(say(ANDREI, "anulare rezervare").body()).isEqualTo("Ce rezervare vrei să anulezi?");
+        assertThat(say(ANDREI, "1").body()).contains("vineri 18 decembrie");
+        say(ANDREI, "nu");
+        say(ANDREI, "anulează rezervarea");
+        assertThat(say(ANDREI, "2").body()).contains("vineri 1 ianuarie");
+        say(ANDREI, "nu");
+        say(ANDREI, "mută");
+        // No such row, and no booking then: the question again, and the move goes on.
+        assertThat(say(ANDREI, "7").body()).isEqualTo("Ce rezervare vrei să muți?");
+        assertThat(say(ANDREI, "3").body()).contains("sâmbătă 2 ianuarie");
+    }
+
+    /** COURTAL-431. */
+    @Test
+    void aPaidBookingIsNotPaidAtTheVenueAgain() {
+        booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        calendar.venueIsPaid(calendar.upcoming("+" + ANDREI).getFirst().id());
+        say(ANDREI, "Rezervare demo");
+        assertThat(say(ANDREI, "am plătit deja").body()).isNotNull();
+        assertThat(sender.sent.stream().map(Sent::body))
+                .anyMatch(body -> body.contains("e plătită."))
+                .noneMatch(body -> body.contains("Plătești la bază"));
+        say(ANDREI, "anulează rezervarea");
+        assertThat(say(ANDREI, "da").body())
+                .startsWith("Am anulat: ")
+                .contains("Era plătită, 1")
+                .contains("Pentru bani, vorbește cu baza. Sună la Baza demo Courtal");
+    }
+
+    /** COURTAL-431: a day, an hour, a question or a yes where the venue is asked. */
+    @Test
+    void whatIsWrittenBeforeTheVenueIsKept() {
+        say(ANDREI, "Salut");
+        Sent venues = say(ANDREI, "baza demmo");
+        assertThat(venues.body()).isEqualTo("Care bază?");
+        assertThat(say(ANDREI, "unde e?")).satisfies(again -> {
+            assertThat(again.body()).isEqualTo("Nu am înțeles. Care bază?");
+            assertThat(again.choices()).isEqualTo(venues.choices());
+        });
+        assertThat(say(ANDREI, "English").body()).isEqualTo("Which venue?");
+        assertThat(say(ANDREI, "Română").body()).isEqualTo("Care bază?");
+        assertThat(say(ANDREI, "vineri").body()).isEqualTo("Am reținut. Care bază?");
+        assertThat(say(ANDREI, "la 19:00").body()).isEqualTo("Am reținut. Care bază?");
+        assertThat(say(ANDREI, "da").choices()).containsExactly("s:tennis", "s:padel", "s:football");
+        assertThat(pick(ANDREI, "s:tennis").body()).isEqualTo("Cât timp?");
+        assertThat(pick(ANDREI, "l:60").body()).startsWith("Pe ce nume fac rezervarea?");
+        pick(ANDREI, "n:profile");
+        assertThat(sender.last().body()).contains("Vineri 18 decembrie, 19:00-20:00");
+        // "Bine" is a yes here.
+        say(ANDREI, "bine");
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
 }

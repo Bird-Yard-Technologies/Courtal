@@ -680,6 +680,7 @@ class AssistantTools {
             o.put("status", b.status());
             if (b.priceRon() > 0) {
                 o.put("price", Texts.lei(session.chat, b.priceRon()));
+                o.put("paid", b.paid() ? "yes, the venue has the money" : "no, it is paid at the venue");
             }
             out.add(o);
         }
