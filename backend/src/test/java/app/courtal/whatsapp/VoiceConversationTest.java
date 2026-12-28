@@ -162,6 +162,9 @@ class VoiceConversationTest extends GameTestSupport {
             assertThat(b.get("source")).isEqualTo("app");
             assertThat(b.get("price_ron")).isEqualTo(100);
         });
+        AI.saysIt(AI.told(() -> AI.hears("Mulțumesc"), "Cu plăcere; mai vrei ceva?"));
+        AI.saysIt(AI.told(() -> AI.hears("Da"), "Spune, ce vrei?"));
+        AI.nothingAsked();
         // One yes, one booking.
         AI.hears("da");
         assertThat(AI.calls("confirm", Map.of())).startsWith("Error: Nothing waits");

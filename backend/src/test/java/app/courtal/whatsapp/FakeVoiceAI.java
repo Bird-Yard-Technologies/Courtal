@@ -359,6 +359,14 @@ final class FakeVoiceAI implements AutoCloseable {
         next("output_audio_buffer.clear");
     }
 
+    /** Does it, and checks that the assistant then says exactly this. */
+    JsonNode told(Runnable first, String sentence) {
+        first.run();
+        JsonNode now = told();
+        assertThat(sentence(now)).isEqualTo(sentence);
+        return now;
+    }
+
     /** What the assistant says now. */
     JsonNode told() {
         JsonNode now = told != null ? told : next("response.create").path("response");

@@ -874,11 +874,21 @@ final class VoiceConversation {
                 forget();
             }
         }
+        String more = Texts.t(chat, "You're welcome; anything else?", "Cu plăcere; mai vrei ceva?");
+        if (question == null
+                && isYes(said)
+                && !turns.isEmpty()
+                && turns.getLast().text().equals(more)) {
+            // The model would offer the last booking again.
+            turn(true, said);
+            say(Texts.t(chat, "Tell me, what would you like?", "Spune, ce vrei?"));
+            return;
+        }
         if (question == null && isThanks(said)) {
             // The model takes it for a goodbye.
             turn(true, said);
             offTopic = 0;
-            say(Texts.t(chat, "You're welcome; anything else?", "Cu plăcere; mai vrei ceva?"));
+            say(more);
             return;
         }
         List<LanguageModel.Turn> earlier = List.copyOf(turns);
