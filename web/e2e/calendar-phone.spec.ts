@@ -105,6 +105,23 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("navigation")).toHaveCount(0);
   });
 
+  test("at 200% text the page scrolls down to the bookings (COURTAL-407)", async ({ page }) => {
+    await setUpCalendar(page);
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.style.fontSize = "200%";
+      });
+    });
+    await page.goto("/");
+    const day = page.getByRole("region");
+    await expect(tile(page, "Iarina")).toBeAttached();
+    expect((await day.boundingBox())!.height).toBeGreaterThan(300);
+    await tile(page, "Iarina").scrollIntoViewIfNeeded();
+    await expect(tile(page, "Iarina")).toBeInViewport();
+    await tile(page, "Iarina").click();
+    await expect(page.getByRole("dialog", { name: "Iarina" })).toBeVisible();
+  });
+
   test("the whole week fits, and a booking in it opens", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/?view=week");
@@ -228,6 +245,10 @@ test.describe("on a tablet held upright", () => {
     await page.goto("/?view=week&date=2026-12-30");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("28 dec-3 ian");
     expect(await cut("h1")).toEqual([]);
+    // The plus is never alone on the second line (COURTAL-407).
+    const search = (await page.getByRole("search").boundingBox())!;
+    const plus = (await page.getByRole("button", { name: "Rezervare", exact: true }).boundingBox())!;
+    expect(Math.abs(search.y - plus.y)).toBeLessThan(4);
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.goto("/");
 
