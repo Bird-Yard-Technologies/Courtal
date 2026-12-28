@@ -632,3 +632,23 @@ test("brings back a whole cancelled series, and says which weeks are taken (COUR
     page.getByRole("status").getByText(/Au rămas anulate, pentru că terenul e ocupat: 24 dec/),
   ).toBeVisible();
 });
+
+test("money taken today for another day is said next to the day's bookings (COURTAL-409)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [booking(1, "15:00", "16:00", "Vlad M.", { paidWith: "cash" })];
+  calendar.schedule.taken = [{ day: TODAY, cashRon: 240, cardRon: 120, otherRon: 0 }];
+  await page.goto("/");
+  await expect(page.getByText("Încasat: 120 lei (numerar 120 lei)")).toBeVisible();
+  await expect(
+    page.getByText("Primit azi, și pentru alte zile: 360 lei (numerar 240 lei, card 120 lei)"),
+  ).toBeVisible();
+  await expectLayoutOk(page);
+
+  // The same as the day's bookings: nothing to add.
+  calendar.schedule.taken = [{ day: TODAY, cashRon: 120, cardRon: 0, otherRon: 0 }];
+  await page.reload();
+  await expect(page.getByText("Încasat: 120 lei (numerar 120 lei)")).toBeVisible();
+  await expect(page.getByText(/Primit azi/)).toHaveCount(0);
+});

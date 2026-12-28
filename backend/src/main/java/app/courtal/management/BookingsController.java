@@ -142,7 +142,8 @@ class BookingsController implements ManagementBookingsApi {
                                 p.startsAt().atOffset(ZoneOffset.UTC)))
                         .toList(),
                 records.views(bookings.cancelledBetween(venue, courtId, start, end)),
-                records.news(venue)));
+                records.news(venue))
+                .taken(records.taken(venue, from, to)));
     }
 
     @Override
