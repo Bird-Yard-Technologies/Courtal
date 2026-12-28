@@ -7203,9 +7203,9 @@ export interface components {
             /**
              * Format: int32
              * @description For a cancelled booking that repeats: how many of the next ones were cancelled together with it and still
-             *     are. Left out when none.
+             *     are. `null` when none.
              */
-            nextCancelled?: number;
+            nextCancelled?: number | null;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
