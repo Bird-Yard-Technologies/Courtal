@@ -42,7 +42,7 @@ test("says what you already have at that time before you book", async ({ page, b
   );
   await time(page, "19:00").click();
   await expect(line).toBeVisible();
-  await expectLayoutOk(page);
+  await expectLayoutOk(page, { within: 'dialog[data-sheet="court"]' });
   expect(asked).toContain("2026-12-10 19:00 60");
   await time(page, "16:00").click();
   await expect(line).toHaveCount(0);
