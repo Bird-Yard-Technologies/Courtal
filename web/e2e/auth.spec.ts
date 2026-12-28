@@ -129,12 +129,13 @@ test.describe("Welcome and sign-in", () => {
   test("a new person signs up with email and lands on Home", async ({ page }) => {
     const sent = await answer(page, "auth/sign-up", { status: 201, body: SESSION });
     const s = await openSignUp(page);
+    await s.getByRole("textbox", { name: "First name" }).fill("Ana");
     await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await s.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await s.getByRole("button", { name: "Continue", exact: true }).click();
     await expectHome(page, { newUser: true });
     expect(sent).toEqual([
-      { email: "ana.pop@example.com", password: "correct-horse-battery", language: "en" },
+      { firstName: "Ana", email: "ana.pop@example.com", password: "correct-horse-battery", language: "en" },
     ]);
   });
 
@@ -156,10 +157,13 @@ test.describe("Welcome and sign-in", () => {
     await submit.click();
     await expect(email).toHaveAccessibleDescription("Enter your email.");
     await expect(password).toHaveAccessibleDescription("Use at least 10 characters.");
-    await expect(email).toBeFocused();
+    const firstName = s.getByRole("textbox", { name: "First name" });
+    await expect(firstName).toHaveAccessibleDescription("Enter your first name.");
+    await expect(firstName).toBeFocused();
     await expect(email).toHaveAttribute("aria-invalid", "true");
     await expectLayoutOk(page, { within: "dialog[open]" });
 
+    await firstName.fill("Ana");
     await email.fill("ana.pop");
     await password.fill("too-short");
     await submit.click();
@@ -197,6 +201,7 @@ test.describe("Welcome and sign-in", () => {
     const sent = await answer(page, "auth/sign-in", { status: 200, body: { ...SESSION, newUser: false } });
     await page.goto("/welcome?next=%2Fgames&sheet=signup");
     const up = page.locator('dialog[data-sheet="signup"]');
+    await up.getByRole("textbox", { name: "First name" }).fill("Ana");
     await up.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await up.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await up.getByRole("button", { name: "Continue", exact: true }).click();
@@ -343,7 +348,7 @@ test.describe("Welcome and sign-in", () => {
     // the test makes the screen that much shorter; real keyboards are checked on real phones (E11-S7).
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: size.width, height: Math.max(260, size.height - 300) });
-    for (const name of ["Email", "Password"]) {
+    for (const name of ["First name", "Email", "Password"]) {
       const field = s.getByRole("textbox", { name });
       await field.focus();
       // What a browser does for the field being typed in.
@@ -373,6 +378,7 @@ test.describe("Welcome and sign-in", () => {
       );
       await expectLayoutOk(page, { within: "dialog[open]" });
 
+      await s.getByRole("textbox", { name: "Prenume" }).fill("Ana");
       await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
       await s.getByRole("textbox", { name: "Parolă" }).fill("correct-horse-battery");
       await submit.click();

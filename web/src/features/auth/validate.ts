@@ -8,6 +8,8 @@ export const PASSWORD_MIN = 10;
 /** The longest email and password the API takes. */
 export const EMAIL_MAX = 254;
 export const PASSWORD_MAX = 128;
+/** The longest first name the API takes. */
+export const FIRST_NAME_MAX = 100;
 
 export type EmailProblem = "missing" | "invalid";
 export type PasswordProblem = "missing" | "short";

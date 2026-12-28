@@ -53,7 +53,7 @@ describe("sign-in calls", () => {
     document.cookie = "XSRF-TOKEN=token-1; path=/";
     const { api, calls } = backend(201, { newUser: true });
     // A new account: Home asks for the place (COURTAL-140).
-    expect(await signUp("  ana@example.com ", " correct horse ", "ro", api)).toEqual({
+    expect(await signUp(" Ana ", "  ana@example.com ", " correct horse ", "ro", api)).toEqual({
       ok: true,
       newUser: true,
     });
@@ -61,7 +61,7 @@ describe("sign-in calls", () => {
       {
         path: "/api/v1/auth/sign-up",
         method: "POST",
-        body: { email: "ana@example.com", password: " correct horse ", language: "ro" },
+        body: { firstName: "Ana", email: "ana@example.com", password: " correct horse ", language: "ro" },
         csrf: "token-1",
       },
     ]);
