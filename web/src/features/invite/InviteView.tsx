@@ -14,6 +14,7 @@ import { bucharestDate, bucharestTime } from "@/lib/dates";
 import { rememberJoin, takeJoin } from "@/lib/join-later";
 import { isLanguage } from "@/lib/language";
 import type { InviteReference } from "@/lib/reference";
+import { useMe } from "@/lib/me";
 import { navigation, signedInHint } from "@/lib/session";
 import { welcomeAddress } from "@/lib/session-paths";
 import { ConfirmEmailToHear } from "@/features/auth/ConfirmEmailLine";
@@ -99,13 +100,20 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   const [problem, setProblem] = useState<string | null>(null);
   const doneTitle = useRef<HTMLHeadingElement>(null);
 
+  const { me } = useMe();
+  const toConfirm = !!me && me.emailConfirmedAt === null;
+
   // Join game leaves the page once the visitor is in: the keyboard goes on from "You're in.".
   useEffect(() => {
     if (!joined) return;
     doneTitle.current?.focus({ preventScroll: true });
-    // In the middle: the buttons at the bottom of a short phone would cover it.
-    doneTitle.current?.scrollIntoView({ block: "center" });
   }, [joined]);
+
+  // As high as it goes: the buttons at the bottom of a short phone would cover it, or the line about the email below
+  // it, which comes once the new account is read (COURTAL-430).
+  useEffect(() => {
+    if (joined) doneTitle.current?.scrollIntoView({ block: "start" });
+  }, [joined, toConfirm]);
 
   /** Reads the invite again: I joined, or the API refused because the game changed while the page was open. */
   async function refresh(): Promise<Invite | null> {

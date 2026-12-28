@@ -369,12 +369,12 @@ public final class NotificationTexts {
                 + (asksOrganiser ? ". Open the game to ask for it." : ". The first to take it plays.");
     }
 
-    /** To the others offered the spot, once someone took it: "The free spot in Football 6v6 on Thursday 17 December was taken". */
+    /** To the others offered the spot, once someone took it: "The free spot in Football 6v6 on Thursday 17 December at 19:00 was taken". */
     public static String spotTaken(Language lang, String title, ZonedDateTime start) {
         if (lang == Language.ro) {
-            return "Locul liber la " + title + ", " + roDay(start) + ", a fost luat";
+            return "Locul liber la " + title + ", " + roDay(start) + ", la " + time(start) + ", a fost luat";
         }
-        return "The free spot in " + title + " on " + enDay(start) + " was taken";
+        return "The free spot in " + title + " on " + enDay(start) + " at " + time(start) + " was taken";
     }
 
     /** To the organiser: "Mara took the free spot in Football 6v6 on Thursday 17 December". */
