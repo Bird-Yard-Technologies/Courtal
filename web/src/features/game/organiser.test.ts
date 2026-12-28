@@ -131,6 +131,11 @@ describe("the organiser sheet", () => {
     expect(isMine(mine({ myStatus: null }))).toBe(false);
   });
 
+  it("does not count who left late: their place is free again (COURTAL-419)", () => {
+    const game = mine({ players: [ME, player({ leftLate: true })], spotsOpen: 1 });
+    expect(organiserInfo(game, en.ref, en.t, "en", TODAY).at(-1)?.value).toBe("1 of 2");
+  });
+
   it("shows When, Format, Level and Players as in the screenshot", () => {
     expect(organiserInfo(mine(), en.ref, en.t, "en", TODAY)).toEqual([
       { key: "when", label: "When", value: "Sat 12 Dec, 19:00-20:30" },
