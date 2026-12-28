@@ -163,7 +163,7 @@ public class InviteService {
         MembershipStatus status = linkJoin(game) == LinkJoin.instant && !game.turnedDown(userId)
                 ? MembershipStatus.accepted
                 : MembershipStatus.requested;
-        Membership m = game.addMembership(MembershipRole.player, MembershipSource.invite_link, status);
+        Membership m = RosterService.fromTheLine(game, userId, MembershipSource.invite_link, status);
         m.setUserId(userId);
         m.setPositionId(position);
         m.getAvailability().addAll(availability);
@@ -212,14 +212,14 @@ public class InviteService {
      */
     public static Optional<String> sheetStatusOf(Game game, UUID viewer) {
         Optional<String> status = statusOf(game, viewer);
-        if (status.isPresent() || viewer == null || game.getGroupId() == null) {
+        if (status.isPresent() || viewer == null) {
             return status;
         }
         Optional<String> signUp = game.getMemberships().stream()
                 .filter(m -> viewer.equals(m.getUserId()) && m.getStatus().isSignUp())
                 .map(m -> m.getStatus().name())
                 .findFirst();
-        if (signUp.isPresent()) {
+        if (signUp.isPresent() || game.getGroupId() == null) {
             return signUp;
         }
         boolean left = game.getMemberships().stream()

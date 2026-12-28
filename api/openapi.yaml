@@ -1442,6 +1442,52 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /api/v1/invites/{code}/waiting-list:
+    parameters:
+      - $ref: "#/components/parameters/InviteCode"
+    post:
+      tags: [invites]
+      operationId: waitFromInvite
+      summary: Wait for a free spot
+      description: |
+        From the invite link of a full game, or for a position that is full.
+        The same waiting list as in groups (D29, Q18): when a spot opens, everyone waiting for it is offered it
+        (`spot_offer`, `mySpotOffers`) and the first to take it (`takeSpotOffer`) gets it. When the organiser accepts
+        each player, taking it sends a request. Asking again for another position moves me to the end of its line.
+        `leaveGame` stops the waiting.
+
+        409 `spot-free` when there is a free spot to take instead, `not-for-groups` in a group's game, where members
+        sign up, `time-not-set` for "Find one later", and `request-declined` when the organiser declined or removed me.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskToJoinRequest"
+            example:
+              positionId: def
+      responses:
+        "200":
+          description: My place in the line.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitingPlace"
+              example:
+                gameId: 3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a
+                positionId: def
+                place: 2
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/InviteNotFound"
+        "409":
+          $ref: "#/components/responses/JoinConflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /api/v1/open-games:
     get:
       tags: [open-games]
@@ -1531,6 +1577,52 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GameNotFound"
+
+  /api/v1/games/{gameId}/waiting-list:
+    parameters:
+      - $ref: "#/components/parameters/GameId"
+    post:
+      tags: [open-games]
+      operationId: waitForSpot
+      summary: Wait for a free spot
+      description: |
+        From an open game, for one of its public positions, when it is full.
+        The same waiting list as in groups (D29, Q18): when a spot opens, everyone waiting for it is offered it
+        (`spot_offer`, `mySpotOffers`) and the first to take it (`takeSpotOffer`) gets it. When the organiser accepts
+        each player, taking it sends a request. Asking again for another position moves me to the end of its line.
+        `leaveGame` stops the waiting.
+
+        409 `spot-free` when there is a free spot to take instead, `not-for-groups` in a group's game, where members
+        sign up, `time-not-set` for "Find one later", and `request-declined` when the organiser declined or removed me.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskToJoinRequest"
+            example:
+              positionId: def
+      responses:
+        "200":
+          description: My place in the line.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitingPlace"
+              example:
+                gameId: 3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a
+                positionId: def
+                place: 2
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GameNotFound"
+        "409":
+          $ref: "#/components/responses/JoinConflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/games/{gameId}/join-requests:
     parameters:
@@ -8888,7 +8980,9 @@ components:
         - `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this week yet (D8). It
           counts as a filled spot. Never used for a series linked to a group (D29 Q25).
         - `signed_up`: a game of my group; I signed up and wait for the list to be decided at `closesAt`.
-        - `reserve`: a game of my group; I am among the reserves, at the place in `myReservePlace`. I get the next
+        - `reserve`: I wait for a free spot, at the place in `myReservePlace`: among the reserves of my group's game, or
+          on the waiting list of a full game outside a group (`waitForSpot`), where a free spot is offered to everyone
+          waiting for it at once. In a group I get the next
           free spot offered first, in that order. It does not count as a filled spot.
         - `declined_week`: a game of my group; I said "Not this week", or I left it after signing up, from a place
           among the reserves or from a spot. I am not asked to sign up again, and I can still sign up until the game
@@ -9169,6 +9263,13 @@ components:
           description: |
             `true` when I left this game after its late time, so my attendance is `late_cancel`. Only my own; `false`
             otherwise.
+        waiting:
+          type: array
+          description: |
+            Organiser view only, outside groups: the first names of those waiting for a free spot, in order. Missing for
+            anyone else, and in a group's game, whose reserves are in `listSignUps`.
+          items:
+            type: string
         turnedDown:
           type: boolean
           description: |
@@ -9770,6 +9871,10 @@ components:
       description: What anyone with the link may see. First names and open spots only.
       required: [code, status, title, sportId, formatId, organiserFirstName, venueName, levelId, court, startsAt, lengthMinutes, candidateDays, timeWindowIds, positionsEnabled, linkJoin, openPositions, players, myStatus, gameId, notes]
       properties:
+        myWaitingPlace:
+          type: [integer, "null"]
+          minimum: 1
+          description: My place on the waiting list of a full game (`waitFromInvite`); `null` or missing otherwise.
         code:
           type: string
         status:
@@ -9867,6 +9972,20 @@ components:
     JoinStatus:
       type: string
       enum: [accepted, requested]
+
+    WaitingPlace:
+      type: object
+      required: [gameId, positionId, place]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        positionId:
+          type: [string, "null"]
+        place:
+          type: integer
+          minimum: 1
+          description: My place among those waiting for this position, or for the game when positions are off.
 
     JoinResult:
       type: object

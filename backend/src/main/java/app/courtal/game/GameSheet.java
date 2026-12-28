@@ -173,9 +173,7 @@ public class GameSheet {
                 game.getGroupId(),
                 SignUps.myReservePlace(game, viewer),
                 signUps.sheet(game, viewer),
-                game.getGroupId() == null || viewer == null
-                        ? List.of()
-                        : replacements.mine(viewer, game.getId(), language),
+                viewer == null ? List.of() : replacements.mine(viewer, game.getId(), language),
                 attendances.mine(game, viewer),
                 game.getNotes());
         dto.courtBooking(courts.view(game, organiserView)).courtCancelled(courts.cancelled(game));
@@ -193,6 +191,14 @@ public class GameSheet {
                             .toList(),
                     game.getSportId());
             dto.openToEveryone(game.isOpenToEveryone());
+            if (game.getGroupId() == null) {
+                List<Membership> waiting = SignUps.reserves(game);
+                Map<UUID, String> theirs = mapper.firstNames(waiting);
+                dto.waiting(waiting.stream()
+                        .map(m -> theirs.get(m.getId()))
+                        .filter(Objects::nonNull)
+                        .toList());
+            }
             dto.requests(requested.stream()
                     .map(m -> new JoinRequestDto(
                                     m.getId(),

@@ -122,6 +122,10 @@ public class SignUps {
     @EventListener
     public void on(GameEvents.GameEdited e) {
         games.findById(e.gameId()).ifPresent(game -> {
+            if (game.getGroupId() == null
+                    && (e.changes().containsKey("format") || e.changes().containsKey("positionsEnabled"))) {
+                replacements.moreRoom(game);
+            }
             if (game.getGroupId() != null && game.getStatus() == GameStatus.scheduled) {
                 setTimes(game, game.getSignUpOpenedAt() == null, game.getSignUpDecidedAt() == null);
                 games.saveAndFlush(game);
@@ -1041,7 +1045,7 @@ public class SignUps {
     }
 
     /** The reserves in order. */
-    private static List<Membership> reserves(Game game) {
+    static List<Membership> reserves(Game game) {
         return game.getMemberships().stream()
                 .filter(m -> m.getStatus() == MembershipStatus.reserve)
                 .sorted(Comparator.comparing(
@@ -1090,7 +1094,7 @@ public class SignUps {
         return m.getLeftAt() != null ? m.getLeftAt() : m.getUpdatedAt();
     }
 
-    private static int nextRank(Game game) {
+    static int nextRank(Game game) {
         return game.getMemberships().stream()
                         .map(Membership::getReserveRank)
                         .filter(Objects::nonNull)
