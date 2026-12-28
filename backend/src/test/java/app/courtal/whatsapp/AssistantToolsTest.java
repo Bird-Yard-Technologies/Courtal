@@ -169,6 +169,12 @@ class AssistantToolsTest extends GameTestSupport {
             run(other, "propose_cancel", Map.of("booking_id", id.toString()));
             assertThat(other.proposal.kind()).isEqualTo(Assistant.Kind.PROPOSED_CANCEL);
             other.chat.pendingCancel = id;
+            // The venue wrote after the question (COURTAL-392): the yes may be about that.
+            other.chat.interrupted = true;
+            assertThat(run(other, "cancel_booking", Map.of("booking_id", id.toString()))
+                            .content())
+                    .contains("Ask the question once more");
+            other.chat.interrupted = false;
             run(other, "cancel_booking", Map.of("booking_id", id.toString()));
             assertThat(store.booking(id).orElseThrow().status()).isEqualTo("cancelled");
             ask();

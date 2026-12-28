@@ -319,6 +319,7 @@ class AssistantTools {
                         if (session.chat.pending == null) {
                             throw new Refused("Nothing waits for an answer.");
                         }
+                        notInterrupted(session.chat);
                         session.proposal = new Result(Kind.AGREED, null, null);
                         yield "Done. The bot tells the player. Write nothing.";
                     }
@@ -473,6 +474,9 @@ class AssistantTools {
                         && Integer.valueOf(length).equals(chat.lengthMinutes)
                 ? chat.bookingKey
                 : null;
+        if (waiting != null) {
+            notInterrupted(chat);
+        }
         chat.restart(false);
         chat.venueId = venue.id();
         chat.sportId = sport;
@@ -637,6 +641,14 @@ class AssistantTools {
         return "Proposed. The bot asks the player to confirm. Write nothing.";
     }
 
+    /** A yes after the venue's own message may be about that one (COURTAL-392). */
+    private static void notInterrupted(Chat chat) {
+        if (chat.interrupted) {
+            throw new Refused("The venue wrote to the player after that question, so their yes may be about its "
+                    + "message. Ask the question once more, in one short sentence with its details.");
+        }
+    }
+
     private String cancelBooking(Session session, Map<String, Object> in) {
         UUID id;
         try {
@@ -647,6 +659,7 @@ class AssistantTools {
         if (!id.equals(session.chat.pendingCancel)) {
             throw new Refused("The player has not been asked to confirm cancelling that booking. Call propose_cancel.");
         }
+        notInterrupted(session.chat);
         session.chat.pendingCancel = null;
         VenueCalendar.Outcome o = session.calendar.cancel(id);
         Chat chat = session.chat;
