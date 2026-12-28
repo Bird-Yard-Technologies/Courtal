@@ -12,6 +12,7 @@ import { dayText, memberWith, offersFor } from "../members/members";
 import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
+import type { Kept } from "./kept";
 import {
   DAY,
   collectedFor,
@@ -63,7 +64,16 @@ export type Instead = { day: string; why: "past" | "closed" | "full" };
 
 /** What the panel is open for. */
 export type PanelFor =
-  | { mode: "new"; courtId: string; date: string; from: number; length: number; instead?: Instead }
+  | {
+      mode: "new";
+      courtId: string;
+      date: string;
+      from: number;
+      length: number;
+      instead?: Instead;
+      /** What was typed before, to go on with. */
+      kept?: Kept;
+    }
   | { mode: "booking"; booking: CourtBooking }
   | { mode: "block"; block: CourtBlock };
 
@@ -99,7 +109,7 @@ export type PanelHandle = {
   take: (spot: Span & { courtId: string; date: string }) => boolean;
 };
 
-type Draft = {
+export type Draft = {
   kind: "booking" | "block";
   name: string;
   phone: string;
@@ -126,7 +136,10 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     reason: "maintenance" as Reason,
     asMember: false,
   };
-  if (open.mode === "new") return { kind: "booking", ...blank, ...open };
+  if (open.mode === "new") {
+    const { courtId, date, from, length } = open;
+    return { kind: "booking", ...blank, courtId, date, from, length };
+  }
   const item = open.mode === "booking" ? open.booking : open.block;
   const at = {
     courtId: item.courtId,
@@ -182,6 +195,8 @@ function changes<T extends object>(before: T, after: T): Partial<T> {
  *   shows it as it is now and says so, before anything is saved over it (COURTAL-324).
  * @param ref for a click on a free spot of the calendar while the panel is open.
  *   When it is on another day by then, the panel follows it there with what was typed (COURTAL-377).
+ * @param keeps whether a new booking that is left half-typed is kept, so nothing is asked.
+ * @param onTyped a new booking as it is typed, or `null` when there is nothing to keep.
  * @param onGone it was cancelled or removed meanwhile, or moved away with nothing typed here.
  */
 export function BookingPanel({
@@ -196,12 +211,15 @@ export function BookingPanel({
   onRemoved,
   onStale,
   onGone,
+  onTyped,
   onClose,
+  keeps,
 }: {
   ref?: Ref<PanelHandle>;
   open: PanelFor;
   latest?: CourtBooking | CourtBlock;
   schedule?: { dates: string[]; day: Schedule };
+  keeps: boolean;
   today: string;
   now: Date;
   onChoose: (chosen: Chosen) => void;
@@ -209,6 +227,7 @@ export function BookingPanel({
   onRemoved: (removed: { booking: CourtBooking } | { block: CourtBlock }, message: string) => void;
   onStale: () => void;
   onGone: (message: string) => void;
+  onTyped: (typed: Kept | null) => void;
   onClose: () => void;
 }) {
   const messages = useMessages();
@@ -224,7 +243,8 @@ export function BookingPanel({
   const [elsewhere, setElsewhere] = useState<CourtBooking>();
   const latest = shown ?? elsewhere;
   const [initial, setInitial] = useState(() => draftOf(opened, lengthsMinutes[0]));
-  const [draft, setDraft] = useState(initial);
+  const resumed = opened.mode === "new" ? opened.kept : undefined;
+  const [draft, setDraft] = useState(resumed?.draft ?? initial);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
@@ -243,8 +263,8 @@ export function BookingPanel({
   const timeField = useRef<HTMLSelectElement>(null);
   const timeError = useId();
   // A booking that repeats every week (COURTAL-249): a new one, or one that changes with the next ones.
-  const [repeats, setRepeats] = useState(false);
-  const [chosenUntil, setChosenUntil] = useState<string>();
+  const [repeats, setRepeats] = useState(resumed?.repeats ?? false);
+  const [chosenUntil, setChosenUntil] = useState(resumed?.until);
   const [following, setFollowing] = useState(false);
   /** The same series sent again keeps its id, so it is saved once. */
   const series = useRef<{ of: string; id: string }>(undefined);
@@ -294,7 +314,17 @@ export function BookingPanel({
     : Object.keys(changes(initial, draft)).length > 0;
   /** What was asked for with something unsaved, until the question is answered. */
   const [leaving, setLeaving] = useState<{ then: () => void } | null>(null);
-  const askFirst = (then: () => void) => (unsaved ? setLeaving({ then }) : then());
+  // A new booking is not lost: the calendar keeps it for later (COURTAL-411). There is room for one.
+  const forLater = keeps && isNew && draft.kind === "booking" && unsaved;
+  const asks = unsaved && !forLater;
+  const askFirst = (then: () => void) => (asks ? setLeaving({ then }) : then());
+  const typing = useRef(onTyped);
+  useEffect(() => {
+    typing.current = onTyped;
+  });
+  useEffect(() => {
+    typing.current(forLater ? { draft, repeats, until: chosenUntil } : null);
+  }, [forLater, draft, repeats, chosenUntil]);
   // A booking that is only being looked at does not move: the click starts a new one.
   const takesSpots = isNew || unsaved;
   useImperativeHandle(ref, () => ({
@@ -855,7 +885,7 @@ export function BookingPanel({
       title={title}
       onClose={() => askFirst(onClose)}
       footer={footer}
-      unsaved={unsaved}
+      unsaved={asks}
       stays={(clicked) => takesSpots && clicked.closest("[data-spots]") !== null}
     >
       {/* Inside the panel, so a click in the question is not one outside it. */}

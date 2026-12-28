@@ -10,6 +10,7 @@ import { forgetSession, navigation } from "@/lib/session";
 import { welcomeAddress } from "@/lib/session-paths";
 
 import styles from "./frame.module.css";
+import { forgetKept } from "./calendar/kept";
 import { ManagementFrame } from "./ManagementFrame";
 import { SignOutButton } from "./SignOutButton";
 import { Button } from "./ui";
@@ -46,6 +47,7 @@ export function VenueGate({ children }: { children: ReactNode }) {
     () =>
       onLookAgain(() => {
         void loadVenue().then((next) => {
+          if (next.status === "none") forgetKept();
           if (next.status === "ready" || next.status === "none") setAnswer(next);
         });
       }),

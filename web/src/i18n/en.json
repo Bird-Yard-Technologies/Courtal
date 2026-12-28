@@ -1196,6 +1196,7 @@
     "blockGone": "The blocked time is no longer here. It was removed or moved.",
     "discardTitle": "Discard what you entered?",
     "discardBody": "It is not saved yet.",
+    "keptBooking": "Unfinished booking:",
     "keepEditing": "Keep editing",
     "discard": "Discard",
     "closedThen": "{court} is closed then. You can still save.",

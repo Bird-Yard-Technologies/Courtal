@@ -591,8 +591,10 @@ test("a day far ahead is the date the panel shows and saves (COURTAL-322)", asyn
 test.describe("what was typed is kept (COURTAL-326)", () => {
   const question = (page: Page) => page.getByRole("alertdialog", { name: "Renunți la ce ai completat?" });
 
-  test("a click on a free spot moves the booking there, and the rest asks first", async ({ page }) => {
-    await setUpCalendar(page);
+  test("a click on a free spot moves the booking there, and the rest keeps it for later (COURTAL-411)", async ({
+    page,
+  }) => {
+    const calendar = await setUpCalendar(page);
     await page.goto("/");
     await clickSpot(page, 1, "15:15");
     const open = page.getByRole("dialog", { name: /^(Joi|Vineri), / });
@@ -607,6 +609,7 @@ test.describe("what was typed is kept (COURTAL-326)", () => {
     await expect(open.getByRole("textbox", { name: "Telefon" })).toHaveValue("0700 000 150");
     await expect(open.getByRole("radio", { name: "90 min" })).toBeChecked();
 
+    const line = page.getByText("Rezervare neterminată: Maria P.");
     // Another day, another booking, Escape and the close button.
     const ways = {
       "another day": () => page.getByRole("button", { name: "Ziua următoare" }).click(),
@@ -616,18 +619,46 @@ test.describe("what was typed is kept (COURTAL-326)", () => {
     };
     for (const [way, leave] of Object.entries(ways)) {
       await leave();
-      await expect(question(page), way).toBeVisible();
-      await question(page).getByRole("button", { name: "Continuă" }).click();
-      await expect(question(page)).toHaveCount(0);
+      await expect(open, way).toHaveCount(0);
+      await expect(line).toBeVisible();
+      await page.getByRole("button", { name: "Continuă" }).click();
+      await expect(line).toHaveCount(0);
       await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Maria P.");
+      await expect(open.getByRole("textbox", { name: "Telefon" })).toHaveValue("0700 000 150");
+      await expect(open.getByRole("radio", { name: "Teren 3" })).toBeChecked();
+      await expect(open.getByRole("radio", { name: "90 min" })).toBeChecked();
       await expect(page.getByRole("heading", { level: 1, name: "Joi, 17 dec" })).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(1);
     }
+    // Also after a reload. There is room for one: a second one asks, as anything else that is typed.
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(line).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await clickSpot(page, 1, "15:15");
+    await page.keyboard.type("Dan P.");
     await page.keyboard.press("Escape");
     await fadedIn(question(page));
     expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
     await question(page).getByRole("button", { name: "Renunță" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // Saved, or dropped on purpose, it is gone for good.
+    await page.getByRole("button", { name: "Continuă" }).click();
+    await open.getByRole("button", { name: "Salvează" }).click();
+    await expect(open).toHaveCount(0);
+    await expect(line).toHaveCount(0);
+    expect(calendar.changes).toMatchObject([
+      { call: "POST", body: { customerName: "Maria P.", lengthMinutes: 90 } },
+    ]);
+    await clickSpot(page, 1, "15:15");
+    await page.keyboard.type("Dan P.");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Renunță" }).click();
+    await expect(page.getByText(/Rezervare neterminată/)).toHaveCount(0);
+    await page.reload();
+    await expect(tile(page, "Iarina")).toBeVisible();
+    await expect(page.getByText(/Rezervare neterminată/)).toHaveCount(0);
   });
 
   test("an untouched panel closes at once, and a booking with changes asks", async ({ page }) => {
