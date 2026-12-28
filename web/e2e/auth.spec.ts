@@ -129,7 +129,11 @@ test.describe("Welcome and sign-in", () => {
   test("a new person signs up with email and lands on Home", async ({ page }) => {
     const sent = await answer(page, "auth/sign-up", { status: 201, body: SESSION });
     const s = await openSignUp(page);
+    // A last name typed with it is not shown to other players (COURTAL-400).
+    await s.getByRole("textbox", { name: "First name" }).fill("Ana Pop");
+    await expect(s.getByText("Other players only see “Ana”.")).toBeVisible();
     await s.getByRole("textbox", { name: "First name" }).fill("Ana");
+    await expect(s.getByText("Other players only see")).toHaveCount(0);
     await s.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await s.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await s.getByRole("button", { name: "Continue", exact: true }).click();

@@ -129,6 +129,21 @@ class InviteApiTest extends IntegrationTest {
         throw new AssertionError(position);
     }
 
+    /** COURTAL-400. */
+    @Test
+    void onlyTheOrganiserSeesAFriendsWholeName() throws Exception {
+        JsonNode game = create(football("instant"));
+        String player = newPlayer();
+        assertThat(join(game.get("code").asString(), player, "{\"positionId\":\"mid\"}")
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(sheet(game, andrei).get("players").findValuesAsString("firstName"))
+                .contains("Vlad Ionescu");
+        assertThat(sheet(game, player).get("players").findValuesAsString("firstName"))
+                .contains("Vlad")
+                .doesNotContain("Vlad Ionescu");
+    }
+
     @Test
     void anyoneCanReadTheInviteButOnlyFirstNames() throws Exception {
         String code = create(football("instant")).get("code").asString();
