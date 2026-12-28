@@ -744,12 +744,14 @@ button.player:focus-visible {
 
 .priceRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
+/* Room for a word at 200% text: what does not fit next to it goes under it. */
 .priceLabel {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -858,7 +860,7 @@ button.player:focus-visible {
 }
 
 .payerName {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.9375rem;

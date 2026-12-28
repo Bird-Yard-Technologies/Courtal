@@ -114,13 +114,16 @@ export function noteSession(expiresAt: string | null | undefined, response?: Res
 /**
  * Forgets the session in this browser: after signing out, deleting the account, or when the session
  * cannot be refreshed. The backend clears its own cookies; other open tabs leave for Welcome.
+ *
+ * @param keepTyped keep what they were filling in: the session ran out, they did not sign out. It comes back
+ * for the same person only (COURTAL-403).
  */
-export function forgetSession() {
+export function forgetSession({ keepTyped = false } = {}) {
   document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; ${cookieScope()}`;
   // Signed out, the browser's language decides again (decision D4).
   document.cookie = `${LANGUAGE_COOKIE}=; Max-Age=0; ${cookieScope()}`;
   writeStamp(null);
-  forgetDrafts();
+  if (!keepTyped) forgetDrafts();
 }
 
 /** Runs one refresh at a time across the browser's tabs, where the browser can (Web Locks). */
@@ -172,7 +175,7 @@ export function refreshSession(api: ApiClient = authApi()): Promise<RefreshOutco
 
 /** The session is over: forget it, and from a page that needs an account, go to Welcome back. */
 function endSession() {
-  forgetSession();
+  forgetSession({ keepTyped: true });
   const { host, pathname, search, hash } = window.location;
   if (!needsAccountOn(host, pathname)) return;
   const named = pathname.split("/")[1];

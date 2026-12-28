@@ -615,6 +615,7 @@
     "missingVenue": "Alege o locație sau scrie-i numele.",
     "missingDay": "Alege o zi.",
     "missingStart": "Alege ora de început.",
+    "pastStart": "Ora aleasă a trecut. Alege alta.",
     "missingDays": "Alege cel puțin o zi.",
     "missingTimes": "Alege cel puțin un interval.",
     "day": "Zi",

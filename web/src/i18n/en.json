@@ -615,6 +615,7 @@
     "missingVenue": "Choose a venue or type its name.",
     "missingDay": "Pick a day.",
     "missingStart": "Pick a start time.",
+    "pastStart": "That time has passed. Pick another one.",
     "missingDays": "Pick at least one day.",
     "missingTimes": "Pick at least one time.",
     "day": "Day",

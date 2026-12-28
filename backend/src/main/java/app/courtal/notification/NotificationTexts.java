@@ -4,7 +4,10 @@ import app.courtal.user.Language;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The short texts of notifications, in English and Romanian (D4). Plain sentences in the kit's tone: no exclamation
@@ -34,16 +37,46 @@ public final class NotificationTexts {
     }
 
     /**
-     * "Andrei changed Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." Always the time and place as they
-     * are now, whatever changed, so the last of several changes in a row leaves out nothing (COURTAL-364). Without a
-     * time yet: "Check the details."
+     * "Andrei changed Football 6v6 (time, place): Tuesday 29 December at 20:30, Făget Sport Arena." What changed, by the
+     * names of the change log, and always the time and place as they are now, so the last of several changes in a row
+     * leaves out nothing (COURTAL-364, COURTAL-403). Without a time yet: "Check the details."
      */
-    public static String gameChanged(Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+    public static String gameChanged(
+            Language lang, String organiser, String title, Set<String> changed, ZonedDateTime start, String venue) {
+        boolean ro = lang == Language.ro;
+        List<String> what = new ArrayList<>();
+        for (String[] thing : CHANGED) {
+            String name = ro ? thing[1] : thing[2];
+            if (changed.contains(thing[0]) && !what.contains(name)) {
+                what.add(name);
+            }
+        }
         return organiser
-                + (lang == Language.ro ? " a schimbat " : " changed ")
+                + (ro ? " a schimbat " : " changed ")
                 + title
+                + (what.isEmpty() ? "" : " (" + String.join(", ", what) + ")")
                 + whenAndWhere(lang, start, venue);
     }
+
+    /** What an edit changes: its name in the change log, in Romanian and in English. */
+    private static final String[][] CHANGED = {
+        {"startsAt", "ora", "time"},
+        {"candidateDays", "zilele și orele", "days and times"},
+        {"timeWindows", "zilele și orele", "days and times"},
+        {"lengthMinutes", "durata", "length"},
+        {"venue", "locul", "place"},
+        {"city", "locul", "place"},
+        {"court", "terenul", "court"},
+        {"format", "formatul", "format"},
+        {"positionsEnabled", "pozițiile", "positions"},
+        {"level", "nivelul", "level"},
+        {"repeat", "repetarea", "repeating"},
+        {"lateCancelHours", "anularea târzie", "late cancelling"},
+        {"openToEveryone", "cine poate intra", "who can join"},
+        {"publicPositions", "cine poate intra", "who can join"},
+        {"linkJoin", "cine poate intra", "who can join"},
+        {"notes", "nota", "notes"},
+    };
 
     /** "Andrei cancelled the court booked for Tennis singles: Tuesday 29 December at 19:00, Gheorgheni. The game stays." */
     public static String gameCourtCancelled(

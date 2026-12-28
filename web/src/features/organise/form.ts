@@ -276,6 +276,14 @@ export function missingIn(state: OrganiseState): Missing<OrganisePart, true> {
   return missing;
 }
 
+/** What time it is in Bucharest. */
+export type Now = { today: string; time: string };
+
+/** Whether a start is over: a game cannot be made for an hour of today that has passed (COURTAL-403). */
+export function hasPassed(day: string | null, time: string | null, now: Now | null): boolean {
+  return !!now && !!day && !!time && (day < now.today || (day === now.today && time <= now.time));
+}
+
 /** Whether Create game has everything it needs. */
 export function canCreate(state: OrganiseState): boolean {
   return Object.keys(missingIn(state)).length === 0;

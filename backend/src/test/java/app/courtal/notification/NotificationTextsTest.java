@@ -6,6 +6,7 @@ import app.courtal.user.Language;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class NotificationTextsTest {
@@ -33,11 +34,12 @@ class NotificationTextsTest {
                 NotificationTexts.joinRequest(lang, 4, "Mara", "Football 6v6"),
                 NotificationTexts.requestAccepted(lang, "Vlad", "Football 6v6"),
                 NotificationTexts.requestDeclined(lang, "Vlad", "Football 6v6"),
-                NotificationTexts.gameChanged(lang, "Vlad", "Football 6v6", null, null),
+                NotificationTexts.gameChanged(lang, "Vlad", "Football 6v6", Set.of("notes", "linkJoin"), null, null),
                 NotificationTexts.gameChanged(
                         lang,
                         "Vlad",
                         "Football 6v6",
+                        Set.of(),
                         java.time.ZonedDateTime.parse("2026-12-29T20:30+02:00[Europe/Bucharest]"),
                         "Făget Sport Arena"),
                 NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6", null, null),
