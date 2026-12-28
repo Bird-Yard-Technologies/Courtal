@@ -393,8 +393,8 @@ class SignUpApiTest extends SignUpTestSupport {
                 "PUT",
                 "/api/v1/games/" + id(decided),
                 doubles(group, today.plusDays(5)).put("startTime", "20:30")));
-        assertThat(types(ioana)).as("the new place is offered to her").contains("spot_open");
-        assertThat(ok(detail(ioana, decided)).get("spotOffers")).hasSize(1);
+        assertThat(types(ioana)).as("the new place is offered to her").contains("spot_offer");
+        assertThat(ok(detail(ioana, decided)).get("mySpotOffers")).hasSize(1);
     }
 
     /** COURTAL-402. */

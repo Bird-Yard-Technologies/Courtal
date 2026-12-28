@@ -501,6 +501,26 @@ test.describe("Organiser sheet", () => {
     await expect(players(page).getByRole("listitem")).toHaveCount(3);
   });
 
+  test("says what a player has paid before removing them (COURTAL-402)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = {
+      ...server.cost,
+      priceRon: 90,
+      method: "cash",
+      paid: { [server.players[1].membershipId]: true },
+    };
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Remove Vlad" }).click();
+    const vlad = page.getByRole("alertdialog", { name: "Remove Vlad?" });
+    await expect(vlad).toContainText("Vlad has paid 30 RON. Give the money back outside Courtal.");
+    await vlad.getByRole("button", { name: "Cancel" }).click();
+
+    await sheet(page).getByRole("button", { name: "Remove Mara" }).click();
+    const mara = page.getByRole("alertdialog", { name: "Remove Mara?" });
+    await expect(mara).toContainText("Mara gets a message and the spot opens up.");
+    await expect(mara).not.toContainText("has paid");
+  });
+
   test("asks before removing a player", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);

@@ -353,14 +353,20 @@ class NotificationsApiTest extends GameTestSupport {
 
         JsonNode removed = inbox(mara).get("items").get(0);
         assertThat(removed.get("type").asString()).isEqualTo("removed_from_game");
-        assertThat(removed.get("text").asString()).startsWith("Andrei te-a scos din Fotbal 6v6: ")
+        assertThat(removed.get("text").asString())
+                .startsWith("Andrei te-a scos din Fotbal 6v6: ")
                 .endsWith(", la 19:00, Făget Sport Arena.");
         assertThat(removed.get("gameId").isNull())
                 .as("the game is no longer hers to open")
                 .isTrue();
         assertThat(removed.get("chatId").isNull()).isTrue();
         assertThat(texts(mara)).hasSize(1);
-        assertThat(texts(ioana)).containsExactly("removed_from_game: Andrei removed you from Football 6v6");
+        assertThat(texts(ioana))
+                .hasSize(1)
+                .first()
+                .asString()
+                .startsWith("removed_from_game: Andrei removed you from Football 6v6: ")
+                .endsWith(" at 19:00, Făget Sport Arena.");
         assertThat(inbox(andrei).get("unreadCount").asInt())
                 .as("the organiser gets no player_left for his own removals")
                 .isZero();

@@ -470,7 +470,8 @@ public class Replacements {
                 jdbc.update(
                         "UPDATE replacements SET status = 'filled', next_wave_at = NULL WHERE id = :id",
                         Map.of("id", r.id()));
-                // Whoever is in now, as when the organiser moved them, does not hear that the spot went to somebody else.
+                // Whoever is in now, as when the organiser moved them, does not hear that the spot went to somebody
+                // else.
                 List<UUID> others = recipients(r.id()).stream()
                         .filter(u -> game.getMemberships().stream()
                                 .noneMatch(m -> u.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted))
