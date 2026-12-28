@@ -410,10 +410,14 @@ class SignUpApiTest extends SignUpTestSupport {
                         .statusCode())
                 .isEqualTo(204);
         assertThat(status(mara, game)).isEqualTo("accepted");
-        assertThat(notifications(ioana).getFirst())
-                .startsWith("removed_from_game: Grupul ")
-                .contains(" a fost șters. Nu mai ești rezervă la Tenis simplu: ");
-        assertThat(types(mara)).doesNotContain("removed_from_game");
+        assertThat(notifications(ioana))
+                .anySatisfy(text -> assertThat(text)
+                        .startsWith("removed_from_game: Grupul ")
+                        .contains(" a fost șters. Nu mai ești rezervă la Tenis simplu: "));
+        assertThat(notifications(mara))
+                .as("she keeps her place, and is told about the group")
+                .noneSatisfy(text -> assertThat(text).contains("reserve"))
+                .anySatisfy(text -> assertThat(text).startsWith("removed_from_game: The organiser deleted the group "));
     }
 
     @Test

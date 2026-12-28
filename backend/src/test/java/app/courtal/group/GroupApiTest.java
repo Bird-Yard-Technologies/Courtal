@@ -666,6 +666,8 @@ class GroupApiTest extends GameTestSupport {
         assertProblem(group(andrei, g), 404, "group-not-found");
         assertProblem(group(mara, g), 404, "group-not-found");
         assertThat(ok(mine(mara))).isEmpty();
+        assertThat(aboutGroupVolei(mara)).as("the member is told").isEqualTo(1);
+        assertThat(aboutGroupVolei(andrei)).isZero();
         assertProblem(page(null, g.get("code").asString()), 404, "group-invite-not-found");
 
         JsonNode s = ok(call(andrei.token(), "GET", "/api/v1/series/" + seriesId, null));
@@ -679,6 +681,30 @@ class GroupApiTest extends GameTestSupport {
         series.createDue(today.plusDays(14));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM games WHERE series_id = ?::uuid", Integer.class, seriesId))
                 .isEqualTo(1);
+    }
+
+    private int aboutGroupVolei(Person who) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE user_id = ?::uuid AND type = 'removed_from_game'"
+                        + " AND text LIKE '% Volei%'",
+                Integer.class, who.id().toString());
+    }
+
+    /** COURTAL-417. */
+    @Test
+    void deletingTheAccountDeletesItsGroupsAndTellsTheMembers() throws Exception {
+        JsonNode g = newGroup(andrei, groupInput("Volei", "volleyball").put("linkJoin", "instant"));
+        ok(join(mara, g));
+        JsonNode game = create(andrei, volleyballFor(g, "19:00"));
+
+        assertThat(call(andrei.token(), "DELETE", "/api/v1/me?confirm=true", null)
+                        .statusCode())
+                .isEqualTo(204);
+
+        assertThat(ok(mine(mara))).isEmpty();
+        assertThat(aboutGroupVolei(mara)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM games WHERE id = ?::uuid", String.class, id(game)))
+                .isEqualTo("cancelled");
     }
 
     // ---------------------------------------------------------------- my groups

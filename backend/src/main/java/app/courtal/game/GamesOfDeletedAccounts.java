@@ -5,6 +5,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -30,7 +31,9 @@ class GamesOfDeletedAccounts {
         this.clock = clock;
     }
 
+    /** Before their groups go. */
     @EventListener
+    @Order(0)
     void on(AccountDeleting e) {
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.update(

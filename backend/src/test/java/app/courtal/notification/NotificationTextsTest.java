@@ -43,6 +43,7 @@ class NotificationTextsTest {
                         java.time.ZonedDateTime.parse("2026-12-29T20:30+02:00[Europe/Bucharest]"),
                         "Făget Sport Arena"),
                 NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6", null, null),
+                NotificationTexts.groupDeleted(lang, "Volei"),
                 NotificationTexts.chatMessage(lang, 1, "Football 6v6"),
                 NotificationTexts.chatMessage(lang, 3, "Football 6v6"),
                 NotificationTexts.matchFound(lang, 1, "Football 6v6"),
