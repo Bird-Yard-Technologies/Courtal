@@ -492,7 +492,9 @@ test("staff book at any half hour and for any length (COURTAL-378)", async ({ pa
   calendar.venue.bookingRules = { ...calendar.venue.bookingRules, slotStepMinutes: 60 };
   await page.goto("/");
   await clickSpot(page, 1, "10:45");
-  const open = panel(page, "Joi, 10:30");
+  // Its name follows the hour.
+  const open = page.getByRole("dialog");
+  await expect(open).toHaveAccessibleName("Joi, 10:30");
   await open.getByRole("combobox", { name: "Ora" }).selectOption(String(11 * 60 + 30));
   await open.getByRole("radio", { name: "Alta" }).click();
   await open.getByRole("combobox", { name: "Durata" }).selectOption("150");

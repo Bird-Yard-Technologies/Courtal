@@ -93,7 +93,7 @@ test("taking back a court that was just added", async ({ page }) => {
   await expect(field(page, "Nume")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Adaugă teren" }).click();
-  await page.getByRole("listitem").getByRole("button", { name: "Salvează" }).click();
+  await page.getByRole("listitem").getByRole("button", { name: "Gata" }).click();
   await expect(field(page, "Nume")).toHaveCount(0);
   await row(page, "Teren 4").getByRole("button").first().click();
   await page.getByRole("listitem").getByRole("button", { name: "Renunță" }).click();
