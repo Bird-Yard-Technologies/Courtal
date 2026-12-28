@@ -3246,7 +3246,12 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * One booking as it is now
+         * @description Also when it is cancelled, or on another day than the ones on the screen: for a booking that somebody else moved
+         *     away while it was open.
+         */
+        get: operations["getCourtBooking"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3262,7 +3267,7 @@ export interface paths {
          *     - **Moving it** to another court or time follows the same rules as adding one.
          *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
          *       number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
-         *       until they change it, or go back with `usualPrice`.
+         *       until they change it, or go back with `usualPrice`, which also looks again whether the customer is a member.
          *     - **The money:** `collected` stays when the price changes, so a paid booking made longer is not `paid` until the
          *       difference comes in with `paidWith`, or with `paid`. `gaveBack` says that the player has back what is above the price.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
@@ -13313,6 +13318,31 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
         };
     };
     updateCourtBooking: {
