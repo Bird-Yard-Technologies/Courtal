@@ -37,6 +37,10 @@ public final class Phones {
         }
         // The 0 is not said after the country code, but people write it.
         e164 = e164.replaceFirst("^\\+400([237][0-9]{8})$", "+40$1");
+        // One digit missing or too many, as when it is typed in a hurry (COURTAL-413).
+        if (e164.startsWith("+40") && !e164.matches("\\+40[2-9][0-9]{8}")) {
+            return Optional.empty();
+        }
         return e164.matches("\\+[1-9][0-9]{6,14}") ? Optional.of(e164) : Optional.empty();
     }
 }

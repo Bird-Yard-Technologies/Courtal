@@ -158,6 +158,26 @@ test.describe("on a phone", () => {
     await expect(news).toHaveCount(0);
   });
 
+  test("held sideways, the courts keep their room when there is news (COURTAL-413)", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    calendar.schedule.playerChanges = ["Maria P.", "Vlad M.", "Ana T."].map((name, i) => ({
+      change: "booked" as const,
+      at: "2026-12-17T12:30:10Z",
+      booking: booking(1, `${10 + i}:00`, `${11 + i}:00`, name, { source: "app", addedBy: null }),
+    }));
+    for (const size of [
+      { width: 844, height: 390 },
+      { width: 667, height: 375 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await expect(page.getByRole("button", { name: "Ce au făcut jucătorii: 3" })).toBeVisible();
+      await tile(page, "Iarina").click();
+      await expect(page.getByRole("dialog", { name: "Iarina" })).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+    }
+  });
+
   test("the other pages fit too", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/");

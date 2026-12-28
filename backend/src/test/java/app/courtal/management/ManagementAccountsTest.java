@@ -236,6 +236,10 @@ class ManagementAccountsTest extends GameTestSupport {
         assertThat(Phones.normalize("0040 0264 123 456")).contains("+40264123456");
         assertThat(Phones.normalize("+36 30 123 4567")).contains("+36301234567");
         assertThat(Phones.normalize("Ionescu")).isEmpty();
+        // A digit missing or too many (COURTAL-413).
+        assertThat(Phones.normalize("074455536")).isEmpty();
+        assertThat(Phones.normalize("0744 555 3611")).isEmpty();
+        assertThat(Phones.normalize("+40 744 555 36")).isEmpty();
         assertThat(Phones.normalize("12")).isEmpty();
     }
 }

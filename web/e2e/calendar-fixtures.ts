@@ -472,7 +472,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
 
     const { customerPhone, note, ...rest } = body ?? {};
-    for (const key of ["version", "following", "skip", "usualPrice", "gaveBack"])
+    for (const key of ["version", "following", "skip", "usualPrice", "gaveBack", "gaveBackWith"])
       delete (rest as Record<string, unknown>)[key];
     if (customerPhone && /[^\d +]/.test(customerPhone)) {
       return route.fulfill(

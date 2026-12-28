@@ -420,6 +420,9 @@ class ManagementBookingsTest extends ManagementTestSupport {
     @Autowired
     private PlayersToCall toCall;
 
+    @Autowired
+    private CalendarBookings calendarBookings;
+
     @Test
     void moneyCountsOnTheDayItWasTakenAlsoForOtherDays() throws Exception {
         Admin ana = admin("ana");
@@ -455,6 +458,54 @@ class ManagementBookingsTest extends ManagementTestSupport {
                                 null))
                         .path("taken"))
                 .isEmpty();
+    }
+
+    /** COURTAL-413. */
+    @Test
+    void moneyTakenByCardCanGoBackInCash() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        String path = "/api/v1/management/bookings/"
+                + book(ana, court, day, "19:00", 120, "Pop A.").path("id").asString();
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 1).put("paidWith", "card")));
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 2).put("lengthMinutes", 60)));
+        JsonNode b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 3).put("gaveBack", true).put("gaveBackWith", "cash")));
+        assertMoney(b, true, -100, 200, 0);
+        assertTaken(ana, LocalDate.now(Availability.ZONE), -100, 200);
+        ok(call(ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 4)));
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 5).put("gaveBack", true).put("gaveBackWith", "card")));
+        assertMoney(b, false, -100, 100, 0);
+    }
+
+    /** COURTAL-413. */
+    @Test
+    void theLastDigitsOfANumberFindItsBooking() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        String id = book(ana, court, day, "19:00", 60, "Pop A.").path("id").asString();
+        jdbc.update("UPDATE court_bookings SET customer_phone = '+40744550042' WHERE id = ?::uuid", id);
+        for (String typed : new String[] {"042", "0042", "0744 550 042", "+40 744 550 042"}) {
+            assertThat(calendarBookings.search(ana.venueId(), typed, 0, 5))
+                    .as(typed)
+                    .hasSize(1);
+        }
+        assertThat(calendarBookings.search(ana.venueId(), "0043", 0, 5)).isEmpty();
     }
 
     /** COURTAL-412. */

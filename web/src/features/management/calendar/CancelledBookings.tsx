@@ -155,14 +155,18 @@ export function CancelledBookings({
           booking={giving.booking}
           open
           onCancel={() => setGiving(null)}
-          onConfirm={() => {
+          onConfirm={(how) => {
             const { booking, list } = giving;
             setGiving(null);
-            void run(booking, gaveBack, (settled) => {
-              // The button goes away, so the keyboard goes to the list's own.
-              list?.focus();
-              onChanged(settled);
-            });
+            void run(
+              booking,
+              (one) => gaveBack(one, how),
+              (settled) => {
+                // The button goes away, so the keyboard goes to the list's own.
+                list?.focus();
+                onChanged(settled);
+              },
+            );
           }}
         />
       )}

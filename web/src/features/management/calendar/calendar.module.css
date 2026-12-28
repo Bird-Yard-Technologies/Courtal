@@ -810,8 +810,8 @@
   }
 }
 
-/* ---------- A phone: one court at a time (COURTAL-245) ---------- */
-@media (max-width: 639.98px) {
+/* ---------- A phone, also held sideways: the courts keep their room (COURTAL-352 and 413) ---------- */
+@media (max-width: 639.98px), (max-height: 539.98px) {
   /* With large text the bar can fill the screen: then the page scrolls down to the bookings (COURTAL-407). */
   .calendar {
     overflow: hidden auto;
@@ -821,33 +821,6 @@
     flex-shrink: 0;
     flex-basis: 0;
     min-height: 11rem;
-  }
-
-  .bar,
-  .calendar:not([data-panel]) .bar {
-    flex-wrap: wrap;
-    gap: 6px;
-    min-height: 0;
-    padding: 6px 10px 8px;
-  }
-
-  /* The day on the first line, then the view and the court, then the search. */
-  .bar h1 {
-    flex: 1 1 0;
-    min-width: 5rem;
-    margin: 0 4px;
-    white-space: normal;
-  }
-
-  .courtList.courtList {
-    flex: 1 1 6.5rem;
-    width: auto;
-  }
-
-  .bar > [role="search"],
-  .bar[data-view="week"] > [role="search"] {
-    flex: 1 1 9rem;
-    margin-left: 0;
   }
 
   .strip {
@@ -877,6 +850,36 @@
 
   .news:has(.fold[aria-expanded="true"]) ~ .scroller {
     min-height: 9.5rem;
+  }
+}
+
+/* ---------- A phone: one court at a time (COURTAL-245) ---------- */
+@media (max-width: 639.98px) {
+  .bar,
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    padding: 6px 10px 8px;
+  }
+
+  /* The day on the first line, then the view and the court, then the search. */
+  .bar h1 {
+    flex: 1 1 0;
+    min-width: 5rem;
+    margin: 0 4px;
+    white-space: normal;
+  }
+
+  .courtList.courtList {
+    flex: 1 1 6.5rem;
+    width: auto;
+  }
+
+  .bar > [role="search"],
+  .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 9rem;
+    margin-left: 0;
   }
 
   .total {
@@ -977,6 +980,16 @@
 .who span,
 .who a {
   color: var(--m-muted);
+  white-space: nowrap;
+}
+
+.how {
+  margin-top: 14px;
+}
+
+.strip li > a {
+  color: inherit;
+  text-underline-offset: 3px;
   white-space: nowrap;
 }
 

@@ -7127,7 +7127,7 @@ export interface components {
         /**
          * @description What the venue collected for a booking, in RON. It stays when the price changes and when the booking is
          *     cancelled: less than `priceRon` leaves the difference to collect, and more, or anything on a cancelled booking,
-         *     is to give back.
+         *     is to give back. Paid one way and given back the other, one of them is below zero, and their sum never is.
          */
         CollectedMoney: {
             /** Format: int32 */
@@ -7313,6 +7313,12 @@ export interface components {
              *     cancelled booking nothing else can change.
              */
             gaveBack?: boolean;
+            /**
+             * @description With `gaveBack`: how the money went back, which can be another way than it came. That way is then below zero
+             *     in `collected`. Left out, it comes off the cash first.
+             * @enum {string}
+             */
+            gaveBackWith?: "cash" | "card";
             /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
             following?: boolean;
             skip?: components["schemas"]["SkippedDays"];
