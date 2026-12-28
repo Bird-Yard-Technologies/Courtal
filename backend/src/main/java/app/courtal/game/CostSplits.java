@@ -228,7 +228,7 @@ public class CostSplits {
             throw conflict(
                     "requests-already-sent", "Requests already sent", "Requests are out. Send a reminder instead.");
         }
-        ask(game, false);
+        ask(game, false, false);
         jdbc.update(
                 "UPDATE games SET payment_requests_sent_at = :now WHERE id = :game",
                 Map.of("now", now(), "game", gameId));
@@ -244,7 +244,7 @@ public class CostSplits {
         if (game.requestsSentAt() == null) {
             throw conflict("requests-not-sent", "No requests yet", "Send payment requests first.");
         }
-        ask(game, true);
+        ask(game, true, false);
         events.publishEvent(new GameEvents.PaymentRequestsSent(gameId, true));
         return split(gameId, me);
     }
@@ -339,24 +339,45 @@ public class CostSplits {
                 game);
     }
 
+    /**
+     * Somebody has a place now. When the payment requests are out they are asked too, instead of waiting for the
+     * organiser to send a reminder (COURTAL-402).
+     */
+    private void cameIn(UUID gameId) {
+        takeOver(gameId);
+        List<UUID> organiser = jdbc.queryForList(
+                "SELECT organiser_id FROM games WHERE id = :game AND organiser_id IS NOT NULL AND price_bani IS NOT NULL"
+                        + " AND payment_requests_sent_at IS NOT NULL AND status <> 'cancelled'",
+                Map.of("game", gameId),
+                UUID.class);
+        if (!organiser.isEmpty()) {
+            ask(own(organiser.getFirst(), gameId, false), false, true);
+        }
+    }
+
+    @EventListener
+    public void on(GameEvents.PlayerAdded e) {
+        cameIn(e.gameId());
+    }
+
     @EventListener
     public void on(GameEvents.PlayerJoined e) {
-        takeOver(e.gameId());
+        cameIn(e.gameId());
     }
 
     @EventListener
     public void on(GameEvents.RequestAccepted e) {
-        takeOver(e.gameId());
+        cameIn(e.gameId());
     }
 
     @EventListener
     public void on(GameEvents.SpotGiven e) {
-        takeOver(e.gameId());
+        cameIn(e.gameId());
     }
 
     @EventListener
     public void on(GameEvents.SpotFilled e) {
-        takeOver(e.gameId());
+        cameIn(e.gameId());
     }
 
     // ---------------------------------------------------------------- helpers
@@ -401,8 +422,11 @@ public class CostSplits {
                         "This game does not exist or is not yours."));
     }
 
-    /** Asks every unpaid player with an account for the current share; a reminder updates existing requests. */
-    private void ask(Owned game, boolean reminder) {
+    /**
+     * Asks every unpaid player with an account for the current share; a reminder updates existing requests. {@code
+     * onlyNew}: only those not asked before.
+     */
+    private void ask(Owned game, boolean reminder, boolean onlyNew) {
         int share = share(game.priceRon(), filledSpots(game.id()));
         Timestamp now = now();
         record Target(UUID membershipId, UUID userId, boolean requested) {}
@@ -418,6 +442,9 @@ public class CostSplits {
                         rs.getObject("user_id", UUID.class),
                         rs.getBoolean("requested")));
         for (Target t : targets) {
+            if (onlyNew && t.requested()) {
+                continue;
+            }
             MapSqlParameterSource p = new MapSqlParameterSource()
                     .addValue("membership", t.membershipId())
                     .addValue("game", game.id())

@@ -425,6 +425,34 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
   );
 }
 
+/** Before taking out a player who has paid: how much, so that the organiser gives it back (COURTAL-402). */
+export function PaidBeforeRemoving({ game, membershipId }: { game: GameDetail; membershipId: string }) {
+  const t = useMessages().gameSheet;
+  const [text, setText] = useState("");
+
+  useEffect(() => {
+    let current = true;
+    browserApi()
+      .GET("/api/v1/games/{gameId}/cost-split", { params: { path: { gameId: game.id } } })
+      .then(({ data }) => {
+        const player = data?.players.find((p) => p.membershipId === membershipId);
+        const amount = player?.paidRon ?? data?.shareRon;
+        if (!current || !player?.paid || !amount) return;
+        setText(format(t.removePaid, { name: player.firstName, amount }));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [game.id, membershipId, t]);
+
+  return text ? (
+    <p className={styles.leavePaid} role="status">
+      {text}
+    </p>
+  ) : null;
+}
+
 /**
  * Before leaving a game you have paid for: how much, and whom to ask about it. Courtal moves no money, and once out you
  * no longer see the game (COURTAL-395).

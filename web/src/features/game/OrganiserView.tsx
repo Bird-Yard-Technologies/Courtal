@@ -18,7 +18,7 @@ import { openChat } from "../chat/open-chat";
 import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
 
-import { CostSplitBlock } from "./CostSplit";
+import { CostSplitBlock, PaidBeforeRemoving } from "./CostSplit";
 import { GroupSignUpList } from "./GroupSignUpList";
 import { closedNote, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
@@ -362,7 +362,11 @@ export function OrganiserBody({
             void actions.act("remove", { membershipId: row.membershipId, name: row.firstName });
           }
         }}
-      />
+      >
+        {removing?.membershipId ? (
+          <PaidBeforeRemoving game={game} membershipId={removing.membershipId} />
+        ) : null}
+      </ConfirmDialog>
       <ConfirmDialog
         open={cancelling}
         title={t.cancelTitle}

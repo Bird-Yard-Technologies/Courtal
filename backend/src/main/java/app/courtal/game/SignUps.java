@@ -125,8 +125,75 @@ public class SignUps {
             if (game.getGroupId() != null && game.getStatus() == GameStatus.scheduled) {
                 setTimes(game, game.getSignUpOpenedAt() == null, game.getSignUpDecidedAt() == null);
                 games.saveAndFlush(game);
+                if (e.changes().containsKey("format") || e.changes().containsKey("positionsEnabled")) {
+                    placesChanged(game);
+                }
             }
         });
+    }
+
+    /**
+     * The game has room for more people than before (COURTAL-402): before the list is decided the first ones waiting are
+     * in at once, and after that each new place is offered to the reserves, as when somebody leaves.
+     */
+    private void placesChanged(Game game) {
+        if (game.getSignUpOpenedAt() == null) {
+            return;
+        }
+        fillBeforeClose(game);
+        List<String> positions = game.isPositionsEnabled()
+                ? rows(game).stream().map(FormatPosition::positionId).toList()
+                : List.of("");
+        for (String position : positions) {
+            long reserves = game.getMemberships().stream()
+                    .filter(m -> m.getStatus() == MembershipStatus.reserve)
+                    .filter(m -> !game.isPositionsEnabled() || position.equals(m.getPositionId()))
+                    .count();
+            String key = game.isPositionsEnabled() ? position : null;
+            for (long i = Math.min(reserves, replacements.free(game, key)); i > 0; i--) {
+                replacements.spotOpened(game, key);
+            }
+        }
+    }
+
+    /**
+     * The group goes and its games stay: whoever was waiting gets a place that is still free, first come, and the others
+     * hear that they are not waiting any more (COURTAL-402).
+     */
+    @EventListener
+    public void on(GroupEvents.Deleting e) {
+        List<UUID> ids = jdbc.queryForList(
+                "SELECT id FROM games WHERE group_id = :group AND status = 'scheduled'"
+                        + " AND (starts_at IS NULL OR starts_at > :now) ORDER BY id",
+                Map.of("group", e.groupId(), "now", Timestamp.from(clock.instant())),
+                UUID.class);
+        for (UUID id : ids) {
+            games.lockById(id).ifPresent(game -> withoutItsGroup(game, e.name()));
+        }
+    }
+
+    private void withoutItsGroup(Game game, String group) {
+        List<Membership> waiting = new ArrayList<>(game.getMemberships().stream()
+                .filter(m -> m.getStatus() == MembershipStatus.reserve)
+                .sorted(Comparator.comparing(
+                        Membership::getReserveRank, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList());
+        waiting.addAll(waiting(game));
+        List<UUID> out = new ArrayList<>();
+        for (Membership m : waiting) {
+            if (Replacements.rawFree(game, rows(game), game.isPositionsEnabled() ? m.getPositionId() : null) > 0) {
+                give(game, m, SignUpReasonDto.SIGN_UP_ORDER);
+                tellTheyAreIn(game, m);
+            } else {
+                m.setStatus(MembershipStatus.left);
+                m.setReserveRank(null);
+                out.add(m.getUserId());
+            }
+        }
+        games.saveAndFlush(game);
+        if (!out.isEmpty()) {
+            events.publishEvent(new GameEvents.LeftOutWithGroup(game.getId(), group, out));
+        }
     }
 
     /** New settings apply from the next game of the group whose sign-up has not opened yet. */

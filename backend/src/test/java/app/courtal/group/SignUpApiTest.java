@@ -369,6 +369,52 @@ class SignUpApiTest extends SignUpTestSupport {
         assertThat(list(game).get("prioritySubgroup").asString()).isEqualTo("b");
     }
 
+    /** COURTAL-402: from singles to doubles, before the list is decided and after. */
+    @Test
+    void aBiggerGameTakesInTheReserves() throws Exception {
+        JsonNode group = group("tennis", null, mara, ioana, radu);
+        ObjectNode singles = doubles(group, today.plusDays(5)).put("formatId", "singles");
+        JsonNode game = create(andrei, singles);
+        open(game);
+        ok(signUp(mara, game, null));
+        assertThat(status(ioana, ok(signUp(ioana, game, null)))).isEqualTo("signed_up");
+        ok(call(andrei.token(), "PUT", "/api/v1/games/" + id(game), doubles(group, today.plusDays(5))));
+        assertThat(status(ioana, game)).isEqualTo("accepted");
+        assertThat(types(ioana)).contains("sign_up_result");
+
+        JsonNode decided = create(andrei, singles.put("startTime", "20:30"));
+        open(decided);
+        ok(signUp(mara, decided, null));
+        ok(signUp(ioana, decided, null));
+        close(decided);
+        assertThat(status(ioana, decided)).isEqualTo("reserve");
+        ok(call(
+                andrei.token(),
+                "PUT",
+                "/api/v1/games/" + id(decided),
+                doubles(group, today.plusDays(5)).put("startTime", "20:30")));
+        assertThat(types(ioana)).as("the new place is offered to her").contains("spot_open");
+        assertThat(ok(detail(ioana, decided)).get("spotOffers")).hasSize(1);
+    }
+
+    /** COURTAL-402. */
+    @Test
+    void deletingTheGroupTellsTheReservesOfItsGames() throws Exception {
+        JsonNode group = group("tennis", null, mara, ioana);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)).put("formatId", "singles"));
+        open(game);
+        ok(signUp(mara, game, null));
+        ok(signUp(ioana, game, null));
+        assertThat(call(andrei.token(), "DELETE", "/api/v1/groups/" + id(group), null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(status(mara, game)).isEqualTo("accepted");
+        assertThat(notifications(ioana).getFirst())
+                .startsWith("removed_from_game: Grupul ")
+                .contains(" a fost șters. Nu mai ești rezervă la Tenis simplu: ");
+        assertThat(types(mara)).doesNotContain("removed_from_game");
+    }
+
     @Test
     void theOrganiserMovesPlayersAndTheMoveWins() throws Exception {
         JsonNode group = group("tennis", null, mara, ioana, radu, elena);

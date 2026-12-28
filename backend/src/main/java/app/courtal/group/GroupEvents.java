@@ -18,4 +18,7 @@ public final class GroupEvents {
 
     /** The organiser changed the sign-up settings: they apply to the games whose sign-up has not opened yet. */
     public record SignUpSettingsChanged(UUID groupId) {}
+
+    /** The group is about to be deleted, in this transaction; its games stay, without a sign-up (COURTAL-402). */
+    public record Deleting(UUID groupId, String name) {}
 }

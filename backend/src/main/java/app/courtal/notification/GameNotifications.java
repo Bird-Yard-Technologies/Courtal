@@ -234,13 +234,36 @@ class GameNotifications {
                 return;
             }
             GameInfo g = game(e.gameId());
+            Integer paid = jdbc.query(
+                    "SELECT paid_ron FROM memberships WHERE id = :id AND paid",
+                    Map.of("id", e.membershipId()),
+                    rs -> rs.next() ? (Integer) rs.getObject(1) : null);
             notifications.notify(
                     e.userId(),
                     NotificationType.removed_from_game,
                     null,
                     null,
                     e.gameId().toString(),
-                    (lang, n) -> NotificationTexts.removedFromGame(lang, g.organiser(lang), g.title(lang)));
+                    (lang, n) -> NotificationTexts.removedFromGame(
+                            lang, g.organiser(lang), g.title(lang), g.start(), g.venue(), paid));
+        });
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.LeftOutWithGroup e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            for (UUID user : e.userIds()) {
+                notifications.notify(
+                        user,
+                        NotificationType.removed_from_game,
+                        null,
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.leftOutWithGroup(
+                                lang, e.group(), g.title(lang), g.start(), g.venue()));
+            }
         });
     }
 

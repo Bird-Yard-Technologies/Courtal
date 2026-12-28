@@ -470,7 +470,12 @@ public class Replacements {
                 jdbc.update(
                         "UPDATE replacements SET status = 'filled', next_wave_at = NULL WHERE id = :id",
                         Map.of("id", r.id()));
-                events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), null, recipients(r.id()), null));
+                // Whoever is in now, as when the organiser moved them, does not hear that the spot went to somebody else.
+                List<UUID> others = recipients(r.id()).stream()
+                        .filter(u -> game.getMemberships().stream()
+                                .noneMatch(m -> u.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted))
+                        .toList();
+                events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), null, others, null));
             }
         }
     }

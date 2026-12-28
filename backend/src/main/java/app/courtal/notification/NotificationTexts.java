@@ -454,9 +454,30 @@ public final class NotificationTexts {
         return count == 1 ? name + " joined " + title : count + " players joined " + title;
     }
 
-    /** To the player the organiser removed. */
-    public static String removedFromGame(Language lang, String organiser, String title) {
-        return lang == Language.ro ? organiser + " te-a scos din " + title : organiser + " removed you from " + title;
+    /** To the player the organiser removed. {@code paidRon}: what they had paid, or {@code null}. */
+    public static String removedFromGame(
+            Language lang, String organiser, String title, ZonedDateTime start, String venue, Integer paidRon) {
+        boolean ro = lang == Language.ro;
+        String money = paidRon == null
+                ? ""
+                : ro
+                        ? " Ai plătit " + paidRon + " RON. Vorbește cu " + organiser + " despre bani."
+                        : " You paid " + paidRon + " RON. Talk to " + organiser + " about the money.";
+        return organiser + (ro ? " te-a scos din " : " removed you from ") + title + at(lang, start, venue) + money;
+    }
+
+    /** To the reserves of a game whose group was deleted (COURTAL-402). */
+    public static String leftOutWithGroup(
+            Language lang, String group, String title, ZonedDateTime start, String venue) {
+        return lang == Language.ro
+                ? "Grupul " + group + " a fost șters. Nu mai ești rezervă la " + title + at(lang, start, venue)
+                : "The group " + group + " was deleted. You are no longer a reserve for " + title
+                        + at(lang, start, venue);
+    }
+
+    /** ": sat 12 dec, la 19:00, Făget Sport Arena.", or only the full stop for a game without a time. */
+    private static String at(Language lang, ZonedDateTime start, String venue) {
+        return start == null ? "." : whenAndWhere(lang, start, venue);
     }
 
     /** To a group's organiser, when someone asks to join through the group's link. {@code group} is its name. */

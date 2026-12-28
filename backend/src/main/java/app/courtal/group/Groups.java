@@ -254,6 +254,7 @@ public class Groups {
     public void delete(UUID me, UUID groupId) {
         Group g = organised(me, groupId);
         Timestamp now = now();
+        events.publishEvent(new GroupEvents.Deleting(g.id(), g.name()));
         jdbc.update(
                 "UPDATE game_series SET status = 'ended', updated_at = :now WHERE group_id = :id AND status <> 'ended'",
                 Map.of("id", g.id(), "now", now));
