@@ -29,15 +29,15 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-mail")
     // Error tracking (COURTAL-102). Off until SENTRY_DSN is set.
-    implementation("io.sentry:sentry-spring-boot-4-starter:8.69.0")
-    implementation("io.sentry:sentry-logback:8.69.0")
+    implementation("io.sentry:sentry-spring-boot-4-starter:8.69.1")
+    implementation("io.sentry:sentry-logback:8.69.1")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     // Argon2id password hashing.
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // Which town or commune a location is in (COURTAL-134, decision D5).
     implementation("org.locationtech.jts:jts-core:1.20.0")
-    implementation(platform("software.amazon.awssdk:bom:2.61.3"))
+    implementation(platform("software.amazon.awssdk:bom:2.61.7"))
     implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")
 
