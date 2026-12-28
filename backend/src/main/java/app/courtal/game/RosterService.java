@@ -174,6 +174,28 @@ public class RosterService {
                 .orElseThrow(
                         () -> conflict("nothing-to-cancel", "Not in this game", "You have no spot or request here."));
         checkOn(game);
+        leave(game, m);
+    }
+
+    /**
+     * For an account that is being deleted (COURTAL-415): like {@link #leave(UUID, UUID)}, but nothing is refused, as a
+     * game they can no longer see must not keep the account.
+     */
+    @Transactional
+    void leaveForGood(UUID userId, UUID gameId) {
+        Game game = games.lockById(gameId).orElse(null);
+        if (game == null) {
+            return;
+        }
+        if (game.getGroupId() != null) {
+            signUps.leaveForGood(game, userId);
+        } else {
+            active(game, userId).ifPresent(m -> leave(game, m));
+        }
+    }
+
+    private void leave(Game game, Membership m) {
+        UUID userId = m.getUserId();
         boolean wasRequest = m.getStatus() == MembershipStatus.requested;
         m.setStatus(MembershipStatus.left);
         games.saveAndFlush(game);

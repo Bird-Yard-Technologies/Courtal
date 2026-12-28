@@ -155,11 +155,11 @@ public class ProfileService {
     /**
      * Deletes the account: the user row, their sign-in methods, sports, sessions and reset links, their blocks both
      * ways and the reports they made (the foreign keys cascade, V25). Reports about them stay, without the link to the
-     * account, until E11-S6's retention rules say how long. Their spots in games stay, marked as a former player and
+     * account, until E11-S6's retention rules say how long. Their spots in games that have started stay, marked as a former player and
      * shown as "Former player" (decision D15 settles the details); their attendance records go with the account (V29).
      * Their photo's file goes too, with the copies kept in reports. Courts they booked in the app and have not played on
      * yet are cancelled, and the venue keeps neither their name nor their number (COURTAL-274). The coming games they
-     * organise are cancelled and the players are told (COURTAL-363).
+     * organise are cancelled and the players are told (COURTAL-363); the others' they leave (COURTAL-415).
      */
     @Transactional
     public void delete(UUID userId) {

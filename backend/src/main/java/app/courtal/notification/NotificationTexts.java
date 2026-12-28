@@ -466,17 +466,18 @@ public final class NotificationTexts {
                 return ro(count, "jucători") + " au ieșit din " + title + ". S-au eliberat " + ro(count, "locuri")
                         + ".";
             }
-            return name + " a ieșit din " + title + ". S-a eliberat un loc"
-                    + (position == null ? "" : " de " + position) + ".";
+            return (name == null ? "Un jucător și-a șters contul și" : name) + " a ieșit din " + title
+                    + ". S-a eliberat un loc" + (position == null ? "" : " de " + position) + ".";
         }
         if (count > 1) {
             return count + " players left " + title + ". " + count + " spots are open.";
         }
+        String who = name == null ? "A player deleted their account and" : name;
         if (position == null) {
-            return name + " left " + title + ". A spot is open.";
+            return who + " left " + title + ". A spot is open.";
         }
         String article = "aeiou".indexOf(Character.toLowerCase(position.charAt(0))) >= 0 ? "An " : "A ";
-        return name + " left " + title + ". " + article + position + " spot is open.";
+        return who + " left " + title + ". " + article + position + " spot is open.";
     }
 
     /** To the organiser, when someone took a spot straight from the invite link (D2). */

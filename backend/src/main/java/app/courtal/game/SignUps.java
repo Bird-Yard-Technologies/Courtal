@@ -681,6 +681,11 @@ public class SignUps {
         leave(game, m);
     }
 
+    /** The same for an account that is being deleted: nothing is refused. */
+    void leaveForGood(Game game, UUID me) {
+        current(game, me).ifPresent(m -> leave(game, m));
+    }
+
     private void leave(Game game, Membership m) {
         Instant now = clock.instant();
         switch (m.getStatus()) {

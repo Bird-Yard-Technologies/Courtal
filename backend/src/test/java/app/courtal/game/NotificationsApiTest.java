@@ -211,6 +211,38 @@ class NotificationsApiTest extends GameTestSupport {
                 .isEqualTo("ended");
     }
 
+    /** COURTAL-415. */
+    @Test
+    void deletingTheAccountLeavesTheGamesOfOthers() throws Exception {
+        JsonNode game = create(andrei, football(tomorrow, "19:00", true, "fwd"));
+        ok(joinByLink(mara, game, "mid"));
+        JsonNode asked = create(andrei, football(tomorrow, "21:00", true, "fwd"));
+        ok(ask(mara, asked, "fwd"));
+        JsonNode played = create(andrei, football(tomorrow, "10:00", false));
+        ok(joinByLink(mara, played, "mid"));
+        moveToThePast(played);
+
+        assertThat(call(mara.token(), "DELETE", "/api/v1/me?confirm=true", null).statusCode())
+                .isEqualTo(204);
+
+        assertThat(texts(andrei))
+                .anySatisfy(
+                        text -> assertThat(text)
+                                .startsWith(
+                                        "player_left: A player deleted their account and left Football 6v6. A midfielder spot"));
+        assertThat(statuses(game)).containsExactly("left");
+        assertThat(statuses(asked)).containsExactly("left");
+        assertThat(statuses(played)).containsExactly("accepted");
+    }
+
+    /** The statuses of the former players of a game. */
+    private List<String> statuses(JsonNode game) {
+        return jdbc.queryForList(
+                "SELECT status FROM memberships WHERE game_id = ?::uuid AND former_player",
+                String.class,
+                game.get("id").asString());
+    }
+
     @Test
     void onlyPeopleTheOrganiserPlayedWithCanBeAddedAndTheyAreTold() throws Exception {
         ObjectNode body = football(tomorrow, "19:00", false);
