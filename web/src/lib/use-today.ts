@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { bucharestToday } from "./dates";
+import { bucharestTime, bucharestToday } from "./dates";
 
 const noSubscribe = () => () => {};
 
@@ -11,6 +11,15 @@ export function useToday(): string | null {
   return useSyncExternalStore(
     noSubscribe,
     () => bucharestToday(),
+    () => null,
+  );
+}
+
+/** The time in Bucharest ("19:05") when the component was last drawn, read in the browser only. */
+export function useTimeNow(): string | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => bucharestTime(new Date().toISOString()),
     () => null,
   );
 }

@@ -25,7 +25,7 @@ import { fieldErrors, type Missing } from "@/lib/form-steps";
 import { useMe } from "@/lib/me";
 import { isShortened, publicName } from "@/lib/public-name";
 import { useFormSteps } from "@/lib/use-form-steps";
-import { useToday } from "@/lib/use-today";
+import { useTimeNow, useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
 import { myGamesChanged } from "@/features/game/my-games";
 import { plural } from "@/features/games/card";
@@ -49,6 +49,7 @@ import {
 import {
   factsOf,
   filledCount,
+  hasPassed,
   firstFreeRow,
   formatOf,
   freeSpots,
@@ -68,6 +69,7 @@ import {
   REPEATS,
   rowsOf,
   toGameInput,
+  type Now,
   type OrganisePart,
   type OrganiseState,
   type VenueFacts,
@@ -125,6 +127,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const presetParam = edit ? undefined : param;
   const editId = edit ? param : undefined;
   const today = useToday();
+  const timeNow = useTimeNow();
+  const now = today && timeNow ? { today, time: timeNow } : null;
 
   // Edit game: the game is loaded each time the sheet opens, and the form starts from it.
   const [fetched, setFetched] = useState<{ id: string; game: Game | null }>();
@@ -280,6 +284,8 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   if (needs.day) missing.day = t.missingDay;
   if (needs.start) missing.start = t.missingStart;
   else if (court.noTime) missing.start = t.missingFree;
+  else if (!court.on && state.court !== "find_later" && hasPassed(state.day, state.time, now))
+    missing.start = t.pastStart;
   if (needs.days) missing.days = t.missingDays;
   if (needs.times) missing.times = t.missingTimes;
   const steps = useFormSteps({
@@ -715,7 +721,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
               <FreeTimes court={court} state={state} act={act} onPicked={() => setPicks(picks + 1)} />
             ) : (
               <>
-                <StartTimes time={state.time} act={act} />
+                <StartTimes day={state.day} time={state.time} now={now} act={act} />
                 <div className={styles.minutes}>
                   <span id={`${id}-minutes`} className={styles.hintLabel}>
                     {t.minutes}
@@ -1282,8 +1288,18 @@ export function CityPicker({
   );
 }
 
-/** "Start": a tile per hour from 06:00 to 23:00. The chosen hour shows the chosen minutes. */
-function StartTimes({ time, act }: { time: string | null; act: Act }) {
+/** "Start": a tile per hour from 06:00 to 23:00. The chosen hour shows the chosen minutes. Hours that passed are off. */
+function StartTimes({
+  day,
+  time,
+  now,
+  act,
+}: {
+  day: string | null;
+  time: string | null;
+  now: Now | null;
+  act: Act;
+}) {
   const [hour, minutes = "00"] = time ? time.split(":") : [];
   return (
     <div className={styles.times}>
@@ -1294,7 +1310,12 @@ function StartTimes({ time, act }: { time: string | null; act: Act }) {
             key={h}
             className={styles.timeChip}
             pressed={on}
-            onClick={() => act({ type: "hour", hour: h })}
+            disabled={hasPassed(day, `${pad(h)}:30`, now)}
+            onClick={() => {
+              act({ type: "hour", hour: h });
+              // Half of this hour is over: only the other half can be picked.
+              if (hasPassed(day, `${pad(h)}:${minutes}`, now)) act({ type: "minutes", minutes: "30" });
+            }}
           >
             {`${pad(h)}:${on ? minutes : "00"}`}
           </Chip>

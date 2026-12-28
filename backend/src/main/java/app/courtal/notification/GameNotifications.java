@@ -7,6 +7,7 @@ import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.ZonedDateTime;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -100,14 +101,30 @@ class GameNotifications {
             List<UUID> players = people(e.gameId(), e.changedBy());
             players.removeAll(e.added());
             for (UUID player : players) {
+                Set<String> changed = new HashSet<>(e.changes().keySet());
+                changed.addAll(unseenChanges(e.gameId(), player));
                 notifications.notifyOfChange(
                         player,
                         e.gameId(),
                         !Collections.disjoint(e.changes().keySet(), WHEN_AND_WHERE),
                         (lang, n) -> NotificationTexts.gameChanged(
-                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
+                                lang, g.organiser(lang), g.title(lang), changed, g.start(), g.venue()));
             }
         });
+    }
+
+    /**
+     * What else changed since the notification they have not read yet, which this change is added to. Its own first change
+     * was made just before it.
+     */
+    private List<String> unseenChanges(UUID gameId, UUID player) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT jsonb_object_keys(c.changes)
+                FROM game_changes c
+                JOIN notifications n ON n.game_id = c.game_id AND n.user_id = :player
+                                    AND n.type = 'game_changed' AND n.read_at IS NULL
+                WHERE c.game_id = :game AND c.kind = 'edited' AND c.changed_at >= n.created_at - interval '1 minute'
+                """, Map.of("game", gameId, "player", player), String.class);
     }
 
     /** The game goes on without its court (COURTAL-368). A game cancelled together with it says only that. */

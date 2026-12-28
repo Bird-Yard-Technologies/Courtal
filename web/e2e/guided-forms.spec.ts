@@ -372,7 +372,7 @@ test.describe("Organise, one part at a time", () => {
     const s = await openOrganise(page);
     await chooseVenue(page, ORGANISE, "clu", "Terenuri tenis Clujana");
     await part(s, "Day").getByRole("button").first().click();
-    await s.getByRole("button", { name: "08:00" }).click();
+    await s.getByRole("button", { name: "18:00" }).click();
     await s.getByRole("button", { name: "Create game" }).click();
 
     await expectMarked(s, "Start", "This time has already passed.");

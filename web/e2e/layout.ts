@@ -109,9 +109,16 @@ export async function expectLayoutOk(page: Page, options: LayoutCheckOptions = {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         // Gone meanwhile: a row's arrow leaves once the row was scrolled to its end, to look at the cards in it.
         if (!el.isConnected) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.height <= viewportHeight && (rect.top < -1 || rect.bottom > viewportHeight + 1)) {
-          found.push(`Cannot be scrolled fully into view: ${describe(el)}`);
+        const outside = () => {
+          const rect = el.getBoundingClientRect();
+          return rect.height <= viewportHeight && (rect.top < -1 || rect.bottom > viewportHeight + 1);
+        };
+        if (outside()) {
+          // The page may have grown right after the scroll, as below: look once more.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          if (el.isConnected && outside()) found.push(`Cannot be scrolled fully into view: ${describe(el)}`);
           continue;
         }
         const covering = () => {

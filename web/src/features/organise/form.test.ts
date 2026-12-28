@@ -7,6 +7,7 @@ import {
   filledCount,
   freeSpots,
   initialState,
+  hasPassed,
   LATE_HOURS,
   makeReducer,
   missingIn,
@@ -462,5 +463,18 @@ describe("Cancelling is late (COURTAL-192)", () => {
 
   it("puts a refusal of the late time on the Length part", () => {
     expect(partOfField("lateCancelHours", { court: "have" })).toBe("length");
+  });
+});
+
+describe("hours that have passed (COURTAL-403)", () => {
+  const now = { today: "2026-12-28", time: "10:15" };
+
+  it("are only today's, up to now", () => {
+    expect(hasPassed("2026-12-28", "10:00", now)).toBe(true);
+    expect(hasPassed("2026-12-28", "10:15", now)).toBe(true);
+    expect(hasPassed("2026-12-28", "10:30", now)).toBe(false);
+    expect(hasPassed("2026-12-29", "06:00", now)).toBe(false);
+    expect(hasPassed(null, "06:00", now)).toBe(false);
+    expect(hasPassed("2026-12-28", "06:00", null)).toBe(false);
   });
 });

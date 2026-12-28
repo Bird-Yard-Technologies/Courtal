@@ -146,13 +146,18 @@ class NotificationsApiTest extends GameTestSupport {
         ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
         String day = tomorrow.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
         assertThat(texts(mara))
-                .containsExactly(
-                        "game_changed: Andrei a schimbat Fotbal 6v6: " + day + ", la 20:30, " + venueName(game) + ".");
+                .containsExactly("game_changed: Andrei a schimbat Fotbal 6v6 (ora): " + day + ", la 20:30, "
+                        + venueName(game) + ".");
         assertThat(inbox(mara).get("items").get(0).get("count").asInt()).isEqualTo(2);
         assertThat(texts(ioana))
-                .containsExactly("game_changed: Andrei changed Football 6v6: "
+                .containsExactly("game_changed: Andrei changed Football 6v6 (time): "
                         + tomorrow.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)) + " at 20:30, "
                         + venueName(game) + ".");
+        body.put("notes", "Aduceți apă").put("lengthMinutes", 60);
+        ok(call(andrei.token(), "PUT", "/api/v1/games/" + game.get("id").asString(), body));
+        assertThat(texts(mara).getFirst())
+                .as("also what she has not seen yet (COURTAL-403)")
+                .startsWith("game_changed: Andrei a schimbat Fotbal 6v6 (ora, durata, nota): " + day + ", la 20:30, ");
         // Seen once the game is open, from the app or from the link in the email (COURTAL-364).
         ok(detail(mara, game));
         ok(call(
