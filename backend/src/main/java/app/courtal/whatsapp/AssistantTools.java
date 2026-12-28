@@ -526,18 +526,14 @@ class AssistantTools {
         if (price.priceRon() == null) {
             throw notMoved(session, m, price.refusal() == null ? "slot-taken" : price.refusal());
         }
-        Chat chat = session.chat;
-        String now = Texts.day(chat, m.day()) + ", "
-                + Texts.hours(m.startsAt(), m.startsAt().plusSeconds(m.length() * 60L));
-        String before = Texts.day(chat, Texts.localDay(m.old().startsAt())) + ", "
-                + Texts.hours(m.old().startsAt(), m.old().endsAt());
-        String cost = price.priceRon() == 0 ? "" : ", " + Texts.lei(chat, price.priceRon());
         return new MoveQuestion(
-                Texts.t(
-                        chat,
-                        "Shall I move your booking at " + m.venue().name() + " from " + before + " to " + now + cost
-                                + "?",
-                        "Mut rezervarea ta de la " + m.venue().name() + " de " + before + " pe " + now + cost + "?"),
+                Texts.moveQuestion(
+                        session.chat,
+                        m.venue().name(),
+                        m.old(),
+                        m.startsAt(),
+                        m.startsAt().plusSeconds(m.length() * 60L),
+                        price.priceRon()),
                 price.priceRon());
     }
 
@@ -558,18 +554,7 @@ class AssistantTools {
         if (made.booking() == null) {
             throw notMoved(session, m, made.refusal());
         }
-        Chat chat = session.chat;
-        Booking b = made.booking();
-        String now = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
-        String before =
-                Texts.day(chat, Texts.localDay(old.startsAt())) + ", " + Texts.hours(old.startsAt(), old.endsAt());
-        String text = Texts.t(
-                chat,
-                "Moved: now " + now + ", at " + venue.name() + ". It was " + before + "."
-                        + (b.priceRon() > 0 ? " The price is " + Texts.lei(chat, b.priceRon()) + "." : ""),
-                "Am mutat rezervarea: acum " + now + ", la " + venue.name() + ". Înainte era " + before + "."
-                        + (b.priceRon() > 0 ? " Prețul e " + Texts.lei(chat, b.priceRon()) + "." : ""));
-        session.proposal = new Result(Kind.REPLY, text, null);
+        session.proposal = new Result(Kind.REPLY, Texts.moved(session.chat, venue.name(), old, made.booking()), null);
         return "Moved. The bot tells the player. Write nothing.";
     }
 

@@ -159,6 +159,30 @@ class Texts {
                 + call(chat, venue);
     }
 
+    /** What the player is asked before a booking moves. */
+    static String moveQuestion(
+            Chat chat, String venue, VenueCalendar.Booking old, Instant startsAt, Instant endsAt, int priceRon) {
+        String now = day(chat, localDay(startsAt)) + ", " + hours(startsAt, endsAt);
+        String before = day(chat, localDay(old.startsAt())) + ", " + hours(old.startsAt(), old.endsAt());
+        String cost = priceRon == 0 ? "" : ", " + lei(chat, priceRon);
+        return t(
+                chat,
+                "Shall I move your booking at " + venue + " from " + before + " to " + now + cost + "?",
+                "Mut rezervarea ta de la " + venue + " de " + before + " pe " + now + cost + "?");
+    }
+
+    /** Said once a booking has moved. */
+    static String moved(Chat chat, String venue, VenueCalendar.Booking old, VenueCalendar.Booking b) {
+        String now = when(chat, b.courtName(), b.startsAt(), b.endsAt());
+        String before = day(chat, localDay(old.startsAt())) + ", " + hours(old.startsAt(), old.endsAt());
+        return t(
+                chat,
+                "Moved: now " + now + ", at " + venue + ". It was " + before + "."
+                        + (b.priceRon() > 0 ? " The price is " + lei(chat, b.priceRon()) + "." : ""),
+                "Am mutat rezervarea: acum " + now + ", la " + venue + ". Înainte era " + before + "."
+                        + (b.priceRon() > 0 ? " Prețul e " + lei(chat, b.priceRon()) + "." : ""));
+    }
+
     /** "Sună la Baza demo Courtal: 0264 000 000.", without the number when Courtal has none. */
     static String call(Chat chat, VenueCalendar.Venue venue) {
         String number = venue.phone() == null ? "" : ": " + venue.phone();

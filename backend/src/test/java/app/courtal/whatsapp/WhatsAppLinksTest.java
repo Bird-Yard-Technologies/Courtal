@@ -351,6 +351,11 @@ class WhatsAppLinksTest extends IntegrationTest {
 
         assertThat(write(PHONE, "Fără reamintiri")).contains("Le primești în Courtal.");
         assertThat(reminders(maria)).isFalse();
+        // Without the link, or with the next one, they come here again (COURTAL-389).
+        write(PHONE, "deconectare");
+        assertThat(tap(PHONE, "wu")).endsWith("De acum îți reamintesc de ele din nou aici.");
+        link(maria, PHONE);
+        assertThat(reminders(maria)).isTrue();
         // A number without an account has nowhere else to get them.
         assertThat(tap(OTHER_PHONE, "roff")).doesNotContain("Le primești în Courtal.");
     }
