@@ -5790,6 +5790,8 @@ export interface components {
             waitingList?: boolean;
             /** @description My place on the waiting list of a full game (`waitFromInvite`); `null` or missing otherwise. */
             myWaitingPlace?: number | null;
+            /** @description Whether a spot opened that I waited for and can take now, in the game (`takeSpotOffer`). */
+            spotOffered?: boolean;
             code: string;
             status: components["schemas"]["GameStatus"];
             /** @description In the viewer's language (`Accept-Language`, D4). */
