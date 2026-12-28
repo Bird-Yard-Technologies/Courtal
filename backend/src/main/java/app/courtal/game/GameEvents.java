@@ -94,6 +94,9 @@ public final class GameEvents {
     /** Every wave of a replacement passed and nobody took the spot: the organiser is told. */
     public record SpotNotFilled(UUID gameId, UUID replacementId, UUID organiserId) {}
 
+    /** The game's group was deleted, and with it the wait of its reserves (COURTAL-402). */
+    public record LeftOutWithGroup(UUID gameId, String group, List<UUID> userIds) {}
+
     /** A member got a spot through sign-up: they join the game's chat. */
     public record SpotGiven(UUID gameId, UUID membershipId, UUID userId) {}
 }

@@ -261,6 +261,19 @@ async function closeSheet(page: Page) {
 }
 
 test.describe("Game sheet", () => {
+  test("says so when the game is not there for you any more, without Try again (COURTAL-402)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
+      route.fulfill({ status: 404, contentType: "application/problem+json", body: "{}" }),
+    );
+    await page.goto(`/?sheet=game:${GAME_ID}`);
+    await expect(sheet(page).getByText("You can no longer see this game.")).toBeVisible();
+    await expect(sheet(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+
   test("shows the game as in the screenshot, with the position picker first", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     await openFromHome(page);

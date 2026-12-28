@@ -154,10 +154,18 @@ class CostSplitApiTest extends GameTestSupport {
         ok(call(andrei.token(), "POST", requests(game), null)); // 3 spots: 30 RON
 
         ok(joinByLink(ion, game, "mid"));
+        assertThat(notes(ion, "payment_request"))
+                .as("asked as he joins (COURTAL-402)")
+                .hasSize(1);
+        assertThat(notes(mara, "payment_request")).as("she was asked already").hasSize(1);
+        assertThat(ok(call(ion.token(), "GET", myPayment(game), null))
+                        .get("amountRon")
+                        .asInt())
+                .isEqualTo(23);
         ok(call(andrei.token(), "POST", reminders(game), null)); // 4 spots: 23 RON
 
         assertThat(notes(ion, "payment_request")).as("his first request").hasSize(1);
-        assertThat(notes(ion, "payment_reminder")).isEmpty();
+        assertThat(notes(ion, "payment_reminder")).hasSize(1);
         assertThat(ok(call(ion.token(), "GET", myPayment(game), null))
                         .get("amountRon")
                         .asInt())

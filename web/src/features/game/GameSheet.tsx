@@ -98,7 +98,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   // Set further down, once the organiser's own game is there: asks for it again while players have yet
   // to confirm, so a confirmation shows on the open sheet.
   const refreshOwn = useRef(() => {});
-  const { detail, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
+  const { detail, gone, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
       myGamesChanged();
@@ -407,7 +407,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       height={90}
       footer={footer}
     >
-      {detail === null ? (
+      {detail === null && gone ? <p className={styles.failed}>{t.gone}</p> : null}
+      {detail === null && !gone ? (
         <LoadFailed className={styles.failed} text={t.failed} onRetry={() => void reload()} />
       ) : null}
       {game ? (
