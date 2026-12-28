@@ -30,8 +30,7 @@ public class BookingChanges {
                         SELECT id FROM calendar_events
                         WHERE booking_id = ? AND type = 'booking_moved' AND delivered_at IS NULL AND attempts = 0
                         FOR UPDATE
-                        """, UUID.class, after.id())
-                .isEmpty();
+                        """, UUID.class, after.id()).isEmpty();
         if (waiting) {
             return;
         }
