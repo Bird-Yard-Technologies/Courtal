@@ -109,6 +109,7 @@ class InviteController implements InvitesApi {
         MyInviteStatusDto mine = InviteService.statusOf(game, viewer)
                 .map(MyInviteStatusDto::fromValue)
                 .orElse(null);
+        boolean groupMember = invites.isGroupMember(game, viewer);
         return ResponseEntity.ok(new PublicInviteDto(
                 game.getInviteCode(),
                 GameStatusDto.fromValue(game.getStatus().name()),
@@ -124,12 +125,13 @@ class InviteController implements InvitesApi {
                 List.copyOf(game.getCandidateDays()),
                 game.getTimeWindowIds().stream().map(TimeWindowIdDto::fromValue).toList(),
                 game.isPositionsEnabled(),
-                LinkJoinDto.fromValue(game.getLinkJoin().name()),
+                LinkJoinDto.fromValue(InviteService.linkJoin(game).name()),
                 open,
                 players,
                 mine,
-                mine == null ? null : game.getId(),
-                game.getNotes()));
+                        mine == null && !groupMember ? null : game.getId(),
+                        game.getNotes())
+                .groupMember(groupMember));
     }
 
     @Override

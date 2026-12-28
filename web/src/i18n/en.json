@@ -794,6 +794,7 @@
     "positionFull": "That position just filled up. Pick another one.",
     "failed": "You could not join the game. Try again.",
     "yours": "This is your game. Your players see this page.",
+    "groupMember": "You are in this game's group. Answer in the game if you are coming.",
     "openGame": "Open the game",
     "openApp": "Open Courtal",
     "whosIn": "Who's in",

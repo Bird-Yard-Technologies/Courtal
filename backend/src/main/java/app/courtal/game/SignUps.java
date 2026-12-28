@@ -902,6 +902,10 @@ public class SignUps {
                 && (mine.getStatus() == MembershipStatus.accepted
                         || mine.getStatus() == MembershipStatus.signed_up
                         || mine.getStatus() == MembershipStatus.reserve);
+        if (!placed && !isMember(game, viewer) && !Objects.equals(viewer, game.getOrganiserId())) {
+            // Someone from outside the group does not sign up: they ask for a spot, as in any other game.
+            return null;
+        }
         boolean decided = game.getSignUpDecidedAt() != null;
         SignUpReasonDto reason =
                 placed && decided && mine.getStatus() != MembershipStatus.signed_up ? reasonOf(mine) : null;

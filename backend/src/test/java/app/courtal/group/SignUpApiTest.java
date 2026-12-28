@@ -129,8 +129,19 @@ class SignUpApiTest extends SignUpTestSupport {
         assertProblem(
                 call(mara.token(), "GET", "/api/v1/games/" + id(game) + "/sign-ups", null), 404, "game-not-found");
 
-        // Someone outside the group joins from the link and takes a free spot.
+        // Someone outside the group asks with the link, and takes a free spot when the organiser accepts them.
         ok(joinByLink(radu, game, null));
+        assertThat(names(list(game).get("playing"))).containsExactly("Andrei");
+        String request = ok(detail(andrei, game))
+                .path("requests")
+                .path(0)
+                .path("membershipId")
+                .asString();
+        ok(call(
+                andrei.token(),
+                "POST",
+                "/api/v1/games/" + id(game) + "/members/" + request + "/accept",
+                null));
         JsonNode list = list(game);
         assertThat(list.get("playing").get(1).get("reason").asString()).isEqualTo("joined_from_link");
         assertThat(names(list.get("notAnswered"))).containsExactly("Mara");
@@ -140,6 +151,36 @@ class SignUpApiTest extends SignUpTestSupport {
         assertProblem(signUp(andrei, other, null), 409, "not-a-group-game");
         assertProblem(
                 call(andrei.token(), "GET", "/api/v1/games/" + id(other) + "/sign-ups", null), 409, "not-a-group-game");
+    }
+
+    @Test
+    void theLinkOfAGroupsGameSendsMembersToTheGameAndLetsOthersAsk() throws Exception {
+        JsonNode group = group("tennis", settings("first_come", null, false), mara);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)));
+        open(game);
+        String link = "/api/v1/public/invites/" + game.get("code").asString();
+
+        JsonNode member = ok(call(mara.token(), "GET", link, null));
+        assertThat(member.get("groupMember").asBoolean()).isTrue();
+        assertThat(member.get("gameId").asString()).isEqualTo(id(game));
+        assertThat(member.get("myStatus").isNull()).isTrue();
+
+        // Someone from outside asks, although the game's own link lets people straight in.
+        JsonNode outsider = ok(call(dan.token(), "GET", link, null));
+        assertThat(outsider.get("groupMember").asBoolean()).isFalse();
+        assertThat(outsider.get("gameId").isNull()).isTrue();
+        assertThat(outsider.get("linkJoin").asString()).isEqualTo("approval");
+        assertThat(ok(joinByLink(dan, game, null)).get("status").asString()).isEqualTo("requested");
+        JsonNode sheet = ok(detail(dan, game));
+        assertThat(sheet.get("myStatus").asString()).isEqualTo("requested");
+        assertThat(sheet.get("signUp").isNull()).as("not theirs to sign up").isTrue();
+        assertThat(ok(detail(mara, game)).get("signUp").isNull()).isFalse();
+
+        // Once the list is decided, the spots left go to whoever has the link.
+        close(game);
+        assertThat(ok(call(elena.token(), "GET", link, null)).get("linkJoin").asString())
+                .isEqualTo("instant");
+        assertThat(ok(joinByLink(elena, game, null)).get("status").asString()).isEqualTo("accepted");
     }
 
     @Test

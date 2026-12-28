@@ -43,6 +43,7 @@ const example = {
   players: [{ firstName: "Andrei", positionId: "gk" as string | null }],
   myStatus: null as string | null,
   gameId: null as string | null,
+  groupMember: false,
 };
 const GAME_ID = "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a";
 type Invite = typeof example;
@@ -419,6 +420,38 @@ test.describe("The invite page, signed in", () => {
     await expect(page.getByRole("heading", { level: 2, name: "You asked to join." })).toBeVisible();
     await expect(page.getByText("Waiting for Andrei to accept you")).toBeVisible();
     await expect(open).toBeVisible();
+  });
+
+  test("leads a member of the game's group to the game, where they sign up (COURTAL-383)", async ({
+    page,
+  }) => {
+    let member = true;
+    await answerInvite(page, () => ({
+      groupMember: member,
+      gameId: member ? GAME_ID : null,
+      linkJoin: "approval",
+    }));
+    await openInvite(page);
+    await expect(
+      page.getByText("You are in this game's group. Answer in the game if you are coming."),
+    ).toBeVisible();
+    const open = page.getByRole("link", { name: "Open the game" });
+    await expect(open).toHaveAttribute("href", `/games?sheet=game:${GAME_ID}`);
+    await expect(spots(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(0);
+    await expectLayoutOk(page);
+
+    // They joined the group while the page was open: asking shows the way to the game, not an error.
+    member = false;
+    await page.reload();
+    await answerJoin(page, () => problem("already-member", 409));
+    await spots(page)
+      .getByRole("radio", { name: /^Defender/ })
+      .check();
+    member = true;
+    await page.getByRole("button", { name: "Ask to join" }).click();
+    await expect(open).toBeVisible();
+    await expect(problemLine(page)).toHaveCount(0);
   });
 
   test("leads from joining to the game and its chat (COURTAL-316)", async ({ page }) => {

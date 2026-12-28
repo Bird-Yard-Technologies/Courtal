@@ -366,7 +366,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       <>
         {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
         {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
-        {game.signUp && game.status === "scheduled" ? (
+        {game.signUp && game.status === "scheduled" && game.myStatus !== "requested" ? (
           <SignUpFooter
             game={{ ...game, signUp: game.signUp }}
             picked={picked}
