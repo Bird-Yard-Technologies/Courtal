@@ -381,8 +381,12 @@ test.describe("Organiser sheet", () => {
     await expect(s.getByRole("button", { name: "Accept Andrei" })).toHaveText("Accept");
     // Next to each other, also on a narrow phone (COURTAL-386).
     if (test.info().project.name !== "text-zoom-200") {
-      const y = async (name: string) => (await s.getByRole("button", { name }).boundingBox())!.y;
-      expect(await y("Accept Andrei")).toBe(await y("Decline Andrei"));
+      // Both at the same moment: the sheet may still be sliding in.
+      const tops = await s
+        .getByRole("button", { name: /^(Accept|Decline) Andrei$/ })
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+      expect(tops).toHaveLength(2);
+      expect(tops[0]).toBe(tops[1]);
     }
 
     await expect(players(page).getByRole("listitem")).toHaveCount(3);
