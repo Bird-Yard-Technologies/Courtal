@@ -322,6 +322,11 @@
     "youPaidLess": "You paid {paid} RON. You still owe {n} RON.",
     "leavePaid": "You already paid {amount} RON. Talk to {name} about the money.",
     "removePaid": "{name} has paid {amount} RON. Give the money back outside Courtal.",
+    "nobodyOwes": "Nobody with an account still has to pay.",
+    "cancelPaid": "Already paid: {list}. Give the money back outside Courtal. The list stays in Games.",
+    "toGiveBack": "Money to give back",
+    "hasPaid": "Paid {amount} RON",
+    "toGiveBackNote": "The game is cancelled. Give the money back outside Courtal.",
     "gone": "You can no longer see this game. It may have been deleted, or you are not in it any more.",
     "requestGone": "{name} took the request back.",
     "costSplit": "Split the cost",
@@ -433,6 +438,7 @@
     "courtLate": "The court stays booked. It is too late to cancel it here, so call the venue."
   },
   "gameCard": {
+    "cancelled": "Cancelled",
     "previousGames": "Previous games",
     "nextGames": "Next games",
     "join": "Join",

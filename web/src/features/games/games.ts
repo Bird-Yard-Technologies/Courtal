@@ -85,6 +85,11 @@ export function organisedLater(
   });
 }
 
+/** Your cancelled games with money still to give back to somebody (COURTAL-416). */
+export function toGiveBack(games: readonly MyGame[]): MyGame[] {
+  return games.filter((game) => game.status === "cancelled");
+}
+
 /**
  * The dots under a day in the week strip, as in the prototype: a green dot for each open game, up to three,
  * and a dark one when you organise a game that day (then up to two green ones).

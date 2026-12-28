@@ -124,6 +124,7 @@ const costSplit = (server: Server) => {
         firstName: p.firstName,
         paid: paid[p.membershipId] ?? false,
         requested: requestsSentAt !== null && p.userId !== null,
+        inSplit: true,
         ...server.cost.more?.[p.firstName],
       })),
   };
@@ -241,7 +242,8 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
   await page.route("**/api/v1/me/games?*", (route: Route) => {
     const role = new URL(route.request().url()).searchParams.get("role");
     const items =
-      role === "organised" && server.status === "scheduled"
+      role === "organised" &&
+      (server.status === "scheduled" || Object.values(server.cost.paid).includes(true))
         ? [
             {
               id: GAME_ID,
@@ -249,7 +251,7 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
               sportId: "football",
               venue: { id: "faget", name: "Făget Sport Arena" },
               startsAt: "2026-12-12T17:00:00Z",
-              status: "scheduled",
+              status: server.status,
               myStatus: "organiser",
               organiserFirstName: "Iarina",
               filled: server.players.length,
@@ -595,6 +597,33 @@ test.describe("Organiser sheet", () => {
     expect(server.cancelled).toBe(1);
   });
 
+  test("says who has paid before cancelling, and keeps the list until the money is given back", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    const vlad = server.players.find((p) => p.firstName === "Vlad")!.membershipId;
+    server.cost = { ...server.cost, priceRon: 200, paid: { [vlad]: true }, more: { Vlad: { paidRon: 67 } } };
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Cancel game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Cancel this game?" });
+    await expect(confirm).toContainText("Already paid: Vlad 67 RON. Give the money back outside Courtal.");
+    await expectLayoutOk(page, { within: '[role="alertdialog"]' });
+    await confirm.getByRole("button", { name: "Cancel game" }).click();
+    await expect(sheet(page)).toBeHidden();
+
+    const section = page.getByRole("region", { name: "Money to give back" });
+    const card = section.getByRole("button", { name: /^Football 6v6.*Cancelled/ });
+    await card.click();
+    const money = sheet(page).getByRole("group", { name: "Money to give back" });
+    await expect(money).toContainText("Paid 67 RON");
+    await expectLayoutOk(page, { within: SHEET });
+    await money.getByRole("button", { name: "Vlad, I gave the money back" }).click();
+    await expect(money).toHaveCount(0);
+    await expect(section).toHaveCount(0);
+    expect(server.cost.calls.at(-1)).toBe(`not paid ${vlad}`);
+  });
+
   test("opens the group chat and the Share sheet on top", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     await openSheet(page);
@@ -905,6 +934,8 @@ test.describe("Split the cost (COURTAL-94)", () => {
 
   test("sets the price, works out each share and sends the requests", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
+    // Vlad has no account, so only Mara can be asked.
+    server.cost.more = { Mara: { userId: ANDREI_ID } };
     await openSheet(page);
     await expect(cost(page)).toContainText("Each of 3 players pays");
     await expect(cost(page)).toContainText("0 RON");
@@ -937,6 +968,12 @@ test.describe("Split the cost (COURTAL-94)", () => {
     await cost(page).getByRole("button", { name: "Send a reminder" }).click();
     await expect(toast(page, "Reminder sent to who has not paid")).toBeVisible();
     expect(server.cost.calls.at(-1)).toBe("reminder");
+    await cost(page).getByRole("button", { name: "Mara, not paid" }).click();
+    await expect(cost(page).getByRole("button", { name: "Mara, paid" })).toBeVisible();
+    const calls = server.cost.calls.length;
+    await cost(page).getByRole("button", { name: "Send a reminder" }).click();
+    await expect(toast(page, "Nobody with an account still has to pay.")).toBeVisible();
+    expect(server.cost.calls).toHaveLength(calls);
 
     await expectLayoutOk(page, { within: SHEET });
     const results = await new AxeBuilder({ page }).include(SHEET).analyze();
