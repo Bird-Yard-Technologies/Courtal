@@ -573,7 +573,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           />
         ))}
       </div>
-      <div role="status">
+      <div aria-live="polite">
         {state.leftOut.length > 0 && (
           <p className={styles.hint}>
             {format(t.leftOut, {
