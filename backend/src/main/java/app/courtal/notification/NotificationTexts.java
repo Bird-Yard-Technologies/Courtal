@@ -109,11 +109,21 @@ public final class NotificationTexts {
      * sport it must be clear which one is off (COURTAL-384). A game without a time yet has only its name.
      */
     public static String gameCancelled(
-            Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+            Language lang, String organiser, String title, ZonedDateTime start, String venue, Integer paidRon) {
         return organiser
                 + (lang == Language.ro ? " a anulat " : " cancelled ")
                 + title
-                + (start == null ? "" : whenAndWhere(lang, start, venue));
+                + (start != null ? whenAndWhere(lang, start, venue) : paidRon != null ? "." : "")
+                + talkAboutTheMoney(lang, organiser, paidRon);
+    }
+
+    /** After a player who had paid is out of the game: Courtal moves no money. */
+    private static String talkAboutTheMoney(Language lang, String organiser, Integer paidRon) {
+        return paidRon == null
+                ? ""
+                : lang == Language.ro
+                        ? " Ai plătit " + paidRon + " RON. Vorbește cu " + organiser + " despre bani."
+                        : " You paid " + paidRon + " RON. Talk to " + organiser + " about the money.";
     }
 
     public static String paymentRequest(Language lang, String organiser, int amountRon, String title) {
@@ -492,12 +502,11 @@ public final class NotificationTexts {
     public static String removedFromGame(
             Language lang, String organiser, String title, ZonedDateTime start, String venue, Integer paidRon) {
         boolean ro = lang == Language.ro;
-        String money = paidRon == null
-                ? ""
-                : ro
-                        ? " Ai plătit " + paidRon + " RON. Vorbește cu " + organiser + " despre bani."
-                        : " You paid " + paidRon + " RON. Talk to " + organiser + " about the money.";
-        return organiser + (ro ? " te-a scos din " : " removed you from ") + title + at(lang, start, venue) + money;
+        return organiser
+                + (ro ? " te-a scos din " : " removed you from ")
+                + title
+                + at(lang, start, venue)
+                + talkAboutTheMoney(lang, organiser, paidRon);
     }
 
     /** To the members of a group its organiser deleted, or whose organiser deleted their account (COURTAL-417). */

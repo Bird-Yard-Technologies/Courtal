@@ -114,6 +114,25 @@ export function paidLine(player: Pick<CostSplit["players"][number], "paidRon" | 
   return format(text, { paid: player.paidRon, n: Math.abs(player.differenceRon) });
 }
 
+/** Whether a reminder reaches anybody: a player with an account who has not paid, or paid less than the share now. */
+export function someoneOwes(split: Pick<CostSplit, "players">): boolean {
+  return split.players.some(
+    (player) => !!player.userId && player.inSplit && (!player.paid || (player.differenceRon ?? 0) < 0),
+  );
+}
+
+/** "Elena 60 RON, Ana": who has paid for the game, and how much when it is known. Empty when nobody has. */
+export function paidList(split: Pick<CostSplit, "players">, t: Texts): string {
+  return split.players
+    .filter((player) => player.paid)
+    .map((player) =>
+      player.paidRon
+        ? `${player.firstName} ${format(t.amountRon, { amount: player.paidRon })}`
+        : player.firstName,
+    )
+    .join(", ");
+}
+
 /** The same for the player: "You paid 150 RON. Andrei gives you back 50 RON." */
 export function myPaidLine(payment: MyPayment, t: Texts): string | null {
   if (payment.paidRon == null || !payment.differenceRon) return null;

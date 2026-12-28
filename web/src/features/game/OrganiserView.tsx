@@ -18,7 +18,7 @@ import { openChat } from "../chat/open-chat";
 import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
 
-import { CostSplitBlock, PaidBeforeRemoving } from "./CostSplit";
+import { CostSplitBlock, MoneyToGiveBack, PaidBeforeCancelling, PaidBeforeRemoving } from "./CostSplit";
 import { GroupSignUpList } from "./GroupSignUpList";
 import { closedNote, hasStarted, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
@@ -332,8 +332,8 @@ export function OrganiserBody({
 
       {series ? <SeriesBlock series={series} onChanged={onSeries} onFailed={onSeriesFailed} /> : null}
 
-      {/* Split the cost (COURTAL-94). A cancelled game has nothing to pay for. */}
-      {game.status !== "cancelled" ? <CostSplitBlock game={game} /> : null}
+      {/* Split the cost (COURTAL-94). A cancelled game has nothing to pay for, only money to give back. */}
+      {game.status !== "cancelled" ? <CostSplitBlock game={game} /> : <MoneyToGiveBack game={game} />}
 
       {active ? (
         <button
@@ -391,6 +391,7 @@ export function OrganiserBody({
           );
         }}
       >
+        {cancelling ? <PaidBeforeCancelling game={game} /> : null}
         {game.courtBooking?.bookingId && !lateForCourt ? (
           <CheckboxRow
             label={t.cancelCourt}

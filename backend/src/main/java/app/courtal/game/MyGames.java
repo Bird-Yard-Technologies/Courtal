@@ -23,8 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * My games: the games I joined (waiting or in) or organised. Upcoming games are the ones not over yet, soonest first;
- * past ones are most recent first. Cancelled games leave every list. "Find one later" games sort by their first
- * candidate day and stay upcoming until their last one has passed.
+ * past ones are most recent first. Cancelled games leave every list, except the organiser's own with money still
+ * to give back (COURTAL-416). "Find one later" games sort by their first candidate day and stay upcoming until their
+ * last one has passed.
  */
 @Service
 public class MyGames {
@@ -37,6 +38,12 @@ public class MyGames {
             g.status = 'scheduled' AND CASE WHEN g.starts_at IS NOT NULL
                 THEN g.starts_at + g.length_minutes * interval '1 minute' > :now
                 ELSE g.candidate_days[array_length(g.candidate_days, 1)] >= :today END
+            """;
+
+    /** Cancelled after somebody had paid, and the organiser has not given all of it back yet. */
+    private static final String TO_GIVE_BACK = """
+            g.status = 'cancelled' AND EXISTS (SELECT 1 FROM memberships m WHERE m.game_id = g.id
+                AND m.role = 'player' AND m.status IN ('accepted', 'left', 'removed') AND m.paid)
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -101,7 +108,10 @@ public class MyGames {
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
                         + " LEFT JOIN venues v ON v.id = g.venue_id"
                         + " LEFT JOIN users u ON u.id = g.organiser_id"
-                        + " WHERE g.status <> 'cancelled'");
+                        + " WHERE "
+                        + (organised && !past
+                                ? "(g.status <> 'cancelled' OR " + TO_GIVE_BACK + ")"
+                                : "g.status <> 'cancelled'"));
         sql.append(
                 organised
                         ? " AND g.organiser_id = :me"
@@ -115,7 +125,10 @@ public class MyGames {
                                         + " AND g.organiser_id <> :me AND EXISTS (SELECT 1 FROM group_members gm"
                                         + " WHERE gm.group_id = g.group_id AND gm.user_id = :me"
                                         + " AND gm.status = 'member')))");
-        sql.append(past ? " AND NOT (" : " AND (").append(NOT_OVER).append(")) t");
+        sql.append(past ? " AND NOT (" : " AND (")
+                .append(NOT_OVER)
+                .append(organised && !past ? " OR " + TO_GIVE_BACK : "")
+                .append(")) t");
         if (after != null) {
             sql.append(
                     past

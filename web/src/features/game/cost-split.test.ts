@@ -10,6 +10,7 @@ import {
   inputOf,
   myPaidLine,
   paidLine,
+  paidList,
   payToLine,
   priceOf,
   priceText,
@@ -17,6 +18,7 @@ import {
   revolutLink,
   shareOf,
   showsAttendance,
+  someoneOwes,
   splitLine,
   type CostSplit,
   type MyPayment,
@@ -212,6 +214,26 @@ describe("what someone paid when the share changed (COURTAL-395)", () => {
     expect(myPaidLine(more, en.gameSheet)).toBe("You paid 150 RON. Andrei gives you back 50 RON.");
     const less = payment({ paid: true, paidRon: 100, differenceRon: -50 });
     expect(myPaidLine(less, ro.gameSheet)).toBe("Ai plătit 100 RON. Mai ai de dat 50 RON.");
+  });
+
+  it("lists who has paid, and knows whether anybody still owes something", () => {
+    const player = (changes: Partial<CostSplit["players"][number]>) =>
+      ({
+        firstName: "Elena",
+        userId: "u1",
+        inSplit: true,
+        paid: false,
+        ...changes,
+      }) as CostSplit["players"][number];
+    const players = [
+      player({ paid: true, paidRon: 60, differenceRon: 0 }),
+      player({ firstName: "Ana", paid: true }),
+      player({ firstName: "Radu", userId: null }),
+    ];
+    expect(paidList({ players }, ro.gameSheet)).toBe("Elena 60 RON, Ana");
+    expect(someoneOwes({ players })).toBe(false);
+    expect(someoneOwes({ players: [...players, player({})] })).toBe(true);
+    expect(someoneOwes({ players: [player({ paid: true, paidRon: 50, differenceRon: -30 })] })).toBe(true);
   });
 
   it("says nothing when it matches, or when what they paid is not known", () => {
