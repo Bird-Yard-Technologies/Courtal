@@ -19,6 +19,7 @@ import {
   dayTitle,
   emptySchedule,
   nextFree,
+  openOn,
   weekdayAndDay,
   weekOf,
   weekTitle,
@@ -178,7 +179,12 @@ export function CalendarView() {
       const free = nextFree(known(day), day, { after: i === 0 ? after : 0, step, length, courtIds });
       if (free) {
         // Another day than the one on the screen is easy to miss (COURTAL-330).
-        const instead = day === date ? undefined : date;
+        const shown = known(date);
+        const closed = shown.courts
+          .filter(({ id, active }) => active && (!courtIds || courtIds.includes(id)))
+          .every(({ id }) => openOn(shown, id, date).length === 0);
+        const why = date < today ? "past" : closed ? "closed" : "full";
+        const instead = day === date ? undefined : ({ day: date, why } as const);
         return openPanel({ mode: "new", date: day, length, courtId: free.courtId, from: free.from, instead });
       }
     }
@@ -409,7 +415,8 @@ export function CalendarView() {
             schedule={schedule ?? emptySchedule(venue, dates)}
             busy={!schedule}
             spot={{
-              step: Math.max(30, venue.bookingRules.slotStepMinutes),
+              // Staff are not held to the hours players can start at (COURTAL-378).
+              step: 30,
               length: Math.min(...venue.bookingRules.lengthsMinutes),
             }}
             opened={

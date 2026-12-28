@@ -119,6 +119,13 @@
   gap: 16px;
 }
 
+/* What the months are added to. */
+.hint {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 0.875rem;
+}
+
 .pair {
   display: flex;
   flex-wrap: wrap;

@@ -84,6 +84,20 @@ test("taking back a court that was just added", async ({ page }) => {
   await page.getByRole("status").getByRole("button", { name: "Renunță" }).click();
   await expect(page.getByRole("listitem")).toHaveCount(3);
   await expect(field(page, "Nume")).toHaveCount(0);
+
+  // Also from its own row (COURTAL-378), but not once it was saved.
+  await page.getByRole("button", { name: "Adaugă teren" }).click();
+  await expect(field(page, "Nume")).toHaveValue("Teren 4");
+  await page.getByRole("listitem").getByRole("button", { name: "Renunță" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(3);
+  await expect(field(page, "Nume")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Adaugă teren" }).click();
+  await page.getByRole("listitem").getByRole("button", { name: "Gata" }).click();
+  await expect(field(page, "Nume")).toHaveCount(0);
+  await row(page, "Teren 4").getByRole("button").first().click();
+  await page.getByRole("listitem").getByRole("button", { name: "Renunță" }).click();
+  await expect(row(page, "Teren 4")).toBeVisible();
 });
 
 test("the very first court needs only its price", async ({ page }) => {

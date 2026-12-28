@@ -148,6 +148,20 @@ test("a membership that has ended says so, and can be renewed", async ({ page })
   expect(calendar.members.find(({ id }) => id === "m-3")?.lastDay).toBe("2027-12-16");
 });
 
+test("renewing early adds the months after the last day (COURTAL-378)", async ({ page }) => {
+  const calendar = await start(page);
+  await page.goto("/members");
+  await page.getByRole("button", { name: /Ștefan M./ }).click();
+  await expect(panel(page).getByText("Lunile se adaugă după 20 dec 2026, ultima zi de acum.")).toBeVisible();
+  await page.getByRole("button", { name: "o lună" }).click();
+  await expect(field(page, "Prima zi")).toHaveValue("2026-06-01");
+  await expect(field(page, "Ultima zi")).toHaveValue("2027-01-20");
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page)).toHaveCount(0);
+  expect(calendar.members.find(({ id }) => id === "m-2")?.lastDay).toBe("2027-01-20");
+});
+
 test("ending a membership today, and deleting one", async ({ page }) => {
   const calendar = await start(page);
   await page.goto("/members");
