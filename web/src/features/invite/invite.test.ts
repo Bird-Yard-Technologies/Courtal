@@ -21,6 +21,7 @@ import {
   spotsLeft,
   timeTiles,
   validCode,
+  waitPosition,
   venueLine,
   whenLine,
 } from "./invite";
@@ -263,6 +264,42 @@ describe("the choice in the page's address", () => {
       positionId: null,
       times: ["2026-12-12.evening"],
     });
+  });
+});
+
+describe("waiting for a spot (COURTAL-424)", () => {
+  const spots = (gk: number, def: number) => [
+    { positionId: "gk", open: gk },
+    { positionId: "def", open: def },
+  ];
+  const gk = { positionId: "gk", times: [] };
+
+  it("keeps a full position picked where it can be waited for", () => {
+    expect(cleanPick(footballInvite({ openPositions: spots(0, 3), waitingList: true }), gk)).toEqual(gk);
+  });
+
+  it("waits for the full position you picked, and joins a free one", () => {
+    const invite = footballInvite({ openPositions: spots(0, 3), waitingList: true });
+    expect(waitPosition(invite, gk)).toBe("gk");
+    expect(waitPosition(invite, { positionId: "def", times: [] })).toBeUndefined();
+    expect(waitPosition(invite, NO_PICK)).toBeUndefined();
+  });
+
+  it("asks for a position in a full game with positions, and for nothing without them", () => {
+    const full = footballInvite({ openPositions: spots(0, 0), waitingList: true });
+    expect(waitPosition(full, NO_PICK)).toBeUndefined();
+    expect(waitPosition(full, gk)).toBe("gk");
+    const singles = { positionsEnabled: false, waitingList: true };
+    expect(
+      waitPosition(footballInvite({ ...singles, openPositions: [{ positionId: null, open: 0 }] }), NO_PICK),
+    ).toBeNull();
+    expect(
+      waitPosition(footballInvite({ ...singles, openPositions: [{ positionId: null, open: 1 }] }), NO_PICK),
+    ).toBeUndefined();
+  });
+
+  it("waits for nothing where the game has no waiting list", () => {
+    expect(waitPosition(footballInvite({ openPositions: spots(0, 0) }), gk)).toBeUndefined();
   });
 });
 
