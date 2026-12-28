@@ -9,6 +9,7 @@ import app.courtal.api.model.MyCourtBookingDto;
 import app.courtal.api.model.MyCourtBookingInputDto;
 import app.courtal.api.model.MyCourtBookingMoveDto;
 import app.courtal.api.model.MyCourtBookingsPageDto;
+import app.courtal.api.model.MyPlanDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
