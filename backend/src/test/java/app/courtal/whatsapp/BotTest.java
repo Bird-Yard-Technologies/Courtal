@@ -1070,6 +1070,54 @@ class BotTest {
                 .id();
     }
 
+    /** COURTAL-426: "17:00" is no 17th of the month. */
+    @Test
+    void anHourWrittenWhereADayIsAskedForIsAnHour() {
+        UUID id = booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        say(ANDREI, "muta rezervarea");
+        assertThat(say(ANDREI, "17:00").body()).contains("pe vineri 18 decembrie, 17:00-18:00, ");
+        say(ANDREI, "nu");
+        say(ANDREI, "muta rezervarea");
+        assertThat(say(ANDREI, "ora 10").body()).contains("pe vineri 18 decembrie, 10:00-11:00, ");
+        say(ANDREI, "da");
+        assertThat(calendar.upcoming("+" + ANDREI))
+                .singleElement()
+                .satisfies(b -> assertThat(b.startsAt()).isEqualTo(Instant.parse("2026-12-18T08:00:00Z")));
+        assertThat(id).isNotNull();
+
+        say(TOM, "Book demo");
+        pick(TOM, "s:tennis");
+        assertThat(say(TOM, "17:00").choices()).as("the days again").contains("d:2026-12-18");
+        pick(TOM, "d:2026-12-18");
+        assertThat(pick(TOM, "l:60").body()).as("the hour was kept").doesNotContain("What time");
+        assertThat(say(TOM, "Tom").body()).contains("Friday 18 December, 17:00-18:00");
+    }
+
+    @Test
+    void aQuestionIsNoName() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        assertThat(say(ANDREI, "ce suprafata e?").body()).doesNotContain("Pe numele ce");
+        assertThat(say(ANDREI, "Andrei").body()).contains("Pe numele Andrei\n");
+    }
+
+    @Test
+    void theLanguageCanChangeWhileMovingOrCancelling() {
+        UUID id = booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        say(ANDREI, "muta rezervarea");
+        assertThat(say(ANDREI, "english").body()).startsWith("Which day").contains("Friday 18 December");
+        assertThat(say(ANDREI, "saturday").choices())
+                .anySatisfy(choice -> assertThat(choice).startsWith("mt:" + id));
+        assertThat(say(ANDREI, "10:00").body()).contains("Saturday 19 December, 10:00-11:00");
+        assertThat(say(ANDREI, "romana").body())
+                .startsWith("Mut rezervarea ta")
+                .contains("pe sâmbătă 19 decembrie, 10:00-11:00");
+        say(ANDREI, "nu");
+        pick(ANDREI, "c:" + id);
+        assertThat(say(ANDREI, "english").body()).contains("Cancel this booking: ");
+        say(ANDREI, "yes");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+    }
+
     /** COURTAL-410. */
     @Test
     void whoHasTheMostBookingsHearsItBeforeChoosing() {
