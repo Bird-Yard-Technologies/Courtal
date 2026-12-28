@@ -493,6 +493,48 @@ class ManagementBookingsTest extends ManagementTestSupport {
         assertMoney(b, false, -100, 100, 0);
     }
 
+    /** COURTAL-432. */
+    @Test
+    void moneyTakenInBothWaysGoesBackTheWayItCame() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        String path = "/api/v1/management/bookings/"
+                + book(ana, court, day, "19:00", 60, "Pop A.").path("id").asString();
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 1).put("paidWith", "cash")));
+        ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 2).put("lengthMinutes", 120)));
+        assertMoney(
+                ok(call(
+                        ana.token(),
+                        "PATCH",
+                        path,
+                        json.createObjectNode().put("version", 3).put("paidWith", "card"))),
+                true,
+                100,
+                100,
+                0);
+        ok(call(ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 4)));
+        JsonNode b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 5).put("gaveBack", true)));
+        assertMoney(b, false, 0, 0, 0);
+        assertTaken(ana, LocalDate.now(Availability.ZONE), 0, 0);
+        // The list of the cancelled ones says who gave it back.
+        JsonNode last = b.path("money").path(b.path("money").size() - 1);
+        assertThat(last.path("cashRon").asInt()).isEqualTo(-100);
+        assertThat(last.path("cardRon").asInt()).isEqualTo(-100);
+        assertThat(last.path("by").asString()).isNotBlank();
+    }
+
     /** COURTAL-413. */
     @Test
     void theLastDigitsOfANumberFindItsBooking() throws Exception {

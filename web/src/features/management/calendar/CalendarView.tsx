@@ -164,6 +164,14 @@ export function CalendarView() {
     // With one court shown it can change as well, and its tiles come after it.
   }, [found, schedule, date, court.id]);
 
+  // The panel makes the calendar narrower: the place being chosen stays in view beside it (COURTAL-432).
+  useEffect(() => {
+    if (!chosen || phone) return;
+    calendar.current
+      ?.querySelector<HTMLElement>("[data-chosen]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [chosen, phone]);
+
   // What was just saved can be outside the hours in view, such as a booking at 23:30 (COURTAL-380).
   useEffect(() => {
     if (!saved) return;

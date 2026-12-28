@@ -228,6 +228,12 @@
   gap: 4px 14px;
 }
 
+.strip small {
+  display: block;
+  color: var(--m-muted);
+  font-size: 0.8125rem;
+}
+
 .strip summary {
   display: flex;
   align-items: center;
@@ -699,7 +705,8 @@
 }
 
 /* Brought into view, it is clear of the names above, the hours beside it and the message below. */
-.tile {
+.tile,
+.chosen {
   scroll-margin: 4.5rem 1rem 1.5rem 5rem;
 }
 
@@ -803,8 +810,9 @@
   }
 }
 
-/* On a narrow tablet the day's bar takes two lines as well (COURTAL-427). */
-@media (min-width: 640px) and (max-width: 767.98px) {
+/* On an upright tablet the day's bar takes two lines as well: a long date leaves no room for all of it
+   (COURTAL-427 and 432). */
+@media (min-width: 640px) and (max-width: 819.98px) {
   .calendar:not([data-panel]) .bar > [role="search"] {
     flex: 1 1 calc(100% - 4.5rem);
   }
@@ -833,6 +841,11 @@
 
   .tile:not([data-short]) > .name {
     flex: 1 0 100%;
+  }
+
+  /* The sum is in the middle of the booking here, so the line for now goes behind it (COURTAL-432). */
+  .nowLine {
+    z-index: 0;
   }
 }
 

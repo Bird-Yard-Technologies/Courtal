@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { booking, setUpCalendar, tile } from "./calendar-fixtures";
+import { booking, setUpCalendar, spotAt, tile } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
@@ -281,5 +281,28 @@ test.describe("on a tablet held upright", () => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectGood(page);
     }
+  });
+
+  test("a long date, and the last court, both stay in view (COURTAL-432)", async ({ page }) => {
+    await setUpCalendar(page, 5);
+    // At every width up to a tablet held sideways, the search and the plus share a line.
+    for (const width of [700, 768, 800, 819, 820, 900]) {
+      await page.setViewportSize({ width, height: 1024 });
+      for (const date of ["2026-12-30", "2027-01-02"]) {
+        await page.goto(`/?date=${date}`);
+        const search = (await page.getByRole("search").boundingBox())!;
+        const plus = (await page.getByRole("button", { name: "Rezervare", exact: true }).boundingBox())!;
+        expect(Math.abs(search.y - plus.y), `${date} at ${width} px`).toBeLessThan(4);
+      }
+    }
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("/");
+    await expect(tile(page, "Iarina")).toBeVisible();
+    const { x, y } = await spotAt(page, 5, "15:15");
+    await page.mouse.click(x, y);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    // The panel leaves room for fewer courts: the one being booked is one of them.
+    await expect(page.locator("[data-chosen]")).toBeInViewport({ ratio: 0.95 });
   });
 });

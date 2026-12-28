@@ -83,13 +83,13 @@ test("cancelling asks first, and says when the player gets a message", async ({ 
   const calendar = await setUpCalendar(page);
   await page.goto("/");
 
-  // Added by hand: nobody gets a message.
+  // Added by hand: nobody gets a message, which the question says (COURTAL-432).
   await tile(page, "Iarina").click();
   await card(page, "Iarina").getByRole("button", { name: "Anulează" }).click();
   await expect(question(page)).toContainText(
     "Iarina, joi, 17 decembrie, 19:00-20:00, Teren 1. Terenul devine liber.",
   );
-  await expect(question(page)).not.toContainText("mesaj");
+  await expect(question(page)).toContainText("Clientul nu primește niciun mesaj de la Courtal.");
   await question(page).getByRole("button", { name: "Păstreaz-o" }).click();
   await expect(question(page)).toHaveCount(0);
   await expect(card(page, "Iarina")).toBeVisible();
@@ -674,6 +674,35 @@ test("what was collected stays when a booking gets longer or is cancelled (COURT
   await page.getByRole("button", { name: "Da, i-am dat" }).click();
   await expect(page.getByText(/De dat înapoi/)).toHaveCount(0);
   await expect(page.getByText("O rezervare anulată")).toBeVisible();
+});
+
+test("money taken in both ways goes back the same way, and the list says who gave it (COURTAL-432)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  const paid = {
+    status: "cancelled" as const,
+    collected: { cashRon: 50, cardRon: 100, otherRon: 0 },
+    changedBy: "Ana",
+  };
+  calendar.schedule.cancelled = [
+    booking(1, "15:00", "16:00", "Vlad M.", paid),
+    booking(2, "15:00", "16:00", "Radu I.", {
+      ...paid,
+      collected: { cashRon: 0, cardRon: 0, otherRon: 0 },
+      money: [{ at: "2026-12-17T08:05:00Z", by: "Ana", cashRon: 0, cardRon: -120, otherRon: 0 }],
+    }),
+  ];
+  await page.goto("/");
+  await page.getByText("2 rezervări anulate").click();
+  await expect(page.getByText("Scos din încasări 120 lei, card, de Ana: Joi, 17 dec, 10:05")).toBeVisible();
+  await page.getByRole("button", { name: "Am dat înapoi 150 lei, Vlad M." }).click();
+  await expect(question(page).getByRole("radio", { name: "Numerar 50 lei, card 100 lei" })).toBeChecked();
+  await expect(question(page).getByRole("radio", { name: "Tot numerar" })).toBeVisible();
+  await page.getByRole("button", { name: "Da, i-am dat" }).click();
+  await expect(page.getByText(/De dat înapoi/)).toHaveCount(0);
+  // Without a way of its own, each part goes back the way it came.
+  expect(calendar.changes.at(-1)?.body).toEqual({ version: 1, gaveBack: true });
 });
 
 test("any day is one choice away (COURTAL-333)", async ({ page }) => {

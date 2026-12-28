@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/chrome";
 import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
+import type { Language, Messages } from "@/i18n/messages";
 import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
 import { Button, SmallCard, TickBox } from "../ui";
@@ -111,6 +112,8 @@ export function CancelQuestion({
           time: timesOf(booking),
           court: booking.courtName,
         }),
+        // Known before, not only after (COURTAL-432).
+        ...(cancelText === t.cancelBody ? [t.cancelUntold] : []),
         ...(collected > 0 && !following
           ? [format(t.cancelPaid, { sum: format(t.lei, { n: collected }) })]
           : []),
@@ -161,13 +164,15 @@ export function GaveBackQuestion({
   booking: CourtBooking;
   open: boolean;
   onCancel: () => void;
-  onConfirm: (how: "cash" | "card") => void;
+  onConfirm: (how: "cash" | "card" | "same") => void;
 }) {
   const t = useMessages().management;
   const { cashRon, cardRon } = booking.collected;
+  // All of it goes back, and it came in both ways: each part can go back the way it came (COURTAL-432).
+  const both = cashRon > 0 && cardRon > 0 && toReturn(booking) === cashRon + cardRon;
   // The way it came, until they say otherwise.
-  const [chosen, setChosen] = useState<"cash" | "card">();
-  const how = chosen ?? (cardRon > cashRon ? "card" : "cash");
+  const [chosen, setChosen] = useState<"cash" | "card" | "same">();
+  const how = chosen ?? (both ? "same" : cardRon > cashRon ? "card" : "cash");
   const sum = format(t.lei, { n: toReturn(booking) });
   return (
     <ConfirmDialog
@@ -183,8 +188,19 @@ export function GaveBackQuestion({
         <Tiles
           legend={t.gaveBackHow}
           options={[
-            { value: "cash", label: t.cash },
-            { value: "card", label: t.card },
+            ...(both
+              ? [
+                  {
+                    value: "same" as const,
+                    label: format(t.gaveBackSame, {
+                      cash: format(t.lei, { n: cashRon }),
+                      card: format(t.lei, { n: cardRon }),
+                    }),
+                  },
+                ]
+              : []),
+            { value: "cash" as const, label: both ? t.allCash : t.cash },
+            { value: "card" as const, label: both ? t.allCard : t.card },
           ]}
           value={how}
           onChange={setChosen}
@@ -194,13 +210,9 @@ export function GaveBackQuestion({
   );
 }
 
-/** Who made a booking and who changed it last, and when (COURTAL-332). */
-function History({ booking }: { booking: CourtBooking }) {
-  const t = useMessages().management;
-  const language = useLanguage();
-  const { source, addedBy, addedAt, changedAt, changedBy, changedByPlayer } = booking;
-  // Who took the money and when, also after somebody else changed something (COURTAL-427).
-  const money = (booking.money ?? []).flatMap(({ at, by, cashRon, cardRon, otherRon }) =>
+/** Who took or gave back the money of a booking, how and when, oldest first (COURTAL-427). */
+export function moneyMoves(booking: CourtBooking, t: Messages["management"], language: Language): string[] {
+  return (booking.money ?? []).flatMap(({ at, by, cashRon, cardRon, otherRon }) =>
     (
       [
         [cashRon, t.tookCash, t.gaveCash],
@@ -214,6 +226,14 @@ function History({ booking }: { booking: CourtBooking }) {
         return `${by ? format(t.moneyBy, { what, name: by }) : what}: ${momentOf(at, language)}`;
       }),
   );
+}
+
+/** Who made a booking and who changed it last, and when (COURTAL-332). */
+function History({ booking }: { booking: CourtBooking }) {
+  const t = useMessages().management;
+  const language = useLanguage();
+  const { source, addedBy, addedAt, changedAt, changedBy, changedByPlayer } = booking;
+  const money = moneyMoves(booking, t, language);
   const added =
     source === "whatsapp"
       ? t.addedWhatsApp
