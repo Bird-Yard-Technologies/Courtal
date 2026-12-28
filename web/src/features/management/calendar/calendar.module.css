@@ -788,6 +788,11 @@
 
 /* The sum goes under the name, which then has the whole width, and the week has all its days. */
 @media (min-width: 640px) and (max-width: 959.98px) {
+  /* The week has the court in its bar too: the search and the plus share the second line, never the plus alone. */
+  .calendar:not([data-panel]) .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 calc(100% - 4.5rem);
+  }
+
   .grid[data-narrow] {
     --column: 5.75rem;
   }
@@ -807,6 +812,17 @@
 
 /* ---------- A phone: one court at a time (COURTAL-245) ---------- */
 @media (max-width: 639.98px) {
+  /* With large text the bar can fill the screen: then the page scrolls down to the bookings (COURTAL-407). */
+  .calendar {
+    overflow: hidden auto;
+  }
+
+  .scroller {
+    flex-shrink: 0;
+    flex-basis: 0;
+    min-height: 11rem;
+  }
+
   .bar,
   .calendar:not([data-panel]) .bar {
     flex-wrap: wrap;
