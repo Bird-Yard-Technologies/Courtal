@@ -137,11 +137,7 @@ class SignUpApiTest extends SignUpTestSupport {
                 .path(0)
                 .path("membershipId")
                 .asString();
-        ok(call(
-                andrei.token(),
-                "POST",
-                "/api/v1/games/" + id(game) + "/members/" + request + "/accept",
-                null));
+        ok(call(andrei.token(), "POST", "/api/v1/games/" + id(game) + "/members/" + request + "/accept", null));
         JsonNode list = list(game);
         assertThat(list.get("playing").get(1).get("reason").asString()).isEqualTo("joined_from_link");
         assertThat(names(list.get("notAnswered"))).containsExactly("Mara");

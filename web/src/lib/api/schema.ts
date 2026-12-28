@@ -767,6 +767,7 @@ export interface paths {
          * @description Needs an account (D2): a signed-out visitor signs up or signs in first, then comes back to the invite page.
          *     - With `linkJoin: instant`, the person is in straight away (`status: accepted`).
          *     - With `linkJoin: approval`, it is a request the organiser accepts or declines (`status: requested`).
+         *     - In a group's game whose list is not decided yet, it is always a request.
          *
          *     For "Find one later" games, send the days and time windows the person can play instead of a position.
          *
@@ -5132,7 +5133,8 @@ export interface components {
             /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
             myReservePlace: number | null;
             /**
-             * @description A group's game only: its sign-up times and my own place and reason. `null` for other games.
+             * @description A group's game only: its sign-up times and my own place and reason. `null` for other games, and for
+             *     someone outside the group who has no spot in it: they ask to join.
              *     Never anyone else's reason.
              */
             signUp: components["schemas"]["GameSignUp"] | null;
@@ -5507,6 +5509,7 @@ export interface components {
             candidateDays: string[];
             timeWindowIds: components["schemas"]["TimeWindowId"][];
             positionsEnabled: boolean;
+            /** @description How the link lets people in now. `approval` for a group's game until its list is decided. */
             linkJoin: components["schemas"]["LinkJoin"];
             openPositions: components["schemas"]["OpenPosition"][];
             /** @description The people already in, by first name. */
@@ -5515,9 +5518,14 @@ export interface components {
             myStatus: components["schemas"]["MyInviteStatus"] | null;
             /**
              * Format: uuid
-             * @description The game, to open it in the app. `null` when `myStatus` is `null`.
+             * @description The game, to open it in the app. `null` when `myStatus` is `null` and `groupMember` is `false`.
              */
             gameId: string | null;
+            /**
+             * @description `true` for a member of the game's group, whatever `myStatus` is: show the way to the game, where they sign
+             *     up, instead of the spots.
+             */
+            groupMember?: boolean;
             /**
              * @description Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
              *     links. `null` when there are none.
