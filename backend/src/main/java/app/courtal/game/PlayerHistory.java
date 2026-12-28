@@ -29,9 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlayerHistory {
 
     /** The games I played, as a player or the organiser. Aliases: {@code g} game, {@code m} my membership. */
-    private static final String MINE =
-            "FROM memberships m JOIN games g ON g.id = m.game_id WHERE m.user_id = :me AND " + PlayerStats.PLAYED
-                    + " AND" + PlayerStats.CAME;
+    private static final String MINE = "FROM memberships m JOIN games g ON g.id = m.game_id WHERE m.user_id = :me AND "
+            + PlayerStats.PLAYED + " AND" + PlayerStats.CAME;
 
     /**
      * People with an account I met for the first time in game {@code g}: in it with me, and in no finished game with
