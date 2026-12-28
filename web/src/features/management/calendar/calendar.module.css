@@ -827,6 +827,8 @@
     gap: 2px 6px;
     /* Both lines fit in one hour, which can be 44 px high. */
     padding-block: clamp(1px, calc((var(--long) * var(--hour) - 2.25rem - 5px) / 2), 0.625rem) 0;
+    /* Room for a name of twelve letters among five courts, however the tablet draws them (COURTAL-429). */
+    padding-inline: 15px 5px;
   }
 
   .tile:not([data-short]) > .name {

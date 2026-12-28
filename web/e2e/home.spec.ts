@@ -246,8 +246,8 @@ test.describe("Home", () => {
       "aria-checked",
       "true",
     );
-    await expectLayoutOk(page, { within: '[role="menu"]' });
-    // The last one is above the tab bar, also on a short phone (COURTAL-423).
+    // The last one is above the tab bar, also on a short phone (COURTAL-423). Before the layout check, which
+    // scrolls the page back to its top.
     const last = menu(page).getByRole("menuitemradio", { name: "Basketball" });
     expect(
       await last.evaluate((item) => {
@@ -255,6 +255,7 @@ test.describe("Home", () => {
         return item.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 4));
       }),
     ).toBe(true);
+    await expectLayoutOk(page, { within: '[role="menu"]' });
 
     await menu(page).getByRole("menuitemradio", { name: "Tennis" }).click();
     await expect(menu(page)).toHaveCount(0);
