@@ -495,6 +495,62 @@ test("the tile and the card say who booked, who changed it and what the staff wr
   ]);
 });
 
+/** COURTAL-427. */
+test("the card says who took the money, also after somebody else changed something", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const money = (at: string, by: string | null, cashRon: number) => ({
+    at,
+    by,
+    cashRon,
+    cardRon: 0,
+    otherRon: 0,
+  });
+  calendar.schedule.bookings = [
+    booking(1, "15:00", "16:00", "Maria P.", {
+      paid: false,
+      changedAt: "2026-12-16T16:05:00Z",
+      changedBy: "Dan",
+      money: [money("2026-12-16T08:00:00Z", "Ana", 120), money("2026-12-16T09:30:00Z", null, -120)],
+    }),
+  ];
+  await page.goto("/");
+  await tile(page, "Maria P.").click();
+  const maria = card(page, "Maria P.");
+  await expect(maria.getByText("Încasat numerar 120 lei, de Ana: Miercuri, 16 dec, 10:00")).toBeVisible();
+  await expect(maria.getByText("Scos din încasări 120 lei, numerar: Miercuri, 16 dec, 11:30")).toBeVisible();
+  await expect(maria.getByText("Schimbat de Dan: Miercuri, 16 dec, 18:05")).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+});
+
+/** COURTAL-427: what players did comes above the grid, and leaves it less room. */
+test("in the evening the calendar opens at the time now, also with news above it", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.clock.setFixedTime(new Date("2026-12-17T19:30:00Z"));
+  calendar.schedule.playerChanges = [1, 2, 3].map((court) => ({
+    change: "booked" as const,
+    at: "2026-12-17T19:00:00Z",
+    booking: { ...booking(court, "22:00", "23:00", `Nou ${court}`), source: "app" as const },
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Ce au făcut jucătorii" })).toBeVisible();
+  await expect(tile(page, "Andrei M.")).toBeInViewport({ ratio: 0.9 });
+});
+
+test("on a narrow tablet the plus is not alone on its line", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/");
+  await expect(tile(page, "Iarina")).toBeVisible();
+  for (const width of [650, 700, 740, 767, 780, 820]) {
+    await page.setViewportSize({ width, height: 850 });
+    const [search, plus] = await Promise.all(
+      [page.getByRole("search"), page.getByRole("button", { name: "Rezervare", exact: true })].map((one) =>
+        one.boundingBox(),
+      ),
+    );
+    expect(Math.abs(search!.y + search!.height / 2 - plus!.y - plus!.height / 2), `${width}`).toBeLessThan(8);
+  }
+});
+
 test("a cancelled booking comes back while its time is free", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.schedule.cancelled = [

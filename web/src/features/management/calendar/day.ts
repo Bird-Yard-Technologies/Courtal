@@ -90,7 +90,8 @@ export function totalOf(bookings: readonly CourtBooking[]) {
     total.cash += booking.collected.cashRon;
     total.card += booking.collected.cardRon;
     total.other += booking.collected.otherRon;
-    total.due += dueFor(booking);
+    // As in the grid: nobody expects it any more from who did not come.
+    if (!booking.noShow) total.due += dueFor(booking);
     total.back += toReturn(booking);
   }
   return total;
@@ -280,6 +281,11 @@ export function toldBy(
   return booking.source === "manual" && booking.customerPhone
     ? `${text}. ${call.replace("{phone}", phoneText(booking.customerPhone))}`
     : text;
+}
+
+/** Sentences after each other, with one full stop between them, also after one that ends in its own. */
+export function sentences(...all: string[]): string {
+  return all.map((one, i) => (i < all.length - 1 ? one.replace(/\.$/, "") : one)).join(". ");
 }
 
 /**

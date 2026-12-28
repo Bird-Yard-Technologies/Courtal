@@ -467,7 +467,7 @@ class GamesWithACourtTest extends ManagementTestSupport {
 
         JsonNode n = notification(ana);
         assertThat(n.path("type").asString()).isEqualTo("court_booking_moved");
-        assertThat(n.path("text").asString()).endsWith(", la 20:00, Teren 1. Schimbă și ora meciului.");
+        assertThat(n.path("text").asString()).contains(", 20:00-").endsWith(", Teren 1. Schimbă și ora meciului.");
         assertThat(n.path("gameId").asString()).isEqualTo(game.path("id").asString());
 
         // The game follows the court: its new time fits, so there is nothing to say about it.

@@ -2,6 +2,7 @@ package app.courtal.management;
 
 import app.courtal.api.model.CollectedMoneyDto;
 import app.courtal.api.model.CourtBookingDto;
+import app.courtal.api.model.MoneyMoveDto;
 import app.courtal.api.model.PlayerChangeDto;
 import app.courtal.api.model.TakenMoneyDto;
 import app.courtal.auth.CurrentUser;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,14 +68,15 @@ class BookingRecords {
     void collected(UUID bookingId, Collected collected) {
         jdbc.update(
                 """
-                INSERT INTO court_money (booking_id, venue_id, cash_ron, card_ron, other_ron)
-                SELECT id, venue_id, ? - collected_cash_ron, ? - collected_card_ron, ? - collected_other_ron
+                INSERT INTO court_money (booking_id, venue_id, cash_ron, card_ron, other_ron, taken_by)
+                SELECT id, venue_id, ? - collected_cash_ron, ? - collected_card_ron, ? - collected_other_ron, ?
                 FROM court_bookings
                 WHERE id = ? AND (collected_cash_ron, collected_card_ron, collected_other_ron) <> (?, ?, ?)
                 """,
                 collected.cash(),
                 collected.card(),
                 collected.other(),
+                CurrentUser.idOrNull(),
                 bookingId,
                 collected.cash(),
                 collected.card(),
@@ -165,7 +168,37 @@ class BookingRecords {
                                     rs.getInt("cancelled_with_it")));
                 },
                 (Object) bookings.stream().map(Booking::id).distinct().toArray(UUID[]::new));
-        return bookings.stream().map(b -> view(b, details.get(b.id()))).toList();
+        Map<UUID, List<MoneyMoveDto>> money = moneyOf(details.keySet());
+        return bookings.stream()
+                .map(b -> {
+                    CourtBookingDto dto = view(b, details.get(b.id()));
+                    return money.containsKey(b.id()) ? dto.money(money.get(b.id())) : dto;
+                })
+                .toList();
+    }
+
+    /** Every time money was taken or given back for these bookings, oldest first, and by whom (COURTAL-427). */
+    private Map<UUID, List<MoneyMoveDto>> moneyOf(Collection<UUID> bookings) {
+        Map<UUID, List<MoneyMoveDto>> money = new HashMap<>();
+        jdbc.query(
+                """
+                SELECT m.booking_id, m.taken_at, u.first_name, m.cash_ron, m.card_ron, m.other_ron
+                FROM court_money m LEFT JOIN users u ON u.id = m.taken_by
+                WHERE m.booking_id = ANY (?)
+                ORDER BY m.taken_at, m.id
+                """,
+                rs -> {
+                    money.computeIfAbsent(rs.getObject("booking_id", UUID.class), id -> new ArrayList<>())
+                            .add(new MoneyMoveDto(
+                                    BookingsController.utc(
+                                            rs.getTimestamp("taken_at").toInstant()),
+                                    rs.getString("first_name"),
+                                    rs.getInt("cash_ron"),
+                                    rs.getInt("card_ron"),
+                                    rs.getInt("other_ron")));
+                },
+                (Object) bookings.toArray(UUID[]::new));
+        return money;
     }
 
     CourtBookingDto view(Booking b) {
