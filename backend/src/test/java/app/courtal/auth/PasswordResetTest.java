@@ -43,6 +43,7 @@ class PasswordResetTest extends IntegrationTest {
         registry.add("spring.mail.host", MAILPIT::getHost);
         registry.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
         registry.add("courtal.web-url", () -> "https://courtal.test");
+        registry.add("courtal.management-url", () -> "https://management.courtal.test");
     }
 
     static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -132,6 +133,18 @@ class PasswordResetTest extends IntegrationTest {
                 .matcher(text);
         assertThat(m.find()).as("the email contains the reset link").isTrue();
         return URLDecoder.decode(m.group(1), StandardCharsets.UTF_8);
+    }
+
+    /** COURTAL-379. */
+    @Test
+    void aLinkAskedForOnTheCalendarOpensTheCalendar() throws Exception {
+        signUp("ana@example.com", "ro");
+        assertThat(post("/api/v1/auth/password-reset", "{\"email\":\"ana@example.com\",\"site\":\"management\"}")
+                        .statusCode())
+                .isEqualTo(202);
+        assertThat(emailTo("ana@example.com").get("Text").asString())
+                .contains("https://management.courtal.test/reset-password?token=pr_")
+                .doesNotContain("https://courtal.test");
     }
 
     @Test

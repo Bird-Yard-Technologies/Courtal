@@ -594,6 +594,11 @@
   pointer-events: none;
 }
 
+/* What is booked in it stays, so it stays in sight too. */
+.chosen[data-around] {
+  z-index: 0;
+}
+
 .chosen[data-taken] {
   border-color: var(--m-danger);
   background: rgba(184, 19, 44, 0.1);
@@ -668,6 +673,11 @@
   padding-right: 9px;
   padding-left: 15px;
   font-size: 0.875rem;
+}
+
+/* Brought into view, it is clear of the names above, the hours beside it and the message below. */
+.tile {
+  scroll-margin: 4.5rem 1rem 1.5rem 5rem;
 }
 
 .tile::before {
@@ -780,6 +790,8 @@
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 2px 6px;
+    /* Both lines fit in one hour, which can be 44 px high. */
+    padding-block: clamp(1px, calc((var(--long) * var(--hour) - 2.25rem - 5px) / 2), 0.625rem) 0;
   }
 
   .tile:not([data-short]) > .name {

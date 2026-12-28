@@ -18,6 +18,7 @@ import { Icon } from "../ui";
 import styles from "./calendar.module.css";
 import {
   closedIn,
+  DAY,
   openOn,
   wholeDay,
   dueFor,
@@ -86,8 +87,11 @@ export function TimeGrid({
   /** Empty spots start every `step` minutes and are `length` long where there is room. */
   spot: { step: number; length: number };
   opened: Opened | null;
-  /** The time the side panel is choosing, with `taken` when the court has something else then. */
-  chosen?: Spot & { taken: boolean };
+  /**
+   * The time the side panel is choosing, with `taken` when the court has something else then. `all`: on every court.
+   * `around`: under the bookings, because they stay.
+   */
+  chosen?: Spot & { taken: boolean; around?: boolean; all?: boolean };
   onOpen: (item: Opened, anchor: HTMLElement) => void;
   onSpot: (spot: Spot) => void;
 }) {
@@ -253,13 +257,19 @@ export function TimeGrid({
                 {closedIn(shown, openOn(schedule, column.courtId, column.date)).map((span) => (
                   <div key={span.from} className={styles.closed} style={placed(shown, span)} />
                 ))}
-                {chosen && same(chosen, column) && (
+                {chosen && (same(chosen, column) || (chosen.all && open && chosen.date === column.date)) && (
                   <div
                     className={styles.chosen}
                     data-taken={chosen.taken || undefined}
-                    style={placed(shown, chosen)}
+                    data-around={chosen.around || undefined}
+                    style={placed(shown, {
+                      from: Math.max(chosen.from, shown.from),
+                      to: Math.min(chosen.to, shown.to),
+                    })}
                   >
-                    {timeOf(chosen.from)}-{timeOf(chosen.to)}
+                    {chosen.from === 0 && chosen.to === DAY
+                      ? t.allDay
+                      : `${timeOf(chosen.from)}-${timeOf(chosen.to)}`}
                   </div>
                 )}
                 {open && hovered && same(hovered, column) && (

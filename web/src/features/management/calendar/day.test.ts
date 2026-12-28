@@ -123,6 +123,9 @@ describe("the hours a day shows", () => {
 
   it("are a plain day when every court is closed", () => {
     expect(shownHours(schedule({}), ONE)).toEqual({ from: 480, to: 1320 });
+    const late = { courtId: "1", ...item("2026-12-18T18:00:00Z", "2026-12-18T20:30:00Z") };
+    expect(shownHours(schedule({ bookings: [late] }), ONE)).toEqual({ from: 480, to: 1380 });
+    expect(shownHours(schedule({ blocks: [late] }), ONE)).toEqual({ from: 480, to: 1320 });
   });
 
   it("leave out the midday break and the time after closing", () => {

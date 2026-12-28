@@ -75,7 +75,14 @@ export type PanelFor =
   | { mode: "block"; block: CourtBlock };
 
 /** The time the panel is choosing, for the calendar to show while it changes. */
-export type Chosen = Span & { courtId: string; date: string; taken: boolean };
+/** The time being chosen. `around`: what is booked in it stays, as in a block on every court (`all`) or in a series. */
+export type Chosen = Span & {
+  courtId: string;
+  date: string;
+  taken: boolean;
+  around?: boolean;
+  all?: boolean;
+};
 
 /** Not paid, or how; "paid" when nobody said how. */
 type Pay = "due" | "cash" | "card" | "paid";
@@ -409,9 +416,15 @@ export function BookingPanel({
     report.current = onChoose;
   });
   useEffect(() => {
-    report.current({ ...span, date: draft.date, taken: Boolean(timeProblem) });
+    report.current({
+      ...span,
+      date: draft.date,
+      taken: Boolean(timeProblem),
+      around: isSeries,
+      all: isSeries && allCourts,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `span` is made from these.
-  }, [draft.courtId, draft.date, draft.from, draft.length, timeProblem]);
+  }, [draft.courtId, draft.date, draft.from, draft.length, timeProblem, isSeries, allCourts]);
 
   /** What a colleague changed, with its new value: "Ora: 19:00". */
   function changedText(key: keyof Draft, now: Draft): string | null {
