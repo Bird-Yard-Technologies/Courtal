@@ -271,6 +271,7 @@ export function TimeGrid({
                 {chosen && (same(chosen, column) || (chosen.all && open && chosen.date === column.date)) && (
                   <div
                     className={styles.chosen}
+                    data-chosen=""
                     data-taken={chosen.taken || undefined}
                     data-around={chosen.around || undefined}
                     style={placed(shown, {
@@ -278,9 +279,15 @@ export function TimeGrid({
                       to: Math.min(chosen.to, shown.to),
                     })}
                   >
-                    {chosen.from === 0 && chosen.to === DAY
-                      ? t.allDay
-                      : `${timeOf(chosen.from)}-${timeOf(chosen.to)}`}
+                    {/* Never over another customer's name, which is at the top of theirs: the form says the hours. */}
+                    {chosen.taken &&
+                    [...itemsIn(schedule.bookings, column), ...itemsIn(schedule.blocks, column)].some(
+                      ({ span }) => Math.abs(span.from - chosen.from) < 30,
+                    )
+                      ? null
+                      : chosen.from === 0 && chosen.to === DAY
+                        ? t.allDay
+                        : `${timeOf(chosen.from)}-${timeOf(chosen.to)}`}
                   </div>
                 )}
                 {open && hovered && same(hovered, column) && (

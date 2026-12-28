@@ -9,7 +9,7 @@ import { bucharestDate, bucharestTime } from "@/lib/dates";
 
 import { Button } from "../ui";
 import styles from "./calendar.module.css";
-import { GaveBackQuestion } from "./cards";
+import { GaveBackQuestion, moneyMoves } from "./cards";
 import { dayTitle, isFree, phoneText, toReturn, type CourtBooking, type Schedule } from "./day";
 import { gaveBack, restoreBooking, restoreFollowing, type Outcome } from "./schedule";
 
@@ -100,6 +100,10 @@ export function CancelledBookings({
                       . {t.totalBack} <b>{back}</b>
                     </>
                   )}
+                  {/* Who gave the money back, how and when, without bringing the booking back (COURTAL-432). */}
+                  {moneyMoves(booking, t, language).map((move, i) => (
+                    <small key={i}>{move}</small>
+                  ))}
                 </span>
                 {booking.customerPhone && (
                   <a href={`tel:${booking.customerPhone}`}>{phoneText(booking.customerPhone)}</a>
