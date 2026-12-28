@@ -523,8 +523,7 @@ public class Replacements {
                 "UPDATE replacements SET status = 'filled', filled_by = :me, next_wave_at = NULL WHERE id = :id",
                 Map.of("me", me, "id", r.id()));
         events.publishEvent(new GameEvents.SpotGiven(game.getId(), membershipId, me));
-        List<UUID> others =
-                missed(game, r).stream().filter(u -> !u.equals(me)).toList();
+        List<UUID> others = missed(game, r).stream().filter(u -> !u.equals(me)).toList();
         events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), me, others, game.getOrganiserId()));
         return game;
     }
