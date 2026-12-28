@@ -250,7 +250,7 @@
     "wait": "Wait for a spot",
     "waitAs": "Wait for a spot as {position}",
     "waitingPlace": "You're waiting for a spot, number {n}",
-    "waitingNote": "We tell you when a spot opens. The first to take it gets it.",
+    "waitingNote": "We tell you when a spot opens.",
     "stopWaiting": "Stop waiting",
     "stoppedWaiting": "You're no longer waiting for a spot.",
     "spotFree": "A spot just opened. You can take it now.",
@@ -586,6 +586,7 @@
     "notThisWeek": "Not this week"
   },
   "organise": {
+    "leftOut": "No room in this format for: {names}",
     "joinedKeep": "People who joined keep their spots.",
     "clear": "Clear the form",
     "kept": "We kept what you filled in last time.",
@@ -869,7 +870,7 @@
     "wait": "Wait for a spot",
     "waitHint": "You can wait for a spot, in case somebody drops out.",
     "waitingPlace": "You're waiting for a spot, number {n}",
-    "waitingNote": "We tell you when a spot opens. The first to take it gets it.",
+    "waitingNote": "We tell you when a spot opens.",
     "spotOffered": "A spot is free for you",
     "spotOfferedAsk": "Open the game to ask for it. The organiser decides who gets in.",
     "spotOfferedNote": "Open the game to take it. The first to take it gets it.",

@@ -64,6 +64,8 @@ export type OrganiseState = {
   openedRows: number[];
   /** The players of the other formats tried in this form: going back to one brings them back. */
   kept: Record<string, Pick<OrganiseState, "slots" | "closedRows" | "openedRows">>;
+  /** Those you added for whom the chosen format has no room. The form names them: nobody goes unseen (COURTAL-430). */
+  leftOut: Spot[];
   /** How people with the invite link join (D2). Starts on "join straight away" (team answer, 2026-12-09). */
   linkJoin: LinkJoin;
   /** "For a group" (COURTAL-161): one of my groups of the game's sport, whose members sign up. */
@@ -128,22 +130,44 @@ function emptySlots(rows: Row[]): Spot[][] {
   return rows.map((_, i) => (i === 0 ? [{ kind: "you" }] : []));
 }
 
-/** The same people in other rows: you first, those who joined at their position when it is there, then the rest. */
-function placed(rows: Row[], people: readonly Spot[]): Spot[][] {
+/**
+ * The same people in other rows: you first, then those who joined, then those you added, each at their position when
+ * it is there. `before` is the rows they were in.
+ */
+function placed(rows: Row[], people: readonly Spot[], before: { rows: Row[]; slots: Spot[][] }): Spot[][] {
   const slots = emptySlots(rows);
+  const positionOf = (spot: Spot) =>
+    spot.kind === "joined"
+      ? spot.positionId
+      : before.rows[before.slots.findIndex((row) => row.includes(spot))]?.positionId;
   const free = (i: number) => i >= 0 && slots[i].length < rows[i].total;
   const joined = people.filter((spot) => spot.kind === "joined");
   const others = people.filter((spot) => spot.kind !== "joined" && spot.kind !== "you");
   for (const spot of [...joined, ...others]) {
-    const own = spot.kind === "joined" ? rows.findIndex((row) => row.positionId === spot.positionId) : -1;
+    const own = rows.findIndex((row) => row.positionId === positionOf(spot));
     const row = free(own) ? own : rows.findIndex((_, i) => free(i));
     if (row >= 0) slots[row].push(spot);
   }
   return slots;
 }
 
-/** Those who joined by themselves: another sport or format starts the players again, but not them. */
-const joinedIn = (state: OrganiseState) => state.slots.flat().filter((spot) => spot.kind === "joined");
+/** The rows and players of `next`, a form with another sport, format or positions: everyone of `state` who fits. */
+function withPlayersOf(
+  reference: OrganiseReference,
+  state: OrganiseState,
+  next: OrganiseState,
+): OrganiseState {
+  const people = [...state.slots.flat(), ...state.leftOut];
+  const before = { rows: rowsOf(reference, state), slots: state.slots };
+  return leavingOut(people, { ...next, slots: placed(rowsOf(reference, next), people, before) });
+}
+
+/** Notes which of `people` have no spot in `state`. Those who joined by themselves are the server's to refuse. */
+function leavingOut(people: readonly Spot[], state: OrganiseState): OrganiseState {
+  const there = state.slots.flat();
+  const added = people.filter((spot) => spot.kind === "name" || spot.kind === "friend");
+  return { ...state, leftOut: added.filter((spot) => !there.some((one) => samePerson(one, spot))) };
+}
 
 /** A new form. `sportId` is the user's main sport when they have one. */
 export function initialState(reference: OrganiseReference, sportId?: string, cityId?: string): OrganiseState {
@@ -155,6 +179,7 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     slots: emptySlots(rowsOf(reference, base)),
     adding: null,
     draft: "",
+    leftOut: [],
     // Any city of the places list (decision D5), not only the six of the seed.
     cityId: cityId || DEFAULTS.cityId,
     venueId: null,
@@ -421,7 +446,7 @@ export function makeReducer(reference: OrganiseReference) {
           openedRows: [],
           kept: {},
         };
-        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)) };
+        return withPlayersOf(reference, state, next);
       }
       case "format": {
         if (action.formatId === state.formatId) return state;
@@ -436,16 +461,19 @@ export function makeReducer(reference: OrganiseReference) {
           kept,
         };
         const before = state.kept[action.formatId];
-        if (!before) return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)) };
+        if (!before) return withPlayersOf(reference, state, next);
         // Back to a format from before: its players as they were, and those added meanwhile where there is room.
         const there = before.slots.flat();
-        return slots
-          .flat()
-          .filter((spot) => spot.kind !== "you" && !there.some((one) => samePerson(one, spot)))
-          .reduce<OrganiseState>(
-            (now, spot) => ({ ...now, slots: placeInFirstFree(reference, now, spot) ?? now.slots }),
-            { ...next, ...before },
-          );
+        const people = [...slots.flat(), ...state.leftOut];
+        return leavingOut(
+          people,
+          people
+            .filter((spot) => spot.kind !== "you" && !there.some((one) => samePerson(one, spot)))
+            .reduce<OrganiseState>(
+              (now, spot) => ({ ...now, slots: placeInFirstFree(reference, now, spot) ?? now.slots }),
+              { ...next, ...before },
+            ),
+        );
       }
       case "positions": {
         // Keep everyone: all in one row without positions, or back into positions in order with them.
@@ -457,7 +485,7 @@ export function makeReducer(reference: OrganiseReference) {
           openedRows: [],
           kept: {},
         };
-        return { ...next, slots: placed(rowsOf(reference, next), state.slots.flat()) };
+        return withPlayersOf(reference, state, next);
       }
       case "level":
         return { ...state, levelId: action.levelId };

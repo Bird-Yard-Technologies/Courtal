@@ -168,6 +168,34 @@ class WaitingListTest extends GameTestSupport {
         assertThat(offers(ioana, game)).hasSize(1);
     }
 
+    /** COURTAL-430: singles becomes doubles, so two spots open for the two who wait. */
+    @Test
+    void twoSpotsAtOnceAreOneMessageAndNobodyWhoIsInHearsTheyWereTaken() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ioana = person("ioana", "ro");
+        Person dan = person("dan", "ro");
+        JsonNode game = create(andrei, singles(tomorrow, "18:00").put("linkJoin", "instant"));
+        ok(joinByLink(mara, game, null));
+        ok(waitByLink(ioana, game));
+        ok(waitByLink(dan, game));
+
+        ok(call(
+                andrei.token(),
+                "PUT",
+                "/api/v1/games/" + game.get("id").asString(),
+                singles(tomorrow, "18:00").put("formatId", "doubles").put("linkJoin", "instant")));
+        assertThat(texts(ioana, "spot_offer")).hasSize(1);
+        assertThat(texts(dan, "spot_offer")).hasSize(1);
+
+        for (Person p : List.of(ioana, dan)) {
+            ok(take(p, game, offers(p, game).get(0).get("id").asString()));
+            assertThat(ok(detail(p, game)).get("myStatus").asString()).isEqualTo("accepted");
+        }
+        assertThat(texts(ioana, "spot_filled")).isEmpty();
+        assertThat(texts(dan, "spot_filled")).isEmpty();
+    }
+
     @Test
     void somebodyTakenOutDoesNotWait() throws Exception {
         Person andrei = person("andrei", "en");

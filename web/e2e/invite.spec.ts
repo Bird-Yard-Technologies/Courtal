@@ -346,6 +346,36 @@ test.describe("The invite page, signed in", () => {
     await expect(page.getByText("Andrei, Vlad, Ioana", { exact: true })).toBeVisible();
   });
 
+  test("what a new account must confirm is not under the buttons after joining (COURTAL-430)", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/me", async (route) => {
+      const response = await route.fetch();
+      // Read after the join is shown, as on a slow phone.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fulfill({ response, json: { ...(await response.json()), emailConfirmedAt: null } });
+    });
+    await answerInvite(page, () => ({}));
+    await answerJoin(page, () => joined("accepted", "def"));
+    await openInvite(page);
+    await spots(page)
+      .getByRole("radio", { name: /^Defender/ })
+      .check();
+    await joinButton(page).click();
+    await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
+    const again = page.getByRole("button", { name: "Send the link again" });
+    await expect(again).toBeVisible();
+    await expect
+      .poll(() =>
+        again.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return button.contains(hit);
+        }),
+      )
+      .toBe(true);
+  });
+
   test("joins with the keyboard alone (COURTAL-105)", async ({ page }) => {
     await answerInvite(page, () => ({}));
     const join = await answerJoin(page, () => joined("accepted", "def"));

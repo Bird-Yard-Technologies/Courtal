@@ -250,7 +250,7 @@
     "wait": "Așteaptă un loc",
     "waitAs": "Așteaptă un loc de {position}",
     "waitingPlace": "Aștepți un loc, numărul {n}",
-    "waitingNote": "Îți spunem când se eliberează un loc. Îl primește primul care îl ia.",
+    "waitingNote": "Îți spunem când se eliberează un loc.",
     "stopWaiting": "Nu mai aștepta",
     "stoppedWaiting": "Nu mai aștepți un loc.",
     "spotFree": "Tocmai s-a eliberat un loc. Îl poți lua acum.",
@@ -586,6 +586,7 @@
     "notThisWeek": "Nu săptămâna asta"
   },
   "organise": {
+    "leftOut": "Nu au loc în formatul ales: {names}",
     "joinedKeep": "Cine a intrat în meci își păstrează locul.",
     "clear": "Golește formularul",
     "kept": "Am păstrat ce ai completat data trecută.",
@@ -869,7 +870,7 @@
     "wait": "Așteaptă un loc",
     "waitHint": "Poți aștepta un loc, dacă renunță cineva.",
     "waitingPlace": "Aștepți un loc, numărul {n}",
-    "waitingNote": "Îți spunem când se eliberează un loc. Îl primește primul care îl ia.",
+    "waitingNote": "Îți spunem când se eliberează un loc.",
     "spotOffered": "E un loc liber pentru tine",
     "spotOfferedAsk": "Deschide meciul ca să îl ceri. Organizatorul alege cine intră.",
     "spotOfferedNote": "Deschide meciul ca să îl iei. Îl primește primul care îl ia.",
