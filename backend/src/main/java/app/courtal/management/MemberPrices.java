@@ -67,7 +67,8 @@ class MemberPrices {
                                 null,
                                 null,
                                 true,
-                                false, null));
+                                false,
+                                null));
             }
         }
         return new OldPrices(
