@@ -71,6 +71,20 @@ class WhatsAppChats {
         return last != null && last.isAfter(clock.instant().minus(FREELY));
     }
 
+    /**
+     * The player is about to get a message that answers nothing they wrote. Whatever the bot had asked before it is no
+     * longer the last thing said.
+     *
+     * @param text what it says, or null for one of the approved templates
+     */
+    void interrupt(String phone, String text) {
+        jdbc.update(
+                "UPDATE whatsapp_chats SET interrupted = TRUE, history = history || ?::jsonb WHERE phone = ?",
+                json.writeValueAsString(
+                        text == null ? List.of() : List.of(java.util.Map.of("player", false, "text", text))),
+                phone);
+    }
+
     /** Whether this number asked for no reminders (COURTAL-280). */
     boolean remindersOff(String phone) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
@@ -107,6 +121,7 @@ class WhatsAppChats {
                     c.toldRon = (Integer) rs.getObject("told_ron");
                     c.toldCourt = rs.getString("told_court");
                     c.pendingCancel = rs.getObject("pending_cancel", UUID.class);
+                    c.interrupted = rs.getBoolean("interrupted");
                     String pending = rs.getString("pending_action");
                     c.pending = pending == null ? null : json.readValue(pending, Chat.Pending.class);
                     for (JsonNode turn : json.readTree(rs.getString("history"))) {
@@ -125,8 +140,9 @@ class WhatsAppChats {
                 """
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
-                   last_message_at, history, pending_cancel, pending_action, told_ron, told_court)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?)
+                   last_message_at, history, pending_cancel, pending_action, told_ron, told_court,
+                   interrupted)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
@@ -134,7 +150,7 @@ class WhatsAppChats {
                   booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at,
                   history = EXCLUDED.history, pending_cancel = EXCLUDED.pending_cancel,
                   pending_action = EXCLUDED.pending_action, told_ron = EXCLUDED.told_ron,
-                  told_court = EXCLUDED.told_court
+                  told_court = EXCLUDED.told_court, interrupted = EXCLUDED.interrupted
                 """,
                 c.phone,
                 c.language,
@@ -154,7 +170,8 @@ class WhatsAppChats {
                 c.pendingCancel,
                 c.pending == null ? null : json.writeValueAsString(c.pending),
                 c.toldRon,
-                c.toldCourt);
+                c.toldCourt,
+                c.interrupted);
     }
 
     @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")

@@ -317,6 +317,7 @@ class Bot implements MessageHandler {
                                 new Choice("menu:mine", t(chat, "My bookings", "Rezervările mele")),
                                 new Choice("menu:new", t(chat, "New booking", "Rezervare nouă"))));
             }
+            chat.interrupted = false;
         });
     }
 
@@ -430,6 +431,9 @@ class Bot implements MessageHandler {
             } else {
                 menu(chat);
             }
+            return;
+        }
+        if (chat.interrupted && YES.contains(said) && askAgain(chat, m, toldRon)) {
             return;
         }
         if (chat.pending != null && (YES.contains(said) || NO.contains(said))) {
@@ -688,6 +692,25 @@ class Bot implements MessageHandler {
         chat.venueId = other.get().id();
         chat.step = Step.SPORT;
         ask(chat, m);
+        return true;
+    }
+
+    /** Repeats what waits for the player's yes. Returns whether something does. */
+    private boolean askAgain(Chat chat, IncomingMessage m, Integer toldRon) {
+        if (chat.pending != null) {
+            sender.buttons(
+                    chat.phone,
+                    chat.pending.question(),
+                    List.of(
+                            new Choice("ga:" + chat.pending.key(), t(chat, "Yes", "Da")),
+                            new Choice("gn", t(chat, "No", "Nu"))));
+        } else if (chat.pendingCancel != null) {
+            proposeCancel(chat, chat.pendingCancel);
+        } else if (chat.step == Step.CONFIRM && toldRon != null) {
+            ask(chat, m);
+        } else {
+            return false;
+        }
         return true;
     }
 

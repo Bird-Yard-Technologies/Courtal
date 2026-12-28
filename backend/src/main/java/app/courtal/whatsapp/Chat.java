@@ -53,6 +53,12 @@ final class Chat {
 
     Pending pending;
 
+    /**
+     * The venue's message or a reminder came after the bot's last question, so a typed yes may be about that one
+     * (COURTAL-392). Until the player's next message is answered.
+     */
+    boolean interrupted;
+
     final boolean isNew;
 
     /** The start the player asked for, when the next list of times should begin close to it; never stored. */

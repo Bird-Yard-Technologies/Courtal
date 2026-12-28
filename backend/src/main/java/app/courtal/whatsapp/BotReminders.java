@@ -61,6 +61,7 @@ class BotReminders implements BookingReminderMessages {
             }
             choices.add(new Choice("menu:mine", Texts.t(chat, "My bookings", "Rezervările mele")));
             choices.add(new Choice("roff", Texts.t(chat, "Stop reminders", "Fără reamintiri")));
+            chats.interrupt(phone, text);
             if (sender.buttons(phone, text, choices)) {
                 return Outcome.SENT;
             }
@@ -69,6 +70,7 @@ class BotReminders implements BookingReminderMessages {
         if (template.isEmpty()) {
             return freely ? Outcome.FAILED : Outcome.NOT_POSSIBLE;
         }
+        chats.interrupt(phone, null);
         // Its buttons are fixed. A cancel that comes too late gets the venue's number as its answer.
         return sender.template(
                                 phone,
