@@ -8735,6 +8735,37 @@ components:
         positionFull:
           type: boolean
           description: True when the position filled up; the organiser sheet then offers no Accept.
+        availableTimes:
+          type: array
+          description: A game without a time only, for someone who came with the link (COURTAL-382). When they can play.
+          items:
+            $ref: "#/components/schemas/AvailableTime"
+
+    AvailableTime:
+      type: object
+      required: [day, timeWindowId]
+      properties:
+        day:
+          type: string
+          format: date
+        timeWindowId:
+          $ref: "#/components/schemas/TimeWindowId"
+
+    PlayersTime:
+      type: object
+      description: A day and time of day that players of a game without a time picked.
+      required: [day, timeWindowId, firstNames]
+      properties:
+        day:
+          type: string
+          format: date
+        timeWindowId:
+          $ref: "#/components/schemas/TimeWindowId"
+        firstNames:
+          type: array
+          description: The accepted players who can play then. Never empty.
+          items:
+            type: string
 
     GameDetail:
       type: object
@@ -8857,6 +8888,18 @@ components:
         courtBooking:
           $ref: "#/components/schemas/GameCourt"
           description: The court booked for it; left out when none is.
+        playersTimes:
+          type: array
+          description: |
+            A game without a time (`court: find_later`): when its accepted players can play, the time that suits most
+            first (COURTAL-382). For the organiser and the accepted players; empty for anyone else and other games.
+            The organiser and friends added by name do not pick.
+          items:
+            $ref: "#/components/schemas/PlayersTime"
+        playersWithTimes:
+          type: integer
+          format: int32
+          description: How many accepted players picked at least one time that is still offered.
 
     AskToJoinRequest:
       type: object

@@ -874,6 +874,38 @@ test.describe("Split the cost (COURTAL-94)", () => {
     expect(server.cost.calls).toEqual(["save 86 cash null"]);
   });
 
+  test("a game without a time shows when the players can play (COURTAL-382)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    const saturday = { day: "2026-12-12", timeWindowId: "evening" };
+    const later = () => {
+      const game = detail(server);
+      const [first, ...others] = game.requests;
+      return {
+        ...game,
+        court: "find_later",
+        startsAt: null,
+        endsAt: null,
+        requests: [{ ...first, availableTimes: [saturday] }, ...others],
+        playersWithTimes: 2,
+        playersTimes: [
+          { ...saturday, firstNames: ["Vlad", "Mara"] },
+          { day: "2026-12-13", timeWindowId: "morning", firstNames: ["Mara"] },
+        ],
+      };
+    };
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) => route.fulfill({ json: later() }));
+    await openSheet(page);
+    const times = page.locator(SHEET).getByRole("list", { name: "When the players can play" });
+    await expect(times.getByRole("listitem")).toHaveText([
+      /Sat 12 Dec, evening.*Vlad, Mara.*2 of 2/,
+      /Sun 13 Dec, morning.*Mara.*1 of 2/,
+    ]);
+    await expect(page.locator(SHEET).getByText("Can play: Sat 12 Dec, evening")).toBeVisible();
+    await expectLayoutOk(page, { within: SHEET });
+    const results = await new AxeBuilder({ page }).include(SHEET).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test("marks players as paid and not paid", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     server.cost = { ...server.cost, priceRon: 120, method: "cash", requestsSentAt: "2026-12-10T12:00:00Z" };
