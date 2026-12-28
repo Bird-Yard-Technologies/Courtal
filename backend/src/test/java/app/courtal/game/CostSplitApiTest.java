@@ -136,11 +136,9 @@ class CostSplitApiTest extends GameTestSupport {
         JsonNode hers = ok(call(mara.token(), "GET", myPayment(game), null));
         assertThat(hers.get("amountRon").asInt()).isEqualTo(22);
         assertThat(hers.get("method").asString()).isEqualTo("transfer");
-        assertThat(ok(call(ion.token(), "GET", myPayment(game), null))
-                        .get("amountRon")
-                        .asInt())
-                .as("what he paid stays")
-                .isEqualTo(2138);
+        JsonNode his = ok(call(ion.token(), "GET", myPayment(game), null));
+        assertThat(his.get("paidRon").asInt()).as("what he paid stays").isEqualTo(2138);
+        assertThat(his.get("differenceRon").asInt()).isEqualTo(2138 - 22);
         assertThat(notes(mara, "payment_request")).as("nobody is asked twice").hasSize(1);
         assertThat(notes(mara, "payment_reminder")).isEmpty();
     }
@@ -329,7 +327,97 @@ class CostSplitApiTest extends GameTestSupport {
         assertThat(names(split, "lateLeaver")).isEmpty();
     }
 
+    @Test
+    void whatAPlayerPaidStaysWhenTheOthersComeAndGo() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        Person ion = person("ion", "en");
+        JsonNode game = create(andrei, football(tomorrow, "18:00", false));
+        ok(joinByLink(mara, game, "mid"));
+        int before =
+                ok(setSplit(andrei, game, 300, "cash", null)).get("shareRon").asInt();
+        JsonNode sent = ok(call(andrei.token(), "POST", requests(game), null));
+        ok(paid(andrei, game, membership(sent, "Mara"), true));
+
+        ok(joinByLink(ion, game, "mid"));
+        JsonNode split = ok(call(andrei.token(), "GET", path(game), null));
+        int now = split.get("shareRon").asInt();
+        assertThat(now).isLessThan(before);
+        assertThat(player(split, "Mara").get("paidRon").asInt()).isEqualTo(before);
+        assertThat(player(split, "Mara").get("differenceRon").asInt()).isEqualTo(before - now);
+        JsonNode hers = ok(call(mara.token(), "GET", myPayment(game), null));
+        assertThat(hers.get("amountRon").asInt()).as("both see the same share").isEqualTo(now);
+        assertThat(hers.get("differenceRon").asInt()).isEqualTo(before - now);
+        // Marked again: the difference is settled.
+        split = ok(paid(andrei, game, membership(split, "Mara"), true));
+        assertThat(player(split, "Mara").get("differenceRon").asInt()).isZero();
+
+        // She leaves: her money is still there to give back, and she is not in the split.
+        String hersBefore = membership(split, "Mara");
+        assertThat(call(mara.token(), "DELETE", "/api/v1/games/" + id(game) + "/my-spot", null)
+                        .statusCode())
+                .isEqualTo(204);
+        split = ok(call(andrei.token(), "GET", path(game), null));
+        assertThat(split.get("shareRon").asInt()).isEqualTo(before);
+        assertThat(player(split, "Mara").get("left").asBoolean()).isTrue();
+        assertThat(player(split, "Mara").get("inSplit").asBoolean()).isFalse();
+        assertThat(player(split, "Mara").get("differenceRon").asInt()).isEqualTo(now);
+
+        // Back in: what she paid counts, once.
+        ok(joinByLink(mara, game, "mid"));
+        split = ok(call(andrei.token(), "GET", path(game), null));
+        assertThat(split.get("players")).hasSize(sent.get("players").size() + 1);
+        assertThat(membership(split, "Mara")).isNotEqualTo(hersBefore);
+        assertThat(player(split, "Mara").get("paidRon").asInt()).isEqualTo(now);
+        assertThat(ok(call(mara.token(), "GET", myPayment(game), null))
+                        .get("paid")
+                        .asBoolean())
+                .isTrue();
+
+        // Gone again, and the money given back: she is off the list.
+        call(mara.token(), "DELETE", "/api/v1/games/" + id(game) + "/my-spot", null);
+        split = ok(call(andrei.token(), "GET", path(game), null));
+        split = ok(paid(andrei, game, membership(split, "Mara"), false));
+        assertThat(names(split, "left")).isEmpty();
+        assertThat(split.get("players")).hasSize(sent.get("players").size());
+    }
+
+    @Test
+    void editingTheGameKeepsThePaidMarksOfTheFriendsAddedByName() throws Exception {
+        Person andrei = person("andrei", "en");
+        var body = football(tomorrow, "18:00", false);
+        JsonNode game = create(andrei, body);
+        JsonNode split = ok(setSplit(andrei, game, 100, "cash", null));
+        JsonNode friend = split.get("players").get(0);
+        assertThat(friend.get("userId").isNull()).isTrue();
+        ok(paid(andrei, game, friend.get("membershipId").asString(), true));
+
+        ok(call(andrei.token(), "PUT", "/api/v1/games/" + id(game), body.put("notes", "Bring water")));
+        JsonNode after = ok(call(andrei.token(), "GET", path(game), null));
+        assertThat(after.get("players")).hasSize(split.get("players").size());
+        assertThat(names(after, "paid")).containsExactly(friend.get("firstName").asString());
+        assertThat(names(after, "left")).isEmpty();
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    java.net.http.HttpResponse<String> paid(Person who, JsonNode game, String membershipId, boolean paid)
+            throws Exception {
+        return call(
+                who.token(),
+                "PUT",
+                path(game) + "/players/" + membershipId,
+                json.createObjectNode().put("paid", paid));
+    }
+
+    static JsonNode player(JsonNode split, String name) {
+        for (JsonNode one : split.get("players")) {
+            if (one.get("firstName").asString().equals(name)) {
+                return one;
+            }
+        }
+        throw new AssertionError(name + " is not on the list");
+    }
 
     void startsIn(JsonNode game, String interval) {
         jdbc.update("UPDATE games SET starts_at = now() + CAST(? AS interval) WHERE id = ?::uuid", interval, id(game));

@@ -53,7 +53,7 @@ import {
   type GameDetail,
   type PlayerRow,
 } from "./detail";
-import { MyPaymentBlock } from "./CostSplit";
+import { MyPaymentBlock, PaidBeforeLeaving } from "./CostSplit";
 import { noteStatus } from "./my-status";
 import { myGamesChanged } from "./my-games";
 import { SignUpFooter } from "./SignUpFooter";
@@ -568,7 +568,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               setConfirmLeave(false);
               void giveUpSpot(game, "leave");
             }}
-          />
+          >
+            {confirmLeave ? <PaidBeforeLeaving game={game} /> : null}
+          </ConfirmDialog>
         </>
       ) : null}
     </Sheet>

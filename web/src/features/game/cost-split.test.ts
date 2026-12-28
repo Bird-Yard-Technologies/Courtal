@@ -8,6 +8,8 @@ import {
   differs,
   draftOf,
   inputOf,
+  myPaidLine,
+  paidLine,
   payToLine,
   priceOf,
   priceText,
@@ -195,5 +197,26 @@ describe("the attendance list (COURTAL-165)", () => {
       expect(en.gameSheet.attendance[value]).toBeTruthy();
       expect(ro.gameSheet.attendance[value]).toBeTruthy();
     }
+  });
+});
+
+describe("what someone paid when the share changed (COURTAL-395)", () => {
+  it("says what to give back or what is still to pay, to both", () => {
+    expect(paidLine({ paidRon: 150, differenceRon: 50 }, ro.gameSheet)).toBe(
+      "A plătit 150 RON, îi dai înapoi 50 RON",
+    );
+    expect(paidLine({ paidRon: 100, differenceRon: -50 }, en.gameSheet)).toBe(
+      "Paid 100 RON, 50 RON still to pay",
+    );
+    const more = payment({ paid: true, paidRon: 150, differenceRon: 50 });
+    expect(myPaidLine(more, en.gameSheet)).toBe("You paid 150 RON. Andrei gives you back 50 RON.");
+    const less = payment({ paid: true, paidRon: 100, differenceRon: -50 });
+    expect(myPaidLine(less, ro.gameSheet)).toBe("Ai plătit 100 RON. Mai ai de dat 50 RON.");
+  });
+
+  it("says nothing when it matches, or when what they paid is not known", () => {
+    expect(paidLine({ paidRon: 150, differenceRon: 0 }, en.gameSheet)).toBeNull();
+    expect(paidLine({}, en.gameSheet)).toBeNull();
+    expect(myPaidLine(payment({ paid: true }), en.gameSheet)).toBeNull();
   });
 });

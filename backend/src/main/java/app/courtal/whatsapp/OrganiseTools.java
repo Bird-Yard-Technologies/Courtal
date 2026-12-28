@@ -4,6 +4,7 @@ import app.courtal.api.model.GameCourtDto;
 import app.courtal.api.model.GameDto;
 import app.courtal.api.model.GameInputDto;
 import app.courtal.api.model.GameStatusDto;
+import app.courtal.api.model.SeriesStatusDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.game.Game;
 import app.courtal.game.GameForms;
@@ -121,7 +122,13 @@ class OrganiseTools {
                                     "type",
                                     "boolean",
                                     "description",
-                                    "When a court is booked for it: cancel that too, or keep it")),
+                                    "When a court is booked for it: cancel that too, or keep it"),
+                            "end_series",
+                            Map.of(
+                                    "type",
+                                    "boolean",
+                                    "description",
+                                    "When the game repeats: true to stop the later games too, false for only this one")),
                     List.of("game_id")),
             new ToolSpec(
                     "invite_message",
@@ -207,14 +214,16 @@ class OrganiseTools {
             }
             case "cancel_game" -> {
                 boolean court = Boolean.TRUE.equals(in.get("cancelCourt"));
-                games.cancel(me, UUID.fromString((String) in.get("gameId")), court);
+                boolean series = Boolean.TRUE.equals(in.get("endSeries"));
+                games.cancel(me, UUID.fromString((String) in.get("gameId")), court, series);
+                String done = court
+                        ? Texts.t(
+                                chat, "Done, I cancelled the game and the court.", "Gata, am anulat jocul și terenul.")
+                        : Texts.t(chat, "Done, I cancelled the game.", "Gata, am anulat jocul.");
                 yield List.of(
-                        court
-                                ? Texts.t(
-                                        chat,
-                                        "Done, I cancelled the game and the court.",
-                                        "Gata, am anulat jocul și terenul.")
-                                : Texts.t(chat, "Done, I cancelled the game.", "Gata, am anulat jocul."));
+                        series
+                                ? done + Texts.t(chat, " No more games are added.", " Nu se mai adaugă alte jocuri.")
+                                : done);
             }
             default -> throw new IllegalStateException("Nothing does " + agreed.tool());
         };
@@ -353,13 +362,31 @@ class OrganiseTools {
                     ? Texts.t(chat, " The court is cancelled too.", " Anulez și terenul.")
                     : Texts.t(chat, " You keep the court.", " Terenul rămâne rezervat pentru tine.");
         }
+        boolean endSeries = Boolean.TRUE.equals(in.get("end_series"));
+        if (game.getSeries() != null && game.getSeries().getStatus() != SeriesStatusDto.ENDED) {
+            if (!(in.get("end_series") instanceof Boolean)) {
+                throw new Assistant.Refused("This game repeats. Ask the player whether to cancel only this one or the "
+                        + "later ones too, then call again with end_series.");
+            }
+            more += endSeries
+                    ? Texts.t(chat, " The later games stop too.", " Se opresc și jocurile următoare.")
+                    : Texts.t(chat, " The later games stay.", " Jocurile următoare rămân.");
+        } else {
+            endSeries = false;
+        }
         return new Question(
                 Texts.t(chat, "Cancel this game? ", "Anulez jocul acesta? ")
                         + summary(
                                 chat,
                                 form(json.convertValue(forms.of(me, id), new TypeReference<Map<String, Object>>() {})))
                         + more,
-                Map.of("gameId", id.toString(), "cancelCourt", court && game.getCourtBooking() != null));
+                Map.of(
+                        "gameId",
+                        id.toString(),
+                        "cancelCourt",
+                        court && game.getCourtBooking() != null,
+                        "endSeries",
+                        endSeries));
     }
 
     /** The player's own game, still ahead. */

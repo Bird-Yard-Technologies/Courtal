@@ -4,6 +4,7 @@ import app.courtal.api.model.GroupUnpaidDto;
 import app.courtal.api.model.UnpaidGameDto;
 import app.courtal.api.model.UnpaidMemberDto;
 import app.courtal.common.text.Initials;
+import app.courtal.game.CostSplits;
 import app.courtal.reference.ReferenceData;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -51,9 +52,9 @@ class GroupUnpaid {
         record Row(UUID memberId, UUID userId, String firstName, UnpaidGameDto game) {}
         // A request counts while its player is on the game's cost split list: with a spot, or a late leaver.
         List<Row> rows = jdbc.query(
-                """
-                SELECT gm.id AS member_id, gm.user_id, u.first_name, g.id AS game_id, g.sport_id, g.format_id,
-                       coalesce(g.starts_at, r.requested_at) AS starts_at, r.membership_id, r.amount_ron,
+                "SELECT " + CostSplits.OWED_NOW + " AS amount_ron,\n" + """
+                       gm.id AS member_id, gm.user_id, u.first_name, g.id AS game_id, g.sport_id, g.format_id,
+                       coalesce(g.starts_at, r.requested_at) AS starts_at, r.membership_id,
                        r.requested_at
                 FROM group_members gm
                 JOIN users u ON u.id = gm.user_id

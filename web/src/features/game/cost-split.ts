@@ -104,6 +104,27 @@ export function requestsSentText(method: PaymentMethod, t: Texts): string {
   return format(t.requestsSent, { method: how });
 }
 
+/**
+ * The organiser's line for someone who paid another share than the one now, or paid and is out of the split: "Paid 150
+ * RON, give back 50 RON". `null` when it matches, or when what they paid is not known.
+ */
+export function paidLine(player: Pick<CostSplit["players"][number], "paidRon" | "differenceRon">, t: Texts) {
+  if (player.paidRon == null || !player.differenceRon) return null;
+  const text = player.differenceRon > 0 ? t.paidMore : t.paidLess;
+  return format(text, { paid: player.paidRon, n: Math.abs(player.differenceRon) });
+}
+
+/** The same for the player: "You paid 150 RON. Andrei gives you back 50 RON." */
+export function myPaidLine(payment: MyPayment, t: Texts): string | null {
+  if (payment.paidRon == null || !payment.differenceRon) return null;
+  const text = payment.differenceRon > 0 ? t.youPaidMore : t.youPaidLess;
+  return format(text, {
+    paid: payment.paidRon,
+    n: Math.abs(payment.differenceRon),
+    name: payment.organiserFirstName,
+  });
+}
+
 /** The player's side: "To Andrei by Revolut". */
 export function payToLine(payment: MyPayment, t: Texts): string {
   const text = { revolut: t.payToRevolut, transfer: t.payToTransfer, cash: t.payToCash }[payment.method];

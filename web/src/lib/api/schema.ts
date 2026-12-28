@@ -2223,6 +2223,9 @@ export interface paths {
          * Mark a player Paid or Not paid
          * @description The Paid / Not paid toggle, set by hand by the organiser. Works for friends added by name too. A membership that
          *     is not a player in this game answers 404 `member-not-found`.
+         *
+         *     Marked Paid, the player paid the share as it is now (`paidRon`). When it changes later, `differenceRon` says by
+         *     how much; marking them Paid again says that is settled too.
          */
         put: operations["setPlayerPaid"];
         post?: never;
@@ -2251,7 +2254,7 @@ export interface paths {
          *
          *     Included, they count in the split, so everyone's share goes down, and they get the payment request and the
          *     reminders like a player. When requests are already out, theirs goes out with the next reminder, and the others
-         *     keep the amount they were asked for until then. Left out again, they get no new request or reminder.
+         *     see the new share at once. Left out again, they get no new request or reminder.
          *
          *     It is a request only, never a charge: Courtal takes no money, and the organiser marks who paid by hand (D9).
          *
@@ -4600,6 +4603,18 @@ export interface components {
              */
             inSplit: boolean;
             /**
+             * @description `true` for someone who is no longer in the game: a late leaver, or one who had paid before they went. The
+             *     second is listed until the organiser marks them Not paid, once the money is given back.
+             */
+            left?: boolean;
+            /** @description What the player paid: the share when they were marked Paid. `null` while not paid, or when it is not known. */
+            paidRon?: number | null;
+            /**
+             * @description What was paid less the share now, which changes when players come and go: above 0 is to give back, below 0
+             *     is still to pay. What someone out of the split paid is all to give back.
+             */
+            differenceRon?: number | null;
+            /**
              * @description Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
              *     this list.
              */
@@ -4630,6 +4645,7 @@ export interface components {
              */
             players: components["schemas"]["CostSplitPlayer"][];
         };
+        /** @description `amountRon` is my share now, or what I was asked for when I am out of the split. */
         MyPayment: {
             /** Format: uuid */
             gameId: string;
@@ -4640,6 +4656,13 @@ export interface components {
             method: components["schemas"]["PaymentMethod"];
             paymentDetails: string | null;
             paid: boolean;
+            /** @description What I paid: the share when they were marked Paid. `null` while not paid, or when it is not known. */
+            paidRon?: number | null;
+            /**
+             * @description What was paid less the share now, which changes when players come and go: above 0 is to give back, below 0
+             *     is still to pay. What I paid while out of the split is all to give back.
+             */
+            differenceRon?: number | null;
             /** Format: date-time */
             requestedAt: string;
         };
@@ -9329,6 +9352,11 @@ export interface operations {
                  *     is `too-late-to-change` and the game is not cancelled either.
                  */
                 cancelCourt?: boolean;
+                /**
+                 * @description Ends the game's series too, so no more games are added (COURTAL-395). Left out or `false`, the series goes
+                 *     on with the next game. Ignored for a game that does not repeat.
+                 */
+                endSeries?: boolean;
             };
             header?: never;
             path: {

@@ -20,6 +20,8 @@ import {
   draftOf,
   inputOf,
   methodLabel,
+  myPaidLine,
+  paidLine,
   payToLine,
   priceOf,
   priceText,
@@ -325,62 +327,85 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
         ) : null}
         {current.players.length ? (
           <ul className={styles.payers} aria-label={attendance ? t.attendanceList : t.costSplit}>
-            {current.players.map((player) => (
-              <li key={player.membershipId} className={styles.payer}>
-                <Avatar name={player.firstName} size="small" />
-                <span className={styles.payerName}>
-                  {player.firstName}
-                  {player.lateLeaver ? <span className={styles.payerLate}>{t.leftLate}</span> : null}
-                </span>
-                <span className={styles.payerActions}>
-                  {player.attendance ? (
-                    <select
-                      className={`${styles.attendance} ${player.attendance === "came" ? "" : styles.attendanceOff}`}
-                      aria-label={format(t.attendanceLabel, { name: player.firstName })}
-                      value={player.attendance}
+            {current.players.map((player) => {
+              const difference = paidLine(player, t);
+              // They paid and went: the only thing left is to give the money back.
+              const toGiveBack = !!player.left && !player.lateLeaver;
+              return (
+                <li key={player.membershipId} className={styles.payer}>
+                  <Avatar name={player.firstName} size="small" />
+                  <span className={styles.payerName}>
+                    {player.firstName}
+                    {player.left || player.lateLeaver ? (
+                      <span className={styles.payerLate}>{player.lateLeaver ? t.leftLate : t.leftGame}</span>
+                    ) : null}
+                    {difference ? <span className={styles.payerLate}>{difference}</span> : null}
+                  </span>
+                  <span className={styles.payerActions}>
+                    {player.attendance ? (
+                      <select
+                        className={`${styles.attendance} ${player.attendance === "came" ? "" : styles.attendanceOff}`}
+                        aria-label={format(t.attendanceLabel, { name: player.firstName })}
+                        value={player.attendance}
+                        disabled={busy}
+                        onChange={(event) =>
+                          void setAttendance(player.membershipId, event.target.value as Attendance)
+                        }
+                      >
+                        {ATTENDANCE.map((value) => (
+                          <option key={value} value={value}>
+                            {t.attendance[value]}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    {difference && player.inSplit ? (
+                      <button
+                        type="button"
+                        className={styles.memberButton}
+                        aria-label={format(t.settledLabel, { name: player.firstName })}
+                        disabled={busy}
+                        // Paid again: what they paid is the share as it is now.
+                        onClick={() => void togglePaid(player.membershipId, true)}
+                      >
+                        {t.settled}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={`${styles.memberButton} ${player.paid && !toGiveBack ? styles.paidOn : ""}`}
+                      aria-label={format(
+                        toGiveBack ? t.gaveBackLabel : player.paid ? t.paidLabel : t.notPaidLabel,
+                        {
+                          name: player.firstName,
+                        },
+                      )}
                       disabled={busy}
-                      onChange={(event) =>
-                        void setAttendance(player.membershipId, event.target.value as Attendance)
-                      }
+                      onClick={() => void togglePaid(player.membershipId, !player.paid)}
                     >
-                      {ATTENDANCE.map((value) => (
-                        <option key={value} value={value}>
-                          {t.attendance[value]}
-                        </option>
-                      ))}
-                    </select>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={`${styles.memberButton} ${player.paid ? styles.paidOn : ""}`}
-                    aria-label={format(player.paid ? t.paidLabel : t.notPaidLabel, {
-                      name: player.firstName,
-                    })}
-                    disabled={busy}
-                    onClick={() => void togglePaid(player.membershipId, !player.paid)}
-                  >
-                    {player.paid ? t.paid : t.notPaid}
-                  </button>
-                </span>
-                {player.lateLeaver ? (
-                  <label className={styles.include}>
-                    <span className={styles.includeText} aria-hidden="true">
-                      {t.include}
-                      <span id={`${titleId}-${player.membershipId}`} className={styles.includeNote}>
-                        {t.includeNote}
+                      {toGiveBack ? t.gaveBack : player.paid ? t.paid : t.notPaid}
+                    </button>
+                  </span>
+                  {player.lateLeaver ? (
+                    <label className={styles.include}>
+                      <span className={styles.includeText} aria-hidden="true">
+                        {t.include}
+                        <span id={`${titleId}-${player.membershipId}`} className={styles.includeNote}>
+                          {t.includeNote}
+                        </span>
                       </span>
-                    </span>
-                    <Switch
-                      label={format(t.includeLabel, { name: player.firstName })}
-                      describedBy={`${titleId}-${player.membershipId}`}
-                      checked={player.inSplit}
-                      disabled={busy}
-                      onChange={(inSplit) => void includeLeaver(player.membershipId, inSplit)}
-                    />
-                  </label>
-                ) : null}
-              </li>
-            ))}
+                      <Switch
+                        label={format(t.includeLabel, { name: player.firstName })}
+                        describedBy={`${titleId}-${player.membershipId}`}
+                        checked={player.inSplit}
+                        disabled={busy}
+                        onChange={(inSplit) => void includeLeaver(player.membershipId, inSplit)}
+                      />
+                    </label>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         <Button
@@ -397,6 +422,38 @@ export function CostSplitBlock({ game }: { game: GameDetail }) {
         <p className={styles.payDetailsNote}>{t.costNote}</p>
       </div>
     </>
+  );
+}
+
+/**
+ * Before leaving a game you have paid for: how much, and whom to ask about it. Courtal moves no money, and once out you
+ * no longer see the game (COURTAL-395).
+ */
+export function PaidBeforeLeaving({ game }: { game: GameDetail }) {
+  const t = useMessages().gameSheet;
+  const [payment, setPayment] = useState<MyPayment | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    browserApi()
+      .GET("/api/v1/games/{gameId}/my-payment", { params: { path: { gameId: game.id } } })
+      .then(({ data }) => {
+        if (current) setPayment(data ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [game.id]);
+
+  if (!payment?.paid) return null;
+  return (
+    <p className={styles.leavePaid} role="status">
+      {format(t.leavePaid, {
+        amount: payment.paidRon ?? payment.amountRon,
+        name: payment.organiserFirstName,
+      })}
+    </p>
   );
 }
 
@@ -441,7 +498,9 @@ export function MyPaymentBlock({ game, onTop }: { game: GameDetail; onTop: boole
         <p className={styles.oweAmount}>{format(t.amountRon, { amount: mine.amountRon })}</p>
         <p className={styles.oweTo}>{payToLine(mine, t)}</p>
         <p className={`${styles.oweStatus} ${mine.paid ? styles.oweStatusPaid : ""}`}>
-          {mine.paid ? format(t.markedPaid, { name: mine.organiserFirstName }) : t.notPaidYet}
+          {mine.paid
+            ? (myPaidLine(mine, t) ?? format(t.markedPaid, { name: mine.organiserFirstName }))
+            : t.notPaidYet}
         </p>
         {iban ? (
           <dl className={styles.ibanRow}>
