@@ -15,14 +15,13 @@ class EditTwiceTest extends GameTestSupport {
 
     @Test
     void anEditFromAnOlderFormDoesNotUndoANewerOne() throws Exception {
-        Person ana = person("ana.twice@example.com");
+        Person ana = person("ana", "ro");
         JsonNode game = create(ana, football(day, "10:00", false));
         String path = "/api/v1/games/" + game.get("id").asString();
         String opened = game.get("revision").asString();
 
         // Somebody joins: the form holds nothing of that, so it is still good.
-        assertThat(joinByLink(person("dan.twice@example.com"), game, "mid").statusCode())
-                .isEqualTo(200);
+        assertThat(joinByLink(person("dan", "ro"), game, "mid").statusCode()).isEqualTo(200);
         assertThat(ok(call(ana.token(), "GET", path, null)).get("revision").asString())
                 .isEqualTo(opened);
 

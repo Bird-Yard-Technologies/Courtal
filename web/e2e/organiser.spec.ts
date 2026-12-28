@@ -641,6 +641,45 @@ test.describe("Organiser sheet", () => {
     expect(server.saved[0]).toMatchObject({ lateCancelHours: 12 });
   });
 
+  test("a game changed on another device meanwhile is shown again, with what was typed here (COURTAL-401)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    let changed = false;
+    const sent: { basedOn?: string; notes?: string | null; startTime?: string }[] = [];
+    await page.route(`**/api/v1/games/${GAME_ID}`, (route: Route) => {
+      if (route.request().method() !== "PUT") {
+        const now = game(server);
+        return route.fulfill({
+          json: changed
+            ? { ...now, startsAt: "2026-12-12T18:00:00Z", endsAt: "2026-12-12T20:00:00Z", revision: "second" }
+            : { ...now, revision: "first" },
+        });
+      }
+      sent.push(route.request().postDataJSON());
+      if (sent.length > 1) return route.fallback();
+      changed = true;
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: { type: "https://courtal.app/problems/game-changed", title: "Changed", status: 409 },
+      });
+    });
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Edit game" }).click();
+    const notes = editSheet(page).getByRole("textbox", { name: "Notes for players" });
+    await notes.fill("Bring a light shirt.");
+    await editSheet(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "The game was changed meanwhile. Check it, then save again.")).toBeVisible();
+    await expect(notes).toHaveValue("Bring a light shirt.");
+    await editSheet(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Game updated")).toBeVisible();
+    expect(sent.map((s) => s.basedOn)).toEqual(["first", "second"]);
+    expect(sent[1].startTime).not.toBe(sent[0].startTime);
+    expect(sent[1].notes).toBe("Bring a light shirt.");
+  });
+
   test("edits the game in the Organise form, filled in from the game", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);
