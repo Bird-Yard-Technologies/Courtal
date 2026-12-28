@@ -25,6 +25,15 @@ public class BookingChanges {
         if (!forThePlayer(after)) {
             return;
         }
+        // The player does not know of the last move yet: they hear one message, from what they know (COURTAL-410).
+        boolean waiting = !jdbc.queryForList("""
+                        SELECT id FROM calendar_events
+                        WHERE booking_id = ? AND type = 'booking_moved' AND delivered_at IS NULL AND attempts = 0
+                        FOR UPDATE
+                        """, UUID.class, after.id()).isEmpty();
+        if (waiting) {
+            return;
+        }
         jdbc.update(
                 """
                 INSERT INTO calendar_events (id, booking_id, type, previous_court_name, previous_starts_at,

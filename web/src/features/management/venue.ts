@@ -14,6 +14,16 @@ export type ManagedVenue = components["schemas"]["ManagedVenue"];
 export type VenueAnswer =
   { status: "ready"; venue: ManagedVenue } | { status: "none" | "signed-out" | "failed" };
 
+const CHANGED = "courtal:venue";
+
+/** The backend said that something is not as this page has it: the access or a court is gone (COURTAL-410). */
+export const lookAtVenueAgain = () => window.dispatchEvent(new Event(CHANGED));
+
+export function onLookAgain(look: () => void): () => void {
+  window.addEventListener(CHANGED, look);
+  return () => window.removeEventListener(CHANGED, look);
+}
+
 export async function loadVenue(api: ApiClient = browserApi()): Promise<VenueAnswer> {
   try {
     const { data, response } = await api.GET("/api/v1/management/venue");

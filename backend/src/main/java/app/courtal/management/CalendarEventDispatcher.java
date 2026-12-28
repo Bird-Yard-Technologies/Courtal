@@ -5,10 +5,12 @@ import app.courtal.management.CalendarEventHandler.CalendarEvent;
 import app.courtal.management.CalendarEventHandler.Result;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -32,6 +34,8 @@ public class CalendarEventDispatcher {
     private final AppBookingNotifications app;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    /** How long a move waits, so one corrected at once is one message (COURTAL-410). */
+    private final Duration movesAfter;
 
     CalendarEventDispatcher(
             JdbcTemplate jdbc,
@@ -39,13 +43,15 @@ public class CalendarEventDispatcher {
             CalendarEventHandler handler,
             AppBookingNotifications app,
             TransactionTemplate transactions,
-            Clock clock) {
+            Clock clock,
+            @Value("${courtal.management.moves-after:30s}") Duration movesAfter) {
         this.jdbc = jdbc;
         this.store = store;
         this.handler = handler;
         this.app = app;
         this.transactions = transactions;
         this.clock = clock;
+        this.movesAfter = movesAfter;
     }
 
     /** Each event by itself, so what Meta says about one a moment later finds its message id saved. */
@@ -54,9 +60,10 @@ public class CalendarEventDispatcher {
         List<UUID> waiting = jdbc.queryForList("""
                 SELECT id FROM calendar_events
                 WHERE delivered_at IS NULL AND attempts < ?
+                  AND (type <> 'booking_moved' OR created_at <= now() - make_interval(secs => ?))
                 ORDER BY created_at
                 LIMIT 50
-                """, UUID.class, MAX_ATTEMPTS);
+                """, UUID.class, MAX_ATTEMPTS, (double) movesAfter.toSeconds());
         for (UUID id : waiting) {
             try {
                 transactions.executeWithoutResult(status -> {
@@ -97,6 +104,13 @@ public class CalendarEventDispatcher {
                                 : rs.getTimestamp("previous_ends_at").toInstant(),
                         (Integer) rs.getObject("previous_price_ron")),
                 id);
+        if (nothingToSay(event)) {
+            jdbc.update(
+                    "UPDATE calendar_events SET delivered_at = ?, attempts = attempts + 1 WHERE id = ?",
+                    Timestamp.from(clock.instant()),
+                    id);
+            return;
+        }
         boolean onWhatsApp = PlayerBookings.WHATSAPP.equals(event.booking().source());
         Answer answer = new Answer(Result.NOT_POSSIBLE, null);
         if (onWhatsApp) {
@@ -119,6 +133,15 @@ public class CalendarEventDispatcher {
                 UPDATE calendar_events
                 SET delivered_at = ?, attempts = attempts + 1, message_id = ?, not_told_at = ? WHERE id = ?
                 """, now, answer.messageId(), onWhatsApp && !told && !inCourtal ? now : null, id);
+    }
+
+    /** A move taken back before the player heard of it, or of a booking cancelled since, which they hear by itself. */
+    private static boolean nothingToSay(CalendarEvent e) {
+        return e.type().equals("booking_moved")
+                && (e.booking().status().equals("cancelled")
+                        || e.booking().courtName().equals(e.previousCourtName())
+                                && e.booking().startsAt().equals(e.previousStartsAt())
+                                && e.booking().endsAt().equals(e.previousEndsAt()));
     }
 
     private void giveUpAfterTheLast(UUID id) {

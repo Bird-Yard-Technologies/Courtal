@@ -6,6 +6,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
+import { lookAtVenueAgain } from "../venue";
 import type { CourtBlock, CourtBooking, CourtMember, PlayerChange, Schedule } from "./day";
 
 /** How often an open calendar asks again, so WhatsApp bookings appear by themselves. */
@@ -34,7 +35,7 @@ export type PaidWith = Schemas["PaidWith"];
 export type Outcome<T> =
   | { status: "done"; value: T }
   | { status: "invalid"; fields: string[] }
-  | { status: "taken" | "changed" | "failed" };
+  | { status: "taken" | "changed" | "court-gone" | "failed" };
 
 type Problem = { type?: string; errors?: { field: string }[] };
 
@@ -46,6 +47,11 @@ export async function outcomeOf<T>(
     if (response.ok) return { status: "done", value: data as T };
     const problem = (error ?? {}) as Problem;
     if (problem.type?.endsWith("/slot-taken")) return { status: "taken" };
+    if (response.status === 403) lookAtVenueAgain();
+    if (problem.type?.endsWith("/court-not-found")) {
+      lookAtVenueAgain();
+      return { status: "court-gone" };
+    }
     if (response.status === 400) {
       return { status: "invalid", fields: (problem.errors ?? []).map(({ field }) => field) };
     }
@@ -244,9 +250,11 @@ export async function loadMembers(api: ApiClient = browserApi()): Promise<CourtM
 /** What is on the courts on up to 7 days, or null when it could not be asked for. */
 export async function loadDays(from: string, to: string): Promise<Schedule | null> {
   try {
-    const { data } = await browserApi().GET("/api/v1/management/schedule", {
+    const { data, response } = await browserApi().GET("/api/v1/management/schedule", {
       params: { query: { from, to } },
     });
+    // The access was taken away: the customers' names do not stay on screen.
+    if (response.status === 403) lookAtVenueAgain();
     return data ?? null;
   } catch {
     return null;

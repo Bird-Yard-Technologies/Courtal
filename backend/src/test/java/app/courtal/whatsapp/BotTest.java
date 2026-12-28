@@ -1041,6 +1041,17 @@ class BotTest {
                 .id();
     }
 
+    /** COURTAL-410. */
+    @Test
+    void whoHasTheMostBookingsHearsItBeforeChoosing() {
+        for (int i = 0; i < 9; i++) {
+            booked(ANDREI, Instant.parse("2026-12-18T07:00:00Z").plusSeconds(i * 3600L));
+        }
+        assertThat(say(ANDREI, "Rezervare demo").choices()).contains("s:tennis");
+        booked(ANDREI, Instant.parse("2026-12-19T07:00:00Z"));
+        assertThat(say(ANDREI, "Rezervare demo").body()).startsWith("Ai deja 10 rezervări viitoare la ");
+    }
+
     /** COURTAL-389. */
     @Test
     void aBookingMovesWithoutTheModel() {
