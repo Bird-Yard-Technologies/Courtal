@@ -7412,6 +7412,21 @@ export interface components {
              *     are. `null` when none.
              */
             nextCancelled?: number | null;
+            /** @description Every time money was taken or given back for it, oldest first. Left out when there was none. */
+            money?: components["schemas"]["MoneyMove"][];
+        };
+        /** @description Money taken for a booking, in RON, or below zero when it was given back or marked as not paid after all. */
+        MoneyMove: {
+            /** Format: date-time */
+            at: string;
+            /** @description The first name of the staff member. `null` when it is not known. */
+            by: string | null;
+            /** Format: int32 */
+            cashRon: number;
+            /** Format: int32 */
+            cardRon: number;
+            /** Format: int32 */
+            otherRon: number;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
