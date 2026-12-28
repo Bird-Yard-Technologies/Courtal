@@ -181,6 +181,15 @@ public final class NotificationTexts {
                 + ", " + venue;
     }
 
+    /** court_free: "Free again: Tuesday 29 December, 19:00-20:00, at Enjoy." and that nobody holds it for them. */
+    public static String courtFree(Language lang, String venue, ZonedDateTime start, ZonedDateTime end) {
+        String when = day(lang, start) + ", " + time(start) + "-" + time(end);
+        return lang == Language.ro
+                ? "S-a eliberat: " + when + ", la " + venue
+                        + ".\nOra nu e ținută pentru tine. O ia primul care o rezervă."
+                : "Free again: " + when + ", at " + venue + ".\nIt is not held for you. The first to book it gets it.";
+    }
+
     /** "Tuesday 29 December", "marți, 29 decembrie". */
     private static String day(Language lang, ZonedDateTime start) {
         return lang == Language.ro

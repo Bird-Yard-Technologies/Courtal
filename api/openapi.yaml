@@ -3024,6 +3024,81 @@ paths:
         "409":
           $ref: "#/components/responses/CourtBookingRefused"
 
+  /api/v1/me/court-alerts:
+    get:
+      tags: [court-bookings]
+      operationId: getMyCourtAlerts
+      summary: The taken times I wait for
+      description: Soonest first, at most 10. One I was told about, or whose time has come, is no longer here.
+      responses:
+        "200":
+          description: My open alerts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourtAlert"
+              examples:
+                one:
+                  $ref: "#/components/examples/CourtAlerts"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [court-bookings]
+      operationId: askForCourt
+      summary: Tell me when a taken time is free
+      description: |
+        For a time that `getCourtTimes` shows as taken. When it can be booked again, I get one `court_free`
+        notification. The time is not held for me. Nobody sees who waits, not the venue either. Asking twice gives the
+        same alert, and it ends when I book that time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourtAlertInput"
+            examples:
+              tennis:
+                $ref: "#/components/examples/CourtAlertInput"
+      responses:
+        "201":
+          description: The alert.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourtAlert"
+              examples:
+                tennis:
+                  $ref: "#/components/examples/CourtAlert"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/VenueNotBookable"
+        "409":
+          $ref: "#/components/responses/CourtAlertRefused"
+
+  /api/v1/me/court-alerts/{alertId}:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [court-bookings]
+      operationId: deleteMyCourtAlert
+      summary: Stop waiting for a time
+      description: One that is gone already is fine.
+      responses:
+        "204":
+          description: I am not told about it any more.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/me/whatsapp:
     get:
       tags: [my-whatsapp]
@@ -8198,6 +8273,7 @@ components:
           booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
         - `court_booking_made`: a player who booked a court in the app, or moved it there, a minute later, with the
           price and until when it can be changed. It is never unread, and goes away when the booking is moved or cancelled.
+        - `court_free`: a player who asked for a taken time (`askForCourt`), once, when it can be booked again.
 
         Where they open:
         - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -8209,7 +8285,9 @@ components:
           `https://courtal.app/g/{code}`.
         - `court_booking_made`, `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
           (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
-      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, added_to_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder, court_booking_moved, court_booking_cancelled, court_booking_reminder, court_booking_made]
+        - `court_free` carries `courtSheet` and opens the venue's times at that hour; its push `url` is
+          `https://courtal.app/courts?sheet=court:{courtSheet}`.
+      enum: [join_request, request_accepted, request_declined, game_changed, game_cancelled, chat_message, match_found, payment_request, payment_reminder, next_occurrence, player_left, player_joined, removed_from_game, added_to_game, game_reminder, confirm_reminder, group_join_request, group_invitation, group_request_accepted, sign_up_open, sign_up_result, spot_offer, spot_filled, not_enough_players, sign_up_reminder, court_booking_moved, court_booking_cancelled, court_booking_reminder, court_booking_made, court_free]
 
     Notification:
       type: object
@@ -8239,6 +8317,11 @@ components:
           type: [string, "null"]
           format: uuid
           description: My court booking to open on tap, for the court booking types; `null` otherwise.
+        courtSheet:
+          type: [string, "null"]
+          description: |
+            For `court_free`, the time to open: the venue, the sport, the length in minutes and the start in seconds
+            since 1970, `enjoy:tennis:60:1798561800`.
         count:
           type: integer
           minimum: 1
@@ -8369,6 +8452,9 @@ components:
           type: [string, "null"]
           format: uuid
           description: The court booking, for the court booking types; `null` otherwise.
+        courtSheet:
+          type: [string, "null"]
+          description: As in `Notification`.
         url:
           type: string
           description: |
@@ -10961,6 +11047,48 @@ components:
           format: int32
           description: What this booking costs, in whole RON. `null` when every court is taken then.
 
+    CourtAlertInput:
+      type: object
+      required: [venueId, sportId, startsAt, lengthMinutes]
+      properties:
+        venueId:
+          type: string
+          maxLength: 100
+        sportId:
+          type: string
+          maxLength: 40
+        startsAt:
+          type: string
+          format: date-time
+        lengthMinutes:
+          type: integer
+          format: int32
+          minimum: 30
+          maximum: 480
+
+    CourtAlert:
+      type: object
+      required: [id, venueId, venueName, sportId, startsAt, endsAt, lengthMinutes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        venueId:
+          type: string
+        venueName:
+          type: string
+        sportId:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        lengthMinutes:
+          type: integer
+          format: int32
+
     MyCourtBookingInput:
       type: object
       required: [venueId, sportId, startsAt, lengthMinutes, priceRon, idempotencyKey]
@@ -12554,6 +12682,21 @@ components:
             title: Time taken
             status: 409
             detail: Someone has just booked this time.
+    CourtAlertRefused:
+      description: |
+        `type` says why:
+        - `time-free`: it can be booked now. Load the times again.
+        - `time-not-offered`: the venue does not offer this time, or it is too close or too far ahead.
+        - `too-many-alerts`: I already wait for 10 times.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://courtal.app/problems/time-free
+            title: Time is free
+            status: 409
+            detail: This time can be booked now.
     CourtMemberNotFound:
       description: "`member-not-found`: no such member at this venue."
       content:
@@ -14046,6 +14189,33 @@ components:
           - { startsAt: "2026-12-29T16:00:00Z", endsAt: "2026-12-29T17:00:00Z", priceRon: 150 }
           - { startsAt: "2026-12-29T16:30:00Z", endsAt: "2026-12-29T17:30:00Z", priceRon: null }
           - { startsAt: "2026-12-29T17:00:00Z", endsAt: "2026-12-29T18:00:00Z", priceRon: 150 }
+    CourtAlertInput:
+      summary: A taken hour of tennis
+      value:
+        venueId: enjoy
+        sportId: tennis
+        startsAt: "2026-12-29T16:30:00Z"
+        lengthMinutes: 60
+    CourtAlert:
+      summary: A taken hour of tennis
+      value:
+        id: 6c1e8b2d-4f7a-4a3c-9d5e-2b8f0c7a1e64
+        venueId: enjoy
+        venueName: "Clubul de Tenis „Enjoy”"
+        sportId: tennis
+        startsAt: "2026-12-29T16:30:00Z"
+        endsAt: "2026-12-29T17:30:00Z"
+        lengthMinutes: 60
+    CourtAlerts:
+      summary: One hour
+      value:
+        - id: 6c1e8b2d-4f7a-4a3c-9d5e-2b8f0c7a1e64
+          venueId: enjoy
+          venueName: "Clubul de Tenis „Enjoy”"
+          sportId: tennis
+          startsAt: "2026-12-29T16:30:00Z"
+          endsAt: "2026-12-29T17:30:00Z"
+          lengthMinutes: 60
     MyCourtBookingInput:
       summary: An hour of tennis
       value:
@@ -14315,6 +14485,7 @@ components:
           - { type: court_booking_cancelled, email: true, push: true }
           - { type: court_booking_reminder, email: true, push: true }
           - { type: court_booking_made, email: true, push: true }
+          - { type: court_free, email: true, push: true }
     NotificationsPage:
       summary: Vlad's notifications
       value:

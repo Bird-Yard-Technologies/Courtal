@@ -8,8 +8,8 @@ import { format } from "@/i18n/messages";
 import { longDate } from "@/lib/dates";
 
 import styles from "./booking.module.css";
-import { BOOKING_SHEET, dayOf, span, type MyCourtBooking } from "./booking";
-import { useComingBookings } from "./use-bookings";
+import { alertEntry, BOOKING_SHEET, dayOf, span, type MyCourtBooking } from "./booking";
+import { useComingBookings, useCourtAlerts } from "./use-bookings";
 
 /** How many show at first, so the games below stay in sight. */
 const SHOWN = 2;
@@ -41,6 +41,33 @@ export function YourCourts({ enabled }: { enabled: boolean }) {
           {format(t.showAll, { n: bookings.length })}
         </button>
       ) : null}
+    </section>
+  );
+}
+
+/** The taken times you wait for (COURTAL-399), on the Games tab; a tap opens that hour, where you can stop waiting. */
+export function WaitingFor({ enabled }: { enabled: boolean }) {
+  const t = useMessages().booking;
+  const language = useLanguage();
+  const alerts = useCourtAlerts(enabled);
+  if (!alerts.length) return null;
+  return (
+    <section aria-labelledby="waiting-for" className={styles.section}>
+      <h2 id="waiting-for" className="text-section-title">
+        {t.waitingFor}
+      </h2>
+      <ul className={styles.bookings}>
+        {alerts.map((alert) => (
+          <li key={alert.id}>
+            <button type="button" className={styles.bookingRow} onClick={() => openSheet(alertEntry(alert))}>
+              <span className={styles.bookingWhen}>
+                {longDate(dayOf(alert), language)}, <span className={styles.span}>{span(alert)}</span>
+              </span>
+              <span className={styles.bookingWhere}>{alert.venueName}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

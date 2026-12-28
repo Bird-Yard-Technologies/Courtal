@@ -74,6 +74,7 @@ class NotificationDelivery {
             UUID chatId,
             UUID groupId,
             UUID courtBookingId,
+            String courtSheet,
             boolean read,
             String address,
             boolean confirmed,
@@ -96,8 +97,8 @@ class NotificationDelivery {
     public int sendDue() {
         Instant now = clock.instant();
         List<Due> due = jdbc.query(
-                """
-                SELECT d.id, d.channel, d.attempts, n.id AS notification_id, n.user_id, n.type, n.text, n.count,
+                "SELECT" + CourtSheets.COLUMN + """
+                       , d.id, d.channel, d.attempts, n.id AS notification_id, n.user_id, n.type, n.text, n.count,
                        n.game_id, n.chat_id, n.group_id, n.court_booking_id, n.read_at IS NOT NULL AS read, u.email,
                        u.email_confirmed_at IS NOT NULL AS confirmed, u.language, g.invite_code
                 FROM notification_deliveries d
@@ -123,6 +124,7 @@ class NotificationDelivery {
                         rs.getObject("chat_id", UUID.class),
                         rs.getObject("group_id", UUID.class),
                         rs.getObject("court_booking_id", UUID.class),
+                        rs.getString("court_sheet"),
                         rs.getBoolean("read"),
                         rs.getString("email"),
                         rs.getBoolean("confirmed"),
@@ -159,6 +161,9 @@ class NotificationDelivery {
         if (d.courtBookingId() != null) {
             return webUrl + "/bookings/" + d.courtBookingId();
         }
+        if (d.courtSheet() != null) {
+            return webUrl + "/courts?sheet=court:" + d.courtSheet();
+        }
         return d.groupId() == null ? webUrl : webUrl + "/groups/" + d.groupId();
     }
 
@@ -189,16 +194,17 @@ class NotificationDelivery {
             return true;
         }
         byte[] payload = json.writeValueAsString(new PushMessageDto(
-                        d.notificationId(),
-                        NotificationTypeDto.fromValue(d.type().name()),
-                        d.text(),
-                        d.count(),
-                        d.gameId(),
-                        d.chatId(),
-                        d.groupId(),
-                        d.courtBookingId(),
-                        link(d),
-                        d.notificationId().toString()))
+                                d.notificationId(),
+                                NotificationTypeDto.fromValue(d.type().name()),
+                                d.text(),
+                                d.count(),
+                                d.gameId(),
+                                d.chatId(),
+                                d.groupId(),
+                                d.courtBookingId(),
+                                link(d),
+                                d.notificationId().toString())
+                        .courtSheet(d.courtSheet()))
                 .getBytes(StandardCharsets.UTF_8);
         boolean anySent = false;
         boolean anyFailed = false;

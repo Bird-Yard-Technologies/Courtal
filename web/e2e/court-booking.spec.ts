@@ -59,11 +59,10 @@ test("books a free time from the venue sheet", async ({ page, baseURL }) => {
   await expectAccessible(page, "court");
 
   await day(page, "Friday 11 December").click();
-  await expect(time(page, "19:00")).toBeDisabled();
   await expect(time(page, "19:00")).toContainText("Taken");
   await page.getByRole("radio", { name: "90 min" }).click();
   // An hour and a half from 18:00 runs into the taken hour.
-  await expect(time(page, "18:00")).toBeDisabled();
+  await expect(time(page, "18:00")).toContainText("Taken");
   await expect(sheet(page, "court").getByRole("button", { name: "Pick a time" })).toBeDisabled();
   await expectAccessible(page, "court");
 
@@ -159,7 +158,7 @@ test("says when a time was just taken and shows the ones still free", async ({ p
   await page.getByRole("button", { name: "Book for 130 RON" }).click();
 
   await expect(page.getByText("Someone just took that time. These are still free.")).toBeVisible();
-  await expect(time(page, "19:00")).toBeDisabled();
+  await expect(time(page, "19:00")).toContainText("Taken");
   await expect(page.getByRole("button", { name: "Pick a time" })).toBeDisabled();
   expect(server.bookings).toHaveLength(0);
 
@@ -186,6 +185,53 @@ test("sends the same key again when no answer came", async ({ page, baseURL }) =
   await page.getByRole("button", { name: "Book for 130 RON" }).click();
   await opened(page, "booking");
   expect(server.posts[0].idempotencyKey).toBe(keys[0]);
+});
+
+test("a taken time can be waited for, seen on the Games tab and given up (COURTAL-399)", async ({
+  page,
+  baseURL,
+}) => {
+  const server = await setUp(page, baseURL, [], ["2026-12-11T17:00:00Z"]);
+  await page.goto("/courts?sheet=court:enjoy:tennis");
+  await opened(page, "court");
+  const court = sheet(page, "court");
+  await day(page, "Friday 11 December").click();
+  await expect(court.getByText(/^Tap a taken time/)).toBeVisible();
+  await time(page, "19:00").click();
+  await expect(court.getByText("Friday 11 Dec, 19:00-20:00")).toBeVisible();
+  await expect(court.getByText(/we do not hold it for you/)).toBeVisible();
+  await expectAccessible(page, "court");
+  await court.getByRole("button", { name: "Tell me if it becomes free" }).click();
+  await expect(court.getByRole("button", { name: "Stop telling me" })).toBeVisible();
+  await expect(time(page, "19:00")).toContainText("We tell you");
+  await expectAccessible(page, "court");
+  expect(server.posts).toEqual([
+    { venueId: "enjoy", sportId: "tennis", startsAt: "2026-12-11T17:00:00.000Z", lengthMinutes: 60 },
+  ]);
+
+  await page.goto("/games");
+  const waiting = page.getByRole("region", { name: "Times you wait for" });
+  await expectLayoutOk(page);
+  await waiting.getByRole("button", { name: /^Friday 11 Dec, 19:00-20:00/ }).click();
+  await opened(page, "court");
+  await expect(page.getByRole("heading", { name: "Friday 11 December" })).toBeVisible();
+  await court.getByRole("button", { name: "Stop telling me" }).click();
+  await expect(court.getByRole("button", { name: "Tell me if it becomes free" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(waiting).toHaveCount(0);
+});
+
+test("the notification's link opens the hour that became free, ready to book (COURTAL-399)", async ({
+  page,
+  baseURL,
+}) => {
+  await setUp(page, baseURL);
+  await page.goto(`/courts?sheet=court:enjoy:tennis:60:${Date.parse("2026-12-11T17:00:00Z") / 1000}`);
+  await opened(page, "court");
+  await expect(page.getByRole("heading", { name: "Friday 11 December" })).toBeVisible();
+  await expect(time(page, "19:00")).toHaveAttribute("aria-pressed", "true");
+  await sheet(page, "court").getByRole("button", { name: "Book for 130 RON" }).click();
+  await opened(page, "booking");
 });
 
 test("your courts are on the Games tab, and one can be moved", async ({ page, baseURL }) => {

@@ -46,6 +46,11 @@ export const test = base.extend<Options>({
       (url) => url.pathname === "/api/v1/me/court-bookings",
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
+    // Nor a taken time they wait for.
+    await page.route(
+      (url) => url.pathname === "/api/v1/me/court-alerts",
+      (route) => route.fulfill({ json: [] }),
+    );
     // No WhatsApp on this server unless a test turns it on (e2e/whatsapp.spec.ts).
     await page.route(
       (url) => url.pathname === "/api/v1/me/whatsapp",

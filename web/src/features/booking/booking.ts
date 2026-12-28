@@ -7,9 +7,13 @@ import type { Venue } from "../courts/courts";
 export type MyCourtBooking = components["schemas"]["MyCourtBooking"];
 export type CourtTimes = components["schemas"]["CourtTimes"];
 export type CourtTime = components["schemas"]["CourtTime"];
+export type CourtAlert = components["schemas"]["CourtAlert"];
 type Texts = Messages["booking"];
 
-/** The free times of a venue: `?sheet=court:enjoy`, or `court:enjoy:tennis`. */
+/**
+ * The free times of a venue: `?sheet=court:enjoy`, `court:enjoy:tennis`, or one hour of it, `court:enjoy:tennis:60:` and
+ * its start in seconds since 1970 (COURTAL-399).
+ */
 export const COURT_SHEET = "court";
 /** One of my bookings: `?sheet=booking:{id}`. */
 export const BOOKING_SHEET = "booking";
@@ -24,6 +28,35 @@ export function courtEntry(venue: Pick<Venue, "id" | "courtBooking">, sport: str
   return sport && venue.courtBooking?.sportIds.includes(sport)
     ? `${COURT_SHEET}:${venue.id}:${sport}`
     : `${COURT_SHEET}:${venue.id}`;
+}
+
+/** The sheet with a venue's times, at an hour I wait for. */
+export function alertEntry(alert: Pick<CourtAlert, "venueId" | "sportId" | "lengthMinutes" | "startsAt">) {
+  const start = Date.parse(alert.startsAt) / 1000;
+  return `${COURT_SHEET}:${alert.venueId}:${alert.sportId}:${alert.lengthMinutes}:${start}`;
+}
+
+/** The hour in a sheet's parameter, "enjoy:tennis:60:1798561800"; `null` without one. */
+export function hourIn(param: string | undefined): { lengthMinutes: number; startsAt: string } | null {
+  const [, , length, start] = (param ?? "").split(":");
+  if (!/^\d{2,3}$/.test(length ?? "") || !/^\d{1,10}$/.test(start ?? "")) return null;
+  return { lengthMinutes: Number(length), startsAt: new Date(Number(start) * 1000).toISOString() };
+}
+
+/** My wait for this time, if there is one. */
+export function alertFor(
+  alerts: readonly CourtAlert[],
+  venueId: string | undefined,
+  choice: { sportId: string; lengthMinutes: number },
+  startsAt: string,
+): CourtAlert | undefined {
+  return alerts.find(
+    (alert) =>
+      alert.venueId === venueId &&
+      alert.sportId === choice.sportId &&
+      alert.lengthMinutes === choice.lengthMinutes &&
+      Date.parse(alert.startsAt) === Date.parse(startsAt),
+  );
 }
 
 /** How many days a player can choose from, today included. */
@@ -49,7 +82,7 @@ export function refusalOf(error: unknown): string {
 }
 
 /** The refusals after which the times on the screen are no longer right. */
-const STALE = new Set(["slot-taken", "price-changed", "closed", "too-soon"]);
+const STALE = new Set(["slot-taken", "price-changed", "closed", "too-soon", "time-free", "time-not-offered"]);
 
 export function timesChanged(refusal: string): boolean {
   return STALE.has(refusal);
@@ -63,7 +96,12 @@ export function refusalText(refusal: string, t: Texts): string {
       return t.priceChanged;
     case "closed":
     case "too-soon":
+    case "time-not-offered":
       return t.notOffered;
+    case "time-free":
+      return t.freeNow;
+    case "too-many-alerts":
+      return t.tooManyAlerts;
     case "too-many-bookings":
       return t.tooMany;
     case "app-bookings-off":

@@ -51,6 +51,8 @@ export function TimesPicker({
   times,
   picked,
   onPick,
+  onTaken,
+  waiting,
 }: {
   today: string;
   maxDaysAhead: number;
@@ -62,6 +64,10 @@ export function TimesPicker({
   times: CourtTimes | null | undefined;
   picked: CourtTime | null;
   onPick: (time: CourtTime) => void;
+  /** Picking a taken time, to be told when it is free (COURTAL-399); without it they cannot be picked. */
+  onTaken?: (time: CourtTime) => void;
+  /** Whether I wait for this time. */
+  waiting?: (time: CourtTime) => boolean;
 }) {
   const t = useMessages().booking;
   const language = useLanguage();
@@ -120,7 +126,10 @@ export function TimesPicker({
             {format(t.memberPrices, { date: spokenDate(times.memberUntil, language) })}
           </p>
         ) : null}
-        <TimesList times={times} picked={picked} onPick={onPick} />
+        {onTaken && times?.times.some((time) => time.priceRon === null) ? (
+          <p className={styles.note}>{t.takenHint}</p>
+        ) : null}
+        <TimesList times={times} picked={picked} onPick={onPick} onTaken={onTaken} waiting={waiting} />
       </section>
     </div>
   );
@@ -144,10 +153,14 @@ export function TimesList({
   times,
   picked,
   onPick,
+  onTaken,
+  waiting,
 }: {
   times: CourtTimes | null | undefined;
   picked: CourtTime | null;
   onPick: (time: CourtTime) => void;
+  onTaken?: (time: CourtTime) => void;
+  waiting?: (time: CourtTime) => boolean;
 }) {
   const t = useMessages().booking;
   const state = times ? dayState(times.times) : null;
@@ -165,10 +178,17 @@ export function TimesList({
             <li key={time.startsAt}>
               <TimeTile
                 title={bucharestTime(time.startsAt)}
-                detail={time.priceRon === null ? t.takenTile : price(time.priceRon, t)}
+                detail={
+                  time.priceRon !== null
+                    ? price(time.priceRon, t)
+                    : waiting?.(time)
+                      ? t.waitingTile
+                      : t.takenTile
+                }
+                className={time.priceRon === null ? styles.taken : undefined}
                 pressed={picked?.startsAt === time.startsAt}
-                disabled={time.priceRon === null}
-                onClick={() => onPick(time)}
+                disabled={time.priceRon === null && !onTaken}
+                onClick={() => (time.priceRon === null ? onTaken?.(time) : onPick(time))}
               />
             </li>
           ))}

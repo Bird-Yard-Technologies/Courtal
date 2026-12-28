@@ -101,6 +101,25 @@ public class Notifications {
                 (lang, n) -> text.apply(lang));
     }
 
+    /** The hour a player waited for can be booked (COURTAL-399); opens that hour. */
+    @Transactional
+    public void courtIsFree(UUID recipient, UUID courtAlertId, Function<Language, String> text) {
+        UUID sent = send(
+                recipient,
+                NotificationType.court_free,
+                null,
+                null,
+                null,
+                null,
+                courtAlertId.toString(),
+                (lang, n) -> text.apply(lang));
+        if (sent != null) {
+            jdbc.update(
+                    "UPDATE notifications SET court_alert_id = :alert WHERE id = :id",
+                    Map.of("alert", courtAlertId, "id", sent));
+        }
+    }
+
     /**
      * Confirms a court a player booked themselves (COURTAL-373). They know of it, so it is not unread; the email and
      * the push wait {@code SECOND_THOUGHTS}, in case they move or cancel it at once. Replaces the booking's earlier confirmation.
@@ -260,8 +279,8 @@ public class Notifications {
         MapSqlParameterSource p =
                 new MapSqlParameterSource().addValue("user", userId).addValue("limit", limit + 1);
         String sql =
-                "SELECT id, type, text, game_id, chat_id, group_id, court_booking_id, count, read_at, created_at, updated_at"
-                        + " FROM notifications WHERE user_id = :user";
+                "SELECT id, type, text, game_id, chat_id, group_id, court_booking_id, count, read_at, created_at, updated_at,"
+                        + CourtSheets.COLUMN + " FROM notifications n WHERE user_id = :user";
         if (after != null) {
             sql += " AND (updated_at, id) < (:afterAt, :afterId)";
             p.addValue("afterAt", Timestamp.from(after.at())).addValue("afterId", after.id());
@@ -271,17 +290,18 @@ public class Notifications {
                 sql,
                 p,
                 (rs, i) -> new NotificationDto(
-                        rs.getObject("id", UUID.class),
-                        NotificationTypeDto.fromValue(rs.getString("type")),
-                        rs.getString("text"),
-                        rs.getObject("game_id", UUID.class),
-                        rs.getObject("chat_id", UUID.class),
-                        rs.getObject("group_id", UUID.class),
-                        rs.getObject("court_booking_id", UUID.class),
-                        rs.getInt("count"),
-                        rs.getTimestamp("read_at") != null,
-                        rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),
-                        rs.getTimestamp("updated_at").toInstant().atOffset(ZoneOffset.UTC)));
+                                rs.getObject("id", UUID.class),
+                                NotificationTypeDto.fromValue(rs.getString("type")),
+                                rs.getString("text"),
+                                rs.getObject("game_id", UUID.class),
+                                rs.getObject("chat_id", UUID.class),
+                                rs.getObject("group_id", UUID.class),
+                                rs.getObject("court_booking_id", UUID.class),
+                                rs.getInt("count"),
+                                rs.getTimestamp("read_at") != null,
+                                rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC),
+                                rs.getTimestamp("updated_at").toInstant().atOffset(ZoneOffset.UTC))
+                        .courtSheet(rs.getString("court_sheet")));
         boolean more = rows.size() > limit;
         List<NotificationDto> page = more ? rows.subList(0, limit) : rows;
         Integer unread = jdbc.queryForObject(

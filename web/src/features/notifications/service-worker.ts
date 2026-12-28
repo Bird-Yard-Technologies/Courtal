@@ -32,6 +32,9 @@ function sheetFor(message) {
   if (typeof message.courtBookingId === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(message.courtBookingId)) {
     return "booking:" + message.courtBookingId;
   }
+  if (typeof message.courtSheet === "string" && /^[a-z0-9-]+:[a-z0-9_-]+:[0-9]+:[0-9]+$/.test(message.courtSheet)) {
+    return "court:" + message.courtSheet;
+  }
   if (typeof message.groupId === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(message.groupId)) {
     return "group:" + message.groupId;
   }

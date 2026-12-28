@@ -45,5 +45,7 @@ public enum NotificationType {
     /** A court they booked, 24 hours and 3 hours before (COURTAL-280). */
     court_booking_reminder,
     /** To a player who booked a court in the app, or moved it there (COURTAL-373). */
-    court_booking_made
+    court_booking_made,
+    /** To a player who asked to be told when a taken hour can be booked again (COURTAL-399). */
+    court_free
 }

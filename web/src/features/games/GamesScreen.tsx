@@ -22,7 +22,7 @@ import {
   type MyGame,
   type OpenGame,
 } from "./card";
-import { YourCourts } from "../booking/YourCourts";
+import { WaitingFor, YourCourts } from "../booking/YourCourts";
 import { GroupsSection } from "../groups/GroupsSection";
 import { SignUpCards } from "../groups/SignUpCards";
 import styles from "./games.module.css";
@@ -265,6 +265,7 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
 
       {/* The courts you booked (COURTAL-276), in both views: above the controls, which are only about games */}
       <YourCourts enabled={!!me} />
+      <WaitingFor enabled={!!me} />
 
       <SegmentedControl<GamesView>
         className={styles.views}
