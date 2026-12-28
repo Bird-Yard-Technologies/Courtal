@@ -26,6 +26,7 @@ import {
   weekdayAndDay,
   weekOf,
   weekTitle,
+  sentences,
   toldBy,
   toReturn,
   type CourtBlock,
@@ -636,10 +637,10 @@ export function CalendarView() {
           }}
           onCancelled={(cancelled, following) =>
             show(
-              [
+              sentences(
                 toldBy(following ? t.cancelledFollowing : t.cancelled, cancelled, t.callThem),
                 ...(leavesHole(cancelled, schedule?.blocks ?? []) ? [t.holeLeft] : []),
-              ].join(". "),
+              ),
               (day) => ({
                 ...day,
                 bookings: without(day.bookings, cancelled),

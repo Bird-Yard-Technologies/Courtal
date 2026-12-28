@@ -674,7 +674,7 @@ class CourtBookingsTest extends ManagementTestSupport {
             assertThat(n.path("type").asString()).isEqualTo("court_booking_moved");
             assertThat(n.path("text").asString())
                     .startsWith("Baza mihai ți-a mutat rezervarea: ")
-                    .endsWith(", la 20:00, Teren 1.");
+                    .endsWith(", 20:00-21:00, Teren 1.");
             assertThat(n.path("courtBookingId").asString()).isEqualTo(id);
         });
         // Paid at reception (COURTAL-390).

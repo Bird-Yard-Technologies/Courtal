@@ -144,7 +144,15 @@ public final class NotificationTexts {
      * now, when the move changed that.
      */
     public static String courtBookingMoved(
-            Language lang, String venue, ZonedDateTime start, String court, Integer newPriceRon, boolean gameIsOff) {
+            Language lang,
+            String venue,
+            ZonedDateTime start,
+            ZonedDateTime end,
+            String court,
+            Integer newPriceRon,
+            boolean gameIsOff) {
+        // The end too: the venue may have changed only the length (COURTAL-427).
+        String times = time(start) + "-" + time(end);
         String more = newPriceRon == null
                 ? ""
                 : lang == Language.ro
@@ -152,9 +160,9 @@ public final class NotificationTexts {
                         : " The price is now " + newPriceRon + " RON.";
         more += !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
         return lang == Language.ro
-                ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", la " + time(start) + ", " + court + "."
+                ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", " + times + ", " + court + "."
                         + more
-                : venue + " moved your booking to " + day(lang, start) + " at " + time(start) + ", " + court + "."
+                : venue + " moved your booking to " + day(lang, start) + ", " + times + ", " + court + "."
                         + more;
     }
 

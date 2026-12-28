@@ -199,6 +199,21 @@ function History({ booking }: { booking: CourtBooking }) {
   const t = useMessages().management;
   const language = useLanguage();
   const { source, addedBy, addedAt, changedAt, changedBy, changedByPlayer } = booking;
+  // Who took the money and when, also after somebody else changed something (COURTAL-427).
+  const money = (booking.money ?? []).flatMap(({ at, by, cashRon, cardRon, otherRon }) =>
+    (
+      [
+        [cashRon, t.tookCash, t.gaveCash],
+        [cardRon, t.tookCard, t.gaveCard],
+        [otherRon, t.tookOther, t.gaveOther],
+      ] as const
+    )
+      .filter(([sum]) => sum !== 0)
+      .map(([sum, took, gave]) => {
+        const what = format(sum > 0 ? took : gave, { sum: format(t.lei, { n: Math.abs(sum) }) });
+        return `${by ? format(t.moneyBy, { what, name: by }) : what}: ${momentOf(at, language)}`;
+      }),
+  );
   const added =
     source === "whatsapp"
       ? t.addedWhatsApp
@@ -222,6 +237,9 @@ function History({ booking }: { booking: CourtBooking }) {
           {changed}: {momentOf(changedAt, language)}
         </p>
       )}
+      {money.map((one, i) => (
+        <p key={i}>{one}</p>
+      ))}
     </div>
   );
 }

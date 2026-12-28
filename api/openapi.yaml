@@ -12460,6 +12460,34 @@ components:
           description: |
             For a cancelled booking that repeats: how many of the next ones were cancelled together with it and still
             are. `null` when none.
+        money:
+          type: array
+          description: |
+            Every time money was taken or given back for it, oldest first. Left out when there was none.
+          items:
+            $ref: "#/components/schemas/MoneyMove"
+
+    MoneyMove:
+      type: object
+      description: |
+        Money taken for a booking, in RON, or below zero when it was given back or marked as not paid after all.
+      required: [at, by, cashRon, cardRon, otherRon]
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: [string, "null"]
+          description: The first name of the staff member. `null` when it is not known.
+        cashRon:
+          type: integer
+          format: int32
+        cardRon:
+          type: integer
+          format: int32
+        otherRon:
+          type: integer
+          format: int32
 
     CourtBookingInput:
       type: object

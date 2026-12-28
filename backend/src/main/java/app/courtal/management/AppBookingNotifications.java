@@ -71,7 +71,12 @@ class AppBookingNotifications {
                         ? NotificationTexts.courtBookingRestored(lang, venue, start, b.courtName(), gameIsOff)
                         : moved
                                 ? NotificationTexts.courtBookingMoved(
-                                        lang, venue, start, b.courtName(), event.newPriceRon(), gameIsOff)
+                                        lang,
+                                        venue,
+                                        start,
+                                        b.endsAt().atZone(Availability.ZONE),
+                                        b.courtName(),
+                                        event.newPriceRon(), gameIsOff)
                                 : NotificationTexts.courtBookingCancelled(
                                         lang, venue, start, b.paid() && b.priceRon() > 0, gameIsOff));
         return true;

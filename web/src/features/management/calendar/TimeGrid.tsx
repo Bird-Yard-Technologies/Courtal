@@ -113,10 +113,21 @@ export function TimeGrid({
   const lineAt = useRef<HTMLDivElement>(null);
   const days = columns.map(({ date }) => date).join();
   useLayoutEffect(() => {
-    const [box, mark] = [scroller.current, lineAt.current];
+    const box = scroller.current;
     if (!box) return;
-    const below = mark ? mark.offsetTop - box.clientHeight * 0.75 : 0;
-    box.scrollTop = Math.max(0, below);
+    let put = -1;
+    const show = () => {
+      // Whoever scrolled is looking at something.
+      if (put >= 0 && Math.abs(box.scrollTop - put) > 1) return resized.disconnect();
+      const mark = lineAt.current;
+      box.scrollTop = Math.max(0, mark ? mark.offsetTop - box.clientHeight * 0.75 : 0);
+      put = box.scrollTop;
+    };
+    // The players' news and the day's total come later, above it, and leave it less room (COURTAL-427).
+    const resized = new ResizeObserver(show);
+    show();
+    resized.observe(box);
+    return () => resized.disconnect();
   }, [days]);
 
   const itemsIn = <T extends CourtBooking | CourtBlock>(items: T[], { courtId, date }: Place) =>

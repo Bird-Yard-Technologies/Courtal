@@ -566,6 +566,29 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 .isEqualTo(100);
     }
 
+    /** COURTAL-427: a note added by somebody else does not hide who took the money. */
+    @Test
+    void whoTookTheMoneyStaysWritten() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 100);
+        JsonNode b = book(ana, court, day, "10:00", 60, "Pop A.");
+        assertThat(b.path("money").isEmpty()).isTrue();
+        String url = "/api/v1/management/bookings/" + b.path("id").asString();
+        b = ok(call(ana.token(), "PATCH", url, "{\"version\":" + b.path("version") + ",\"paidWith\":\"cash\"}"));
+        b = ok(call(ana.token(), "PATCH", url, "{\"version\":" + b.path("version") + ",\"paid\":false}"));
+        b = ok(call(ana.token(), "PATCH", url, "{\"version\":" + b.path("version") + ",\"note\":\"Sună\"}"));
+
+        assertThat(b.path("money")).hasSize(2);
+        assertThat(b.path("money").get(0).path("cashRon").asInt()).isEqualTo(100);
+        assertThat(b.path("money").get(1).path("cashRon").asInt()).isEqualTo(-100);
+        String by = b.path("changedBy").asString();
+        assertThat(by).isNotBlank();
+        for (JsonNode one : b.path("money")) {
+            assertThat(one.path("by").asString()).isEqualTo(by);
+            assertThat(one.path("at").asString()).isNotBlank();
+        }
+    }
+
     private void assertTaken(Admin a, LocalDate on, int cash, int card) throws Exception {
         JsonNode taken = ok(call(a.token(), "GET", "/api/v1/management/schedule?from=" + on + "&to=" + on, null))
                 .path("taken");

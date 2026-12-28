@@ -19,6 +19,7 @@ import {
   phoneNumber,
   phoneText,
   priceOf,
+  sentences,
   shownHours,
   spanOn,
   spotAt,
@@ -507,4 +508,11 @@ describe("a hole between blocked times", () => {
     expect(leavesHole(booking, [block("one", "11:00", "14:00")])).toBe(true);
     expect(leavesHole(booking, [block("two", "08:00", "10:00"), block("one", "12:00", "14:00")])).toBe(false);
   });
+});
+
+it("puts one full stop between sentences", () => {
+  expect(sentences("Mutat. Sună la 0744 600 010.", "Ora a rămas liberă.")).toBe(
+    "Mutat. Sună la 0744 600 010. Ora a rămas liberă.",
+  );
+  expect(sentences("Salvat")).toBe("Salvat");
 });

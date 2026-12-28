@@ -803,6 +803,13 @@
   }
 }
 
+/* On a narrow tablet the day's bar takes two lines as well (COURTAL-427). */
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .calendar:not([data-panel]) .bar > [role="search"] {
+    flex: 1 1 calc(100% - 4.5rem);
+  }
+}
+
 /* The sum goes under the name, which then has the whole width, and the week has all its days. */
 @media (min-width: 640px) and (max-width: 959.98px) {
   /* The week has the court in its bar too: the search and the plus share the second line, never the plus alone. */

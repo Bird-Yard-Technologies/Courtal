@@ -35,6 +35,7 @@ import {
   type CourtMember,
   type Schedule,
   type Span,
+  sentences,
   toldBy,
 } from "./day";
 import { BlockRepeats, lastFits, useBlockTimes, usualLast, type Every } from "./blocks";
@@ -243,6 +244,8 @@ export function BookingPanel({
   const [elsewhere, setElsewhere] = useState<CourtBooking>();
   const latest = shown ?? elsewhere;
   const [initial, setInitial] = useState(() => draftOf(opened, lengthsMinutes[0]));
+  /** Of the day it was opened on: the calendar follows the date that is chosen here. */
+  const [blocksBefore] = useState(() => schedule?.day.blocks ?? []);
   const resumed = opened.mode === "new" ? opened.kept : undefined;
   const [draft, setDraft] = useState(resumed?.draft ?? initial);
   const [errors, setErrors] = useState<{
@@ -688,10 +691,13 @@ export function BookingPanel({
           const untold = !moved && booking.source !== "manual" && booking.priceRon !== booked?.priceRon;
           onSaved(
             { bookings: [booking] },
-            [
+            sentences(
               moved ? toldBy(saved, booking, t.callThem) : untold ? `${saved}. ${t.priceNotTold}` : saved,
-              ...(moved && booked && leavesHole(booked, schedule?.day.blocks ?? []) ? [t.holeLeft] : []),
-            ].join(". "),
+              ...(moved && booked && booking.priceRon !== booked.priceRon
+                ? [format(t.priceIsNow, { sum: format(t.lei, { n: booking.priceRon }) })]
+                : []),
+              ...(moved && booked && leavesHole(booked, blocksBefore) ? [t.holeLeft] : []),
+            ),
           );
         },
         allMove,
