@@ -75,15 +75,17 @@ describe("what a request says about itself", () => {
   });
 
   it("says when, as the prototype does", () => {
-    expect(whenText(REQUEST, ref, t)).toBe("Thu and Sat in the evening");
-    expect(whenText({ ...REQUEST, timeWindowIds: ["evening", "morning"] }, ref, t)).toBe(
+    expect(whenText(REQUEST, ref, t, "en")).toBe("Thu and Sat in the evening");
+    expect(whenText({ ...REQUEST, timeWindowIds: ["evening", "morning"] }, ref, t, "en")).toBe(
       "Thu and Sat in the morning or in the evening",
     );
-    expect(whenText({ ...REQUEST, timeWindowIds: ["anytime"] }, ref, t)).toBe("Thu and Sat at any time");
+    expect(whenText({ ...REQUEST, timeWindowIds: ["anytime"] }, ref, t, "en")).toBe(
+      "Thu and Sat at any time",
+    );
     const everyDay = dayChoices(TODAY)[3].days;
-    expect(whenText({ ...REQUEST, days: everyDay }, ref, t)).toBe("Any day in the evening");
-    expect(whenText(PER_DAY, ref, t)).toBe("Thu 18-20 and 21-22, Sat any time");
-    expect(whenText(REQUEST, refRo, tRo)).toBe("Joi și Sâm seara");
+    expect(whenText({ ...REQUEST, days: everyDay }, ref, t, "en")).toBe("Any day in the evening");
+    expect(whenText(PER_DAY, ref, t, "en")).toBe("Thu 18-20 and 21-22, Sat any time");
+    expect(whenText(REQUEST, refRo, tRo, "ro")).toBe("Joi și sâm seara");
   });
 
   it("says where: a distance with a place, else the city", () => {
@@ -149,11 +151,13 @@ describe("the filter bar", () => {
   });
 
   it("names the days by the quick choice they are, else one by one", () => {
-    expect(daysLabel(REQUEST, TODAY, ref, t)).toBe("Thu and Sat");
-    expect(daysLabel({ ...REQUEST, days: ["2026-12-13", "2026-12-12"] }, TODAY, ref, t)).toBe("This weekend");
-    expect(daysLabel({ ...REQUEST, days: ["2026-12-10"] }, TODAY, ref, t)).toBe("Today");
-    expect(daysLabel({ ...REQUEST, days: ["2026-12-11"] }, TODAY, ref, t)).toBe("Tomorrow");
-    expect(daysLabel({ ...REQUEST, days: dayChoices(TODAY)[3].days }, TODAY, ref, t)).toBe("This week");
+    expect(daysLabel(REQUEST, TODAY, ref, t, "en")).toBe("Thu and Sat");
+    expect(daysLabel({ ...REQUEST, days: ["2026-12-13", "2026-12-12"] }, TODAY, ref, t, "en")).toBe(
+      "This weekend",
+    );
+    expect(daysLabel({ ...REQUEST, days: ["2026-12-10"] }, TODAY, ref, t, "en")).toBe("Today");
+    expect(daysLabel({ ...REQUEST, days: ["2026-12-11"] }, TODAY, ref, t, "en")).toBe("Tomorrow");
+    expect(daysLabel({ ...REQUEST, days: dayChoices(TODAY)[3].days }, TODAY, ref, t, "en")).toBe("This week");
     expect(dayChoiceOf(REQUEST, TODAY)).toBeNull();
     // On a Sunday, today alone is "Today", the first that fits.
     expect(dayChoiceOf({ ...REQUEST, days: ["2026-12-13"] }, "2026-12-13")).toBe("today");

@@ -2,7 +2,7 @@ import type { SportId } from "@/components/cards/sport-images";
 import { levelText } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { bucharestDate, bucharestTime, longDate, nextDay, shortDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, dateInText, longDate, nextDay, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import { plural } from "../games/card";
@@ -164,10 +164,10 @@ export function showsPicker(game: GameDetail, t: Texts): boolean {
   return game.positionsEnabled && !game.myStatus && closedNote(game, t) === null;
 }
 
-/** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. */
+/** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. Always inside a sentence. */
 export function whenAt(timestamp: string, t: Texts, language: Language): string {
   return format(t.whenAt, {
-    date: shortDate(bucharestDate(timestamp), language),
+    date: dateInText(bucharestDate(timestamp), language),
     time: bucharestTime(timestamp),
   });
 }

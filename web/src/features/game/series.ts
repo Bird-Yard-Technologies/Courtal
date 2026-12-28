@@ -1,6 +1,6 @@
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { addDays, bucharestDate, bucharestTime, shortDate, weekdayIndex, weekdayOf } from "@/lib/dates";
+import { addDays, bucharestDate, bucharestTime, dateInText, weekdayIndex, weekdayOf } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 export type Series = components["schemas"]["Series"];
@@ -62,7 +62,7 @@ export function seriesLine(series: Series, t: Texts, language: Language): string
 export function seriesNote(series: Series, t: Texts, language: Language): string | null {
   if (series.status === "paused") return t.seriesPaused;
   if (series.status !== "active" || !series.nextDay) return null;
-  return format(t.seriesNext, { date: shortDate(series.nextDay, language) });
+  return format(t.seriesNext, { date: dateInText(series.nextDay, language) });
 }
 
 /** What the organiser can do to the series now. An ended series takes no more changes. */

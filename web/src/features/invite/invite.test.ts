@@ -119,7 +119,7 @@ describe("the lines on the card", () => {
 
   it("lists the days and times of day of a Find one later game, days in order", () => {
     expect(whenLine(laterInvite(), ref, en.share, "en")).toBe("Sat and Sun, evening or morning");
-    expect(whenLine(laterInvite(), refRo, ro.share, "ro")).toBe("Sâm și Dum, seara sau dimineața");
+    expect(whenLine(laterInvite(), refRo, ro.share, "ro")).toBe("Sâm și dum, seara sau dimineața");
   });
 
   it("names the venue and the level, or says there is no court yet", () => {

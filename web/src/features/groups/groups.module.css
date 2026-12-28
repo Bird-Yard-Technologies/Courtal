@@ -409,3 +409,7 @@ button.person {
 .unpaidGameAmount {
   color: var(--color-ink-2);
 }
+
+.planGame {
+  margin-top: 10px;
+}

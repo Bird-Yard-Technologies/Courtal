@@ -282,9 +282,10 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
       const refused = server.refuse;
       server.refuse = undefined;
       // The position filled up in the meantime: the request stays, without Accept.
-      server.requests = server.requests.map((r) =>
-        r.membershipId === membershipId ? { ...r, positionFull: true } : r,
-      );
+      server.requests =
+        refused === "member-not-found"
+          ? server.requests.filter((r) => r.membershipId !== membershipId)
+          : server.requests.map((r) => (r.membershipId === membershipId ? { ...r, positionFull: true } : r));
       return route.fulfill(problem(refused));
     }
     const request = server.requests.find((r) => r.membershipId === membershipId);
@@ -485,6 +486,18 @@ test.describe("Organiser sheet", () => {
     // The sheet shows the request as it is now.
     await expect(sheet(page).getByRole("button", { name: "Accept Andrei" })).toHaveCount(0);
     await expect(requests(page).getByRole("listitem").nth(0)).toContainText("No spot left");
+    await expect(players(page).getByRole("listitem")).toHaveCount(3);
+  });
+
+  test("says so when the player took the request back before the accept arrived (COURTAL-396)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL, { refuse: "member-not-found" });
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Accept Andrei" }).click();
+    await expect(toast(page, "Andrei took the request back.")).toBeVisible();
+    await expect(sheet(page).getByRole("button", { name: "Accept Andrei" })).toHaveCount(0);
     await expect(players(page).getByRole("listitem")).toHaveCount(3);
   });
 

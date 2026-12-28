@@ -419,7 +419,7 @@ test.describe("Find a match: searching and results", () => {
     await page.goto(`/ro?request=${TENNIS}`);
     await expect(title(page)).toHaveText("2 meciuri");
     await expect(page.getByText("Cerere deschisă", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Zile: / })).toContainText("Joi și Sâm");
+    await expect(page.getByRole("button", { name: /^Zile: / })).toContainText("Joi și sâm");
     await expect(page.getByRole("button", { name: /^Ore: / })).toContainText("Seara");
     await expect(page.getByRole("button", { name: "Anulează cererea" })).toBeVisible();
     await expectLayoutOk(page);
@@ -525,7 +525,7 @@ test.describe("Your requests on Home", () => {
     await page.goto("/ro");
     const region = page.getByRole("region", { name: "Cererile tale" });
     await expect(region.getByRole("link")).toHaveText(
-      /Tenis, nivel 4,6\s*Joi și Sâm seara, în Cluj-Napoca\s*2 meciuri, cerere deschisă/,
+      /Tenis, nivel 4,6\s*Joi și sâm seara, în Cluj-Napoca\s*2 meciuri, cerere deschisă/,
     );
     await expect(
       region.getByRole("button", { name: "Anulează cererea pentru Tenis, nivel 4,6" }),

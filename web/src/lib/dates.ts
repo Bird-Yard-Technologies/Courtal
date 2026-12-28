@@ -92,6 +92,19 @@ export function shortDate(date: string, language: Language): string {
   return text.charAt(0).toLocaleUpperCase(LOCALE[language]) + text.slice(1);
 }
 
+/**
+ * The same inside a sentence: "Sign-up closes Wed 2 Dec", "Înscrierea se închide mie 2 dec". Romanian writes days with
+ * a small letter, English does not.
+ */
+export function dateInText(date: string, language: Language): string {
+  return dayInText(shortDate(date, language), language);
+}
+
+/** A day's name, or a text that starts with one, inside a sentence. */
+export function dayInText(day: string, language: Language): string {
+  return language === "ro" ? day.charAt(0).toLocaleLowerCase(LOCALE.ro) + day.slice(1) : day;
+}
+
 /** A date in full for titles: "Friday 4 December", "Vineri 4 decembrie". */
 export function fullDate(date: string, language: Language): string {
   const day = noonOf(date);

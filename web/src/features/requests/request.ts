@@ -2,10 +2,10 @@ import { plural } from "@/features/games/card";
 import { levelText } from "@/features/level/level";
 import { organiseEntry } from "@/features/organise/preset";
 import { knownCityName } from "@/features/place/place-api";
-import { listJoin } from "@/features/share/summary";
+import { daysJoin, listJoin } from "@/features/share/summary";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { addDays, weekdayIndex } from "@/lib/dates";
+import { addDays, dayInText, weekdayIndex } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 import type { TimeWindowId } from "@/lib/reference";
 
@@ -68,15 +68,21 @@ export function requestTitle(
  * When the request is for, as the prototype writes it: "Thu and Sat in the evening", "Any day at any
  * time", or with "Per day" on, each day with its hours: "Thu 18-20, Sat any time".
  */
-export function whenText(request: MatchRequest, ref: RequestsReference, t: Texts): string {
+export function whenText(
+  request: MatchRequest,
+  ref: RequestsReference,
+  t: Texts,
+  language: Language,
+): string {
   const days = sorted(request.days);
   if (request.perDay) {
     const hours = new Map(request.hoursByDay.map((entry) => [entry.day, entry.hours]));
     return days
-      .map((day) => {
+      .map((day, i) => {
         const picked = hours.get(day) ?? [];
         const when = picked.length >= ref.hourCount ? t.anyTime : listJoin(hourRanges(picked), t.and);
-        return `${shortDay(day, ref)} ${when}`;
+        const name = shortDay(day, ref);
+        return `${i === 0 ? name : dayInText(name, language)} ${when}`;
       })
       .join(", ");
   }
@@ -91,9 +97,10 @@ export function whenText(request: MatchRequest, ref: RequestsReference, t: Texts
   const which =
     days.length === 7
       ? t.anyDay
-      : listJoin(
+      : daysJoin(
           days.map((day) => shortDay(day, ref)),
           t.and,
+          language,
         );
   return `${which} ${windows}`;
 }
@@ -117,7 +124,7 @@ export function cityText(request: MatchRequest, ref: RequestsReference, t: Texts
 export function summary(request: MatchRequest, ref: RequestsReference, t: Texts, language: Language): string {
   return format(t.summary, {
     title: requestTitle(request, ref, t, language),
-    when: whenText(request, ref, t),
+    when: whenText(request, ref, t, language),
     where: whereText(request, ref, t),
   });
 }
@@ -167,12 +174,19 @@ export function dayChoiceOf(request: MatchRequest, today: string): DayChoiceId |
 }
 
 /** The Days button: "Today", "This weekend", or the days themselves, "Thu and Sat". */
-export function daysLabel(request: MatchRequest, today: string, ref: RequestsReference, t: Texts): string {
+export function daysLabel(
+  request: MatchRequest,
+  today: string,
+  ref: RequestsReference,
+  t: Texts,
+  language: Language,
+): string {
   const choice = dayChoiceOf(request, today);
   if (choice) return t.days[choice];
-  return listJoin(
+  return daysJoin(
     sorted(request.days).map((day) => shortDay(day, ref)),
     t.and,
+    language,
   );
 }
 

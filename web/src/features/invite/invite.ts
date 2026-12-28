@@ -4,7 +4,7 @@ import { bucharestDate, bucharestTime, bucharestToday, longDate, weekdayIndex } 
 import type { Language } from "@/lib/language";
 import type { InviteReference, TimeWindowId } from "@/lib/reference";
 import { plural } from "@/features/games/card";
-import { listJoin } from "@/features/share/summary";
+import { daysJoin, listJoin } from "@/features/share/summary";
 
 export type Invite = components["schemas"]["PublicInvite"];
 export type JoinBody = components["schemas"]["JoinInviteRequest"];
@@ -63,7 +63,7 @@ export function whenLine(invite: Invite, ref: InviteReference, t: ShareTexts, la
   if (invite.court === "find_later" || !invite.startsAt) {
     const days = [...invite.candidateDays].sort().map((date) => ref.weekdays[weekdayIndex(date)]);
     const windows = invite.timeWindowIds.map((id) => ref.timeWindows[id].label.toLocaleLowerCase(language));
-    return [listJoin(days, t.and), listJoin(windows, t.or)].filter(Boolean).join(", ");
+    return [daysJoin(days, t.and, language), listJoin(windows, t.or)].filter(Boolean).join(", ");
   }
   const start = bucharestTime(invite.startsAt);
   const end = bucharestTime(
