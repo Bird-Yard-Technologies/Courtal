@@ -47,6 +47,11 @@ final class Chat {
     /** When that booking started as the player was asked: a yes is only for that time (COURTAL-404). */
     Instant pendingCancelStart;
 
+    /** Messages in a row that were not about Courtal, and until when the model is left out after too many. */
+    int offTopic;
+
+    Instant pausedUntil;
+
     /**
      * Something about a game the player was asked to confirm, until they answer (COURTAL-285).
      *
@@ -134,6 +139,16 @@ final class Chat {
         history.add(new LanguageModel.Turn(fromPlayer, t));
         while (history.size() > HISTORY) {
             history.removeFirst();
+        }
+    }
+
+    /** Takes the player's last message out of what the model reads next, so it cannot steer the chat later. */
+    void forgetLastFromPlayer() {
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if (history.get(i).fromPlayer()) {
+                history.set(i, new LanguageModel.Turn(true, "(not about Courtal)"));
+                return;
+            }
         }
     }
 

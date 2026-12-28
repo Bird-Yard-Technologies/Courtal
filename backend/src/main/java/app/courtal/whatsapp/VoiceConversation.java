@@ -90,6 +90,8 @@ final class VoiceConversation {
 
     /** For typed chats, for the WhatsApp bot only, or with a link in the answer, which cannot be said. */
     private static final Set<String> NOT_SPOKEN = Set.of(
+            // The voice has its own off_topic.
+            OFF_TOPIC,
             "cancel_booking",
             "set_reminders",
             "invite_message",

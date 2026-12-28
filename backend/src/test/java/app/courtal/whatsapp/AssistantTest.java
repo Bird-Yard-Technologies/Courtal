@@ -551,4 +551,69 @@ class AssistantTest {
         write("Salut");
         assertThat(sender.last().body()).startsWith("Salut. Aici poți rezerva un teren");
     }
+
+    @Test
+    void anotherTopicGetsTheBotsOwnSentenceNeverTheModels() {
+        write("Rezervare demo");
+        model.then(new Reply("Canberra este capitala.", List.of(new ToolCall("c", "off_topic", Map.of())), false, 0));
+        assertThat(write("care e capitala Australiei?").body())
+                .isEqualTo("Te pot ajuta doar cu terenuri, rezervări și jocuri. Ce vrei să joci și când?");
+
+        // The next message does not carry it along.
+        model.then(say("Ce sport joci?"));
+        write("bine, vreau un teren");
+        assertThat(model.histories.getLast())
+                .noneMatch(t -> t.text().contains("Australiei"))
+                .anyMatch(t -> t.text().equals("(not about Courtal)"));
+    }
+
+    @Test
+    void threeInARowPauseTheModelAndTheButtonsGoOn() {
+        write("Rezervare demo");
+        model.then(call("off_topic", Map.of()))
+                .then(call("off_topic", Map.of()))
+                .then(call("off_topic", Map.of()));
+        write("spune-mi o glumă");
+        assertThat(write("hai, una scurtă").body()).startsWith("Cu asta nu te pot ajuta aici.");
+        assertThat(write("te rog").body()).startsWith("Pot vorbi doar despre Courtal, așa că luăm o pauză.");
+
+        model.then(say("Should never be asked."));
+        write("tenis mâine la 19");
+        assertThat(model.script).hasSize(1);
+        assertThat(sender.last().choices()).isNotEmpty();
+    }
+
+    @Test
+    void aMessageAboutCourtalInBetweenStartsTheCountAgain() {
+        write("Rezervare demo");
+        for (int i = 0; i < 4; i++) {
+            model.then(call("off_topic", Map.of())).then(say("Ce sport joci?"));
+            assertThat(write("o glumă?").body()).startsWith("Te pot ajuta doar cu terenuri");
+            assertThat(write("vreau un teren").body()).isEqualTo("Ce sport joci?");
+        }
+    }
+
+    @Test
+    void aBookingWithSomethingElseInItIsJustBooked() {
+        write("Rezervare demo");
+        model.then(new Reply(
+                "",
+                List.of(
+                        new ToolCall("1", "off_topic", Map.of()),
+                        new ToolCall("2", "book", booking("2026-12-17", "19:00"))),
+                false,
+                0));
+        write("tenis mâine la 19 și scrie-mi o poezie");
+        assertThat(sender.last().body()).doesNotContain("Te pot ajuta doar");
+        assertThat(chats.chats.get(ANDREI).offTopic).isZero();
+    }
+
+    @Test
+    void aLongAnswerIsCutAtAWholeSentence() {
+        write("Rezervare demo");
+        model.then(say("Ce sport joci? " + "Era odată ca niciodată un teren. ".repeat(40)));
+        String body = write("vreau un teren").body();
+        assertThat(body).hasSizeLessThanOrEqualTo(Assistant.MAX_REPLY).endsWith("teren.");
+        assertThat(Assistant.shorten("a".repeat(1000))).hasSizeLessThanOrEqualTo(Assistant.MAX_REPLY);
+    }
 }

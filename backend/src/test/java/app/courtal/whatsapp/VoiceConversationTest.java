@@ -179,6 +179,8 @@ class VoiceConversationTest extends GameTestSupport {
                 // Everything it is told goes with every answer, so its length is money.
                 .hasSizeLessThan(40_000)
                 .doesNotContain("example.com", "Andrei", "\"cancel_booking\"", "\"confirm_action\"", "WhatsApp");
+        // The provider refuses two functions with one name.
+        assertThat(made.body().split("\"name\":\"off_topic\"", -1)).hasSize(2);
         assertThat(AI.requests.get(1).line()).startsWith("GET /v1/realtime?call_id=rtc_test");
     }
 

@@ -156,6 +156,8 @@ class BotTest {
             c.interrupted = s.interrupted;
             c.toldRon = s.toldRon;
             c.toldCourt = s.toldCourt;
+            c.offTopic = s.offTopic;
+            c.pausedUntil = s.pausedUntil;
             c.pending = s.pending;
             c.listed = s.listed;
             c.wantedTime = s.wantedTime;

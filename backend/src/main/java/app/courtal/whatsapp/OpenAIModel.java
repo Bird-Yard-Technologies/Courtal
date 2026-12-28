@@ -28,8 +28,11 @@ class OpenAIModel implements LanguageModel {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAIModel.class);
 
-    /** Room for the model's reasoning plus a short reply; its replies are one or two sentences. */
-    private static final int MAX_TOKENS = 4096;
+    /** Room for a tool call or a short reply; its replies are a few short sentences (COURTAL-304). */
+    private static final int MAX_TOKENS = 800;
+
+    /** The same, with room for the model's reasoning when it is turned on. */
+    private static final int MAX_TOKENS_REASONING = 4096;
 
     private final String apiKey;
     private final String model;
@@ -96,7 +99,7 @@ class OpenAIModel implements LanguageModel {
         public Reply next() {
             ObjectNode body = json.createObjectNode();
             body.put("model", model);
-            body.put("max_completion_tokens", MAX_TOKENS);
+            body.put("max_completion_tokens", "none".equals(reasoningEffort) ? MAX_TOKENS : MAX_TOKENS_REASONING);
             body.put("store", false);
             if (!reasoningEffort.isEmpty()) {
                 body.put("reasoning_effort", reasoningEffort);

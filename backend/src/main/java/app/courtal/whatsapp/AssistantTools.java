@@ -35,6 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class AssistantTools {
 
+    static final String OFF_TOPIC = "off_topic";
+
     static final List<ToolSpec> TOOLS = List.of(
             new ToolSpec(
                     "find_venue",
@@ -113,6 +115,12 @@ class AssistantTools {
                     Map.of("on", Map.of("type", "boolean")),
                     List.of("on")),
             new ToolSpec(
+                    OFF_TOPIC,
+                    "The message asks for something that is not about Courtal. The bot answers the player; write "
+                            + "nothing.",
+                    Map.of(),
+                    List.of()),
+            new ToolSpec(
                     "set_language",
                     "Switch the bot to the language the player writes in.",
                     Map.of("language", Map.of("type", "string", "enum", List.of("ro", "en"))),
@@ -138,6 +146,8 @@ class AssistantTools {
         final String profileName;
         /** What was decided: then the model has nothing more to do. */
         Result proposal;
+        /** Whether the model says that nothing in the player's message is about Courtal. */
+        boolean onlyOffTopic;
 
         private Session(
                 Chat chat, VenueCalendar calendar, Optional<UUID> account, String requestId, String profileName) {
@@ -309,6 +319,7 @@ class AssistantTools {
                     session.proposal = new Result(on ? Kind.REMINDERS_ON : Kind.REMINDERS_OFF, null, null);
                     yield "Done. The bot tells the player. Write nothing.";
                 }
+                case OFF_TOPIC -> offTopic(session);
                 case "set_language" -> setLanguage(session, call.input());
                 default -> {
                     if (session.account.isEmpty() || !games.has(call.name())) {
@@ -331,10 +342,58 @@ class AssistantTools {
                     yield games.run(account, session.chat, call.name(), call.input());
                 }
             };
+            if (!OFF_TOPIC.equals(call.name())) {
+                session.chat.offTopic = 0;
+            }
             return new ToolAnswer(call.id(), answer, false);
         } catch (Refused e) {
             return new ToolAnswer(call.id(), e.getMessage(), true);
         }
+    }
+
+    /** Whether the model is left out for now, after too many messages about other things. */
+    static boolean paused(Chat chat, Clock clock) {
+        return chat.pausedUntil != null && clock.instant().isBefore(chat.pausedUntil);
+    }
+
+    /**
+     * The message is not about Courtal (decision D36). The answer is written here, not by the model, so nothing it was
+     * talked into reaches the player; and after {@link Assistant#MAX_OFF_TOPIC} in a row the bot goes to its buttons for a while.
+     */
+    private String offTopic(Session session) {
+        if (!session.onlyOffTopic) {
+            return "Do only the part about Courtal and do not mention the rest.";
+        }
+        Chat chat = session.chat;
+        chat.forgetLastFromPlayer();
+        chat.offTopic++;
+        if (chat.offTopic >= Assistant.MAX_OFF_TOPIC) {
+            chat.offTopic = 0;
+            chat.pausedUntil = clock.instant().plus(Assistant.PAUSE);
+        }
+        session.proposal = new Result(Kind.REPLY, offTopicAnswer(chat, paused(chat, clock)), null);
+        return "Write nothing.";
+    }
+
+    static String offTopicAnswer(Chat chat, boolean paused) {
+        if (paused) {
+            return Texts.t(
+                    chat,
+                    "I can only talk about Courtal, so let's take a break. The buttons still work, and you can write to "
+                            + "me again in half an hour.",
+                    "Pot vorbi doar despre Courtal, așa că luăm o pauză. Butoanele merg în continuare, iar peste o "
+                            + "jumătate de oră îmi poți scrie din nou.");
+        }
+        return chat.offTopic == 1
+                ? Texts.t(
+                        chat,
+                        "I can only help with courts, bookings and games. What would you like to play, and when?",
+                        "Te pot ajuta doar cu terenuri, rezervări și jocuri. Ce vrei să joci și când?")
+                : Texts.t(
+                        chat,
+                        "That's not something I can help with here. Tell me a sport, a day and a time, and I'll look for "
+                                + "a court or a game.",
+                        "Cu asta nu te pot ajuta aici. Spune-mi un sport, o zi și o oră și îți caut un teren.");
     }
 
     private String findVenue(Session session, Map<String, Object> in) {
