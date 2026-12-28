@@ -361,10 +361,12 @@ function ChatRoom({ chat }: { chat: Chat }) {
     setPending((list) => [...list, { key, text }]);
     // Sent again after no answer came, it may be there already: the same key keeps it one message.
     const requestKey = unsent.current?.text === text ? unsent.current.requestKey : crypto.randomUUID();
+    // Taken once: the same words said again meanwhile are another message.
+    unsent.current = null;
     const result = await sendMessage(chat.id, text, requestKey);
     const wasPending = (list: Pending[]) => list.some((p) => p.key === key);
     setPending((list) => (wasPending(list) ? list.filter((p) => p.key !== key) : list));
-    unsent.current = !result.ok && result.why === "failed" ? { text, requestKey } : null;
+    if (!result.ok && result.why === "failed") unsent.current = { text, requestKey };
     if (result.ok) {
       addMessages([result.message], "bottom");
     } else if (result.why === "closed") {
