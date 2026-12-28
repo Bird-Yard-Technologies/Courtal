@@ -90,7 +90,7 @@ describe("the series block", () => {
 
   it("says which game is added next, or that the series is paused", () => {
     expect(seriesNote(series(), en, "en")).toBe("The game on Wed 23 Dec is added 3 days before it.");
-    expect(seriesNote(series(), ro, "ro")).toBe("Meciul din Mie 23 dec se adaugă cu 3 zile înainte.");
+    expect(seriesNote(series(), ro, "ro")).toBe("Meciul din mie 23 dec se adaugă cu 3 zile înainte.");
     expect(seriesNote(series({ status: "paused" }), en, "en")).toBe("Paused. No new games until you resume.");
     expect(seriesNote(series({ nextDay: null }), en, "en")).toBeNull();
     expect(seriesNote(series({ status: "ended", nextDay: null }), en, "en")).toBeNull();
