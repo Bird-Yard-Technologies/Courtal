@@ -352,18 +352,21 @@ public final class NotificationTexts {
      * A free spot offered in a wave of a replacement (COURTAL-158): "A defender spot opened in Football 6v6 on Thursday
      * 17 December at 19:00. The first to take it plays." {@code position} is the singular name, or null.
      */
-    public static String spotOffer(Language lang, String title, ZonedDateTime start, String position) {
+    public static String spotOffer(
+            Language lang, String title, ZonedDateTime start, String position, boolean asksOrganiser) {
         String time = time(start);
         if (lang == Language.ro) {
             String day = start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ro")));
             return "S-a eliberat un loc" + (position == null ? "" : " de " + position) + " la " + title + ", " + day
-                    + ", la " + time + ". Primul care îl ia joacă.";
+                    + ", la " + time
+                    + (asksOrganiser ? ". Deschide meciul ca să îl ceri." : ". Primul care îl ia joacă.");
         }
         String day = start.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
         String spot = position == null
                 ? "A spot"
                 : ("aeiou".indexOf(Character.toLowerCase(position.charAt(0))) >= 0 ? "An " : "A ") + position + " spot";
-        return spot + " opened in " + title + " on " + day + " at " + time + ". The first to take it plays.";
+        return spot + " opened in " + title + " on " + day + " at " + time
+                + (asksOrganiser ? ". Open the game to ask for it." : ". The first to take it plays.");
     }
 
     /** To the others offered the spot, once someone took it: "The free spot in Football 6v6 on Thursday 17 December was taken". */

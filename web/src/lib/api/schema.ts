@@ -6595,6 +6595,11 @@ export interface components {
              * @description When the offer ends if nobody takes it, which is the game's start.
              */
             expiresAt: string;
+            /**
+             * @description Whether taking it only asks for the spot, because the organiser accepts each player. Then the first person
+             *     to take it does not have it yet.
+             */
+            asksOrganiser?: boolean;
         };
         /**
          * @description Whether a player came (F5). `came`, `no_show` (did not come) or `late_cancel` (left after the group's

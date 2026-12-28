@@ -332,7 +332,11 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
   const input = () => {
     const courtBooking = court.input();
     return {
-      ...toGameInput(reference, { ...state, lengthMinutes: court.lengthMinutes }),
+      // A name that was typed without "Add" is meant too (COURTAL-428).
+      ...toGameInput(reference, {
+        ...reduce(state, { type: "confirmAdding" }),
+        lengthMinutes: court.lengthMinutes,
+      }),
       ...(courtBooking ? { courtBooking } : {}),
     };
   };

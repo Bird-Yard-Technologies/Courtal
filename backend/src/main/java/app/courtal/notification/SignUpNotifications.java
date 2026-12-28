@@ -3,6 +3,7 @@ package app.courtal.notification;
 import app.courtal.game.GameEvents;
 import app.courtal.game.GameService;
 import app.courtal.user.Language;
+import java.sql.Timestamp;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Sign-up for the games of a group (COURTAL-156), once the step is committed: {@code sign_up_open} to the members who
  * have not answered, and {@code sign_up_result} to everyone who signed up when the list is decided (and to the
  * organiser, when the rule leaves the spots to them: {@code organiser_picks}). Both open the game
- * sheet. A failure here is logged and never undoes the step.
+ * sheet. A spot that opens is also offered to who waits for a full game outside a group (COURTAL-428), which has no
+ * sign-up times. A failure here is logged and never undoes the step.
  */
 @Component
 class SignUpNotifications {
@@ -34,6 +36,7 @@ class SignUpNotifications {
         this.jdbc = jdbc;
     }
 
+    /** {@code closes} is null for a game outside a group: nobody signs up for it. */
     private record GameInfo(String titleEn, String titleRo, ZonedDateTime start, ZonedDateTime closes) {
         String title(Language lang) {
             return lang == Language.ro ? titleRo : titleEn;
@@ -109,6 +112,7 @@ class SignUpNotifications {
         }
         Position p = position(e.positionId());
         for (UUID user : e.userIds()) {
+            boolean asks = asksOrganiser(e.gameId(), user);
             safely(
                     e,
                     () -> notifications.notify(
@@ -117,7 +121,8 @@ class SignUpNotifications {
                             e.gameId(),
                             null,
                             e.replacementId().toString(),
-                            (lang, n) -> NotificationTexts.spotOffer(lang, g.title(lang), g.start(), p.in(lang))));
+                            (lang, n) ->
+                                    NotificationTexts.spotOffer(lang, g.title(lang), g.start(), p.in(lang), asks)));
         }
     }
 
@@ -210,6 +215,17 @@ class SignUpNotifications {
         }
     }
 
+    /** Whether who waits only asks for the spot, because the organiser accepts each player. */
+    private boolean asksOrganiser(UUID gameId, UUID user) {
+        return !jdbc.queryForList(
+                        "SELECT 1 FROM games g JOIN memberships m ON m.game_id = g.id AND m.user_id = :user"
+                                + " WHERE g.id = :id AND g.group_id IS NULL AND m.status = 'reserve'"
+                                + " AND (g.link_join = 'approval' OR m.source = 'public_list')",
+                        Map.of("id", gameId, "user", user),
+                        Integer.class)
+                .isEmpty();
+    }
+
     /** A position by its singular name; none with positions off or for a generic spot. */
     private record Position(String en, String ro) {
         String in(Language lang) {
@@ -238,13 +254,16 @@ class SignUpNotifications {
         List<GameInfo> found = jdbc.query(
                 "SELECT f.title_en, f.title_ro, g.starts_at, g.sign_up_closes_at FROM games g"
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
-                        + " WHERE g.id = :id AND g.starts_at IS NOT NULL AND g.sign_up_closes_at IS NOT NULL",
+                        + " WHERE g.id = :id AND g.starts_at IS NOT NULL",
                 Map.of("id", gameId),
-                (rs, i) -> new GameInfo(
-                        rs.getString("title_en"),
-                        rs.getString("title_ro"),
-                        rs.getTimestamp("starts_at").toInstant().atZone(GameService.CLUJ),
-                        rs.getTimestamp("sign_up_closes_at").toInstant().atZone(GameService.CLUJ)));
+                (rs, i) -> {
+                    Timestamp closes = rs.getTimestamp("sign_up_closes_at");
+                    return new GameInfo(
+                            rs.getString("title_en"),
+                            rs.getString("title_ro"),
+                            rs.getTimestamp("starts_at").toInstant().atZone(GameService.CLUJ),
+                            closes == null ? null : closes.toInstant().atZone(GameService.CLUJ));
+                });
         return found.isEmpty() ? null : found.getFirst();
     }
 

@@ -265,6 +265,7 @@ public class GameService {
         for (UUID userId : added) {
             events.publishEvent(new GameEvents.PlayerAdded(game.getId(), userId, organiserId));
         }
+        events.publishEvent(new GameEvents.PlayersSaved(game.getId()));
         for (Membership m : namedBefore) {
             if (!named.contains(m.getUserId())) {
                 events.publishEvent(new GameEvents.PlayerRemoved(game.getId(), m.getId(), m.getUserId(), organiserId));

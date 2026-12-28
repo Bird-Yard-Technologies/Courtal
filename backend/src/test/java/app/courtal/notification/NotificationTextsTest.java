@@ -52,8 +52,9 @@ class NotificationTextsTest {
                 NotificationTexts.signUpResult(lang, "Football 6v6", START, null),
                 NotificationTexts.signUpResult(lang, "Football 6v6", START, 2),
                 NotificationTexts.organiserToPick(lang, "Football 6v6", START, 1, 1),
-                NotificationTexts.spotOffer(lang, "Football 6v6", START, null),
-                NotificationTexts.spotOffer(lang, "Football 6v6", START, lang == Language.ro ? "fundaș" : "defender"),
+                NotificationTexts.spotOffer(lang, "Football 6v6", START, null, false),
+                NotificationTexts.spotOffer(
+                        lang, "Football 6v6", START, lang == Language.ro ? "fundaș" : "defender", true),
                 NotificationTexts.spotTaken(lang, "Football 6v6", START),
                 NotificationTexts.spotFilled(lang, "Mara", "Football 6v6", START),
                 NotificationTexts.spotNotFilled(lang, "Football 6v6", START),
@@ -187,16 +188,16 @@ class NotificationTextsTest {
 
     @Test
     void spotTexts() {
-        assertThat(NotificationTexts.spotOffer(Language.en, "Football 6v6", START, "defender"))
+        assertThat(NotificationTexts.spotOffer(Language.en, "Football 6v6", START, "defender", false))
                 .isEqualTo(
                         "A defender spot opened in Football 6v6 on Thursday 17 December at 19:00. The first to take it"
                                 + " plays.");
-        assertThat(NotificationTexts.spotOffer(Language.en, "Football 6v6", START, "attacker"))
+        assertThat(NotificationTexts.spotOffer(Language.en, "Football 6v6", START, "attacker", false))
                 .startsWith("An attacker spot opened");
-        assertThat(NotificationTexts.spotOffer(Language.ro, "Fotbal 6v6", START, "fundaș"))
+        assertThat(NotificationTexts.spotOffer(Language.ro, "Fotbal 6v6", START, "fundaș", false))
                 .isEqualTo("S-a eliberat un loc de fundaș la Fotbal 6v6, joi, 17 decembrie, la 19:00. Primul care îl ia"
                         + " joacă.");
-        assertThat(NotificationTexts.spotOffer(Language.ro, "Tenis dublu", START, null))
+        assertThat(NotificationTexts.spotOffer(Language.ro, "Tenis dublu", START, null, false))
                 .isEqualTo("S-a eliberat un loc la Tenis dublu, joi, 17 decembrie, la 19:00. Primul care îl ia joacă.");
         assertThat(NotificationTexts.spotTaken(Language.en, "Football 6v6", START))
                 .isEqualTo("The free spot in Football 6v6 on Thursday 17 December was taken");

@@ -51,6 +51,7 @@ import {
   waits,
   sportImage,
   spotOffers,
+  takesWaiting,
   timeLabel,
   validPick,
   type GameDetail,
@@ -290,7 +291,13 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       } else {
         // Someone was faster, or the offer is no longer there.
         setLostOffers((all) => [...all, offer.id]);
-        showToast(type.endsWith("/offer-taken") ? t.offerTaken : t.takeFailed);
+        showToast(
+          type.endsWith("/offer-taken")
+            ? t.offerTaken
+            : type.endsWith("/game-cancelled")
+              ? t.gameCancelled
+              : t.takeFailed,
+        );
       }
       await reload();
     } catch {
@@ -402,7 +409,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       <>
         {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
         {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
-        {canStillJoin(game) && game.startsAt && game.endsAt ? (
+        {(canStillJoin(game) || takesWaiting(game) || offering) && game.startsAt && game.endsAt ? (
           <SameTime
             day={bucharestDate(game.startsAt)}
             time={bucharestTime(game.startsAt)}
@@ -682,7 +689,7 @@ function Footer({
     return (
       <div className={styles.pending} aria-live="polite">
         <span className={styles.pendingText}>
-          {format(t.waitingPlace, { n: game.myReservePlace ?? 1 })}
+          {offering ? t.waitingStill : format(t.waitingPlace, { n: game.myReservePlace ?? 1 })}
           {offering ? null : <span className={styles.signUpLine}>{t.waitingNote}</span>}
         </span>
         <button type="button" className={styles.rowButton} disabled={busy} onClick={onCancel}>
