@@ -48,6 +48,7 @@ import {
   preferredPick,
   problemMessage,
   showsPicker,
+  waits,
   sportImage,
   spotOffers,
   timeLabel,
@@ -148,6 +149,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   async function ask(game: GameDetail) {
     const { ready } = askLabel(game, picked, reference, t);
     if (!ready || busy) return;
+    if (waits(game, picked)) return waitForSpot(game);
     setBusy(true);
     try {
       const api = browserApi();
@@ -176,7 +178,34 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     }
   }
 
-  /** Cancels your request, or leaves the game. */
+  /** Waits for a spot of a full game or position (COURTAL-424). */
+  async function waitForSpot(game: GameDetail) {
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error, response } = await api.POST("/api/v1/games/{gameId}/waiting-list", {
+        params: { path: { gameId: game.id } },
+        body: { positionId: game.positionsEnabled ? picked : null },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        patch({ myStatus: "reserve", myReservePlace: data.place });
+        noteStatus(game.id, "reserve");
+        myGamesChanged();
+      } else {
+        const message =
+          response.status === 401 ? t.signIn : problemMessage((error as Problem)?.type, t.waitFailed, t);
+        if (message) showToast(message);
+      }
+      await reload();
+    } catch {
+      showToast(t.waitFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Cancels your request, stops waiting, or leaves the game. */
   async function giveUpSpot(game: GameDetail, kind: "cancel" | "leave") {
     if (busy) return;
     setBusy(true);
@@ -195,7 +224,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
           return;
         }
         // Accepted, or no longer a request: the sheet now shows how things are.
-        if (now.detail.myStatus !== "requested") return;
+        if (now.detail.myStatus !== game.myStatus) return;
       }
       const api = browserApi();
       const { error, response } = await api.DELETE("/api/v1/games/{gameId}/my-spot", {
@@ -203,7 +232,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         headers: await csrfHeaders(api),
       });
       if (response.ok) {
-        showToast(kind === "cancel" ? t.requestCancelled : t.left);
+        showToast(
+          kind === "leave" ? t.left : game.myStatus === "reserve" ? t.stoppedWaiting : t.requestCancelled,
+        );
         // You are out: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: null });
         noteStatus(game.id, null);
@@ -246,6 +277,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         noteStatus(game.id, data.myStatus);
         replace(data);
         myGamesChanged();
+        // Where the organiser accepts each player, taking it only asks (COURTAL-424): the sheet says so.
+        if (data.myStatus === "requested") return;
         showToast(t.tookSpot);
         openChat(game.id);
         return;
@@ -541,7 +574,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 options={pickablePositions(game, reference).map((p) => ({
                   value: p.positionId,
                   label: p.label,
-                  detail: openCount(p.open, t, language),
+                  detail:
+                    p.open <= 0 && !game.groupId ? messages.invite.full : openCount(p.open, t, language),
                 }))}
                 value={picked}
                 onChange={(positionId) => setPicks((all) => ({ ...all, [game.id]: positionId }))}
@@ -639,6 +673,21 @@ function Footer({
     );
   }
 
+  // On the waiting list of a full game (COURTAL-424); a group's game has its own words (SignUpFooter).
+  if (game.myStatus === "reserve") {
+    return (
+      <div className={styles.pending} aria-live="polite">
+        <span className={styles.pendingText}>
+          {format(t.waitingPlace, { n: game.myReservePlace ?? 1 })}
+          <span className={styles.signUpLine}>{t.waitingNote}</span>
+        </span>
+        <button type="button" className={styles.rowButton} disabled={busy} onClick={onCancel}>
+          {t.stopWaiting}
+        </button>
+      </div>
+    );
+  }
+
   // A repeating game kept your spot from last time (decision D8): confirm it for this game, or leave,
   // which is how you say no and frees the spot.
   if (game.myStatus === "to_confirm") {
@@ -706,13 +755,17 @@ function Footer({
 
   // Cancelled, over, full or without a time: it says why, instead of a button that cannot work.
   const closed = closedNote(game, t);
-  if (closed) return <p className={styles.closed}>{closed}</p>;
+  const wait = waits(game, picked);
+  if (closed && !wait) return <p className={styles.closed}>{closed}</p>;
 
   const { label, ready } = askLabel(game, picked, reference, t);
   return (
-    <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={onAsk}>
-      {label}
-    </Button>
+    <>
+      {closed ? <p className={styles.closed}>{closed}</p> : null}
+      <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={onAsk}>
+        {label}
+      </Button>
+    </>
   );
 }
 

@@ -1174,3 +1174,9 @@ button.player:focus-visible {
 .belowMinimumButtons > * {
   flex: 1 1 9rem;
 }
+
+/* The first names of those waiting for a spot (COURTAL-424). */
+.waitingNames {
+  margin: 0 0 14px;
+  line-height: 1.4;
+}

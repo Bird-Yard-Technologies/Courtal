@@ -774,6 +774,40 @@ test.describe("Game sheet", () => {
     await expect(page.getByRole("alertdialog", { name: "Leave this game?" })).toBeVisible();
   });
 
+  test("waits for a spot of a full game, and stops waiting (COURTAL-424)", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    let place: number | null = null;
+    await page.route("**/api/v1/games/*/detail", (route: Route) =>
+      route.fulfill({
+        json: {
+          ...detail(null),
+          spotsOpen: 0,
+          positionsEnabled: false,
+          openPositions: [{ positionId: null, open: 0 }],
+          myStatus: place ? "reserve" : null,
+          myReservePlace: place,
+        },
+      }),
+    );
+    await page.route("**/api/v1/games/*/waiting-list", (route: Route) => {
+      place = 1;
+      return route.fulfill({ json: { gameId: detail(null).id, positionId: null, place } });
+    });
+    await page.route("**/api/v1/games/*/my-spot", (route: Route) => {
+      place = null;
+      return route.fulfill({ status: 204 });
+    });
+    await openFromHome(page);
+    const s = sheet(page);
+    await expect(s.getByText("This game is full.")).toBeVisible();
+    await s.getByRole("button", { name: "Wait for a spot" }).click();
+    await expect(s.getByText("You're waiting for a spot, number 1")).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+    await s.getByRole("button", { name: "Stop waiting" }).click();
+    await expect(toast(page, "You're no longer waiting for a spot.")).toBeVisible();
+    await expect(s.getByRole("button", { name: "Wait for a spot" })).toBeVisible();
+  });
+
   test("says why a game takes no requests, instead of a picker and a button", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     let changes: Record<string, unknown> = { spotsOpen: 0, openPositions: [] };

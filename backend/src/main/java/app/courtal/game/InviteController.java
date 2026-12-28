@@ -1,6 +1,7 @@
 package app.courtal.game;
 
 import app.courtal.api.InvitesApi;
+import app.courtal.api.model.AskToJoinRequestDto;
 import app.courtal.api.model.CourtStatusDto;
 import app.courtal.api.model.GameStatusDto;
 import app.courtal.api.model.InvitePlayerDto;
@@ -13,6 +14,7 @@ import app.courtal.api.model.MyInviteStatusDto;
 import app.courtal.api.model.OpenPositionDto;
 import app.courtal.api.model.PublicInviteDto;
 import app.courtal.api.model.TimeWindowIdDto;
+import app.courtal.api.model.WaitingPlaceDto;
 import app.courtal.auth.AuthProperties;
 import app.courtal.auth.CurrentUser;
 import app.courtal.auth.OptionalUser;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 class InviteController implements InvitesApi {
 
     private final InviteService invites;
+    private final WaitingList waiting;
     private final GameCalendars calendars;
     private final GameMapper mapper;
     private final ReferenceData reference;
@@ -46,6 +49,7 @@ class InviteController implements InvitesApi {
 
     InviteController(
             InviteService invites,
+            WaitingList waiting,
             GameCalendars calendars,
             GameMapper mapper,
             ReferenceData reference,
@@ -55,6 +59,7 @@ class InviteController implements InvitesApi {
             HttpServletRequest request,
             Notifications notifications) {
         this.invites = invites;
+        this.waiting = waiting;
         this.calendars = calendars;
         this.mapper = mapper;
         this.reference = reference;
@@ -132,9 +137,15 @@ class InviteController implements InvitesApi {
                         open,
                         players,
                         mine,
-                        mine == null && !groupMember ? null : game.getId(),
+                        mine == null
+                                        && !groupMember
+                                        && (game.getGroupId() != null || SignUps.myReservePlace(game, viewer) == null)
+                                ? null
+                                : game.getId(),
                         game.getNotes())
-                .groupMember(groupMember));
+                .groupMember(groupMember)
+                .waitingList(game.getGroupId() == null && game.getCourt() == Court.have)
+                .myWaitingPlace(game.getGroupId() == null ? SignUps.myReservePlace(game, viewer) : null));
     }
 
     @Override
@@ -142,6 +153,13 @@ class InviteController implements InvitesApi {
         limiter.hit("invite:ip:" + request.getRemoteAddr(), props.inviteLimit(), props.limitWindow());
         Game game = invites.read(code);
         return calendars.file(game, prefersRomanian(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+    }
+
+    @Override
+    public ResponseEntity<WaitingPlaceDto> waitFromInvite(String code, AskToJoinRequestDto body) {
+        limiter.hit("join:ip:" + request.getRemoteAddr(), props.inviteLimit(), props.limitWindow());
+        WaitingList.Place p = waiting.fromInvite(CurrentUser.id(), code, body == null ? null : body.getPositionId());
+        return ResponseEntity.ok(new WaitingPlaceDto(p.gameId(), p.positionId(), p.place()));
     }
 
     @Override

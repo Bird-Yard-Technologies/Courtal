@@ -150,9 +150,23 @@ export function cleanPick(invite: Invite, pick: Pick): Pick {
     (p) => p.positionId !== null && p.positionId === pick.positionId,
   );
   return {
-    positionId: position && position.open > 0 ? position.positionId : null,
+    // A full one can be waited for (COURTAL-424).
+    positionId: position && (position.open > 0 || invite.waitingList) ? position.positionId : null,
     times: invite.court === "find_later" ? timesOf(invite, pick) : [],
   };
+}
+
+/**
+ * The position to wait for (COURTAL-424): the full one that was picked, or `null` when a full game has nothing to
+ * pick. `undefined` when there is nothing to wait for, or in a full game a position is still to be picked.
+ */
+export function waitPosition(invite: Invite, pick: Pick): string | null | undefined {
+  if (!invite.waitingList) return undefined;
+  const full = invite.openPositions.every((position) => position.open <= 0);
+  if (!invite.positionsEnabled) return full ? null : undefined;
+  if (invite.openPositions.length < 2) return full ? invite.openPositions[0]?.positionId : undefined;
+  const chosen = invite.openPositions.find((p) => p.positionId === pick.positionId);
+  return chosen && chosen.open <= 0 ? chosen.positionId : undefined;
 }
 
 /**
