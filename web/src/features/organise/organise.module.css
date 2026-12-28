@@ -454,7 +454,8 @@ button.spot {
 
 .times {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Four in a row, fewer with large text: an hour must not lie over the one next to it (COURTAL-429). */
+  grid-template-columns: repeat(auto-fill, minmax(max(4.5rem, (100% - 24px) / 4), 1fr));
   gap: 8px;
 }
 
