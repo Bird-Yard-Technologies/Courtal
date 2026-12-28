@@ -55,6 +55,7 @@ import {
   type BookingPatch,
   type Outcome,
 } from "./schedule";
+import { Tiles } from "./Tiles";
 import { closedWeeks, Repeats, TakenWeeks, takenWeeks, untilFits, useWeeks, usualUntil } from "./weekly";
 
 /** The day on the screen, when a new booking did not fit on it, and why. */
