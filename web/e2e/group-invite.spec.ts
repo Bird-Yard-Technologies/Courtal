@@ -102,6 +102,32 @@ test.describe("A group's link, signed out", () => {
     await expect(page).toHaveURL(/\/welcome\?next=%2Fj%2FV6MR&sheet=signup$/);
   });
 
+  test("asks to join by itself once they are back with an account, and says to confirm the email", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page);
+    await page.goto("/j/V6MR");
+    await button(page, "Ask to join").click();
+    await expect(page).toHaveURL(/\/welcome\?next=/);
+    await signedIn(page, baseURL);
+    await page.route("**/api/v1/me", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), email: "ana@example.com", emailConfirmedAt: null },
+      });
+    });
+    await page.goto("/j/V6MR");
+    await expect(page.getByRole("heading", { name: "Request sent" })).toBeVisible();
+    expect(server.joins).toBe(1);
+    await expect(page.getByText(/^Confirm ana@example\.com from the email we sent/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send the link again" })).toBeVisible();
+    await expectLayoutOk(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test("says when the link leads to no group", async ({ page }) => {
     await page.goto("/j/NOPE!");
     await expect(page.getByRole("heading", { name: "Group not found" })).toBeVisible();

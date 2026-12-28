@@ -1119,7 +1119,8 @@
     "signInFirst": "Sign in, then send the link again from Profile.",
     "tooMany": "Too many links in a short time. Try again later.",
     "failed": "That did not work. Try again.",
-    "profileLine": "Notification emails start once you confirm {email}."
+    "profileLine": "Notification emails start once you confirm {email}.",
+    "joinedLine": "Confirm {email} from the email we sent, so that you also hear there when something changes."
   },
   "place": {
     "title": "Your place",

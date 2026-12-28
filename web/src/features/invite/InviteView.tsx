@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { Wordmark } from "@/components/chrome/Wordmark";
@@ -11,10 +11,12 @@ import { format } from "@/i18n/messages";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
 import { bucharestDate, bucharestTime } from "@/lib/dates";
+import { rememberJoin, takeJoin } from "@/lib/join-later";
 import { isLanguage } from "@/lib/language";
 import type { InviteReference } from "@/lib/reference";
 import { navigation, signedInHint } from "@/lib/session";
 import { welcomeAddress } from "@/lib/session-paths";
+import { ConfirmEmailToHear } from "@/features/auth/ConfirmEmailLine";
 import { SIGN_UP_SHEET } from "@/features/auth/sheet-names";
 
 import {
@@ -111,6 +113,13 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     return loaded.kind === "ok" ? loaded.invite : null;
   }
 
+  /** Back from signing up or in after tapping Join: it goes on with the choice they made (COURTAL-422). */
+  const goOn = useEffectEvent((latest: Invite) => {
+    if (!takeJoin(`g/${code}`) || latest.myStatus || latest.groupMember) return;
+    const asked = joinBody(latest, cleanPick(latest, pick));
+    if (asked && inviteState(latest, new Date()) === "open") void send(asked);
+  });
+
   // The server read the invite as a signed-out visitor. A signed-in one reads it again here, and the
   // answer says whether they are already in.
   useEffect(() => {
@@ -119,7 +128,10 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
       if (!signedInHint()) return;
       void loadInvite(browserApi(), code, language).then((loaded) => {
         if (!current) return;
-        if (loaded.kind === "ok") setInvite(loaded.invite);
+        if (loaded.kind === "ok") {
+          setInvite(loaded.invite);
+          goOn(loaded.invite);
+        }
         if (loaded.kind === "missing") setGone(true);
       });
     };
@@ -174,12 +186,17 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
   async function join() {
     if (!body || busy) return;
     if (!signedInHint()) {
+      rememberJoin(`g/${code}`);
       toWelcome(false);
       return;
     }
+    await send(body);
+  }
+
+  async function send(asked: NonNullable<ReturnType<typeof joinBody>>) {
     setBusy(true);
     setProblem(null);
-    const outcome = await joinInvite(browserApi(), code, body);
+    const outcome = await joinInvite(browserApi(), code, asked);
     if (outcome.ok) {
       setJoined(outcome.result.status);
       setJoinedGame(outcome.result.gameId);
@@ -332,6 +349,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
                 {place === "accepted" ? t.youreIn : t.asked}
               </h2>
               <p className={styles.doneLine}>{joinedLine(invite, place, reference, texts, language)}</p>
+              {closed ? null : <ConfirmEmailToHear />}
             </div>
           ) : null}
         </div>
