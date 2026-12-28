@@ -63,8 +63,12 @@ export function organiserInfo(
   ];
 }
 
-/** "Private", or "Open to everyone" when strangers can ask to join. */
+/**
+ * "Private", or "Open to everyone" when strangers can ask to join. That starts once the game has a time (COURTAL-385):
+ * the open games are listed by day and hour.
+ */
 export function visibilityLabel(game: GameDetail, t: Texts): string {
+  if (game.openToEveryone && !game.startsAt) return t.openOnceTimed;
   return game.openToEveryone ? t.openToEveryone : t.private;
 }
 

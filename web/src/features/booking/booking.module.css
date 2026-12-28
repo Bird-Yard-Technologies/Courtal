@@ -82,8 +82,23 @@
   text-decoration: line-through;
 }
 
-.loading {
-  min-height: 12rem;
+.loadingTile {
+  height: 3.5rem;
+  border-radius: var(--radius-tile);
+  background: var(--color-divider);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingTile {
+    animation: none;
+  }
 }
 
 .footer {
@@ -260,6 +275,22 @@
   cursor: pointer;
 }
 
+.showAll {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--color-abyss);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.showAll:focus-visible,
 .bookingRow:focus-visible,
 .cancel:focus-visible {
   outline: 2px solid var(--color-green);

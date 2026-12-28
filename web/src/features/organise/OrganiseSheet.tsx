@@ -832,7 +832,7 @@ export function OrganiseSheet({ reference, edit = false }: { reference: Organise
           <SwitchRow
             className={styles.cardSwitch}
             title={t.openToEveryone}
-            description={state.openToEveryone ? t.openOn : t.openOff}
+            description={state.openToEveryone ? (later ? t.openOnLater : t.openOn) : t.openOff}
             checked={state.openToEveryone}
             onChange={(on) => act({ type: "openToEveryone", on })}
           />

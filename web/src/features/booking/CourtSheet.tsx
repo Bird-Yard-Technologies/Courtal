@@ -33,7 +33,7 @@ import {
   type CourtTime,
   type MyCourtBooking,
 } from "./booking";
-import { TimesPicker, useCourtTimes, type Choice } from "./TimesPicker";
+import { TimesLoading, TimesPicker, useCourtTimes, type Choice } from "./TimesPicker";
 import { bookingsChanged, useBooking } from "./use-bookings";
 
 /**
@@ -230,6 +230,7 @@ function TimesSheet({
     >
       {failed ? <LoadFailed className={styles.note} text={messages.courts.venueFailed} /> : null}
       {venue ? <p className={styles.venue}>{venue.name}</p> : null}
+      {venue === undefined && !failed ? <TimesLoading /> : null}
       {venue && !courts ? <p className={styles.note}>{t.switchedOff}</p> : null}
       {courts && today && choice ? (
         <TimesPicker

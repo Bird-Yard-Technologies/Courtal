@@ -263,6 +263,9 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
       <h1 className={`text-screen-title ${styles.title}`}>{t.title}</h1>
       <p className={styles.subtitle}>{t.subtitle}</p>
 
+      {/* The courts you booked (COURTAL-276), in both views: above the controls, which are only about games */}
+      <YourCourts enabled={!!me} />
+
       <SegmentedControl<GamesView>
         className={styles.views}
         label={t.view}
@@ -363,8 +366,6 @@ export function GamesScreen({ reference }: { reference: HomeReference }) {
         </>
       ) : null}
 
-      {/* The courts you booked (COURTAL-276), in both views */}
-      <YourCourts enabled={!!me} />
       {/* Your groups (COURTAL-159), under the games in both views */}
       <GroupsSection
         sports={Object.fromEntries(reference.sports.map((s) => [s.id, s.label]))}

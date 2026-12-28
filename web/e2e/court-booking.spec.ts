@@ -220,6 +220,55 @@ test("your courts are on the Games tab, and one can be moved", async ({ page, ba
   await expect(page.getByRole("button", { name: /^Saturday 12 Dec, 21:00-22:00/ })).toBeVisible();
 });
 
+test("your courts come first on the Games tab, and the next one is on Home (COURTAL-385)", async ({
+  page,
+  baseURL,
+}) => {
+  await setUp(page, baseURL, [
+    booking("01", "2026-12-11T17:00:00Z", { gameId: "c0b1a2d3-1111-4111-8111-111111111111" }),
+    booking("02", "2026-12-12T17:00:00Z"),
+    booking("03", "2026-12-13T17:00:00Z"),
+    booking("04", "2026-12-14T17:00:00Z"),
+  ]);
+  await page.goto("/games");
+  const courts = page.getByRole("region", { name: "Your courts" });
+  await expect(courts.getByRole("listitem")).toHaveCount(3);
+  const top = async (of: ReturnType<typeof page.getByRole>) => (await of.boundingBox())!.y;
+  expect(await top(courts)).toBeLessThan(await top(page.getByRole("heading", { name: "Players needed" })));
+  await expectLayoutOk(page);
+  await courts.getByRole("button", { name: "Show all (4)" }).click();
+  await expect(courts.getByRole("listitem")).toHaveCount(4);
+
+  // On Home, without the one whose game has its own card there.
+  await page.goto("/");
+  const next = page.getByRole("region", { name: "Your next court" });
+  await expect(next.getByRole("button")).toHaveCount(1);
+  await expectLayoutOk(page);
+  await next.getByRole("button", { name: /^Saturday 12 Dec, 19:00-20:00/ }).click();
+  await opened(page, "booking");
+});
+
+test("shows that the times are on their way on a slow connection (COURTAL-385)", async ({
+  page,
+  baseURL,
+}) => {
+  await setUp(page, baseURL);
+  let answer = () => {};
+  const waiting = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/venues/enjoy/court-times?*", async (route) => {
+    await waiting;
+    await route.fallback();
+  });
+  await page.goto("/courts?sheet=court:enjoy");
+  await opened(page, "court");
+  const loading = sheet(page, "court").getByRole("status").filter({ hasText: "Loading the times" });
+  await expect(loading).toBeVisible();
+  await expectAccessible(page, "court");
+  answer();
+  await expect(time(page, "16:00")).toBeVisible();
+  await expect(loading).toHaveCount(0);
+});
+
 test("cancels a booking after asking", async ({ page, baseURL }) => {
   const server = await setUp(page, baseURL, [booking("01", "2026-12-12T17:00:00Z")]);
   await page.goto(`/games?sheet=booking:${server.bookings[0].id}`);
