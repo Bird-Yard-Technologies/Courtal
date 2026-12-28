@@ -253,6 +253,12 @@
 .part select {
   width: 100%;
   min-width: min(6.25rem, 36vw);
+  /* The padding gives way before the hour is cut to "07:...". */
+  padding-inline: min(0.75rem, 4vw) min(2.25rem, 10vw);
+}
+
+.part svg {
+  right: min(0.75rem, 3vw);
 }
 
 /* ---------- Bookings left outside ---------- */
