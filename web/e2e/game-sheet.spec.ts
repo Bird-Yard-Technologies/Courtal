@@ -343,7 +343,7 @@ test.describe("Game sheet", () => {
     await expect(
       sheet(page).getByText("The game is full. Vlad can accept you if a spot opens."),
     ).toBeVisible();
-    await expect(sheet(page).getByRole("button", { name: "Cancel request" })).toBeVisible();
+    await expect(sheet(page).getByRole("button", { name: "Cancel your request" })).toBeVisible();
     await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
   });
 
