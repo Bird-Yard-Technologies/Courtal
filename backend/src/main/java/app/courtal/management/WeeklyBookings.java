@@ -195,17 +195,13 @@ public class WeeklyBookings {
         Booking first = bookings.own(venueId, bookingId, "booking", "booking-not-found");
         List<Booking> next = first.seriesId() == null
                 ? List.of()
-                : jdbc.query(
-                        "SELECT " + CalendarStore.BOOKING_COLUMNS
-                                + """
+                : jdbc.query("SELECT " + CalendarStore.BOOKING_COLUMNS + """
                                  FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
                                  JOIN court_bookings f ON f.id = ?
                                 WHERE b.series_id = f.series_id AND b.starts_at > f.starts_at
                                   AND b.status = 'cancelled' AND b.changed_at = f.changed_at
                                 ORDER BY b.starts_at
-                                """,
-                        CalendarStore.BOOKING,
-                        bookingId);
+                                """, CalendarStore.BOOKING, bookingId);
         List<Booking> back = new ArrayList<>();
         List<LocalDate> taken = new ArrayList<>();
         back.add(bookings.restore(venueId, bookingId, version));
