@@ -295,7 +295,8 @@ export interface paths {
          * @description Deletes the account and its personal data, and signs out every session. It cannot be undone, so the client
          *     asks the person first and then sends `confirm=true`. In games, the person's name is replaced by "Former player".
          *     The coming games the person organises are cancelled and their players are told, and their series end.
-         *     They leave the coming games of others, and those organisers are told.
+         *     They leave the coming games of others, and those organisers are told. Their groups are deleted and the
+         *     members are told.
          *     Courts booked in the app that have not started are cancelled, and the venue keeps neither the name nor the
          *     number of any booking made in the app.
          */
@@ -2548,7 +2549,7 @@ export interface paths {
         /**
          * Delete a group
          * @description Organiser only. The group's series end (`status: ended`) and create no more games; games already created stay,
-         *     as ordinary games of their organiser. Members are not told.
+         *     as ordinary games of their organiser. The other members are told with a `removed_from_game` notification.
          */
         delete: operations["deleteGroup"];
         options?: never;
@@ -4787,7 +4788,7 @@ export interface components {
          *     - `player_joined`: the organiser, when someone takes a spot straight from the invite link (`linkJoin: instant`,
          *       decision D2). Accepting a request does not cause one. Bursts are grouped like chat messages.
          *     - `removed_from_game`: the player the organiser removed. `gameId` is `null`, since the game is no longer theirs
-         *       to open.
+         *       to open. Also the members of a group that was deleted.
          *     - `added_to_game`: someone the organiser put into a new or edited game, from the people they played with. They can
          *       leave it like any other game.
          *     - `game_reminder`: every accepted player and the organiser, before a game with a day and time that is not

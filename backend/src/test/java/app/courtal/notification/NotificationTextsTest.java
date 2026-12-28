@@ -44,6 +44,7 @@ class NotificationTextsTest {
                         "Făget Sport Arena"),
                 NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6", null, null, null),
                 NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6", null, null, 60),
+                NotificationTexts.groupDeleted(lang, "Volei"),
                 NotificationTexts.chatMessage(lang, 1, "Football 6v6"),
                 NotificationTexts.chatMessage(lang, 3, "Football 6v6"),
                 NotificationTexts.matchFound(lang, 1, "Football 6v6"),

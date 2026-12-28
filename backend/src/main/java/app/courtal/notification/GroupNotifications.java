@@ -53,6 +53,23 @@ class GroupNotifications {
         });
     }
 
+    /** Without the group, which is gone: the notification opens nothing. */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GroupEvents.Deleted e) {
+        safely(e, () -> {
+            for (UUID member : e.members()) {
+                notifications.notify(
+                        member,
+                        NotificationType.removed_from_game,
+                        null,
+                        null,
+                        e.groupId().toString(),
+                        (lang, n) -> NotificationTexts.groupDeleted(lang, e.name()));
+            }
+        });
+    }
+
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void on(GroupEvents.Invited e) {
