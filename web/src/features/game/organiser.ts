@@ -5,7 +5,15 @@ import type { Language } from "@/lib/language";
 
 import { plural } from "../games/card";
 
-import { dayName, levelLabel, playerLevel, totalSpots, type GameDetail, type PlayerSummary } from "./detail";
+import {
+  dayName,
+  levelLabel,
+  playerLevel,
+  timeLabel,
+  totalSpots,
+  type GameDetail,
+  type PlayerSummary,
+} from "./detail";
 import type { GameSheetReference } from "./reference";
 import { whenRepeating, type Series } from "./series";
 
@@ -118,6 +126,11 @@ export function requestRows(
       totalSpots(game) === 2
         ? format(t.yourLevel, {
             level: playerLevel(game.organiser.level, t, language).toLocaleLowerCase(language),
+          })
+        : null,
+      request.availableTimes?.length
+        ? format(t.canPlay, {
+            times: request.availableTimes.map((time) => timeLabel(time, ref, language)).join("; "),
           })
         : null,
     ].filter((line): line is string => line !== null);

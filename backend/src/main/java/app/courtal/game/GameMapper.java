@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.api.model.AvailableTimeDto;
 import app.courtal.api.model.CourtStatusDto;
 import app.courtal.api.model.GameDto;
 import app.courtal.api.model.GameStatusDto;
@@ -17,6 +18,7 @@ import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -157,6 +159,31 @@ public class GameMapper {
             });
         }
         return names;
+    }
+
+    /**
+     * When each of these people can play, by membership, in a game still without a time. Without the days and times of
+     * day the organiser took out since.
+     */
+    Map<UUID, List<AvailableTimeDto>> times(Game game, List<Membership> memberships) {
+        Map<UUID, List<AvailableTimeDto>> times = new HashMap<>();
+        if (game.getCourt() != Court.find_later || memberships.isEmpty()) {
+            return times;
+        }
+        jdbc.query(
+                "SELECT membership_id, day, time_window_id FROM membership_availability WHERE membership_id IN (:ids)"
+                        + " ORDER BY day, time_window_id",
+                Map.of("ids", memberships.stream().map(Membership::getId).toList()),
+                rs -> {
+                    LocalDate day = rs.getObject("day", LocalDate.class);
+                    String window = rs.getString("time_window_id");
+                    if (game.getCandidateDays().contains(day)
+                            && game.getTimeWindowIds().contains(window)) {
+                        times.computeIfAbsent(rs.getObject("membership_id", UUID.class), id -> new ArrayList<>())
+                                .add(new AvailableTimeDto(day, TimeWindowIdDto.fromValue(window)));
+                    }
+                });
+        return times;
     }
 
     static OffsetDateTime utc(Instant instant) {
