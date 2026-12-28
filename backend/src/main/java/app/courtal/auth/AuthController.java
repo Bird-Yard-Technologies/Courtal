@@ -138,7 +138,7 @@ class AuthController implements AuthApi {
     public ResponseEntity<Void> requestPasswordReset(PasswordResetRequestDto body) {
         limiter.hit("reset:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
         limiter.hit("reset:email:" + User.normalizeEmail(body.getEmail()), 3, props.limitWindow());
-        passwordReset.request(body.getEmail());
+        passwordReset.request(body.getEmail(), body.getSite() == PasswordResetRequestDto.SiteEnum.MANAGEMENT);
         return ResponseEntity.accepted().build();
     }
 
