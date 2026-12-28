@@ -1278,6 +1278,94 @@ class BotTest {
         assertThat(sender.last().body()).endsWith("Ce vrei să joci?");
     }
 
+    /** COURTAL-398. */
+    @Test
+    void anOkAfterTheBookingNeedsNothingMore() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        assertThat(say(ANDREI, "da").body()).startsWith("Gata, ai rezervat");
+        for (String said : List.of("ok", "bine", "Perfect", "super!")) {
+            assertThat(say(ANDREI, said).body()).isEqualTo("Bine. Scrie „meniu” când mai ai nevoie de ceva.");
+        }
+        assertThat(calendar.upcoming("+" + ANDREI)).hasSize(1);
+    }
+
+    /** COURTAL-398. */
+    @Test
+    void theSummaryTakesAnotherHourDayLengthOrName() {
+        upToConfirmation(ANDREI, "Rezervare demo");
+        pick(ANDREI, "n:profile");
+        assertThat(say(ANDREI, "20:00").body()).contains("Vineri 18 decembrie, 20:00-21:00");
+        assertThat(say(ANDREI, "Rareș Pop").body()).contains("20:00-21:00").contains("Pe numele Rareș Pop\n");
+        assertThat(say(ANDREI, "pe numele Ioana").body()).contains("Pe numele Ioana\n");
+        assertThat(say(ANDREI, "90 de minute").body()).contains("Vineri 18 decembrie, 20:00-21:30");
+        assertThat(say(ANDREI, "sâmbătă").body()).contains("Sâmbătă 19 decembrie, 20:00-21:30");
+        int before = sender.sent.size();
+        assertThat(say(ANDREI, "Ce Bine").body()).as("no name").contains("Pe numele Ioana\n");
+        assertThat(sender.sent.get(before).body()).startsWith("Nu am înțeles.");
+        assertThat(calendar.upcoming("+" + ANDREI)).isEmpty();
+        assertThat(say(ANDREI, "da").body())
+                .startsWith("Gata, ai rezervat: ")
+                .contains("sâmbătă 19 decembrie, 20:00-21:30")
+                .contains("pe numele Ioana.");
+    }
+
+    /** COURTAL-398. */
+    @Test
+    void aDayThatPassedAndADayOfNextWeekAreUnderstood() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        int before = sender.sent.size();
+        say(ANDREI, "15.12");
+        assertThat(sender.sent.get(before).body()).isEqualTo("Ziua aceea a trecut. Alege altă zi.");
+        before = sender.sent.size();
+        say(ANDREI, "lunea viitoare");
+        assertThat(sender.sent.get(before).body()).isEqualTo("Am înțeles luni 21 decembrie.");
+        assertThat(sender.last().body()).isEqualTo("Cât timp?");
+    }
+
+    /** COURTAL-398. */
+    @Test
+    void thePriceIsForTheDayInTheQuestion() {
+        say(ANDREI, "Rezervare demo");
+        assertThat(answerTo("cât costă pe 24 decembrie?"))
+                .startsWith("O oră la Baza demo Courtal, joi 24 decembrie:\n");
+        assertThat(answerTo("cât costă duminică?"))
+                .startsWith("Duminică 20 decembrie e închis. O oră la Baza demo Courtal, luni 21 decembrie:\n");
+        assertThat(answerTo("cum ajung acolo?")).startsWith("Baza demo Courtal: Strada Exemplu 1, Cluj-Napoca.");
+    }
+
+    /** COURTAL-398. */
+    @Test
+    void aNameIsKeptOnOneLine() {
+        say(ANDREI, "Rezervare demo");
+        pick(ANDREI, "s:tennis");
+        say(ANDREI, "18 decembrie");
+        say(ANDREI, "60");
+        say(ANDREI, "19:00");
+        assertThat(say(ANDREI, "Rareș\nPop").body()).contains("Pe numele Rareș Pop\n");
+    }
+
+    /** COURTAL-398. */
+    @Test
+    void aMoveSaysWhenItIsTheLastChangeAndWhenThePriceChanged() {
+        booked(ANDREI, Instant.parse("2026-12-18T17:00:00Z"));
+        say(ANDREI, "mută");
+        say(ANDREI, "azi");
+        assertThat(say(ANDREI, "11:00").body())
+                .endsWith("100 de lei? E atât de aproape de începere, că apoi nu o mai poți muta sau anula aici.");
+        say(ANDREI, "nu");
+
+        say(ANDREI, "mută");
+        say(ANDREI, "sâmbătă");
+        assertThat(say(ANDREI, "11:00").body()).endsWith("100 de lei?");
+        calendar.perHour = 120;
+        assertThat(say(ANDREI, "da").body())
+                .startsWith("Prețul s-a schimbat între timp, așa că nu am mutat nimic. Mut rezervarea ta")
+                .endsWith("120 de lei?");
+        assertThat(say(ANDREI, "da").body()).startsWith("Am mutat rezervarea");
+    }
+
     @Test
     void theDemoCalendarKeepsItsRules() {
         LocalDate friday = LocalDate.of(2026, 12, 18);

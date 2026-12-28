@@ -112,6 +112,26 @@ class Bot implements MessageHandler {
             "yep",
             "sure",
             "yes link it");
+    /** Nothing to answer to: after a booking was made, say. */
+    private static final Set<String> ALL_RIGHT = Set.of(
+            "bine",
+            "foarte bine",
+            "e bine",
+            "super",
+            "gata",
+            "am inteles",
+            "inteles",
+            "in regula",
+            "excelent",
+            "grozav",
+            "great",
+            "good",
+            "fine",
+            "cool",
+            "got it",
+            "all right",
+            "alright");
+
     private static final Set<String> NO =
             Set.of("nu", "no", "nope", "nu multumesc", "no thanks", "pastreaza", "keep it");
     private static final Set<String> BACK = Set.of("inapoi", "back", "go back");
@@ -155,8 +175,8 @@ class Bot implements MessageHandler {
     private static final Pattern FILLER = Pattern.compile(
             "\\b(vreau|as vrea|sa|joc|jucam|rezerv|un|o|teren|de|la|i|want|to|" + "play|book|a|court|for)\\b");
 
-    private static final Pattern WHERE =
-            Pattern.compile("\\b(unde|adresa|locatia|locatie|where|address|location|directions)\\b");
+    private static final Pattern WHERE = Pattern.compile(
+            "\\b(unde|adresa|locatia|locatie|ajung|ajungem|harta|where|address|location|directions|map|get there)\\b");
     private static final Pattern HOURS = Pattern.compile(
             "\\b(program|programul|orar|orarul|deschis|deschisi|deschideti|inchideti|open|opening|close|hours)\\b");
     private static final Pattern THERE = Pattern.compile(
@@ -606,7 +626,13 @@ class Bot implements MessageHandler {
             setName(chat, m);
             return;
         }
-        if (typedAnswer(chat, m, said) || otherVenue(chat, m, said)) {
+        if (chat.step == Step.DONE
+                && (ALL_RIGHT.contains(said) || YES.contains(said))
+                && !lastSaid(chat).endsWith("?")) {
+            nothingElse(chat);
+            return;
+        }
+        if (typedAnswer(chat, m, said) || otherVenue(chat, m, said) || otherName(chat, m, said)) {
             return;
         }
         if (chat.step == Step.DONE) {
@@ -645,6 +671,15 @@ class Bot implements MessageHandler {
 
     private static String cancelQuestion(Chat chat) {
         return t(chat, "Cancel this booking: ", "Anulez rezervarea: ");
+    }
+
+    private void nothingElse(Chat chat) {
+        text(
+                chat,
+                t(
+                        chat,
+                        "OK. Write menu when you need something else.",
+                        "Bine. Scrie „meniu” când mai ai nevoie de ceva."));
     }
 
     /** Starts a booking at the last venue, if there is one, and says how to choose another. */
@@ -727,7 +762,7 @@ class Bot implements MessageHandler {
         }
         LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
         LocalDate day = TypedAnswer.day(said, today);
-        TypedAnswer.DayAndTime both = day == null || day.isBefore(today) ? TypedAnswer.dayAndTime(said, today) : null;
+        TypedAnswer.DayAndTime both = day == null ? TypedAnswer.dayAndTime(said, today) : null;
         if (both != null) {
             day = both.day();
         }
@@ -924,12 +959,7 @@ class Bot implements MessageHandler {
             if (chat.bookingStarted()) {
                 leave(chat);
             } else {
-                text(
-                        chat,
-                        t(
-                                chat,
-                                "OK. Write menu when you need something else.",
-                                "Bine. Scrie „meniu” când mai ai nevoie de ceva."));
+                nothingElse(chat);
             }
             return true;
         }
@@ -950,7 +980,7 @@ class Bot implements MessageHandler {
         }
         Venue here = chat.venueId == null ? null : calendar.venue(chat.venueId).orElse(null);
         if (PRICE.matcher(said).find()) {
-            String prices = here == null ? null : prices(chat, here);
+            String prices = here == null ? null : prices(chat, here, said);
             text(
                     chat,
                     prices != null
@@ -1006,11 +1036,20 @@ class Bot implements MessageHandler {
     }
 
     /**
-     * What an hour costs on the chosen day, or on the first open one, a line for the courts that cost the same;
+     * What an hour costs on the day in the question, else the chosen one, or on the first open one after it, a line for the courts that cost the same;
      * {@code null} when the venue set no prices.
      */
-    private String prices(Chat chat, Venue venue) {
-        LocalDate from = chat.day != null ? chat.day : LocalDate.now(clock.withZone(Texts.ZONE));
+    private String prices(Chat chat, Venue venue, String said) {
+        LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
+        LocalDate asked = TypedAnswer.dayIn(said, today);
+        boolean askedForDay = asked != null && !asked.isBefore(today);
+        LocalDate from = askedForDay ? asked : chat.day != null ? chat.day : today;
+        String shut = "";
+        if (askedForDay && !anyCourtOpen(calendar.info(venue.id(), asked), asked)) {
+            String day = Texts.day(chat, asked);
+            shut = t(chat, "It's closed on " + day + ". ", Texts.capital(day) + " e închis. ");
+            from = asked.plusDays(1);
+        }
         for (LocalDate day = from; day.isBefore(from.plusWeeks(1)); day = day.plusDays(1)) {
             Map<String, List<String>> courts = new java.util.LinkedHashMap<>();
             for (VenueCalendar.CourtInfo c : calendar.info(venue.id(), day).courts()) {
@@ -1027,10 +1066,11 @@ class Bot implements MessageHandler {
                 }
             }
             if (!courts.isEmpty()) {
-                StringBuilder s = new StringBuilder(t(
-                        chat,
-                        "An hour at " + venue.name() + " on " + Texts.day(chat, day) + ":",
-                        "O oră la " + venue.name() + ", " + Texts.day(chat, day) + ":"));
+                StringBuilder s = new StringBuilder(shut)
+                        .append(t(
+                                chat,
+                                "An hour at " + venue.name() + " on " + Texts.day(chat, day) + ":",
+                                "O oră la " + venue.name() + ", " + Texts.day(chat, day) + ":"));
                 courts.forEach((line, names) -> s.append("\n")
                         .append(String.join(", ", names))
                         .append(": ")
@@ -1286,7 +1326,7 @@ class Bot implements MessageHandler {
                     return true;
                 }
                 LocalDate day = TypedAnswer.day(said, today);
-                if (day == null || day.isBefore(today)) {
+                if (day == null) {
                     TypedAnswer.DayAndTime both = TypedAnswer.dayAndTime(said, today);
                     if (both != null) {
                         day = both.day();
@@ -1322,7 +1362,7 @@ class Bot implements MessageHandler {
                     return true;
                 }
                 java.time.DayOfWeek weekday = TypedAnswer.weekdayBeforeADate(said);
-                if (weekday != null && weekday != day.getDayOfWeek()) {
+                if (weekday != null && weekday != day.getDayOfWeek() || TypedAnswer.saysNextWeek(said)) {
                     String understood = Texts.day(chat, day);
                     text(chat, t(chat, "I took it as " + understood + ".", "Am înțeles " + understood + "."));
                 }
@@ -1411,10 +1451,57 @@ class Bot implements MessageHandler {
                     chat.step = chat.name == null ? Step.NAME : Step.CONFIRM;
                 }
             }
+            case CONFIRM -> {
+                return typedAtSummary(chat, m, venue, said);
+            }
             default -> {
                 return false;
             }
         }
+        ask(chat, m);
+        return true;
+    }
+
+    /** At the summary: another length, hour or day, as if its question had just been asked. The rest stays. */
+    private boolean typedAtSummary(Chat chat, IncomingMessage m, Venue venue, String said) {
+        LocalDate today = LocalDate.now(clock.withZone(Texts.ZONE));
+        Integer length = TypedAnswer.length(said);
+        String hour = plain(Texts.time(chat.startsAt));
+        Step to;
+        if (length != null && venue.rules().lengthsMinutes().contains(length)) {
+            to = Step.LENGTH;
+            chat.wantedTime = hour;
+        } else if (TypedAnswer.start(said) != null) {
+            to = Step.TIME;
+        } else if (TypedAnswer.day(said, today) != null || TypedAnswer.dayAndTime(said, today) != null) {
+            to = Step.DAY;
+            chat.wantedTime = hour;
+        } else {
+            return false;
+        }
+        chat.bookingKey = null;
+        chat.startsAt = null;
+        chat.page = 0;
+        chat.step = to;
+        return typedAnswer(chat, m, said);
+    }
+
+    /** "Rareș Pop" or "pe numele Rareș" at the summary: books under that name instead. */
+    private boolean otherName(Chat chat, IncomingMessage m, String said) {
+        if (chat.step != Step.CONFIRM) {
+            return false;
+        }
+        String written = oneLine(m.text());
+        String name = written.replaceFirst("(?i)^(pe numele( de)?|numele( e| este)?|under the name|the name is) ", "");
+        List<String> words = List.of(said.split(" "));
+        boolean asName = !name.equals(written)
+                || name.matches("\\p{Lu}[\\p{L}'-]+( \\p{Lu}[\\p{L}'-]+){1,2}")
+                        && words.stream().noneMatch(w -> ASKING.contains(w) || asksAbout(w));
+        if (!asName || !isName(name)) {
+            return false;
+        }
+        chat.name = shortened(name);
+        chat.bookingKey = null;
         ask(chat, m);
         return true;
     }
@@ -1467,7 +1554,7 @@ class Bot implements MessageHandler {
     }
 
     private void setName(Chat chat, IncomingMessage m) {
-        String name = m.text().trim();
+        String name = oneLine(m.text());
         if (!isName(name)) {
             text(
                     chat,
@@ -1487,8 +1574,14 @@ class Bot implements MessageHandler {
         }
     }
 
-    private static String shortened(String name) {
-        return name.length() > 60 ? name.substring(0, 60).trim() : name;
+    /** A name as it is kept: on one line, at most 60 characters. */
+    static String shortened(String name) {
+        String line = oneLine(name);
+        return line.length() > 60 ? line.substring(0, 60).trim() : line;
+    }
+
+    private static String oneLine(String text) {
+        return text.replaceAll("\\s+", " ").trim();
     }
 
     /**
@@ -2653,6 +2746,11 @@ class Bot implements MessageHandler {
 
     /** Asks before anything moves, with the new price. */
     private void proposeMove(Chat chat, UUID bookingId, Instant startsAt) {
+        proposeMove(chat, bookingId, startsAt, "");
+    }
+
+    /** {@code before} is said in front of the question. */
+    private void proposeMove(Chat chat, UUID bookingId, Instant startsAt, String before) {
         Optional<Booking> mine = toMove(chat, bookingId);
         if (mine.isEmpty()) {
             return;
@@ -2664,13 +2762,17 @@ class Bot implements MessageHandler {
             askTimeToMoveTo(chat, bookingId, Texts.localDay(startsAt), 0, "");
             return;
         }
-        String question = Texts.moveQuestion(
-                chat,
-                calendar.venueOf(b).map(Venue::name).orElse(""),
-                b,
-                startsAt,
-                startsAt.plusSeconds(minutes(b) * 60L),
-                price.priceRon());
+        Optional<Venue> venue = calendar.venueOf(b);
+        String question = before
+                + Texts.moveQuestion(
+                        chat,
+                        venue.map(Venue::name).orElse(""),
+                        b,
+                        startsAt,
+                        startsAt.plusSeconds(minutes(b) * 60L),
+                        price.priceRon())
+                + venue.map(v -> Texts.lastChange(chat, v, startsAt, clock.instant()))
+                        .orElse("");
         chat.pending = new Chat.Pending(
                 UUID.randomUUID(),
                 MOVE_HERE,
@@ -2714,7 +2816,15 @@ class Bot implements MessageHandler {
         }
         switch (o.refusal()) {
             // Asked again, with the price it has now.
-            case "price-changed" -> proposeMove(chat, id, startsAt);
+            case "price-changed" ->
+                proposeMove(
+                        chat,
+                        id,
+                        startsAt,
+                        t(
+                                chat,
+                                "The price has changed meanwhile, so nothing was moved. ",
+                                "Prețul s-a schimbat între timp, așa că nu am mutat nimic. "));
             case "slot-taken" -> {
                 text(chat, taken(chat));
                 askTimeToMoveTo(chat, id, Texts.localDay(startsAt), 0, "");
@@ -2781,9 +2891,11 @@ class Bot implements MessageHandler {
         chat.pendingCancel = null;
         chat.pending = null;
         chat.step = Step.DONE;
+        String question = before + t(chat, "What would you like to do?", "Ce vrei să faci?");
+        chat.remember(false, question);
         sender.buttons(
                 chat.phone,
-                before + t(chat, "What would you like to do?", "Ce vrei să faci?"),
+                question,
                 List.of(
                         new Choice("menu:new", t(chat, "New booking", "Rezervare nouă")),
                         new Choice("menu:mine", t(chat, "My bookings", "Rezervările mele")),

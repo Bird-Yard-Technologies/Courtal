@@ -171,6 +171,16 @@ class Texts {
                 "Mut rezervarea ta de la " + venue + " de " + before + " pe " + now + cost + "?");
     }
 
+    /** Added to that question when the new time is so close that it cannot be changed again here; else nothing. */
+    static String lastChange(Chat chat, VenueCalendar.Venue venue, Instant startsAt, Instant now) {
+        return cancelUntil(venue, startsAt).isAfter(now)
+                ? ""
+                : t(
+                        chat,
+                        " It's so close to the start that you can't move or cancel it here afterwards.",
+                        " E atât de aproape de începere, că apoi nu o mai poți muta sau anula aici.");
+    }
+
     /** Said once a booking has moved. */
     static String moved(Chat chat, String venue, VenueCalendar.Booking old, VenueCalendar.Booking b) {
         String now = when(chat, b.courtName(), b.startsAt(), b.endsAt());
