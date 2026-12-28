@@ -231,6 +231,12 @@ class DemoCalendar implements VenueCalendar {
     }
 
     @Override
+    public synchronized Optional<Booking> bookedWith(UUID idempotencyKey) {
+        UUID id = byIdempotencyKey.get(idempotencyKey);
+        return bookings.stream().filter(b -> b.id().equals(id)).findFirst();
+    }
+
+    @Override
     public synchronized List<Booking> upcoming(String phone) {
         Instant now = clock.instant();
         return bookings.stream()

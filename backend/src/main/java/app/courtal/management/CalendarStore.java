@@ -95,6 +95,32 @@ public class CalendarStore {
         public int lengthMinutes() {
             return (int) ((endsAt.getEpochSecond() - startsAt.getEpochSecond()) / 60);
         }
+
+        /** The same booking as it was at another time. */
+        Booking at(String court, Instant start, Instant end) {
+            return new Booking(
+                    id,
+                    venueId,
+                    courtId,
+                    court,
+                    kind,
+                    start,
+                    end,
+                    status,
+                    sportId,
+                    source,
+                    customerName,
+                    customerPhone,
+                    priceRon,
+                    member,
+                    paid,
+                    noShow,
+                    cancelledBy,
+                    blockReason,
+                    version,
+                    userId,
+                    seriesId);
+        }
     }
 
     /** {@code userId} is whose booking it is when it was made in the app. */

@@ -76,12 +76,14 @@ class WhatsAppChats {
      * longer the last thing said.
      *
      * @param text what it says, or null for one of the approved templates
+     * @param booking the booking it is about
      */
-    void interrupt(String phone, String text) {
+    void interrupt(String phone, String text, UUID booking) {
         jdbc.update(
-                "UPDATE whatsapp_chats SET interrupted = TRUE, history = history || ?::jsonb WHERE phone = ?",
+                "UPDATE whatsapp_chats SET interrupted = TRUE, history = history || ?::jsonb, spoken_of = ? WHERE phone = ?",
                 json.writeValueAsString(
                         text == null ? List.of() : List.of(java.util.Map.of("player", false, "text", text))),
+                booking,
                 phone);
     }
 
@@ -125,6 +127,7 @@ class WhatsAppChats {
                     c.pendingCancelStart = cancelStart == null ? null : cancelStart.toInstant();
                     c.interrupted = rs.getBoolean("interrupted");
                     c.wantedTime = rs.getString("wanted_time");
+                    c.spokenOf = rs.getObject("spoken_of", UUID.class);
                     String listed = rs.getString("listed");
                     c.listed = listed == null ? null : json.readValue(listed, Chat.Listed.class);
                     String pending = rs.getString("pending_action");
@@ -146,8 +149,8 @@ class WhatsAppChats {
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
                    last_message_at, history, pending_cancel, pending_action, told_ron, told_court,
-                   interrupted, listed, wanted_time, pending_cancel_start)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?)
+                   interrupted, listed, wanted_time, pending_cancel_start, spoken_of)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?, ?)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
@@ -157,7 +160,7 @@ class WhatsAppChats {
                   pending_action = EXCLUDED.pending_action, told_ron = EXCLUDED.told_ron,
                   told_court = EXCLUDED.told_court, interrupted = EXCLUDED.interrupted,
                   listed = EXCLUDED.listed, wanted_time = EXCLUDED.wanted_time,
-                  pending_cancel_start = EXCLUDED.pending_cancel_start
+                  pending_cancel_start = EXCLUDED.pending_cancel_start, spoken_of = EXCLUDED.spoken_of
                 """,
                 c.phone,
                 c.language,
@@ -181,7 +184,8 @@ class WhatsAppChats {
                 c.interrupted,
                 c.listed == null ? null : json.writeValueAsString(c.listed),
                 c.wantedTime,
-                c.pendingCancelStart == null ? null : Timestamp.from(c.pendingCancelStart));
+                c.pendingCancelStart == null ? null : Timestamp.from(c.pendingCancelStart),
+                c.spokenOf);
     }
 
     @Scheduled(fixedDelayString = "${courtal.whatsapp.forget-every:1h}")

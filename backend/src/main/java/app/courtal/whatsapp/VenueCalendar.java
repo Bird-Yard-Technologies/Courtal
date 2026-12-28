@@ -224,6 +224,11 @@ interface VenueCalendar {
 
     Outcome cancel(UUID bookingId);
 
+    /** The booking made with this key, whatever became of it. */
+    default Optional<Booking> bookedWith(UUID idempotencyKey) {
+        return Optional.empty();
+    }
+
     /**
      * Moves a booking of the player with this number to another time at its venue. The old time is given up only when
      * the new one is theirs: here by booking first and cancelling then.

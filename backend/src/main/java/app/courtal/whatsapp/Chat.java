@@ -73,6 +73,20 @@ final class Chat {
 
     Listed listed;
 
+    /**
+     * The booking last made, moved or written about by its venue, until a new one is started: "another time" right after
+     * is about that one (COURTAL-414).
+     */
+    UUID spokenOf;
+
+    /** What was being moved when this message came, with the hour once one was proposed; never stored. */
+    Listed moving;
+
+    Instant movingTo;
+
+    /** Another question waited for a yes or a no when this message came; never stored. */
+    boolean unanswered;
+
     /** The hour written together with the day, until the length is known: "mâine la 7 seara". */
     String wantedTime;
 
@@ -203,6 +217,7 @@ final class Chat {
         pending = null;
         listed = null;
         wantedTime = null;
+        spokenOf = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;
     }
 }

@@ -126,7 +126,7 @@ class CalendarEvents {
             next.add(new Choice("v:" + b.venueId(), Texts.t(chat, "Pick another time", "Alege altă oră")));
         }
         next.add(new Choice("menu:mine", Texts.t(chat, "My bookings", "Rezervările mele")));
-        chats.interrupt(phone, text);
+        chats.interrupt(phone, text, b.id());
         return answer(sender.sendButtons(phone, text, next));
     }
 
@@ -136,7 +136,7 @@ class CalendarEvents {
         if (name.isEmpty() || moved && was == null) {
             return new Answer(Result.NOT_POSSIBLE, null);
         }
-        chats.interrupt(chat.phone, null);
+        chats.interrupt(chat.phone, null, b.id());
         return answer(sender.template(
                 chat.phone,
                 name,
