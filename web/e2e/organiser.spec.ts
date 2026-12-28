@@ -124,6 +124,7 @@ const costSplit = (server: Server) => {
         firstName: p.firstName,
         paid: paid[p.membershipId] ?? false,
         requested: requestsSentAt !== null && p.userId !== null,
+        inSplit: true,
         ...server.cost.more?.[p.firstName],
       })),
   };
