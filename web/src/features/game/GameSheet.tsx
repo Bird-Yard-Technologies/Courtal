@@ -431,6 +431,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
             game={game}
             picked={picked}
             busy={busy}
+            offering={offering}
             reference={reference}
             onAsk={() => ask(game)}
             onCancel={() => giveUpSpot(game, "cancel")}
@@ -633,6 +634,7 @@ function Footer({
   game,
   picked,
   busy,
+  offering,
   reference,
   onAsk,
   onCancel,
@@ -642,6 +644,8 @@ function Footer({
   game: GameDetail;
   picked: string | null;
   busy: boolean;
+  /** A spot is offered to you right above: the note about waiting would repeat it. */
+  offering: boolean;
   reference: GameSheetReference;
   onAsk: () => void;
   onCancel: () => void;
@@ -679,7 +683,7 @@ function Footer({
       <div className={styles.pending} aria-live="polite">
         <span className={styles.pendingText}>
           {format(t.waitingPlace, { n: game.myReservePlace ?? 1 })}
-          <span className={styles.signUpLine}>{t.waitingNote}</span>
+          {offering ? null : <span className={styles.signUpLine}>{t.waitingNote}</span>}
         </span>
         <button type="button" className={styles.rowButton} disabled={busy} onClick={onCancel}>
           {t.stopWaiting}

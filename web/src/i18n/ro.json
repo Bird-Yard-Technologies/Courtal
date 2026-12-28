@@ -867,6 +867,8 @@
     "waitHint": "Poți aștepta un loc, dacă renunță cineva.",
     "waitingPlace": "Aștepți un loc, numărul {n}",
     "waitingNote": "Îți spunem când se eliberează un loc. Îl primește primul care îl ia.",
+    "spotOffered": "E un loc liber pentru tine",
+    "spotOfferedNote": "Deschide meciul ca să îl iei. Îl primește primul care îl ia.",
     "stopWaiting": "Nu mai aștepta",
     "waitFailed": "Nu a mers. Încearcă din nou.",
     "spotFree": "Tocmai s-a eliberat un loc. Îl poți lua acum.",

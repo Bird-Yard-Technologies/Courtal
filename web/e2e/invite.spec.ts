@@ -526,11 +526,13 @@ test.describe("The invite page, signed in", () => {
 
   test("waits for a spot of a full game, and stops waiting (COURTAL-424)", async ({ page }) => {
     let place: number | null = null;
+    let offered = false;
     const asked: unknown[] = [];
     await answerInvite(page, () => ({
       openPositions: example.openPositions.map((position) => ({ ...position, open: 0 })),
       waitingList: true,
       myWaitingPlace: place,
+      spotOffered: offered,
       gameId: place ? GAME_ID : null,
     }));
     await page.route(`**/api/v1/invites/${CODE}/waiting-list`, (route) => {
@@ -557,8 +559,19 @@ test.describe("The invite page, signed in", () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
 
+    // Somebody left: the page says so and leads to the game, where the spot is taken.
+    offered = true;
+    await page.reload();
+    await expect(page.getByText("A spot is free for you")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the game" })).toHaveAttribute(
+      "href",
+      `/games?sheet=game:${GAME_ID}`,
+    );
+    await expectLayoutOk(page);
+
+    offered = false;
     await page.getByRole("button", { name: "Stop waiting" }).click();
-    await expect(page.getByText("You're waiting for a spot")).toHaveCount(0);
+    await expect(page.getByText("A spot is free for you")).toHaveCount(0);
     await expect(wait).toBeVisible();
   });
 

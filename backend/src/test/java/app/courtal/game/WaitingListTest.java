@@ -63,7 +63,10 @@ class WaitingListTest extends GameTestSupport {
         for (Person p : both) {
             ok(waitByLink(p, game));
         }
+        assertThat(invite(both.get(0), game).get("spotOffered").asBoolean()).isFalse();
         ok(leave(mara, game));
+        assertThat(invite(both.get(0), game).get("spotOffered").asBoolean()).isTrue();
+        assertThat(invite(mara, game).get("spotOffered").asBoolean()).isFalse();
 
         List<Callable<Integer>> tries = both.stream()
                 .<Callable<Integer>>map(p -> {
@@ -161,5 +164,10 @@ class WaitingListTest extends GameTestSupport {
                 "POST",
                 "/api/v1/games/" + game.get("id").asString() + "/spot-offers/" + offer + "/take",
                 null);
+    }
+
+    private JsonNode invite(Person who, JsonNode game) throws Exception {
+        return ok(call(
+                who.token(), "GET", "/api/v1/public/invites/" + game.get("code").asString(), null));
     }
 }

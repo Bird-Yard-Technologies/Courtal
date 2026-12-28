@@ -280,7 +280,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     setBusy(true);
     setProblem(null);
     if (await stopWaiting(browserApi(), invite.gameId)) {
-      setInvite((before) => ({ ...before, myWaitingPlace: null }));
+      setInvite((before) => ({ ...before, myWaitingPlace: null, spotOffered: false }));
       await refresh();
     } else setProblem(t.waitFailed);
     setBusy(false);
@@ -332,8 +332,10 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         <div aria-live="polite">
           {waiting ? (
             <div className={styles.waiting}>
-              <p className={styles.waitingPlace}>{format(t.waitingPlace, { n: waiting })}</p>
-              <p className={styles.notes}>{t.waitingNote}</p>
+              <p className={styles.waitingPlace}>
+                {invite.spotOffered ? t.spotOffered : format(t.waitingPlace, { n: waiting })}
+              </p>
+              <p className={styles.notes}>{invite.spotOffered ? t.spotOfferedNote : t.waitingNote}</p>
               <ConfirmEmailToHear />
             </div>
           ) : null}

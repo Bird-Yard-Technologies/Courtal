@@ -867,6 +867,8 @@
     "waitHint": "You can wait for a spot, in case somebody drops out.",
     "waitingPlace": "You're waiting for a spot, number {n}",
     "waitingNote": "We tell you when a spot opens. The first to take it gets it.",
+    "spotOffered": "A spot is free for you",
+    "spotOfferedNote": "Open the game to take it. The first to take it gets it.",
     "stopWaiting": "Stop waiting",
     "waitFailed": "That did not work. Try again.",
     "spotFree": "A spot just opened. You can take it now.",
