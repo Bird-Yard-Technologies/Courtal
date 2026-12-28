@@ -56,6 +56,36 @@ export function GroupInviteView({
   const [problem, setProblem] = useState<string | null>(null);
   const doneTitle = useRef<HTMLHeadingElement>(null);
 
+  const mine: Place | null = place ?? invite.myStatus;
+
+  function toWelcome(expired: boolean) {
+    const { pathname } = window.location;
+    const first = pathname.split("/")[1];
+    let address = welcomeAddress(pathname, { expired, ...(isLanguage(first) ? { language: first } : {}) });
+    if (!expired) address += `${address.includes("?") ? "&" : "?"}sheet=${SIGN_UP_SHEET}`;
+    navigation.open(address);
+  }
+
+  async function settle(answer: GroupAnswer) {
+    if (answer.kind === "member") setPlace("member");
+    else if (answer.kind === "requested") setPlace("requested");
+    else if (answer.kind === "declined") setPlace(mine === "invited" ? "declined-invitation" : "declined");
+    else if (answer.kind === "sign-in") toWelcome(true);
+    else if (answer.kind === "gone") setGone(true);
+    else if (answer.kind === "already") {
+      // A member or a request already: show how things are.
+      const loaded = await loadGroupInvite(browserApi(), code);
+      if (loaded.kind === "ok") setInvite(loaded.invite);
+    } else setProblem(answer.kind === "too-many" ? t.tooMany : t.failed);
+  }
+
+  async function send() {
+    setBusy(true);
+    setProblem(null);
+    await settle(await joinGroup(browserApi(), code));
+    setBusy(false);
+  }
+
   /** Back from signing up or in after tapping Join: it goes on (COURTAL-422). */
   const goOn = useEffectEvent((latest: GroupInvite) => {
     if (takeJoin(`j/${code}`) && !latest.myStatus) void send();
@@ -86,33 +116,11 @@ export function GroupInviteView({
     };
   }, [code]);
 
-  const mine: Place | null = place ?? invite.myStatus;
   useEffect(() => {
     if (place) doneTitle.current?.focus();
   }, [place]);
 
   if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
-
-  function toWelcome(expired: boolean) {
-    const { pathname } = window.location;
-    const first = pathname.split("/")[1];
-    let address = welcomeAddress(pathname, { expired, ...(isLanguage(first) ? { language: first } : {}) });
-    if (!expired) address += `${address.includes("?") ? "&" : "?"}sheet=${SIGN_UP_SHEET}`;
-    navigation.open(address);
-  }
-
-  async function settle(answer: GroupAnswer) {
-    if (answer.kind === "member") setPlace("member");
-    else if (answer.kind === "requested") setPlace("requested");
-    else if (answer.kind === "declined") setPlace(mine === "invited" ? "declined-invitation" : "declined");
-    else if (answer.kind === "sign-in") toWelcome(true);
-    else if (answer.kind === "gone") setGone(true);
-    else if (answer.kind === "already") {
-      // A member or a request already: show how things are.
-      const loaded = await loadGroupInvite(browserApi(), code);
-      if (loaded.kind === "ok") setInvite(loaded.invite);
-    } else setProblem(answer.kind === "too-many" ? t.tooMany : t.failed);
-  }
 
   async function join() {
     if (busy) return;
@@ -122,13 +130,6 @@ export function GroupInviteView({
       return;
     }
     await send();
-  }
-
-  async function send() {
-    setBusy(true);
-    setProblem(null);
-    await settle(await joinGroup(browserApi(), code));
-    setBusy(false);
   }
 
   async function answer(accept: boolean) {

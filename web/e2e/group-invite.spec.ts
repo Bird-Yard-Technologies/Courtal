@@ -76,6 +76,25 @@ async function signedIn(page: Page, baseURL: string | undefined) {
   await page.context().addCookies([{ name: "courtal_signed_in", value: "1", url: baseURL! }]);
 }
 
+/** Just signed up: the email is not confirmed yet. */
+const ANA = {
+  id: "3f2b8c1e-6d4a-4e9b-a7c2-1b5d9e0f4a63",
+  email: "ana@example.com",
+  emailConfirmedAt: null,
+  firstName: "Ana",
+  lastName: null,
+  cityId: "cluj",
+  place: null,
+  location: null,
+  mainSport: "all",
+  language: "en",
+  languageSetByHand: false,
+  avatarUrl: null,
+  sports: [],
+  signInMethods: ["email"],
+  createdAt: "2026-12-09T10:00:00Z",
+};
+
 const button = (page: Page, name: string) => page.getByRole("button", { name });
 
 test.describe("A group's link, signed out", () => {
@@ -111,13 +130,7 @@ test.describe("A group's link, signed out", () => {
     await button(page, "Ask to join").click();
     await expect(page).toHaveURL(/\/welcome\?next=/);
     await signedIn(page, baseURL);
-    await page.route("**/api/v1/me", async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: { ...(await response.json()), email: "ana@example.com", emailConfirmedAt: null },
-      });
-    });
+    await page.route("**/api/v1/me", (route) => route.fulfill({ json: ANA }));
     await page.goto("/j/V6MR");
     await expect(page.getByRole("heading", { name: "Request sent" })).toBeVisible();
     expect(server.joins).toBe(1);
