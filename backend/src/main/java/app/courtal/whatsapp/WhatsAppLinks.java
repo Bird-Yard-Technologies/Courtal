@@ -151,7 +151,12 @@ public class WhatsAppLinks implements LinkedPhones {
                 "DELETE FROM whatsapp_links WHERE " + condition + " RETURNING user_id, phone",
                 (rs, i) -> new Pair(rs.getObject("user_id", UUID.class), rs.getString("phone")),
                 arguments);
-        gone.forEach(p -> budget.unlink(p.userId(), p.phone()));
+        gone.forEach(p -> {
+            budget.unlink(p.userId(), p.phone());
+            // Turned off for an account that got them in Courtal instead. Without one, or with the next one, that
+            // no longer holds (COURTAL-389).
+            jdbc.update("DELETE FROM whatsapp_reminders_off WHERE phone = ?", p.phone());
+        });
         return !gone.isEmpty();
     }
 

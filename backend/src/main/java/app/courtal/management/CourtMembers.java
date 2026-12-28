@@ -60,6 +60,16 @@ public class CourtMembers {
                 .findFirst();
     }
 
+    /** The membership of this phone number, also one that has ended or not begun: a number has one at a venue. */
+    public Optional<Member> of(UUID venueId, String phone) {
+        return phone == null
+                ? Optional.empty()
+                : jdbc
+                        .query("SELECT * FROM court_members WHERE venue_id = ? AND phone = ?", MEMBER, venueId, phone)
+                        .stream()
+                        .findFirst();
+    }
+
     /** Everyone with a membership, also one that has ended, by name. */
     public List<Member> all(UUID venueId) {
         return jdbc.query("SELECT * FROM court_members WHERE venue_id = ? ORDER BY lower(name), id", MEMBER, venueId);
