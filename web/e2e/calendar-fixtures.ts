@@ -86,6 +86,8 @@ export type Calendar = {
   /** The venue's prices by hour and day. None: a court's own price, always. */
   prices?: Schemas["ManagedVenue"]["prices"];
   members: Schemas["CourtMember"][];
+  /** Bookings already made at a price that a membership changed. */
+  oldPrices: Schemas["MemberPrices"];
   /** What Settings reads and changes. */
   venue: Schemas["ManagedVenue"];
   /** Days the venue is closed, for a booking that repeats. */
@@ -150,6 +152,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     asked: [],
     searched: [],
     members: [],
+    oldPrices: { bookings: 0, nowRon: 0, newRon: 0 },
     venue: undefined!,
     outside: [],
   };
@@ -189,6 +192,15 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   );
   await setUpSettings(page, calendar);
   let joined = 0;
+  await page.route("**/api/v1/management/member-prices", (route) => {
+    const body = route.request().postDataJSON() as Schemas["MemberPricesCheck"];
+    const json = calendar.oldPrices;
+    if (body.change) {
+      calendar.changes.push({ call: "POST member-prices", body });
+      calendar.oldPrices = { bookings: 0, nowRon: 0, newRon: 0 };
+    }
+    return route.fulfill({ json });
+  });
   await page.route(/\/api\/v1\/management\/members(\/[^/]+)?$/, (route) => {
     const request = route.request();
     const id = new URL(request.url()).pathname.split("/")[5];

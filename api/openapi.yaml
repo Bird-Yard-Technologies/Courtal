@@ -6380,6 +6380,43 @@ paths:
         "404":
           $ref: "#/components/responses/CourtMemberNotFound"
 
+  /api/v1/management/member-prices:
+    post:
+      tags: [management-members]
+      operationId: checkMemberPrices
+      summary: The bookings a membership changed the price of
+      description: |
+        After a membership began, was renewed or ended: how many coming bookings of these phone numbers were made at a
+        price that is no longer theirs. With `change`, they get the price of today's membership. Those with something
+        collected, or with a price of the staff's own, are never counted nor changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberPricesCheck"
+            example:
+              phones: ["+40700000124"]
+      responses:
+        "200":
+          description: The bookings, as they were before a change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberPrices"
+              example:
+                bookings: 3
+                nowRon: 450
+                newRon: 390
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotAVenueAdmin"
+        "409":
+          $ref: "#/components/responses/CourtBookingConflict"
+
   /api/v1/management/prices:
     put:
       tags: [management-settings]
@@ -11468,6 +11505,40 @@ components:
           type: string
           format: date
           description: Not before `firstDay`.
+
+    MemberPricesCheck:
+      type: object
+      required: [phones]
+      properties:
+        phones:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: The member's number, and the one they had before when it changed.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 24
+        change:
+          type: boolean
+          description: Gives the bookings the new price. Only counts them when left out.
+
+    MemberPrices:
+      type: object
+      required: [bookings, nowRon, newRon]
+      properties:
+        bookings:
+          type: integer
+          format: int32
+          description: How many coming unpaid bookings would cost something else.
+        nowRon:
+          type: integer
+          format: int32
+          description: What they cost together.
+        newRon:
+          type: integer
+          format: int32
+          description: What they cost together with the membership as it is now.
 
     ManagedPrices:
       type: object

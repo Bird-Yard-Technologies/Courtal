@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
@@ -13,7 +14,9 @@ import { closing, Button, ChoiceRow, Notice, TextField, type NoticeContent } fro
 import { MemberPanel } from "./MemberPanel";
 import { dayText, daysBetween, shownOf, standingOf, type Shown } from "./members";
 import styles from "./members.module.css";
-import { loadAllMembers } from "./save";
+import { loadAllMembers, memberPrices } from "./save";
+
+type OldPrices = { name: string; phones: string[]; bookings: number; nowRon: number; newRon: number };
 
 /** The customers with an "abonament", who pay the members' price (COURTAL-299). */
 export function MembersScreen() {
@@ -27,6 +30,8 @@ export function MembersScreen() {
   const [panel, setPanel] = useState<{ member: CourtMember | null; key: number } | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
+  /** Bookings already made at a price that the membership changed. */
+  const [old, setOld] = useState<OldPrices | null>(null);
   const today = bucharestToday();
 
   useEffect(() => {
@@ -42,8 +47,26 @@ export function MembersScreen() {
   function done(message: string, edit: (members: CourtMember[]) => CourtMember[]) {
     setMembers((now) => now && edit(now));
     setPanel(null);
+    say(message);
+  }
+
+  function say(message: string, bad = false) {
     notices.current += 1;
-    setNotice({ id: notices.current, message });
+    setNotice({ id: notices.current, message, bad });
+  }
+
+  /** Asks whether the bookings this customer already has get the price of the membership as it is now. */
+  async function askPrices(name: string, numbers: (string | undefined)[]) {
+    const phones = [...new Set(numbers.filter((number) => number !== undefined))];
+    const outcome = await memberPrices(phones);
+    if (outcome.status === "done" && outcome.value.bookings > 0) setOld({ name, phones, ...outcome.value });
+  }
+
+  async function changePrices({ phones }: OldPrices) {
+    setOld(null);
+    const outcome = await memberPrices(phones, true);
+    if (outcome.status === "done") say(t.pricesChanged);
+    else say(messages.management.actionFailed, true);
   }
 
   const list = members ? shownOf(members, { shown, text, today, language }) : [];
@@ -134,15 +157,44 @@ export function MembersScreen() {
           today={today}
           onClose={() => setPanel(null)}
           onNewer={setMembers}
-          onSaved={(saved) =>
+          onSaved={(saved) => {
+            const before = members?.find(({ id }) => id === saved.id);
             done(
               members?.some(({ id }) => id === saved.id) ? messages.management.changesSaved : t.added,
               (now) => [...now.filter(({ id }) => id !== saved.id), saved],
-            )
-          }
-          onDeleted={() => done(t.deleted, (now) => now.filter(({ id }) => id !== panel.member?.id))}
+            );
+            void askPrices(saved.name, [saved.phone, before?.phone]);
+          }}
+          onDeleted={() => {
+            done(t.deleted, (now) => now.filter(({ id }) => id !== panel.member?.id));
+            if (panel.member) void askPrices(panel.member.name, [panel.member.phone]);
+          }}
         />
       )}
+      <ConfirmDialog
+        open={old !== null}
+        title={t.oldPricesTitle}
+        body={
+          old
+            ? format(
+                plural(
+                  old.bookings,
+                  { one: t.oldPricesOne, other: t.oldPricesOther, many: t.oldPricesMany },
+                  language,
+                ),
+                {
+                  name: old.name,
+                  now: format(messages.management.lei, { n: old.nowRon }),
+                  then: format(messages.management.lei, { n: old.newRon }),
+                },
+              )
+            : ""
+        }
+        cancelLabel={t.keepPrices}
+        confirmLabel={t.changePrices}
+        onCancel={() => setOld(null)}
+        onConfirm={() => old && void changePrices(old)}
+      />
     </>
   );
 }

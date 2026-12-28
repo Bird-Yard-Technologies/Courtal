@@ -227,3 +227,23 @@ test("a colleague's renewal is not undone, and a member they deleted can be adde
   await expect(panel(page)).toHaveCount(0);
   expect(calendar.members.at(-1)).toMatchObject({ name: "Ionescu Dan", lastDay: "2027-10-31" });
 });
+
+test("a renewal offers the new price for the bookings already made (COURTAL-408)", async ({ page }) => {
+  const calendar = await start(page);
+  calendar.oldPrices = { bookings: 3, nowRon: 450, newRon: 390 };
+  await page.goto("/members");
+  await page.getByRole("button", { name: /Radu P./ }).click();
+  await page.getByRole("button", { name: "12 luni" }).click();
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Schimbi prețul rezervărilor deja făcute?" });
+  await expect(ask).toContainText(
+    "Radu P. are 3 rezervări neplătite la prețul vechi, în total 450 lei. Cu abonamentul de acum, costă 390 lei.",
+  );
+  await expectLayoutOk(page, { within: "dialog[open]" });
+  await ask.getByRole("button", { name: "Schimbă prețul" }).click();
+  await expect(page.getByText("Rezervările au prețul nou")).toBeVisible();
+  expect(calendar.changes.at(-1)).toEqual({
+    call: "POST member-prices",
+    body: { phones: ["+40700000127"], change: true },
+  });
+});
