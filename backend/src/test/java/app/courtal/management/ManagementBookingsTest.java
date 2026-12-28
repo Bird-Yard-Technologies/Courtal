@@ -805,6 +805,58 @@ class ManagementBookingsTest extends ManagementTestSupport {
                 .containsExactly(cash, card, other);
     }
 
+    /** COURTAL-377. */
+    @Test
+    void aBookingFromBeforeTheMembershipTakesItsPriceWhenAsked() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = store.addCourt(ana.venueId(), "Teren 1", List.of("tennis"), null, null, 150);
+        String prices = """
+                {"prices": [{"weekdays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "fromTime": "00:00",
+                 "toTime": "24:00", "perHourRon": 150, "memberPerHourRon": 130}], "extras": []}""";
+        ok(call(ana.token(), "PUT", "/api/v1/management/prices", (ObjectNode) json.readTree(prices)));
+        JsonNode b = json.readTree(call(
+                        ana.token(),
+                        "POST",
+                        "/api/v1/management/bookings",
+                        json.createObjectNode()
+                                .put("customerName", "Pop A.")
+                                .put("customerPhone", "0700 000 199")
+                                .put("courtId", court.toString())
+                                .put("startsAt", at(day, "18:00"))
+                                .put("lengthMinutes", 60))
+                .body());
+        assertThat(b.path("priceRon").asInt()).isEqualTo(150);
+        assertThat(call(
+                                ana.token(),
+                                "POST",
+                                "/api/v1/management/members",
+                                json.createObjectNode()
+                                        .put("name", "Pop A.")
+                                        .put("phone", "0700 000 199")
+                                        .put("firstDay", day.toString())
+                                        .put("lastDay", day.plusDays(30).toString()))
+                        .statusCode())
+                .isEqualTo(201);
+        String path = "/api/v1/management/bookings/" + b.path("id").asString();
+        assertThat(ok(call(ana.token(), "GET", path, null)).path("priceRon").asInt())
+                .as("stays")
+                .isEqualTo(150);
+        b = ok(call(
+                ana.token(),
+                "PATCH",
+                path,
+                json.createObjectNode().put("version", 1).put("usualPrice", true)));
+        assertThat(b.path("priceRon").asInt()).isEqualTo(130);
+        assertThat(b.path("member").asBoolean()).isTrue();
+
+        // Also once it is cancelled, and never another venue's.
+        ok(call(
+                ana.token(), "POST", path + "/cancel", json.createObjectNode().put("version", 2)));
+        assertThat(ok(call(ana.token(), "GET", path, null)).path("status").asString())
+                .isEqualTo("cancelled");
+        assertProblem(call(admin("dan").token(), "GET", path, null), 404, "booking-not-found");
+    }
+
     @Test
     void theStaffsOwnPriceStaysUntilTheyOrThePlayerChangeIt() throws Exception {
         Admin ana = admin("ana");

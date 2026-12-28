@@ -170,6 +170,12 @@ class BookingsController implements ManagementBookingsApi {
     }
 
     @Override
+    public ResponseEntity<CourtBookingDto> getCourtBooking(UUID bookingId) {
+        return ResponseEntity.ok(booking(
+                bookings.own(admins.venueOf(CurrentUser.id()), bookingId, "booking", "booking-not-found")));
+    }
+
+    @Override
     public ResponseEntity<CourtBookingDto> updateCourtBooking(UUID bookingId, CourtBookingPatchDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
         CalendarBookings.BookingChange change = new CalendarBookings.BookingChange(

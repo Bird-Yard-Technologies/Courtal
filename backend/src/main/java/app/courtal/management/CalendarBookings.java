@@ -238,8 +238,9 @@ public class CalendarBookings {
         String name =
                 c.customerName() == null ? b.customerName() : c.customerName().strip();
         String phone = c.customerPhone() == null ? b.customerPhone() : phone(c.customerPhone());
-        // A membership that ended or was added since does not touch a booking that stays where it is.
-        boolean member = moved || !Objects.equals(phone, b.customerPhone())
+        // A membership that ended or was added since does not touch a booking that stays where it is, until the staff
+        // ask for the venue's price (COURTAL-377).
+        boolean member = moved || c.usualPrice() || !Objects.equals(phone, b.customerPhone())
                 ? members.on(venueId, phone, starts).isPresent()
                 : b.member();
         // A price of the staff's own stays until they change it, also when the booking moves.
