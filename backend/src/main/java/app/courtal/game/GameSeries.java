@@ -235,6 +235,13 @@ public class GameSeries {
         return dto(row(s.id()));
     }
 
+    /** No more games are added. The ones already created stay. */
+    void end(UUID seriesId) {
+        jdbc.update(
+                "UPDATE game_series SET status = 'ended', updated_at = :now WHERE id = :id AND status <> 'ended'",
+                Map.of("now", Timestamp.from(clock.instant()), "id", seriesId));
+    }
+
     SeriesDto dto(UUID seriesId) {
         Row s = seriesId == null ? null : row(seriesId);
         return s == null ? null : dto(s);

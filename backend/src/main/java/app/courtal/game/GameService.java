@@ -54,6 +54,7 @@ public class GameService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final GameSeries series;
+    private final CostSplits costs;
     private final GameCourts courts;
     private final PlayedWith playedWith;
     private final Blocks blocks;
@@ -66,6 +67,7 @@ public class GameService {
             ApplicationEventPublisher events,
             Clock clock,
             GameSeries series,
+            CostSplits costs,
             GameCourts courts,
             PlayedWith playedWith,
             Blocks blocks) {
@@ -76,6 +78,7 @@ public class GameService {
         this.events = events;
         this.clock = clock;
         this.series = series;
+        this.costs = costs;
         this.courts = courts;
         this.playedWith = playedWith;
         this.blocks = blocks;
@@ -219,6 +222,7 @@ public class GameService {
         }
         courts.set(organiserId, game, input.getCourtBooking(), place);
         games.saveAndFlush(game);
+        costs.takeOver(game.getId());
 
         List<UUID> named = accounts(plan);
         List<UUID> added = named.stream().filter(id -> !alreadyIn.contains(id)).toList();
@@ -241,15 +245,16 @@ public class GameService {
     /** The court it may have booked stays the organiser's. */
     @Transactional
     public Game cancel(UUID organiserId, UUID gameId) {
-        return cancel(organiserId, gameId, false);
+        return cancel(organiserId, gameId, false, false);
     }
 
     /**
      * The game leaves every list and its link says it is cancelled. Cancelling twice changes nothing. Its court is
-     * cancelled too with {@code cancelCourt}, or stays the organiser's booking.
+     * cancelled too with {@code cancelCourt}, or stays the organiser's booking. With {@code endSeries} no more games of
+     * its series are added; without it the series goes on.
      */
     @Transactional
-    public Game cancel(UUID organiserId, UUID gameId, boolean cancelCourt) {
+    public Game cancel(UUID organiserId, UUID gameId, boolean cancelCourt, boolean endSeries) {
         Game game = owned(organiserId, gameId);
         if (game.getStatus() == GameStatus.scheduled) {
             courts.gameCancelled(game, cancelCourt);
@@ -257,6 +262,9 @@ public class GameService {
             games.saveAndFlush(game);
             record(game.getId(), organiserId, "cancelled", Map.of());
             events.publishEvent(new GameEvents.GameCancelled(game.getId(), organiserId));
+        }
+        if (endSeries && game.getSeriesId() != null) {
+            series.end(game.getSeriesId());
         }
         return game;
     }

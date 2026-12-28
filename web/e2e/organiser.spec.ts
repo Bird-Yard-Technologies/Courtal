@@ -70,6 +70,8 @@ type Server = {
     paymentDetails: string | null;
     requestsSentAt: string | null;
     paid: Record<string, boolean>;
+    /** What else the split says about a player, by first name. */
+    more?: Record<string, object>;
     calls: string[];
   };
 };
@@ -122,6 +124,7 @@ const costSplit = (server: Server) => {
         firstName: p.firstName,
         paid: paid[p.membershipId] ?? false,
         requested: requestsSentAt !== null && p.userId !== null,
+        ...server.cost.more?.[p.firstName],
       })),
   };
 };
@@ -913,6 +916,33 @@ test.describe("Split the cost (COURTAL-94)", () => {
     await expectLayoutOk(page, { within: SHEET });
     const results = await new AxeBuilder({ page }).include(SHEET).analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("shows what was paid when the share changed since, until it is settled (COURTAL-395)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    const [vlad, mara] = ["Vlad", "Mara"].map(
+      (name) => server.players.find((p) => p.firstName === name)!.membershipId,
+    );
+    server.cost.priceRon = 300;
+    server.cost.method = "cash";
+    server.cost.paid = { [vlad]: true, [mara]: true };
+    server.cost.more = {
+      Vlad: { inSplit: true, paidRon: 150, differenceRon: 50 },
+      Mara: { inSplit: false, left: true, lateLeaver: false, paidRon: 100, differenceRon: 100 },
+    };
+    await openSheet(page);
+    await expect(cost(page)).toContainText("Paid 150 RON, give back 50 RON");
+    await expect(cost(page)).toContainText("Paid 100 RON, give back 100 RON");
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+
+    server.cost.more.Vlad = { inSplit: true, paidRon: 100, differenceRon: 0 };
+    await cost(page).getByRole("button", { name: "Vlad, the difference is settled" }).click();
+    await expect(cost(page).getByText("Paid 150 RON")).toHaveCount(0);
+    await cost(page).getByRole("button", { name: "Mara, I gave the money back" }).click();
+    await expect.poll(() => server.cost.calls.slice(-2)).toEqual([`paid ${vlad}`, `not paid ${mara}`]);
   });
 
   test("marks players as paid and not paid", async ({ page, baseURL }) => {

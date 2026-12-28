@@ -991,6 +991,20 @@ test.describe("Your share of the cost (COURTAL-94)", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("says what changed since you paid, and before you leave whom to ask about it (COURTAL-395)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL, "accepted");
+    server.payment = { ...PAYMENT, paid: true, paidRon: 34, differenceRon: 5 };
+    await page.goto(`/games?sheet=game:${GAME_ID}`);
+    await expect(share(page)).toContainText("You paid 34 RON. Vlad gives you back 5 RON.");
+    await sheet(page).getByRole("button", { name: "Leave this game" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Leave this game?" })).toContainText(
+      "You already paid 34 RON. Talk to Vlad about the money.",
+    );
+  });
+
   test("shows the IBAN for a bank transfer, and that the organiser marked you as paid", async ({
     page,
     baseURL,

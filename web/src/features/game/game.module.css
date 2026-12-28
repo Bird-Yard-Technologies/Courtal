@@ -1088,6 +1088,13 @@ button.player:focus-visible {
   color: var(--color-ink-2);
 }
 
+.leavePaid {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
 /* The organiser's choice to count a late leaver in the split, under their row. */
 .include {
   display: flex;

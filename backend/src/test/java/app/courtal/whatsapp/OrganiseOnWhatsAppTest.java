@@ -76,9 +76,13 @@ class OrganiseOnWhatsAppTest extends GameTestSupport {
         store.setWhatsApp(venue, true);
     }
 
+    /** A series this class makes, taken out again: other tests read every series. */
+    private static final UUID SERIES = UUID.fromString("5e41e500-0000-4000-8000-000000000395");
+
     @AfterEach
     void forget() {
         jdbc.update("DELETE FROM games");
+        jdbc.update("DELETE FROM game_series WHERE id = ?", SERIES);
         jdbc.update("DELETE FROM managed_venues WHERE id = ?", venue);
         jdbc.update("DELETE FROM whatsapp_chats");
         jdbc.update("DELETE FROM ai_links");
@@ -238,6 +242,29 @@ class OrganiseOnWhatsAppTest extends GameTestSupport {
         assertThat(say("da")).isEqualTo("Gata, am anulat jocul și terenul.");
         assertThat(myGames()).isEmpty();
         assertThat(courts()).isZero();
+    }
+
+    @Test
+    void cancellingAGameThatRepeatsAsksAboutTheLaterOnes() throws Exception {
+        assertThat(tool("organise_game", singles("book_court", false))).isNull();
+        say("da");
+        String id = theGame().get("id").asString();
+        jdbc.update("""
+                INSERT INTO game_series (id, organiser_id, repeat, status, next_day, start_time, template,
+                                         created_at, updated_at)
+                VALUES (?, (SELECT organiser_id FROM games WHERE id = ?::uuid), 'weekly', 'active',
+                        CURRENT_DATE + 8, '19:00',
+                        '{"positionsEnabled": false, "openToEveryone": false, "lengthMinutes": 90}', now(), now())
+                """, SERIES, id);
+        jdbc.update("UPDATE games SET series_id = ?, repeat = 'weekly' WHERE id = ?::uuid", SERIES, id);
+
+        assertThat(tool("cancel_game", Map.of("game_id", id))).contains("only this one or the later ones");
+        assertThat(tool("cancel_game", Map.of("game_id", id, "end_series", true)))
+                .isNull();
+        assertThat(sender.last().body()).endsWith("Se opresc și jocurile următoare.");
+        assertThat(say("da")).isEqualTo("Gata, am anulat jocul. Nu se mai adaugă alte jocuri.");
+        assertThat(jdbc.queryForObject("SELECT status FROM game_series WHERE id = ?", String.class, SERIES))
+                .isEqualTo("ended");
     }
 
     @Test
