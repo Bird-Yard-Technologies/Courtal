@@ -27,7 +27,8 @@ class DemoCalendar implements VenueCalendar {
     static final UUID VENUE_ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
     private static final LocalTime OPENS = LocalTime.of(8, 0);
     private static final LocalTime CLOSES = LocalTime.of(22, 0);
-    private static final LocalDate CLOSED = LocalDate.of(2026, 12, 20);
+    /** The Sunday of the tests' week, unless a test closes another day. */
+    LocalDate closed = LocalDate.of(2026, 12, 20);
 
     static final Venue VENUE = new Venue(
             VENUE_ID,
@@ -88,8 +89,8 @@ class DemoCalendar implements VenueCalendar {
     public Info info(UUID venueId, LocalDate day) {
         List<DayInfo> days = new ArrayList<>();
         for (LocalDate d = day; d.isBefore(day.plusWeeks(1)); d = d.plusDays(1)) {
-            boolean closed = d.equals(CLOSED);
-            days.add(new DayInfo(d, closed ? List.of() : List.of("08:00-22:00"), closed ? "Turneu" : null));
+            boolean shut = d.equals(closed);
+            days.add(new DayInfo(d, shut ? List.of() : List.of("08:00-22:00"), shut ? "Turneu" : null));
         }
         List<PriceInfo> prices =
                 List.of(new PriceInfo("08:00-18:00", 100, 100), new PriceInfo("18:00-22:00", 140, 120));
@@ -121,7 +122,7 @@ class DemoCalendar implements VenueCalendar {
         }
         Instant now = clock.instant();
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
-        if (day.equals(CLOSED)
+        if (day.equals(closed)
                 || day.isBefore(today)
                 || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
             return List.of();
