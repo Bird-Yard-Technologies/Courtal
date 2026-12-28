@@ -44,7 +44,7 @@ export function failureOf(status: number, problem: Problem | undefined, tokenCal
     const named = (problem?.errors ?? []).map((error) => error.field);
     const email = named.includes("email");
     const password = named.includes("password") || named.includes("newPassword");
-    if (fields.includes("firstName")) return { why: "fields", fields: { firstName: true, email, password } };
+    if (named.includes("firstName")) return { why: "fields", fields: { firstName: true, email, password } };
     return email || password ? { why: "fields", fields: { email, password } } : { why: "failed" };
   }
   // Google sign-in to an account whose email was never confirmed (decision D29, Q1).

@@ -104,7 +104,7 @@ describe("sign-in calls", () => {
   it("tells the failures apart", async () => {
     document.cookie = "XSRF-TOKEN=token-1; path=/";
     const taken = backend(409, problem("email-taken", 409));
-    expect(await signUp("ana@example.com", "correct-horse-battery", "en", taken.api)).toEqual({
+    expect(await signUp("Ana", "ana@example.com", "correct-horse-battery", "en", taken.api)).toEqual({
       ok: false,
       why: "email-taken",
     });
@@ -134,6 +134,11 @@ describe("failureOf", () => {
     });
     expect(failureOf(400, body)).toEqual({ why: "fields", fields: { email: false, password: true } });
     const reset = problem("validation", 400, { errors: [{ field: "newPassword", message: "Too short." }] });
+    const name = { ...body, errors: [{ field: "firstName", message: "Leave it out." }] };
+    expect(failureOf(400, name)).toEqual({
+      why: "fields",
+      fields: { firstName: true, email: false, password: false },
+    });
     expect(failureOf(400, reset, true)).toEqual({ why: "fields", fields: { email: false, password: true } });
   });
 
@@ -199,7 +204,8 @@ describe("a new session", () => {
   it("marks the browser as signed in, however the person signed in", async () => {
     for (const call of [
       (api: ReturnType<typeof backend>["api"]) => signIn("ana@example.com", "correct-horse", api),
-      (api: ReturnType<typeof backend>["api"]) => signUp("ana@example.com", "correct-horse", "en", api),
+      (api: ReturnType<typeof backend>["api"]) =>
+        signUp("Ana", "ana@example.com", "correct-horse", "en", api),
       (api: ReturnType<typeof backend>["api"]) => signInWithGoogle("id-token", api),
     ]) {
       forgetSession();
