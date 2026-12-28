@@ -149,9 +149,20 @@ class OpenAIVoiceLine implements VoiceLine {
         ObjectNode input = audio.putObject("input");
         input.putObject("noise_reduction").put("type", "near_field");
         // For the words on the player's screen, and to hear a plain "no" (VoiceConversation).
-        input.putObject("transcription").put("model", transcribeModel).put("language", setup.language());
+        ObjectNode transcription = input.putObject("transcription").put("model", transcribeModel);
+        // The newer ones take a list instead of one language; without either, a model finds out for itself. The
+        // language of
+        // the player's screen is no hint: many who speak Romanian have it in English.
+        if (transcribeModel.startsWith("gpt-transcribe") || transcribeModel.startsWith("gpt-live-transcribe")) {
+            transcription.putArray("languages").add("ro").add("en");
+            if (!setup.names().isEmpty()) {
+                ArrayNode names = transcription.putArray("keywords");
+                setup.names().forEach(names::add);
+            }
+        }
         input.putObject("turn_detection")
-                .put("type", "server_vad")
+                // Waits when a sentence is not finished ("mâine seară la ora..."), which a pause alone would cut off.
+                .put("type", "semantic_vad")
                 .put("create_response", true)
                 .put("interrupt_response", true);
         audio.putObject("output").put("voice", voice);

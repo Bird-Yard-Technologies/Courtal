@@ -21,10 +21,11 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import { useMe } from "@/lib/me";
-import { bucharestDate, longDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, longDate } from "@/lib/dates";
 import { useToday } from "@/lib/use-today";
 
 import { BOOKING_SHEET, span } from "../booking/booking";
+import { SameTime } from "../booking/SameTime";
 import { openChat } from "../chat/open-chat";
 import { rememberReported, REPORT_SHEET } from "../safety/ReportSheet";
 import { reportParam } from "../safety/safety-api";
@@ -34,6 +35,7 @@ import { offerPush } from "../notifications/push-offer";
 import {
   askLabel,
   calendarUrl,
+  canStillJoin,
   closedNote,
   courtMoved,
   heroDate,
@@ -46,13 +48,15 @@ import {
   preferredPick,
   problemMessage,
   showsPicker,
+  waits,
   sportImage,
   spotOffers,
+  timeLabel,
   validPick,
   type GameDetail,
   type PlayerRow,
 } from "./detail";
-import { MyPaymentBlock } from "./CostSplit";
+import { MyPaymentBlock, PaidBeforeLeaving } from "./CostSplit";
 import { noteStatus } from "./my-status";
 import { myGamesChanged } from "./my-games";
 import { SignUpFooter } from "./SignUpFooter";
@@ -97,7 +101,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   // Set further down, once the organiser's own game is there: asks for it again while players have yet
   // to confirm, so a confirmation shows on the open sheet.
   const refreshOwn = useRef(() => {});
-  const { detail, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
+  const { detail, gone, reload, patch, replace } = useGameDetail(gameId, open, (loaded) => {
     if (noteStatus(loaded.id, loaded.myStatus)) {
       showToast(format(t.accepted, { name: loaded.organiser.firstName }));
       myGamesChanged();
@@ -145,6 +149,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
   async function ask(game: GameDetail) {
     const { ready } = askLabel(game, picked, reference, t);
     if (!ready || busy) return;
+    if (waits(game, picked)) return waitForSpot(game);
     setBusy(true);
     try {
       const api = browserApi();
@@ -173,7 +178,34 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
     }
   }
 
-  /** Cancels your request, or leaves the game. */
+  /** Waits for a spot of a full game or position (COURTAL-424). */
+  async function waitForSpot(game: GameDetail) {
+    setBusy(true);
+    try {
+      const api = browserApi();
+      const { data, error, response } = await api.POST("/api/v1/games/{gameId}/waiting-list", {
+        params: { path: { gameId: game.id } },
+        body: { positionId: game.positionsEnabled ? picked : null },
+        headers: await csrfHeaders(api),
+      });
+      if (data) {
+        patch({ myStatus: "reserve", myReservePlace: data.place });
+        noteStatus(game.id, "reserve");
+        myGamesChanged();
+      } else {
+        const message =
+          response.status === 401 ? t.signIn : problemMessage((error as Problem)?.type, t.waitFailed, t);
+        if (message) showToast(message);
+      }
+      await reload();
+    } catch {
+      showToast(t.waitFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Cancels your request, stops waiting, or leaves the game. */
   async function giveUpSpot(game: GameDetail, kind: "cancel" | "leave") {
     if (busy) return;
     setBusy(true);
@@ -192,7 +224,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
           return;
         }
         // Accepted, or no longer a request: the sheet now shows how things are.
-        if (now.detail.myStatus !== "requested") return;
+        if (now.detail.myStatus !== game.myStatus) return;
       }
       const api = browserApi();
       const { error, response } = await api.DELETE("/api/v1/games/{gameId}/my-spot", {
@@ -200,7 +232,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         headers: await csrfHeaders(api),
       });
       if (response.ok) {
-        showToast(kind === "cancel" ? t.requestCancelled : t.left);
+        showToast(
+          kind === "leave" ? t.left : game.myStatus === "reserve" ? t.stoppedWaiting : t.requestCancelled,
+        );
         // You are out: show it at once, also if the game cannot be loaded again just now.
         patch({ myStatus: null });
         noteStatus(game.id, null);
@@ -243,6 +277,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
         noteStatus(game.id, data.myStatus);
         replace(data);
         myGamesChanged();
+        // Where the organiser accepts each player, taking it only asks (COURTAL-424): the sheet says so.
+        if (data.myStatus === "requested") return;
         showToast(t.tookSpot);
         openChat(game.id);
         return;
@@ -366,7 +402,15 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       <>
         {/* "Get told when you are accepted?", right above "Waiting for ..." so it shows without scrolling */}
         {game.myStatus === "requested" ? <PushAsk moment="asked" gameId={game.id} space="below" /> : null}
-        {game.signUp && game.status === "scheduled" ? (
+        {canStillJoin(game) && game.startsAt && game.endsAt ? (
+          <SameTime
+            day={bucharestDate(game.startsAt)}
+            time={bucharestTime(game.startsAt)}
+            lengthMinutes={(Date.parse(game.endsAt) - Date.parse(game.startsAt)) / 60_000}
+            exceptGameId={game.id}
+          />
+        ) : null}
+        {game.signUp && game.status === "scheduled" && game.myStatus !== "requested" ? (
           <SignUpFooter
             game={{ ...game, signUp: game.signUp }}
             picked={picked}
@@ -387,6 +431,7 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
             game={game}
             picked={picked}
             busy={busy}
+            offering={offering}
             reference={reference}
             onAsk={() => ask(game)}
             onCancel={() => giveUpSpot(game, "cancel")}
@@ -406,7 +451,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
       height={90}
       footer={footer}
     >
-      {detail === null ? (
+      {detail === null && gone ? <p className={styles.failed}>{t.gone}</p> : null}
+      {detail === null && !gone ? (
         <LoadFailed className={styles.failed} text={t.failed} onRetry={() => void reload()} />
       ) : null}
       {game ? (
@@ -479,6 +525,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
             {game.courtBooking && game.status === "scheduled" ? (
               <CourtLine game={game} court={game.courtBooking} />
             ) : null}
+            {game.courtCancelled ? (
+              <p className={styles.courtMoved}>{mine ? t.courtCancelledYours : t.courtCancelled}</p>
+            ) : null}
             {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
             {game.notes ? (
               <section className={styles.notes} aria-labelledby={`notes-${game.id}`}>
@@ -499,6 +548,10 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 </div>
                 <p className={styles.notesText}>{game.notes}</p>
               </section>
+            ) : null}
+
+            {!game.startsAt && game.status === "scheduled" ? (
+              <PlayersTimes game={game} mine={mine} reference={reference} />
             ) : null}
 
             {mine ? (
@@ -522,7 +575,8 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
                 options={pickablePositions(game, reference).map((p) => ({
                   value: p.positionId,
                   label: p.label,
-                  detail: openCount(p.open, t, language),
+                  detail:
+                    p.open <= 0 && !game.groupId ? messages.invite.full : openCount(p.open, t, language),
                 }))}
                 value={picked}
                 onChange={(positionId) => setPicks((all) => ({ ...all, [game.id]: positionId }))}
@@ -563,7 +617,9 @@ export function GameSheet({ reference }: { reference: GameSheetReference }) {
               setConfirmLeave(false);
               void giveUpSpot(game, "leave");
             }}
-          />
+          >
+            {confirmLeave ? <PaidBeforeLeaving game={game} /> : null}
+          </ConfirmDialog>
         </>
       ) : null}
     </Sheet>
@@ -578,6 +634,7 @@ function Footer({
   game,
   picked,
   busy,
+  offering,
   reference,
   onAsk,
   onCancel,
@@ -587,6 +644,8 @@ function Footer({
   game: GameDetail;
   picked: string | null;
   busy: boolean;
+  /** A spot is offered to you right above: the note about waiting would repeat it. */
+  offering: boolean;
   reference: GameSheetReference;
   onAsk: () => void;
   onCancel: () => void;
@@ -602,7 +661,9 @@ function Footer({
   if (game.myStatus === "requested") {
     return (
       <div className={styles.pending} aria-live="polite">
-        <span className={styles.pendingText}>{format(t.waiting, { name: game.organiser.firstName })}</span>
+        <span className={styles.pendingText}>
+          {format(game.spotsOpen > 0 ? t.waiting : t.waitingFull, { name: game.organiser.firstName })}
+        </span>
         <button
           type="button"
           className={styles.rowButton}
@@ -611,6 +672,21 @@ function Footer({
           onClick={onCancel}
         >
           {t.cancel}
+        </button>
+      </div>
+    );
+  }
+
+  // On the waiting list of a full game (COURTAL-424); a group's game has its own words (SignUpFooter).
+  if (game.myStatus === "reserve") {
+    return (
+      <div className={styles.pending} aria-live="polite">
+        <span className={styles.pendingText}>
+          {format(t.waitingPlace, { n: game.myReservePlace ?? 1 })}
+          {offering ? null : <span className={styles.signUpLine}>{t.waitingNote}</span>}
+        </span>
+        <button type="button" className={styles.rowButton} disabled={busy} onClick={onCancel}>
+          {t.stopWaiting}
         </button>
       </div>
     );
@@ -683,13 +759,17 @@ function Footer({
 
   // Cancelled, over, full or without a time: it says why, instead of a button that cannot work.
   const closed = closedNote(game, t);
-  if (closed) return <p className={styles.closed}>{closed}</p>;
+  const wait = waits(game, picked);
+  if (closed && !wait) return <p className={styles.closed}>{closed}</p>;
 
   const { label, ready } = askLabel(game, picked, reference, t);
   return (
-    <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={onAsk}>
-      {label}
-    </Button>
+    <>
+      {closed ? <p className={styles.closed}>{closed}</p> : null}
+      <Button fullWidth disabled={!ready || busy} aria-busy={busy || undefined} onClick={onAsk}>
+        {label}
+      </Button>
+    </>
   );
 }
 
@@ -810,5 +890,47 @@ function ChatIcon() {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+/**
+ * A game without a time: when its players can play, the time that suits most of them first (COURTAL-382). The
+ * organiser picks the hour from it, by editing the game.
+ */
+function PlayersTimes({
+  game,
+  mine,
+  reference,
+}: {
+  game: GameDetail;
+  mine: boolean;
+  reference: GameSheetReference;
+}) {
+  const t = useMessages().gameSheet;
+  const language = useLanguage();
+  const times = game.playersTimes ?? [];
+  if (!times.length && !mine) return null;
+  return (
+    <section aria-labelledby={`times-${game.id}`}>
+      <h3 id={`times-${game.id}`} className={styles.orgLine}>
+        {t.whenTheyCan}
+      </h3>
+      {times.length ? (
+        <ul className={`${styles.players} ${styles.times}`} aria-labelledby={`times-${game.id}`}>
+          {times.map((time) => (
+            <li key={`${time.day} ${time.timeWindowId}`}>
+              <span className={styles.playerText}>
+                <span className={styles.playerName}>{timeLabel(time, reference, language)}</span>
+                <span className={styles.playerSub}>{time.firstNames.join(", ")}</span>
+              </span>
+              <span className={styles.timeCount}>
+                {format(t.canOf, { n: time.firstNames.length, total: game.playersWithTimes ?? 0 })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {mine ? <p className={styles.timesNote}>{times.length ? t.pickTheHour : t.nobodyPicked}</p> : null}
+    </section>
   );
 }

@@ -33,6 +33,22 @@ export type SheetProps = {
   children: ReactNode | ((param: string | undefined) => ReactNode);
 };
 
+/**
+ * Puts the sheets that belong above this one back on top of it. The browser lets only the dialog opened last be used,
+ * and after a refresh or from a link several open at once, in the page's order and not the stack's (COURTAL-365).
+ */
+function raise(entries: readonly string[]) {
+  for (const entry of entries) {
+    const above = document.querySelector<HTMLDialogElement>(
+      `dialog[data-sheet="${parseEntry(entry).name}"][open]`,
+    );
+    if (!above) continue;
+    above.close();
+    above.showModal();
+    above.focus();
+  }
+}
+
 /** How long to wait for the closing animation before removing the sheet anyway. */
 const CLOSE_FALLBACK_MS = 800;
 
@@ -92,6 +108,12 @@ export function Sheet({
     isTop,
   );
 
+  // The sheets over this one, for when it opens after them.
+  const above = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    above.current = present ? stack.slice(index + 1) : [];
+  });
+
   // Open: show the modal dialog, move focus into it, then start the animation on the next frames.
   useLayoutEffect(() => {
     const el = dialog.current;
@@ -100,6 +122,7 @@ export function Sheet({
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       el.showModal();
       el.focus();
+      raise(above.current);
     }
     let second = 0;
     const first = requestAnimationFrame(() => {
@@ -150,6 +173,7 @@ export function Sheet({
       data-sheet={name}
       data-state={state}
       data-covered={covered || undefined}
+      data-level={present ? index : undefined}
       data-desktop={desktop}
       aria-labelledby={titleId}
       tabIndex={-1}
@@ -163,6 +187,8 @@ export function Sheet({
       }}
       onClose={(event) => {
         if (event.target !== event.currentTarget) return;
+        // Only put back on top of another sheet.
+        if (event.currentTarget.open) return;
         // The browser closed it on its own (some do after repeated Escapes): keep the URL in step.
         if (present) {
           finish();

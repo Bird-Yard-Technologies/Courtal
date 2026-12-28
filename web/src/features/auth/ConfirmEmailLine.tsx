@@ -6,6 +6,8 @@ import { showToast } from "@/components/chrome";
 import { format } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 
+import { useMe } from "@/lib/me";
+
 import { sendEmailConfirmation } from "./auth-api";
 import styles from "./auth.module.css";
 
@@ -13,7 +15,7 @@ import styles from "./auth.module.css";
  * The one line on Profile while the email is not confirmed (COURTAL-168): notification emails start once
  * it is, with "Send the link again".
  */
-export function ConfirmEmailLine({ email }: { email: string }) {
+export function ConfirmEmailLine({ email, text }: { email: string; text?: string }) {
   const t = useMessages().confirmEmail;
   const [busy, setBusy] = useState(false);
 
@@ -27,7 +29,7 @@ export function ConfirmEmailLine({ email }: { email: string }) {
 
   return (
     <p className={styles.confirmLine}>
-      <span className={styles.confirmText}>{format(t.profileLine, { email })}</span>
+      <span className={styles.confirmText}>{text ?? format(t.profileLine, { email })}</span>
       <button
         type="button"
         className={styles.confirmSend}
@@ -39,4 +41,12 @@ export function ConfirmEmailLine({ email }: { email: string }) {
       </button>
     </p>
   );
+}
+
+/** After joining, while the email is not confirmed: what they would miss (COURTAL-422). Only for somebody signed in. */
+export function ConfirmEmailToHear() {
+  const t = useMessages().confirmEmail;
+  const { me } = useMe();
+  if (!me || me.emailConfirmedAt !== null) return null;
+  return <ConfirmEmailLine email={me.email} text={format(t.joinedLine, { email: me.email })} />;
 }

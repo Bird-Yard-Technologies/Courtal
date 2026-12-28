@@ -180,6 +180,18 @@ public class Game {
         return m;
     }
 
+    /**
+     * Whether this person's last time in the game ended with the organiser's no: a refused request, or taken out of
+     * it. Only the last one counts, as an edit takes the people the organiser added out and puts them in again.
+     */
+    public boolean turnedDown(UUID userId) {
+        return memberships.stream()
+                .filter(m -> userId.equals(m.getUserId()))
+                .reduce((first, second) -> second)
+                .filter(m -> m.getStatus() == MembershipStatus.declined || m.getStatus() == MembershipStatus.removed)
+                .isPresent();
+    }
+
     public void cancel(Instant now) {
         this.status = GameStatus.cancelled;
         this.cancelledAt = now;

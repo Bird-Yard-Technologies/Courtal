@@ -20,11 +20,13 @@ import app.courtal.api.model.VenueDto;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
 import app.courtal.common.text.ContactDetails;
+import app.courtal.common.text.Initials;
 import app.courtal.game.InviteCodes;
 import app.courtal.game.PlayedWith;
 import app.courtal.game.PlayerStats;
 import app.courtal.reference.ReferenceData;
 import app.courtal.safety.Blocks;
+import app.courtal.user.AccountDeleting;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.sql.ResultSet;
@@ -47,6 +49,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -246,12 +251,18 @@ public class Groups {
 
     /**
      * Organiser only. The group's series end and create no more games; games already created stay, as ordinary games
-     * of their organiser. Another group that sent its last wave here sends it to nobody. Members are not told.
+     * of their organiser. Another group that sent its last wave here sends it to nobody. The members are told
+     * (COURTAL-417).
      */
     @Transactional
     public void delete(UUID me, UUID groupId) {
         Group g = organised(me, groupId);
         Timestamp now = now();
+        events.publishEvent(new GroupEvents.Deleting(g.id(), g.name()));
+        List<UUID> members = jdbc.queryForList(
+                "SELECT user_id FROM group_members WHERE group_id = :id AND status = 'member' AND user_id <> :me",
+                Map.of("id", g.id(), "me", me),
+                UUID.class);
         jdbc.update(
                 "UPDATE game_series SET status = 'ended', updated_at = :now WHERE group_id = :id AND status <> 'ended'",
                 Map.of("id", g.id(), "now", now));
@@ -260,6 +271,18 @@ public class Groups {
                         + " WHERE last_wave_group_id = :id",
                 Map.of("id", g.id(), "now", now));
         jdbc.update("DELETE FROM groups WHERE id = :id", Map.of("id", g.id()));
+        events.publishEvent(new GroupEvents.Deleted(g.id(), g.name(), members));
+    }
+
+    /**
+     * An organiser who deletes their account: their groups go as when they delete them by hand (COURTAL-417). After
+     * their games, which are cancelled first, so nobody reads twice about the same game.
+     */
+    @EventListener
+    @Order(Ordered.LOWEST_PRECEDENCE)
+    public void on(AccountDeleting e) {
+        jdbc.queryForList("SELECT id FROM groups WHERE organiser_id = :me", Map.of("me", e.userId()), UUID.class)
+                .forEach(group -> delete(e.userId(), group));
     }
 
     /** "Your groups": the ones I organise first, then by name. Requests and invitations are left out. */
@@ -388,6 +411,16 @@ public class Groups {
             throw conflict("nothing-to-cancel", "Not in this group", "You are not in this group and have not asked.");
         }
         jdbc.update("DELETE FROM group_members WHERE id = :id", Map.of("id", m.id()));
+    }
+
+    /** Blocking an organiser takes back your request to join their group, as it does for their games (COURTAL-384). */
+    @EventListener
+    @Transactional
+    public void on(Blocks.PlayerBlocked e) {
+        jdbc.update(
+                "DELETE FROM group_members m USING groups g WHERE g.id = m.group_id AND g.organiser_id = :blocked"
+                        + " AND m.user_id = :blocker AND m.status = 'requested'",
+                Map.of("blocker", e.blocker(), "blocked", e.blocked()));
     }
 
     // ---------------------------------------------------------------- invitations
@@ -846,7 +879,7 @@ public class Groups {
     }
 
     private static String initial(String firstName) {
-        return firstName.substring(0, 1).toUpperCase(Locale.ROOT);
+        return Initials.of(firstName);
     }
 
     static ApiException groupNotFound() {

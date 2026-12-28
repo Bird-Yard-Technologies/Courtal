@@ -1,31 +1,41 @@
 package app.courtal.management;
 
 import app.courtal.api.CourtBookingsApi;
+import app.courtal.api.model.CourtAlertDto;
+import app.courtal.api.model.CourtAlertInputDto;
 import app.courtal.api.model.CourtTimeDto;
 import app.courtal.api.model.CourtTimesDto;
 import app.courtal.api.model.MyCourtBookingDto;
 import app.courtal.api.model.MyCourtBookingInputDto;
 import app.courtal.api.model.MyCourtBookingMoveDto;
 import app.courtal.api.model.MyCourtBookingsPageDto;
+import app.courtal.api.model.MyPlanDto;
 import app.courtal.auth.CurrentUser;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.game.CalendarFiles;
 import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Venue;
 import app.courtal.management.CourtMembers.Member;
 import app.courtal.management.PlayerBookings.Outcome;
 import app.courtal.management.PlayerBookings.Wanted;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -37,14 +47,36 @@ class CourtBookingsController implements CourtBookingsApi {
 
     private final PlayerBookings bookings;
     private final CalendarStore store;
+    private final CourtAlerts alerts;
     private final CourtMembers members;
+    private final SameTime sameTime;
     private final LinkedPhones phones;
+    private final CalendarFiles files;
+    private final JdbcTemplate jdbc;
+    private final Clock clock;
+    private final String webUrl;
 
-    CourtBookingsController(PlayerBookings bookings, CalendarStore store, CourtMembers members, LinkedPhones phones) {
+    CourtBookingsController(
+            PlayerBookings bookings,
+            CalendarStore store,
+            CourtAlerts alerts,
+            CourtMembers members,
+            SameTime sameTime,
+            LinkedPhones phones,
+            CalendarFiles files,
+            JdbcTemplate jdbc,
+            Clock clock,
+            @Value("${courtal.web-url}") String webUrl) {
         this.bookings = bookings;
         this.store = store;
+        this.alerts = alerts;
         this.members = members;
+        this.sameTime = sameTime;
         this.phones = phones;
+        this.files = files;
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.webUrl = webUrl;
     }
 
     @Override
@@ -117,6 +149,35 @@ class CourtBookingsController implements CourtBookingsApi {
     }
 
     @Override
+    public ResponseEntity<String> getMyCourtBookingCalendar(UUID bookingId) {
+        Booking b = own(bookingId);
+        Venue v = store.venue(b.venueId()).orElseThrow();
+        String where = jdbc
+                .queryForList(
+                        "SELECT address FROM venues WHERE id = ? AND address IS NOT NULL",
+                        String.class,
+                        v.courtalVenueId())
+                .stream()
+                .findFirst()
+                .map(address -> v.name() + ", " + address)
+                .orElse(v.name());
+        String file = files.render(new CalendarFiles.Event(
+                b.id(),
+                v.name() + ", " + b.courtName(),
+                b.startsAt(),
+                b.endsAt(),
+                where,
+                webUrl + "/games?sheet=booking:" + b.id(),
+                "cancelled".equals(b.status()),
+                b.version(),
+                clock.instant()));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/calendar; charset=utf-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"courtal-booking.ics\"")
+                .body(file);
+    }
+
+    @Override
     public ResponseEntity<MyCourtBookingDto> moveMyCourtBooking(UUID bookingId, MyCourtBookingMoveDto in) {
         Booking b = own(bookingId);
         if (bookings.gameOf(b.id()).isPresent()) {
@@ -138,7 +199,63 @@ class CourtBookingsController implements CourtBookingsApi {
         return ResponseEntity.ok(booking(bookings.cancel(own(bookingId)).orProblem()));
     }
 
+    @Override
+    public ResponseEntity<List<MyPlanDto>> getMyPlansAt(
+            LocalDate day, String startTime, Integer lengthMinutes, UUID exceptGameId, UUID exceptBookingId) {
+        UUID me = CurrentUser.id();
+        Instant from =
+                day.atTime(LocalTime.parse(startTime)).atZone(Availability.ZONE).toInstant();
+        boolean ro = "ro".equals(jdbc.queryForObject("SELECT language FROM users WHERE id = ?", String.class, me));
+        return ResponseEntity.ok(
+                sameTime.of(me, from, from.plusSeconds(lengthMinutes * 60L), exceptGameId, exceptBookingId).stream()
+                        .map(p -> new MyPlanDto(
+                                p.game() ? MyPlanDto.KindEnum.GAME : MyPlanDto.KindEnum.COURT,
+                                ro ? p.titleRo() : p.titleEn(),
+                                p.venueName(),
+                                p.startsAt().atOffset(ZoneOffset.UTC),
+                                p.endsAt().atOffset(ZoneOffset.UTC)))
+                        .toList());
+    }
+
+    @Override
+    public ResponseEntity<List<CourtAlertDto>> getMyCourtAlerts() {
+        return ResponseEntity.ok(alerts.open(CurrentUser.id()).stream()
+                .map(a -> alert(a, store.venue(a.venueId()).orElseThrow()))
+                .toList());
+    }
+
+    @Override
+    public ResponseEntity<CourtAlertDto> askForCourt(CourtAlertInputDto in) {
+        Venue v = venue(in.getVenueId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(alert(
+                        alerts.ask(
+                                CurrentUser.id(),
+                                v,
+                                in.getSportId(),
+                                in.getStartsAt().toInstant(),
+                                in.getLengthMinutes()),
+                        v));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteMyCourtAlert(UUID alertId) {
+        alerts.takeBack(CurrentUser.id(), alertId);
+        return ResponseEntity.noContent().build();
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private static CourtAlertDto alert(CourtAlerts.Alert a, Venue v) {
+        return new CourtAlertDto(
+                a.id(),
+                v.courtalVenueId(),
+                v.name(),
+                a.sportId(),
+                a.startsAt().atOffset(ZoneOffset.UTC),
+                a.endsAt().atOffset(ZoneOffset.UTC),
+                a.lengthMinutes());
+    }
 
     private Venue venue(String courtalId) {
         return store.appVenues().stream()
@@ -179,6 +296,7 @@ class CourtBookingsController implements CourtBookingsApi {
                 b.lengthMinutes(),
                 b.priceRon(),
                 b.member(),
+                b.paid(),
                 MyCourtBookingDto.StatusEnum.fromValue(b.status()),
                 b.cancelledBy() == null
                         ? null

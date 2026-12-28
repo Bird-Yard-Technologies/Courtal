@@ -55,9 +55,13 @@ class VoiceController implements VoiceApi {
                     "Voice limit reached",
                     "You have used your time with the assistant for now.");
         }
+        VoiceConversation.Where where = in.getLocation() == null
+                ? null
+                : new VoiceConversation.Where(
+                        in.getLocation().getLat(), in.getLocation().getLng());
         try {
             VoiceConversations.Started s = conversations.start(
-                    me, in.getSdp(), RequestLanguage.or(() -> Language.ro).name(), a.secondsLeft());
+                    me, in.getSdp(), RequestLanguage.or(() -> Language.ro).name(), where, a.secondsLeft());
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(new VoiceAnswerDto(s.id(), s.answer(), s.secondsLeft()));
         } catch (VoiceLine.Unavailable e) {

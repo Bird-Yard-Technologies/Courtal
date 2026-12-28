@@ -24,6 +24,7 @@
 -- keep: closed_days
 -- keep: court_bookings
 -- keep: calendar_events
+-- keep: court_money
 -- keep: court_booking_reminders
 -- A person's "no reminders" still holds after the launch:
 -- keep: whatsapp_reminders_off
@@ -38,6 +39,7 @@
 -- points to one of these and is not listed stops the reset, instead of being emptied unseen.
 TRUNCATE TABLE
     ai_links,
+    court_alerts,
     ai_usage,
     voice_conversations,
     attendance_records,

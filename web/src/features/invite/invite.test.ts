@@ -21,6 +21,7 @@ import {
   spotsLeft,
   timeTiles,
   validCode,
+  waitPosition,
   venueLine,
   whenLine,
 } from "./invite";
@@ -66,9 +67,9 @@ describe("the state of the page", () => {
     expect(inviteState(footballInvite({ status: "finished" }))).toBe("past");
   });
 
-  it("is past once the game has started, as the API refuses to join from then on", () => {
+  it("says that the game has started, as the API refuses to join from then on", () => {
     expect(isPast(footballInvite(), before)).toBe(false);
-    expect(inviteState(footballInvite(), after)).toBe("past");
+    expect(inviteState(footballInvite(), after)).toBe("started");
   });
 
   it("leaves the clock out on the server", () => {
@@ -93,10 +94,10 @@ describe("the state of the page", () => {
     expect(inviteState(laterInvite({ openPositions: [{ positionId: null, open: 0 }] }), before)).toBe("full");
   });
 
-  it("says cancelled before full, and past before full", () => {
+  it("says cancelled before full, and started before full", () => {
     const full = { openPositions: [{ positionId: "gk", open: 0 }] };
     expect(inviteState(footballInvite({ ...full, status: "cancelled" }), before)).toBe("cancelled");
-    expect(inviteState(footballInvite(full), after)).toBe("past");
+    expect(inviteState(footballInvite(full), after)).toBe("started");
   });
 });
 
@@ -119,7 +120,7 @@ describe("the lines on the card", () => {
 
   it("lists the days and times of day of a Find one later game, days in order", () => {
     expect(whenLine(laterInvite(), ref, en.share, "en")).toBe("Sat and Sun, evening or morning");
-    expect(whenLine(laterInvite(), refRo, ro.share, "ro")).toBe("Sâm și Dum, seara sau dimineața");
+    expect(whenLine(laterInvite(), refRo, ro.share, "ro")).toBe("Sâm și dum, seara sau dimineața");
   });
 
   it("names the venue and the level, or says there is no court yet", () => {
@@ -206,14 +207,16 @@ describe("what Join sends", () => {
     expect(joinBody(off, { positionId: "def", times: [] })).toEqual({ positionId: null });
   });
 
-  it("sends the days and times of day of the chosen tiles, for a Find one later game", () => {
+  it("sends exactly the chosen tiles, for a Find one later game (COURTAL-394)", () => {
     expect(joinBody(laterInvite(), NO_PICK)).toBeNull();
     expect(
       joinBody(laterInvite(), { positionId: null, times: ["2026-12-13.morning", "2026-12-12.evening"] }),
     ).toEqual({
       positionId: null,
-      availableDays: ["2026-12-12", "2026-12-13"],
-      availableTimeWindowIds: ["evening", "morning"],
+      availableTimes: [
+        { day: "2026-12-12", timeWindowId: "evening" },
+        { day: "2026-12-13", timeWindowId: "morning" },
+      ],
     });
   });
 
@@ -264,6 +267,42 @@ describe("the choice in the page's address", () => {
   });
 });
 
+describe("waiting for a spot (COURTAL-424)", () => {
+  const spots = (gk: number, def: number) => [
+    { positionId: "gk", open: gk },
+    { positionId: "def", open: def },
+  ];
+  const gk = { positionId: "gk", times: [] };
+
+  it("keeps a full position picked where it can be waited for", () => {
+    expect(cleanPick(footballInvite({ openPositions: spots(0, 3), waitingList: true }), gk)).toEqual(gk);
+  });
+
+  it("waits for the full position you picked, and joins a free one", () => {
+    const invite = footballInvite({ openPositions: spots(0, 3), waitingList: true });
+    expect(waitPosition(invite, gk)).toBe("gk");
+    expect(waitPosition(invite, { positionId: "def", times: [] })).toBeUndefined();
+    expect(waitPosition(invite, NO_PICK)).toBeUndefined();
+  });
+
+  it("asks for a position in a full game with positions, and for nothing without them", () => {
+    const full = footballInvite({ openPositions: spots(0, 0), waitingList: true });
+    expect(waitPosition(full, NO_PICK)).toBeUndefined();
+    expect(waitPosition(full, gk)).toBe("gk");
+    const singles = { positionsEnabled: false, waitingList: true };
+    expect(
+      waitPosition(footballInvite({ ...singles, openPositions: [{ positionId: null, open: 0 }] }), NO_PICK),
+    ).toBeNull();
+    expect(
+      waitPosition(footballInvite({ ...singles, openPositions: [{ positionId: null, open: 1 }] }), NO_PICK),
+    ).toBeUndefined();
+  });
+
+  it("waits for nothing where the game has no waiting list", () => {
+    expect(waitPosition(footballInvite({ openPositions: spots(0, 0) }), gk)).toBeUndefined();
+  });
+});
+
 describe("joining and after", () => {
   it("asks to join when the organiser accepts each person", () => {
     expect(joinLabel(footballInvite(), en.invite)).toBe("Join game");
@@ -276,6 +315,10 @@ describe("joining and after", () => {
     expect(joinedLine(laterInvite(), "accepted", ref, texts, "en")).toBe("Andrei will confirm the time.");
     expect(joinedLine(footballInvite(), "requested", ref, texts, "en")).toBe(
       "Waiting for Andrei to accept you",
+    );
+    // It filled up while they waited (COURTAL-384).
+    expect(joinedLine(footballInvite({ openPositions: [] }), "requested", ref, texts, "en")).toBe(
+      "The game is full. Andrei can accept you if a spot opens.",
     );
   });
 

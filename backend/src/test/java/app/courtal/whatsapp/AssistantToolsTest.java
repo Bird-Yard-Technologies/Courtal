@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.courtal.game.GameTestSupport;
 import app.courtal.management.Availability.Interval;
 import app.courtal.management.CalendarStore;
+import app.courtal.management.DemoVenue;
 import app.courtal.management.PlayerBookings;
 import app.courtal.whatsapp.LanguageModel.ToolAnswer;
 import app.courtal.whatsapp.LanguageModel.ToolCall;
@@ -62,7 +63,14 @@ class AssistantToolsTest extends GameTestSupport {
         store.setOpeningHours(venue, null, hours);
         store.setAppBookings(venue, true);
         store.setWhatsApp(venue, true);
+        // Only on WhatsApp for everyone but the team, so the two would differ.
+        store.setWhatsApp(DemoVenue.ID, false);
         ask();
+    }
+
+    @AfterEach
+    void theDemoVenueAsItWas() {
+        store.setWhatsApp(DemoVenue.ID, true);
     }
 
     /** Two new requests: one from the number, one from the account. */
@@ -161,6 +169,21 @@ class AssistantToolsTest extends GameTestSupport {
             run(other, "propose_cancel", Map.of("booking_id", id.toString()));
             assertThat(other.proposal.kind()).isEqualTo(Assistant.Kind.PROPOSED_CANCEL);
             other.chat.pendingCancel = id;
+            // The booking moved between the question and the yes (COURTAL-404).
+            other.chat.pendingCancelStart =
+                    store.booking(id).orElseThrow().startsAt().minusSeconds(3600);
+            assertThat(run(other, "cancel_booking", Map.of("booking_id", id.toString()))
+                            .content())
+                    .contains("nothing was cancelled");
+            assertThat(store.booking(id).orElseThrow().status()).isEqualTo("confirmed");
+            other.chat.pendingCancel = id;
+            other.chat.pendingCancelStart = store.booking(id).orElseThrow().startsAt();
+            // The venue wrote after the question (COURTAL-392): the yes may be about that.
+            other.chat.interrupted = true;
+            assertThat(run(other, "cancel_booking", Map.of("booking_id", id.toString()))
+                            .content())
+                    .contains("Ask the question once more");
+            other.chat.interrupted = false;
             run(other, "cancel_booking", Map.of("booking_id", id.toString()));
             assertThat(store.booking(id).orElseThrow().status()).isEqualTo("cancelled");
             ask();
@@ -201,6 +224,20 @@ class AssistantToolsTest extends GameTestSupport {
         store.setWhatsApp(venue, false);
         assertThat(run(inApp, "find_venue", Map.of("name", "baza de test")).content())
                 .contains(venue.toString());
+    }
+
+    @Test
+    void aVenueIsFoundWithoutItsExactName() {
+        jdbc.update("UPDATE managed_venues SET name = 'Clubul de Tenis „Enjoy”' WHERE id = ?", venue);
+        for (String said : List.of("Enjoy", "la en joy", "engioi", "clubul Enjoi din Cluj")) {
+            assertThat(both("find_venue", Map.of("name", said)).content())
+                    .as(said)
+                    .contains(venue.toString());
+        }
+        assertThat(both("find_venue", Map.of("name", "Wimbledon")).content())
+                .contains("Clubul de Tenis „Enjoy”", "Never ask for the exact name")
+                .doesNotContain(venue.toString());
+        assertThat(tools.context(inApp)).contains("Venues that can be booked here:", "Clubul de Tenis „Enjoy”");
     }
 
     @Test

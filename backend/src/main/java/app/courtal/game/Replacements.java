@@ -151,17 +151,60 @@ public class Replacements {
      * the waves for it, inside the transaction that freed it.
      */
     void spotOpened(Game game, String positionId) {
-        if (game.getGroupId() == null
-                || game.getSignUpDecidedAt() == null
+        if ((game.getGroupId() != null && game.getSignUpDecidedAt() == null)
                 || game.getStatus() != GameStatus.scheduled
                 || game.getStartsAt() == null
                 || !game.getStartsAt().isAfter(clock.instant())) {
             return;
         }
         String position = game.isPositionsEnabled() ? positionId : null;
-        if (free(game, position) > 0) {
+        if (free(game, position) > 0
+                && (game.getGroupId() != null || !waitingFor(game, position).isEmpty())) {
             begin(game, position);
         }
+    }
+
+    /** A game outside a group has other spots than before: each free one is offered to those waiting for it. */
+    void moreRoom(Game game) {
+        List<String> positions = game.isPositionsEnabled()
+                ? rows(game).stream().map(FormatPosition::positionId).toList()
+                : java.util.Collections.singletonList(null);
+        for (String position : positions) {
+            for (int i = Math.min(
+                            free(game, position), waitingFor(game, position).size());
+                    i > 0;
+                    i--) {
+                spotOpened(game, position);
+            }
+        }
+        reconcile(game);
+    }
+
+    /**
+     * Who waits for a spot of this position in a game outside a group (COURTAL-424). Somebody whose position the game
+     * no longer has, because the organiser changed the format, takes any.
+     */
+    private List<UUID> waitingFor(Game game, String position) {
+        List<String> has = rows(game).stream().map(FormatPosition::positionId).toList();
+        return reserves(game).stream()
+                .filter(m -> position == null || position.equals(m.getPositionId()) || !has.contains(m.getPositionId()))
+                .map(Membership::getUserId)
+                .toList();
+    }
+
+    /** Everyone waiting is offered it at once, and the offer stays until somebody takes it or the game starts. */
+    private void offerToTheLine(Game game, Row r, Instant now) {
+        List<UUID> told = waitingFor(game, r.positionId());
+        for (UUID u : told) {
+            jdbc.update(
+                    "INSERT INTO spot_offer_recipients (replacement_id, user_id, wave, offered_at)"
+                            + " VALUES (:r, :u, 1, :now) ON CONFLICT DO NOTHING",
+                    new MapSqlParameterSource()
+                            .addValue("r", r.id())
+                            .addValue("u", u)
+                            .addValue("now", Timestamp.from(now)));
+        }
+        events.publishEvent(new GameEvents.SpotOffered(game.getId(), r.id(), r.positionId(), told));
     }
 
     private void begin(Game game, String position) {
@@ -175,7 +218,11 @@ public class Replacements {
                         .addValue("game", game.getId())
                         .addValue("position", position)
                         .addValue("now", Timestamp.from(now)));
-        offer(game, row(id), 1, now);
+        if (game.getGroupId() == null) {
+            offerToTheLine(game, row(id), now);
+        } else {
+            offer(game, row(id), 1, now);
+        }
     }
 
     // ---------------------------------------------------------------- spots opening and filling
@@ -419,6 +466,14 @@ public class Replacements {
         }
 
         Membership m = SignUps.current(game, me).orElse(null);
+        if (game.getGroupId() == null) {
+            if (m == null) {
+                throw offerNotFound(); // they stopped waiting
+            }
+            if (InviteService.linkJoin(game) == LinkJoin.approval || m.getSource() == MembershipSource.public_list) {
+                return asked(game, m, r.positionId());
+            }
+        }
         if (m == null) {
             m = game.addMembership(MembershipRole.player, MembershipSource.group_sign_up, MembershipStatus.accepted);
             m.setUserId(me);
@@ -427,9 +482,11 @@ public class Replacements {
         m.setPositionId(r.positionId());
         m.setReserveRank(null);
         m.setLeftAt(null);
-        m.setSignUpReason(SignUpReasonDto.TOOK_OFFERED_SPOT.getValue());
-        if (m.getSignedUpAt() == null) {
-            m.setSignedUpAt(now);
+        if (game.getGroupId() != null) {
+            m.setSignUpReason(SignUpReasonDto.TOOK_OFFERED_SPOT.getValue());
+            if (m.getSignedUpAt() == null) {
+                m.setSignedUpAt(now);
+            }
         }
         games.saveAndFlush(game);
         UUID membershipId = game.getMemberships().stream()
@@ -447,14 +504,24 @@ public class Replacements {
         return game;
     }
 
+    /** The organiser accepts each player: the offer stays open for the others until somebody is in. */
+    private Game asked(Game game, Membership m, String positionId) {
+        if (m.getStatus() == MembershipStatus.requested) {
+            return game;
+        }
+        m.setStatus(MembershipStatus.requested);
+        m.setPositionId(positionId);
+        m.setReserveRank(null);
+        games.saveAndFlush(game);
+        events.publishEvent(new GameEvents.JoinRequested(game.getId(), m.getId(), m.getUserId(), m.getSource()));
+        return game;
+    }
+
     /**
      * A spot was taken another way (the organiser moved someone in, someone joined from the link): replacements that
      * no longer have a free spot end, newest first, and the people offered them hear the spot is gone.
      */
     void reconcile(Game game) {
-        if (game.getGroupId() == null) {
-            return;
-        }
         List<FormatPosition> rows = rows(game);
         Map<String, List<Row>> open = new HashMap<>();
         for (Row r : rows(game.getId())) { // newest first
@@ -470,7 +537,13 @@ public class Replacements {
                 jdbc.update(
                         "UPDATE replacements SET status = 'filled', next_wave_at = NULL WHERE id = :id",
                         Map.of("id", r.id()));
-                events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), null, recipients(r.id()), null));
+                // Whoever is in now, as when the organiser moved them, does not hear that the spot went to somebody
+                // else.
+                List<UUID> others = recipients(r.id()).stream()
+                        .filter(u -> game.getMemberships().stream()
+                                .noneMatch(m -> u.equals(m.getUserId()) && m.getStatus() == MembershipStatus.accepted))
+                        .toList();
+                events.publishEvent(new GameEvents.SpotFilled(game.getId(), r.id(), null, others, null));
             }
         }
     }
@@ -511,7 +584,7 @@ public class Replacements {
                         + " AND g.starts_at > :now"
                         + (gameId == null ? "" : " AND g.id = :game")
                         + " AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.game_id = g.id AND m.user_id = :me"
-                        + " AND m.status = 'accepted')"
+                        + " AND (m.status = 'accepted' OR (g.group_id IS NULL AND m.status <> 'reserve')))"
                         + " ORDER BY g.starts_at, r.started_at LIMIT 50",
                 p,
                 (rs, i) -> offer(rs));

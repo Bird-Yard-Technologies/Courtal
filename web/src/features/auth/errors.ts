@@ -4,16 +4,30 @@ import type { AuthFailure } from "./auth-api";
 import { checkEmail, checkPassword, PASSWORD_MIN } from "./validate";
 
 /** What the form shows: a line under a field, or one under both for what is not about a field. */
-export type FormErrors = { email?: string; password?: string; form?: string };
+export type FormErrors = {
+  firstName?: string;
+  email?: string;
+  password?: string;
+  form?: string;
+  /** The email has an account: the form offers to sign in with it (COURTAL-384). */
+  taken?: boolean;
+};
 
 type Texts = Messages["auth"];
 
 /** `signup` chooses a password, so it has a minimum length; `signin` only needs one typed. */
 export type AuthMode = "signup" | "signin";
 
-/** The website's own checks, before anything is sent. */
-export function checkForm(email: string, password: string, mode: AuthMode, t: Texts): FormErrors {
+/** The website's own checks, before anything is sent. `firstName` is only asked for a new account. */
+export function checkForm(
+  email: string,
+  password: string,
+  mode: AuthMode,
+  t: Texts,
+  firstName?: string,
+): FormErrors {
   const errors: FormErrors = {};
+  if (firstName !== undefined && !firstName.trim()) errors.firstName = t.firstNameMissing;
   const emailProblem = checkEmail(email);
   if (emailProblem) errors.email = emailProblem === "missing" ? t.emailMissing : t.emailInvalid;
   const passwordProblem = checkPassword(password, mode === "signup");
@@ -32,12 +46,13 @@ export function errorsFor(failure: AuthFailure, mode: AuthMode, t: Texts): FormE
   switch (failure.why) {
     case "fields": {
       const errors: FormErrors = {};
+      if (failure.fields.firstName) errors.firstName = t.firstNameInvalid;
       if (failure.fields.email) errors.email = t.emailInvalid;
       if (failure.fields.password) errors.password = mode === "signup" ? t.passwordWeak : t.wrong;
       return errors;
     }
     case "email-taken":
-      return { email: t.emailTaken };
+      return { email: t.emailTaken, taken: true };
     case "wrong":
       return { password: t.wrong };
     case "too-many":

@@ -4,8 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { showToast } from "@/components/chrome";
 import { Button } from "@/components/controls";
-import { Sheet } from "@/components/sheet";
+import { replaceSheet, Sheet } from "@/components/sheet";
 import { useLanguage, useMessages } from "@/i18n/client";
+import { format } from "@/i18n/messages";
+import { isShortened, publicName } from "@/lib/public-name";
 import { SESSION_EXPIRED, SESSION_PARAM } from "@/lib/session-paths";
 
 import { enterApp, requestPasswordReset, signIn, signInWithGoogle, signUp } from "./auth-api";
@@ -14,7 +16,7 @@ import { checkForm, errorsFor, type AuthMode, type FormErrors } from "./errors";
 import { onGoogleCredential } from "./google";
 import { GoogleButton } from "./GoogleButton";
 import { SIGN_IN_SHEET, SIGN_UP_SHEET } from "./sheet-names";
-import { checkEmail, EMAIL_MAX, PASSWORD_MAX } from "./validate";
+import { checkEmail, EMAIL_MAX, FIRST_NAME_MAX, PASSWORD_MAX } from "./validate";
 
 /**
  * Create account and Welcome back (screenshot 02-signup and the prototype's sign-in sheet): Google, or email
@@ -59,6 +61,12 @@ function AuthSheet({ mode, management = false }: { mode: AuthMode; management?: 
   );
 }
 
+/**
+ * The email typed in Create account when it turned out to have an account, for Welcome back to start with.
+ * Kept here and not in the sheet's address, which must not hold an email.
+ */
+let handedOver = "";
+
 type AuthFormProps = {
   mode: AuthMode;
   management: boolean;
@@ -72,9 +80,11 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   const t = useMessages().auth;
   const language = useLanguage();
   const signup = mode === "signup";
-  const [email, setEmail] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [email, setEmail] = useState(() => (signup ? "" : handedOver));
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
+  const firstNameField = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
   // The session ran out and could not be refreshed (/welcome?session=expired): say why the person is
@@ -82,6 +92,11 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   const [ended] = useState(
     () => !signup && new URLSearchParams(window.location.search).get(SESSION_PARAM) === SESSION_EXPIRED,
   );
+
+  // Only for the sheet opened by "Sign in": the next time it starts empty.
+  useEffect(() => {
+    handedOver = "";
+  }, []);
 
   // Google's button hands its ID token to whichever sheet is open.
   useEffect(
@@ -110,21 +125,24 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
   /** Shows the errors and puts the cursor in the first field that has one. */
   function show(next: FormErrors) {
     setErrors(next);
-    if (next.email) emailField.current?.focus();
+    if (next.firstName) firstNameField.current?.focus();
+    else if (next.email) emailField.current?.focus();
     else if (next.password) passwordField.current?.focus();
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const found = checkForm(email, password, mode, t);
-    if (found.email || found.password) {
+    const found = checkForm(email, password, mode, t, signup ? firstName : undefined);
+    if (found.firstName || found.email || found.password) {
       show(found);
       return;
     }
     setErrors({});
     setBusy(true);
-    const result = signup ? await signUp(email, password, language) : await signIn(email, password);
+    const result = signup
+      ? await signUp(firstName, email, password, language)
+      : await signIn(email, password);
     if (result.ok) {
       // Stays busy while Home loads.
       enterApp({ newUser: result.newUser });
@@ -132,6 +150,12 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
     }
     setBusy(false);
     show(errorsFor(result, mode, t));
+  }
+
+  /** The email has an account: Welcome back takes this sheet's place, with the email and the page they came for. */
+  function signInInstead() {
+    handedOver = email;
+    replaceSheet(SIGN_IN_SHEET);
   }
 
   /** The prototype's "Reset link sent": the link goes to the email typed in the field. */
@@ -178,6 +202,42 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
         noValidate
       >
         <div className={styles.fields}>
+          {signup ? (
+            <div className={styles.field}>
+              <input
+                ref={firstNameField}
+                className={styles.input}
+                type="text"
+                name="firstName"
+                autoComplete="given-name"
+                autoCapitalize="words"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                maxLength={FIRST_NAME_MAX}
+                aria-label={t.firstName}
+                placeholder={t.firstName}
+                value={firstName}
+                onChange={(event) => {
+                  setFirstName(event.target.value);
+                  if (errors.firstName || errors.form) {
+                    setErrors({ ...errors, firstName: undefined, form: undefined });
+                  }
+                }}
+                aria-invalid={errors.firstName ? true : undefined}
+                aria-describedby={errors.firstName ? `${formId}-first-name-error` : undefined}
+              />
+              {errors.firstName ? (
+                <p id={`${formId}-first-name-error`} className={styles.fieldError}>
+                  {errors.firstName}
+                </p>
+              ) : isShortened(firstName) ? (
+                <p id={`${formId}-first-name-shown`} className={styles.fieldNote} aria-live="polite">
+                  {format(t.firstNameShown, { name: publicName(firstName) })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <div className={styles.field}>
             <input
               ref={emailField}
@@ -196,7 +256,9 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
-                if (errors.email || errors.form) setErrors({ ...errors, email: undefined, form: undefined });
+                if (errors.email || errors.form) {
+                  setErrors({ ...errors, email: undefined, form: undefined, taken: undefined });
+                }
               }}
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={errors.email ? `${formId}-email-error` : undefined}
@@ -205,6 +267,11 @@ function AuthForm({ mode, management, formId, busy, setBusy }: AuthFormProps) {
               <p id={`${formId}-email-error`} className={styles.fieldError}>
                 {errors.email}
               </p>
+            ) : null}
+            {errors.taken ? (
+              <button type="button" className={styles.signInInstead} onClick={signInInstead}>
+                {t.signIn}
+              </button>
             ) : null}
           </div>
           <div className={styles.field}>

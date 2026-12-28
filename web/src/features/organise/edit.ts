@@ -39,21 +39,37 @@ export function hidesRepeat(game: Game | null | undefined, scope: EditScope): bo
 
 /** What Save changes sends: an edit that cannot change how the game repeats sends that as the game has it. */
 export function editInput(input: GameInput, game: Game, scope: EditScope): GameInput {
-  return hidesRepeat(game, scope) ? { ...input, repeat: game.repeat } : input;
+  return { ...input, ...(hidesRepeat(game, scope) ? { repeat: game.repeat } : {}), basedOn: game.revision };
+}
+
+/** Parts of the form that only make sense together. */
+const TOGETHER: (keyof OrganiseState)[][] = [
+  ["sportId", "formatId", "positionsOn", "slots", "openToEveryone", "closedRows", "openedRows", "groupId"],
+  ["cityId", "venueId", "venueText", "court", "day", "time", "days", "windows", "lengthMinutes", "bookCourt"],
+  ["levelId"],
+  ["repeat"],
+  ["linkJoin"],
+  ["lateCancelHours"],
+  ["notes"],
+];
+
+/**
+ * The form after the game was changed elsewhere while it was open (COURTAL-401): the game as it is now, with what the
+ * organiser changed here, unless the same part was changed there too. `before` is what the form started from.
+ */
+export function rebased(state: OrganiseState, before: OrganiseState, now: OrganiseState): OrganiseState {
+  const same = (a: OrganiseState, b: OrganiseState, keys: (keyof OrganiseState)[]) =>
+    keys.every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
+  const mine = TOGETHER.filter((keys) => !same(state, before, keys) && same(now, before, keys)).flat();
+  return {
+    ...now,
+    ...Object.fromEntries(mine.map((key) => [key, state[key]])),
+    ...(mine.includes("venueId") ? { venueFacts: state.venueFacts } : {}),
+  };
 }
 
 /** The Edit game sheet's name in the URL: `?sheet=edit:{gameId}`. */
 export const EDIT_SHEET = "edit";
-
-/**
- * Whether the website can edit this game yet. An edit sends the players the organiser added, and the API
- * does not say which players with an account those are: the others joined by themselves and keep their
- * spots without being sent. Until it does, only a game whose other players were all added by name can be
- * edited without losing or doubling someone.
- */
-export function editable(game: Game): boolean {
-  return game.roster.every((row) => row.players.every((player) => player.organiser || player.guest));
-}
 
 /**
  * The Organise form filled in from a game, for Edit game. `today` is the day in Cluj, "YYYY-MM-DD": the
@@ -74,6 +90,14 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     const players = game.roster.find((r) => (r.positionId ?? null) === row.positionId)?.players ?? [];
     return players.map((player): Spot => {
       if (player.organiser) return { kind: "you" };
+      if (player.joined) {
+        return {
+          kind: "joined",
+          userId: player.userId ?? null,
+          firstName: player.firstName,
+          positionId: row.positionId,
+        };
+      }
       if (player.userId) return { kind: "friend", userId: player.userId, firstName: player.firstName };
       return { kind: "name", name: player.firstName };
     });
@@ -111,6 +135,7 @@ export function stateFromGame(reference: OrganiseReference, game: Game, today: s
     windows: later ? (game.timeWindowIds as TimeWindowId[]) : [],
     openToEveryone: game.openToEveryone,
     closedRows,
+    openedRows: game.openToEveryone ? rows.map((_, i) => i).filter((i) => !closedRows.includes(i)) : [],
     linkJoin: game.linkJoin,
     groupId: game.groupId ?? null,
     lateCancelHours: game.lateCancelHours ?? null,

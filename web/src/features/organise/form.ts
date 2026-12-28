@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import { bucharestDate, bucharestTime } from "@/lib/dates";
 import { fieldRoot, type Missing } from "@/lib/form-steps";
 import type { Format, LevelId, OrganiseReference, Sport, TimeWindowId } from "@/lib/reference";
 
@@ -14,10 +15,20 @@ export const LATE_HOURS: readonly LateCancelHours[] = [2, 6, 12, 24, 48];
 
 /** Someone in a spot: the organiser, a friend added by name, or someone from "people you played with". */
 export type Spot =
-  { kind: "you" } | { kind: "name"; name: string } | { kind: "friend"; userId: string; firstName: string };
+  | { kind: "you" }
+  | { kind: "name"; name: string }
+  | { kind: "friend"; userId: string; firstName: string }
+  /** Someone who joined by themselves, in an edited game: their spot is theirs, whatever the edit changes. */
+  | { kind: "joined"; userId: string | null; firstName: string; positionId: string | null };
 
 /** One row of "Players". `positionId` is null for the single row of a game without positions. */
 export type Row = { positionId: string | null; labelId: string; total: number };
+
+/** The example in the empty notes, one that fits the sport (COURTAL-386). */
+export function notesExampleOf(sportId: string): "notesExample" | "notesExampleRacket" | "notesExampleTeam" {
+  if (sportId === "football") return "notesExample";
+  return sportId === "tennis" || sportId === "padel" ? "notesExampleRacket" : "notesExampleTeam";
+}
 
 export type OrganiseState = {
   sportId: string;
@@ -49,6 +60,10 @@ export type OrganiseState = {
   openToEveryone: boolean;
   /** Rows of "Open these spots" the organiser unticked. Every row with free spots starts ticked. */
   closedRows: number[];
+  /** Rows of the edited game that strangers may ask for: they stay so while full, for when a spot frees up. */
+  openedRows: number[];
+  /** The players of the other formats tried in this form: going back to one brings them back. */
+  kept: Record<string, Pick<OrganiseState, "slots" | "closedRows" | "openedRows">>;
   /** How people with the invite link join (D2). Starts on "join straight away" (team answer, 2026-12-09). */
   linkJoin: LinkJoin;
   /** "For a group" (COURTAL-161): one of my groups of the game's sport, whose members sign up. */
@@ -113,6 +128,23 @@ function emptySlots(rows: Row[]): Spot[][] {
   return rows.map((_, i) => (i === 0 ? [{ kind: "you" }] : []));
 }
 
+/** The same people in other rows: you first, those who joined at their position when it is there, then the rest. */
+function placed(rows: Row[], people: readonly Spot[]): Spot[][] {
+  const slots = emptySlots(rows);
+  const free = (i: number) => i >= 0 && slots[i].length < rows[i].total;
+  const joined = people.filter((spot) => spot.kind === "joined");
+  const others = people.filter((spot) => spot.kind !== "joined" && spot.kind !== "you");
+  for (const spot of [...joined, ...others]) {
+    const own = spot.kind === "joined" ? rows.findIndex((row) => row.positionId === spot.positionId) : -1;
+    const row = free(own) ? own : rows.findIndex((_, i) => free(i));
+    if (row >= 0) slots[row].push(spot);
+  }
+  return slots;
+}
+
+/** Those who joined by themselves: another sport or format starts the players again, but not them. */
+const joinedIn = (state: OrganiseState) => state.slots.flat().filter((spot) => spot.kind === "joined");
+
 /** A new form. `sportId` is the user's main sport when they have one. */
 export function initialState(reference: OrganiseReference, sportId?: string, cityId?: string): OrganiseState {
   const sport = sportOf(reference, sportId ?? reference.sports[0].id);
@@ -137,6 +169,8 @@ export function initialState(reference: OrganiseReference, sportId?: string, cit
     windows: [],
     openToEveryone: false,
     closedRows: [],
+    openedRows: [],
+    kept: {},
     linkJoin: DEFAULTS.linkJoin,
     groupId: null,
     lateCancelHours: null,
@@ -241,6 +275,19 @@ export function missingIn(state: OrganiseState): Missing<OrganisePart, true> {
     if (state.time === null) missing.start = true;
   }
   return missing;
+}
+
+/** What time it is in Bucharest. */
+export type Now = { today: string; time: string };
+
+/** Whether the form still has the hour the edited game starts at. */
+export function keepsStart(state: Pick<OrganiseState, "day" | "time">, instant: string): boolean {
+  return state.day === bucharestDate(instant) && state.time === bucharestTime(instant);
+}
+
+/** Whether a start is over: a game cannot be made for an hour of today that has passed (COURTAL-403). */
+export function hasPassed(day: string | null, time: string | null, now: Now | null): boolean {
+  return !!now && !!day && !!time && (day < now.today || (day === now.today && time <= now.time));
 }
 
 /** Whether Create game has everything it needs. */
@@ -349,6 +396,13 @@ function placeInFirstFree(reference: OrganiseReference, state: OrganiseState, sp
   return state.slots.map((r, i) => (i === row ? [...r, spot] : r));
 }
 
+/** The same person, also when added again in another format. */
+function samePerson(a: Spot, b: Spot): boolean {
+  if (a === b) return true;
+  if (a.kind === "friend" && b.kind === "friend") return a.userId === b.userId;
+  return a.kind === "name" && b.kind === "name" && a.name === b.name;
+}
+
 /** Changes the form, as the prototype's Organise sheet does. */
 export function makeReducer(reference: OrganiseReference) {
   return function reduce(state: OrganiseState, action: Action): OrganiseState {
@@ -363,26 +417,47 @@ export function makeReducer(reference: OrganiseReference) {
           adding: null,
           // A group is of one sport.
           groupId: sport.id === state.sportId ? state.groupId : null,
+          closedRows: [],
+          openedRows: [],
+          kept: {},
         };
-        return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
+        return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)) };
       }
       case "format": {
-        const next = { ...state, formatId: action.formatId, adding: null };
-        return { ...next, slots: emptySlots(rowsOf(reference, next)), closedRows: [] };
+        if (action.formatId === state.formatId) return state;
+        const { slots, closedRows, openedRows } = state;
+        const kept = { ...state.kept, [state.formatId]: { slots, closedRows, openedRows } };
+        const next = {
+          ...state,
+          formatId: action.formatId,
+          adding: null,
+          closedRows: [],
+          openedRows: [],
+          kept,
+        };
+        const before = state.kept[action.formatId];
+        if (!before) return { ...next, slots: placed(rowsOf(reference, next), joinedIn(state)) };
+        // Back to a format from before: its players as they were, and those added meanwhile where there is room.
+        const there = before.slots.flat();
+        return slots
+          .flat()
+          .filter((spot) => spot.kind !== "you" && !there.some((one) => samePerson(one, spot)))
+          .reduce<OrganiseState>(
+            (now, spot) => ({ ...now, slots: placeInFirstFree(reference, now, spot) ?? now.slots }),
+            { ...next, ...before },
+          );
       }
       case "positions": {
         // Keep everyone: all in one row without positions, or back into positions in order with them.
-        const people = state.slots.flat();
-        const next = { ...state, positionsOn: action.on, adding: null, closedRows: [] };
-        const rows = rowsOf(reference, next);
-        const slots: Spot[][] = rows.map(() => []);
-        slots[0].push({ kind: "you" });
-        for (const spot of people) {
-          if (spot.kind === "you") continue;
-          const row = rows.findIndex((r, i) => slots[i].length < r.total);
-          if (row >= 0) slots[row].push(spot);
-        }
-        return { ...next, slots };
+        const next = {
+          ...state,
+          positionsOn: action.on,
+          adding: null,
+          closedRows: [],
+          openedRows: [],
+          kept: {},
+        };
+        return { ...next, slots: placed(rowsOf(reference, next), state.slots.flat()) };
       }
       case "level":
         return { ...state, levelId: action.levelId };
@@ -401,11 +476,18 @@ export function makeReducer(reference: OrganiseReference) {
       }
       case "remove": {
         const spot = state.slots[action.row]?.[action.index];
-        if (!spot || spot.kind === "you") return state;
+        if (!spot || spot.kind === "you" || spot.kind === "joined") return state;
         const slots = state.slots.map((r, i) =>
           i === action.row ? r.filter((_, j) => j !== action.index) : r,
         );
-        return { ...state, slots };
+        // Taken out, also of the formats they were kept in.
+        const kept = Object.fromEntries(
+          Object.entries(state.kept).map(([format, was]) => [
+            format,
+            { ...was, slots: was.slots.map((r) => r.filter((one) => one !== spot)) },
+          ]),
+        );
+        return { ...state, slots, kept };
       }
       case "invite": {
         const already = state.slots.flat().some((s) => s.kind === "friend" && s.userId === action.userId);
@@ -516,12 +598,15 @@ export function toGameInput(reference: OrganiseReference, state: OrganiseState):
     for (const spot of row) {
       if (spot.kind === "you") organiserPositionId = positionOf(i);
       else if (spot.kind === "name") namedPlayers.push({ positionId: positionOf(i), name: spot.name });
-      else namedPlayers.push({ positionId: positionOf(i), userId: spot.userId });
+      else if (spot.kind === "friend") namedPlayers.push({ positionId: positionOf(i), userId: spot.userId });
+      // Those who joined keep their spots without being sent.
     }
   });
 
-  // Rows strangers may ask for: those with free spots the organiser left ticked.
-  const openRows = rows.map((_, i) => i).filter((i) => free[i] > 0 && !state.closedRows.includes(i));
+  // Rows strangers may ask for: those with free spots the organiser left ticked, and those open before an edit.
+  const openRows = rows
+    .map((_, i) => i)
+    .filter((i) => (free[i] > 0 || state.openedRows.includes(i)) && !state.closedRows.includes(i));
   const openToEveryone = state.openToEveryone && openRows.length > 0;
 
   return {

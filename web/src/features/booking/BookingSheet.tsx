@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
+import { CardPlaceholders } from "@/components/cards";
 import { SPORT_IMAGES } from "@/components/cards/sport-images";
 import { ConfirmDialog, showToast } from "@/components/chrome";
 import { Button, buttonClassName, LoadFailed } from "@/components/controls";
@@ -17,10 +18,12 @@ import { useToday } from "@/lib/use-today";
 import { bookingAction, venueImageSport } from "../courts/courts";
 import { useVenue } from "../courts/use-venues";
 import { GAME_SHEET } from "../game/GameSheet";
-import { organiseOn } from "../organise/court";
+import { mapsUrl } from "../invite/invite";
+import { organiseFrom, organiseOn } from "../organise/court";
 import styles from "./booking.module.css";
 import {
   BOOKING_SHEET,
+  calendarUrl,
   canChange,
   dayOf,
   MOVE_SHEET,
@@ -96,6 +99,7 @@ export function BookingSheet() {
         ) : undefined
       }
     >
+      {open && shown === undefined ? <CardPlaceholders count={1} /> : null}
       {shown === null ? <LoadFailed className={styles.note} text={t.bookingFailed} /> : null}
       {shown && now ? <Details booking={shown} now={now} changeable={changeable} /> : null}
       {shown ? (
@@ -129,6 +133,7 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
   const until = booking.changeUntil;
   const today = useToday();
   const organise = over || !today ? null : organiseOn(booking, today);
+  const later = organise || over || !today ? null : organiseFrom(booking, today);
   const status =
     booking.status === "cancelled"
       ? booking.cancelledBy === "venue"
@@ -139,7 +144,8 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
         : t.confirmed;
 
   return (
-    <div className={styles.content}>
+    // With no button in it, the keyboard still has to be able to scroll it.
+    <div className={styles.content} tabIndex={0} role="group" aria-label={t.yourBooking}>
       <div className={styles.hero} data-off={booking.status === "cancelled" || undefined}>
         <Image
           src={SPORT_IMAGES[venueImageSport({ sportIds: [booking.sportId] }, null)]}
@@ -172,20 +178,46 @@ function Details({ booking, now, changeable }: { booking: MyCourtBooking; now: D
       </dl>
       {booking.status === "confirmed" && !over ? (
         <p className={styles.note}>
-          {t.payThere}{" "}
+          {booking.paid ? t.paid : t.payThere}{" "}
           {!changeable
             ? t.tooLate
-            : booking.gameId
-              ? t.forGameMove
-              : format(t.changeUntil, {
-                  when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
-                })}
+            : format(booking.gameId ? t.forGameMove : t.changeUntil, {
+                when: `${spokenDate(bucharestDate(until), language)}, ${bucharestTime(until)}`,
+              })}
         </p>
+      ) : null}
+      {booking.status === "cancelled" && booking.paid && booking.priceRon > 0 ? (
+        <p className={styles.note}>{t.paidCancelled}</p>
       ) : null}
       {organise ? (
         <Button variant="white" fullWidth className={styles.organise} onClick={() => openSheet(organise)}>
           {t.organiseHere}
         </Button>
+      ) : later ? (
+        <p className={styles.note}>{format(t.organiseLater, { day: spokenDate(later, language) })}</p>
+      ) : null}
+      {booking.status === "confirmed" && !over ? (
+        <>
+          {/* A game has its own event, with the people in it. */}
+          {booking.gameId ? null : (
+            <a
+              className={buttonClassName({ variant: "white", fullWidth: true })}
+              href={calendarUrl(booking.id)}
+              download
+            >
+              {messages.gameSheet.addToCalendar}
+            </a>
+          )}
+          <a
+            className={buttonClassName({ variant: "white", fullWidth: true })}
+            href={mapsUrl(booking.venueName, venue?.address ?? venue?.place?.name ?? "Cluj-Napoca")}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {messages.courts.directions}
+            <span className={styles.srOnly}>, {messages.courts.newTab}</span>
+          </a>
+        </>
       ) : null}
       {booking.status === "confirmed" && !over && !changeable && call ? (
         <a className={buttonClassName({ variant: "white", fullWidth: true })} href={call.href}>

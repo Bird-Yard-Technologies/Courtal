@@ -74,6 +74,9 @@ class CalendarEventsTest extends IntegrationTest {
     Inbox inbox;
 
     @Autowired
+    Bot bot;
+
+    @Autowired
     JsonMapper json;
 
     @Autowired
@@ -90,6 +93,8 @@ class CalendarEventsTest extends IntegrationTest {
 
     @BeforeEach
     void venue() {
+        // What an earlier test left waiting.
+        dispatcher.dispatch();
         META.clear();
         venue = store.createVenue("e-" + UUID.randomUUID().toString().substring(0, 8), "Baza Gheorgheni", null);
         one = store.addCourt(venue, "Teren 1", List.of("tennis"), null, null, 100);
@@ -162,6 +167,156 @@ class CalendarEventsTest extends IntegrationTest {
                 .satisfies(p -> assertThat(p.change()).isEqualTo("restored"));
     }
 
+    /** The player's message or tap, and what the bot answered. */
+    private String say(String text, String choice) {
+        bot.handle(new IncomingMessage("wamid." + UUID.randomUUID(), PHONE, "Andrei", text, choice));
+        JsonNode body = META.sent().getLast().body();
+        return body.path("interactive")
+                .path("body")
+                .path("text")
+                .asString(body.path("text").path("body").asString());
+    }
+
+    private String status(CalendarStore.Booking b) {
+        return store.booking(b.id()).orElseThrow().status();
+    }
+
+    /** The player's bookings at this test's venue; other tests leave theirs at their own. */
+    private int bookedHere() {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM court_bookings WHERE venue_id = ? AND status = 'confirmed'",
+                Integer.class,
+                venue);
+    }
+
+    /** COURTAL-392. */
+    @Test
+    void aTypedYesAfterTheVenueWroteOnlyRepeatsTheQuestion() {
+        CalendarStore.Booking early = whatsappBooking("10:00");
+        CalendarStore.Booking late = whatsappBooking("19:00");
+        String question = say("Anulează", "c:" + early.id());
+        assertThat(question).startsWith("Anulez rezervarea: ");
+        move(late);
+        dispatcher.dispatch();
+        assertThat(texts().getLast()).startsWith("Baza Gheorgheni a mutat rezervarea");
+
+        assertThat(say("da", null)).isEqualTo(question);
+        assertThat(status(early)).isEqualTo("confirmed");
+        assertThat(say("ok", null)).startsWith("Am anulat");
+        assertThat(status(early)).isEqualTo("cancelled");
+    }
+
+    @Test
+    void aSummaryIsShownAgainAfterTheVenueWroteAndItsButtonStillBooks() {
+        CalendarStore.Booking late = whatsappBooking("19:00");
+        chats.with(PHONE, "ro", chat -> {
+            chat.restart(false);
+            chat.name = "Andrei";
+            chat.venueId = venue;
+            chat.sportId = "tennis";
+            chat.day = day;
+            chat.lengthMinutes = 60;
+            chat.startsAt = at("12:00");
+            chat.bookingKey = UUID.randomUUID();
+            chat.toldRon = 100;
+            chat.toldCourt = "Teren 1";
+            chat.step = Chat.Step.CONFIRM;
+        });
+        move(late);
+        dispatcher.dispatch();
+        String summary = say("da", null);
+        assertThat(summary).contains("12:00-13:00");
+        String book = META.sent()
+                .getLast()
+                .body()
+                .at("/interactive/action/buttons/0/reply/id")
+                .asString();
+        assertThat(book).startsWith("ok:");
+        assertThat(bookedHere()).isEqualTo(1);
+
+        bookings.cancel(venue, late.id(), late.version() + 1);
+        dispatcher.dispatch();
+        // The question's own button can only mean the question.
+        assertThat(say("Rezervă", book)).startsWith("Gata, ai rezervat");
+        assertThat(bookedHere()).isEqualTo(1);
+    }
+
+    @Test
+    void aQuestionThatWaitsIsRepeatedWithTheSameButtons() {
+        CalendarStore.Booking late = whatsappBooking("19:00");
+        UUID key = UUID.randomUUID();
+        chats.with(PHONE, "ro", chat -> chat.pending = new Chat.Pending(key, "leave_game", Map.of(), "Ieși din meci?"));
+        move(late);
+        dispatcher.dispatch();
+        assertThat(say("da", null)).isEqualTo("Ieși din meci?");
+        assertThat(META.sent().getLast().body().toString()).contains("ga:" + key);
+    }
+
+    /** COURTAL-414: the player never heard of 20:00. */
+    @Test
+    void aBookingMovedAndCancelledAtOnceIsCancelledAtTheHourThePlayerKnows() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        move(b);
+        bookings.cancel(venue, b.id(), b.version() + 1);
+
+        dispatcher.dispatch();
+
+        assertThat(texts())
+                .singleElement()
+                .satisfies(text -> assertThat(text)
+                        .startsWith("Baza Gheorgheni a anulat rezervarea pentru Teren 1")
+                        .contains("19:00-20:00")
+                        .doesNotContain("20:00-21:00"));
+        dispatcher.dispatch();
+        assertThat(texts()).as("nothing about the move").hasSize(1);
+    }
+
+    @Test
+    void thePlayersOwnMoveIsNotToldAsTheVenues() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        move(b);
+        VenueCalendar.Booking now = calendar.upcoming("+" + PHONE).stream()
+                .filter(mine -> mine.id().equals(b.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(calendar.move(now, at("12:00"), 60, "+" + PHONE, null, UUID.randomUUID())
+                        .booking())
+                .isNotNull();
+
+        dispatcher.dispatch();
+
+        assertThat(texts()).isEmpty();
+    }
+
+    @Test
+    void aBookingThatIsOverIsCancelledWithoutAWord() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        jdbc.update(
+                "UPDATE court_bookings SET starts_at = now() - interval '3 hours', ends_at = now() - interval '2 hours' "
+                        + "WHERE id = ?",
+                b.id());
+        bookings.cancel(venue, b.id(), b.version());
+
+        dispatcher.dispatch();
+
+        assertThat(texts()).isEmpty();
+    }
+
+    /** After the venue's message, a question is about that booking and not about the last venue looked at. */
+    @Test
+    void aQuestionAfterTheVenueWroteIsAboutItsBooking() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        whatsappBooking("10:00");
+        move(b);
+        dispatcher.dispatch();
+        say("cat costa?", null);
+        assertThat(texts()).anySatisfy(text -> assertThat(text).startsWith("Baza Gheorgheni a mutat"));
+        assertThat(META.sent().stream().map(s -> s.body().toString()))
+                .anySatisfy(sent ->
+                        assertThat(sent).contains("Rezervarea ta, Teren 2").contains("20:00-21:00"));
+        assertThat(say("schimba ora", null)).startsWith("La ce oră o muți");
+    }
+
     @Test
     void aCancelReachesThePlayerOnce() {
         CalendarStore.Booking b = whatsappBooking("19:00");
@@ -195,6 +350,67 @@ class CalendarEventsTest extends IntegrationTest {
                         .contains("Înainte era Teren 1,")
                         .contains("19:00-20:00"));
         assertThat(buttons()).containsExactly("c:" + b.id(), "menu:mine");
+    }
+
+    /** COURTAL-410. */
+    @Test
+    void aMoveCorrectedAtOnceIsOneMessageOrNone() {
+        UUID one = store.booking(whatsappBooking("19:00").id()).orElseThrow().id();
+        CalendarStore.Booking b = store.booking(one).orElseThrow();
+        UUID first = b.courtId();
+        move(b);
+        bookings.change(
+                venue,
+                one,
+                new CalendarBookings.BookingChange(
+                        b.version() + 1, null, null, null, null, at("21:00"), null, null, null));
+        dispatcher.dispatch();
+        assertThat(texts())
+                .singleElement()
+                .satisfies(t -> assertThat(t).contains("21:00-22:00").contains("19:00-20:00"));
+
+        // To another hour and back: they never knew.
+        bookings.change(
+                venue,
+                one,
+                new CalendarBookings.BookingChange(
+                        b.version() + 2, null, null, first, null, at("19:00"), null, null, null));
+        bookings.change(
+                venue,
+                one,
+                new CalendarBookings.BookingChange(
+                        b.version() + 3, null, null, two, null, at("21:00"), null, null, null));
+        dispatcher.dispatch();
+        assertThat(texts()).hasSize(1);
+        assertThat(waiting()).isZero();
+    }
+
+    /** COURTAL-371. */
+    @Test
+    void aMoveSaysANewPriceAndOffersNoCancellingThatIsTooLate() {
+        CalendarStore.Booking b = whatsappBooking("19:00");
+        bookings.change(
+                venue,
+                b.id(),
+                new CalendarBookings.BookingChange(b.version(), null, null, null, null, null, 120, null, null));
+        dispatcher.dispatch();
+        assertThat(texts()).singleElement().asString().contains(" Prețul e acum 200 de lei.");
+
+        META.clear();
+        // The whole week before it is too late here.
+        jdbc.update("UPDATE managed_venues SET cancel_notice_minutes = 10080 WHERE id = ?", venue);
+        bookings.change(
+                venue,
+                b.id(),
+                new CalendarBookings.BookingChange(
+                        b.version() + 1, null, null, null, null, at("10:00"), null, null, null));
+        dispatcher.dispatch();
+        assertThat(texts())
+                .singleElement()
+                .asString()
+                .doesNotContain("Prețul")
+                .endsWith(" E prea aproape de începere ca să o poți anula aici. Sună la Baza Gheorgheni.");
+        assertThat(buttons()).containsExactly("menu:mine");
     }
 
     private List<String> buttons() {

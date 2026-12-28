@@ -6,6 +6,7 @@ import app.courtal.management.CalendarStore.Booking;
 import app.courtal.management.CalendarStore.Court;
 import app.courtal.management.CalendarStore.Venue;
 import app.courtal.management.CourtPrices.Rule;
+import app.courtal.safety.Team;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -16,10 +17,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * What players do in a venue's calendar, in the app (COURTAL-274) and on WhatsApp (COURTAL-243): one set of rules for
@@ -91,20 +94,29 @@ public class PlayerBookings {
     private final CourtPrices prices;
     private final CourtMembers members;
     private final LinkedPhones phones;
+    private final Team team;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
+    private final AppBookingNotifications confirmations;
 
     PlayerBookings(
             CalendarStore store,
             CourtPrices prices,
             CourtMembers members,
             LinkedPhones phones,
+            Team team,
             JdbcTemplate jdbc,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events,
+            AppBookingNotifications confirmations) {
+        this.confirmations = confirmations;
+        this.events = events;
         this.store = store;
         this.prices = prices;
         this.members = members;
         this.phones = phones;
+        this.team = team;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -166,20 +178,20 @@ public class PlayerBookings {
             return repeated(earlier.get(), venueId, player, w);
         }
         Venue v = store.venue(venueId).orElse(null);
-        if (v == null || !takes(v, player.source())) {
+        if (v == null || !takes(v, player)) {
             return Outcome.refused(APP.equals(player.source()) ? "app-bookings-off" : "whatsapp-off");
         }
         String refusal = refusal(v, w);
         if (refusal != null) {
             return Outcome.refused(refusal);
         }
-        if (APP.equals(player.source()) && coming(venueId, player) >= MOST_COMING) {
+        if (coming(venueId, player) >= MOST_COMING) {
             return Outcome.refused("too-many-bookings");
         }
         boolean member = members.on(venueId, player.phone(), w.startsAt()).isPresent();
         return firstCourt(v, w, member, null, (court, price) -> {
             try {
-                return Outcome.of(store.book(new CalendarStore.NewBooking(
+                Booking made = store.book(new CalendarStore.NewBooking(
                         venueId,
                         court,
                         w.sportId(),
@@ -192,12 +204,28 @@ public class PlayerBookings {
                         false,
                         idempotencyKey,
                         member,
-                        player.userId())));
+                        player.userId()));
+                confirm(v, player, made);
+                noLongerWaiting(player, made);
+                return Outcome.of(made);
             } catch (DuplicateKeyException e) {
                 // The same request, sent twice at the same instant.
                 return repeated(store.bookingByIdempotencyKey(idempotencyKey).orElseThrow(), venueId, player, w);
             }
         });
+    }
+
+    /** Whoever has a court does not wait for the same hour any more (COURTAL-399). */
+    private void noLongerWaiting(Player player, Booking b) {
+        if (player.userId() != null) {
+            jdbc.update(
+                    "DELETE FROM court_alerts WHERE user_id = ? AND venue_id = ? AND told_at IS NULL"
+                            + " AND starts_at < ? AND starts_at + length_minutes * interval '1 minute' > ?",
+                    player.userId(),
+                    b.venueId(),
+                    Timestamp.from(b.endsAt()),
+                    Timestamp.from(b.startsAt()));
+        }
     }
 
     /**
@@ -212,7 +240,7 @@ public class PlayerBookings {
                 return Outcome.refused("booking-cancelled");
             }
             Venue v = store.venue(b.venueId()).orElseThrow();
-            if (!takes(v, player.source())) {
+            if (!takes(v, player)) {
                 return Outcome.refused(APP.equals(player.source()) ? "app-bookings-off" : "whatsapp-off");
             }
             String late = tooLate(v, b);
@@ -232,6 +260,11 @@ public class PlayerBookings {
                             .map(Outcome::of)
                             .orElse(null));
             if (moved != null) {
+                if (moved.booking() != null) {
+                    confirm(v, player, moved.booking());
+                    noLongerWaiting(player, moved.booking());
+                    knowsWhereItIs(moved.booking());
+                }
                 return moved;
             }
             b = store.booking(b.id()).orElseThrow();
@@ -239,15 +272,39 @@ public class PlayerBookings {
         return Outcome.refused("slot-taken");
     }
 
+    /** The organiser cancelled the court of a game that goes on (COURTAL-368), unless the game went with it. */
+    public record GameCourtCancelled(UUID gameId) {}
+
     /** Cancels the player's booking, until the venue's notice. One already cancelled is fine. */
+    @Transactional
     public Outcome cancel(Booking b) {
         if ("cancelled".equals(b.status())) {
             return Outcome.of(b);
         }
         String late = tooLate(store.venue(b.venueId()).orElseThrow(), b);
-        return late != null
-                ? Outcome.refused(late)
-                : Outcome.of(store.cancel(b.id(), "customer").orElseThrow());
+        if (late != null) {
+            return Outcome.refused(late);
+        }
+        gameOf(b.id()).ifPresent(game -> events.publishEvent(new GameCourtCancelled(game)));
+        confirmations.forget(b);
+        return Outcome.of(store.cancel(b.id(), "customer").orElseThrow());
+    }
+
+    /** The venue had just moved it and the player has not heard: they moved it from there, so there is nothing to tell. */
+    private void knowsWhereItIs(Booking b) {
+        jdbc.update("""
+                UPDATE calendar_events SET delivered_at = ?, not_told_at = NULL
+                WHERE booking_id = ? AND type = 'booking_moved' AND delivered_at IS NULL
+                """, java.sql.Timestamp.from(clock.instant()), b.id());
+    }
+
+    /** By email, for what was done in the app; on WhatsApp the bot has just said it. */
+    private void confirm(Venue v, Player player, Booking b) {
+        if (APP.equals(player.source())) {
+            confirmations.confirm(player.userId(), v, b, clock.instant());
+        } else {
+            confirmations.forget(b);
+        }
     }
 
     /** Until when the player can move or cancel it. */
@@ -278,7 +335,7 @@ public class PlayerBookings {
     }
 
     /** Why the player cannot move this booking to any time at all; {@code null} when they can. */
-    public String whyNotMove(Booking b, String source) {
+    public String whyNotMove(Booking b, Player player) {
         Venue v = store.venue(b.venueId()).orElseThrow();
         if ("cancelled".equals(b.status())) {
             return "booking-cancelled";
@@ -286,7 +343,7 @@ public class PlayerBookings {
         if (gameOf(b.id()).isPresent()) {
             return "booked-for-a-game";
         }
-        return takes(v, source) ? tooLate(v, b) : APP.equals(source) ? "app-bookings-off" : "whatsapp-off";
+        return takes(v, player) ? tooLate(v, b) : APP.equals(player.source()) ? "app-bookings-off" : "whatsapp-off";
     }
 
     /** The player's coming bookings, soonest first. */
@@ -324,6 +381,7 @@ public class PlayerBookings {
      * and its name and number go from all of them. Bookings made on WhatsApp are the number's, not the account's.
      */
     public void forget(UUID userId) {
+        jdbc.update("DELETE FROM court_alerts WHERE user_id = ?", userId);
         jdbc.update("""
                 UPDATE court_bookings SET status = 'cancelled', cancelled_by = 'customer', version = version + 1,
                        changed_at = now(), changed_by = NULL, changed_by_player = TRUE,
@@ -405,20 +463,45 @@ public class PlayerBookings {
         return same ? Outcome.of(b) : Outcome.refused("idempotency-key-reused");
     }
 
+    /**
+     * How many coming bookings the player made here themselves, in the app and on WhatsApp together when their number is
+     * linked. Those the venue entered for them, such as a weekly one, do not count.
+     */
     private int coming(UUID venueId, Player player) {
+        UUID userId = player.userId() != null || player.phone() == null
+                ? player.userId()
+                : jdbc
+                        .queryForList(
+                                "SELECT user_id FROM whatsapp_links WHERE '+' || phone = ?", UUID.class, player.phone())
+                        .stream()
+                        .findFirst()
+                        .orElse(null);
         Integer n = jdbc.queryForObject(
                 "SELECT count(*) FROM court_bookings b WHERE" + MINE
+                        + " AND b.source IN ('app', 'whatsapp')"
                         + " AND b.venue_id = ? AND b.status = 'confirmed' AND b.ends_at > ?",
                 Integer.class,
-                player.userId(),
+                userId,
                 player.phone(),
                 venueId,
                 Timestamp.from(clock.instant()));
         return n == null ? 0 : n;
     }
 
-    private static boolean takes(Venue v, String source) {
-        return APP.equals(source) ? v.appBookingsEnabled() : v.whatsappEnabled();
+    private boolean takes(Venue v, Player player) {
+        return APP.equals(player.source())
+                ? v.appBookingsEnabled() || trialFor(v, player.userId())
+                : v.whatsappEnabled();
+    }
+
+    /** Whether this is a trial calendar and they are of the team, the only ones who may book it (COURTAL-375). */
+    public boolean trialFor(Venue v, UUID userId) {
+        return v.trialOf() != null && tries(userId);
+    }
+
+    /** Whether they may book the trial calendars. */
+    public boolean tries(UUID userId) {
+        return userId != null && team.has(userId);
     }
 
     private Instant earliest(Venue v) {

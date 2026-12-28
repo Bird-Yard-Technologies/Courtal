@@ -64,7 +64,8 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decision:**
   - The "About you" page (name, sports, level) is removed from onboarding.
   - The name comes from the Google or Apple account.
-  - With email sign-up, the name is the part of the email before "@" (settled 2026-12-08, COURTAL-119).
+  - With email sign-up, the name is the part of the email before "@" (settled 2026-12-08, COURTAL-119). Only its first word, with a capital letter: what follows is often the last name, which other players never see (2026-12-27, COURTAL-343).
+  - The website's email sign-up asks for the first name, in the same short form: the email's first word can itself be a last name (2026-12-28, COURTAL-393). Decided by David's agent during the test rounds; the team can change it.
   - Anyone can change their name at any time.
   - Level becomes a self-assessment on the profile page, in a later story.
 - **Date:** 2026-12-08
@@ -355,7 +356,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
   - **A game and its court:** an organiser can book the court while organising. When the game is cancelled, they are asked whether to cancel the court too. When it moves, the court moves only if the new time is free. A new organiser takes the booking over.
   - **Reminders:** a booking is reminded 24 hours and 3 hours before. A game with a booked court gets only these two, not the game's own (D29). One that would go out between 22:00 and 08:00 goes at 20:00 the evening before.
   - **What the venue sees:** the player's name, and their phone number if they linked WhatsApp. The player is told so before booking. Other players never see either.
-  - **Players' bookings at a venue open** once its staff have entered the bookings they already have, so no court is booked twice.
+  - **Players' bookings at a venue open** once its staff have entered the bookings they already have, so no court is booked twice. Changed for Clubul de Tenis Enjoy by D38.
   - **Memberships ("abonament"):** the venue marks a customer as a member, with a start and an end date, and they pay the member's price. No fixed weekly times, and nothing is paid through Courtal.
 - **What this changes:** D30, which gave the app no booking button, and the product spec's rule that Courtal takes no court bookings. The rule stays for venues that do not use the calendar: the app shows their booking page or phone number.
 - **Decided by:** David Biris
@@ -365,7 +366,7 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 ### D36 · A voice assistant in the app, and limits on what AI may cost
 - **Decision:** the app gets an assistant you can talk to on a phone, like Siri: a button in the middle of the bottom bar opens a sheet, you speak Romanian or English, and it answers aloud and in text. It does what the WhatsApp bot does, with the same functions.
   - **50 US cents a month per person,** at most, for WhatsApp and the app together, counted by the server from the use OpenAI reports. An account and the WhatsApp number linked to it are one person.
-  - **Voice in the app has its own limit,** 3 minutes per person and week, Monday to Sunday. WhatsApp's voice notes do not use it up, because hearing one costs about a tenth as much; they count towards the 50 cents.
+  - **Voice in the app has its own limit,** 10 minutes per person and week, Monday to Sunday (3 until 27 December 2026). WhatsApp's voice notes do not use it up, because hearing one costs about a tenth as much; they count towards the 50 cents.
   - **A limit for everyone together per day,** 5 US dollars, so that many accounts cannot run up a bill.
   - **At a limit nothing breaks:** the app works by hand and the WhatsApp bot goes on with its buttons. The person is told when they are close, and when it starts again.
   - **Only Courtal topics:** courts, bookings, games, levels and how Courtal works. Anything else gets one short sentence that leads back. The model only says that a message is about something else; the sentence is written in code, so nothing it was talked into reaches the player. Three in a row pause the assistant for half an hour, and the buttons go on working.
@@ -389,3 +390,14 @@ These are recorded in Jira as D17 to D21, together with two decisions made on th
 - **Decided by:** the agent, as David Biris asked on 2026-12-27 ("you can decide the rest alone"). David can change it.
 - **Date:** 2026-12-27
 - **Jira:** COURTAL-290
+
+### D38 · Enjoy is open for bookings, and the team can try every venue
+- **Decision:** players can book at Clubul de Tenis Enjoy, in the app, by voice and on WhatsApp, starting with every court free.
+  - **The risk, accepted by David:** a court its staff already gave away by phone can be booked again, until they enter those bookings in the calendar.
+  - **Every other venue** in Courtal's list has a trial calendar that only the Courtal team's accounts can book, through the assistant. Its courts, hours and prices are placeholders, and its name ends in "(probă)". Players still see how those venues are really booked, because the venues would know nothing of a booking made here.
+  - **When a venue joins,** its own calendar takes the trial's place.
+  - **Baza demo Courtal** is not offered any more.
+- **What this changes:** D35, for Enjoy: its bookings opened before its staff entered theirs.
+- **Decided by:** David Biris (opening Enjoy and all venues, removing the demo venue); the agent (trials only for the team)
+- **Date:** 2026-12-27
+- **Jira:** COURTAL-375

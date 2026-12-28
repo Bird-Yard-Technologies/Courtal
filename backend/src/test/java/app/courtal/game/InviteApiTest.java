@@ -74,7 +74,7 @@ class InviteApiTest extends IntegrationTest {
         g.put("lengthMinutes", 90).put("repeat", "once").put("openToEveryone", false);
         g.putArray("publicPositionIds");
         g.put("linkJoin", linkJoin).put("organiserPositionId", "gk");
-        g.putArray("namedPlayers").addObject().put("positionId", "def").put("name", "Vlad");
+        g.putArray("namedPlayers").addObject().put("positionId", "def").put("name", "Vlad Ionescu");
         return g;
     }
 
@@ -109,6 +109,17 @@ class InviteApiTest extends IntegrationTest {
         return send(b.POST(HttpRequest.BodyPublishers.ofString(body)).build());
     }
 
+    /** The game sheet, as this person sees it. */
+    JsonNode sheet(JsonNode game, String token) throws Exception {
+        HttpResponse<String> r = send(
+                HttpRequest.newBuilder(url("/api/v1/games/" + game.get("id").asString() + "/detail"))
+                        .header("Authorization", "Bearer " + token)
+                        .GET()
+                        .build());
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        return json.readTree(r.body());
+    }
+
     int open(JsonNode invite, String position) {
         for (JsonNode p : invite.get("openPositions")) {
             if (position.equals(p.get("positionId").asString())) {
@@ -116,6 +127,21 @@ class InviteApiTest extends IntegrationTest {
             }
         }
         throw new AssertionError(position);
+    }
+
+    /** COURTAL-400. */
+    @Test
+    void onlyTheOrganiserSeesAFriendsWholeName() throws Exception {
+        JsonNode game = create(football("instant"));
+        String player = newPlayer();
+        assertThat(join(game.get("code").asString(), player, "{\"positionId\":\"mid\"}")
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(sheet(game, andrei).get("players").findValuesAsString("firstName"))
+                .contains("Vlad Ionescu");
+        assertThat(sheet(game, player).get("players").findValuesAsString("firstName"))
+                .contains("Vlad")
+                .doesNotContain("Vlad Ionescu");
     }
 
     @Test
@@ -126,7 +152,7 @@ class InviteApiTest extends IntegrationTest {
         assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
         JsonNode invite = json.readTree(r.body());
         assertThat(invite.get("title").asString()).isEqualTo("Fotbal 6v6");
-        assertThat(invite.get("organiserFirstName").asString()).isEqualTo("andrei");
+        assertThat(invite.get("organiserFirstName").asString()).isEqualTo("Andrei");
         assertThat(invite.get("venueName").asString()).isEqualTo("Făget Sport Arena");
         assertThat(invite.get("status").asString()).isEqualTo("scheduled");
         assertThat(invite.get("linkJoin").asString()).isEqualTo("instant");
@@ -134,7 +160,8 @@ class InviteApiTest extends IntegrationTest {
         assertThat(open(invite, "def")).isEqualTo(3);
         assertThat(open(invite, "mid")).isEqualTo(2);
         assertThat(open(invite, "fwd")).isEqualTo(4);
-        assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("andrei", "Vlad");
+        assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("Andrei", "Vlad");
+        assertThat(r.body()).as("a friend's last name (COURTAL-400)").doesNotContain("Ionescu");
         assertThat(invite.get("myStatus").isNull()).isTrue();
         assertThat(invite.get("gameId").isNull()).isTrue();
         assertThat(r.body()).doesNotContain("@").doesNotContain("example.com").doesNotContain("userId");
@@ -257,6 +284,63 @@ class InviteApiTest extends IntegrationTest {
         assertThat(join(code, newPlayer(), otherDay).statusCode()).isEqualTo(400);
         String noWindow = "{\"availableDays\":[\"" + tomorrow + "\"],\"availableTimeWindowIds\":[]}";
         assertThat(join(code, newPlayer(), noWindow).statusCode()).isEqualTo(400);
+
+        // Each day with its own time of day, and nothing they did not choose (COURTAL-394).
+        jdbc.update("DELETE FROM membership_availability");
+        String chosen = "{\"availableTimes\":[{\"day\":\"" + tomorrow + "\",\"timeWindowId\":\"evening\"},"
+                + "{\"day\":\"" + tomorrow.plusDays(1) + "\",\"timeWindowId\":\"afternoon\"}]}";
+        assertThat(join(code, newPlayer(), chosen).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForList(
+                        "SELECT day || ' ' || time_window_id FROM membership_availability ORDER BY day", String.class))
+                .containsExactly(tomorrow + " evening", tomorrow.plusDays(1) + " afternoon");
+        String notOffered = "{\"availableTimes\":[{\"day\":\"" + tomorrow + "\",\"timeWindowId\":\"morning\"}]}";
+        assertThat(join(code, newPlayer(), notOffered).statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void theOrganiserAndThePlayersSeeWhenEachCanPlay() throws Exception {
+        ObjectNode later =
+                football("approval").put("court", "find_later").putNull("day").putNull("startTime");
+        later.put("positionsEnabled", false).putNull("organiserPositionId");
+        later.putArray("namedPlayers");
+        later.putArray("candidateDays")
+                .add(tomorrow.toString())
+                .add(tomorrow.plusDays(1).toString());
+        later.putArray("timeWindowIds").add("afternoon").add("evening");
+        JsonNode game = create(later);
+        String code = game.get("code").asString();
+        String mara = newPlayer();
+        String ion = newPlayer();
+        String days = "{\"availableDays\":[\"" + tomorrow + "\",\"" + tomorrow.plusDays(1) + "\"],";
+        assertThat(join(code, mara, days + "\"availableTimeWindowIds\":[\"evening\"]}")
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(join(
+                                code,
+                                ion,
+                                "{\"availableDays\":[\"" + tomorrow.plusDays(1)
+                                        + "\"],\"availableTimeWindowIds\":[\"evening\"]}")
+                        .statusCode())
+                .isEqualTo(200);
+
+        // Asking: only the organiser sees it, with the request.
+        JsonNode sheet = sheet(game, andrei);
+        assertThat(sheet.path("playersTimes")).isEmpty();
+        assertThat(sheet.path("requests").path(0).path("availableTimes")).hasSize(2);
+        assertThat(sheet(game, mara).path("playersTimes")).isEmpty();
+
+        jdbc.update("UPDATE memberships SET status = 'accepted' WHERE status = 'requested'");
+        for (String viewer : List.of(andrei, mara)) {
+            JsonNode both = sheet(game, viewer);
+            assertThat(both.path("playersWithTimes").asInt()).isEqualTo(2);
+            assertThat(both.path("playersTimes")).hasSize(2);
+            JsonNode best = both.path("playersTimes").path(0);
+            assertThat(best.path("day").asString())
+                    .as("the day that suits both comes first")
+                    .isEqualTo(tomorrow.plusDays(1).toString());
+            assertThat(best.path("timeWindowId").asString()).isEqualTo("evening");
+            assertThat(best.path("firstNames")).hasSize(2);
+        }
     }
 
     HttpResponse<String> calendar(String code, String language) throws Exception {

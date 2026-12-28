@@ -9,6 +9,7 @@ import { openSheet } from "@/components/sheet";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
+import { dateInText } from "@/lib/dates";
 import { useNow } from "@/lib/use-now";
 
 import { canChange, refusalOf, refusalText } from "../booking/booking";
@@ -17,12 +18,11 @@ import { openChat } from "../chat/open-chat";
 import { EDIT_SHEET } from "../organise/edit";
 import { SHARE_SHEET } from "../share/ShareSheet";
 
-import { CostSplitBlock } from "./CostSplit";
+import { CostSplitBlock, MoneyToGiveBack, PaidBeforeCancelling, PaidBeforeRemoving } from "./CostSplit";
 import { GroupSignUpList } from "./GroupSignUpList";
-import { closedNote, type GameDetail } from "./detail";
+import { closedNote, hasStarted, type GameDetail } from "./detail";
 import { myGamesChanged } from "./my-games";
 import {
-  canEditYet,
   doneText,
   memberProblem,
   organiserPlayerRows,
@@ -55,11 +55,18 @@ export type OrganiserActions = {
   /** True while an accept, decline, remove or cancel is on its way. */
   busy: boolean;
   act: (action: MemberAction, member: Member) => Promise<void>;
-  /** `cancelCourt`: the court booked for it is cancelled too, or else the booking stays the organiser's. */
-  cancelGame: (cancelCourt: boolean) => Promise<void>;
+  /**
+   * `cancelCourt`: the court booked for it is cancelled too, or else the booking stays the organiser's. `endSeries`: no
+   * more games of its series are added, or else the series goes on.
+   */
+  cancelGame: (cancelCourt: boolean, endSeries: boolean) => Promise<void>;
   /** "Play anyway" when the list closed below the group's minimum (COURTAL-193). */
   playAnyway: () => Promise<void>;
 };
+
+/** Whether they have a spot: accepted from another device, for example. */
+const isIn = (game: GameDetail, member: Member) =>
+  game.players.some((player) => player.membershipId === member.membershipId);
 
 /**
  * What the organiser can do to their game: accept or decline a request, remove a player, cancel the game.
@@ -97,7 +104,10 @@ export function useOrganiserActions(
         const message = memberProblem((error as Problem | undefined)?.type, member.name, t);
         if (message) showToast(message);
         // Show how things are now: the request may be gone, or the position full.
-        await reload();
+        const now = await reload();
+        if (!message && action === "accept" && now.kind === "loaded" && !isIn(now.detail, member)) {
+          showToast(format(t.requestGone, { name: member.name }));
+        }
       }
     } catch {
       showToast(t.memberFailed);
@@ -106,17 +116,20 @@ export function useOrganiserActions(
     }
   }
 
-  async function cancelGame(cancelCourt: boolean) {
+  async function cancelGame(cancelCourt: boolean, endSeries: boolean) {
     if (!game || busy) return;
     setBusy(true);
     try {
       const api = browserApi();
       const { data, error } = await api.POST("/api/v1/games/{gameId}/cancel", {
-        params: { path: { gameId: game.id }, query: cancelCourt ? { cancelCourt } : undefined },
+        params: {
+          path: { gameId: game.id },
+          query: { ...(cancelCourt ? { cancelCourt } : {}), ...(endSeries ? { endSeries } : {}) },
+        },
         headers: await csrfHeaders(api),
       });
       if (data) {
-        showToast(t.cancelled);
+        showToast(endSeries ? t.cancelledWithSeries : t.cancelled);
         myGamesChanged();
         if (game.courtBooking) bookingsChanged();
         onCancelled(game.id);
@@ -194,13 +207,16 @@ export function OrganiserBody({
   const [cancelling, setCancelling] = useState(false);
   // The court booked for the game: cancelled with it unless the organiser keeps it, or it is too late to.
   const [keepCourt, setKeepCourt] = useState(false);
+  /** Not only this game: the later ones of its series are not added either (COURTAL-395). */
+  const [endSeries, setEndSeries] = useState(false);
   const court = useBooking((cancelling && game.courtBooking?.bookingId) || undefined);
   const now = useNow();
   const lateForCourt = !!court && !!now && !canChange(court, now);
 
   // A game that was cancelled or is over can only be read.
   const active = game.status === "scheduled";
-  const requests = active ? requestRows(game, reference, t, language) : [];
+  // Once it has started, no request can be answered any more.
+  const requests = active && !hasStarted(game, now) ? requestRows(game, reference, t, language) : [];
   const players = organiserPlayerRows(game, reference, t, unconfirmed(own));
   const series = liveSeries(own);
 
@@ -252,29 +268,39 @@ export function OrganiserBody({
                   tone="player"
                   onOpen={row.userId ? () => onOpenPerson(row.userId, "player") : undefined}
                 />
-                <button
-                  type="button"
-                  className={styles.memberButton}
-                  aria-label={format(t.declineLabel, { name: row.name })}
-                  disabled={actions.busy}
-                  onClick={() => actions.act("decline", row)}
-                >
-                  {t.decline}
-                </button>
-                {row.canAccept ? (
+                <span className={styles.answers}>
                   <button
                     type="button"
-                    className={`${styles.memberButton} ${styles.memberAccept}`}
-                    aria-label={format(t.acceptLabel, { name: row.name })}
+                    className={styles.memberButton}
+                    aria-label={format(t.declineLabel, { name: row.name })}
                     disabled={actions.busy}
-                    onClick={() => actions.act("accept", row)}
+                    onClick={() => actions.act("decline", row)}
                   >
-                    {t.accept}
+                    {t.decline}
                   </button>
-                ) : null}
+                  {row.canAccept ? (
+                    <button
+                      type="button"
+                      className={`${styles.memberButton} ${styles.memberAccept}`}
+                      aria-label={format(t.acceptLabel, { name: row.name })}
+                      disabled={actions.busy}
+                      onClick={() => actions.act("accept", row)}
+                    >
+                      {t.accept}
+                    </button>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>
+        </>
+      ) : null}
+
+      {/* Who waits for a spot, in order (COURTAL-424). They are offered one that opens, by themselves. */}
+      {active && game.waiting?.length ? (
+        <>
+          <h3 className={styles.orgLine}>{t.waitingTitle}</h3>
+          <p className={styles.waitingNames}>{game.waiting.join(", ")}</p>
         </>
       ) : null}
 
@@ -314,15 +340,18 @@ export function OrganiserBody({
 
       {series ? <SeriesBlock series={series} onChanged={onSeries} onFailed={onSeriesFailed} /> : null}
 
-      {/* Split the cost (COURTAL-94). A cancelled game has nothing to pay for. */}
-      {game.status !== "cancelled" ? <CostSplitBlock game={game} /> : null}
+      {/* Split the cost (COURTAL-94). A cancelled game has nothing to pay for, only money to give back. */}
+      {game.status !== "cancelled" ? <CostSplitBlock game={game} /> : <MoneyToGiveBack game={game} />}
 
       {active ? (
         <button
           type="button"
           className={styles.cancelGame}
           disabled={actions.busy}
-          onClick={() => setCancelling(true)}
+          onClick={() => {
+            setEndSeries(false);
+            setCancelling(true);
+          }}
         >
           {t.cancelGame}
         </button>
@@ -342,24 +371,47 @@ export function OrganiserBody({
             void actions.act("remove", { membershipId: row.membershipId, name: row.firstName });
           }
         }}
-      />
+      >
+        {removing?.membershipId ? (
+          <PaidBeforeRemoving game={game} membershipId={removing.membershipId} />
+        ) : null}
+      </ConfirmDialog>
       <ConfirmDialog
         open={cancelling}
         title={t.cancelTitle}
-        body={lateForCourt ? `${t.cancelBody} ${t.courtLate}` : t.cancelBody}
+        body={[
+          t.cancelBody,
+          lateForCourt ? t.courtLate : "",
+          series?.status === "active" && series.nextDay && !endSeries
+            ? format(t.seriesGoesOn, { date: dateInText(series.nextDay, language) })
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         cancelLabel={t.keepIt}
         confirmLabel={t.cancelGame}
         onCancel={() => setCancelling(false)}
         onConfirm={() => {
           setCancelling(false);
-          void actions.cancelGame(!!game.courtBooking?.bookingId && !lateForCourt && !keepCourt);
+          void actions.cancelGame(
+            !!game.courtBooking?.bookingId && !lateForCourt && !keepCourt,
+            !!series && endSeries,
+          );
         }}
       >
+        {cancelling ? <PaidBeforeCancelling game={game} /> : null}
         {game.courtBooking?.bookingId && !lateForCourt ? (
           <CheckboxRow
             label={t.cancelCourt}
             checked={!keepCourt}
             onChange={(event) => setKeepCourt(!event.target.checked)}
+          />
+        ) : null}
+        {series ? (
+          <CheckboxRow
+            label={t.cancelSeries}
+            checked={endSeries}
+            onChange={(event) => setEndSeries(event.target.checked)}
           />
         ) : null}
       </ConfirmDialog>
@@ -459,18 +511,20 @@ function SeriesBlock({
 /** The bottom of the organiser's sheet: Share invite and Edit game, or why the game takes no more changes. */
 export function OrganiserFooter({ game }: { game: GameDetail }) {
   const t = useMessages().gameSheet;
+  const started = hasStarted(game, useNow());
   if (game.status !== "scheduled") return <p className={styles.closed}>{closedNote(game, t)}</p>;
 
   function edit() {
-    if (canEditYet(game.players)) openSheet(`${EDIT_SHEET}:${game.id}`);
-    else showToast(t.editNotYet);
+    openSheet(`${EDIT_SHEET}:${game.id}`);
   }
 
   return (
     <div className={styles.organiserFooter}>
-      <Button className={styles.footerButton} onClick={() => openSheet(`${SHARE_SHEET}:${game.id}`)}>
-        {t.shareInvite}
-      </Button>
+      {started ? null : (
+        <Button className={styles.footerButton} onClick={() => openSheet(`${SHARE_SHEET}:${game.id}`)}>
+          {t.shareInvite}
+        </Button>
+      )}
       <Button variant="dark" className={styles.footerButton} onClick={edit}>
         {t.editGame}
       </Button>

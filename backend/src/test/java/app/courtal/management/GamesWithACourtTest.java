@@ -272,6 +272,40 @@ class GamesWithACourtTest extends ManagementTestSupport {
         assertThat(coming()).isEqualTo(2);
     }
 
+    /** COURTAL-421. */
+    @Test
+    void whatIHaveAtATimeIsToldOnce() throws Exception {
+        JsonNode game = create(ana, with(game("19:00"), "book"));
+        String only = game.path("id").asString();
+        JsonNode at = plans(ana, "18:30", "");
+        assertThat(at).as("a game with its court is one thing").hasSize(1);
+        assertThat(at.get(0).path("kind").asString()).isEqualTo("game");
+        assertThat(at.get(0).path("title").isNull()).isFalse();
+        assertThat(plans(ana, "18:00", "")).as("ends when it starts").isEmpty();
+        assertThat(plans(ana, "18:30", "&exceptGameId=" + only)).isEmpty();
+        assertThat(plans(ana, "18:30", "&exceptBookingId=" + courtOf(game).id()))
+                .isEmpty();
+        assertThat(plans(vlad, "18:30", "")).as("somebody else's").isEmpty();
+
+        store.addCourt(club.venueId(), "Teren 2", List.of("tennis"), "clay", false, 100);
+        booked(vlad, "19:00");
+        JsonNode court = plans(vlad, "19:30", "");
+        assertThat(court).hasSize(1);
+        assertThat(court.get(0).path("kind").asString()).isEqualTo("court");
+        assertThat(court.get(0).path("venueName").asString()).isNotBlank();
+
+        ok(cancel(ana, game, "?cancelCourt=true"));
+        assertThat(plans(ana, "19:00", "")).isEmpty();
+    }
+
+    private JsonNode plans(Person p, String time, String more) throws Exception {
+        return ok(call(
+                p.token(),
+                "GET",
+                "/api/v1/me/same-time?day=" + day + "&startTime=" + time + "&lengthMinutes=60" + more,
+                null));
+    }
+
     @Test
     void aBookingAlreadyMadeBecomesAGame() throws Exception {
         String id = booked(ana, "19:00");
@@ -356,6 +390,39 @@ class GamesWithACourtTest extends ManagementTestSupport {
         Booking second = courtOf(again);
         ok(edit(ana, game, with(game("13:00"), "cancel")));
         assertThat(booking(second.id().toString()).status()).isEqualTo("cancelled");
+    }
+
+    /** COURTAL-368. */
+    @Test
+    void thePlayersHearThatTheCourtIsCancelled() throws Exception {
+        JsonNode game = create(ana, with(game("19:00").put("linkJoin", "instant"), "book"));
+        ok(joinByLink(vlad, game, null));
+        jdbc.update("DELETE FROM notifications");
+
+        ok(call(ana.token(), "POST", MINE + "/" + courtOf(game).id() + "/cancel", null));
+        JsonNode told = notification(vlad);
+        assertThat(told.path("type").asString()).isEqualTo("game_changed");
+        assertThat(told.path("text").asString())
+                .startsWith("Ana a anulat terenul rezervat pentru ")
+                .endsWith(" Meciul rămâne.");
+        // COURTAL-418: the game says so too, until the organiser changes it.
+        String path = "/api/v1/games/" + game.path("id").asString() + "/detail";
+        assertThat(ok(call(vlad.token(), "GET", path, null))
+                        .path("courtCancelled")
+                        .asBoolean())
+                .isTrue();
+        ok(edit(ana, game, game("19:00").put("linkJoin", "instant")));
+        assertThat(ok(call(vlad.token(), "GET", path, null))
+                        .path("courtCancelled")
+                        .asBoolean())
+                .isFalse();
+
+        // A game cancelled with its court says only that.
+        JsonNode other = create(ana, with(game("12:00").put("linkJoin", "instant"), "book"));
+        ok(joinByLink(vlad, other, null));
+        jdbc.update("DELETE FROM notifications");
+        ok(cancel(ana, other, "?cancelCourt=true"));
+        assertThat(notification(vlad).path("type").asString()).isEqualTo("game_cancelled");
     }
 
     @Test

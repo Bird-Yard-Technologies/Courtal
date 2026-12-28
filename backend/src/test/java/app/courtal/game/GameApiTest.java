@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,22 @@ class GameApiTest extends IntegrationTest {
         JsonNode io = signUp("ioana@example.com", "ro");
         ioana = io.get("accessToken").asString();
         ioanaId = io.get("user").get("id").asString();
+        playedTogether();
+    }
+
+    /** Only people the organiser played with can be put into a game (COURTAL-366). */
+    private void playedTogether() throws Exception {
+        ObjectNode body = football();
+        ((ArrayNode) body.get("namedPlayers")).remove(1);
+        String played = created(body).get("id").asString();
+        jdbc.update(
+                "INSERT INTO memberships (id, game_id, user_id, role, status, source)"
+                        + " VALUES (gen_random_uuid(), ?::uuid, ?::uuid, 'player', 'accepted', 'invite_link')",
+                played,
+                ioanaId);
+        jdbc.update(
+                "UPDATE games SET starts_at = now() - interval '3 days', status = 'finished' WHERE id = ?::uuid",
+                played);
     }
 
     @AfterEach
@@ -145,7 +162,7 @@ class GameApiTest extends IntegrationTest {
         assertThat(rows.get("def").get("players").get(0).get("guest").asBoolean())
                 .isTrue();
         assertThat(rows.get("fwd").get("players").get(0).get("firstName").asString())
-                .isEqualTo("ioana");
+                .isEqualTo("Ioana");
         assertThat(rows.get("mid").get("filled").asInt()).isZero();
         assertThat(game.get("spotsOpen").asInt()).isEqualTo(9);
         assertThat(r.body()).doesNotContain("@example.com");
@@ -334,7 +351,10 @@ class GameApiTest extends IntegrationTest {
         JsonNode game = created(open);
         assertThat(game.get("openToEveryone").asBoolean()).isTrue();
         assertThat(game.get("publicPositionIds")).hasSize(2);
-        assertThat(jdbc.queryForObject("SELECT visibility FROM games", String.class))
+        assertThat(jdbc.queryForObject(
+                        "SELECT visibility FROM games WHERE id = ?::uuid",
+                        String.class,
+                        game.get("id").asString()))
                 .isEqualTo("open");
 
         ObjectNode none = football().put("openToEveryone", true);
@@ -391,6 +411,21 @@ class GameApiTest extends IntegrationTest {
         HttpResponse<String> refused = call(andrei, "PUT", "/api/v1/games/" + id, fiveASide);
         assertThat(refused.statusCode()).as(refused.body()).isEqualTo(409);
         assertThat(refused.body()).contains("https://courtal.app/problems/spot-taken");
+
+        // Another time is fine. They stay, and the organiser's app can tell them from the friends it has to send.
+        HttpResponse<String> later =
+                call(andrei, "PUT", "/api/v1/games/" + id, football().put("startTime", "20:00"));
+        assertThat(later.statusCode()).as(later.body()).isEqualTo(200);
+        List<String> joined = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        for (JsonNode row : json.readTree(later.body()).get("roster")) {
+            for (JsonNode p : row.get("players")) {
+                (p.get("joined").asBoolean() ? joined : others)
+                        .add(p.get("firstName").asString().toLowerCase());
+            }
+        }
+        assertThat(joined).containsExactly("mihai");
+        assertThat(others).doesNotContain("mihai").isNotEmpty();
 
         // Turning positions off keeps everyone, in one row.
         ObjectNode off = football().put("positionsEnabled", false);

@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Blocked times on several courts or days (COURTAL-333): a tournament over a weekend, a lesson every Tuesday. Each one
- * is a blocked time of its own. A booking is never covered: that court and day is left out and listed.
+ * is a blocked time of its own. A booking is never covered: the free time around it is blocked in parts, and the booking
+ * is listed (COURTAL-360).
  */
 @Component
 public class BlockSeries {
@@ -38,7 +40,7 @@ public class BlockSeries {
             boolean weekly,
             LocalDate until) {}
 
-    /** One blocked time as it would be, and whether its court is free. */
+    /** A stretch of the wanted time on one court and day: free, so it would be blocked, or held by something else. */
     public record Time(UUID courtId, LocalDate day, Instant startsAt, Instant endsAt, boolean free) {}
 
     public record Saved(List<Booking> blocks, List<Time> taken) {}
@@ -55,7 +57,7 @@ public class BlockSeries {
         this.clock = clock;
     }
 
-    /** What would be blocked, by day and then by court. Nothing is saved. */
+    /** What would be blocked and what is taken, by day, then by court, then by hour. Nothing is saved. */
     public List<Time> times(UUID venueId, NewSeries s) {
         List<UUID> courts = new ArrayList<>(new LinkedHashSet<>(s.courtIds()));
         courts.forEach(court -> bookings.activeCourt(venueId, court, "court-not-found"));
@@ -68,6 +70,10 @@ public class BlockSeries {
                 || s.until().isAfter(first.plusDays(s.weekly() ? MOST_DAYS_WEEKLY : MOST_DAYS_DAILY))) {
             throw ProblemHandler.fieldProblem("until", "Choose a last day that is not so far.");
         }
+        long days = ChronoUnit.DAYS.between(first, s.until()) / (s.weekly() ? 7 : 1) + 1;
+        if (days * courts.size() > MOST) {
+            throw ProblemHandler.fieldProblem("until", "That is too many at once. Choose an earlier last day.");
+        }
         List<Time> times = new ArrayList<>();
         for (LocalDate day = first; !day.isAfter(s.until()); day = day.plusDays(s.weekly() ? 7 : 1)) {
             LocalDateTime from = day.atTime(start.toLocalTime());
@@ -77,18 +83,46 @@ public class BlockSeries {
                     .atZone(Availability.ZONE)
                     .toInstant();
             for (UUID court : courts) {
-                times.add(new Time(
-                        court,
-                        day,
-                        starts,
-                        ends,
-                        store.taken(court, starts, ends).isEmpty()));
+                times.addAll(parts(s.id(), court, day, starts, ends));
             }
         }
-        if (times.size() > MOST) {
-            throw ProblemHandler.fieldProblem("until", "That is too many at once. Choose an earlier last day.");
-        }
         return times;
+    }
+
+    /** The time cut at everything that holds the court, other than this series itself. */
+    private List<Time> parts(UUID series, UUID court, LocalDate day, Instant from, Instant to) {
+        List<Time> parts = new ArrayList<>();
+        Instant at = from;
+        List<Time> held = jdbc.query(
+                """
+                SELECT greatest(starts_at, ?) AS from_at, least(ends_at, ?) AS to_at FROM court_bookings
+                WHERE court_id = ? AND status = 'confirmed' AND starts_at < ? AND ends_at > ?
+                  AND NOT (kind = 'block' AND series_id IS NOT DISTINCT FROM ?)
+                ORDER BY starts_at
+                """,
+                (rs, i) -> new Time(
+                        court,
+                        day,
+                        rs.getTimestamp("from_at").toInstant(),
+                        rs.getTimestamp("to_at").toInstant(),
+                        false),
+                Timestamp.from(from),
+                Timestamp.from(to),
+                court,
+                Timestamp.from(to),
+                Timestamp.from(from),
+                series);
+        for (Time t : held) {
+            if (t.startsAt().isAfter(at)) {
+                parts.add(new Time(court, day, at, t.startsAt(), true));
+            }
+            parts.add(t);
+            at = t.endsAt();
+        }
+        if (at.isBefore(to)) {
+            parts.add(new Time(court, day, at, to, true));
+        }
+        return parts;
     }
 
     /** Blocks every time that is free, and says which are not. The same series sent again gives what it saved. */
@@ -97,29 +131,38 @@ public class BlockSeries {
         List<Booking> before = series(venueId, s.id());
         List<Time> taken = new ArrayList<>();
         for (Time t : times(venueId, s)) {
-            if (before.stream()
-                    .anyMatch(
-                            b -> b.courtId().equals(t.courtId()) && b.startsAt().equals(t.startsAt()))) {
-                continue;
-            }
-            if (!t.free() || !before.isEmpty()) {
+            if (!t.free()) {
                 taken.add(t);
-                continue;
-            }
-            try {
-                Booking b = store.block(
-                        venueId,
-                        t.courtId(),
-                        t.startsAt(),
-                        (int) ((t.endsAt().getEpochSecond() - t.startsAt().getEpochSecond()) / 60),
-                        s.reason());
-                jdbc.update("UPDATE court_bookings SET series_id = ? WHERE id = ?", s.id(), b.id());
-            } catch (CalendarStore.SlotTaken e) {
-                // A player booked it in the same instant.
-                taken.add(t);
+            } else if (before.isEmpty()) {
+                block(venueId, s, t, taken, 3);
             }
         }
         return new Saved(before.isEmpty() ? series(venueId, s.id()) : before, taken);
+    }
+
+    private void block(UUID venueId, NewSeries s, Time t, List<Time> taken, int tries) {
+        try {
+            Booking b = store.block(
+                    venueId,
+                    t.courtId(),
+                    t.startsAt(),
+                    (int) ((t.endsAt().getEpochSecond() - t.startsAt().getEpochSecond()) / 60),
+                    s.reason());
+            jdbc.update("UPDATE court_bookings SET series_id = ?, block_day = ? WHERE id = ?", s.id(), t.day(), b.id());
+        } catch (CalendarStore.SlotTaken e) {
+            if (tries == 0) {
+                taken.add(t);
+                return;
+            }
+            // A player booked some of it in the same instant: the time around that booking.
+            for (Time part : parts(s.id(), t.courtId(), t.day(), t.startsAt(), t.endsAt())) {
+                if (part.free()) {
+                    block(venueId, s, part, taken, tries - 1);
+                } else {
+                    taken.add(part);
+                }
+            }
+        }
     }
 
     /** Opens a blocked time and the rest of its series from then on, on all its courts. */
@@ -130,10 +173,14 @@ public class BlockSeries {
             bookings.unblock(venueId, blockId);
             return;
         }
+        // By day: another court's part, or an earlier one on the same court, can start before this one.
         jdbc.update("""
                 DELETE FROM court_bookings
-                WHERE venue_id = ? AND series_id = ? AND kind = 'block' AND starts_at >= ?
-                """, venueId, first.seriesId(), Timestamp.from(first.startsAt()));
+                WHERE venue_id = ? AND series_id = ? AND kind = 'block'
+                  AND coalesce(block_day, (starts_at AT TIME ZONE 'Europe/Bucharest')::date) >= (
+                      SELECT coalesce(block_day, (starts_at AT TIME ZONE 'Europe/Bucharest')::date)
+                      FROM court_bookings WHERE id = ?)
+                """, venueId, first.seriesId(), blockId);
     }
 
     private List<Booking> series(UUID venueId, UUID id) {

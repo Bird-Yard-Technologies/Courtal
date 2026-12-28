@@ -114,8 +114,10 @@ describe("refreshSession", () => {
 
   it("sends the person to Welcome back when the session is over, remembering the page", async () => {
     noteSession("2026-12-11T10:15:00Z");
+    window.localStorage.setItem("courtal.draft.organise", "a half-filled game");
     const { api } = backend(() => problem(401));
     expect(await refreshSession(api)).toBe("ended");
+    expect(window.localStorage.getItem("courtal.draft.organise")).toBe("a half-filled game");
     expect(go).toHaveBeenCalledExactlyOnceWith(
       "/welcome?session=expired&next=%2Fgames%3Fsheet%3Dgame%3A42&sheet=signin",
     );

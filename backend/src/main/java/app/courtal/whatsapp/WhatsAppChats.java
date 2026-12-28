@@ -71,6 +71,22 @@ class WhatsAppChats {
         return last != null && last.isAfter(clock.instant().minus(FREELY));
     }
 
+    /**
+     * The player is about to get a message that answers nothing they wrote. Whatever the bot had asked before it is no
+     * longer the last thing said.
+     *
+     * @param text what it says, or null for one of the approved templates
+     * @param booking the booking it is about
+     */
+    void interrupt(String phone, String text, UUID booking) {
+        jdbc.update(
+                "UPDATE whatsapp_chats SET interrupted = TRUE, history = history || ?::jsonb, spoken_of = ? WHERE phone = ?",
+                json.writeValueAsString(
+                        text == null ? List.of() : List.of(java.util.Map.of("player", false, "text", text))),
+                booking,
+                phone);
+    }
+
     /** Whether this number asked for no reminders (COURTAL-280). */
     boolean remindersOff(String phone) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
@@ -104,7 +120,16 @@ class WhatsAppChats {
                     c.startsAt = starts == null ? null : starts.toInstant();
                     c.page = rs.getInt("page");
                     c.bookingKey = rs.getObject("booking_key", UUID.class);
+                    c.toldRon = (Integer) rs.getObject("told_ron");
+                    c.toldCourt = rs.getString("told_court");
                     c.pendingCancel = rs.getObject("pending_cancel", UUID.class);
+                    Timestamp cancelStart = rs.getTimestamp("pending_cancel_start");
+                    c.pendingCancelStart = cancelStart == null ? null : cancelStart.toInstant();
+                    c.interrupted = rs.getBoolean("interrupted");
+                    c.wantedTime = rs.getString("wanted_time");
+                    c.spokenOf = rs.getObject("spoken_of", UUID.class);
+                    String listed = rs.getString("listed");
+                    c.listed = listed == null ? null : json.readValue(listed, Chat.Listed.class);
                     c.offTopic = rs.getInt("off_topic");
                     Timestamp paused = rs.getTimestamp("paused_until");
                     c.pausedUntil = paused == null ? null : paused.toInstant();
@@ -126,16 +151,21 @@ class WhatsAppChats {
                 """
                 INSERT INTO whatsapp_chats
                   (phone, language, name, step, venue_id, sport_id, day, length_minutes, starts_at, page, booking_key,
-                   last_message_at, history, pending_cancel, pending_action, off_topic, paused_until)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?)
+                   last_message_at, history, pending_cancel, pending_action, told_ron, told_court,
+                   interrupted, listed, wanted_time, pending_cancel_start, spoken_of, off_topic,
+                   paused_until)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)
                 ON CONFLICT (phone) DO UPDATE SET
                   language = EXCLUDED.language, name = EXCLUDED.name, step = EXCLUDED.step,
                   venue_id = EXCLUDED.venue_id, sport_id = EXCLUDED.sport_id, day = EXCLUDED.day,
                   length_minutes = EXCLUDED.length_minutes, starts_at = EXCLUDED.starts_at, page = EXCLUDED.page,
                   booking_key = EXCLUDED.booking_key, last_message_at = EXCLUDED.last_message_at,
                   history = EXCLUDED.history, pending_cancel = EXCLUDED.pending_cancel,
-                  pending_action = EXCLUDED.pending_action, off_topic = EXCLUDED.off_topic,
-                  paused_until = EXCLUDED.paused_until
+                  pending_action = EXCLUDED.pending_action, told_ron = EXCLUDED.told_ron,
+                  told_court = EXCLUDED.told_court, interrupted = EXCLUDED.interrupted,
+                  listed = EXCLUDED.listed, wanted_time = EXCLUDED.wanted_time,
+                  pending_cancel_start = EXCLUDED.pending_cancel_start, spoken_of = EXCLUDED.spoken_of,
+                  off_topic = EXCLUDED.off_topic, paused_until = EXCLUDED.paused_until
                 """,
                 c.phone,
                 c.language,
@@ -154,6 +184,13 @@ class WhatsAppChats {
                         .toList()),
                 c.pendingCancel,
                 c.pending == null ? null : json.writeValueAsString(c.pending),
+                c.toldRon,
+                c.toldCourt,
+                c.interrupted,
+                c.listed == null ? null : json.writeValueAsString(c.listed),
+                c.wantedTime,
+                c.pendingCancelStart == null ? null : Timestamp.from(c.pendingCancelStart),
+                c.spokenOf,
                 c.offTopic,
                 c.pausedUntil == null ? null : Timestamp.from(c.pausedUntil));
     }

@@ -34,6 +34,7 @@ const TYPES = [
   "Your request is declined",
   "Someone joins your game from the link",
   "A player leaves your game",
+  "Someone adds you to their game",
   "You are removed from a game",
   "A game you are in changes",
   "A game you are in is cancelled",
@@ -59,6 +60,7 @@ const TYPES = [
 const NEW_TYPES = [
   ["Someone joins your game from the link", "player_joined"],
   ["A player leaves your game", "player_left"],
+  ["Someone adds you to their game", "added_to_game"],
   ["You are removed from a game", "removed_from_game"],
   ["A reminder before each game", "game_reminder"],
   ["A reminder to confirm your spot", "confirm_reminder"],
@@ -94,7 +96,7 @@ test.describe("Notification settings", () => {
     page,
     baseURL,
   }) => {
-    // Three checks for each of 24 kinds.
+    // Three checks for each of 25 kinds.
     test.setTimeout(90_000);
     await setUp(page, baseURL);
     await openSettings(page);

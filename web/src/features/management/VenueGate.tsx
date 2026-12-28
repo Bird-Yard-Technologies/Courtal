@@ -10,10 +10,11 @@ import { forgetSession, navigation } from "@/lib/session";
 import { welcomeAddress } from "@/lib/session-paths";
 
 import styles from "./frame.module.css";
+import { forgetKept } from "./calendar/kept";
 import { ManagementFrame } from "./ManagementFrame";
 import { SignOutButton } from "./SignOutButton";
 import { Button } from "./ui";
-import { loadVenue, type ManagedVenue, type VenueAnswer } from "./venue";
+import { loadVenue, onLookAgain, type ManagedVenue, type VenueAnswer } from "./venue";
 import { VenueContext } from "./venue-context";
 
 /**
@@ -40,6 +41,18 @@ export function VenueGate({ children }: { children: ReactNode }) {
       current = false;
     };
   }, [attempt]);
+
+  // Without an answer the page stays as it is: it asks again by itself.
+  useEffect(
+    () =>
+      onLookAgain(() => {
+        void loadVenue().then((next) => {
+          if (next.status === "none") forgetKept();
+          if (next.status === "ready" || next.status === "none") setAnswer(next);
+        });
+      }),
+    [],
+  );
 
   if (answer?.status === "none" || answer?.status === "failed") {
     const none = answer.status === "none";

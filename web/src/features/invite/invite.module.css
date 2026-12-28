@@ -119,6 +119,17 @@
   line-height: 1.4;
 }
 
+.waiting {
+  margin: 22px 0 0;
+}
+
+.waitingPlace {
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 /* ---------- You're in ---------- */
 
 .done {

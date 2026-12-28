@@ -5,6 +5,7 @@ import {
   dayText,
   daysBetween,
   lastDayOf,
+  monthsFor,
   matches,
   memberWith,
   offersFor,
@@ -59,6 +60,17 @@ describe("the list", () => {
     expect(names("all", "nimeni")).toEqual([]);
     expect(matches(active, "124")).toBe(true);
   });
+});
+
+it("adds the months where they belong (COURTAL-378)", () => {
+  const months = (first: string, last: string, from = first) =>
+    monthsFor(member("Ana", "+40700000101", first, last), from, 1, "2026-12-17");
+  expect(monthsFor(null, "2026-12-17", 1, "2026-12-17").lastDay).toBe("2027-01-16");
+  // Still running, ended, not started yet, and with another first day.
+  expect(months("2026-06-01", "2026-12-20")).toEqual({ firstDay: "2026-06-01", lastDay: "2027-01-20" });
+  expect(months("2026-01-01", "2026-12-16")).toEqual({ firstDay: "2026-12-17", lastDay: "2027-01-16" });
+  expect(months("2027-01-01", "2027-01-31")).toEqual({ firstDay: "2027-01-01", lastDay: "2027-01-31" });
+  expect(months("2026-06-01", "2026-12-20", "2026-12-01").lastDay).toBe("2026-12-31");
 });
 
 it("ends some months later, the day before", () => {

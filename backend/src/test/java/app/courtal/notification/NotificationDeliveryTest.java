@@ -3,13 +3,16 @@ package app.courtal.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.GameTestSupport;
+import app.courtal.management.CalendarStore;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -150,6 +153,44 @@ class NotificationDeliveryTest extends GameTestSupport {
                 .doesNotContain("\"type\":\"chat_message\",\"email\":false,\"push\":false");
     }
 
+    @Autowired
+    Notifications notifications;
+
+    @Autowired
+    CalendarStore courts;
+
+    /** COURTAL-373: what they booked themselves is not unread, and is sent all the same. */
+    @Test
+    void aBookedCourtIsConfirmedByEmail() throws Exception {
+        UUID venue = courts.createVenue("mail-court", "Baza de test", null);
+        UUID court = courts.addCourt(venue, "Teren 1", List.of("tennis"), null, null, 100);
+        UUID booking = courts.book(new CalendarStore.NewBooking(
+                        venue,
+                        court,
+                        "tennis",
+                        tomorrow.atTime(18, 0)
+                                .atZone(ZoneId.of("Europe/Bucharest"))
+                                .toInstant(),
+                        60,
+                        "app",
+                        "Mara",
+                        null,
+                        100,
+                        false,
+                        null))
+                .id();
+        notifications.confirmCourt(mara.id(), booking, lang -> "Ai rezervat: Teren 1.\n100 RON.");
+        assertThat(delivery.sendDue()).isZero();
+
+        jdbc.update("UPDATE notification_deliveries SET due_at = now() - interval '1 second'");
+        assertThat(delivery.sendDue()).isEqualTo(1);
+        JsonNode message = inbox().get("messages").get(0);
+        assertThat(message.get("Subject").asString()).isEqualTo("Ai rezervat: Teren 1.");
+        assertThat(emailText(message.get("ID").asString()))
+                .contains("100 RON.", "https://courtal.test/bookings/" + booking);
+        jdbc.update("DELETE FROM managed_venues WHERE id = ?", venue);
+    }
+
     @Test
     void aJoinRequestReachesTheOrganiserByEmailAndPush() throws Exception {
         JsonNode game = create(andrei, football(tomorrow, "19:00", true, "def", "fwd"));
@@ -230,6 +271,42 @@ class NotificationDeliveryTest extends GameTestSupport {
                 .isEqualTo(pushes.get(0).get("tag").asString());
     }
 
+    /** Every new time is emailed, also while the notification before it is unread (COURTAL-364). */
+    @Test
+    void changesInARowMakeOneEmailAndALaterOneMakesAnother() throws Exception {
+        ObjectNode body = football(tomorrow, "19:00", true, "def");
+        JsonNode game = create(andrei, body);
+        ok(joinByLink(mara, game, "mid"));
+        delivery.sendDue();
+        clearInbox();
+        String path = "/api/v1/games/" + game.get("id").asString();
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "20:00")));
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "20:30")));
+        delivery.sendDue();
+        assertThat(inbox().get("messages_count").asInt())
+                .as("it waits for more changes")
+                .isZero();
+
+        twoMinutesLater();
+        assertThat(inbox().get("messages_count").asInt()).isEqualTo(1);
+        assertThat(inbox().get("messages").get(0).get("Subject").asString()).contains(", la 20:30, ");
+
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "21:00")));
+        twoMinutesLater();
+        assertThat(inbox().get("messages_count").asInt()).isEqualTo(2);
+
+        // Seen in the app before the email went out: no email.
+        ok(call(andrei.token(), "PUT", path, body.put("startTime", "18:00")));
+        ok(detail(mara, game));
+        twoMinutesLater();
+        assertThat(inbox().get("messages_count").asInt()).isEqualTo(2);
+    }
+
+    private void twoMinutesLater() {
+        jdbc.update("UPDATE notification_deliveries SET due_at = due_at - interval '2 minutes'");
+        delivery.sendDue();
+    }
+
     @Test
     void emailsAreInTheRecipientsLanguage() throws Exception {
         TestPushService.Browser marasPhone = PUSH_SERVICE.browser("mara-" + mara.id());
@@ -243,6 +320,35 @@ class NotificationDeliveryTest extends GameTestSupport {
         assertThat(emailText(message.get("ID").asString())).contains("Deschide în Courtal: ");
         assertThat(pushes(marasPhone).getFirst().get("text").asString())
                 .isEqualTo("Andrei a cerut un loc în Fotbal 6v6");
+    }
+
+    /** COURTAL-399: the email and the push open the venue's times at the hour. */
+    @Test
+    void aFreedHourOpensTheVenueAtThatHour() throws Exception {
+        UUID venue = UUID.randomUUID();
+        UUID alert = UUID.randomUUID();
+        String listed = jdbc.queryForObject("SELECT min(id) FROM venues", String.class);
+        jdbc.update(
+                "INSERT INTO managed_venues (id, slug, name, courtal_venue_id) VALUES (?, ?, 'Test', ?)",
+                venue,
+                "t-" + venue,
+                listed);
+        jdbc.update("""
+                INSERT INTO court_alerts (id, user_id, venue_id, sport_id, starts_at, length_minutes, created_at)
+                VALUES (?, ?, ?, 'tennis', to_timestamp(1798561800), 60, now())
+                """, alert, andrei.id(), venue);
+        try {
+            notifications.courtIsFree(andrei.id(), alert, lang -> "Free again: Test");
+            delivery.sendDue();
+            String hour = "court:" + listed + ":tennis:60:1798561800";
+            JsonNode message = inbox().get("messages").get(0);
+            assertThat(emailText(message.get("ID").asString())).contains("https://courtal.test/courts?sheet=" + hour);
+            JsonNode push = pushes(andreisPhone).getLast();
+            assertThat("court:" + push.get("courtSheet").asString()).isEqualTo(hour);
+            assertThat(push.get("url").asString()).endsWith(hour);
+        } finally {
+            jdbc.update("DELETE FROM managed_venues WHERE id = ?", venue);
+        }
     }
 
     @Test

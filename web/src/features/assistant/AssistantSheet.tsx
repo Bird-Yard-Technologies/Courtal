@@ -14,7 +14,7 @@ import styles from "./assistant.module.css";
 import { clock, shownLines, type Talk } from "./conversation";
 import { MicrophoneIcon } from "./MicrophoneIcon";
 import { useTalk, type Stage } from "./use-talk";
-import { agree, ASSISTANT_SHEET, takeStart, useVoice, type Voice } from "./use-voice";
+import { ASSISTANT_SHEET, takeStart, useVoice, type Voice } from "./use-voice";
 
 const MAX_TEXT = 500;
 
@@ -34,16 +34,10 @@ export function AssistantSheet() {
   useEffect(() => {
     startRef.current = start;
   });
-  const ready = open && !!voice?.available && voice.secondsLeft > 0;
   useEffect(() => {
-    // Only after a tap on the button, by someone who agreed before.
-    if (ready && takeStart()) startRef.current(true);
-  }, [ready]);
-
-  function begin(withMicrophone: boolean) {
-    agree();
-    start(withMicrophone);
-  }
+    // A tap on the button starts it at once.
+    if (open && takeStart()) startRef.current(true);
+  }, [open]);
 
   const talking = stage.name === "talking";
   return (
@@ -55,10 +49,8 @@ export function AssistantSheet() {
     >
       {voice === null ? <LoadFailed className={styles.text} text={t.loadFailed} /> : null}
       {voice && !voice.available ? <p className={styles.text}>{t.off}</p> : null}
-      {voice?.available && stage.name === "connecting" ? (
-        <Orb phase="connecting" label={t.connecting} />
-      ) : null}
-      {voice?.available && talking ? (
+      {stage.name === "connecting" ? <Orb phase="connecting" label={t.connecting} /> : null}
+      {talking ? (
         <>
           <Orb
             phase={talk.phase}
@@ -67,25 +59,28 @@ export function AssistantSheet() {
           <TimeLeft endsAt={stage.endsAt} />
           {!microphone ? <p className={styles.note}>{t.noMicrophone}</p> : null}
           <Words talk={talk} />
+          {talk.link ? <VenueLink link={talk.link} /> : null}
           {talk.question ? <Question question={talk.question} onAnswer={answer} /> : null}
           <button type="button" className={styles.stop} onClick={stop}>
             {t.stop}
           </button>
+          {talk.lines.length === 0 ? <p className={styles.note}>{t.privacy}</p> : null}
         </>
       ) : null}
       {voice?.available && (stage.name === "ready" || stage.name === "ended") ? (
         <>
           <Ending stage={stage} />
           {stage.name === "ended" ? <Words talk={talk} /> : null}
+          {stage.name === "ended" && talk.link ? <VenueLink link={talk.link} /> : null}
           {voice.secondsLeft > 0 ? (
             <>
               {stage.name === "ready" ? <p className={styles.text}>{t.intro}</p> : null}
               <div className={styles.buttons}>
-                <Button fullWidth onClick={() => begin(true)}>
+                <Button fullWidth onClick={() => start(true)}>
                   <MicrophoneIcon size={20} />
                   {stage.name === "ready" ? t.talk : t.talkAgain}
                 </Button>
-                <Button fullWidth variant="fresh" onClick={() => begin(false)}>
+                <Button fullWidth variant="fresh" onClick={() => start(false)}>
                   {t.typeInstead}
                 </Button>
               </div>
@@ -143,6 +138,21 @@ function Words({ talk }: { talk: Talk }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** A venue that is booked on its own page. */
+function VenueLink({ link }: { link: NonNullable<Talk["link"]> }) {
+  const t = useMessages().assistant;
+  return (
+    <a
+      className={buttonClassName({ variant: "fresh", fullWidth: true })}
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {format(t.bookAt, { venue: link.venue })}
+    </a>
   );
 }
 

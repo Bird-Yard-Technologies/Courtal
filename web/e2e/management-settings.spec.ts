@@ -84,6 +84,20 @@ test("taking back a court that was just added", async ({ page }) => {
   await page.getByRole("status").getByRole("button", { name: "Renunță" }).click();
   await expect(page.getByRole("listitem")).toHaveCount(3);
   await expect(field(page, "Nume")).toHaveCount(0);
+
+  // Also from its own row (COURTAL-378), but not once it was saved.
+  await page.getByRole("button", { name: "Adaugă teren" }).click();
+  await expect(field(page, "Nume")).toHaveValue("Teren 4");
+  await page.getByRole("listitem").getByRole("button", { name: "Renunță" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(3);
+  await expect(field(page, "Nume")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Adaugă teren" }).click();
+  await page.getByRole("listitem").getByRole("button", { name: "Gata" }).click();
+  await expect(field(page, "Nume")).toHaveCount(0);
+  await row(page, "Teren 4").getByRole("button").first().click();
+  await page.getByRole("listitem").getByRole("button", { name: "Renunță" }).click();
+  await expect(row(page, "Teren 4")).toBeVisible();
 });
 
 test("the very first court needs only its price", async ({ page }) => {
@@ -163,6 +177,12 @@ test("a court with bookings to come stays until they are moved", async ({ page }
   await fadedIn(ask);
   await ask.getByRole("button", { name: "Scoate terenul" }).click();
   await expect(page.getByText("Teren 2 mai are 21 de rezervări.")).toBeVisible();
+  // Which ones, with the way to them (COURTAL-391).
+  await expect(page.getByRole("link", { name: /^Joi 17 dec,/ }).first()).toHaveAttribute(
+    "href",
+    "/?date=2026-12-17",
+  );
+  await expect(page.getByText(/^Și încă \d+\.$/)).toBeVisible();
 
   calendar.coming = undefined;
   await remove.first().click();
@@ -187,6 +207,22 @@ test("says so when a change could not be saved, and keeps it", async ({ page }) 
 
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Setări" });
 
+test("the hours are never cut, also with large text (COURTAL-380)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/settings/hours");
+  const closes = page.getByRole("main").getByRole("combobox").nth(1);
+  await expect(closes).toHaveValue("23:00");
+  const room = await closes.evaluate((field: HTMLSelectElement) => {
+    const { paddingLeft, paddingRight, font } = getComputedStyle(field);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = font;
+    const inside = field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    return inside - pen.measureText("23:00").width;
+  });
+  expect(room).toBeGreaterThanOrEqual(0);
+  await expectLayoutOk(page);
+});
+
 test("the venue's hours, with the bookings they leave outside", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.outside = [booking(1, "21:00", "22:00", "Andrei M."), booking(3, "20:00", "21:00", "Vlad T.")];
@@ -197,7 +233,16 @@ test("the venue's hours, with the bookings they leave outside", async ({ page })
   const save = page.getByRole("button", { name: "Salvează" });
   await expect(save).toBeDisabled();
   await expectGood(page);
+  // Past midnight: nothing moves by itself, and it says how to set it (COURTAL-361).
+  await field(page, "La fel în fiecare zi, închide la").selectOption("02:00");
+  await expect(field(page, "La fel în fiecare zi, deschide la")).toHaveValue("07:00");
+  await expect(page.getByText("Pentru ore de după miezul nopții, închide la 24:00")).toBeVisible();
+  await expectGood(page);
+  await save.click();
+  await expect(field(page, "La fel în fiecare zi, deschide la")).toBeFocused();
+  expect(calendar.changes).toEqual([]);
   await field(page, "La fel în fiecare zi, închide la").selectOption("20:00");
+  await expect(page.getByText("Pentru ore de după miezul nopții")).toHaveCount(0);
   await save.click();
   await expect(page.getByText("2 rezervări rămân în afara programului")).toBeVisible();
   await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
@@ -246,11 +291,78 @@ test("closing a day, and opening it again", async ({ page }) => {
   ]);
 });
 
+test("a long closure is one row that unfolds, after the form (COURTAL-351)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.closedDays = ["2026-12-30", "2026-12-31", "2027-01-01"].flatMap((date) =>
+    ["court-2", "court-3"].map((courtId) => ({ id: `${date}-${courtId}`, date, courtId, reason: "Iarna" })),
+  );
+  await page.goto("/settings/hours");
+  const closure = page.getByRole("listitem").filter({ hasText: "30 dec 2026 până pe 1 ian 2027" });
+  await expect(closure).toContainText("Teren 2, Teren 3, Iarna");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await closure.getByRole("heading").first().click();
+  await expectGood(page);
+  await page.getByRole("button", { name: "Deschide din nou Vineri 1 ianuarie, Teren 3" }).click();
+  // Teren 2 is still closed that day, so it is a closure of its own.
+  await expect(page.getByRole("heading", { name: "30 dec 2026 până pe 31 dec 2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vineri 1 ianuarie" })).toBeVisible();
+  expect(calendar.changes.map(({ call }) => call)).toEqual(["DELETE 2027-01-01-court-3"]);
+});
+
+test("a season is closed at once, and opened at once (COURTAL-354)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings/hours");
+  await field(page, "Data").fill("2026-12-30");
+  await field(page, "Până pe (opțional)").fill("2026-12-20");
+  const close = page.getByRole("button", { name: "Închide zilele" });
+  await close.click();
+  await expect(page.getByText("Ultima zi vine după prima.")).toBeVisible();
+  await expect(page.locator('input[name="until"]')).toBeFocused();
+  await field(page, "Până pe (opțional)").fill("2027-04-30");
+  await field(page, "Ce se închide").selectOption({ label: "Teren 2" });
+  await field(page, "Motiv").fill("Doar vara");
+  await expectGood(page);
+  await close.click();
+  const closure = page.getByRole("listitem").filter({ hasText: "30 dec 2026 până pe 30 apr 2027" });
+  await expect(closure).toContainText("Teren 2, Doar vara");
+  await expect(field(page, "Data")).toHaveValue("");
+
+  await closure.getByRole("heading").first().click();
+  await expectGood(page);
+  await page.getByRole("button", { name: "Deschide toate zilele" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("30 dec 2026 până pe 30 apr 2027. Teren 2, Doar vara");
+  await question.getByRole("button", { name: "Lasă închis" }).click();
+  await expect(question).toHaveCount(0);
+  await page.getByRole("button", { name: "Deschide toate zilele" }).click();
+  await question.getByRole("button", { name: "Deschide toate zilele" }).click();
+  await expect(closure).toHaveCount(0);
+  await expect(page.getByText("Zilele sunt din nou deschise")).toBeVisible();
+  expect(calendar.changes.map(({ call }) => call)).toEqual(["POST closed-days", "POST reopen"]);
+  expect((calendar.changes[1].body as { closedDayIds: string[] }).closedDayIds).toHaveLength(122);
+});
+
+test("a court cannot have the name of another one (COURTAL-351)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Modifică Teren 1" }).click();
+  await field(page, "Nume").fill("teren 2");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Alt teren are deja numele acesta.")).toBeVisible();
+  await expect(field(page, "Nume")).toBeFocused();
+  expect(calendar.changes).toEqual([]);
+  await field(page, "Nume").fill("Teren 9");
+  await page.keyboard.press("Enter");
+  await expect(row(page, "Teren 9")).toBeVisible();
+});
+
 test("one switch opens the venue for WhatsApp, and one for the app", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.venue.whatsapp = { enabled: false, link: "https://wa.me/40700000000?text=Rezervare%20demo" };
+  calendar.venue.listed = false;
   await page.goto("/settings/players");
   await expect(page.getByText("trece în calendar rezervările pe care le ai deja")).toBeVisible();
+  await expect(page.getByText("Baza ta nu e încă în lista Courtal")).toBeVisible();
   const whatsapp = page.getByRole("switch", { name: "Rezervări pe WhatsApp" });
   await expect(whatsapp).not.toBeChecked();
   await expectGood(page);
@@ -333,6 +445,14 @@ test("prices by hour are added, changed, put in order and removed", async ({ pag
   await page.keyboard.type("150");
   await field(page, "Cu abonament, lei").fill("130");
   await field(page, "De la ora").selectOption("16:00");
+  await field(page, "Până la ora").selectOption("02:00");
+  await expect(field(page, "De la ora")).toHaveValue("16:00");
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Pentru ore de după miezul nopții, încheie prețul la 24:00")).toBeVisible();
+  await expect(field(page, "Până la ora")).toBeFocused();
+  expect(calendar.changes).toEqual([]);
+  await expectGood(page);
+  await field(page, "Până la ora").selectOption("23:00");
   await field(page, "Din ziua").fill("2027-05-01");
   await field(page, "Până în ziua").fill("2027-10-31");
   await page.getByRole("checkbox", { name: "Sâmbătă" }).uncheck();
@@ -411,4 +531,131 @@ test("an extra is added, and a failed save keeps what was typed", async ({ page 
       perHourRon: 10,
     },
   ]);
+});
+
+const price = (perHourRon: number, fromTime: string) => ({
+  courtIds: [],
+  weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as "mon"[],
+  fromTime,
+  toTime: "23:00",
+  firstDay: null,
+  lastDay: null,
+  perHourRon,
+  memberPerHourRon: null,
+});
+
+test("a price a colleague added meanwhile is not lost (COURTAL-357)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.prices = { version: "v0", prices: [price(150, "16:00")], extras: [] };
+  await page.goto("/settings/prices");
+  const rows = page.getByRole("main").getByRole("listitem");
+  await rows.first().getByRole("button").click();
+  await field(page, "Preț pe oră, lei").fill("160");
+  calendar.venue.prices = {
+    version: "v9",
+    prices: [price(90, "07:00"), ...calendar.venue.prices.prices],
+    extras: [],
+  };
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(
+    page.getByText(
+      "Altcineva a schimbat prețurile între timp. Acum vezi lista nouă. Salvează din nou ce ai scris.",
+    ),
+  ).toBeVisible();
+  await expect(rows.first()).toContainText("90 lei pe oră");
+  await expect(field(page, "Preț pe oră, lei")).toHaveValue("160");
+  await expectGood(page);
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(rows.nth(1)).toContainText("160 lei pe oră");
+  expect(calendar.venue.prices.prices.map(({ perHourRon }) => perHourRon)).toEqual([90, 160]);
+});
+
+test("another price opens with its own values", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.prices = {
+    version: "v0",
+    prices: [price(150, "16:00"), price(90, "07:00")],
+    extras: [],
+  };
+  await page.goto("/settings/prices");
+  await page.getByRole("button", { name: /^Modifică.*150 lei/ }).click();
+  await expect(field(page, "Preț pe oră, lei")).toHaveValue("150");
+  await page.getByRole("button", { name: /^Modifică.*90 lei/ }).click();
+  await expect(field(page, "Preț pe oră, lei")).toHaveValue("90");
+});
+
+const MEANWHILE =
+  "Altcineva a salvat aici între timp. Ce ai scris a rămas, iar restul e varianta nouă. Verifică și salvează din nou.";
+
+test("a colleague's change to a court is not undone (COURTAL-376)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const { venue } = calendar;
+  venue.courts = venue.courts.map((court) => ({ ...court, version: "a" }));
+  await page.goto("/settings");
+  const [first] = venue.courts;
+  await page.getByRole("button", { name: `Modifică ${first.name}` }).click();
+  await page.locator('input[name="name"]').fill("Terenul mare");
+  venue.courts = venue.courts.map((court) =>
+    court.id === first.id ? { ...court, pricePerHourRon: 175, version: "b" } : court,
+  );
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText(MEANWHILE)).toBeVisible();
+  await expect(page.locator('input[name="name"]')).toHaveValue("Terenul mare");
+  await expect(page.locator('input[name="price"]')).toHaveValue("175");
+  await expectGood(page);
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
+  expect(calendar.venue.courts[0]).toMatchObject({ name: "Terenul mare", pricePerHourRon: 175 });
+});
+
+test("a court a colleague removed meanwhile leaves the list, and says so", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/settings");
+  const [first, ...rest] = calendar.venue.courts;
+  await page.getByRole("button", { name: `Modifică ${first.name}` }).click();
+  await page.locator('input[name="name"]').fill("Terenul mare");
+  calendar.venue.courts = rest;
+  await page.getByRole("button", { name: "Gata" }).click();
+  await expect(page.getByText(`Altcineva a scos „${first.name}” între timp.`)).toBeVisible();
+  await expect(page.locator('input[name="name"]')).toHaveCount(0);
+});
+
+test("a colleague's change to the hours and the rules is not undone (COURTAL-376)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const { venue } = calendar;
+  venue.openingHours = { ...venue.openingHours, version: "a" };
+  venue.bookingRules = { ...venue.bookingRules, version: "a" };
+  await page.goto("/settings/hours");
+  await page.getByText("Pe zile", { exact: true }).click();
+  const opens = (day: string) => field(page, `${day}, deschide la`);
+  await opens("Luni").selectOption("09:00");
+  venue.openingHours = {
+    version: "b",
+    days: venue.openingHours.days.map((day) =>
+      day.weekday === "tue" ? { ...day, hours: [{ opensAt: "10:00", closesAt: "20:00" }] } : day,
+    ),
+  };
+  await page.getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByText(MEANWHILE)).toBeVisible();
+  await expect(opens("Luni")).toHaveValue("09:00");
+  await expect(opens("Marți")).toHaveValue("10:00");
+  await expectGood(page);
+  await page.getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByText("Modificările sunt salvate")).toBeVisible();
+  expect(calendar.venue.openingHours.days.slice(0, 2).map(({ hours }) => hours[0].opensAt)).toEqual([
+    "09:00",
+    "10:00",
+  ]);
+
+  await page.goto("/settings/players");
+  await page.getByText("60, 90, 120 min, cu cel mult 14 zile înainte").click();
+  await field(page, "Cu cât timp înainte").selectOption({ label: "30 de zile" });
+  venue.bookingRules = { ...venue.bookingRules, slotStepMinutes: 60, version: "b" };
+  // The first one saves what players ask about.
+  await page.getByRole("button", { name: "Salvează" }).last().click();
+  await expect(page.getByText(MEANWHILE)).toBeVisible();
+  await expect(page.getByRole("radio", { name: "60 min" })).toBeChecked();
+  await page.getByRole("button", { name: "Salvează" }).last().click();
+  await expect(page.getByText("60, 90, 120 min, cu cel mult 30 de zile înainte")).toBeVisible();
+  expect(calendar.venue.bookingRules).toMatchObject({ slotStepMinutes: 60, maxDaysAhead: 30 });
 });

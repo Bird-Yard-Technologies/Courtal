@@ -102,7 +102,9 @@ class Assistant {
             - When the context says the bot is waiting for the player's answer and the player agrees in any words \
             ("da", "e ok", "perfect", "sure", "go ahead"), do what is waiting: call book with its details, or \
             cancel_booking with its id. If they want something else, follow that instead.
-            - When the player names a venue that is not in the context, call find_venue.
+            - The venues that can be booked are in the context. Work out which one the player means from whatever they \
+            write, also a part of the name, a nickname or a name with mistakes, and call find_venue with its real name. \
+            Never ask for the exact name. If two fit, ask which one. If only one can be booked, offer it.
             - Players are reminded of a booking 24 hours and 3 hours before. To stop the reminders or start them \
             again, call set_reminders; the bot tells the player, write nothing after it.
             - When the player asks about a venue (its prices, opening hours, closed days, address, courts, parking, \

@@ -29,6 +29,7 @@ class ManagementAccountsTest extends GameTestSupport {
     @DynamicPropertySource
     static void team(DynamicPropertyRegistry registry) {
         registry.add("courtal.team.emails", () -> "tudor@example.com");
+        registry.add("courtal.management-url", () -> "https://management.courtal.test/");
         registry.add("courtal.whatsapp.display-number", () -> "+1 555 196 7102");
     }
 
@@ -52,6 +53,7 @@ class ManagementAccountsTest extends GameTestSupport {
     /** What the invitation link holds: a token for the password page. */
     private String invitationToken(UUID userId, Duration validity) {
         String url = passwords.passwordLink(userId, validity).url();
+        assertThat(url).startsWith("https://management.courtal.test/reset-password?token=");
         return URLDecoder.decode(url.substring(url.indexOf("token=") + 6), StandardCharsets.UTF_8);
     }
 
@@ -234,6 +236,10 @@ class ManagementAccountsTest extends GameTestSupport {
         assertThat(Phones.normalize("0040 0264 123 456")).contains("+40264123456");
         assertThat(Phones.normalize("+36 30 123 4567")).contains("+36301234567");
         assertThat(Phones.normalize("Ionescu")).isEmpty();
+        // A digit missing or too many (COURTAL-413).
+        assertThat(Phones.normalize("074455536")).isEmpty();
+        assertThat(Phones.normalize("0744 555 3611")).isEmpty();
+        assertThat(Phones.normalize("+40 744 555 36")).isEmpty();
         assertThat(Phones.normalize("12")).isEmpty();
     }
 }

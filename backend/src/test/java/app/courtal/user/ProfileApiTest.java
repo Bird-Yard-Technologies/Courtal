@@ -81,6 +81,17 @@ class ProfileApiTest extends IntegrationTest {
         assertThat(mine.get("available").asBoolean()).isFalse();
     }
 
+    /** COURTAL-400: a whole name typed as the first name. */
+    @Test
+    void onlyTheFirstWordOfANameIsTheFirstName() throws Exception {
+        JsonNode me = ok(call("PATCH", "/api/v1/me", "{\"firstName\":\"Dan Marinescu\"}"));
+        assertThat(me.get("firstName").asString()).isEqualTo("Dan");
+        assertThat(me.get("lastName").asString()).isEqualTo("Marinescu");
+        me = ok(call("PATCH", "/api/v1/me", "{\"firstName\":\"Dan Popescu\"}"));
+        assertThat(me.get("firstName").asString()).isEqualTo("Dan");
+        assertThat(me.get("lastName").asString()).as("the one they have").isEqualTo("Marinescu");
+    }
+
     @Test
     void aNameWithContactDetailsIsRefused() throws Exception {
         for (String name : new String[] {"0722 123 456", "tom@gmail.com", "wa.me/40722123456", "Tom +40 722 123 456"}) {
@@ -100,7 +111,7 @@ class ProfileApiTest extends IntegrationTest {
         JsonNode me = ok(call("GET", "/api/v1/me", null));
 
         assertThat(me.get("id").asString()).isEqualTo(userId);
-        assertThat(me.get("firstName").asString()).isEqualTo("andrei.pop");
+        assertThat(me.get("firstName").asString()).isEqualTo("Andrei");
         assertThat(me.get("cityId").asString()).isEqualTo("cluj");
         assertThat(me.get("mainSport").asString()).isEqualTo("all");
         assertThat(me.get("sports")).isEmpty();

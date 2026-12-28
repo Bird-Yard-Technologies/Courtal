@@ -70,6 +70,8 @@ type Server = {
     paymentDetails: string | null;
     requestsSentAt: string | null;
     paid: Record<string, boolean>;
+    /** What else the split says about a player, by first name. */
+    more?: Record<string, object>;
     calls: string[];
   };
 };
@@ -122,6 +124,8 @@ const costSplit = (server: Server) => {
         firstName: p.firstName,
         paid: paid[p.membershipId] ?? false,
         requested: requestsSentAt !== null && p.userId !== null,
+        inSplit: true,
+        ...server.cost.more?.[p.firstName],
       })),
   };
 };
@@ -209,6 +213,7 @@ const game = (server: Server) => ({
         initial: p.firstName.charAt(0),
         organiser: p.organiser ?? false,
         guest: p.guest ?? false,
+        joined: !p.guest && !p.organiser,
       })),
     };
   }),
@@ -237,7 +242,8 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
   await page.route("**/api/v1/me/games?*", (route: Route) => {
     const role = new URL(route.request().url()).searchParams.get("role");
     const items =
-      role === "organised" && server.status === "scheduled"
+      role === "organised" &&
+      (server.status === "scheduled" || Object.values(server.cost.paid).includes(true))
         ? [
             {
               id: GAME_ID,
@@ -245,7 +251,7 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
               sportId: "football",
               venue: { id: "faget", name: "Făget Sport Arena" },
               startsAt: "2026-12-12T17:00:00Z",
-              status: "scheduled",
+              status: server.status,
               myStatus: "organiser",
               organiserFirstName: "Iarina",
               filled: server.players.length,
@@ -278,9 +284,10 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
       const refused = server.refuse;
       server.refuse = undefined;
       // The position filled up in the meantime: the request stays, without Accept.
-      server.requests = server.requests.map((r) =>
-        r.membershipId === membershipId ? { ...r, positionFull: true } : r,
-      );
+      server.requests =
+        refused === "member-not-found"
+          ? server.requests.filter((r) => r.membershipId !== membershipId)
+          : server.requests.map((r) => (r.membershipId === membershipId ? { ...r, positionFull: true } : r));
       return route.fulfill(problem(refused));
     }
     const request = server.requests.find((r) => r.membershipId === membershipId);
@@ -378,6 +385,15 @@ test.describe("Organiser sheet", () => {
     await expect(requests(page).getByRole("listitem").nth(1)).toContainText("SorinDefender, unleveled");
     await expect(s.getByRole("button", { name: "Decline Andrei" })).toHaveText("Decline");
     await expect(s.getByRole("button", { name: "Accept Andrei" })).toHaveText("Accept");
+    // Next to each other, also on a narrow phone (COURTAL-386).
+    if (test.info().project.name !== "text-zoom-200") {
+      // Both at the same moment: the sheet may still be sliding in.
+      const tops = await s
+        .getByRole("button", { name: /^(Accept|Decline) Andrei$/ })
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+      expect(tops).toHaveLength(2);
+      expect(tops[0]).toBe(tops[1]);
+    }
 
     await expect(players(page).getByRole("listitem")).toHaveCount(3);
     await expect(players(page).getByRole("listitem").nth(0)).toContainText("You, organiserGoalkeeper");
@@ -475,6 +491,38 @@ test.describe("Organiser sheet", () => {
     await expect(players(page).getByRole("listitem")).toHaveCount(3);
   });
 
+  test("says so when the player took the request back before the accept arrived (COURTAL-396)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL, { refuse: "member-not-found" });
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Accept Andrei" }).click();
+    await expect(toast(page, "Andrei took the request back.")).toBeVisible();
+    await expect(sheet(page).getByRole("button", { name: "Accept Andrei" })).toHaveCount(0);
+    await expect(players(page).getByRole("listitem")).toHaveCount(3);
+  });
+
+  test("says what a player has paid before removing them (COURTAL-402)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = {
+      ...server.cost,
+      priceRon: 90,
+      method: "cash",
+      paid: { [server.players[1].membershipId]: true },
+    };
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Remove Vlad" }).click();
+    const vlad = page.getByRole("alertdialog", { name: "Remove Vlad?" });
+    await expect(vlad).toContainText("Vlad has paid 30 RON. Give the money back outside Courtal.");
+    await vlad.getByRole("button", { name: "Cancel" }).click();
+
+    await sheet(page).getByRole("button", { name: "Remove Mara" }).click();
+    const mara = page.getByRole("alertdialog", { name: "Remove Mara?" });
+    await expect(mara).toContainText("Mara gets a message and the spot opens up.");
+    await expect(mara).not.toContainText("has paid");
+  });
+
   test("asks before removing a player", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);
@@ -549,6 +597,33 @@ test.describe("Organiser sheet", () => {
     expect(server.cancelled).toBe(1);
   });
 
+  test("says who has paid before cancelling, and keeps the list until the money is given back", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    const vlad = server.players.find((p) => p.firstName === "Vlad")!.membershipId;
+    server.cost = { ...server.cost, priceRon: 200, paid: { [vlad]: true }, more: { Vlad: { paidRon: 67 } } };
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Cancel game" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Cancel this game?" });
+    await expect(confirm).toContainText("Already paid: Vlad 67 RON. Give the money back outside Courtal.");
+    await expectLayoutOk(page, { within: '[role="alertdialog"]' });
+    await confirm.getByRole("button", { name: "Cancel game" }).click();
+    await expect(sheet(page)).toBeHidden();
+
+    const section = page.getByRole("region", { name: "Money to give back" });
+    const card = section.getByRole("button", { name: /^Football 6v6.*Cancelled/ });
+    await card.click();
+    const money = sheet(page).getByRole("group", { name: "Money to give back" });
+    await expect(money).toContainText("Paid 67 RON");
+    await expectLayoutOk(page, { within: SHEET });
+    await money.getByRole("button", { name: "Vlad, I gave the money back" }).click();
+    await expect(money).toHaveCount(0);
+    await expect(section).toHaveCount(0);
+    expect(server.cost.calls.at(-1)).toBe(`not paid ${vlad}`);
+  });
+
   test("opens the group chat and the Share sheet on top", async ({ page, baseURL }) => {
     await setUp(page, baseURL);
     await openSheet(page);
@@ -613,6 +688,45 @@ test.describe("Organiser sheet", () => {
     await editSheet(page).getByRole("button", { name: "Save changes" }).click();
     await expect(toast(page, "Game updated")).toBeVisible();
     expect(server.saved[0]).toMatchObject({ lateCancelHours: 12 });
+  });
+
+  test("a game changed on another device meanwhile is shown again, with what was typed here (COURTAL-401)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    let changed = false;
+    const sent: { basedOn?: string; notes?: string | null; startTime?: string }[] = [];
+    await page.route(`**/api/v1/games/${GAME_ID}`, (route: Route) => {
+      if (route.request().method() !== "PUT") {
+        const now = game(server);
+        return route.fulfill({
+          json: changed
+            ? { ...now, startsAt: "2026-12-12T18:00:00Z", endsAt: "2026-12-12T20:00:00Z", revision: "second" }
+            : { ...now, revision: "first" },
+        });
+      }
+      sent.push(route.request().postDataJSON());
+      if (sent.length > 1) return route.fallback();
+      changed = true;
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: { type: "https://courtal.app/problems/game-changed", title: "Changed", status: 409 },
+      });
+    });
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Edit game" }).click();
+    const notes = editSheet(page).getByRole("textbox", { name: "Notes for players" });
+    await notes.fill("Bring a light shirt.");
+    await editSheet(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "The game was changed meanwhile. Check it, then save again.")).toBeVisible();
+    await expect(notes).toHaveValue("Bring a light shirt.");
+    await editSheet(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Game updated")).toBeVisible();
+    expect(sent.map((s) => s.basedOn)).toEqual(["first", "second"]);
+    expect(sent[1].startTime).not.toBe(sent[0].startTime);
+    expect(sent[1].notes).toBe("Bring a light shirt.");
   });
 
   test("edits the game in the Organise form, filled in from the game", async ({ page, baseURL }) => {
@@ -727,23 +841,30 @@ test.describe("Organiser sheet", () => {
     await expect(shown).toHaveCount(0);
   });
 
-  test("cannot edit a game someone joined yet, and says so", async ({ page, baseURL }) => {
+  test("edits a game someone joined, who keeps their spot (COURTAL-342)", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);
     await sheet(page).getByRole("button", { name: "Accept Andrei" }).click();
     await expect(players(page).getByRole("listitem")).toHaveCount(4);
 
     await sheet(page).getByRole("button", { name: "Edit game" }).click();
-    await expect(toast(page, "Editing a game that players have joined is being built.")).toBeVisible();
-    await expect(editSheet(page)).toHaveCount(0);
+    const e = editSheet(page);
+    await expect(e.getByRole("img", { name: "Andrei", exact: true })).toBeVisible();
+    await expect(e.getByRole("button", { name: "Remove Andrei" })).toHaveCount(0);
+    await expect(e.getByRole("button", { name: "Remove Vlad" })).toBeVisible();
+    await expect(e.getByText("People who joined keep their spots.")).toBeVisible();
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="edit"]' });
 
-    // The same from the address, after a reload.
-    await page.goto(`/games?sheet=game:${GAME_ID}&sheet=edit:${GAME_ID}`);
-    await expect(
-      editSheet(page).getByText("Editing a game that players have joined is being built."),
-    ).toBeVisible();
-    await expect(editSheet(page).getByRole("button", { name: "Save changes" })).toHaveCount(0);
-    expect(server.saved).toEqual([]);
+    await e.getByRole("button", { name: "Save changes" }).click();
+    await expect(e).toHaveCount(0);
+    expect(server.saved).toHaveLength(1);
+    // Only the friends the organiser added are sent; the server keeps the others.
+    expect(server.saved[0]).toMatchObject({
+      namedPlayers: [
+        { positionId: "def", name: "Vlad" },
+        { positionId: "fwd", name: "Mara" },
+      ],
+    });
   });
 
   test("only reads a game that was cancelled", async ({ page, baseURL }) => {
@@ -813,6 +934,8 @@ test.describe("Split the cost (COURTAL-94)", () => {
 
   test("sets the price, works out each share and sends the requests", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
+    // Vlad has no account, so only Mara can be asked.
+    server.cost.more = { Mara: { userId: ANDREI_ID } };
     await openSheet(page);
     await expect(cost(page)).toContainText("Each of 3 players pays");
     await expect(cost(page)).toContainText("0 RON");
@@ -845,10 +968,90 @@ test.describe("Split the cost (COURTAL-94)", () => {
     await cost(page).getByRole("button", { name: "Send a reminder" }).click();
     await expect(toast(page, "Reminder sent to who has not paid")).toBeVisible();
     expect(server.cost.calls.at(-1)).toBe("reminder");
+    await cost(page).getByRole("button", { name: "Mara, not paid" }).click();
+    await expect(cost(page).getByRole("button", { name: "Mara, paid" })).toBeVisible();
+    const calls = server.cost.calls.length;
+    await cost(page).getByRole("button", { name: "Send a reminder" }).click();
+    await expect(toast(page, "Nobody with an account still has to pay.")).toBeVisible();
+    expect(server.cost.calls).toHaveLength(calls);
 
     await expectLayoutOk(page, { within: SHEET });
     const results = await new AxeBuilder({ page }).include(SHEET).analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("a price with a comma stays that price, and a corrected one reaches the players (COURTAL-381)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    server.cost = { ...server.cost, method: "cash", requestsSentAt: "2026-12-10T12:00:00Z" };
+    await openSheet(page);
+    await price(page).fill("85,50");
+    await expect(cost(page)).toContainText("29 RON");
+    await price(page).press("Enter");
+    await expect(price(page)).toHaveValue("86");
+    await expect(toast(page, "Whoever has not paid now sees the new amount.")).toBeVisible();
+    expect(server.cost.calls).toEqual(["save 86 cash null"]);
+  });
+
+  test("a game without a time shows when the players can play (COURTAL-382)", async ({ page, baseURL }) => {
+    const server = await setUp(page, baseURL);
+    const saturday = { day: "2026-12-12", timeWindowId: "evening" };
+    const later = () => {
+      const game = detail(server);
+      const [first, ...others] = game.requests;
+      return {
+        ...game,
+        court: "find_later",
+        startsAt: null,
+        endsAt: null,
+        requests: [{ ...first, availableTimes: [saturday] }, ...others],
+        playersWithTimes: 2,
+        playersTimes: [
+          { ...saturday, firstNames: ["Vlad", "Mara"] },
+          { day: "2026-12-13", timeWindowId: "morning", firstNames: ["Mara"] },
+        ],
+      };
+    };
+    await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) => route.fulfill({ json: later() }));
+    await openSheet(page);
+    const times = page.locator(SHEET).getByRole("list", { name: "When the players can play" });
+    await expect(times.getByRole("listitem")).toHaveText([
+      /Sat 12 Dec, evening.*Vlad, Mara.*2 of 2/,
+      /Sun 13 Dec, morning.*Mara.*1 of 2/,
+    ]);
+    await expect(page.locator(SHEET).getByText("Can play: Sat 12 Dec, evening")).toBeVisible();
+    await expectLayoutOk(page, { within: SHEET });
+    const results = await new AxeBuilder({ page }).include(SHEET).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("shows what was paid when the share changed since, until it is settled (COURTAL-395)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    const [vlad, mara] = ["Vlad", "Mara"].map(
+      (name) => server.players.find((p) => p.firstName === name)!.membershipId,
+    );
+    server.cost.priceRon = 300;
+    server.cost.method = "cash";
+    server.cost.paid = { [vlad]: true, [mara]: true };
+    server.cost.more = {
+      Vlad: { inSplit: true, paidRon: 150, differenceRon: 50 },
+      Mara: { inSplit: false, left: true, lateLeaver: false, paidRon: 100, differenceRon: 100 },
+    };
+    await openSheet(page);
+    await expect(cost(page)).toContainText("Paid 150 RON, give back 50 RON");
+    await expect(cost(page)).toContainText("Paid 100 RON, give back 100 RON");
+    await expectLayoutOk(page, { within: 'dialog[data-sheet="game"]' });
+
+    server.cost.more.Vlad = { inSplit: true, paidRon: 100, differenceRon: 0 };
+    await cost(page).getByRole("button", { name: "Vlad, the difference is settled" }).click();
+    await expect(cost(page).getByText("Paid 150 RON")).toHaveCount(0);
+    await cost(page).getByRole("button", { name: "Mara, I gave the money back" }).click();
+    await expect.poll(() => server.cost.calls.slice(-2)).toEqual([`paid ${vlad}`, `not paid ${mara}`]);
   });
 
   test("marks players as paid and not paid", async ({ page, baseURL }) => {

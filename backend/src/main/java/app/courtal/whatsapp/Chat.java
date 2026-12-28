@@ -35,8 +35,17 @@ final class Chat {
     int page;
     UUID bookingKey;
 
+    /** The price in the summary just shown, until the player writes about something else; a typed yes answers it. */
+    Integer toldRon;
+
+    /** The court in the last summary shown. */
+    String toldCourt;
+
     /** A booking the player was asked to confirm cancelling, until they answer. */
     UUID pendingCancel;
+
+    /** When that booking started as the player was asked: a yes is only for that time (COURTAL-404). */
+    Instant pendingCancelStart;
 
     /** Messages in a row that were not about Courtal, and until when the model is left out after too many. */
     int offTopic;
@@ -52,7 +61,44 @@ final class Chat {
 
     Pending pending;
 
+    /**
+     * The venue's message or a reminder came after the bot's last question, so a typed yes may be about that one
+     * (COURTAL-392). Until the player's next message is answered.
+     */
+    boolean interrupted;
+
+    /**
+     * The bot's last question when its rows can be typed too, until the player's next message (COURTAL-397).
+     *
+     * @param booking the booking being moved, or null
+     * @param day the day chosen for it, once it is
+     * @param rows each row as {@link Bot} compares words, with the choice a tap on it sends
+     */
+    record Listed(UUID booking, LocalDate day, Map<String, String> rows) {}
+
+    Listed listed;
+
+    /**
+     * The booking last made, moved or written about by its venue, until a new one is started: "another time" right after
+     * is about that one (COURTAL-414).
+     */
+    UUID spokenOf;
+
+    /** What was being moved when this message came, with the hour once one was proposed; never stored. */
+    Listed moving;
+
+    Instant movingTo;
+
+    /** Another question waited for a yes or a no when this message came; never stored. */
+    boolean unanswered;
+
+    /** The hour written together with the day, until the length is known: "mâine la 7 seara". */
+    String wantedTime;
+
     final boolean isNew;
+
+    /** The start the player asked for, when the next list of times should begin close to it; never stored. */
+    Instant near;
 
     /** A greeting for the start of the next question, for a player who just opened a venue's link; never stored. */
     String hello = "";
@@ -179,8 +225,14 @@ final class Chat {
         startsAt = null;
         page = 0;
         bookingKey = null;
+        toldRon = null;
+        toldCourt = null;
         pendingCancel = null;
+        pendingCancelStart = null;
         pending = null;
+        listed = null;
+        wantedTime = null;
+        spokenOf = null;
         step = venueId == null ? Step.VENUE : Step.SPORT;
     }
 }

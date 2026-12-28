@@ -2,15 +2,20 @@ package app.courtal.notification;
 
 import app.courtal.game.GameEvents;
 import app.courtal.game.GameService;
+import app.courtal.management.PlayerBookings;
 import app.courtal.user.Language;
 import java.sql.Timestamp;
 import java.time.ZonedDateTime;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,6 +34,9 @@ class GameNotifications {
 
     private static final Logger log = LoggerFactory.getLogger(GameNotifications.class);
 
+    /** The changes that are emailed every time (COURTAL-364), by their names in {@code GameEdited}. */
+    private static final Set<String> WHEN_AND_WHERE = Set.of("startsAt", "lengthMinutes", "venue", "city");
+
     private final Notifications notifications;
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -38,9 +46,21 @@ class GameNotifications {
     }
 
     /** What the texts need about a game. */
-    private record GameInfo(UUID organiserId, String organiserName, String titleEn, String titleRo) {
+    private record GameInfo(
+            UUID organiserId,
+            String organiserName,
+            String titleEn,
+            String titleRo,
+            ZonedDateTime start,
+            String venue,
+            boolean scheduled) {
         String title(Language lang) {
             return lang == Language.ro ? titleRo : titleEn;
+        }
+
+        /** Their first name; "Organizatorul" when they deleted their account, which cancels the game. */
+        String organiser(Language lang) {
+            return organiserName != null ? organiserName : lang == Language.ro ? "Organizatorul" : "The organiser";
         }
     }
 
@@ -80,14 +100,51 @@ class GameNotifications {
     public void on(GameEvents.GameEdited e) {
         safely(e, () -> {
             GameInfo g = game(e.gameId());
-            for (UUID player : people(e.gameId(), e.changedBy())) {
-                notifications.notify(
+            List<UUID> players = people(e.gameId(), e.changedBy());
+            players.removeAll(e.added());
+            for (UUID player : players) {
+                Set<String> changed = new HashSet<>(e.changes().keySet());
+                changed.addAll(unseenChanges(e.gameId(), player));
+                notifications.notifyOfChange(
                         player,
-                        NotificationType.game_changed,
                         e.gameId(),
-                        null,
-                        e.gameId().toString(),
-                        (lang, n) -> NotificationTexts.gameChanged(lang, g.organiserName(), g.title(lang)));
+                        !Collections.disjoint(e.changes().keySet(), WHEN_AND_WHERE),
+                        (lang, n) -> NotificationTexts.gameChanged(
+                                lang, g.organiser(lang), g.title(lang), changed, g.start(), g.venue()));
+            }
+        });
+    }
+
+    /**
+     * What else changed since the notification they have not read yet, which this change is added to. Its own first change
+     * was made just before it.
+     */
+    private List<String> unseenChanges(UUID gameId, UUID player) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT jsonb_object_keys(c.changes)
+                FROM game_changes c
+                JOIN notifications n ON n.game_id = c.game_id AND n.user_id = :player
+                                    AND n.type = 'game_changed' AND n.read_at IS NULL
+                WHERE c.game_id = :game AND c.kind = 'edited' AND c.changed_at >= n.created_at - interval '1 minute'
+                """, Map.of("game", gameId, "player", player), String.class);
+    }
+
+    /** The game goes on without its court (COURTAL-368). A game cancelled together with it says only that. */
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PlayerBookings.GameCourtCancelled e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            if (g.organiserId() == null || !g.scheduled()) {
+                return;
+            }
+            for (UUID player : people(e.gameId(), g.organiserId())) {
+                notifications.notifyOfChange(
+                        player,
+                        e.gameId(),
+                        true,
+                        (lang, n) -> NotificationTexts.gameCourtCancelled(
+                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
             }
         });
     }
@@ -97,6 +154,12 @@ class GameNotifications {
     public void on(GameEvents.GameCancelled e) {
         safely(e, () -> {
             GameInfo g = game(e.gameId());
+            Map<UUID, Integer> paid = new HashMap<>();
+            jdbc.query(
+                    "SELECT user_id, paid_ron FROM memberships WHERE game_id = :game AND status = 'accepted'"
+                            + " AND user_id IS NOT NULL AND paid AND paid_ron > 0",
+                    Map.of("game", e.gameId()),
+                    (RowCallbackHandler) rs -> paid.put(rs.getObject("user_id", UUID.class), rs.getInt("paid_ron")));
             for (UUID player : people(e.gameId(), e.cancelledBy())) {
                 notifications.notify(
                         player,
@@ -104,7 +167,8 @@ class GameNotifications {
                         e.gameId(),
                         null,
                         e.gameId().toString(),
-                        (lang, n) -> NotificationTexts.gameCancelled(lang, g.organiserName(), g.title(lang)));
+                        (lang, n) -> NotificationTexts.gameCancelled(
+                                lang, g.organiser(lang), g.title(lang), g.start(), g.venue(), paid.get(player)));
             }
         });
     }
@@ -121,8 +185,8 @@ class GameNotifications {
                     null,
                     e.gameId().toString(),
                     (lang, n) -> e.reminder()
-                            ? NotificationTexts.paymentReminder(lang, g.organiserName(), e.amountRon(), g.title(lang))
-                            : NotificationTexts.paymentRequest(lang, g.organiserName(), e.amountRon(), g.title(lang)));
+                            ? NotificationTexts.paymentReminder(lang, g.organiser(lang), e.amountRon(), g.title(lang))
+                            : NotificationTexts.paymentRequest(lang, g.organiser(lang), e.amountRon(), g.title(lang)));
         });
     }
 
@@ -143,7 +207,8 @@ class GameNotifications {
                     e.gameId(),
                     null,
                     e.gameId().toString(),
-                    (lang, n) -> NotificationTexts.playerLeft(lang, n, name, g.title(lang), position.in(lang)));
+                    (lang, n) -> NotificationTexts.playerLeft(
+                            lang, n, name.equals(GONE) ? null : name, g.title(lang), position.in(lang)));
         });
     }
 
@@ -173,19 +238,58 @@ class GameNotifications {
      */
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.PlayerAdded e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            notifications.notify(
+                    e.userId(),
+                    NotificationType.added_to_game,
+                    e.gameId(),
+                    null,
+                    e.gameId().toString(),
+                    (lang, n) -> NotificationTexts.addedToGame(
+                            lang, g.organiser(lang), g.title(lang), g.start(), g.venue()));
+        });
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void on(GameEvents.PlayerRemoved e) {
         safely(e, () -> {
             if (e.userId() == null || e.userId().equals(e.by())) {
                 return;
             }
             GameInfo g = game(e.gameId());
+            Integer paid = jdbc.query(
+                    "SELECT paid_ron FROM memberships WHERE id = :id AND paid",
+                    Map.of("id", e.membershipId()),
+                    rs -> rs.next() ? (Integer) rs.getObject(1) : null);
             notifications.notify(
                     e.userId(),
                     NotificationType.removed_from_game,
                     null,
                     null,
                     e.gameId().toString(),
-                    (lang, n) -> NotificationTexts.removedFromGame(lang, g.organiserName(), g.title(lang)));
+                    (lang, n) -> NotificationTexts.removedFromGame(
+                            lang, g.organiser(lang), g.title(lang), g.start(), g.venue(), paid));
+        });
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(GameEvents.LeftOutWithGroup e) {
+        safely(e, () -> {
+            GameInfo g = game(e.gameId());
+            for (UUID user : e.userIds()) {
+                notifications.notify(
+                        user,
+                        NotificationType.removed_from_game,
+                        null,
+                        null,
+                        e.gameId().toString(),
+                        (lang, n) -> NotificationTexts.leftOutWithGroup(
+                                lang, e.group(), g.title(lang), g.start(), g.venue()));
+            }
         });
     }
 
@@ -201,8 +305,8 @@ class GameNotifications {
                 null,
                 gameId.toString(),
                 (lang, n) -> accepted
-                        ? NotificationTexts.requestAccepted(lang, g.organiserName(), g.title(lang))
-                        : NotificationTexts.requestDeclined(lang, g.organiserName(), g.title(lang)));
+                        ? NotificationTexts.requestAccepted(lang, g.organiser(lang), g.title(lang))
+                        : NotificationTexts.requestDeclined(lang, g.organiser(lang), g.title(lang)));
     }
 
     /** D8: the next game of a series is out; last time's players are asked to confirm their spot. */
@@ -229,15 +333,22 @@ class GameNotifications {
 
     private GameInfo game(UUID gameId) {
         return jdbc.queryForObject(
-                "SELECT g.organiser_id, u.first_name, f.title_en, f.title_ro FROM games g"
+                "SELECT g.organiser_id, g.status, u.first_name, f.title_en, f.title_ro, g.starts_at,"
+                        + " coalesce(v.name, g.custom_venue_name) AS venue FROM games g"
+                        + " LEFT JOIN venues v ON v.id = g.venue_id"
                         + " JOIN formats f ON f.sport_id = g.sport_id AND f.id = g.format_id"
                         + " LEFT JOIN users u ON u.id = g.organiser_id WHERE g.id = :id",
                 Map.of("id", gameId),
                 (rs, i) -> new GameInfo(
                         rs.getObject("organiser_id", UUID.class),
-                        Objects.requireNonNullElse(rs.getString("first_name"), "?"),
+                        rs.getString("first_name"),
                         rs.getString("title_en"),
-                        rs.getString("title_ro")));
+                        rs.getString("title_ro"),
+                        rs.getTimestamp("starts_at") == null
+                                ? null
+                                : rs.getTimestamp("starts_at").toInstant().atZone(GameService.CLUJ),
+                        rs.getString("venue"),
+                        "scheduled".equals(rs.getString("status"))));
     }
 
     /** A spot's position by its singular name, or none when the game has no named positions or the spot is generic. */
@@ -268,10 +379,13 @@ class GameNotifications {
                 UUID.class);
     }
 
+    /** Instead of the name of someone whose account is deleted. */
+    private static final String GONE = "?";
+
     private String firstName(UUID userId) {
         List<String> names =
                 jdbc.queryForList("SELECT first_name FROM users WHERE id = :id", Map.of("id", userId), String.class);
-        return names.isEmpty() ? "?" : names.getFirst();
+        return names.isEmpty() ? GONE : names.getFirst();
     }
 
     private static void safely(Object event, Runnable work) {

@@ -1,5 +1,6 @@
 package app.courtal.whatsapp;
 
+import app.courtal.management.SameTime;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,6 +28,16 @@ class DemoCalendar implements VenueCalendar {
     static final UUID VENUE_ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
     private static final LocalTime OPENS = LocalTime.of(8, 0);
     private static final LocalTime CLOSES = LocalTime.of(22, 0);
+    /** The Sunday of the tests' week, unless a test closes another day. */
+    LocalDate closed = LocalDate.of(2026, 12, 20);
+
+    /** What the player already has, for every time a test asks about. */
+    List<SameTime.Plan> already = List.of();
+
+    @Override
+    public List<SameTime.Plan> sameTime(String phone, Instant from, Instant to) {
+        return already;
+    }
 
     static final Venue VENUE = new Venue(
             VENUE_ID,
@@ -50,14 +61,61 @@ class DemoCalendar implements VenueCalendar {
         this.clock = clock;
     }
 
+    /** A second venue, with padel only and nothing to book, for the tests that change venues. */
+    static final Venue SECOND = new Venue(
+            UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b11"),
+            "vecina",
+            "Baza Vecină",
+            "0264 000 001",
+            List.of(new Court(UUID.fromString("6f1e2d3c-4444-4a2b-8c9d-0e1f2a3b4c5d"), "Teren P", List.of("padel"))),
+            VENUE.rules());
+
+    boolean withSecond;
+
+    /** A day the tennis courts are closed, while the others are open. */
+    LocalDate noTennis;
+
+    /** What the player with a membership that is not valid then is told. */
+    LocalDate membershipEnds;
+
+    LocalDate membershipStarts;
+
+    @Override
+    public boolean open(UUID venueId, String sportId, LocalDate day) {
+        return !("tennis".equals(sportId) && day.equals(noTennis)) && VenueCalendar.super.open(venueId, sportId, day);
+    }
+
+    @Override
+    public MovePrice movePrice(Booking old, Instant startsAt, int lengthMinutes) {
+        if (old.startsAt()
+                .isBefore(clock.instant().plus(Duration.ofMinutes(VENUE.rules().cancelNoticeMinutes())))) {
+            return new MovePrice(null, "too-late-to-cancel");
+        }
+        boolean free =
+                availability(old.venueId(), startsAt.atZone(ZONE).toLocalDate(), old.sportId(), lengthMinutes).stream()
+                        .anyMatch(s -> s.startsAt().equals(startsAt));
+        return new MovePrice(free ? perHour * lengthMinutes / 60 : null, null);
+    }
+
+    private List<Venue> venues() {
+        return withSecond ? List.of(VENUE, SECOND) : List.of(VENUE);
+    }
+
     @Override
     public Optional<Venue> venueBySlug(String slug) {
-        return VENUE.slug().equals(slug) ? Optional.of(VENUE) : Optional.empty();
+        return venues().stream().filter(v -> v.slug().equals(slug)).findFirst();
+    }
+
+    @Override
+    public List<VenueNames.Name> names() {
+        return venues().stream().map(v -> new VenueNames.Name(v.id(), v.name())).toList();
     }
 
     @Override
     public List<Venue> searchVenues(String text) {
-        return fold(VENUE.name()).contains(fold(text)) ? List.of(VENUE) : List.of();
+        return venues().stream()
+                .filter(v -> fold(v.name()).contains(fold(text)))
+                .toList();
     }
 
     /** 100 lei an hour, 140 from 18:00 and 120 for members then; closed on the Sunday of the tests' week. */
@@ -65,8 +123,8 @@ class DemoCalendar implements VenueCalendar {
     public Info info(UUID venueId, LocalDate day) {
         List<DayInfo> days = new ArrayList<>();
         for (LocalDate d = day; d.isBefore(day.plusWeeks(1)); d = d.plusDays(1)) {
-            boolean closed = d.equals(LocalDate.of(2026, 12, 20));
-            days.add(new DayInfo(d, closed ? List.of() : List.of("08:00-22:00"), closed ? "Turneu" : null));
+            boolean shut = d.equals(closed);
+            days.add(new DayInfo(d, shut ? List.of() : List.of("08:00-22:00"), shut ? "Turneu" : null));
         }
         List<PriceInfo> prices =
                 List.of(new PriceInfo("08:00-18:00", 100, 100), new PriceInfo("18:00-22:00", 140, 120));
@@ -80,7 +138,15 @@ class DemoCalendar implements VenueCalendar {
 
     @Override
     public Optional<Venue> venue(UUID id) {
-        return VENUE_ID.equals(id) ? Optional.of(VENUE) : Optional.empty();
+        return venues().stream().filter(v -> v.id().equals(id)).findFirst();
+    }
+
+    @Override
+    public boolean canStart(UUID venueId, String sportId, int lengthMinutes, Instant startsAt) {
+        LocalTime t = startsAt.atZone(ZONE).toLocalTime();
+        return t.getMinute() % VENUE.rules().slotStepMinutes() == 0
+                && !t.isBefore(OPENS)
+                && !t.isAfter(CLOSES.minusMinutes(lengthMinutes));
     }
 
     @Override
@@ -90,7 +156,10 @@ class DemoCalendar implements VenueCalendar {
         }
         Instant now = clock.instant();
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
-        if (day.isBefore(today) || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
+        if (day.equals(closed)
+                || "tennis".equals(sportId) && day.equals(noTennis)
+                || day.isBefore(today)
+                || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
             return List.of();
         }
         List<Slot> slots = new ArrayList<>();
@@ -125,7 +194,7 @@ class DemoCalendar implements VenueCalendar {
                 .findFirst()
                 .orElseThrow()
                 .name();
-        return new Quote(court, perHour * lengthMinutes / 60, null);
+        return new Quote(court, perHour * lengthMinutes / 60, null, membershipEnds, membershipStarts);
     }
 
     @Override
@@ -171,6 +240,12 @@ class DemoCalendar implements VenueCalendar {
     }
 
     @Override
+    public synchronized Optional<Booking> bookedWith(UUID idempotencyKey) {
+        UUID id = byIdempotencyKey.get(idempotencyKey);
+        return bookings.stream().filter(b -> b.id().equals(id)).findFirst();
+    }
+
+    @Override
     public synchronized List<Booking> upcoming(String phone) {
         Instant now = clock.instant();
         return bookings.stream()
@@ -179,6 +254,24 @@ class DemoCalendar implements VenueCalendar {
                 .sorted(Comparator.comparing(Booking::startsAt))
                 .limit(20)
                 .toList();
+    }
+
+    /** The venue moves a booking: it stays the same one, as in the real calendar. */
+    synchronized void venueMoves(UUID bookingId, Instant startsAt) {
+        bookings.replaceAll(b -> !b.id().equals(bookingId)
+                ? b
+                : new Booking(
+                        b.id(),
+                        b.venueId(),
+                        b.courtName(),
+                        b.sportId(),
+                        startsAt,
+                        startsAt.plus(Duration.between(b.startsAt(), b.endsAt())),
+                        b.status(),
+                        b.customerName(),
+                        b.customerPhone(),
+                        b.priceRon(),
+                        b.member()));
     }
 
     @Override

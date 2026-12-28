@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ManagedVenue } from "../venue";
 import {
+  dueFor,
   closedIn,
   dateFrom,
   dayChoices,
@@ -11,6 +12,7 @@ import {
   isFree,
   isOpen,
   isMember,
+  leavesHole,
   minutesIn,
   momentOf,
   nextFree,
@@ -24,12 +26,14 @@ import {
   startOptions,
   takenOn,
   timeOf,
+  toReturn,
   totalOf,
   weekdayAndDay,
   weekOf,
   weekTitle,
   type CourtBooking,
   type Schedule,
+  toldBy,
 } from "./day";
 
 const DATE = "2026-12-18";
@@ -49,6 +53,20 @@ const schedule = (parts: { hours?: [string, string][]; bookings?: object[]; bloc
     bookings: parts.bookings ?? [],
     blocks: parts.blocks ?? [],
   }) as Schedule;
+
+/** A booking and what was collected for it. */
+const taken = (
+  priceRon: number,
+  collected: Partial<CourtBooking["collected"]>,
+  more: Partial<CourtBooking> = {},
+) =>
+  ({
+    priceRon,
+    paid: true,
+    status: "confirmed",
+    collected: { cashRon: 0, cardRon: 0, otherRon: 0, ...collected },
+    ...more,
+  }) as CourtBooking;
 
 describe("a day's times", () => {
   it("are in Bucharest, summer and winter", () => {
@@ -107,6 +125,9 @@ describe("the hours a day shows", () => {
 
   it("are a plain day when every court is closed", () => {
     expect(shownHours(schedule({}), ONE)).toEqual({ from: 480, to: 1320 });
+    const late = { courtId: "1", ...item("2026-12-18T18:00:00Z", "2026-12-18T20:30:00Z") };
+    expect(shownHours(schedule({ bookings: [late] }), ONE)).toEqual({ from: 480, to: 1380 });
+    expect(shownHours(schedule({ blocks: [late] }), ONE)).toEqual({ from: 480, to: 1320 });
   });
 
   it("leave out the midday break and the time after closing", () => {
@@ -380,6 +401,10 @@ describe("members (COURTAL-323)", () => {
       expect(phoneNumber(typed)).toBe("+40700000124");
       expect(isMember(members, typed, "2026-12-17")).toBe(true);
     }
+    for (const typed of ["", "0700", "074455536", "0744 555 3611", "+40 744 555 36"]) {
+      expect(phoneNumber(typed)).toBeNull();
+    }
+    expect(phoneNumber("+36 30 123 4567")).toBe("+36301234567");
     for (const typed of ["", "0700", "Ionescu", "0700 000 125"]) {
       expect(isMember(members, typed, "2026-12-17")).toBe(false);
     }
@@ -421,8 +446,8 @@ describe("bringing a cancelled booking back (COURTAL-332)", () => {
 
   it("adds up what a day brings, cash and card apart", () => {
     const booking = (priceRon: number, paidWith: "cash" | "card" | null, paid = true) =>
-      ({ priceRon, paid, paidWith }) as CourtBooking;
-    expect(totalOf([])).toEqual({ cash: 0, card: 0, other: 0, due: 0 });
+      taken(priceRon, paid ? { [`${paidWith ?? "other"}Ron`]: priceRon } : {}, { paid });
+    expect(totalOf([])).toEqual({ cash: 0, card: 0, other: 0, due: 0, back: 0 });
     expect(
       totalOf([
         booking(120, "cash"),
@@ -431,12 +456,55 @@ describe("bringing a cancelled booking back (COURTAL-332)", () => {
         booking(90, null),
         booking(70, null, false),
       ]),
-    ).toEqual({ cash: 150, card: 180, other: 90, due: 70 });
+    ).toEqual({ cash: 150, card: 180, other: 90, due: 70, back: 0 });
+  });
+
+  it("keeps what was collected when a booking gets longer, shorter or cancelled (COURTAL-349)", () => {
+    const longer = taken(300, { cashRon: 150 }, { paid: false });
+    const shorter = taken(100, { cardRon: 150 });
+    const cancelled = taken(120, { cashRon: 120 }, { status: "cancelled" });
+    const unpaid = taken(80, {}, { status: "cancelled", paid: false });
+    expect([longer, shorter, cancelled, unpaid].map(dueFor)).toEqual([150, 0, 0, 0]);
+    expect([longer, shorter, cancelled, unpaid].map(toReturn)).toEqual([0, 50, 120, 0]);
+    expect(totalOf([longer, shorter, cancelled, unpaid])).toEqual({
+      cash: 270,
+      card: 150,
+      other: 0,
+      due: 150,
+      back: 170,
+    });
   });
 
   it("knows the days that have 23 and 25 hours", () => {
     expect(minutesIn("2026-12-18")).toBe(1440);
     expect(minutesIn("2027-03-28")).toBe(1380);
     expect(minutesIn("2027-10-31")).toBe(1500);
+  });
+});
+
+describe("whom the staff may have to call (COURTAL-405)", () => {
+  const say = (source: "manual" | "whatsapp" | "app", customerPhone: string | null) =>
+    toldBy("Booking cancelled", { source, customerPhone }, "If they do not know yet, call {phone}.");
+
+  it("is who booked by phone, when there is a number", () => {
+    expect(say("manual", "+40700000124")).toBe(
+      "Booking cancelled. If they do not know yet, call 0700 000 124.",
+    );
+    expect(say("manual", null)).toBe("Booking cancelled");
+    expect(say("whatsapp", "+40700000124")).toBe("Booking cancelled");
+    expect(say("app", "+40700000124")).toBe("Booking cancelled");
+  });
+});
+
+describe("a hole between blocked times", () => {
+  const at = (time: string) => `2026-12-18T${time}:00Z`;
+  const booking = { courtId: "one", startsAt: at("10:00"), endsAt: at("11:00") };
+  const block = (courtId: string, from: string, to: string) =>
+    ({ courtId, startsAt: at(from), endsAt: at(to) }) as Parameters<typeof leavesHole>[1][number];
+
+  it("is there when a blocked time touches the booking on its court", () => {
+    expect(leavesHole(booking, [block("one", "08:00", "10:00")])).toBe(true);
+    expect(leavesHole(booking, [block("one", "11:00", "14:00")])).toBe(true);
+    expect(leavesHole(booking, [block("two", "08:00", "10:00"), block("one", "12:00", "14:00")])).toBe(false);
   });
 });

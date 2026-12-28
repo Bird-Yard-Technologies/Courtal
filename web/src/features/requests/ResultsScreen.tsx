@@ -301,7 +301,7 @@ export function ResultsScreen({ requestId, reference, cards, header }: ResultsSc
         {
           id: "days",
           title: t.filters.days,
-          label: daysLabel(request, today, reference, t),
+          label: daysLabel(request, today, reference, t, language),
           options: dayChoices(today).map((choice) => ({
             id: choice.id,
             label: t.days[choice.id],

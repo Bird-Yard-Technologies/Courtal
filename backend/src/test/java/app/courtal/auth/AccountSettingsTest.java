@@ -339,7 +339,7 @@ class AccountSettingsTest extends IntegrationTest {
 
         changeEmail(token, "ioana.nou@example.com");
         assertThat(emailTo("ioana@example.com", "Adresa de email a contului tău Courtal se schimbă"))
-                .startsWith("Salut, ioana,");
+                .startsWith("Salut, Ioana,");
         String link = linkToken(emailTo("ioana.nou@example.com", "Confirmă noua adresă de email pentru Courtal"));
         assertThat(confirm(link).statusCode()).isEqualTo(204);
 

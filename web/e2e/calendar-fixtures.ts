@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { components } from "../src/lib/api/schema";
+import { addDays } from "../src/lib/dates";
 
 type Schemas = components["schemas"];
 type Booking = Schemas["CourtBooking"];
@@ -18,6 +19,16 @@ const NOW = "2026-12-17T12:30:00Z";
 
 const at = (time: string) => new Date(`${TODAY}T${time}:00+02:00`).toISOString().replace(".000", "");
 
+type Collected = Booking["collected"];
+const NOTHING: Collected = { cashRon: 0, cardRon: 0, otherRon: 0 };
+const sum = ({ cashRon, cardRon, otherRon }: Collected) => cashRon + cardRon + otherRon;
+
+/** What was still to collect came in, as the backend keeps it. */
+const collect = (had: Collected, price: number, how: Booking["paidWith"]): Collected => {
+  const key = `${how ?? "other"}Ron` as const;
+  return { ...had, [key]: had[key] + Math.max(0, price - sum(had)) };
+};
+
 export function booking(
   court: number,
   from: string,
@@ -26,6 +37,7 @@ export function booking(
   more: Partial<Booking> = {},
 ): Booking {
   const lengthMinutes = (Date.parse(at(to)) - Date.parse(at(from))) / 60_000;
+  const { priceRon = 2 * lengthMinutes, paid = true, paidWith = null } = more;
   return {
     id: `b-${court}-${from}`,
     courtId: `court-${court}`,
@@ -36,9 +48,10 @@ export function booking(
     lengthMinutes,
     customerName,
     customerPhone: "+40700000120",
-    priceRon: 2 * lengthMinutes,
-    paid: true,
-    paidWith: null,
+    priceRon,
+    paid,
+    paidWith,
+    collected: paid ? collect(NOTHING, priceRon, paidWith) : NOTHING,
     ownPrice: false,
     member: false,
     noShow: false,
@@ -73,8 +86,12 @@ export type Calendar = {
   /** The venue's prices by hour and day. None: a court's own price, always. */
   prices?: Schemas["ManagedVenue"]["prices"];
   members: Schemas["CourtMember"][];
+  /** Bookings already made at a price that a membership changed. */
+  oldPrices: Schemas["MemberPrices"];
   /** What Settings reads and changes. */
   venue: Schemas["ManagedVenue"];
+  /** Days the venue is closed, for a booking that repeats. */
+  closedDays?: string[];
   /** Answers taking a court out with this many bookings in the way. */
   coming?: number;
   /** Bookings that the next saved hours leave outside. */
@@ -83,6 +100,8 @@ export type Calendar = {
   down?: boolean;
   /** Why the first court is closed, on every day. It is open when this is not set. */
   closed?: string;
+  /** The only day it is closed, instead of every day. */
+  closedOn?: string;
   /** The schedule's answers wait for this. */
   hold?: Promise<void>;
 };
@@ -133,6 +152,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     asked: [],
     searched: [],
     members: [],
+    oldPrices: { bookings: 0, nowRon: 0, newRon: 0 },
     venue: undefined!,
     outside: [],
   };
@@ -160,9 +180,10 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       maxDaysAhead: 14,
       cancelNoticeMinutes: 240,
     },
-    prices: { prices: [], extras: [] },
+    prices: { version: "v0", prices: [], extras: [] },
     whatsapp: { enabled: true, link: null },
     appBookings: { enabled: false },
+    listed: true,
     about: null,
   };
   calendar.venue = venue;
@@ -171,6 +192,15 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   );
   await setUpSettings(page, calendar);
   let joined = 0;
+  await page.route("**/api/v1/management/member-prices", (route) => {
+    const body = route.request().postDataJSON() as Schemas["MemberPricesCheck"];
+    const json = calendar.oldPrices;
+    if (body.change) {
+      calendar.changes.push({ call: "POST member-prices", body });
+      calendar.oldPrices = { bookings: 0, nowRon: 0, newRon: 0 };
+    }
+    return route.fulfill({ json });
+  });
   await page.route(/\/api\/v1\/management\/members(\/[^/]+)?$/, (route) => {
     const request = route.request();
     const id = new URL(request.url()).pathname.split("/")[5];
@@ -193,8 +223,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         json: { type: "https://courtal.app/problems/already-a-member", title: "x", status: 409 },
       });
     }
+    const now = calendar.members.find((member) => member.id === id);
+    if (id && !now) return route.fulfill({ status: 404, json: { status: 404 } });
+    if (id && isStale(body, now)) {
+      return route.fulfill({
+        status: 409,
+        json: { type: "https://courtal.app/problems/member-changed", title: "x", status: 409 },
+      });
+    }
     joined += 1;
-    const member = { ...body, phone, id: id ?? `member-new-${joined}` };
+    const member = { ...next(body, calendar), phone, id: id ?? `member-new-${joined}` };
     calendar.members = [...others, member];
     return route.fulfill({ status: id ? 200 : 201, json: member });
   });
@@ -216,7 +254,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
     const days = dates.flatMap((date) =>
       columns.map(({ id }, index) =>
-        calendar.closed && index === 0
+        calendar.closed && index === 0 && (calendar.closedOn ?? date) === date
           ? { courtId: id, date, hours: [], closedReason: calendar.closed }
           : { courtId: id, date, hours: OPEN, closedReason: null },
       ),
@@ -235,6 +273,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         playersToCall: calendar.schedule.playersToCall,
         cancelled: calendar.schedule.cancelled.filter(inRange),
         playerChanges: calendar.schedule.playerChanges,
+        taken: calendar.schedule.taken,
       },
     });
   });
@@ -259,7 +298,18 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           Date.parse(one.startsAt) < time + check.lengthMinutes * 60_000 &&
           time < Date.parse(one.endsAt),
       );
-      weeks.push({ day: utc(time).slice(0, 10), startsAt: utc(time), free });
+      const day = utc(time).slice(0, 10);
+      const its = [...calendar.schedule.bookings, ...calendar.elsewhere].find(
+        (one) => check.bookingId && one.seriesId && Date.parse(one.startsAt) === time,
+      );
+      const { cashRon, cardRon, otherRon } = its?.collected ?? NOTHING;
+      weeks.push({
+        day,
+        startsAt: utc(time),
+        free,
+        open: !calendar.closedDays?.includes(day),
+        collectedRon: cashRon + cardRon + otherRon,
+      });
     }
     return weeks;
   };
@@ -282,17 +332,23 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       const day = new Date(time + 2 * 3_600_000).toISOString().slice(0, 10);
       if (day > input.until) return times;
       for (const courtId of input.courtIds) {
-        const free = ![
-          ...calendar.schedule.bookings,
-          ...calendar.schedule.blocks,
-          ...calendar.elsewhere,
-        ].some(
-          (one) =>
-            one.courtId === courtId &&
-            Date.parse(one.startsAt) < time + input.lengthMinutes * 60_000 &&
-            time < Date.parse(one.endsAt),
-        );
-        times.push({ courtId, day, startsAt: utc(time), free });
+        const end = time + input.lengthMinutes * 60_000;
+        const held = [...calendar.schedule.bookings, ...calendar.schedule.blocks, ...calendar.elsewhere]
+          .filter((one) => one.courtId === courtId)
+          .map((one) => [Math.max(time, Date.parse(one.startsAt)), Math.min(end, Date.parse(one.endsAt))])
+          .filter(([from, to]) => from < to)
+          .sort(([a], [b]) => a - b);
+        // The free time around what holds the court, in parts.
+        let at = time;
+        const add = (from: number, to: number, free: boolean) => {
+          if (from < to) times.push({ courtId, day, startsAt: utc(from), endsAt: utc(to), free });
+        };
+        for (const [from, to] of held) {
+          add(at, from, true);
+          add(from, to, false);
+          at = to;
+        }
+        add(at, end, true);
       }
     }
   };
@@ -301,6 +357,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   await page.route(/\/api\/v1\/management\/(bookings|blocks)(\/|$)/, async (route) => {
     const request = route.request();
     const [, , , , kind, id, action] = new URL(request.url()).pathname.split("/").map(decodeURIComponent);
+    if (request.method() === "GET") {
+      const { bookings, cancelled } = calendar.schedule;
+      const one = [...bookings, ...calendar.elsewhere, ...cancelled].find((booking) => booking.id === id);
+      return route.fulfill(one ? { json: one } : problem(404, "booking-not-found"));
+    }
     const body = request.postDataJSON() as (Partial<Booking> & Partial<Block>) | null;
     if (id === "weeks") return route.fulfill({ json: { weeks: weeksOf(request.postDataJSON()) } });
     const series = id === "series" ? timesOf(request.postDataJSON()) : [];
@@ -313,16 +374,16 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
       return route.fulfill({ status: 204 });
     }
     if (id === "series") {
-      const { reason, lengthMinutes, seriesId } = request.postDataJSON() as Schemas["BlockSeriesInput"];
+      const { reason, seriesId } = request.postDataJSON() as Schemas["BlockSeriesInput"];
       const blocks = series
         .filter(({ free }) => free)
-        .map(({ courtId, day, startsAt }) => ({
-          id: `block-${courtId}-${day}`,
+        .map(({ courtId, startsAt, endsAt }) => ({
+          id: `block-${courtId}-${startsAt}`,
           courtId,
           reason,
           startsAt,
-          endsAt: utc(Date.parse(startsAt) + lengthMinutes * 60_000),
-          lengthMinutes,
+          endsAt,
+          lengthMinutes: (Date.parse(endsAt) - Date.parse(startsAt)) / 60_000,
           version: 1,
           seriesId,
         }));
@@ -344,10 +405,21 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
           endsAt: utc(Date.parse(startsAt) + lengthMinutes * 60_000),
           lengthMinutes,
           paid: Boolean(paid),
+          collected: paid ? collect(NOTHING, 120, null) : NOTHING,
           seriesId,
         }));
       schedule.bookings = [...schedule.bookings, ...bookings];
       return route.fulfill({ status: 201, json: { bookings } });
+    }
+    if (action === "restore-following") {
+      const first = schedule.cancelled.find((one) => one.id === id)!;
+      const { nextCancelled, ...back } = first;
+      schedule.cancelled = schedule.cancelled.filter((one) => one.id !== id);
+      const booking = { ...back, status: "confirmed" as const, version: back.version + 1 };
+      schedule.bookings = [...schedule.bookings, booking];
+      // The week after is taken by now.
+      const taken = nextCancelled ? [utc(Date.parse(first.startsAt) + 7 * 86_400_000).slice(0, 10)] : [];
+      return route.fulfill({ json: { bookings: [booking], taken } });
     }
     if (action === "restore") {
       const back = schedule.cancelled.find((one) => one.id === id)!;
@@ -362,6 +434,12 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
     const list = (kind === "blocks" ? schedule.blocks : schedule.bookings) as (Booking | Block)[];
     const before = list.find((one) => one.id === id);
+    const gone = schedule.cancelled.find((one) => one.id === id);
+    if (gone && (body as Schemas["CourtBookingPatch"])?.gaveBack) {
+      const settled = { ...gone, paid: false, paidWith: null, collected: NOTHING, version: gone.version + 1 };
+      schedule.cancelled = schedule.cancelled.map((one) => (one.id === id ? settled : one));
+      return route.fulfill({ json: settled });
+    }
     if (id && !before) return route.fulfill(problem(404, "booking-not-found"));
     if (before && body && "version" in body && body.version !== before.version) {
       return route.fulfill(problem(409, kind === "blocks" ? "block-changed" : "booking-changed"));
@@ -394,7 +472,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     }
 
     const { customerPhone, note, ...rest } = body ?? {};
-    for (const key of ["version", "following", "skip", "usualPrice"])
+    for (const key of ["version", "following", "skip", "usualPrice", "gaveBack", "gaveBackWith"])
       delete (rest as Record<string, unknown>)[key];
     if (customerPhone && /[^\d +]/.test(customerPhone)) {
       return route.fulfill(
@@ -407,6 +485,7 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         id: `${kind}-new-${added}`,
         paid: false,
         paidWith: null,
+        collected: NOTHING,
         ownPrice: false,
         member: false,
         noShow: false,
@@ -436,11 +515,22 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     const court = schedule.courts.find((one) => one.id === merged.courtId)!;
     if (kind === "bookings") {
       merged.courtName = court.name;
-      if (!before || body?.courtId || body?.lengthMinutes)
-        merged.priceRon = Math.ceil((120 * merged.lengthMinutes) / 60);
+      const { usualPrice } = (body ?? {}) as Schemas["CourtBookingPatch"];
+      const price = calendar.prices?.prices[0];
+      const member = calendar.members.some(({ phone }) => phone === merged.customerPhone);
+      const perHour = (member ? price?.memberPerHourRon : price?.perHourRon) ?? 120;
+      if (!before || body?.courtId || body?.lengthMinutes || usualPrice)
+        merged.priceRon = Math.ceil((perHour * merged.lengthMinutes) / 60);
+      if (usualPrice) Object.assign(merged, { ownPrice: false, member });
       const own = (body as { priceRon?: number }).priceRon;
       if (own !== undefined) Object.assign(merged, { priceRon: own, ownPrice: true });
-      if (body?.paidWith) merged.paid = true;
+      if (body?.paidWith || body?.paid) {
+        merged.collected = collect(merged.collected, merged.priceRon, merged.paidWith);
+      } else if (body?.paid === false) merged.collected = NOTHING;
+      if ((body as Schemas["CourtBookingPatch"]).gaveBack) {
+        merged.collected = collect(NOTHING, merged.priceRon, merged.paidWith);
+      }
+      merged.paid = sum(merged.collected) > 0 && sum(merged.collected) >= merged.priceRon;
       if (!merged.paid) merged.paidWith = null;
     }
     const clash = [...schedule.bookings, ...schedule.blocks].some(
@@ -466,15 +556,29 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
         .replace(/\p{Diacritic}/gu, "")
         .toLowerCase();
     const digits = text.replace(/\D/g, "").replace(/^0/, "");
-    const items = [...calendar.schedule.bookings, ...calendar.elsewhere].filter(
+    const { bookings, cancelled } = calendar.schedule;
+    const items = [...bookings, ...calendar.elsewhere, ...cancelled].filter(
       (one) =>
         plain(one.customerName ?? "").includes(plain(text)) ||
         (digits.length > 1 && one.customerPhone?.includes(digits)),
     );
-    return route.fulfill({ json: { items, nextCursor: null } });
+    const limit = Number(new URL(route.request().url()).searchParams.get("limit"));
+    return route.fulfill({
+      json: { items: items.slice(0, limit), nextCursor: items.length > limit ? String(limit) : null },
+    });
   });
   return calendar;
 }
+
+type Versioned = { version?: string };
+
+/** Like the backend: a change to something that is no longer as it was read is refused (COURTAL-376). */
+const isStale = (sent: Versioned, now: Versioned | undefined) =>
+  sent.version !== undefined && now?.version !== sent.version;
+
+/** Another version after each change, for a test that gave it one. */
+const next = <T extends Versioned>(sent: T, calendar: Calendar): T =>
+  sent.version === undefined ? sent : { ...sent, version: `v${calendar.changes.length}` };
 
 /** The settings' side of the backend: the courts, the hours and how players book (COURTAL-241 and COURTAL-242). */
 async function setUpSettings(page: Page, calendar: Calendar) {
@@ -491,11 +595,20 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         return route.fulfill({ status: calendar.refuse, json: { status: calendar.refuse } });
       const { venue } = calendar;
       if (kind === "opening-hours") {
-        venue.openingHours = body;
-        return route.fulfill({ json: { openingHours: body, outside: outside() } });
+        if (isStale(body, venue.openingHours)) return route.fulfill({ status: 409, json: { status: 409 } });
+        venue.openingHours = next(body, calendar);
+        return route.fulfill({ json: { openingHours: venue.openingHours, outside: outside() } });
       }
-      if (kind === "prices") return route.fulfill({ json: (venue.prices = body) });
-      if (kind === "booking-rules") return route.fulfill({ json: (venue.bookingRules = body) });
+      if (kind === "prices") {
+        if (body.version !== venue.prices.version)
+          return route.fulfill({ status: 409, json: { status: 409 } });
+        const version = `v${calendar.changes.length}`;
+        return route.fulfill({ json: (venue.prices = { ...body, version }) });
+      }
+      if (kind === "booking-rules") {
+        if (isStale(body, venue.bookingRules)) return route.fulfill({ status: 409, json: { status: 409 } });
+        return route.fulfill({ json: (venue.bookingRules = next(body, calendar)) });
+      }
       if (kind === "about") {
         venue.about = body.about.trim() || null;
         return route.fulfill({ json: { about: body.about.trim() } });
@@ -509,10 +622,18 @@ async function setUpSettings(page: Page, calendar: Calendar) {
         venue.closedDays = venue.closedDays.filter((day) => day.id !== id);
         return route.fulfill({ status: 204 });
       }
-      added += 1;
-      const closedDay = { courtId: null, reason: null, ...body, id: `closed-${added}` };
-      venue.closedDays = [...venue.closedDays, closedDay];
-      return route.fulfill({ status: 201, json: { closedDay, outside: outside() } });
+      if (id === "reopen") {
+        venue.closedDays = venue.closedDays.filter((day) => !body.closedDayIds.includes(day.id));
+        return route.fulfill({ status: 204 });
+      }
+      const { date, until = date, courtId = null, reason = null } = body as Schemas["ClosedDayInput"];
+      const closedDays: Schemas["ClosedDay"][] = [];
+      for (let day = date; day <= until; day = addDays(day, 1)) {
+        added += 1;
+        closedDays.push({ id: `closed-${added}`, date: day, courtId, reason });
+      }
+      venue.closedDays = [...venue.closedDays, ...closedDays];
+      return route.fulfill({ status: 201, json: { closedDays, outside: outside() } });
     },
   );
   await page.route(/\/api\/v1\/management\/(courts(\/[^/]+)?|court-order)$/, (route) => {
@@ -535,17 +656,21 @@ async function setUpSettings(page: Page, calendar: Calendar) {
             title: "x",
             status: 409,
             bookingCount: calendar.coming,
+            bookings: calendar.schedule.bookings.slice(0, 50),
           },
         });
       }
       venue.courts = venue.courts.filter((court) => court.id !== id);
     } else {
+      const now = venue.courts.find((court) => court.id === id);
+      if (id && !now) return route.fulfill({ status: 404, json: { status: 404 } });
+      if (id && isStale(body, now)) return route.fulfill({ status: 409, json: { status: 409 } });
       added += request.method() === "POST" ? 1 : 0;
       const saved = {
         surface: null,
         indoor: null,
         openingHours: null,
-        ...body,
+        ...next(body, calendar),
         id: id ?? `court-new-${added}`,
       } as Schemas["ManagedCourt"];
       venue.courts = id

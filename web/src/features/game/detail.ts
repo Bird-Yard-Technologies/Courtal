@@ -2,7 +2,7 @@ import type { SportId } from "@/components/cards/sport-images";
 import { levelText } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { bucharestDate, bucharestTime, longDate, nextDay, shortDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, dateInText, longDate, nextDay, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import { plural } from "../games/card";
@@ -45,10 +45,31 @@ export function whenText(game: GameDetail, t: Texts, language: Language, today: 
   return `${dayName(date, today, t, longDate(date, language))}, ${bucharestTime(game.startsAt)}${end}`;
 }
 
+/** Whether it has started: from then on nobody can come in any more, as the API decides it. */
+export function hasStarted(game: Pick<GameDetail, "startsAt">, now: Date | null): boolean {
+  return !!now && !!game.startsAt && Date.parse(game.startsAt) <= now.getTime();
+}
+
+/** Whether its sheet offers a way in: I am not in it yet, and nothing closed it. */
+export function canStillJoin(game: GameDetail): boolean {
+  return (
+    (!game.myStatus || game.myStatus === "to_confirm") && game.status === "scheduled" && game.spotsOpen > 0
+  );
+}
+
 /** Every spot in the game: the players in it (organiser and friends added by name included) and the free ones. */
 export function totalSpots(game: GameDetail): number {
   // Who left after the late time is still listed for the organiser, but holds no spot (COURTAL-192).
   return game.players.filter((player) => !player.leftLate).length + game.spotsOpen;
+}
+
+/** A time of day as the players picked it: "Sat 12 Dec, evening". */
+export function timeLabel(
+  time: { day: string; timeWindowId: string },
+  ref: GameSheetReference,
+  language: Language,
+): string {
+  return `${shortDate(time.day, language)}, ${ref.timeWindows[time.timeWindowId] ?? ""}`;
 }
 
 /** The four boxes under the hero: When, Format, Level, Spots open. */
@@ -117,12 +138,28 @@ export function pickablePositions(
 ): { positionId: string; label: string; open: number }[] {
   if (!game.positionsEnabled) return [];
   // In a group's game a member may sign up for a full position too, and waits among its reserves.
-  const group = !!game.signUp;
+  // Outside a group a full one can be waited for (COURTAL-424).
+  const group = !!game.signUp || takesWaiting(game);
   return game.openPositions.flatMap(({ positionId, open }) =>
     positionId && (open > 0 || group)
       ? [{ positionId, label: ref.positions[positionId]?.label ?? positionId, open }]
       : [],
   );
+}
+
+/** Whether a full game or position of it can be waited for (COURTAL-424): outside a group, with a time. */
+export function takesWaiting(game: GameDetail): boolean {
+  return (
+    !game.groupId && !game.myStatus && game.status === "scheduled" && !!game.startsAt && !game.turnedDown
+  );
+}
+
+/** Whether the button waits for a spot instead of asking for one: the game is full, or the picked position is. */
+export function waits(game: GameDetail, picked: string | null): boolean {
+  // Without a single position open to everyone there is nothing to wait for.
+  if (!takesWaiting(game) || !game.openPositions.length) return false;
+  if (game.spotsOpen <= 0) return true;
+  return !!picked && game.openPositions.some((p) => p.positionId === picked && p.open <= 0);
 }
 
 /**
@@ -132,6 +169,7 @@ export function pickablePositions(
 export function closedNote(game: GameDetail, t: Texts): string | null {
   if (game.status === "cancelled") return t.gameCancelled;
   if (game.status !== "scheduled") return t.gamePast;
+  if (game.turnedDown) return t.declined;
   if (game.spotsOpen <= 0) return t.gameFull;
   if (!game.startsAt) return t.timeNotSet;
   return null;
@@ -151,13 +189,13 @@ export function showsPicker(game: GameDetail, t: Texts): boolean {
       (!game.myStatus || game.myStatus === "declined_week")
     );
   }
-  return game.positionsEnabled && !game.myStatus && closedNote(game, t) === null;
+  return game.positionsEnabled && !game.myStatus && (closedNote(game, t) === null || waits(game, null));
 }
 
-/** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. */
+/** "Sat 12 Dec, 20:00", in Cluj's time, for the sign-up times of a group's game. Always inside a sentence. */
 export function whenAt(timestamp: string, t: Texts, language: Language): string {
   return format(t.whenAt, {
-    date: shortDate(bucharestDate(timestamp), language),
+    date: dateInText(bucharestDate(timestamp), language),
     time: bucharestTime(timestamp),
   });
 }
@@ -184,8 +222,15 @@ export function askLabel(
   ref: GameSheetReference,
   t: Texts,
 ): { label: string; ready: boolean } {
-  if (!game.positionsEnabled) return { label: t.ask, ready: true };
+  const wait = waits(game, picked);
+  if (!game.positionsEnabled) return { label: wait ? t.wait : t.ask, ready: true };
   if (!picked) return { label: t.pickFirst, ready: false };
+  if (wait) {
+    return {
+      label: format(t.waitAs, { position: ref.positions[picked]?.inSentence ?? picked }),
+      ready: true,
+    };
+  }
   return { label: format(t.askAs, { position: ref.positions[picked]?.inSentence ?? picked }), ready: true };
 }
 
@@ -300,6 +345,8 @@ export function problemMessage(type: string | undefined, fallback: string, t: Te
       return t.gamePast;
     case "request-declined":
       return t.declined;
+    case "spot-free":
+      return t.spotFree;
     case "time-not-set":
       return t.timeNotSet;
     default:

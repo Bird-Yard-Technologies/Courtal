@@ -3,6 +3,17 @@ import { describe, expect, test } from "vitest";
 import { clock, follow, NEW_TALK, shownLines, type TalkEvent } from "./conversation";
 
 const after = (...events: TalkEvent[]) => events.reduce(follow, NEW_TALK);
+
+test("a venue's own booking page stays until something else is asked", () => {
+  const spoken = (metadata: object): TalkEvent => ({
+    type: "response.created",
+    response: { id: "r", metadata },
+  });
+  const link = spoken({ link: "https://example.com/book", venue: "Casa de Padel" });
+  expect(after(link, spoken({})).link).toEqual({ url: "https://example.com/book", venue: "Casa de Padel" });
+  expect(after(link, spoken({ question: "Rezerv?", asks: "book" })).link).toBeNull();
+  expect(after(spoken({ link: "javascript:alert(1)", venue: "x" })).link).toBeNull();
+});
 const asked: TalkEvent = {
   type: "response.created",
   response: { id: "r1", metadata: { question: "Rezerv tenis?", asks: "book" } },

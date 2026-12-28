@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,8 @@ public class CalendarBookings {
 
     /**
      * What changes on a booking. {@code paidWith} also makes it paid. {@code priceRon} is the staff's own price, and
-     * {@code usualPrice} goes back to the venue's; null fields stay as they are. An empty phone or note takes it off.
+     * {@code usualPrice} goes back to the venue's; null fields stay as they are. An empty phone or note takes it off. With {@code gaveBack},
+     * the player has back what was collected above the price.
      */
     public record BookingChange(
             int version,
@@ -46,7 +48,9 @@ public class CalendarBookings {
             String note,
             String paidWith,
             Integer priceRon,
-            boolean usualPrice) {
+            boolean usualPrice,
+            boolean gaveBack,
+            String gaveBackWith) {
 
         public BookingChange(
                 int version,
@@ -71,7 +75,9 @@ public class CalendarBookings {
                     null,
                     null,
                     null,
-                    false);
+                    false,
+                    false,
+                    null);
         }
     }
 
@@ -158,7 +164,7 @@ public class CalendarBookings {
                 member,
                 null);
         Booking saved = orTaken(() -> orSaved(() -> store.book(booking), () -> justAdded(booking, extras)));
-        records.added(saved.id(), extras);
+        records.added(saved, extras);
         return saved;
     }
 
@@ -208,6 +214,9 @@ public class CalendarBookings {
     @Transactional
     public Booking change(UUID venueId, UUID bookingId, BookingChange c) {
         Booking b = own(venueId, bookingId, "booking", "booking-not-found");
+        if ("cancelled".equals(b.status()) && c.gaveBack()) {
+            return gaveBack(b, c.version(), c.gaveBackWith());
+        }
         if ("cancelled".equals(b.status())) {
             throw conflict("booking-cancelled", "Booking cancelled", "This booking was cancelled. Add a new one.");
         }
@@ -231,8 +240,9 @@ public class CalendarBookings {
         String name =
                 c.customerName() == null ? b.customerName() : c.customerName().strip();
         String phone = c.customerPhone() == null ? b.customerPhone() : phone(c.customerPhone());
-        // A membership that ended or was added since does not touch a booking that stays where it is.
-        boolean member = moved || !Objects.equals(phone, b.customerPhone())
+        // A membership that ended or was added since does not touch a booking that stays where it is, until the staff
+        // ask for the venue's price (COURTAL-377).
+        boolean member = moved || c.usualPrice() || !Objects.equals(phone, b.customerPhone())
                 ? members.on(venueId, phone, starts).isPresent()
                 : b.member();
         // A price of the staff's own stays until they change it, also when the booking moves.
@@ -242,7 +252,17 @@ public class CalendarBookings {
                 : !ownPrice && (moved || member != b.member() || c.usualPrice())
                         ? prices.price(court, starts, length, member)
                         : b.priceRon();
-        boolean paid = c.paidWith() != null || (c.paid() == null ? b.paid() : c.paid());
+        // What was collected stays what it is: a higher price leaves the difference to collect (COURTAL-349).
+        Collected collected = records.collected(bookingId);
+        if (c.paidWith() != null || Boolean.TRUE.equals(c.paid())) {
+            collected = collected.paid(price, c.paidWith());
+        } else if (c.paid() != null) {
+            collected = Collected.NOTHING;
+        }
+        if (c.gaveBack()) {
+            collected = collected.downTo(price, c.gaveBackWith());
+        }
+        boolean paid = c.paidWith() != null || (c.paid() == null ? collected.covers(price, b.paid()) : c.paid());
         String finalSport = sport;
         int[] updated = new int[1];
         orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
@@ -250,7 +270,7 @@ public class CalendarBookings {
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, sport_id = ?, customer_name = ?, customer_phone = ?,
                     price_ron = ?, own_price = ?, member = ?, paid = ?,
-                    paid_with = CASE WHEN ? THEN coalesce(?, paid_with) END, no_show = ?, version = version + 1, updated_at = now()
+                    no_show = ?, version = version + 1, updated_at = now()
                 WHERE id = ? AND version = ? AND status = 'confirmed'
                 """,
                 court.id(),
@@ -263,14 +283,13 @@ public class CalendarBookings {
                 ownPrice,
                 member,
                 paid,
-                paid,
-                c.paidWith(),
                 c.noShow() == null ? b.noShow() : c.noShow(),
                 bookingId,
                 c.version())));
         if (updated[0] == 0) {
             throw changed();
         }
+        records.collected(bookingId, collected);
         records.changed(bookingId);
         if (c.note() != null) {
             records.note(bookingId, c.note());
@@ -280,6 +299,19 @@ public class CalendarBookings {
             changes.moved(b, after);
         }
         return after;
+    }
+
+    /** The player of a cancelled booking has their money back. Who cancelled it stays as it was. */
+    private Booking gaveBack(Booking b, int version, String how) {
+        int updated = jdbc.update("""
+                UPDATE court_bookings SET paid = FALSE, version = version + 1, updated_at = now()
+                WHERE id = ? AND version = ? AND status = 'cancelled'
+                """, b.id(), version);
+        if (updated == 0) {
+            throw changed();
+        }
+        records.collected(b.id(), records.collected(b.id()).downTo(0, how));
+        return store.booking(b.id()).orElseThrow();
     }
 
     /** Cancels a booking; one already cancelled is fine, whatever its version. */
@@ -362,9 +394,13 @@ public class CalendarBookings {
         orTaken(() -> store.insert(() -> updated[0] = jdbc.update(
                 """
                 UPDATE court_bookings
-                SET court_id = ?, starts_at = ?, ends_at = ?, block_reason = ?, version = version + 1, updated_at = now()
+                SET block_day = CASE
+                        WHEN court_id = ? AND (starts_at AT TIME ZONE 'Europe/Bucharest')::date = ? THEN block_day END,
+                    court_id = ?, starts_at = ?, ends_at = ?, block_reason = ?, version = version + 1, updated_at = now()
                 WHERE id = ? AND version = ?
                 """,
+                court.id(),
+                starts.atZone(Availability.ZONE).toLocalDate(),
                 court.id(),
                 Timestamp.from(starts),
                 Timestamp.from(starts.plusSeconds(length * 60L)),
@@ -378,10 +414,15 @@ public class CalendarBookings {
         return store.booking(blockId).orElseThrow();
     }
 
-    /** Opens a blocked time again. */
+    /** Opens a blocked time again, with its other parts on that court and day when it was saved around bookings. */
     public void unblock(UUID venueId, UUID blockId) {
         own(venueId, blockId, "block", "block-not-found");
-        jdbc.update("DELETE FROM court_bookings WHERE id = ? AND kind = 'block'", blockId);
+        jdbc.update("""
+                DELETE FROM court_bookings b USING court_bookings one
+                WHERE one.id = ? AND b.kind = 'block'
+                  AND (b.id = one.id
+                       OR (b.series_id = one.series_id AND b.court_id = one.court_id AND b.block_day = one.block_day))
+                """, blockId);
     }
 
     // ---------------------------------------------------------------- reading
@@ -417,11 +458,13 @@ public class CalendarBookings {
     }
 
     /**
-     * Bookings whose name has the text, with or without diacritics and capitals, or whose phone has its digits.
-     * Coming ones first, soonest first, then past ones, newest first. Cancelled ones are left out.
+     * Bookings whose name has every word of the text, in any order, with or without diacritics and capitals, or whose
+     * phone has its digits.
+     * Coming ones first, soonest first, with the cancelled ones after them (COURTAL-405), then past ones, newest first.
      */
     public List<Booking> search(UUID venueId, String text, int offset, int limit) {
-        String name = Accents.anywhere(text);
+        String[] words =
+                Stream.of(text.strip().split("\\s+")).map(Accents::anywhere).toArray(String[]::new);
         String digits = text.replaceAll("[^0-9]", "");
         if (digits.startsWith("00")) {
             digits = digits.substring(2);
@@ -429,14 +472,17 @@ public class CalendarBookings {
             digits = digits.substring(1);
         }
         String phone = digits.length() >= 3 ? "%" + digits + "%" : null;
+        // The last digits can begin with a 0 too, which is not the one before a number (COURTAL-413).
+        String typed = text.replaceAll("[^0-9]", "");
+        String part = typed.length() >= 3 ? "%" + typed + "%" : null;
         return jdbc.query(
                 "SELECT " + CalendarStore.BOOKING_COLUMNS + """
                 FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id
-                WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed'
-                  AND (%s LIKE ?
+                WHERE b.venue_id = ? AND b.kind = 'booking'
+                  AND (%s LIKE ALL (?::text[])
                        OR (?::text IS NOT NULL AND regexp_replace(coalesce(b.customer_phone, ''), '[^0-9]', '', 'g')
-                                                   LIKE ?::text))
-                ORDER BY (b.ends_at > ?) DESC,
+                                                   LIKE ANY (ARRAY[?, ?]::text[])))
+                ORDER BY (b.ends_at > ?) DESC, (b.ends_at > ? AND b.status = 'confirmed') DESC,
                          CASE WHEN b.ends_at > ? THEN extract(epoch FROM b.starts_at)
                               ELSE -extract(epoch FROM b.starts_at) END,
                          b.id
@@ -444,9 +490,11 @@ public class CalendarBookings {
                 """.formatted(Accents.sql("b.customer_name")),
                 CalendarStore.BOOKING,
                 venueId,
-                name,
+                words,
+                part,
                 phone,
-                phone,
+                part,
+                Timestamp.from(clock.instant()),
                 Timestamp.from(clock.instant()),
                 Timestamp.from(clock.instant()),
                 limit,

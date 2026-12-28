@@ -6,6 +6,7 @@ import app.courtal.user.Language;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class NotificationTextsTest {
@@ -33,8 +34,17 @@ class NotificationTextsTest {
                 NotificationTexts.joinRequest(lang, 4, "Mara", "Football 6v6"),
                 NotificationTexts.requestAccepted(lang, "Vlad", "Football 6v6"),
                 NotificationTexts.requestDeclined(lang, "Vlad", "Football 6v6"),
-                NotificationTexts.gameChanged(lang, "Vlad", "Football 6v6"),
-                NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6"),
+                NotificationTexts.gameChanged(lang, "Vlad", "Football 6v6", Set.of("notes", "linkJoin"), null, null),
+                NotificationTexts.gameChanged(
+                        lang,
+                        "Vlad",
+                        "Football 6v6",
+                        Set.of(),
+                        java.time.ZonedDateTime.parse("2026-12-29T20:30+02:00[Europe/Bucharest]"),
+                        "Făget Sport Arena"),
+                NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6", null, null, null),
+                NotificationTexts.gameCancelled(lang, "Vlad", "Football 6v6", null, null, 60),
+                NotificationTexts.groupDeleted(lang, "Volei"),
                 NotificationTexts.chatMessage(lang, 1, "Football 6v6"),
                 NotificationTexts.chatMessage(lang, 3, "Football 6v6"),
                 NotificationTexts.matchFound(lang, 1, "Football 6v6"),
@@ -54,7 +64,9 @@ class NotificationTextsTest {
                 NotificationTexts.playerLeft(lang, 3, "Vlad", "Football 6v6", "defender"),
                 NotificationTexts.playerJoined(lang, 1, "Vlad", "Football 6v6"),
                 NotificationTexts.playerJoined(lang, 2, "Vlad", "Football 6v6"),
-                NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6"),
+                NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6", START, "Făget Sport Arena", 40),
+                NotificationTexts.removedFromGame(lang, "Vlad", "Football 6v6", null, null, null),
+                NotificationTexts.leftOutWithGroup(lang, "Volei miercuri", "Football 6v6", START, null),
                 NotificationTexts.groupJoinRequest(lang, 1, "Mara", "Volei miercuri"),
                 NotificationTexts.groupJoinRequest(lang, 3, "Mara", "Volei miercuri"),
                 NotificationTexts.groupInvitation(lang, "Radu", "Volei miercuri"),
@@ -98,10 +110,10 @@ class NotificationTextsTest {
                 .isEqualTo("Vlad a intrat în Fotbal 6v6");
         assertThat(NotificationTexts.playerJoined(Language.ro, 3, "Vlad", "Fotbal 6v6"))
                 .isEqualTo("3 jucători au intrat în Fotbal 6v6");
-        assertThat(NotificationTexts.removedFromGame(Language.en, "Mara", "Football 6v6"))
-                .isEqualTo("Mara removed you from Football 6v6");
-        assertThat(NotificationTexts.removedFromGame(Language.ro, "Mara", "Fotbal 6v6"))
-                .isEqualTo("Mara te-a scos din Fotbal 6v6");
+        assertThat(NotificationTexts.removedFromGame(Language.en, "Mara", "Football 6v6", null, null, null))
+                .isEqualTo("Mara removed you from Football 6v6.");
+        assertThat(NotificationTexts.removedFromGame(Language.ro, "Mara", "Fotbal 6v6", null, null, 40))
+                .isEqualTo("Mara te-a scos din Fotbal 6v6. Ai plătit 40 RON. Vorbește cu Mara despre bani.");
     }
 
     @Test

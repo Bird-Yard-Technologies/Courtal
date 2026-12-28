@@ -1,3 +1,4 @@
+import { allowedDeviceLocation } from "@/components/shell/map-centre";
 import { browserApi, csrfHeaders } from "@/lib/api/browser";
 
 import type { TalkEvent } from "./conversation";
@@ -13,6 +14,9 @@ export type Handlers = {
   /** Never called after `close`. */
   onEnded: (because: EndedBecause) => void;
 };
+
+/** The assistant asks for the city when the location takes longer. */
+const LOCATION_MS = 1500;
 
 /** A connection that comes back by itself, such as from Wi-Fi to mobile data, gets this long. */
 const RECONNECT_MS = 5000;
@@ -79,6 +83,8 @@ export function talk(withMicrophone: boolean, handlers: Handlers): () => void {
   }
 
   async function start() {
+    // Only when the browser already allows it: a second question next to the microphone's would be too much.
+    const locating = allowedDeviceLocation(LOCATION_MS);
     if (withMicrophone) {
       try {
         microphone = await navigator.mediaDevices.getUserMedia({
@@ -118,8 +124,9 @@ export function talk(withMicrophone: boolean, handlers: Handlers): () => void {
 
     await peer.setLocalDescription(await peer.createOffer());
     headers = await csrfHeaders();
+    const location = await locating;
     const { data, response } = await browserApi().POST("/api/v1/me/voice-conversations", {
-      body: { sdp: peer.localDescription?.sdp ?? "" },
+      body: { sdp: peer.localDescription?.sdp ?? "", ...(location && { location }) },
       headers,
     });
     if (!data) return end(response.status === 429 ? "limit" : "failed");

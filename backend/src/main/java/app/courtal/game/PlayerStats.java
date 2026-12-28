@@ -20,6 +20,10 @@ public class PlayerStats {
             AND (g.status = 'finished' OR g.starts_at + g.length_minutes * interval '1 minute' <= :now)
             """;
 
+    /** The organiser marked them as not having come: the game is not one they played (COURTAL-423). */
+    static final String CAME = " NOT EXISTS (SELECT 1 FROM attendance_records absent"
+            + " WHERE absent.membership_id = m.id AND absent.attendance = 'no_show')";
+
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
 
@@ -82,6 +86,7 @@ public class PlayerStats {
             jdbc.query(
                     "SELECT m.user_id, count(*) AS n FROM memberships m JOIN games g ON g.id = m.game_id"
                             + " WHERE m.user_id IN (:ids) AND g.sport_id = :sport AND " + PLAYED
+                            + " AND" + CAME
                             + " GROUP BY m.user_id",
                     Map.of("ids", userIds, "sport", sportId, "now", Timestamp.from(clock.instant())),
                     rs -> {

@@ -15,7 +15,8 @@ test.use({
 });
 
 test.beforeEach(({}, testInfo) => {
-  const projects = ["android-large", "desktop", "iphone-kit-size", "text-zoom-200"];
+  // With text at 200% a computer gets the narrow layout, which calendar-phone.spec.ts looks at.
+  const projects = ["android-large", "desktop", "iphone-kit-size"];
   test.skip(!projects.includes(testInfo.project.name), "Runs at computer sizes, once per browser engine.");
 });
 
@@ -270,9 +271,43 @@ test("a booking changed by someone else first is shown as it is now", async ({ p
     one.customerName === "Ionescu D." ? { ...one, paid: true, version: 2 } : one,
   );
   await open.getByRole("button", { name: "Salvează" }).click();
-  await expect(open.getByRole("alert").first()).toContainText("Altcineva a schimbat-o între timp.");
+  // What a colleague changed is said, and what was typed stays (COURTAL-359).
+  await expect(open.getByRole("alert").first()).toHaveText(
+    "Altcineva a schimbat între timp: Plătit. Ce ai completat tu a rămas, dar nu e salvat încă.",
+  );
   await expect(open.getByRole("radio", { name: "Plătit", exact: true })).toBeChecked();
-  await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Ionescu D.");
+  await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Ionescu Dan");
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes.at(-1)?.body).toEqual({ version: 2, customerName: "Ionescu Dan" });
+});
+
+test("going back to not paid says what was collected, and asks first (COURTAL-359)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings.push(
+    booking(1, "15:00", "16:00", "Grupa mică", {
+      paid: true,
+      paidWith: "cash",
+      collected: { cashRon: 120, cardRon: 0, otherRon: 0 },
+    }),
+  );
+  await page.goto("/");
+  await tile(page, "Grupa mică").click();
+  await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Modifică" }).click();
+  const open = panel(page, "Modifică");
+  await open.getByText("Neplătit", { exact: true }).click();
+  await open.getByRole("button", { name: "Salvează" }).click();
+  const question = page.getByRole("alertdialog", { name: "O treci ca neplătită?" });
+  await expect(question).toContainText("S-au încasat 120 lei pentru ea.");
+  await expectLayoutOk(page, { within: "dialog[open]" });
+  await question.getByRole("button", { name: "Rămâne plătită" }).click();
+  await expect(open.getByRole("radio", { name: "Numerar" })).toBeChecked();
+  expect(calendar.changes).toEqual([]);
+  await open.getByText("Neplătit", { exact: true }).click();
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await question.getByRole("button", { name: "Neplătită" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes.at(-1)?.body).toMatchObject({ version: 1, paid: false });
 });
 
 /** Opens the panel for Ionescu D.'s booking. */
@@ -296,7 +331,9 @@ test("a booking moved elsewhere shows as it is now before anything is saved (COU
   );
   // The calendar asks again by itself.
   await page.clock.runFor(31_000);
-  await expect(open.getByRole("alert").filter({ hasText: "Altcineva a schimbat-o" })).toBeVisible();
+  await expect(
+    open.getByRole("alert").filter({ hasText: "Altcineva a schimbat între timp: Ora: 14:00." }),
+  ).toBeVisible();
   await expect(open.getByRole("combobox", { name: "Ora" })).toHaveValue(String(14 * 60));
   expect(calendar.changes).toEqual([]);
 
@@ -336,6 +373,192 @@ test("a booking cancelled elsewhere says so and closes, also when saving finds o
   await expect(page.getByRole("heading", { level: 1, name: "Joi, 17 dec" })).toBeVisible();
 });
 
+test("a booking moved to another day takes along what was typed (COURTAL-377)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  const moved = { startsAt: "2026-12-18T12:00:00Z", endsAt: "2026-12-18T13:30:00Z" };
+  const move = () => {
+    calendar.schedule.bookings = calendar.schedule.bookings.map((one) =>
+      one.customerName === "Ionescu D." ? { ...one, ...moved, version: one.version + 1 } : one,
+    );
+  };
+  const open = await editIonescu(page);
+  await open.getByRole("textbox", { name: "Notă pentru echipă" }).fill("Aduce mingi");
+  move();
+  await page.clock.runFor(31_000);
+  await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
+  await expect(open.getByRole("alert").filter({ hasText: "Data: Vin 18 dec" })).toContainText(
+    "Ce ai completat tu a rămas, dar nu e salvat încă.",
+  );
+  await expect(open.getByRole("combobox", { name: "Ora" })).toHaveValue(String(14 * 60));
+  await expect(open.getByRole("textbox", { name: "Notă pentru echipă" })).toHaveValue("Aduce mingi");
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes).toEqual([{ call: "PATCH b-2-19:00", body: { version: 2, note: "Aduce mingi" } }]);
+});
+
+test("a booking moved or cancelled elsewhere says where it went (COURTAL-377)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  const { bookings } = calendar.schedule;
+  const its = bookings.find(({ customerName }) => customerName === "Ionescu D.")!;
+  const others = bookings.filter((one) => one !== its);
+  const status = page.getByRole("status");
+
+  let open = await editIonescu(page);
+  const moved = { startsAt: "2026-12-18T12:00:00Z", endsAt: "2026-12-18T13:30:00Z", version: 2 };
+  calendar.schedule.bookings = [...others, { ...its, ...moved }];
+  await page.clock.runFor(31_000);
+  await expect(open).toHaveCount(0);
+  await expect(
+    status.getByText("Altcineva a mutat rezervarea: Vin 18 dec, 14:00, Teren 2.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Joi, 17 dec" })).toBeVisible();
+
+  calendar.schedule.bookings = [...others, { ...its, version: 3 }];
+  await page.clock.runFor(31_000);
+  open = await editIonescu(page);
+  await open.getByRole("textbox", { name: "Notă pentru echipă" }).fill("Aduce mingi");
+  calendar.schedule.bookings = others;
+  calendar.schedule.cancelled = [{ ...its, status: "cancelled", version: 4 }];
+  await page.clock.runFor(31_000);
+  await expect(open).toHaveCount(0);
+  await expect(
+    status.getByText("Altcineva a anulat rezervarea. Ce ai schimbat nu s-a salvat.", { exact: true }),
+  ).toBeVisible();
+});
+
+const hourly = (perHourRon: number, memberPerHourRon: number) => ({
+  prices: [
+    {
+      courtIds: [],
+      weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const,
+      fromTime: "07:00",
+      toTime: "23:00",
+      firstDay: null,
+      lastDay: null,
+      perHourRon,
+      memberPerHourRon,
+    },
+  ],
+  extras: [],
+});
+
+test("an open calendar gets the prices a colleague changed (COURTAL-377)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.prices = hourly(150, 130) as unknown as typeof calendar.prices;
+  await page.goto("/");
+  await expect(tile(page, "Iarina")).toBeVisible();
+  calendar.prices = hourly(111, 111) as unknown as typeof calendar.prices;
+  await clickSpot(page, 1, "15:15");
+  const open = panel(page, "Joi, 15:00");
+  await expect(open.getByText("Plata, 111 lei", { exact: true })).toBeVisible();
+  await page.keyboard.type("Maria P.");
+  // In the very moment of saving: said, because it was not on the screen.
+  calendar.prices = hourly(90, 90) as unknown as typeof calendar.prices;
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(
+    page.getByRole("status").getByText("Rezervarea e în calendar. Prețul s-a schimbat între timp: 90 lei."),
+  ).toBeVisible();
+});
+
+test("a booking from before the membership can take the member price (COURTAL-377)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.prices = hourly(120, 100) as unknown as typeof calendar.prices;
+  calendar.members = [
+    { id: "m-1", name: "Iarina", phone: "+40700000131", firstDay: "2026-12-01", lastDay: "2026-12-31" },
+  ];
+  await page.goto("/");
+  await tile(page, "Iarina").click();
+  await page.getByRole("dialog", { name: "Iarina" }).getByRole("button", { name: "Modifică" }).click();
+  const open = page.getByRole("dialog");
+  await expect(
+    open.getByText("Rezervarea a fost făcută înainte de abonament, la prețul întreg."),
+  ).toBeVisible();
+  await expect(open.getByText("Plata, 120 lei", { exact: true })).toBeVisible();
+  await open.getByRole("checkbox", { name: "Pune prețul cu abonament, 100 lei" }).check();
+  await expect(open.getByText("Plata, 100 lei, preț cu abonament")).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes).toEqual([{ call: "PATCH b-1-19:00", body: { version: 1, usualPrice: true } }]);
+  await expect(
+    page.getByRole("status").getByText("Modificările sunt salvate", { exact: true }),
+  ).toBeVisible();
+});
+
+test("staff book at any half hour and for any length (COURTAL-378)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  calendar.venue.bookingRules = { ...calendar.venue.bookingRules, slotStepMinutes: 60 };
+  await page.goto("/");
+  await clickSpot(page, 1, "10:45");
+  // Its name follows the hour.
+  const open = page.getByRole("dialog");
+  await expect(open).toHaveAccessibleName("Joi, 10:30");
+  await open.getByRole("combobox", { name: "Ora" }).selectOption(String(11 * 60 + 30));
+  await open.getByRole("radio", { name: "Alta" }).click();
+  await open.getByRole("combobox", { name: "Durata" }).selectOption("150");
+  await expect(open.getByText("Plata, 300 lei")).toBeVisible();
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await page.getByRole("textbox", { name: "Nume" }).fill("Maria P.");
+  await page.getByRole("dialog").getByRole("button", { name: "Salvează" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(calendar.changes).toMatchObject([
+    { call: "POST", body: { startsAt: "2026-12-17T09:30:00Z", lengthMinutes: 150 } },
+  ]);
+});
+
+test("one court is blocked all day around its bookings (COURTAL-378)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  const own = calendar.schedule.bookings.filter(({ courtId }) => courtId === "court-1");
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  await panel(page, "Joi, 15:00").getByRole("radio", { name: "Blocare" }).click();
+  const open = page.getByRole("dialog");
+  await open.getByRole("checkbox", { name: "Toată ziua" }).click();
+  await expect(open.getByRole("listitem")).toContainText("Teren 1 (");
+  await open.getByRole("button", { name: "Blochează" }).click();
+  await expect(page.getByRole("status").getByText("Orele sunt blocate")).toBeVisible();
+  const { blocks } = calendar.schedule;
+  const its = blocks.filter(({ courtId, seriesId }) => courtId === "court-1" && seriesId !== null);
+  expect(its.length).toBeGreaterThan(1);
+  for (const booked of own) {
+    expect(its.some((one) => one.startsAt < booked.endsAt && booked.startsAt < one.endsAt)).toBe(false);
+  }
+});
+
+test("a block on every court shows on all of them, under what is booked (COURTAL-380)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  await panel(page, "Joi, 15:00").getByRole("radio", { name: "Blocare" }).click();
+  const open = page.getByRole("dialog");
+  await open.getByRole("checkbox", { name: "Toată ziua" }).click();
+  await open.getByRole("checkbox", { name: "Pe toate terenurile" }).click();
+  const chosen = page.getByRole("region").getByText("Toată ziua", { exact: true });
+  await expect(chosen).toHaveCount(3);
+  // The booking is what is under the mouse, not the colour of the block.
+  const box = (await tile(page, "David B.").boundingBox())!;
+  const seen = await page.evaluate(
+    ([x, y]) => document.elementsFromPoint(x, y)[0]?.closest("[data-item]")?.getAttribute("aria-label"),
+    [box.x + 20, box.y + 12],
+  );
+  expect(seen).toContain("David B.");
+});
+
+test("a booking saved late in the evening comes into view (COURTAL-380)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.goto("/");
+  await clickSpot(page, 3, "15:15");
+  const open = page.getByRole("dialog");
+  await open.getByRole("combobox", { name: "Ora" }).selectOption(String(23 * 60));
+  await open.getByRole("textbox", { name: "Nume" }).fill("Maria P.");
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  await expect(tile(page, "Maria P.")).toBeInViewport({ ratio: 0.9 });
+});
+
 test("many courts and lengths become lists, and still fit", async ({ page }) => {
   const calendar = await setUpCalendar(page, 6);
   calendar.schedule.bookings = [];
@@ -368,8 +591,10 @@ test("a day far ahead is the date the panel shows and saves (COURTAL-322)", asyn
 test.describe("what was typed is kept (COURTAL-326)", () => {
   const question = (page: Page) => page.getByRole("alertdialog", { name: "Renunți la ce ai completat?" });
 
-  test("a click on a free spot moves the booking there, and the rest asks first", async ({ page }) => {
-    await setUpCalendar(page);
+  test("a click on a free spot moves the booking there, and the rest keeps it for later (COURTAL-411)", async ({
+    page,
+  }) => {
+    const calendar = await setUpCalendar(page);
     await page.goto("/");
     await clickSpot(page, 1, "15:15");
     const open = page.getByRole("dialog", { name: /^(Joi|Vineri), / });
@@ -384,6 +609,7 @@ test.describe("what was typed is kept (COURTAL-326)", () => {
     await expect(open.getByRole("textbox", { name: "Telefon" })).toHaveValue("0700 000 150");
     await expect(open.getByRole("radio", { name: "90 min" })).toBeChecked();
 
+    const line = page.getByText("Rezervare neterminată: Maria P.");
     // Another day, another booking, Escape and the close button.
     const ways = {
       "another day": () => page.getByRole("button", { name: "Ziua următoare" }).click(),
@@ -393,18 +619,46 @@ test.describe("what was typed is kept (COURTAL-326)", () => {
     };
     for (const [way, leave] of Object.entries(ways)) {
       await leave();
-      await expect(question(page), way).toBeVisible();
-      await question(page).getByRole("button", { name: "Continuă" }).click();
-      await expect(question(page)).toHaveCount(0);
+      await expect(open, way).toHaveCount(0);
+      await expect(line).toBeVisible();
+      await page.getByRole("button", { name: "Continuă" }).click();
+      await expect(line).toHaveCount(0);
       await expect(open.getByRole("textbox", { name: "Nume" })).toHaveValue("Maria P.");
+      await expect(open.getByRole("textbox", { name: "Telefon" })).toHaveValue("0700 000 150");
+      await expect(open.getByRole("radio", { name: "Teren 3" })).toBeChecked();
+      await expect(open.getByRole("radio", { name: "90 min" })).toBeChecked();
       await expect(page.getByRole("heading", { level: 1, name: "Joi, 17 dec" })).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(1);
     }
+    // Also after a reload. There is room for one: a second one asks, as anything else that is typed.
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(line).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await clickSpot(page, 1, "15:15");
+    await page.keyboard.type("Dan P.");
     await page.keyboard.press("Escape");
     await fadedIn(question(page));
     expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
     await question(page).getByRole("button", { name: "Renunță" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // Saved, or dropped on purpose, it is gone for good.
+    await page.getByRole("button", { name: "Continuă" }).click();
+    await open.getByRole("button", { name: "Salvează" }).click();
+    await expect(open).toHaveCount(0);
+    await expect(line).toHaveCount(0);
+    expect(calendar.changes).toMatchObject([
+      { call: "POST", body: { customerName: "Maria P.", lengthMinutes: 90 } },
+    ]);
+    await clickSpot(page, 1, "15:15");
+    await page.keyboard.type("Dan P.");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Renunță" }).click();
+    await expect(page.getByText(/Rezervare neterminată/)).toHaveCount(0);
+    await page.reload();
+    await expect(tile(page, "Iarina")).toBeVisible();
+    await expect(page.getByText(/Rezervare neterminată/)).toHaveCount(0);
   });
 
   test("an untouched panel closes at once, and a booking with changes asks", async ({ page }) => {
@@ -452,6 +706,11 @@ test.describe("the panel says what staff need to know (COURTAL-328)", () => {
   test("a player who did not come, only once the booking has started", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/");
+    await tile(page, "Iarina").click();
+    const soon = page.getByRole("dialog", { name: "Iarina" });
+    await expect(soon.getByRole("button", { name: "Modifică" })).toBeVisible();
+    await expect(soon.getByRole("button", { name: "Nu a venit" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     const coming = await edit(page, "Iarina");
     await expect(coming.getByRole("button", { name: "Anulează" })).toBeVisible();
     await expect(coming.getByRole("button", { name: "Nu a venit" })).toHaveCount(0);
@@ -459,9 +718,16 @@ test.describe("the panel says what staff need to know (COURTAL-328)", () => {
 
     const started = await edit(page, "Popescu A.");
     await started.getByRole("button", { name: "Nu a venit" }).click();
-    await tile(page, "Popescu A., Plătit, Nu a venit, 08:00-09:00").click();
-    await expect(page.getByRole("dialog", { name: "Popescu A." }).getByText("Nu a venit")).toBeVisible();
+    await tile(page, "Popescu A., Nu a venit, Plătit, 08:00-09:00").click();
+    // Also on the card, where it can be taken back (COURTAL-352).
+    const missed = page
+      .getByRole("dialog", { name: "Popescu A." })
+      .getByRole("button", { name: "Nu a venit" });
+    await expect(missed).toHaveAttribute("aria-pressed", "true");
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await missed.click();
+    await expect(missed).toHaveAttribute("aria-pressed", "false");
+    await expect(tile(page, "Popescu A., Plătit, 08:00-09:00")).toBeVisible();
   });
 
   test("a time the court is closed can be saved, after a note", async ({ page }) => {
@@ -536,12 +802,13 @@ test("a member is quoted the price for members (COURTAL-323)", async ({ page }) 
 test("Rezervare says when it is on another day, and Enter saves (COURTAL-330)", async ({ page }) => {
   const calendar = await setUpCalendar(page, 1);
   calendar.closed = "Sărbătoare";
+  calendar.closedOn = "2026-12-17";
   await page.goto("/");
   await expect(page.getByText("Sărbătoare")).toBeVisible();
   await page.getByRole("button", { name: "Rezervare" }).click();
   const open = page.getByRole("dialog");
   await expect(open).toHaveAccessibleName("Vineri, 07:00");
-  const note = open.getByText("Joi, 17 dec: nu se mai poate rezerva. Aceasta e următoarea oră liberă.");
+  const note = open.getByText("Joi, 17 dec e închis. Aceasta e următoarea oră liberă.");
   await expect(note).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Vineri, 18 dec" })).toBeVisible();
   await open.getByRole("combobox", { name: "Ora" }).selectOption(String(10 * 60));
@@ -554,6 +821,23 @@ test("Rezervare says when it is on another day, and Enter saves (COURTAL-330)", 
   await open.getByRole("textbox", { name: "Nume" }).press("Enter");
   await expect(open).toHaveCount(0);
   expect(calendar.changes).toHaveLength(1);
+});
+
+test("Rezervare skips an hour that is taken on a day that is not shown (COURTAL-391)", async ({ page }) => {
+  const calendar = await setUpCalendar(page, 1);
+  calendar.closed = "Sărbătoare";
+  calendar.closedOn = "2026-12-17";
+  calendar.elsewhere = [
+    booking(1, "07:00", "08:00", "Fam. Mureșan", {
+      id: "b-tomorrow",
+      startsAt: "2026-12-18T05:00:00Z",
+      endsAt: "2026-12-18T06:00:00Z",
+    }),
+  ];
+  await page.goto("/");
+  await expect(page.getByText("Sărbătoare")).toBeVisible();
+  await page.getByRole("button", { name: "Rezervare" }).click();
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Vineri, 08:00");
 });
 
 test("a booking past midnight shows on both its days (COURTAL-330)", async ({ page }) => {
@@ -578,6 +862,7 @@ const weeksLater = (one: ReturnType<typeof booking>, weeks: number) => ({
 test("a booking repeats every week, without the weeks that are taken", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.elsewhere.push(weeksLater(booking(1, "15:00", "16:00", "Pop A."), 2));
+  calendar.closedDays = ["2026-12-24"];
   await page.goto("/");
   await clickSpot(page, 1, "15:15");
   const open = panel(page, "Joi, 15:00");
@@ -589,6 +874,11 @@ test("a booking repeats every week, without the weeks that are taken", async ({ 
   await open.getByLabel("Până în ziua").fill("2027-01-08");
   await expect(open.getByText("3 rezervări, ultima pe")).toBeVisible();
   await expect(open.getByText(/^Teren 1 e ocupat pe 31 dec/)).toBeVisible();
+  await expect(open.getByText(/^Teren 1 e închis pe 24 dec.*Poți salva oricum/)).toBeVisible();
+  const firstOnly = open.getByText("Doar prima săptămână se trece ca plătită.");
+  await expect(firstOnly).toHaveCount(0);
+  await open.getByRole("radio", { name: "Numerar" }).check({ force: true });
+  await expect(firstOnly).toBeVisible();
   await expectLayoutOk(page, { within: '[role="dialog"]' });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -608,6 +898,16 @@ test("a booking that repeats changes and is cancelled alone, or with the next on
   const calendar = await setUpCalendar(page);
   calendar.schedule.bookings.push(booking(1, "15:00", "16:00", "Grupa mică", { seriesId: "series-1" }));
   calendar.elsewhere.push(weeksLater(booking(3, "15:00", "16:00", "Pop A."), 1));
+  calendar.elsewhere.push(
+    weeksLater(
+      booking(1, "15:00", "16:00", "Grupa mică", {
+        seriesId: "series-1",
+        paid: true,
+        collected: { cashRon: 120, cardRon: 0, otherRon: 0 },
+      }),
+      2,
+    ),
+  );
   await page.goto("/");
   await tile(page, "Grupa mică").click();
   await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Modifică" }).click();
@@ -630,6 +930,9 @@ test("a booking that repeats changes and is cancelled alone, or with the next on
   await page.getByRole("dialog", { name: "Grupa mică" }).getByRole("button", { name: "Anulează" }).click();
   const question = page.getByRole("alertdialog", { name: "Anulezi rezervarea?" });
   await question.getByRole("checkbox", { name: "Și în săptămânile următoare" }).check();
+  await expect(question).toContainText(
+    /Se anulează \d+ rezervări, ultima .+\. S-au încasat 240 lei pentru toate\./,
+  );
   await expectLayoutOk(page, { within: "dialog[open]" });
   await question.getByRole("button", { name: "Anulează" }).click();
   await expect(page.getByRole("status").getByText("Rezervările au fost anulate")).toBeVisible();
@@ -658,7 +961,7 @@ test("a lesson every week leaves the taken days alone and lists them (COURTAL-33
   await open.getByLabel("Până în ziua").fill("2026-12-31");
   await expect(open.getByText("Se blochează de 2 ori.")).toBeVisible();
   await expect(open.getByRole("listitem")).toHaveCount(1);
-  await expect(open.getByRole("listitem")).toContainText("Teren 1");
+  await expect(open.getByRole("listitem")).toContainText("Teren 1 (15:00-16:00)");
   await expectLayoutOk(page, { within: '[role="dialog"]' });
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
   await open.getByRole("button", { name: "Blochează" }).click();
@@ -709,6 +1012,30 @@ test("a tournament closes every court for whole days (COURTAL-333)", async ({ pa
       until: "2026-12-20",
     },
   });
+});
+
+test("a whole day is blocked around its bookings, and opened again in one go (COURTAL-360)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  const own = calendar.schedule.bookings.filter(({ courtId }) => courtId === "court-1");
+  await page.goto("/");
+  await clickSpot(page, 1, "15:15");
+  await panel(page, "Joi, 15:00").getByRole("radio", { name: "Blocare" }).click();
+  const open = page.getByRole("dialog");
+  await open.getByRole("checkbox", { name: "Toată ziua" }).click();
+  await open.getByRole("checkbox", { name: "Pe toate terenurile" }).click();
+  await expect(open.getByText("Se blochează de 3 ori.")).toBeVisible();
+  await expect(open.getByRole("listitem")).toContainText("Teren 1 (");
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await open.getByRole("button", { name: "Blochează" }).click();
+  await expect(page.getByRole("status").getByText("Orele sunt blocate")).toBeVisible();
+  const parts = () =>
+    calendar.schedule.blocks.filter(({ courtId, seriesId }) => courtId === "court-1" && seriesId !== null);
+  expect(parts().length).toBeGreaterThan(1);
+  for (const booked of own) {
+    expect(parts().some((one) => one.startsAt < booked.endsAt && booked.startsAt < one.endsAt)).toBe(false);
+  }
 });
 
 test("a booking can have a price of its own, and go back to the usual one (COURTAL-333)", async ({

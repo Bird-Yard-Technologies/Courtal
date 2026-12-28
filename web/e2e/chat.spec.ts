@@ -91,6 +91,8 @@ type Server = {
   /** Every message the server has, in any order. */
   messages: Message[];
   sent: string[];
+  /** The key each message came with. */
+  keys: string[];
   reads: number;
   cursors: (string | null)[];
   /** The status the next sends get instead of 201. */
@@ -113,6 +115,7 @@ async function setUp(
     chat: { ...CHAT, ...changes.chat },
     messages: changes.messages ?? SCREENSHOT(),
     sent: [],
+    keys: [],
     reads: 0,
     cursors: [],
     sendStatus: null,
@@ -162,8 +165,9 @@ async function setUp(
         return;
       }
       if (request.method() === "POST") {
-        const body = request.postDataJSON() as { text: string };
+        const body = request.postDataJSON() as { text: string; requestKey: string };
         server.sent.push(body.text);
+        server.keys.push(body.requestKey);
         if (server.sendStatus) {
           const types: Record<number, string> = { 404: "chat-not-found", 409: "chat-closed" };
           await problem(server.sendStatus, types[server.sendStatus] ?? "internal");
@@ -542,6 +546,12 @@ test.describe("Chat sheet", () => {
     server.sendStatus = null;
     await field(page).press("Enter");
     await expect(messages(page).getByText("Nu a plecat")).toBeVisible();
+    // It may have arrived the first time: the same key keeps it one message, and the next one has its own.
+    await field(page).fill("Nu a plecat");
+    await field(page).press("Enter");
+    await expect.poll(() => server.keys.length).toBe(3);
+    expect(server.keys[1]).toBe(server.keys[0]);
+    expect(server.keys[2]).not.toBe(server.keys[0]);
     await expect(sheet(page).getByRole("alert")).toHaveCount(0);
   });
 
@@ -581,6 +591,25 @@ test.describe("Chat sheet", () => {
     await expect(share).toHaveAttribute("data-state", "open");
     await expect(share).not.toHaveAttribute("data-covered");
     expect(new URL(page.url()).search).toBe(`?sheet=share:${SHARE_GAME_ID}`);
+  });
+
+  test("takes taps after a refresh, over the sheet it was opened from (COURTAL-365)", async ({
+    page,
+    baseURL,
+  }) => {
+    await setUp(page, baseURL);
+    await page.goto(`/?sheet=chats&sheet=chat:${GAME_ID}`);
+    for (const refreshed of [false, true]) {
+      if (refreshed) await page.reload();
+      await expect(sheet(page)).toHaveAttribute("data-state", "open");
+      await expect(sheet(page).getByText("Eu aduc mingea.")).toBeVisible();
+      await field(page).click({ timeout: 5_000 });
+      await page.keyboard.type("Vin");
+      await expect(field(page)).toHaveValue("Vin");
+    }
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator('dialog[data-sheet="chats"]')).not.toHaveAttribute("data-covered");
   });
 
   test("fits the screen and passes axe, open and closed", async ({ page, baseURL }) => {

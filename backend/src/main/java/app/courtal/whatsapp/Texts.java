@@ -1,11 +1,14 @@
 package app.courtal.whatsapp;
 
+import app.courtal.management.SameTime;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -107,6 +110,14 @@ class Texts {
         return d.getDayOfMonth() + " " + (chat.romanian() ? MONTHS_RO : MONTHS_EN)[d.getMonthValue() - 1];
     }
 
+    /** "today", "tomorrow", then "Friday 18 December"; or "azi", "mâine", "vineri 18 decembrie". For what is spoken. */
+    static String dayNear(Chat chat, LocalDate d, LocalDate today) {
+        if (d.equals(today)) {
+            return t(chat, "today", "azi");
+        }
+        return d.equals(today.plusDays(1)) ? t(chat, "tomorrow", "mâine") : day(chat, d);
+    }
+
     /** "Today", "Tomorrow", then "Fri 18 Dec"; or "Azi", "Mâine", "Vin 18 dec". */
     static String dayShort(Chat chat, LocalDate d, LocalDate today) {
         if (d.equals(today)) {
@@ -151,6 +162,43 @@ class Texts {
                 + call(chat, venue);
     }
 
+    /** What the player is asked before a booking moves. */
+    static String moveQuestion(
+            Chat chat, String venue, VenueCalendar.Booking old, Instant startsAt, Instant endsAt, int priceRon) {
+        String now = day(chat, localDay(startsAt)) + ", " + hours(startsAt, endsAt);
+        String before = day(chat, localDay(old.startsAt())) + ", " + hours(old.startsAt(), old.endsAt());
+        String cost = priceRon == 0 ? "" : ", " + lei(chat, priceRon);
+        if (old.priceRon() > 0 && old.priceRon() != priceRon) {
+            cost += t(chat, " instead of ", " în loc de ") + lei(chat, old.priceRon());
+        }
+        return t(
+                chat,
+                "Shall I move your booking at " + venue + " from " + before + " to " + now + cost + "?",
+                "Mut rezervarea ta de la " + venue + " de " + before + " pe " + now + cost + "?");
+    }
+
+    /** Added to that question when the new time is so close that it cannot be changed again here; else nothing. */
+    static String lastChange(Chat chat, VenueCalendar.Venue venue, Instant startsAt, Instant now) {
+        return cancelUntil(venue, startsAt).isAfter(now)
+                ? ""
+                : t(
+                        chat,
+                        " It's so close to the start that you can't move or cancel it here afterwards.",
+                        " E atât de aproape de începere, că apoi nu o mai poți muta sau anula aici.");
+    }
+
+    /** Said once a booking has moved. */
+    static String moved(Chat chat, String venue, VenueCalendar.Booking old, VenueCalendar.Booking b) {
+        String now = when(chat, b.courtName(), b.startsAt(), b.endsAt());
+        String before = day(chat, localDay(old.startsAt())) + ", " + hours(old.startsAt(), old.endsAt());
+        return t(
+                chat,
+                "Moved: now " + now + ", at " + venue + ". It was " + before + "."
+                        + (b.priceRon() > 0 ? " The price is " + lei(chat, b.priceRon()) + "." : ""),
+                "Am mutat rezervarea: acum " + now + ", la " + venue + ". Înainte era " + before + "."
+                        + (b.priceRon() > 0 ? " Prețul e " + lei(chat, b.priceRon()) + "." : ""));
+    }
+
     /** "Sună la Baza demo Courtal: 0264 000 000.", without the number when Courtal has none. */
     static String call(Chat chat, VenueCalendar.Venue venue) {
         String number = venue.phone() == null ? "" : ": " + venue.phone();
@@ -162,6 +210,21 @@ class Texts {
     }
 
     /** "19:00-20:00". */
+    /** "Ai deja atunci: Tenis simplu, 18:00-19:30." Empty when the player has nothing at that time. */
+    static String already(Chat chat, List<SameTime.Plan> plans) {
+        if (plans.isEmpty()) {
+            return "";
+        }
+        return t(chat, "You already have then: ", "Ai deja atunci: ")
+                + plans.stream()
+                        .map(p -> (p.game()
+                                        ? t(chat, p.titleEn(), p.titleRo())
+                                        : t(chat, "a court at ", "un teren la ") + p.venueName())
+                                + ", " + hours(p.startsAt(), p.endsAt()))
+                        .collect(Collectors.joining("; "))
+                + ".";
+    }
+
     static String hours(Instant start, Instant end) {
         return time(start) + "-" + time(end);
     }

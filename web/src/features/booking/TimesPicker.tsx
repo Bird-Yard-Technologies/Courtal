@@ -1,6 +1,8 @@
 "use client";
 
-import { Chip, DayButton, LoadFailed, SegmentedControl, TimeTile } from "@/components/controls";
+import { useRef } from "react";
+
+import { Chip, DayButton, LoadFailed, RowArrows, SegmentedControl, TimeTile } from "@/components/controls";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { browserApi } from "@/lib/api/browser";
@@ -49,6 +51,8 @@ export function TimesPicker({
   times,
   picked,
   onPick,
+  onTaken,
+  waiting,
 }: {
   today: string;
   maxDaysAhead: number;
@@ -60,9 +64,14 @@ export function TimesPicker({
   times: CourtTimes | null | undefined;
   picked: CourtTime | null;
   onPick: (time: CourtTime) => void;
+  /** Picking a taken time, to be told when it is free (COURTAL-399); without it they cannot be picked. */
+  onTaken?: (time: CourtTime) => void;
+  /** Whether I wait for this time. */
+  waiting?: (time: CourtTime) => boolean;
 }) {
   const t = useMessages().booking;
   const language = useLanguage();
+  const days = useRef<HTMLDivElement>(null);
 
   return (
     <div className={styles.picker}>
@@ -80,17 +89,20 @@ export function TimesPicker({
         </div>
       ) : null}
 
-      <div className={styles.scroller} role="group" aria-label={t.day}>
-        {daysFrom(today, daysToChoose(maxDaysAhead), language).map((day) => (
-          <DayButton
-            key={day.date}
-            weekday={day.initial}
-            day={day.day}
-            label={day.label}
-            pressed={day.date === choice.day}
-            onClick={() => onChoice({ ...choice, day: day.date })}
-          />
-        ))}
+      <div className={styles.days}>
+        <div ref={days} className={styles.scroller} role="group" aria-label={t.day}>
+          {daysFrom(today, daysToChoose(maxDaysAhead), language).map((day) => (
+            <DayButton
+              key={day.date}
+              weekday={day.initial}
+              day={day.day}
+              label={day.label}
+              pressed={day.date === choice.day}
+              onClick={() => onChoice({ ...choice, day: day.date })}
+            />
+          ))}
+        </div>
+        <RowArrows row={days} previous={t.earlierDays} next={t.laterDays} />
       </div>
 
       {lengths.length > 1 ? (
@@ -114,8 +126,24 @@ export function TimesPicker({
             {format(t.memberPrices, { date: spokenDate(times.memberUntil, language) })}
           </p>
         ) : null}
-        <TimesList times={times} picked={picked} onPick={onPick} />
+        {onTaken && times?.times.some((time) => time.priceRon === null) ? (
+          <p className={styles.note}>{t.takenHint}</p>
+        ) : null}
+        <TimesList times={times} picked={picked} onPick={onPick} onTaken={onTaken} waiting={waiting} />
       </section>
+    </div>
+  );
+}
+
+/** Grey tiles where the times are on their way (COURTAL-385), for a slow connection. */
+export function TimesLoading() {
+  const t = useMessages().booking;
+  return (
+    <div role="status" className={styles.times}>
+      <span className={styles.srOnly}>{t.loadingTimes}</span>
+      {Array.from({ length: 12 }, (_, i) => (
+        <span key={i} className={styles.loadingTile} aria-hidden="true" />
+      ))}
     </div>
   );
 }
@@ -125,10 +153,14 @@ export function TimesList({
   times,
   picked,
   onPick,
+  onTaken,
+  waiting,
 }: {
   times: CourtTimes | null | undefined;
   picked: CourtTime | null;
   onPick: (time: CourtTime) => void;
+  onTaken?: (time: CourtTime) => void;
+  waiting?: (time: CourtTime) => boolean;
 }) {
   const t = useMessages().booking;
   const state = times ? dayState(times.times) : null;
@@ -139,17 +171,24 @@ export function TimesList({
         {state === "none" ? <p className={styles.note}>{t.noTimes}</p> : null}
         {state === "taken" ? <p className={styles.note}>{t.allTaken}</p> : null}
       </div>
-      {times === undefined ? <div className={styles.loading} aria-hidden="true" /> : null}
+      {times === undefined ? <TimesLoading /> : null}
       {times && state !== "none" ? (
         <ul className={styles.times}>
           {times.times.map((time) => (
             <li key={time.startsAt}>
               <TimeTile
                 title={bucharestTime(time.startsAt)}
-                detail={time.priceRon === null ? t.takenTile : price(time.priceRon, t)}
+                detail={
+                  time.priceRon !== null
+                    ? price(time.priceRon, t)
+                    : waiting?.(time)
+                      ? t.waitingTile
+                      : t.takenTile
+                }
+                className={time.priceRon === null ? styles.taken : undefined}
                 pressed={picked?.startsAt === time.startsAt}
-                disabled={time.priceRon === null}
-                onClick={() => onPick(time)}
+                disabled={time.priceRon === null && !onTaken}
+                onClick={() => (time.priceRon === null ? onTaken?.(time) : onPick(time))}
               />
             </li>
           ))}

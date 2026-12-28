@@ -4,7 +4,10 @@ import app.courtal.user.Language;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The short texts of notifications, in English and Romanian (D4). Plain sentences in the kit's tone: no exclamation
@@ -33,14 +36,94 @@ public final class NotificationTexts {
                 : organiser + " declined your request for " + title;
     }
 
-    public static String gameChanged(Language lang, String organiser, String title) {
-        return lang == Language.ro
-                ? organiser + " a schimbat " + title + ". Vezi detaliile."
-                : organiser + " changed " + title + ". Check the details.";
+    /**
+     * "Andrei changed Football 6v6 (time, place): Tuesday 29 December at 20:30, Făget Sport Arena." What changed, by the
+     * names of the change log, and always the time and place as they are now, so the last of several changes in a row
+     * leaves out nothing (COURTAL-364, COURTAL-403). Without a time yet: "Check the details."
+     */
+    public static String gameChanged(
+            Language lang, String organiser, String title, Set<String> changed, ZonedDateTime start, String venue) {
+        boolean ro = lang == Language.ro;
+        List<String> what = new ArrayList<>();
+        for (String[] thing : CHANGED) {
+            String name = ro ? thing[1] : thing[2];
+            if (changed.contains(thing[0]) && !what.contains(name)) {
+                what.add(name);
+            }
+        }
+        return organiser
+                + (ro ? " a schimbat " : " changed ")
+                + title
+                + (what.isEmpty() ? "" : " (" + String.join(", ", what) + ")")
+                + whenAndWhere(lang, start, venue);
     }
 
-    public static String gameCancelled(Language lang, String organiser, String title) {
-        return lang == Language.ro ? organiser + " a anulat " + title : organiser + " cancelled " + title;
+    /** What an edit changes: its name in the change log, in Romanian and in English. */
+    private static final String[][] CHANGED = {
+        {"startsAt", "ora", "time"},
+        {"candidateDays", "zilele și orele", "days and times"},
+        {"timeWindows", "zilele și orele", "days and times"},
+        {"lengthMinutes", "durata", "length"},
+        {"venue", "locul", "place"},
+        {"city", "locul", "place"},
+        {"court", "terenul", "court"},
+        {"format", "formatul", "format"},
+        {"positionsEnabled", "pozițiile", "positions"},
+        {"level", "nivelul", "level"},
+        {"repeat", "repetarea", "repeating"},
+        {"lateCancelHours", "anularea târzie", "late cancelling"},
+        {"openToEveryone", "cine poate intra", "who can join"},
+        {"publicPositions", "cine poate intra", "who can join"},
+        {"linkJoin", "cine poate intra", "who can join"},
+        {"notes", "nota", "notes"},
+    };
+
+    /** "Andrei cancelled the court booked for Tennis singles: Tuesday 29 December at 19:00, Gheorgheni. The game stays." */
+    public static String gameCourtCancelled(
+            Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+        return organiser
+                + (lang == Language.ro ? " a anulat terenul rezervat pentru " : " cancelled the court booked for ")
+                + title
+                + whenAndWhere(lang, start, venue)
+                + (lang == Language.ro ? " Meciul rămâne." : " The game stays.");
+    }
+
+    /** "Andrei added you to Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." */
+    public static String addedToGame(Language lang, String organiser, String title, ZonedDateTime start, String venue) {
+        return organiser
+                + (lang == Language.ro ? " te-a adăugat în " : " added you to ")
+                + title
+                + whenAndWhere(lang, start, venue);
+    }
+
+    private static String whenAndWhere(Language lang, ZonedDateTime start, String venue) {
+        if (start == null) {
+            return lang == Language.ro ? ". Vezi detaliile." : ". Check the details.";
+        }
+        return ": " + day(lang, start) + (lang == Language.ro ? ", la " : " at ") + time(start)
+                + (venue == null ? "" : ", " + venue) + ".";
+    }
+
+    /**
+     * "Andrei cancelled Football 6v6: Tuesday 29 December at 20:30, Făget Sport Arena." With several games in the same
+     * sport it must be clear which one is off (COURTAL-384). A game without a time yet has only its name.
+     */
+    public static String gameCancelled(
+            Language lang, String organiser, String title, ZonedDateTime start, String venue, Integer paidRon) {
+        return organiser
+                + (lang == Language.ro ? " a anulat " : " cancelled ")
+                + title
+                + (start != null ? whenAndWhere(lang, start, venue) : paidRon != null ? "." : "")
+                + talkAboutTheMoney(lang, organiser, paidRon);
+    }
+
+    /** After a player who had paid is out of the game: Courtal moves no money. */
+    private static String talkAboutTheMoney(Language lang, String organiser, Integer paidRon) {
+        return paidRon == null
+                ? ""
+                : lang == Language.ro
+                        ? " Ai plătit " + paidRon + " RON. Vorbește cu " + organiser + " despre bani."
+                        : " You paid " + paidRon + " RON. Talk to " + organiser + " about the money.";
     }
 
     public static String paymentRequest(Language lang, String organiser, int amountRon, String title) {
@@ -57,12 +140,17 @@ public final class NotificationTexts {
 
     /**
      * "Clubul de Tenis Enjoy moved your booking to Tuesday 29 December at 19:00, Teren 1." (COURTAL-274), and for the
-     * court of a game that is now at another time: "Change your game's time too."
+     * court of a game that is now at another time: "Change your game's time too." {@code newPriceRon} is what it costs
+     * now, when the move changed that.
      */
     public static String courtBookingMoved(
-            Language lang, String venue, ZonedDateTime start, String court, boolean gameIsOff) {
-        String more =
-                !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
+            Language lang, String venue, ZonedDateTime start, String court, Integer newPriceRon, boolean gameIsOff) {
+        String more = newPriceRon == null
+                ? ""
+                : lang == Language.ro
+                        ? " Prețul e acum " + newPriceRon + " RON."
+                        : " The price is now " + newPriceRon + " RON.";
+        more += !gameIsOff ? "" : lang == Language.ro ? " Schimbă și ora meciului." : " Change your game's time too.";
         return lang == Language.ro
                 ? venue + " ți-a mutat rezervarea: " + day(lang, start) + ", la " + time(start) + ", " + court + "."
                         + more
@@ -70,8 +158,15 @@ public final class NotificationTexts {
                         + more;
     }
 
-    public static String courtBookingCancelled(Language lang, String venue, ZonedDateTime start, boolean gameIsOff) {
-        String more = !gameIsOff
+    /** {@code paid}: the venue still has the player's money. Courtal does not know how it goes back. */
+    public static String courtBookingCancelled(
+            Language lang, String venue, ZonedDateTime start, boolean paid, boolean gameIsOff) {
+        String more = !paid
+                ? ""
+                : lang == Language.ro
+                        ? " O plătiseși deja. Pentru bani, vorbește cu baza."
+                        : " You had already paid. Ask the venue about your money.";
+        more += !gameIsOff
                 ? ""
                 : lang == Language.ro ? " Meciul tău nu mai are teren." : " Your game has no court now.";
         return lang == Language.ro
@@ -91,11 +186,51 @@ public final class NotificationTexts {
                         + "." + more;
     }
 
+    /**
+     * "Booked: Teren 1, Clubul Enjoy, Tuesday 29 December, 19:00-20:00." On its own line, for the email's subject; then
+     * the price and until when it can be changed, unless it is too late already.
+     */
+    public static String courtBookingMade(
+            Language lang,
+            String venue,
+            String court,
+            ZonedDateTime start,
+            ZonedDateTime end,
+            int priceRon,
+            ZonedDateTime changeUntil) {
+        boolean ro = lang == Language.ro;
+        String first = (ro ? "Ai rezervat: " : "Booked: ") + court + ", " + venue + ", " + day(lang, start) + ", "
+                + time(start) + "-" + time(end) + ".\n";
+        String price = ro ? priceRon + " RON, plătești la bază. " : priceRon + " RON, paid at the venue. ";
+        if (changeUntil == null) {
+            return first
+                    + price
+                    + (ro
+                            ? "Nu o mai poți muta sau anula în Courtal."
+                            : "It is too late to move or cancel it in Courtal.");
+        }
+        return first
+                + price
+                + (ro
+                        ? "O poți muta sau anula până " + day(lang, changeUntil) + ", la " + time(changeUntil) + "."
+                        : "You can move or cancel it until " + day(lang, changeUntil) + " at " + time(changeUntil)
+                                + ".");
+    }
+
     /** "You have a court tomorrow at 19:00: Teren 1, Clubul Enjoy". */
     public static String courtReminder(
             Language lang, String venue, String court, ZonedDateTime start, LocalDate today) {
         return (lang == Language.ro ? "Ai teren " : "You have a court ") + when(lang, start, today) + ": " + court
                 + ", " + venue;
+    }
+
+    /** court_free: "Free again: Tuesday 29 December, 19:00-20:00, at Enjoy." and that nobody holds it for them. */
+    public static String courtFree(Language lang, String venue, ZonedDateTime start, ZonedDateTime end) {
+        String when = day(lang, start) + ", " + time(start) + "-" + time(end);
+        return lang == Language.ro
+                ? "S-a eliberat: " + when + ", la " + venue
+                        + ".\nOra nu e ținută pentru tine. O ia primul care o rezervă."
+                : "Free again: " + when + ", at " + venue + ".\nIt is not held for you. The first to book it gets it.";
     }
 
     /** "Tuesday 29 December", "marți, 29 decembrie". */
@@ -341,17 +476,18 @@ public final class NotificationTexts {
                 return ro(count, "jucători") + " au ieșit din " + title + ". S-au eliberat " + ro(count, "locuri")
                         + ".";
             }
-            return name + " a ieșit din " + title + ". S-a eliberat un loc"
-                    + (position == null ? "" : " de " + position) + ".";
+            return (name == null ? "Un jucător și-a șters contul și" : name) + " a ieșit din " + title
+                    + ". S-a eliberat un loc" + (position == null ? "" : " de " + position) + ".";
         }
         if (count > 1) {
             return count + " players left " + title + ". " + count + " spots are open.";
         }
+        String who = name == null ? "A player deleted their account and" : name;
         if (position == null) {
-            return name + " left " + title + ". A spot is open.";
+            return who + " left " + title + ". A spot is open.";
         }
         String article = "aeiou".indexOf(Character.toLowerCase(position.charAt(0))) >= 0 ? "An " : "A ";
-        return name + " left " + title + ". " + article + position + " spot is open.";
+        return who + " left " + title + ". " + article + position + " spot is open.";
     }
 
     /** To the organiser, when someone took a spot straight from the invite link (D2). */
@@ -362,9 +498,36 @@ public final class NotificationTexts {
         return count == 1 ? name + " joined " + title : count + " players joined " + title;
     }
 
-    /** To the player the organiser removed. */
-    public static String removedFromGame(Language lang, String organiser, String title) {
-        return lang == Language.ro ? organiser + " te-a scos din " + title : organiser + " removed you from " + title;
+    /** To the player the organiser removed. {@code paidRon}: what they had paid, or {@code null}. */
+    public static String removedFromGame(
+            Language lang, String organiser, String title, ZonedDateTime start, String venue, Integer paidRon) {
+        boolean ro = lang == Language.ro;
+        return organiser
+                + (ro ? " te-a scos din " : " removed you from ")
+                + title
+                + at(lang, start, venue)
+                + talkAboutTheMoney(lang, organiser, paidRon);
+    }
+
+    /** To the members of a group its organiser deleted, or whose organiser deleted their account (COURTAL-417). */
+    public static String groupDeleted(Language lang, String group) {
+        return lang == Language.ro
+                ? "Grupul " + group + " a fost șters de organizator. Meciurile în care ești deja rămân."
+                : "The organiser deleted the group " + group + ". You keep your place in games already made.";
+    }
+
+    /** To the reserves of a game whose group was deleted (COURTAL-402). */
+    public static String leftOutWithGroup(
+            Language lang, String group, String title, ZonedDateTime start, String venue) {
+        return lang == Language.ro
+                ? "Grupul " + group + " a fost șters. Nu mai ești rezervă la " + title + at(lang, start, venue)
+                : "The group " + group + " was deleted. You are no longer a reserve for " + title
+                        + at(lang, start, venue);
+    }
+
+    /** ": sat 12 dec, la 19:00, Făget Sport Arena.", or only the full stop for a game without a time. */
+    private static String at(Language lang, ZonedDateTime start, String venue) {
+        return start == null ? "." : whenAndWhere(lang, start, venue);
     }
 
     /** To a group's organiser, when someone asks to join through the group's link. {@code group} is its name. */

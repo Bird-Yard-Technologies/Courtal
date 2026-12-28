@@ -19,6 +19,7 @@ import app.courtal.api.model.CourtBookingRestoreDto;
 import app.courtal.api.model.CourtBookingSearchDto;
 import app.courtal.api.model.CourtBookingsPageDto;
 import app.courtal.api.model.PlayerToCallDto;
+import app.courtal.api.model.RestoredBookingsDto;
 import app.courtal.api.model.SavedBlockSeriesDto;
 import app.courtal.api.model.ScheduleCourtDayDto;
 import app.courtal.api.model.ScheduleCourtDto;
@@ -121,27 +122,29 @@ class BookingsController implements ManagementBookingsApi {
             }
         }
         return ResponseEntity.ok(new ScheduleDto(
-                columns.stream()
-                        .map(c -> new ScheduleCourtDto(c.id(), c.name(), c.active()))
-                        .toList(),
-                days,
-                records.views(
-                        items.stream().filter(b -> b.kind().equals("booking")).toList()),
-                items.stream()
-                        .filter(b -> b.kind().equals("block"))
-                        .map(BookingsController::block)
-                        .toList(),
-                toCall.of(venue).stream()
-                        .map(p -> new PlayerToCallDto(
-                                p.bookingId(),
-                                PlayerToCallDto.ChangeEnum.fromValue(p.change()),
-                                p.name(),
-                                p.phone(),
-                                p.courtName(),
-                                p.startsAt().atOffset(ZoneOffset.UTC)))
-                        .toList(),
-                records.views(bookings.cancelledBetween(venue, courtId, start, end)),
-                records.news(venue)));
+                        columns.stream()
+                                .map(c -> new ScheduleCourtDto(c.id(), c.name(), c.active()))
+                                .toList(),
+                        days,
+                        records.views(items.stream()
+                                .filter(b -> b.kind().equals("booking"))
+                                .toList()),
+                        items.stream()
+                                .filter(b -> b.kind().equals("block"))
+                                .map(BookingsController::block)
+                                .toList(),
+                        toCall.of(venue).stream()
+                                .map(p -> new PlayerToCallDto(
+                                        p.bookingId(),
+                                        PlayerToCallDto.ChangeEnum.fromValue(p.change()),
+                                        p.name(),
+                                        p.phone(),
+                                        p.courtName(),
+                                        p.startsAt().atOffset(ZoneOffset.UTC)))
+                                .toList(),
+                        records.views(bookings.cancelledBetween(venue, courtId, start, end)),
+                        records.news(venue))
+                .taken(records.taken(venue, from, to)));
     }
 
     @Override
@@ -170,6 +173,12 @@ class BookingsController implements ManagementBookingsApi {
     }
 
     @Override
+    public ResponseEntity<CourtBookingDto> getCourtBooking(UUID bookingId) {
+        return ResponseEntity.ok(
+                booking(bookings.own(admins.venueOf(CurrentUser.id()), bookingId, "booking", "booking-not-found")));
+    }
+
+    @Override
     public ResponseEntity<CourtBookingDto> updateCourtBooking(UUID bookingId, CourtBookingPatchDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
         CalendarBookings.BookingChange change = new CalendarBookings.BookingChange(
@@ -185,7 +194,9 @@ class BookingsController implements ManagementBookingsApi {
                 in.getNote(),
                 in.getPaidWith() == null ? null : in.getPaidWith().getValue(),
                 in.getPriceRon(),
-                Boolean.TRUE.equals(in.getUsualPrice()));
+                Boolean.TRUE.equals(in.getUsualPrice()),
+                Boolean.TRUE.equals(in.getGaveBack()),
+                in.getGaveBackWith() == null ? null : in.getGaveBackWith().getValue());
         Booking b = Boolean.TRUE.equals(in.getFollowing())
                 ? weekly.change(venue, bookingId, change, days(in.getSkip()))
                 : bookings.change(venue, bookingId, change);
@@ -208,6 +219,12 @@ class BookingsController implements ManagementBookingsApi {
     }
 
     @Override
+    public ResponseEntity<RestoredBookingsDto> restoreWeeklyBookings(UUID bookingId, CourtBookingRestoreDto in) {
+        WeeklyBookings.Restored back = weekly.restore(admins.venueOf(CurrentUser.id()), bookingId, in.getVersion());
+        return ResponseEntity.ok(new RestoredBookingsDto(records.views(back.bookings()), back.taken()));
+    }
+
+    @Override
     public ResponseEntity<Void> playerChangesSeen(SeenPlayerChangesDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
         in.getChanges()
@@ -226,7 +243,7 @@ class BookingsController implements ManagementBookingsApi {
                 ? weekly.weeks(venue, in.getCourtId(), startsAt, in.getLengthMinutes(), in.getUntil())
                 : weekly.weeksFrom(venue, in.getBookingId(), in.getCourtId(), startsAt, in.getLengthMinutes());
         return ResponseEntity.ok(new BookingWeeksDto(weeks.stream()
-                .map(w -> new BookingWeekDto(w.day(), utc(w.startsAt()), w.free()))
+                .map(w -> new BookingWeekDto(w.day(), utc(w.startsAt()), w.free(), w.open(), w.collectedRon()))
                 .toList()));
     }
 
@@ -342,7 +359,7 @@ class BookingsController implements ManagementBookingsApi {
 
     private static List<BlockTimeDto> times(List<BlockSeries.Time> times) {
         return times.stream()
-                .map(t -> new BlockTimeDto(t.courtId(), t.day(), utc(t.startsAt()), t.free()))
+                .map(t -> new BlockTimeDto(t.courtId(), t.day(), utc(t.startsAt()), utc(t.endsAt()), t.free()))
                 .toList();
     }
 

@@ -144,6 +144,7 @@
   top: calc(100% + 6px);
   right: 0;
   z-index: 5;
+  scroll-margin-block: 12px var(--tab-bar-clearance);
   width: 15rem;
   max-width: calc(100vw - 40px);
   padding: 6px;

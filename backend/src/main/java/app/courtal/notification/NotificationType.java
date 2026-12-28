@@ -15,6 +15,8 @@ public enum NotificationType {
     player_left,
     player_joined,
     removed_from_game,
+    /** To someone the organiser put into a game, from "people you played with" (COURTAL-366). */
+    added_to_game,
     /** The evening before a game and 2 hours before it (COURTAL-175, {@link GameReminders}). */
     game_reminder,
     /** To confirm a spot in a repeating game, or to its organiser how many have not (COURTAL-175). */
@@ -41,5 +43,9 @@ public enum NotificationType {
     court_booking_moved,
     court_booking_cancelled,
     /** A court they booked, 24 hours and 3 hours before (COURTAL-280). */
-    court_booking_reminder
+    court_booking_reminder,
+    /** To a player who booked a court in the app, or moved it there (COURTAL-373). */
+    court_booking_made,
+    /** To a player who asked to be told when a taken hour can be booked again (COURTAL-399). */
+    court_free
 }

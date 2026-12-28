@@ -71,14 +71,23 @@ export const takenWeeks = (weeks: readonly BookingWeek[] = []) =>
     .filter(({ free }) => !free)
     .map(({ day }) => day);
 
-/** Which weeks are taken, and what happens to them. */
+/** The weeks the court is closed in, but not taken. The first one is said by the panel itself. */
+export const closedWeeks = (weeks: readonly BookingWeek[] = []) =>
+  weeks
+    .slice(1)
+    .filter(({ free, open }) => free && !open)
+    .map(({ day }) => day);
+
+/** Which weeks are taken, and what happens to them, and in which the court is closed. */
 export function TakenWeeks({
   days,
+  closed,
   court,
   failed,
   text,
 }: {
   days: string[];
+  closed: string[];
   court: string;
   failed: boolean;
   /** "weeksTaken" for a new series, "weeksTakenChange" for one that changes. */
@@ -86,11 +95,16 @@ export function TakenWeeks({
 }) {
   const t = useMessages().management;
   const language = useLanguage();
+  const said = days.length === 1 ? t[`${text}One`] : t[text];
   return (
     <>
       <p role="status" className={styles.note}>
         {days.length > 0 &&
-          format(t[text], { court, days: days.map((day) => dayText(day, language)).join(", ") })}
+          format(said, { court, days: days.map((day) => dayText(day, language)).join(", ") })}
+      </p>
+      <p role="status" className={styles.note}>
+        {closed.length > 0 &&
+          format(t.weeksClosed, { court, days: closed.map((day) => dayText(day, language)).join(", ") })}
       </p>
       <p role="alert" className={styles.problem}>
         {failed && t.weeksFailed}
@@ -156,7 +170,13 @@ export function Repeats({
                 day: dayText(last.day, language),
               })}
           </p>
-          <TakenWeeks days={taken} court={court} failed={failed} text="weeksTaken" />
+          <TakenWeeks
+            days={taken}
+            closed={closedWeeks(weeks)}
+            court={court}
+            failed={failed}
+            text="weeksTaken"
+          />
         </>
       )}
     </div>

@@ -47,7 +47,15 @@ public class CalendarStore {
             int maxDaysAhead,
             int cancelNoticeMinutes,
             boolean appBookingsEnabled,
-            String about) {}
+            String about,
+            /** The venue in Courtal's list that this only pretends to be (COURTAL-375); null for a real calendar. */
+            String trialOf) {
+
+        /** The venue in Courtal's list this is, or pretends to be; null for neither. */
+        public String listedAs() {
+            return courtalVenueId != null ? courtalVenueId : trialOf;
+        }
+    }
 
     public record Court(
             UUID id,
@@ -86,6 +94,32 @@ public class CalendarStore {
 
         public int lengthMinutes() {
             return (int) ((endsAt.getEpochSecond() - startsAt.getEpochSecond()) / 60);
+        }
+
+        /** The same booking as it was at another time. */
+        Booking at(String court, Instant start, Instant end) {
+            return new Booking(
+                    id,
+                    venueId,
+                    courtId,
+                    court,
+                    kind,
+                    start,
+                    end,
+                    status,
+                    sportId,
+                    source,
+                    customerName,
+                    customerPhone,
+                    priceRon,
+                    member,
+                    paid,
+                    noShow,
+                    cancelledBy,
+                    blockReason,
+                    version,
+                    userId,
+                    seriesId);
         }
     }
 
@@ -208,6 +242,17 @@ public class CalendarStore {
                 .findFirst();
     }
 
+    /** The courts that are closed on every one of these days, such as outdoor ones in winter. */
+    public List<UUID> closedThrough(UUID venueId, LocalDate first, int days) {
+        return jdbc.queryForList("""
+                SELECT c.id FROM managed_courts c
+                WHERE c.venue_id = ?
+                  AND (SELECT count(DISTINCT d.day) FROM closed_days d
+                       WHERE d.venue_id = c.venue_id AND (d.court_id IS NULL OR d.court_id = c.id)
+                         AND d.day >= ? AND d.day < ?) = ?
+                """, UUID.class, venueId, first, first.plusDays(days), days);
+    }
+
     public void setWhatsApp(UUID venueId, boolean enabled) {
         jdbc.update("UPDATE managed_venues SET whatsapp_enabled = ? WHERE id = ?", enabled, venueId);
     }
@@ -248,6 +293,11 @@ public class CalendarStore {
     }
 
     // ---------------------------------------------------------------- opening hours and closed days
+
+    /** Until the transaction ends, nobody else changes this venue's settings: they wait, and then see this change. */
+    public void lockSettings(UUID venueId) {
+        jdbc.queryForList("SELECT id FROM managed_venues WHERE id = ? FOR UPDATE", UUID.class, venueId);
+    }
 
     /**
      * Replaces the opening hours of the venue ({@code courtId} null) or of one court. A weekday missing from the map,
@@ -381,8 +431,8 @@ public class CalendarStore {
         insert(() -> jdbc.update(
                 """
                 INSERT INTO court_bookings (id, venue_id, court_id, kind, starts_at, ends_at, sport_id, source,
-                                            customer_name, customer_phone, price_ron, paid, idempotency_key, member,
-                                            user_id, player_change, player_change_at)
+                                            customer_name, customer_phone, price_ron, paid,
+                                            idempotency_key, member, user_id, player_change, player_change_at)
                 VALUES (?, ?, ?, 'booking', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN now() END)
                 """,
                 id,
@@ -424,6 +474,7 @@ public class CalendarStore {
     /**
      * Moves a booking as the player asked, in one step, so the old time is free only once the new one is theirs. Empty
      * when it was changed or cancelled since {@code before} was read. Throws {@link SlotTaken}.
+     * It stays paid while what was collected covers the new price, as in {@link Collected#covers}.
      */
     Optional<Booking> move(
             Booking before,
@@ -438,6 +489,8 @@ public class CalendarStore {
                 """
                 UPDATE court_bookings
                 SET court_id = ?, starts_at = ?, ends_at = ?, price_ron = ?, own_price = FALSE, member = ?,
+                    paid = collected_cash_ron + collected_card_ron + collected_other_ron >= ?
+                        AND (paid OR collected_cash_ron + collected_card_ron + collected_other_ron > 0),
                     customer_phone = coalesce(customer_phone, ?), version = version + 1, updated_at = now(),
                     changed_at = now(), changed_by = NULL, changed_by_player = TRUE, player_change_at = now(),
                     player_change = CASE player_change WHEN 'booked' THEN 'booked' ELSE 'moved' END
@@ -448,6 +501,7 @@ public class CalendarStore {
                 Timestamp.from(startsAt.plusSeconds(lengthMinutes * 60L)),
                 priceRon,
                 member,
+                priceRon,
                 phone,
                 before.id(),
                 before.version()));
@@ -491,8 +545,8 @@ public class CalendarStore {
     }
 
     /**
-     * The coming confirmed bookings of a WhatsApp number at venues that take WhatsApp bookings, soonest first: those made
-     * with the number, and those of the account it is linked to. A booking made in the app is its account's alone, so an
+     * The coming confirmed bookings of a WhatsApp number, soonest first: those made with the number, and those of the
+     * account it is linked to. Also at a venue that takes no new ones on WhatsApp any more (COURTAL-370). A booking made in the app is its account's alone, so an
      * unlinked number no longer shows it.
      */
     public List<Booking> upcomingForPhone(String phone, int limit) {
@@ -500,8 +554,7 @@ public class CalendarStore {
                 "SELECT " + BOOKING_COLUMNS + """
                          FROM court_bookings b
                         JOIN managed_courts c ON c.id = b.court_id
-                        JOIN managed_venues v ON v.id = b.venue_id
-                        WHERE b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ? AND v.whatsapp_enabled
+                        WHERE b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ?
                           AND (b.user_id IS NULL AND b.customer_phone = ?
                                OR b.user_id = (SELECT l.user_id FROM whatsapp_links l WHERE '+' || l.phone = ?))
                         ORDER BY b.starts_at
@@ -591,7 +644,8 @@ public class CalendarStore {
                 rs.getInt("max_days_ahead"),
                 rs.getInt("cancel_notice_minutes"),
                 rs.getBoolean("app_bookings_enabled"),
-                rs.getString("about"));
+                rs.getString("about"),
+                rs.getString("trial_of"));
     }
 
     static Court court(ResultSet rs, int i) throws SQLException {

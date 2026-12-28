@@ -18,7 +18,10 @@ import { Icon } from "../ui";
 import styles from "./calendar.module.css";
 import {
   closedIn,
+  DAY,
   openOn,
+  wholeDay,
+  dueFor,
   shownHours,
   spanOn,
   spotAt,
@@ -84,8 +87,11 @@ export function TimeGrid({
   /** Empty spots start every `step` minutes and are `length` long where there is room. */
   spot: { step: number; length: number };
   opened: Opened | null;
-  /** The time the side panel is choosing, with `taken` when the court has something else then. */
-  chosen?: Spot & { taken: boolean };
+  /**
+   * The time the side panel is choosing, with `taken` when the court has something else then. `all`: on every court.
+   * `around`: under the bookings, because they stay.
+   */
+  chosen?: Spot & { taken: boolean; around?: boolean; all?: boolean };
   onOpen: (item: Opened, anchor: HTMLElement) => void;
   onSpot: (spot: Spot) => void;
 }) {
@@ -151,7 +157,7 @@ export function TimeGrid({
   ) {
     const visible = { from: Math.max(span.from, shown.from), to: Math.min(span.to, shown.to) };
     if (visible.from >= visible.to) return null;
-    const time = `${bucharestTime(item.startsAt)}-${bucharestTime(item.endsAt)}`;
+    const time = wholeDay(item) ? t.allDay : `${bucharestTime(item.startsAt)}-${bucharestTime(item.endsAt)}`;
     return (
       <button
         // A booking past midnight is in two columns of the week.
@@ -251,13 +257,19 @@ export function TimeGrid({
                 {closedIn(shown, openOn(schedule, column.courtId, column.date)).map((span) => (
                   <div key={span.from} className={styles.closed} style={placed(shown, span)} />
                 ))}
-                {chosen && same(chosen, column) && (
+                {chosen && (same(chosen, column) || (chosen.all && open && chosen.date === column.date)) && (
                   <div
                     className={styles.chosen}
                     data-taken={chosen.taken || undefined}
-                    style={placed(shown, chosen)}
+                    data-around={chosen.around || undefined}
+                    style={placed(shown, {
+                      from: Math.max(chosen.from, shown.from),
+                      to: Math.min(chosen.to, shown.to),
+                    })}
                   >
-                    {timeOf(chosen.from)}-{timeOf(chosen.to)}
+                    {chosen.from === 0 && chosen.to === DAY
+                      ? t.allDay
+                      : `${timeOf(chosen.from)}-${timeOf(chosen.to)}`}
                   </div>
                 )}
                 {open && hovered && same(hovered, column) && (
@@ -281,7 +293,9 @@ export function TimeGrid({
         {columns.flatMap((column, index) => [
           ...itemsIn(schedule.bookings, column).map(({ item: booking, span }) => {
             const who = booking.customerName ?? t.noName;
-            const sum = format(t.lei, { n: booking.priceRon });
+            // One of 0 lei has nothing to collect, and no sum to show (COURTAL-362).
+            const due = dueFor(booking);
+            const sum = format(t.lei, { n: due });
             // What the staff want to know before opening it (COURTAL-332): the icon, and what it says.
             const marks = [
               booking.source !== "manual" && (["phone", t.markPlayer] as const),
@@ -293,8 +307,9 @@ export function TimeGrid({
               tone: booking.paid ? "paid" : "due",
               name: [
                 who,
-                booking.paid ? t.paid : `${sum} ${t.toCollect}`,
+                // Right after the name, as it is seen.
                 ...(booking.noShow ? [t.noShow] : []),
+                booking.paid ? t.paid : due === 0 ? t.nothingToCollect : `${sum} ${t.toCollect}`,
                 ...marks.map(([, says]) => says),
               ].join(", "),
               noShow: booking.noShow,
@@ -308,7 +323,12 @@ export function TimeGrid({
                       ))}
                     </span>
                   )}
-                  {booking.paid ? <Icon name="check" size={17} weight={2.4} /> : <span>{sum}</span>}
+                  {booking.noShow && <span>{t.noShow}</span>}
+                  {booking.paid ? (
+                    <Icon name="check" size={17} weight={2.4} />
+                  ) : (
+                    due > 0 && !booking.noShow && <span>{sum}</span>
+                  )}
                 </>
               ),
             });

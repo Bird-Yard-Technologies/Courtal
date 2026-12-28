@@ -51,7 +51,34 @@
   border-radius: var(--m-radius-card);
   background: #fff;
   box-shadow: var(--m-card-shadow);
+}
+
+.results ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+
+/* Under the last result: there are others. */
+.showMore {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.more {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--m-muted);
+  font-size: 0.875rem;
 }
 
 .results li {

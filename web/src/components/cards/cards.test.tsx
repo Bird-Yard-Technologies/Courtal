@@ -106,6 +106,7 @@ describe("avatar", () => {
   it("shows the first letter in capitals, Romanian letters included", () => {
     expect(initialOf("mara")).toBe("M");
     expect(initialOf(" ștefan")).toBe("Ș");
+    expect(initialOf("🇷🇴Ana")).toBe("🇷🇴");
     expect(initialOf("")).toBe("");
   });
 

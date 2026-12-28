@@ -55,7 +55,7 @@ export interface paths {
         /**
          * Create an account with email and password
          * @description Creates the account and signs the person in. There is no "About you" step (decision D3):
-         *     - the first name starts as the part of the email before "@", and can be changed with `PATCH /api/v1/me`;
+         *     - the first name starts as the first word of the email before "@", and can be changed with `PATCH /api/v1/me`;
          *     - sports and level are set later, in Profile.
          *
          *     The language comes from `language`, or else from `Accept-Language` (Romanian if it is Romanian, otherwise English).
@@ -294,6 +294,9 @@ export interface paths {
          * Delete my account
          * @description Deletes the account and its personal data, and signs out every session. It cannot be undone, so the client
          *     asks the person first and then sends `confirm=true`. In games, the person's name is replaced by "Former player".
+         *     The coming games the person organises are cancelled and their players are told, and their series end.
+         *     They leave the coming games of others, and those organisers are told. Their groups are deleted and the
+         *     members are told.
          *     Courts booked in the app that have not started are cancelled, and the venue keeps neither the name nor the
          *     number of any booking made in the app.
          */
@@ -589,6 +592,9 @@ export interface paths {
          *
          *     When a game with a court booked goes to another time or place, `courtBooking` has to say what happens to the
          *     court; without it the answer is `court-booked` and nothing is changed.
+         *
+         *     With `basedOn`, an edit of a game that was changed since it was read is refused with `game-changed`, so that it
+         *     does not undo the other change.
          */
         put: operations["updateGame"];
         post?: never;
@@ -766,12 +772,46 @@ export interface paths {
          * @description Needs an account (D2): a signed-out visitor signs up or signs in first, then comes back to the invite page.
          *     - With `linkJoin: instant`, the person is in straight away (`status: accepted`).
          *     - With `linkJoin: approval`, it is a request the organiser accepts or declines (`status: requested`).
+         *     - In a group's game whose list is not decided yet, it is always a request.
          *
          *     For "Find one later" games, send the days and time windows the person can play instead of a position.
          *
          *     A player the organiser blocked gets `404` `invite-not-found`, as if the game did not exist (`blockPlayer`).
          */
         post: operations["joinFromInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/{code}/waiting-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
+                 *     people type links by hand.
+                 */
+                code: components["parameters"]["InviteCode"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for a free spot
+         * @description From the invite link of a full game, or for a position that is full.
+         *     The same waiting list as in groups (D29, Q18): when a spot opens, everyone waiting for it is offered it
+         *     (`spot_offer`, `mySpotOffers`) and the first to take it (`takeSpotOffer`) gets it. When the organiser accepts
+         *     each player, taking it sends a request. Asking again for another position moves me to the end of its line.
+         *     `leaveGame` stops the waiting.
+         *
+         *     409 `spot-free` when there is a free spot to take instead, `not-for-groups` in a group's game, where members
+         *     sign up, `time-not-set` for "Find one later", and `request-declined` when the organiser declined or removed me.
+         */
+        post: operations["waitFromInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -824,6 +864,35 @@ export interface paths {
         get: operations["getGameDetail"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/waiting-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for a free spot
+         * @description From an open game, for one of its public positions, when it is full.
+         *     The same waiting list as in groups (D29, Q18): when a spot opens, everyone waiting for it is offered it
+         *     (`spot_offer`, `mySpotOffers`) and the first to take it (`takeSpotOffer`) gets it. When the organiser accepts
+         *     each player, taking it sends a request. Asking again for another position moves me to the end of its line.
+         *     `leaveGame` stops the waiting.
+         *
+         *     409 `spot-free` when there is a free spot to take instead, `not-for-groups` in a group's game, where members
+         *     sign up, `time-not-set` for "Find one later", and `request-declined` when the organiser declined or removed me.
+         */
+        post: operations["waitForSpot"];
         delete?: never;
         options?: never;
         head?: never;
@@ -991,8 +1060,9 @@ export interface paths {
          * My games
          * @description The games I joined (pending or accepted) or organised. Upcoming games first, soonest first; with `when=past`,
          *     the most recent first.
-         *     A game is upcoming until it ends. Cancelled games are left out. "Find one later" games sort by their first
-         *     candidate day and stay upcoming until the last one has passed.
+         *     A game is upcoming until it ends. Cancelled games are left out, except among the upcoming games I organised while
+         *     somebody who had paid has not got the money back (`status: cancelled`). "Find one later" games sort by their
+         *     first candidate day and stay upcoming until the last one has passed.
          *
          *     With `role=joined`, the games of my groups are listed too once their sign-up opens, with `myStatus: null`
          *     and `signUpClosesAt` while I have not answered ("Sign up by Saturday 20:00"). After "Not this week" or after
@@ -1659,6 +1729,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/court-bookings/{bookingId}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One of my court bookings as a calendar file
+         * @description For "Add to calendar" on my booking: the venue, the court, the time and a link to the booking. Adding it again
+         *     after the booking moved changes the same event.
+         */
+        get: operations["getMyCourtBookingCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/court-bookings/{bookingId}/move": {
         parameters: {
             query?: never;
@@ -1699,6 +1792,76 @@ export interface paths {
          */
         post: operations["cancelMyCourtBooking"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/same-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What I already have at a time
+         * @description The games I am in or organise and the courts I booked that overlap the time, soonest first, at most 5. To tell
+         *     me before I book, join or organise something else then. Nothing is refused because of it. A game with its court
+         *     is one entry.
+         */
+        get: operations["getMyPlansAt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The taken times I wait for
+         * @description Soonest first, at most 10. One I was told about, or whose time has come, is no longer here.
+         */
+        get: operations["getMyCourtAlerts"];
+        put?: never;
+        /**
+         * Tell me when a taken time is free
+         * @description For a time that `getCourtTimes` shows as taken. When it can be booked again, I get one `court_free`
+         *     notification. The time is not held for me. Nobody sees who waits, not the venue either. Asking twice gives the
+         *     same alert, and it ends when I book that time.
+         */
+        post: operations["askForCourt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/court-alerts/{alertId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop waiting for a time
+         * @description One that is gone already is fine.
+         */
+        delete: operations["deleteMyCourtAlert"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1814,6 +1977,7 @@ export interface paths {
          *     - `question` and `asks` (`book`, `move`, `cancel` or `other`): this sentence is being asked, exactly as here.
          *       Show it with a yes and a no, for `answerVoiceConversation`.
          *     - `did`: something was booked, moved, cancelled or made, so load bookings and games again.
+         *     - `link` and `venue`: the assistant speaks of a venue it cannot book; this is that venue's own booking page.
          */
         post: operations["startVoiceConversation"];
         delete?: never;
@@ -2078,7 +2242,9 @@ export interface paths {
          *     - we never see each other's open games and are never matched: in the open games list (Home and the Games
          *       tab) and in Find a match, games organised by either of us are left out for the other.
          *
-         *     A block does not change what already happened: a game we are both in, a request already sent and our chat
+         *     My own requests that still wait, to join their games or groups, are taken back.
+         *
+         *     A block does not change what already happened: a game we are both in, a request they already sent and our chat
          *     messages stay as they are. The organiser can still decline or remove the player as usual.
          */
         put: operations["blockPlayer"];
@@ -2162,14 +2328,18 @@ export interface paths {
          *     From the game's start it is also the attendance list (F5): each player's `attendance` sits next to Paid / Not
          *     paid, in one list. Attendance and late cancellations are visible to the organiser only; a player sees their
          *     own in the game sheet (`GameDetail.myAttendance`). It is set with `setAttendance`.
+         *
+         *     Once the game is cancelled it lists only who had paid, with all of it to give back (`differenceRon`), until
+         *     the organiser marks them Not paid.
          */
         get: operations["getCostSplit"];
         /**
          * Set the court price and the payment method
          * @description Each share is the price divided by the people in the split, rounded up to the whole RON: 200 RON for 7 players
          *     is 29 RON each. In the split are the organiser, everyone with a spot (friends added by name included) and the
-         *     late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent keep their amount
-         *     until the next reminder. A cancelled game answers 409 `game-cancelled`.
+         *     late leavers the organiser chose to include (`setLateLeaverInSplit`). Requests already sent to players who have
+         *     not paid get the new share and method at once, without another notification (COURTAL-381). A cancelled game
+         *     answers 409 `game-cancelled`.
          */
         put: operations["setCostSplit"];
         post?: never;
@@ -2194,6 +2364,9 @@ export interface paths {
          * Mark a player Paid or Not paid
          * @description The Paid / Not paid toggle, set by hand by the organiser. Works for friends added by name too. A membership that
          *     is not a player in this game answers 404 `member-not-found`.
+         *
+         *     Marked Paid, the player paid the share as it is now (`paidRon`). When it changes later, `differenceRon` says by
+         *     how much; marking them Paid again says that is settled too.
          */
         put: operations["setPlayerPaid"];
         post?: never;
@@ -2222,7 +2395,7 @@ export interface paths {
          *
          *     Included, they count in the split, so everyone's share goes down, and they get the payment request and the
          *     reminders like a player. When requests are already out, theirs goes out with the next reminder, and the others
-         *     keep the amount they were asked for until then. Left out again, they get no new request or reminder.
+         *     see the new share at once. Left out again, they get no new request or reminder.
          *
          *     It is a request only, never a charge: Courtal takes no money, and the organiser marks who paid by hand (D9).
          *
@@ -2277,7 +2450,8 @@ export interface paths {
         /**
          * Send a reminder
          * @description "Send a reminder", once requests were sent. Only players with an account who are in the split and have not paid
-         *     get it, as a `payment_reminder` notification with the current share; someone who joined after the requests,
+         *     get it, as a `payment_reminder` notification with the current share, and those who paid less than the share
+         *     now, with what is missing; someone who joined after the requests,
          *     or a late leaver included after them, gets their request now. The chat gets the `payment_reminder` system message. Before any request, 409 `requests-not-sent`.
          */
         post: operations["sendPaymentReminder"];
@@ -2459,7 +2633,7 @@ export interface paths {
         /**
          * Delete a group
          * @description Organiser only. The group's series end (`status: ended`) and create no more games; games already created stay,
-         *     as ordinary games of their organiser. Members are not told.
+         *     as ordinary games of their organiser. The other members are told with a `removed_from_game` notification.
          */
         delete: operations["deleteGroup"];
         options?: never;
@@ -3151,7 +3325,8 @@ export interface paths {
         /**
          * See which weeks are free
          * @description For a booking that repeats every week, before it is saved or changed: each week, and whether the court is free
-         *     then. Nothing is saved. The bookings that would move along do not count as taking the court.
+         *     and open then. Nothing is saved. The bookings that would move along do not count as taking the court. For a
+         *     booking that is there already, also what was collected for each, for when they are cancelled.
          */
         post: operations["checkBookingWeeks"];
         delete?: never;
@@ -3196,9 +3371,10 @@ export interface paths {
          * Find a booking by name or phone
          * @description "Caută un nume". Finds a part of the name, with or without diacritics and capitals ("muresan" finds
          *     "Mureșan"), or of the phone number, with or without spaces and the country code ("0700 000" finds
-         *     "+40700000124"). Cancelled bookings are left out.
+         *     "+40700000124").
          *
-         *     Bookings that have not ended come first, soonest first; then the past ones, newest first.
+         *     Bookings that have not ended come first, soonest first, then the cancelled ones among them, and then the past
+         *     ones, newest first. A cancelled booking has the `status` `cancelled`.
          *
          *     The text is in the body, never in the address, because it can be a phone number.
          */
@@ -3218,7 +3394,12 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * One booking as it is now
+         * @description Also when it is cancelled, or on another day than the ones on the screen: for a booking that somebody else moved
+         *     away while it was open.
+         */
+        get: operations["getCourtBooking"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3234,7 +3415,9 @@ export interface paths {
          *     - **Moving it** to another court or time follows the same rules as adding one.
          *     - **The price** is worked out again only when the court, the time or the length changes, or when another phone
          *       number makes it a member's or no longer one, at the venue's prices of today. The staff's own `priceRon` stays
-         *       until they change it, or go back with `usualPrice`.
+         *       until they change it, or go back with `usualPrice`, which also looks again whether the customer is a member.
+         *     - **The money:** `collected` stays when the price changes, so a paid booking made longer is not `paid` until the
+         *       difference comes in with `paidWith`, or with `paid`. `gaveBack` says that the player has back what is above the price.
          *     - **A WhatsApp booking:** the player gets a message when the court, the start or the length changes, and none
          *       for anything else.
          *     - **A booking that repeats:** with `following`, the next weeks change too, by as many days and to the same local
@@ -3285,6 +3468,29 @@ export interface paths {
          *     as with any other change. Bringing back one that is not cancelled is fine, whatever its `version`.
          */
         post: operations["restoreCourtBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/bookings/{bookingId}/restore-following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring back a cancelled booking with the next weeks
+         * @description As `restoreCourtBooking`, also for the next bookings of its series that were cancelled together with it
+         *     (`nextCancelled`). Those whose court is taken now stay cancelled, and their days are in `taken`.
+         */
+        post: operations["restoreWeeklyBookings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3386,8 +3592,8 @@ export interface paths {
         put?: never;
         /**
          * Block a time on several courts or days
-         * @description For a tournament over several days, or a lesson every week. A booking is never covered: a court and day that
-         *     is taken is left out and comes back in `taken`. At most 500 times at once.
+         * @description For a tournament over several days, or a lesson every week. A booking is never covered: the free time around it
+         *     is blocked, in parts, and what holds the court comes back in `taken`. At most 500 courts and days at once.
          */
         post: operations["createBlockSeries"];
         delete?: never;
@@ -3410,7 +3616,8 @@ export interface paths {
         post?: never;
         /**
          * Open a blocked time again
-         * @description "Deblochează". The court can be booked again at once.
+         * @description "Deblochează". The court can be booked again at once. A block saved in parts around bookings opens whole, on
+         *     that court and day.
          */
         delete: operations["deleteCourtBlock"];
         options?: never;
@@ -3590,6 +3797,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/member-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The bookings a membership changed the price of
+         * @description After a membership began, was renewed or ended: how many coming bookings of these phone numbers were made at a
+         *     price that is no longer theirs. With `change`, they get the price of today's membership. Those with something
+         *     collected, or with a price of the staff's own, are never counted nor changed.
+         */
+        post: operations["checkMemberPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/prices": {
         parameters: {
             query?: never;
@@ -3602,7 +3831,8 @@ export interface paths {
          * Set the venue's prices by hour, day and season
          * @description Replaces all of them. For each part of a booking, the first price in the list that covers its court, day and
          *     hour counts, plus the first extra that does. A time no price covers costs the court's own `pricePerHourRon`.
-         *     Bookings already made keep their price.
+         *     Bookings already made keep their price. With the `version` they were read with, prices that someone else changed
+         *     in the meantime are not replaced.
          */
         put: operations["setManagedPrices"];
         post?: never;
@@ -3643,11 +3873,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Close the venue or one court for a day
-         * @description Players cannot book that day. Bookings already made stay and are in the answer. Closing a day that is already
-         *     closed, for the same court or the whole venue, keeps one entry with the new reason.
+         * Close the venue or one court for a day, or for several in a row
+         * @description Players cannot book on those days. Bookings already made stay and are in the answer. Closing a day that is
+         *     already closed, for the same court or the whole venue, keeps one entry with the new reason.
          */
         post: operations["addClosedDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/closed-days/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several closed days again
+         * @description All of them at once. Days that are open already, or are not this venue's, change nothing.
+         */
+        post: operations["reopenClosedDays"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3970,6 +4220,12 @@ export interface components {
         SendChatMessageRequest: {
             /** @description Leading and trailing spaces are trimmed; a message of only spaces is a 400. */
             text: string;
+            /**
+             * Format: uuid
+             * @description A new key for each message, and the same one when repeating a request that got no answer. A key already
+             *     used in this chat gives back the message sent with it.
+             */
+            requestKey?: string | null;
         };
         /** @description The chat screen's header. */
         Chat: {
@@ -4541,6 +4797,18 @@ export interface components {
              */
             inSplit: boolean;
             /**
+             * @description `true` for someone who is no longer in the game: a late leaver, or one who had paid before they went. The
+             *     second is listed until the organiser marks them Not paid, once the money is given back.
+             */
+            left?: boolean;
+            /** @description What the player paid: the share when they were marked Paid. `null` while not paid, or when it is not known. */
+            paidRon?: number | null;
+            /**
+             * @description What was paid less the share now, which changes when players come and go: above 0 is to give back, below 0
+             *     is still to pay. What someone out of the split paid is all to give back.
+             */
+            differenceRon?: number | null;
+            /**
              * @description Whether the player came (F5), from the game's start; `null` before it. The organiser only sees
              *     this list.
              */
@@ -4571,6 +4839,7 @@ export interface components {
              */
             players: components["schemas"]["CostSplitPlayer"][];
         };
+        /** @description `amountRon` is my share now, or what I was asked for when I am out of the split. */
         MyPayment: {
             /** Format: uuid */
             gameId: string;
@@ -4581,6 +4850,13 @@ export interface components {
             method: components["schemas"]["PaymentMethod"];
             paymentDetails: string | null;
             paid: boolean;
+            /** @description What I paid: the share when they were marked Paid. `null` while not paid, or when it is not known. */
+            paidRon?: number | null;
+            /**
+             * @description What was paid less the share now, which changes when players come and go: above 0 is to give back, below 0
+             *     is still to pay. What I paid while out of the split is all to give back.
+             */
+            differenceRon?: number | null;
             /** Format: date-time */
             requestedAt: string;
         };
@@ -4588,7 +4864,9 @@ export interface components {
          * @description Who gets which (from `kit/docs/03-data-model.md`):
          *     - `join_request`: the organiser, when someone asks to join.
          *     - `request_accepted`, `request_declined`: the person who asked.
-         *     - `game_changed`, `game_cancelled`: everyone in the game or waiting to be, except the organiser.
+         *     - `game_changed`, `game_cancelled`: everyone in the game or waiting to be, except the organiser. A new time or
+         *       place is emailed every time, two minutes after the first of several changes in a row. Opening the game or its
+         *       invite link marks `game_changed` as read.
          *     - `chat_message`: the chat's members (group chat, E5).
          *     - `match_found`: the person whose match request it fits (E6).
          *     - `payment_request`, `payment_reminder`: the player asked to pay (E10).
@@ -4600,7 +4878,9 @@ export interface components {
          *     - `player_joined`: the organiser, when someone takes a spot straight from the invite link (`linkJoin: instant`,
          *       decision D2). Accepting a request does not cause one. Bursts are grouped like chat messages.
          *     - `removed_from_game`: the player the organiser removed. `gameId` is `null`, since the game is no longer theirs
-         *       to open.
+         *       to open. Also the members of a group that was deleted.
+         *     - `added_to_game`: someone the organiser put into a new or edited game, from the people they played with. They can
+         *       leave it like any other game.
          *     - `game_reminder`: every accepted player and the organiser, before a game with a day and time that is not
          *       cancelled: the evening before and 2 hours before it (decision D29, Q5). A reminder whose time had already
          *       passed when the person got their spot, or when the game was moved, is skipped.
@@ -4628,6 +4908,9 @@ export interface components {
          *     - `court_booking_reminder`: whoever booked a court, 24 hours and 3 hours before (decision D35), unless WhatsApp
          *       reminds them. One that would go out between 22:00 and 08:00 goes at 20:00 the evening before. A game with a
          *       booked court follows these times for its `game_reminder` too, and the one who booked gets only this one.
+         *     - `court_booking_made`: a player who booked a court in the app, or moved it there, a minute later, with the
+         *       price and until when it can be changed. It is never unread, and goes away when the booking is moved or cancelled.
+         *     - `court_free`: a player who asked for a taken time (`askForCourt`), once, when it can be booked again.
          *
          *     Where they open:
          *     - `group_join_request`, `group_invitation`, `group_request_accepted` carry `groupId` and open the group sheet
@@ -4637,11 +4920,13 @@ export interface components {
          *     - `sign_up_open`, `sign_up_result`, `spot_offer`, `spot_filled`, `not_enough_players`, `sign_up_reminder` carry
          *       `gameId` and open the game sheet (`getGameDetail`); their push `url` is the game's link,
          *       `https://courtal.app/g/{code}`.
-         *     - `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
+         *     - `court_booking_made`, `court_booking_moved`, `court_booking_cancelled`, `court_booking_reminder` carry `courtBookingId` and open that booking
          *       (`getMyCourtBooking`), or the game its court is for, in `gameId`; without a game their push `url` is `https://courtal.app/bookings/{courtBookingId}`.
+         *     - `court_free` carries `courtSheet` and opens the venue's times at that hour; its push `url` is
+         *       `https://courtal.app/courts?sheet=court:{courtSheet}`.
          * @enum {string}
          */
-        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder";
+        NotificationType: "join_request" | "request_accepted" | "request_declined" | "game_changed" | "game_cancelled" | "chat_message" | "match_found" | "payment_request" | "payment_reminder" | "next_occurrence" | "player_left" | "player_joined" | "removed_from_game" | "added_to_game" | "game_reminder" | "confirm_reminder" | "group_join_request" | "group_invitation" | "group_request_accepted" | "sign_up_open" | "sign_up_result" | "spot_offer" | "spot_filled" | "not_enough_players" | "sign_up_reminder" | "court_booking_moved" | "court_booking_cancelled" | "court_booking_reminder" | "court_booking_made" | "court_free";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4668,6 +4953,11 @@ export interface components {
              * @description My court booking to open on tap, for the court booking types; `null` otherwise.
              */
             courtBookingId: string | null;
+            /**
+             * @description For `court_free`, the time to open: the venue, the sport, the length in minutes and the start in seconds
+             *     since 1970, `enjoy:tennis:60:1798561800`.
+             */
+            courtSheet?: string | null;
             /** @description How many events this notification groups. */
             count: number;
             read: boolean;
@@ -4739,6 +5029,8 @@ export interface components {
              * @description The court booking, for the court booking types; `null` otherwise.
              */
             courtBookingId: string | null;
+            /** @description As in `Notification`. */
+            courtSheet?: string | null;
             /**
              * @description Where to go on click: the game's link (`https://courtal.app/g/{code}`) when there is a game, the group
              *     sheet (`https://courtal.app/groups/{groupId}`) for the group types, the booking
@@ -4896,7 +5188,9 @@ export interface components {
          *     - `to_confirm`: a game of a series kept my spot from last time, and I have not confirmed this week yet (D8). It
          *       counts as a filled spot. Never used for a series linked to a group (D29 Q25).
          *     - `signed_up`: a game of my group; I signed up and wait for the list to be decided at `closesAt`.
-         *     - `reserve`: a game of my group; I am among the reserves, at the place in `myReservePlace`. I get the next
+         *     - `reserve`: I wait for a free spot, at the place in `myReservePlace`: among the reserves of my group's game, or
+         *       on the waiting list of a full game outside a group (`waitForSpot`), where a free spot is offered to everyone
+         *       waiting for it at once. In a group I get the next
          *       free spot offered first, in that order. It does not count as a filled spot.
          *     - `declined_week`: a game of my group; I said "Not this week", or I left it after signing up, from a place
          *       among the reserves or from a spot. I am not asked to sign up again, and I can still sign up until the game
@@ -5012,6 +5306,21 @@ export interface components {
             source: "invite_link" | "public_list";
             /** @description True when the position filled up; the organiser sheet then offers no Accept. */
             positionFull?: boolean;
+            /** @description A game without a time only, for someone who came with the link (COURTAL-382). When they can play. */
+            availableTimes?: components["schemas"]["AvailableTime"][];
+        };
+        AvailableTime: {
+            /** Format: date */
+            day: string;
+            timeWindowId: components["schemas"]["TimeWindowId"];
+        };
+        /** @description A day and time of day that players of a game without a time picked. */
+        PlayersTime: {
+            /** Format: date */
+            day: string;
+            timeWindowId: components["schemas"]["TimeWindowId"];
+            /** @description The accepted players who can play then. Never empty. */
+            firstNames: string[];
         };
         /**
          * @description The game sheet. `requests` and `openToEveryone` are only filled for the organiser, and only the organiser sees
@@ -5057,6 +5366,17 @@ export interface components {
              *     otherwise.
              */
             myLeftLate: boolean;
+            /**
+             * @description Organiser view only, outside groups: the first names of those waiting for a free spot, in order. Missing for
+             *     anyone else, and in a group's game, whose reserves are in `listSignUps`.
+             */
+            waiting?: string[];
+            /**
+             * @description `true` when the organiser declined my request or took me out of the game: asking again from the public list
+             *     answers `request-declined`. With the invite link I can still ask, also when others join with it straight
+             *     away. Only my own; `false` or missing otherwise.
+             */
+            turnedDown?: boolean;
             /** @description Organiser view only, for the "Private" or "Open to everyone" label. */
             openToEveryone?: boolean | null;
             /** @description Organiser view only. */
@@ -5069,7 +5389,8 @@ export interface components {
             /** @description My place among the reserves when `myStatus` is `reserve`, from 1; otherwise `null`. */
             myReservePlace: number | null;
             /**
-             * @description A group's game only: its sign-up times and my own place and reason. `null` for other games.
+             * @description A group's game only: its sign-up times and my own place and reason. `null` for other games, and for
+             *     someone outside the group who has no spot in it: they ask to join.
              *     Never anyone else's reason.
              */
             signUp: components["schemas"]["GameSignUp"] | null;
@@ -5088,6 +5409,22 @@ export interface components {
             notes: string | null;
             /** @description The court booked for it; left out when none is. */
             courtBooking?: components["schemas"]["GameCourt"];
+            /**
+             * @description The court booked for it was cancelled, by the organiser or by the venue, and the organiser has not changed
+             *     the game since.
+             */
+            courtCancelled?: boolean;
+            /**
+             * @description A game without a time (`court: find_later`): when its accepted players can play, the time that suits most
+             *     first (COURTAL-382). For the organiser and the accepted players; empty for anyone else and other games.
+             *     The organiser and friends added by name do not pick.
+             */
+            playersTimes?: components["schemas"]["PlayersTime"][];
+            /**
+             * Format: int32
+             * @description How many accepted players picked at least one time that is still offered.
+             */
+            playersWithTimes?: number;
         };
         AskToJoinRequest: {
             /** @description A public position with a free spot; `null` when the game has no positions. */
@@ -5174,16 +5511,30 @@ export interface components {
         NamedSpot: {
             /** @description The position; `null` when positions are off. */
             positionId?: string | null;
-            /** @description A friend without an account, by first name. */
+            /**
+             * @description A friend without an account. The organiser sees it as typed; everyone else only its first word, with an
+             *     initial or a number after it ("Andrei P.").
+             */
             name?: string;
             /**
              * Format: uuid
-             * @description Someone from "people you played with".
+             * @description Someone from "people you played with"; anyone else gets a 400. They are told, with `added_to_game`.
              */
             userId?: string;
         };
         /** @description The Organise form. Creating and editing a game send the same fields. */
         GameInput: {
+            /**
+             * @description Only for an edit: the `Game.revision` the form was filled in from. Left out, the edit is saved whatever
+             *     changed meanwhile.
+             */
+            basedOn?: string | null;
+            /**
+             * Format: uuid
+             * @description Only for a new game: a new key for each game the organiser makes, and the same one when repeating a
+             *     request that got no answer. A key already used gives back the game made with it.
+             */
+            requestKey?: string | null;
             sportId: string;
             /** @description A format of the sport, for example `6v6`. */
             formatId: string;
@@ -5198,7 +5549,7 @@ export interface components {
             venueId?: string | null;
             /**
              * @description A place the organiser typed. Either this or `venueId`; neither for `find_later` without a
-             *     court yet.
+             *     court yet. A phone number, an email address or a link in it gets a 400.
              */
             customVenueName?: string | null;
             court: components["schemas"]["CourtStatus"];
@@ -5321,6 +5672,12 @@ export interface components {
             /** @description Added by name, without an account. */
             guest: boolean;
             /**
+             * @description `true` for someone who joined by themselves, with the invite link or by asking. An edit leaves their spot
+             *     alone, so they are not sent in `namedPlayers`. `false` for the organiser and for friends the organiser
+             *     added, with an account or by name.
+             */
+            joined?: boolean;
+            /**
              * @description `false` while a player carried over from last time's game of a series has not confirmed this week (D8).
              *     Always `true` otherwise.
              */
@@ -5391,6 +5748,11 @@ export interface components {
             notes: string | null;
             /** @description The court booked for it; left out when none is. */
             courtBooking?: components["schemas"]["GameCourt"];
+            /**
+             * @description Changes whenever something `GameInput` holds does; people joining do not change it. Send it as
+             *     `GameInput.basedOn` with an edit.
+             */
+            revision?: string;
         };
         InviteMessage: {
             language: components["schemas"]["Language"];
@@ -5421,6 +5783,15 @@ export interface components {
         MyInviteStatus: "organiser" | "accepted" | "requested";
         /** @description What anyone with the link may see. First names and open spots only. */
         PublicInvite: {
+            /**
+             * @description Whether somebody can wait for a spot when the game or a position is full (`waitFromInvite`): games outside a
+             *     group that have a time.
+             */
+            waitingList?: boolean;
+            /** @description My place on the waiting list of a full game (`waitFromInvite`); `null` or missing otherwise. */
+            myWaitingPlace?: number | null;
+            /** @description Whether a spot opened that I waited for and can take now, in the game (`takeSpotOffer`). */
+            spotOffered?: boolean;
             code: string;
             status: components["schemas"]["GameStatus"];
             /** @description In the viewer's language (`Accept-Language`, D4). */
@@ -5438,6 +5809,7 @@ export interface components {
             candidateDays: string[];
             timeWindowIds: components["schemas"]["TimeWindowId"][];
             positionsEnabled: boolean;
+            /** @description How the link lets people in now. `approval` for a group's game until its list is decided. */
             linkJoin: components["schemas"]["LinkJoin"];
             openPositions: components["schemas"]["OpenPosition"][];
             /** @description The people already in, by first name. */
@@ -5446,9 +5818,14 @@ export interface components {
             myStatus: components["schemas"]["MyInviteStatus"] | null;
             /**
              * Format: uuid
-             * @description The game, to open it in the app. `null` when `myStatus` is `null`.
+             * @description The game, to open it in the app. `null` when `myStatus` is `null` and `groupMember` is `false`.
              */
             gameId: string | null;
+            /**
+             * @description `true` for a member of the game's group, whatever `myStatus` is: show the way to the game, where they sign
+             *     up, instead of the spots.
+             */
+            groupMember?: boolean;
             /**
              * @description Notes for players, as the organiser wrote them. Show it as plain text with its line breaks, never as
              *     links. `null` when there are none.
@@ -5458,12 +5835,25 @@ export interface components {
         JoinInviteRequest: {
             /** @description The spot's position. `null` when positions are off or for "Find one later" games. */
             positionId?: string | null;
-            /** @description "Find one later" games: the days the person can play. */
+            /** @description "Find one later" games: when the person can play, each day with its time of day. */
+            availableTimes?: components["schemas"]["AvailableTime"][];
+            /**
+             * @deprecated
+             * @description Use `availableTimes`. Without it, every one of these days at every one of the times of day.
+             */
             availableDays?: string[];
+            /** @deprecated */
             availableTimeWindowIds?: components["schemas"]["TimeWindowId"][];
         };
         /** @enum {string} */
         JoinStatus: "accepted" | "requested";
+        WaitingPlace: {
+            /** Format: uuid */
+            gameId: string;
+            positionId: string | null;
+            /** @description My place among those waiting for this position, or for the game when positions are off. */
+            place: number;
+        };
         JoinResult: {
             /** Format: uuid */
             gameId: string;
@@ -5514,7 +5904,7 @@ export interface components {
              *     Google. While it is `null`, no notification email is sent and Google sign-in is not linked to the account.
              */
             emailConfirmedAt: string | null;
-            /** @description Starts as the name from Google or Apple, or the part of the email before "@" (decision D3). */
+            /** @description Starts as the name from Google or Apple, or the first word of the email before "@" (decision D3). */
             firstName: string;
             /** @description Never shown to other players. */
             lastName: string | null;
@@ -5576,6 +5966,12 @@ export interface components {
             refreshTokenExpiresAt?: string | null;
         };
         SignUpRequest: {
+            /**
+             * @description What other players see, so the website always asks for it. Without it, the first word of the email before
+             *     "@", which can be a last name. Of several words only the first is kept, with an initial or a number after it
+             *     ("Andrei P."); the rest becomes the last name, which other players never see.
+             */
+            firstName?: string;
             /** Format: email */
             email: string;
             /** @description At least 10 characters. Common passwords are refused. */
@@ -5634,6 +6030,10 @@ export interface components {
         };
         /** @description Only the fields sent are changed. */
         UpdateMeRequest: {
+            /**
+             * @description Of several words only the first is kept, with an initial or a number after it. The rest becomes the last
+             *     name when there is none.
+             */
             firstName?: string;
             /** @description An empty string clears it. */
             lastName?: string;
@@ -6224,6 +6624,11 @@ export interface components {
             prices: components["schemas"]["ManagedPrices"];
             whatsapp: components["schemas"]["ManagedVenueWhatsApp"];
             appBookings: components["schemas"]["ManagedVenueAppBookings"];
+            /**
+             * @description Whether the venue is in Courtal's public list. Until it is, players cannot find it in the app, also when
+             *     `appBookings` is on.
+             */
+            listed: boolean;
             /** @description What the venue tells players about itself. `null` when it wrote nothing. */
             about: string | null;
         };
@@ -6233,6 +6638,11 @@ export interface components {
          */
         ManagedVenueSlug: string;
         ManagedCourt: {
+            /**
+             * @description Changes with the court. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** Format: uuid */
             id: string;
             name: string;
@@ -6248,6 +6658,12 @@ export interface components {
             openingHours: components["schemas"]["OpeningHours"] | null;
         };
         ManagedCourtInput: {
+            /**
+             * @description Changes with the court. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
+            /** @description Not the name of another court in use, whatever its capitals. */
             name: string;
             /** @description Ids from the reference data, each once. */
             sportIds: string[];
@@ -6276,7 +6692,7 @@ export interface components {
             rules: components["schemas"]["ManagedBookingRules"];
             /**
              * Format: int32
-             * @description How many courts can be booked.
+             * @description How many courts can be booked, without those closed on every one of the next seven days, unless all are.
              */
             courtCount: number;
             /**
@@ -6320,6 +6736,38 @@ export interface components {
              * @description What this booking costs, in whole RON. `null` when every court is taken then.
              */
             priceRon: number | null;
+        };
+        CourtAlertInput: {
+            venueId: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+        };
+        CourtAlert: {
+            /** Format: uuid */
+            id: string;
+            venueId: string;
+            venueName: string;
+            sportId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+        };
+        MyPlan: {
+            /** @enum {string} */
+            kind: "game" | "court";
+            /** @description The game's name in my language. Null for a court. */
+            title: string | null;
+            venueName: string | null;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
         };
         MyCourtBookingInput: {
             venueId: string;
@@ -6368,6 +6816,8 @@ export interface components {
             priceRon: number;
             /** @description Whether the price is a member's ("abonament"). */
             member: boolean;
+            /** @description Whether the venue marked it as paid. A cancelled one stays paid until the venue gave the money back. */
+            paid: boolean;
             /** @enum {string} */
             status: "confirmed" | "cancelled";
             /**
@@ -6426,6 +6876,11 @@ export interface components {
         VoiceOffer: {
             /** @description The browser's WebRTC offer. */
             sdp: string;
+            /**
+             * @description Where the player is, when the browser already lets Courtal know: the assistant then looks in that city
+             *     instead of asking which one. Not stored, and not passed on.
+             */
+            location?: components["schemas"]["Point"];
         };
         VoiceMessage: {
             text: string;
@@ -6470,6 +6925,11 @@ export interface components {
         };
         /** @description A customer with a membership ("abonament") at a venue (COURTAL-298). */
         CourtMember: {
+            /**
+             * @description Changes with the member. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** Format: uuid */
             id: string;
             name: string;
@@ -6484,6 +6944,11 @@ export interface components {
             lastDay: string;
         };
         CourtMemberInput: {
+            /**
+             * @description Changes with the member. Always there when read. Ignored for a new one. Send back the one it was read
+             *     with; without it, the change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             name: components["schemas"]["CustomerName"];
             /** @description Typed as people write it, as in a booking. */
             phone: string;
@@ -6495,8 +6960,36 @@ export interface components {
              */
             lastDay: string;
         };
+        MemberPricesCheck: {
+            /** @description The member's number, and the one they had before when it changed. */
+            phones: string[];
+            /** @description Gives the bookings the new price. Only counts them when left out. */
+            change?: boolean;
+        };
+        MemberPrices: {
+            /**
+             * Format: int32
+             * @description How many coming unpaid bookings would cost something else.
+             */
+            bookings: number;
+            /**
+             * Format: int32
+             * @description What they cost together.
+             */
+            nowRon: number;
+            /**
+             * Format: int32
+             * @description What they cost together with the membership as it is now.
+             */
+            newRon: number;
+        };
         /** @description What an hour costs at a venue (COURTAL-269). */
         ManagedPrices: {
+            /**
+             * @description Changes with the prices. Always there when they are read. Send back the one they were read with; without it,
+             *     they are replaced whatever they are now.
+             */
+            version?: string;
             prices: components["schemas"]["ManagedPrice"][];
             /** @description Added on top of the price, for example for floodlights in the hours after dark. */
             extras: components["schemas"]["ManagedPriceExtra"][];
@@ -6572,10 +7065,20 @@ export interface components {
         };
         /** @description Local times in Romania, which stay the same when the clocks change. */
         OpeningHours: {
+            /**
+             * @description Changes with the hours. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** @description The seven days, Monday first. */
             days: components["schemas"]["OpeningDay"][];
         };
         OpeningHoursInput: {
+            /**
+             * @description Changes with the hours. Always there when read. Ignored in a court's own hours: the court's counts. Send
+             *     back the one it was read with; without it, the change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /** @description Each of the seven days exactly once. */
             days: components["schemas"]["OpeningDay"][];
         };
@@ -6630,6 +7133,11 @@ export interface components {
              */
             date: string;
             /**
+             * Format: date
+             * @description The last day, for several in a row, at most a year after the first. Leave it out for one day.
+             */
+            until?: string;
+            /**
              * Format: uuid
              * @description Only this court. Leave it out for the whole venue.
              */
@@ -6637,8 +7145,12 @@ export interface components {
             reason?: string;
         };
         ClosedDaySaved: {
-            closedDay: components["schemas"]["ClosedDay"];
+            closedDays: components["schemas"]["ClosedDay"][];
+            /** @description Only the bookings on the days and court just closed. */
             outside: components["schemas"]["BookingsOutside"];
+        };
+        ClosedDaysToReopen: {
+            closedDayIds: string[];
         };
         /**
          * @description For players' bookings, not for admins. A new venue starts with 60, 90 and 120 minutes, a start every 30
@@ -6646,6 +7158,11 @@ export interface components {
          *     confirmed at once; a venue that approves each one waits for decision D33.
          */
         ManagedBookingRules: {
+            /**
+             * @description Changes with the rules. Always there when read. Send back the one it was read with; without it, the
+             *     change is saved whatever is there now (COURTAL-376).
+             */
+            version?: string;
             /**
              * Format: int32
              * @description Bookings start on this grid, counted from midnight. 30 means 18:00, 18:30, 19:00.
@@ -6707,6 +7224,25 @@ export interface components {
              *     them out.
              */
             playerChanges: components["schemas"]["PlayerChange"][];
+            /**
+             * @description What was taken at the venue on each of these days, for bookings on any day and on any court, with what was
+             *     given back taken off. A day without any is not here.
+             */
+            taken?: components["schemas"]["TakenMoney"][];
+        };
+        /** @description In RON. Below zero when more was given back than taken. */
+        TakenMoney: {
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            cashRon: number;
+            /** Format: int32 */
+            cardRon: number;
+            /**
+             * Format: int32
+             * @description Marked as paid without saying how.
+             */
+            otherRon: number;
         };
         PlayerChange: {
             /** @enum {string} */
@@ -6729,6 +7265,22 @@ export interface components {
         CourtBookingRestore: {
             /** Format: int32 */
             version: number;
+        };
+        /**
+         * @description What the venue collected for a booking, in RON. It stays when the price changes and when the booking is
+         *     cancelled: less than `priceRon` leaves the difference to collect, and more, or anything on a cancelled booking,
+         *     is to give back. Paid one way and given back the other, one of them is below zero, and their sum never is.
+         */
+        CollectedMoney: {
+            /** Format: int32 */
+            cashRon: number;
+            /** Format: int32 */
+            cardRon: number;
+            /**
+             * Format: int32
+             * @description Marked as paid without saying how.
+             */
+            otherRon: number;
         };
         /**
          * @description How it was paid, which also marks it as paid.
@@ -6844,15 +7396,22 @@ export interface components {
             /** @description Whether its player made the last change. */
             changedByPlayer: boolean;
             /**
-             * @description How it was paid. `null` when it is not, or when nobody said.
+             * @description How it was paid. `null` when it is not, when it was paid in both ways, or when nobody said.
              * @enum {string|null}
              */
             paidWith: "cash" | "card" | null;
+            collected: components["schemas"]["CollectedMoney"];
             /**
              * @description Whether `priceRon` is the staff's own instead of the venue's price. It stays when the staff move the
              *     booking; when its player does, it is the venue's again.
              */
             ownPrice: boolean;
+            /**
+             * Format: int32
+             * @description For a cancelled booking that repeats: how many of the next ones were cancelled together with it and still
+             *     are. `null` when none.
+             */
+            nextCancelled?: number | null;
         };
         CourtBookingInput: {
             customerName: components["schemas"]["CustomerName"];
@@ -6883,6 +7442,7 @@ export interface components {
             /** Format: date-time */
             startsAt?: string;
             lengthMinutes?: components["schemas"]["CourtBookingLength"];
+            /** @description `true`: what was still to collect came in. `false`: nothing was collected after all. */
             paid?: boolean;
             noShow?: boolean;
             note?: components["schemas"]["BookingNote"];
@@ -6890,6 +7450,17 @@ export interface components {
             priceRon?: components["schemas"]["OwnPrice"];
             /** @description Goes back to the venue's price, of today. Not together with `priceRon`. */
             usualPrice?: boolean;
+            /**
+             * @description The player has back what was collected above the price, or all of it when the booking is cancelled. On a
+             *     cancelled booking nothing else can change.
+             */
+            gaveBack?: boolean;
+            /**
+             * @description With `gaveBack`: how the money went back, which can be another way than it came. That way is then below zero
+             *     in `collected`. Left out, it comes off the cash first.
+             * @enum {string}
+             */
+            gaveBackWith?: "cash" | "card";
             /** @description Also for the next weeks of a booking that repeats. Only this one when left out. */
             following?: boolean;
             skip?: components["schemas"]["SkippedDays"];
@@ -6930,6 +7501,13 @@ export interface components {
             startsAt: string;
             /** @description Whether the court is free for the whole time. */
             free: boolean;
+            /** @description Whether the court is open for the whole time. An admin can still book it when it is closed. */
+            open: boolean;
+            /**
+             * Format: int32
+             * @description What was collected for the booking of this week. 0 for a new one.
+             */
+            collectedRon: number;
         };
         BookingWeeks: {
             weeks: components["schemas"]["BookingWeek"][];
@@ -6952,7 +7530,7 @@ export interface components {
              */
             startsAt: string;
             lengthMinutes: components["schemas"]["CourtBookingLength"];
-            /** @description Whether every week is paid. Not paid when left out. */
+            /** @description Whether the first week is paid. The others never are. Not paid when left out. */
             paid?: boolean;
             note?: components["schemas"]["BookingNote"];
             paidWith?: components["schemas"]["PaidWith"];
@@ -6966,6 +7544,12 @@ export interface components {
         };
         WeeklyBookings: {
             bookings: components["schemas"]["CourtBooking"][];
+        };
+        RestoredBookings: {
+            /** @description Soonest first. */
+            bookings: components["schemas"]["CourtBooking"][];
+            /** @description The days of those that stay cancelled, because their court is taken now. */
+            taken: string[];
         };
         /** @description As the admin writes it, for example "Ionescu D." or "Club juniori". */
         CustomerName: string;
@@ -7046,6 +7630,7 @@ export interface components {
              */
             until: string;
         };
+        /** @description A stretch of the wanted time on one court and day. */
         BlockTime: {
             /** Format: uuid */
             courtId: string;
@@ -7053,17 +7638,19 @@ export interface components {
             day: string;
             /** Format: date-time */
             startsAt: string;
-            /** @description Whether nothing holds the court for any part of it. */
+            /** Format: date-time */
+            endsAt: string;
+            /** @description Whether nothing holds the court then, so that it is blocked. */
             free: boolean;
         };
         BlockTimes: {
-            /** @description By day, then by court. */
+            /** @description By day, then by court, then by hour. */
             times: components["schemas"]["BlockTime"][];
         };
         SavedBlockSeries: {
             /** @description Soonest first. */
             blocks: components["schemas"]["CourtBlock"][];
-            /** @description The times that were not blocked, because a booking or another block holds them. */
+            /** @description What was not blocked, because a booking or another block holds the court then. */
             taken: components["schemas"]["BlockTime"][];
         };
         /** @description The `version`, and only what changes. */
@@ -7082,7 +7669,7 @@ export interface components {
          * @description Up to a whole day, also the one that has 25 hours.
          */
         CourtBlockLength: number;
-        /** @description A `Problem` that also says how many bookings are in the way. */
+        /** @description A `Problem` that also says how many bookings are in the way, and which. */
         CourtHasBookingsProblem: {
             /** Format: uri */
             type: string;
@@ -7093,6 +7680,8 @@ export interface components {
             instance?: string;
             /** Format: int32 */
             bookingCount: number;
+            /** @description The first 50, soonest first. */
+            bookings: components["schemas"]["CourtBooking"][];
         };
         /** @description A venue as the Courtal team sees it. Never has customers or bookings. */
         TeamVenue: {
@@ -7260,6 +7849,28 @@ export interface components {
                  *       "title": "Time taken",
                  *       "status": 409,
                  *       "detail": "Someone has just booked this time."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `type` says why:
+         *     - `time-free`: it can be booked now. Load the times again.
+         *     - `time-not-offered`: the venue does not offer this time, or it is too close or too far ahead.
+         *     - `too-many-alerts`: I already wait for 10 times.
+         */
+        CourtAlertRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://courtal.app/problems/time-free",
+                 *       "title": "Time is free",
+                 *       "status": 409,
+                 *       "detail": "This time can be booked now."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -7592,7 +8203,8 @@ export interface components {
             };
         };
         /**
-         * @description The change would push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
+         * @description The game was changed since it was read (`game-changed`, only with `basedOn`): load it again. Or the change would
+         *     push a player out of their spot (`spot-taken`), or the game is cancelled (`game-cancelled`)
          *     or already happened (`game-past`). Its court is booked for the old time (`court-booked`), or cannot be had, with
          *     the types of `CourtBookingRefused`.
          */
@@ -8190,6 +8802,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
+                 *       "firstName": "Andrei",
                  *       "email": "andrei.pop@example.com",
                  *       "password": "correct-horse-battery",
                  *       "language": "ro"
@@ -9110,6 +9723,11 @@ export interface operations {
                  *     is `too-late-to-change` and the game is not cancelled either.
                  */
                 cancelCourt?: boolean;
+                /**
+                 * @description Ends the game's series too, so no more games are added (COURTAL-395). Left out or `false`, the series goes
+                 *     on with the next game. Ignored for a game that does not repeat.
+                 */
+                endSeries?: boolean;
             };
             header?: never;
             path: {
@@ -9388,6 +10006,53 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    waitFromInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The code at the end of the invite link, for example `7KQ2` in `courtal.app/g/7KQ2`. Case does not matter, because
+                 *     people type links by hand.
+                 */
+                code: components["parameters"]["InviteCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "positionId": "def"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AskToJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description My place in the line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "gameId": "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
+                     *       "positionId": "def",
+                     *       "place": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WaitingPlace"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["InviteNotFound"];
+            409: components["responses"]["JoinConflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listOpenGames: {
         parameters: {
             query?: {
@@ -9448,6 +10113,49 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["GameNotFound"];
+        };
+    };
+    waitForSpot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "positionId": "def"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AskToJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description My place in the line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "gameId": "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a",
+                     *       "positionId": "def",
+                     *       "place": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WaitingPlace"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["GameNotFound"];
+            409: components["responses"]["JoinConflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     askToJoin: {
@@ -10671,6 +11379,43 @@ export interface operations {
             404: components["responses"]["MyCourtBookingNotFound"];
         };
     };
+    getMyCourtBookingCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["MyCourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example BEGIN:VCALENDAR
+                     *     VERSION:2.0
+                     *     PRODID:-//Courtal//Courtal//EN
+                     *     BEGIN:VEVENT
+                     *     UID:7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f@courtal.app
+                     *     DTSTART;TZID=Europe/Bucharest:20261229T190000
+                     *     DTEND;TZID=Europe/Bucharest:20261229T203000
+                     *     SUMMARY:Clubul de Tenis Enjoy\, Teren 2
+                     *     LOCATION:Clubul de Tenis Enjoy
+                     *     END:VEVENT
+                     *     END:VCALENDAR
+                     */
+                    "text/calendar": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["MyCourtBookingNotFound"];
+        };
+    };
     moveMyCourtBooking: {
         parameters: {
             query?: never;
@@ -10731,6 +11476,107 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["MyCourtBookingNotFound"];
             409: components["responses"]["CourtBookingRefused"];
+        };
+    };
+    getMyPlansAt: {
+        parameters: {
+            query: {
+                /** @description In Europe/Bucharest. */
+                day: string;
+                startTime: string;
+                lengthMinutes: number;
+                /** @description The game being changed or looked at, left out with its court. */
+                exceptGameId?: string;
+                /** @description The booking being moved, left out with its game. */
+                exceptBookingId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty when I am free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPlan"][];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyCourtAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My open alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtAlert"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    askForCourt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourtAlertInput"];
+            };
+        };
+        responses: {
+            /** @description The alert. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtAlert"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["VenueNotBookable"];
+            409: components["responses"]["CourtAlertRefused"];
+        };
+    };
+    deleteMyCourtAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description I am not told about it any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getMyWhatsApp: {
@@ -12929,22 +13775,30 @@ export interface operations {
                      *         {
                      *           "day": "2026-12-18",
                      *           "startsAt": "2026-12-18T17:00:00Z",
-                     *           "free": true
+                     *           "free": true,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         },
                      *         {
                      *           "day": "2026-12-25",
                      *           "startsAt": "2026-12-25T17:00:00Z",
-                     *           "free": false
+                     *           "free": false,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         },
                      *         {
                      *           "day": "2027-01-01",
                      *           "startsAt": "2027-01-01T17:00:00Z",
-                     *           "free": true
+                     *           "free": true,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         },
                      *         {
                      *           "day": "2027-01-08",
                      *           "startsAt": "2027-01-08T17:00:00Z",
-                     *           "free": true
+                     *           "free": true,
+                     *           "open": true,
+                     *           "collectedRon": 0
                      *         }
                      *       ]
                      *     }
@@ -13018,6 +13872,11 @@ export interface operations {
                      *           "changedBy": null,
                      *           "changedByPlayer": false,
                      *           "paidWith": null,
+                     *           "collected": {
+                     *             "cashRon": 0,
+                     *             "cardRon": 0,
+                     *             "otherRon": 0
+                     *           },
                      *           "ownPrice": false
                      *         }
                      *       ]
@@ -13068,6 +13927,31 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+        };
+    };
+    getCourtBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
         };
     };
     updateCourtBooking: {
@@ -13164,6 +14048,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourtBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            404: components["responses"]["CourtBookingNotFound"];
+            409: components["responses"]["CourtBookingConflict"];
+        };
+    };
+    restoreWeeklyBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["CourtBookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "version": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["CourtBookingRestore"];
+            };
+        };
+        responses: {
+            /** @description The bookings that are back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bookings": [
+                     *         {
+                     *           "id": "3a7d1c9e-5b2f-4e6a-8d0c-9f1b2a3c4d04",
+                     *           "courtId": "6f1e2d3c-2222-4a2b-8c9d-0e1f2a3b4c5d",
+                     *           "courtName": "Teren 2",
+                     *           "sportId": "tennis",
+                     *           "startsAt": "2026-12-18T17:00:00Z",
+                     *           "endsAt": "2026-12-18T18:30:00Z",
+                     *           "lengthMinutes": 90,
+                     *           "customerName": "Club juniori",
+                     *           "customerPhone": null,
+                     *           "priceRon": 180,
+                     *           "member": false,
+                     *           "paid": false,
+                     *           "noShow": false,
+                     *           "status": "confirmed",
+                     *           "source": "manual",
+                     *           "version": 1,
+                     *           "seriesId": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+                     *           "note": null,
+                     *           "addedAt": "2026-12-14T08:12:00Z",
+                     *           "addedBy": "Ana",
+                     *           "changedAt": null,
+                     *           "changedBy": null,
+                     *           "changedByPlayer": false,
+                     *           "paidWith": null,
+                     *           "collected": {
+                     *             "cashRon": 0,
+                     *             "cardRon": 0,
+                     *             "otherRon": 0
+                     *           },
+                     *           "ownPrice": false
+                     *         }
+                     *       ],
+                     *       "taken": [
+                     *         "2026-12-25"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RestoredBookings"];
                 };
             };
             400: components["responses"]["ValidationError"];
@@ -13306,12 +14267,14 @@ export interface operations {
                      *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
                      *           "day": "2026-12-22",
                      *           "startsAt": "2026-12-22T15:00:00Z",
+                     *           "endsAt": "2026-12-22T16:00:00Z",
                      *           "free": true
                      *         },
                      *         {
                      *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
                      *           "day": "2026-12-29",
                      *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "endsAt": "2026-12-29T16:00:00Z",
                      *           "free": false
                      *         }
                      *       ]
@@ -13377,6 +14340,7 @@ export interface operations {
                      *           "courtId": "6f1e2d3c-1111-4a2b-8c9d-0e1f2a3b4c5d",
                      *           "day": "2026-12-29",
                      *           "startsAt": "2026-12-29T15:00:00Z",
+                     *           "endsAt": "2026-12-29T16:00:00Z",
                      *           "free": false
                      *         }
                      *       ]
@@ -13565,6 +14529,23 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["ManagedCourtNotFound"];
+            /** @description `court-changed`: the court is no longer as read with this `version`. Read again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/court-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteManagedCourt: {
@@ -13600,7 +14581,8 @@ export interface operations {
                      *       "title": "Court has bookings",
                      *       "status": 409,
                      *       "detail": "Move or cancel this court's bookings first.",
-                     *       "bookingCount": 3
+                     *       "bookingCount": 0,
+                     *       "bookings": []
                      *     }
                      */
                     "application/problem+json": components["schemas"]["CourtHasBookingsProblem"];
@@ -13834,7 +14816,26 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["CourtMemberNotFound"];
-            409: components["responses"]["AlreadyACourtMember"];
+            /**
+             * @description `already-a-member`: someone else with this phone number is a member here. `member-changed`: the member is no
+             *     longer as read with this `version`. Read them again.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/member-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteCourtMember: {
@@ -13858,6 +14859,48 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["CourtMemberNotFound"];
+        };
+    };
+    checkMemberPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "phones": [
+                 *         "+40700000124"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MemberPricesCheck"];
+            };
+        };
+        responses: {
+            /** @description The bookings, as they were before a change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bookings": 3,
+                     *       "nowRon": 450,
+                     *       "newRon": 390
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberPrices"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
+            409: components["responses"]["CourtBookingConflict"];
         };
     };
     setManagedPrices: {
@@ -13885,6 +14928,23 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+            /** @description `prices-changed`: the prices are not the ones with this `version` any more. Read them again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/prices-changed",
+                     *       "title": "Prices changed",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed the prices in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     setOpeningHours: {
@@ -13912,6 +14972,23 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+            /** @description `opening-hours-changed`: the hours are no longer as read with this `version`. Read again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/opening-hours-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     addClosedDay: {
@@ -13933,7 +15010,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The closed day, and the bookings already made on it. */
+            /** @description The closed days, soonest first, and the bookings already made on them. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -13941,12 +15018,14 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "closedDay": {
-                     *         "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
-                     *         "date": "2026-12-25",
-                     *         "courtId": null,
-                     *         "reason": "Crăciun"
-                     *       },
+                     *       "closedDays": [
+                     *         {
+                     *           "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                     *           "date": "2026-12-25",
+                     *           "courtId": null,
+                     *           "reason": "Crăciun"
+                     *         }
+                     *       ],
                      *       "outside": {
                      *         "count": 0,
                      *         "bookings": []
@@ -13960,6 +15039,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
             404: components["responses"]["ManagedCourtNotFound"];
+        };
+    };
+    reopenClosedDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "closedDayIds": [
+                 *         "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ClosedDaysToReopen"];
+            };
+        };
+        responses: {
+            /** @description The usual hours count again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAVenueAdmin"];
         };
     };
     deleteClosedDay: {
@@ -14052,6 +15163,23 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["NotAVenueAdmin"];
+            /** @description `booking-rules-changed`: the rules are no longer as read with this `version`. Read again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://courtal.app/problems/booking-rules-changed",
+                     *       "title": "Changed meanwhile",
+                     *       "status": 409,
+                     *       "detail": "Someone else changed this in the meantime."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     setManagedVenueWhatsApp: {

@@ -136,11 +136,15 @@ test.describe("sheets", () => {
     await dragGrabber(page, "demo", 40);
     await page.waitForTimeout(600);
     await expect(sheet(page, "demo")).toHaveAttribute("data-state", "open");
-    const transform = await sheet(page, "demo")
-      .locator("> div")
-      .nth(1)
-      .evaluate((el) => getComputedStyle(el).transform);
-    expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(transform);
+    // Back where it was, once it has settled.
+    await expect
+      .poll(() =>
+        sheet(page, "demo")
+          .locator("> div")
+          .nth(1)
+          .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42),
+      )
+      .toBeCloseTo(0, 1);
 
     await dragGrabber(page, "demo", 400);
     await expectClosed(page, "demo");
@@ -219,6 +223,18 @@ test.describe("sheets", () => {
     await page.keyboard.press("Escape");
     await expectClosed(page, "demo");
     await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
+  });
+
+  test("a link can stack the sheets in any order, and the last one is the one in use", async ({ page }) => {
+    await page.goto(`${PAGE}?sheet=demo-child:7&sheet=demo`);
+    await expectOpen(page, "demo");
+    await expect(sheet(page, "demo-child")).toHaveAttribute("data-covered", "true");
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.closest("dialog")?.dataset.sheet))
+      .toBe("demo");
+    await page.keyboard.press("Escape");
+    await expectClosed(page, "demo");
+    await expectOpen(page, "demo-child");
   });
 
   test("on desktop, open as a side panel or a centred dialog", async ({ page }) => {

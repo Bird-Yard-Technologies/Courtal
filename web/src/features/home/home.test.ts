@@ -9,7 +9,9 @@ const ro = { t: messagesFor("ro").home };
 
 describe("greeting", () => {
   it("turns at 12:00 and 18:00, as in the prototype", () => {
-    expect(partOfDay(0)).toBe("morning");
+    expect(partOfDay(0)).toBe("evening");
+    expect(partOfDay(4)).toBe("evening");
+    expect(partOfDay(5)).toBe("morning");
     expect(partOfDay(11)).toBe("morning");
     expect(partOfDay(12)).toBe("afternoon");
     expect(partOfDay(17)).toBe("afternoon");

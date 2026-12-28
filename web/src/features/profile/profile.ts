@@ -2,7 +2,7 @@ import { plural } from "@/features/games/card";
 import { fromOlderSurvey, LEVEL_BARS, levelBars, levelText, type PlayerLevel } from "@/features/level/level";
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, dateInText, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import type { ProfileReference } from "./reference-types";
@@ -228,7 +228,7 @@ function groupStatus(game: MyGame, t: Texts, language: Language): string | null 
   if (game.myStatus === null && game.signUpClosesAt) {
     const closes = game.signUpClosesAt;
     return format(t.signUpBy, {
-      when: `${shortDate(bucharestDate(closes), language)}, ${bucharestTime(closes)}`,
+      when: `${dateInText(bucharestDate(closes), language)}, ${bucharestTime(closes)}`,
     });
   }
   if (game.myStatus === "signed_up") return t.waitingList;

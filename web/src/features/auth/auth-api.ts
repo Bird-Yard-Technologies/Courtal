@@ -11,7 +11,7 @@ type Problem = components["schemas"]["Problem"];
 
 /**
  * Why a sign-in call did not work:
- * - fields: the backend refused the email or the password (400), named in `fields`;
+ * - fields: the backend refused the name, the email or the password (400), named in `fields`;
  * - email-taken: an account with this email exists (409 on sign-up);
  * - wrong: the email and password match no account (401 on sign-in);
  * - invalid-token: Google's token or the reset link was refused (401);
@@ -20,7 +20,7 @@ type Problem = components["schemas"]["Problem"];
  * - failed: anything else, an unreachable backend included.
  */
 export type AuthFailure =
-  | { why: "fields"; fields: { email: boolean; password: boolean } }
+  | { why: "fields"; fields: { firstName?: true; email: boolean; password: boolean } }
   | {
       why:
         | "email-taken"
@@ -44,6 +44,7 @@ export function failureOf(status: number, problem: Problem | undefined, tokenCal
     const named = (problem?.errors ?? []).map((error) => error.field);
     const email = named.includes("email");
     const password = named.includes("password") || named.includes("newPassword");
+    if (named.includes("firstName")) return { why: "fields", fields: { firstName: true, email, password } };
     return email || password ? { why: "fields", fields: { email, password } } : { why: "failed" };
   }
   // Google sign-in to an account whose email was never confirmed (decision D29, Q1).
@@ -98,13 +99,17 @@ async function open(
 
 /** Creates an account with email and password and signs in. The backend sets the session cookies. */
 export function signUp(
+  firstName: string,
   email: string,
   password: string,
   language: Language,
   api: ApiClient = browserApi(),
 ): Promise<AuthResult> {
   return open(api, (headers) =>
-    api.POST("/api/v1/auth/sign-up", { body: { email: email.trim(), password, language }, headers }),
+    api.POST("/api/v1/auth/sign-up", {
+      body: { firstName: firstName.trim(), email: email.trim(), password, language },
+      headers,
+    }),
   );
 }
 

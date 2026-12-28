@@ -135,7 +135,10 @@ test("a membership that has ended says so, and can be renewed", async ({ page })
   await page.goto("/members");
   await page.getByRole("button", { name: /Radu P./ }).click();
   await expect(panel(page).getByRole("button", { name: "Încheie azi" })).toHaveCount(0);
-  await field(page, "Prima zi").fill("2026-12-17");
+  // Renewed from today, not from its old first day (COURTAL-359).
+  await page.getByRole("button", { name: "3 luni" }).click();
+  await expect(field(page, "Prima zi")).toHaveValue("2026-12-17");
+  await expect(field(page, "Ultima zi")).toHaveValue("2027-03-16");
   await field(page, "Ultima zi").fill("2026-12-01");
   await panel(page).getByRole("button", { name: "Salvează" }).click();
   await expect(page.getByText("Ultima zi e înaintea primei.")).toBeVisible();
@@ -143,6 +146,20 @@ test("a membership that has ended says so, and can be renewed", async ({ page })
   await panel(page).getByRole("button", { name: "Salvează" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Radu P." })).toContainText("Activ");
   expect(calendar.members.find(({ id }) => id === "m-3")?.lastDay).toBe("2027-12-16");
+});
+
+test("renewing early adds the months after the last day (COURTAL-378)", async ({ page }) => {
+  const calendar = await start(page);
+  await page.goto("/members");
+  await page.getByRole("button", { name: /Ștefan M./ }).click();
+  await expect(panel(page).getByText("Lunile se adaugă după 20 dec 2026, ultima zi de acum.")).toBeVisible();
+  await page.getByRole("button", { name: "o lună" }).click();
+  await expect(field(page, "Prima zi")).toHaveValue("2026-06-01");
+  await expect(field(page, "Ultima zi")).toHaveValue("2027-01-20");
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page)).toHaveCount(0);
+  expect(calendar.members.find(({ id }) => id === "m-2")?.lastDay).toBe("2027-01-20");
 });
 
 test("ending a membership today, and deleting one", async ({ page }) => {
@@ -182,4 +199,51 @@ test("the same number twice, something unsaved, and no answer", async ({ page })
   calendar.down = false;
   await page.getByRole("button", { name: "Încearcă din nou" }).click();
   await expect(page.getByRole("listitem")).toHaveCount(3);
+});
+
+test("a colleague's renewal is not undone, and a member they deleted can be added again (COURTAL-376)", async ({
+  page,
+}) => {
+  const calendar = await start(
+    page,
+    MEMBERS.map((member) => ({ ...member, version: "a" })),
+  );
+  await page.goto("/members");
+  await page.getByRole("button", { name: /^Ionescu D\./ }).click();
+  await field(page, "Nume").fill("Ionescu Dan");
+  calendar.members = calendar.members.map((member) =>
+    member.id === "m-1" ? { ...member, lastDay: "2027-10-31", version: "b" } : member,
+  );
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page).getByText(/^Altcineva a salvat aici între timp\./)).toBeVisible();
+  await expect(field(page, "Nume")).toHaveValue("Ionescu Dan");
+  await expect(panel(page).locator('input[name="lastDay"]')).toHaveValue("2027-10-31");
+  await expectGood(page);
+
+  calendar.members = calendar.members.filter(({ id }) => id !== "m-1");
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page).getByText(/^Altcineva a șters abonatul între timp\./)).toBeVisible();
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  await expect(panel(page)).toHaveCount(0);
+  expect(calendar.members.at(-1)).toMatchObject({ name: "Ionescu Dan", lastDay: "2027-10-31" });
+});
+
+test("a renewal offers the new price for the bookings already made (COURTAL-408)", async ({ page }) => {
+  const calendar = await start(page);
+  calendar.oldPrices = { bookings: 3, nowRon: 450, newRon: 390 };
+  await page.goto("/members");
+  await page.getByRole("button", { name: /Radu P./ }).click();
+  await page.getByRole("button", { name: "12 luni" }).click();
+  await panel(page).getByRole("button", { name: "Salvează" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Schimbi prețul rezervărilor deja făcute?" });
+  await expect(ask).toContainText(
+    "Radu P. are 3 rezervări neplătite la prețul vechi, în total 450 lei. Cu abonamentul de acum, costă 390 lei.",
+  );
+  await expectLayoutOk(page, { within: "dialog[open]" });
+  await ask.getByRole("button", { name: "Schimbă prețul" }).click();
+  await expect(page.getByText("Rezervările au prețul nou")).toBeVisible();
+  expect(calendar.changes.at(-1)).toEqual({
+    call: "POST member-prices",
+    body: { phones: ["+40700000127"], change: true },
+  });
 });

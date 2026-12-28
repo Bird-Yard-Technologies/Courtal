@@ -71,7 +71,7 @@ test.describe("The confirmation link", () => {
   test("says when the link was already used", async ({ page }) => {
     await setUp(page, { confirm: 409 });
     await page.goto("/confirm-email?token=ec_used");
-    await expect(status(page).first()).toHaveText("This link was already used.");
+    await expect(status(page).first()).toHaveText("Your email is already confirmed.");
     await expect(page.getByRole("link", { name: "Open Courtal" })).toBeVisible();
   });
 

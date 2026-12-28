@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { booking, fadedIn, setUpCalendar, spotAt, tile, TODAY } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
@@ -15,7 +15,8 @@ test.use({
 });
 
 test.beforeEach(({}, testInfo) => {
-  const projects = ["android-large", "desktop", "iphone-kit-size", "text-zoom-200"];
+  // With text at 200% a computer gets the narrow layout, which calendar-phone.spec.ts looks at.
+  const projects = ["android-large", "desktop", "iphone-kit-size"];
   test.skip(!projects.includes(testInfo.project.name), "Runs at computer sizes, once per browser engine.");
 });
 
@@ -179,6 +180,29 @@ test("a booking someone else changed is not overwritten, and the new version sho
   await open.getByRole("button", { name: "Încasat numerar" }).click();
   await expect(open.getByRole("alert")).toContainText("Altcineva a schimbat-o între timp.");
   await expect(open.getByText("Plătit")).toBeVisible();
+});
+
+test("a booking a colleague cancelled does not go without a word (COURTAL-350)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  await tile(page, "Ionescu D.").click();
+  calendar.schedule.bookings = calendar.schedule.bookings.filter((one) => one.customerName !== "Ionescu D.");
+  await card(page, "Ionescu D.").getByRole("button", { name: "Încasat numerar" }).click();
+  const status = page.getByRole("status");
+  await expect(
+    status.getByText("Rezervarea nu mai e aici. A fost anulată sau mutată. Ce ai schimbat nu s-a salvat."),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Also when nothing was pressed: the calendar asks again by itself.
+  await tile(page, "Iarina").click();
+  await expect(card(page, "Iarina")).toBeVisible();
+  calendar.schedule.bookings = calendar.schedule.bookings.filter((one) => one.customerName !== "Iarina");
+  await page.clock.runFor(31_000);
+  await expect(
+    status.getByText("Rezervarea nu mai e aici. A fost anulată sau mutată.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a WhatsApp booking appears by itself within 30 seconds", async ({ page }) => {
@@ -395,7 +419,12 @@ test("what a player did shows while the calendar is open, until someone has seen
   await expect(news).toHaveCount(0);
 
   const maria = booking(1, "15:00", "16:00", "Maria P.", { source: "whatsapp", addedBy: null });
-  const vlad = booking(2, "16:00", "17:00", "Vlad M.", { source: "app", status: "cancelled", version: 2 });
+  const vlad = booking(2, "16:00", "17:00", "Vlad M.", {
+    source: "app",
+    status: "cancelled",
+    version: 2,
+    collected: { cashRon: 0, cardRon: 120, otherRon: 0 },
+  });
   calendar.schedule.bookings = [...calendar.schedule.bookings, maria];
   calendar.schedule.cancelled = [vlad];
   calendar.schedule.playerChanges = [
@@ -404,6 +433,8 @@ test("what a player did shows while the calendar is open, until someone has seen
   ];
   await page.clock.fastForward(30_000);
   await expect(news.getByText("Maria P. a rezervat: Joi, 17 dec, 15:00, Teren 1")).toBeVisible();
+  // What a player had paid is to give back (COURTAL-413).
+  await expect(news.getByText(/Vlad M\. a anulat: .*De dat înapoi: 120 lei/)).toBeVisible();
   await expect(news.getByText("Vlad M. a anulat: Joi, 17 dec, 16:00, Teren 2")).toBeVisible();
   await expectLayoutOk(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -490,6 +521,29 @@ test("a cancelled booking comes back while its time is free", async ({ page }) =
   expect(calendar.changes.at(-1)).toEqual({ call: "POST b-1-19:00 restore", body: { version: 2 } });
 });
 
+test("a no-show, a free booking and a whole day blocked say what they are (COURTAL-362)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [
+    booking(1, "08:00", "09:00", "Vlad M.", { paid: false, noShow: true }),
+    booking(1, "15:00", "16:00", "Ana T.", { paid: false, priceRon: 0 }),
+  ];
+  calendar.schedule.blocks = [
+    { ...calendar.schedule.blocks[0], startsAt: "2026-12-16T22:00:00Z", endsAt: "2026-12-17T22:00:00Z" },
+  ];
+  await page.goto("/");
+  await expect(tile(page, "Vlad M.").getByText("Nu a venit")).toBeVisible();
+  await tile(page, "Ana T., Nimic de încasat, 15:00-16:00").click();
+  await expect(card(page, "Ana T.").getByText("Nimic de încasat")).toBeVisible();
+  await expect(card(page, "Ana T.").getByRole("button", { name: "Încasat numerar" })).toHaveCount(0);
+  await expectLayoutOk(page, { within: '[role="dialog"]' });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await tile(page, /^Blocat, .*, Toată ziua/).click();
+  await expect(page.getByRole("dialog").getByText("Toată ziua")).toBeVisible();
+});
+
 test("the day says what was collected, how, and what is left (COURTAL-333)", async ({ page }) => {
   const calendar = await setUpCalendar(page);
   calendar.schedule.bookings = [
@@ -506,10 +560,162 @@ test("the day says what was collected, how, and what is left (COURTAL-333)", asy
   await expect(page.getByText("De încasat: 0 lei")).toBeVisible();
 });
 
+test("what was collected stays when a booking gets longer or is cancelled (COURTAL-349)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [
+    booking(1, "15:00", "17:00", "Vlad M.", {
+      paid: false,
+      collected: { cashRon: 120, cardRon: 0, otherRon: 0 },
+    }),
+    booking(2, "15:00", "16:00", "Ana T.", { paidWith: "card" }),
+    booking(3, "19:00", "20:00", "Radu I.", {
+      collected: { cashRon: 180, cardRon: 0, otherRon: 0 },
+    }),
+  ];
+  await page.goto("/");
+  const total = page.getByText(/^Încasat: /);
+  await expect(total).toHaveText("Încasat: 420 lei (numerar 300 lei, card 120 lei)");
+  await expect(page.getByText("De încasat: 120 lei")).toBeVisible();
+  await expect(page.getByText("De dat înapoi: 60 lei")).toBeVisible();
+
+  // Longer: the difference is still to collect.
+  await tile(page, "Vlad M., 120 lei de încasat").click();
+  const longer = card(page, "Vlad M.");
+  await expect(longer.getByText("Încasat 120 lei din 240 lei.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await longer.getByRole("button", { name: "Încasat cu cardul" }).click();
+  await expect(tile(page, "Vlad M., Plătit")).toBeVisible();
+  await expect(total).toHaveText("Încasat: 540 lei (numerar 300 lei, card 240 lei)");
+  await page.keyboard.press("Escape");
+
+  // Shorter: the card says what to give back, until someone says that they did.
+  await tile(page, "Radu I.").click();
+  const shorter = card(page, "Radu I.");
+  await expect(shorter.getByText("Acum costă 120 lei. De dat înapoi: 60 lei.")).toBeVisible();
+  await shorter.getByRole("button", { name: "Am dat înapoi 60 lei" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Ai dat înapoi 60 lei?" })
+    .getByRole("button", { name: "Încă nu" })
+    .click();
+  await expect(shorter.getByText("Acum costă 120 lei. De dat înapoi: 60 lei.")).toBeVisible();
+  await shorter.getByRole("button", { name: "Am dat înapoi 60 lei" }).click();
+  await page.getByRole("button", { name: "Da, i-am dat" }).click();
+  await expect(shorter.getByText(/De dat înapoi/)).toHaveCount(0);
+  expect(calendar.changes.at(-1)?.body).toEqual({ version: 1, gaveBack: true, gaveBackWith: "cash" });
+  await page.keyboard.press("Escape");
+
+  // Cancelled: said before, kept in the total, and settled in the list.
+  await tile(page, "Ana T.").click();
+  await card(page, "Ana T.").getByRole("button", { name: "Anulează" }).click();
+  await expect(question(page)).toContainText("S-au încasat 120 lei pentru ea.");
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  await expect(page.getByText("De dat înapoi: 120 lei")).toBeVisible();
+  await page.getByText("O rezervare anulată").click();
+  await expectLayoutOk(page);
+  await page.getByRole("button", { name: "Am dat înapoi 120 lei, Ana T." }).click();
+  await page.getByRole("button", { name: "Da, i-am dat" }).click();
+  await expect(page.getByText(/De dat înapoi/)).toHaveCount(0);
+  await expect(page.getByText("O rezervare anulată")).toBeVisible();
+});
+
 test("any day is one choice away (COURTAL-333)", async ({ page }) => {
   await setUpCalendar(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Joi, 17 dec" })).toBeVisible();
   await page.getByLabel("Mergi la data").fill("2027-05-04");
   await expect(page.getByRole("heading", { level: 1, name: "Marți, 4 mai" })).toBeVisible();
+});
+
+test("brings back a whole cancelled series, and says which weeks are taken (COURTAL-406)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.cancelled = [
+    booking(2, "15:00", "16:00", "Grupa nouă", {
+      status: "cancelled",
+      seriesId: "series-1",
+      nextCancelled: 2,
+    }),
+  ];
+  await page.goto("/");
+  await page.getByText("O rezervare anulată").click();
+  await page.getByRole("button", { name: "Adu-le pe toate (3): Grupa nouă" }).click();
+  await expect(tile(page, "Grupa nouă")).toBeVisible();
+  await expect(
+    page.getByRole("status").getByText(/Au rămas anulate, pentru că terenul e ocupat: 24 dec/),
+  ).toBeVisible();
+});
+
+test("money taken today for another day is said next to the day's bookings (COURTAL-409)", async ({
+  page,
+}) => {
+  const calendar = await setUpCalendar(page);
+  calendar.schedule.bookings = [booking(1, "15:00", "16:00", "Vlad M.", { paidWith: "cash" })];
+  calendar.schedule.taken = [{ day: TODAY, cashRon: 240, cardRon: 120, otherRon: 0 }];
+  await page.goto("/");
+  await expect(page.getByText("Încasat: 120 lei (numerar 120 lei)")).toBeVisible();
+  await expect(
+    page.getByText("Primit azi, și pentru alte zile: 360 lei (numerar 240 lei, card 120 lei)"),
+  ).toBeVisible();
+  await expectLayoutOk(page);
+
+  // The same as the day's bookings: nothing to add.
+  calendar.schedule.taken = [{ day: TODAY, cashRon: 120, cardRon: 0, otherRon: 0 }];
+  await page.reload();
+  await expect(page.getByText("Încasat: 120 lei (numerar 120 lei)")).toBeVisible();
+  await expect(page.getByText(/Primit azi/)).toHaveCount(0);
+});
+
+test("customers leave the screen when the access was taken away (COURTAL-410)", async ({ page }) => {
+  await setUpCalendar(page);
+  await page.goto("/");
+  await tile(page, "Iarina").click();
+  const refused = {
+    status: 403,
+    contentType: "application/problem+json",
+    body: JSON.stringify({
+      type: "https://courtal.app/problems/not-a-venue-admin",
+      title: "No",
+      status: 403,
+    }),
+  };
+  await page.route("**/api/v1/management/**", (route) => route.fulfill(refused));
+  await card(page, "Iarina").getByRole("button", { name: "Anulează" }).click();
+  await question(page).getByRole("button", { name: "Anulează" }).click();
+  await expect(page.getByText(/Contul acesta nu/)).toBeVisible();
+  await expect(tile(page, "Iarina")).toHaveCount(0);
+});
+
+test("a court removed meanwhile is said once, and leaves the choices (COURTAL-410)", async ({ page }) => {
+  const calendar = await setUpCalendar(page);
+  await page.goto("/");
+  // A click does nothing until the bookings are here.
+  await expect(tile(page, "Iarina")).toBeVisible();
+  const spot = await spotAt(page, 1, "12:15");
+  await page.mouse.click(spot.x, spot.y);
+  const open = page.locator('section[role="dialog"]');
+  await open.getByLabel("Nume", { exact: true }).fill("Dan P.");
+  calendar.venue = { ...calendar.venue, courts: calendar.venue.courts.slice(1) };
+  const removed = (route: Route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/problem+json",
+      body: JSON.stringify({
+        type: "https://courtal.app/problems/court-not-found",
+        title: "No",
+        status: 404,
+      }),
+    });
+  await page.route("**/api/v1/management/bookings", removed);
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open.getByText("Teren 1 nu mai e în calendar. Alege alt teren.")).toBeVisible();
+  await expect(open.getByLabel("Nume", { exact: true })).toHaveValue("Dan P.");
+
+  // The court the form shows as chosen is the one that is sent (COURTAL-413).
+  await page.unroute("**/api/v1/management/bookings", removed);
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes.at(-1)?.body).toMatchObject({ courtId: "court-2", customerName: "Dan P." });
 });

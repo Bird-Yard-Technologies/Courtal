@@ -29,23 +29,24 @@ export function saveOrder(courtIds: string[], api: ApiClient = browserApi()) {
   );
 }
 
-/** Takes a court out. `coming`: how many bookings that have not ended are in the way. */
+/** Takes a court out. `coming`: the bookings that have not ended and are in the way. */
 export async function removeCourt(
   courtId: string,
   api: ApiClient = browserApi(),
-): Promise<Outcome<unknown> | { status: "coming"; count: number }> {
-  let count = 0;
+): Promise<Outcome<unknown> | { status: "coming"; coming: Schemas["BookingsOutside"] }> {
+  let coming: Schemas["BookingsOutside"] = { count: 0, bookings: [] };
   const outcome = await outcomeOf<unknown>(async () => {
     const answer = await api.DELETE("/api/v1/management/courts/{courtId}", {
       params: { path: { courtId } },
       headers: await csrfHeaders(api),
     });
     if (answer.response.status === 409) {
-      count = (answer.error as Schemas["CourtHasBookingsProblem"] | undefined)?.bookingCount ?? 0;
+      const refused = answer.error as Schemas["CourtHasBookingsProblem"] | undefined;
+      coming = { count: refused?.bookingCount ?? 0, bookings: refused?.bookings ?? [] };
     }
     return answer;
   });
-  return count > 0 ? { status: "coming", count } : outcome;
+  return coming.count > 0 ? { status: "coming", coming } : outcome;
 }
 
 /** The venue's own hours; a court with hours of its own keeps them. */
@@ -67,6 +68,16 @@ export type ClosedDay = Schemas["ClosedDay"];
 export function addClosedDay(body: Schemas["ClosedDayInput"], api: ApiClient = browserApi()) {
   return outcomeOf<Schemas["ClosedDaySaved"]>(async () =>
     api.POST("/api/v1/management/closed-days", { body, headers: await csrfHeaders(api) }),
+  );
+}
+
+/** Opens a whole closure again. */
+export function reopenDays(closedDayIds: string[], api: ApiClient = browserApi()) {
+  return outcomeOf<unknown>(async () =>
+    api.POST("/api/v1/management/closed-days/reopen", {
+      body: { closedDayIds },
+      headers: await csrfHeaders(api),
+    }),
   );
 }
 

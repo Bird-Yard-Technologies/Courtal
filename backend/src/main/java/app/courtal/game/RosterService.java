@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,10 +105,7 @@ public class RosterService {
         if (game.getCourt() == Court.find_later) {
             throw conflict("time-not-set", "Time not set yet", "Ask the organiser for the invite link.");
         }
-        boolean turnedDown = game.getMemberships().stream()
-                .anyMatch(m -> userId.equals(m.getUserId())
-                        && (m.getStatus() == MembershipStatus.declined || m.getStatus() == MembershipStatus.removed));
-        if (turnedDown) {
+        if (game.turnedDown(userId)) {
             throw conflict("request-declined", "Already answered", "The organiser already answered your request.");
         }
 
@@ -125,13 +123,31 @@ public class RosterService {
         }
         checkRoom(game, rows, position);
 
-        Membership m =
-                game.addMembership(MembershipRole.player, MembershipSource.public_list, MembershipStatus.requested);
+        Membership m = fromTheLine(game, userId, MembershipSource.public_list, MembershipStatus.requested);
         m.setUserId(userId);
         m.setPositionId(position);
         games.saveAndFlush(game);
         events.publishEvent(new GameEvents.JoinRequested(game.getId(), m.getId(), userId, m.getSource()));
         return m;
+    }
+
+    /**
+     * Whoever blocks an organiser no longer wants to play with them: a request still waiting is taken back, so it
+     * cannot be accepted any more (COURTAL-384). A spot they already have stays, theirs to leave.
+     */
+    @EventListener
+    @Transactional
+    public void on(Blocks.PlayerBlocked e) {
+        for (UUID gameId : games.requestedGames(e.blocker(), e.blocked())) {
+            Game game = games.lockById(gameId).orElseThrow();
+            active(game, e.blocker())
+                    .filter(m -> m.getStatus() == MembershipStatus.requested)
+                    .ifPresent(m -> {
+                        m.setStatus(MembershipStatus.left);
+                        games.saveAndFlush(game);
+                        events.publishEvent(new GameEvents.RequestCancelled(game.getId(), m.getId(), e.blocker()));
+                    });
+        }
     }
 
     /**
@@ -153,10 +169,39 @@ public class RosterService {
             signUps.leave(game, userId);
             return;
         }
-        Membership m = active(game, userId)
+        Membership m = SignUps.current(game, userId)
                 .orElseThrow(
                         () -> conflict("nothing-to-cancel", "Not in this game", "You have no spot or request here."));
         checkOn(game);
+        leave(game, m);
+    }
+
+    /**
+     * For an account that is being deleted (COURTAL-415): like {@link #leave(UUID, UUID)}, but nothing is refused, as a
+     * game they can no longer see must not keep the account.
+     */
+    @Transactional
+    void leaveForGood(UUID userId, UUID gameId) {
+        Game game = games.lockById(gameId).orElse(null);
+        if (game == null) {
+            return;
+        }
+        if (game.getGroupId() != null) {
+            signUps.leaveForGood(game, userId);
+        } else {
+            SignUps.current(game, userId).ifPresent(m -> leave(game, m));
+        }
+    }
+
+    private void leave(Game game, Membership m) {
+        UUID userId = m.getUserId();
+        if (m.getStatus() == MembershipStatus.reserve) {
+            // They only waited for a spot (COURTAL-424): nobody has to hear.
+            m.setStatus(MembershipStatus.left);
+            m.setReserveRank(null);
+            games.saveAndFlush(game);
+            return;
+        }
         boolean wasRequest = m.getStatus() == MembershipStatus.requested;
         m.setStatus(MembershipStatus.left);
         games.saveAndFlush(game);
@@ -253,6 +298,17 @@ public class RosterService {
                 || (game.getGroupId() != null && replacements.offeredTo(game.getId(), viewer));
     }
 
+    /** A new membership, or the one of somebody who was waiting for a spot and now takes one (COURTAL-424). */
+    static Membership fromTheLine(Game game, UUID userId, MembershipSource source, MembershipStatus status) {
+        Optional<Membership> waiting =
+                SignUps.current(game, userId).filter(m -> m.getStatus() == MembershipStatus.reserve);
+        waiting.ifPresent(m -> {
+            m.setStatus(status);
+            m.setReserveRank(null);
+        });
+        return waiting.orElseGet(() -> game.addMembership(MembershipRole.player, source, status));
+    }
+
     private static Optional<Membership> active(Game game, UUID userId) {
         return game.getMemberships().stream()
                 .filter(m -> m.isActive() && userId.equals(m.getUserId()))
@@ -260,7 +316,7 @@ public class RosterService {
     }
 
     /** Cancelled and past games keep their roster as it was. */
-    private void checkOn(Game game) {
+    void checkOn(Game game) {
         if (game.getStatus() == GameStatus.cancelled) {
             throw conflict("game-cancelled", "Game cancelled", "This game was cancelled.");
         }

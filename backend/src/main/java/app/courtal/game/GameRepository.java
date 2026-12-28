@@ -1,6 +1,7 @@
 package app.courtal.game;
 
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -28,4 +29,9 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT g FROM Game g WHERE g.id = :id")
     Optional<Game> lockById(UUID id);
+
+    /** The games of an organiser where a player's request waits for an answer. */
+    @Query("SELECT m.game.id FROM Membership m WHERE m.userId = :player AND m.game.organiserId = :organiser"
+            + " AND m.status = app.courtal.game.MembershipStatus.requested ORDER BY m.game.id")
+    List<UUID> requestedGames(UUID player, UUID organiser);
 }

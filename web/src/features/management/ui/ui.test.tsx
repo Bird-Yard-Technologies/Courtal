@@ -6,7 +6,7 @@ import { I18nProvider } from "@/i18n/client";
 import { messagesFor } from "@/i18n/messages";
 
 import { Button, ListField, Notice, SidePanel, TextField, type NoticeContent } from ".";
-import { NOTICE_MS } from "./Notice";
+import { closing, NOTICE_MS } from "./Notice";
 import { placeBeside } from "./SmallCard";
 
 afterEach(cleanup);
@@ -68,6 +68,35 @@ describe("the side panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(search);
   });
+
+  it("closes with Android's Back on a phone, and lets go of it when it is closed otherwise", () => {
+    const watchers: { onclose: (() => void) | null; destroy: () => void }[] = [];
+    class CloseWatcher {
+      onclose = null;
+      destroy = vi.fn();
+      constructor() {
+        watchers.push(this);
+      }
+    }
+    vi.stubGlobal("CloseWatcher", CloseWatcher);
+    let phone = false;
+    vi.stubGlobal("matchMedia", () => ({ matches: phone }));
+    open();
+    expect(watchers).toHaveLength(0);
+    cleanup();
+
+    phone = true;
+    open();
+    act(() => watchers[0].onclose!());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText("Calendar"));
+    expect(watchers).toHaveLength(1);
+
+    fireEvent.click(opener());
+    fireEvent.click(screen.getByRole("button", { name: "Închide" }));
+    expect(watchers[1].destroy).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("the small card's place", () => {
@@ -100,7 +129,7 @@ describe("the message", () => {
   const notice: NoticeContent = { id: 1, message: "Salvat", undo: { label: "Renunță", onUndo } };
   function Screen() {
     const [shown, setShown] = useState<NoticeContent | null>(notice);
-    return <Notice notice={shown} onClose={() => setShown(null)} />;
+    return <Notice notice={shown} onClose={(id) => setShown(closing(id))} />;
   }
 
   it("is announced, and goes away by itself", () => {
@@ -119,6 +148,13 @@ describe("the message", () => {
     fireEvent.blur(screen.getByRole("button", { name: "Renunță" }));
     act(() => void vi.advanceTimersByTime(NOTICE_MS));
     expect(screen.queryByText("Salvat")).toBeNull();
+  });
+
+  it("never closes the one that came after it", () => {
+    const next: NoticeContent = { id: 2, message: "Anulat" };
+    expect(closing(1)(notice)).toBeNull();
+    expect(closing(1)(next)).toBe(next);
+    expect(closing(1)(null)).toBeNull();
   });
 
   it("takes back what was done", () => {

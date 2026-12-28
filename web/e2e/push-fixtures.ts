@@ -153,6 +153,7 @@ const TYPES = [
   "player_left",
   "player_joined",
   "removed_from_game",
+  "added_to_game",
   "game_reminder",
   "confirm_reminder",
   // COURTAL-177: groups and their sign-up.

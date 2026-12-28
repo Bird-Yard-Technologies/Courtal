@@ -15,7 +15,8 @@ test.use({
 });
 
 test.beforeEach(({}, testInfo) => {
-  const projects = ["android-large", "desktop", "iphone-kit-size", "text-zoom-200"];
+  // With text at 200% a computer gets the narrow layout, which calendar-phone.spec.ts looks at.
+  const projects = ["android-large", "desktop", "iphone-kit-size"];
   test.skip(!projects.includes(testInfo.project.name), "Runs at computer sizes, once per browser engine.");
 });
 
@@ -75,6 +76,36 @@ test("finds a booking by a part of the name and opens its day with its card", as
   expect(addresses.filter((address) => address.includes("muresan"))).toEqual([]);
 });
 
+test("says when there are more than it shows (COURTAL-352)", async ({ page }) => {
+  const { calendar } = await setUp(page);
+  calendar.elsewhere = Array.from({ length: 11 }, (_, i) => ({
+    ...TOMORROW,
+    id: `b-${i}`,
+    customerName: `Ion ${i}`,
+  }));
+  await field(page).fill("ion ");
+  await page.clock.runFor(500);
+  await expect(results(page)).toHaveCount(10);
+  await page.getByRole("button", { name: "Arată mai multe" }).click();
+  await page.clock.runFor(100);
+  // And the one on the day shown.
+  await expect(results(page)).toHaveCount(12);
+  await expect(page.getByRole("button", { name: "Arată mai multe" })).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await field(page).fill("ion 10");
+  await page.clock.runFor(500);
+  await expect(results(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Arată mai multe" })).toHaveCount(0);
+
+  // The arrows go past the last one shown (COURTAL-391).
+  await field(page).fill("io");
+  await page.clock.runFor(500);
+  await expect(results(page)).toHaveCount(10);
+  for (let i = 0; i < 11; i += 1) await page.keyboard.press("ArrowDown");
+  await page.clock.runFor(100);
+  await expect(results(page).nth(10)).toHaveAttribute("aria-selected", "true");
+});
+
 test("finds a booking by phone with the keyboard, on the day shown", async ({ page }) => {
   const { calendar, addresses } = await setUp(page);
   await field(page).focus();
@@ -124,4 +155,18 @@ test("says when nobody has the name, and when the search did not work", async ({
   // A click elsewhere puts the answer away.
   await page.getByRole("heading", { level: 1 }).click();
   await expect(page.getByRole("search").getByText("Nu a mers. Încearcă din nou.")).toHaveCount(0);
+});
+
+test("finds a cancelled booking, and shows it with its number (COURTAL-405)", async ({ page }) => {
+  const { calendar } = await setUp(page);
+  calendar.schedule.cancelled = [
+    booking(2, "15:00", "16:00", "Pop Anca", { status: "cancelled", customerPhone: "+40700000188" }),
+  ];
+  await page.reload();
+  await expect(tile(page, "Iarina")).toBeVisible();
+  await field(page).fill("pop anca");
+  await expect(results(page)).toHaveText([/15:00-16:00, Teren 2\. Anulată$/]);
+  await results(page).first().click();
+  await expect(page.getByRole("link", { name: "0700 000 188" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adu înapoi rezervarea: Pop Anca" })).toBeVisible();
 });

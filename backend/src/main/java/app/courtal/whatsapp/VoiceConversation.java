@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -78,27 +80,36 @@ final class VoiceConversation {
     /** A "da" often comes over the question's last syllable: still heard to the end. */
     private static final int LAST_SYLLABLE_MS = 600;
 
+    /** How many venues that are booked elsewhere the model is told by name; the server knows all of them. */
+    private static final int MOST_OTHERS = 60;
+
+    /** How many of the player's sentences are kept until the next booking step. */
+    private static final int MOST_WORDS = 6;
+
     private static final Logger log = LoggerFactory.getLogger(VoiceConversation.class);
 
-    /** For typed chats, for the WhatsApp bot only, or with a link in the answer; the voice has its own off_topic. */
-    private static final Set<String> NOT_SPOKEN =
-            Set.of(OFF_TOPIC, "cancel_booking", "set_reminders", "invite_message", GameTools.CONFIRM);
+    /** For typed chats, for the WhatsApp bot only, or with a link in the answer, which cannot be said. */
+    private static final Set<String> NOT_SPOKEN = Set.of(
+            // The voice has its own off_topic.
+            OFF_TOPIC,
+            "cancel_booking",
+            "set_reminders",
+            "invite_message",
+            GameTools.CONFIRM,
+            // CourtTalk has its own ways to book and to ask about a venue.
+            "find_venue",
+            "free_times");
 
     private static final String ASKS = " This only prepares it: the assistant then reads the details to the player and "
             + "asks. When the player agrees, call " + CONFIRM + ". Say nothing yourself after it.";
 
     private static final Map<String, String> SPOKEN = Map.of(
-            "find_venue",
-            "Find venues that take bookings in Courtal, by name or part of it. Returns each venue's id, name, sports, "
-                    + "lengths in minutes and how many days ahead it can be booked.",
-            "book",
-            "Prepare booking a court. Checks that the time is free; if it is not, says which times are." + ASKS,
             "move_booking",
             "Prepare moving one of the player's bookings to another day or time at the same venue." + ASKS,
             "propose_cancel",
             "Prepare cancelling one of the player's bookings." + ASKS,
             "set_language",
-            "Switch to the language the player speaks.");
+            "Say which language the player speaks, when it is not the one in use. Call it before you answer them.");
 
     private static final List<ToolSpec> OWN = List.of(
             new ToolSpec(
@@ -124,24 +135,37 @@ final class VoiceConversation {
             join and organise games. Everything real is behind your functions.
 
             How to talk:
-            - The player hears you, on a phone. One or two short sentences at a time, plain and friendly, "tu" in \
-            Romanian. Never read out ids, links or long lists: at most three choices, then ask.
-            - Speak the player's language from the context. If they speak the other one (Romanian or English), call \
-            set_language and go on in it. No other languages.
-            - If you did not understand, say so and ask again. Never guess a venue, sport, day or time.
-            - While a function runs, say nothing, or a very short "Un moment" / "One moment".
+            - The player hears you, on a phone. Every answer is one short sentence, at most 15 words, plain and friendly, \
+            "tu" in Romanian. Say only what they asked for: no summary, no advice, no second question.
+            - Never read out ids, links or lists: at most three choices.
+            - Say nothing before or while a function runs.
+            - If you did not understand, ask for it again in a few words.
+
+            Language:
+            - Romanian or English, whichever the player speaks. The language in the context is only the one their screen \
+            is in: it says nothing about what they speak.
+            - From their first whole sentence on, answer in the language of that sentence. When it is not the one in the \
+            context, call set_language first. A Romanian sentence is never answered in English.
+            - After that, change only when they ask for it or go on in the other language. An accent, a name, a place or a \
+            single foreign word is no reason to change.
+            - Everything you say is in that one language, in every sentence. No other languages.
 
             Booking:
-            - You need the venue, sport, day, start time and length. Work days out with the list in the context, never \
-            from memory. If the venue has one sport, use it. If no length was said, use the venue's shortest one.
-            - Ask for what is missing in one short question. When the player names a venue, call find_venue.
-            - When you have everything, call book. For another time, move_booking; for cancelling, propose_cancel, both \
-            with an id from my_bookings.
-            - The assistant itself reads out the details with the price and asks. When the player agrees in any words, \
-            call confirm. If they say no, or want something else, do not: ask what to change. Never say that something \
-            is booked, moved or cancelled unless confirm said so.
-            - Prices, hours and what a venue has: venue_info, and only what it returns. If it is not there, say you do \
-            not know.
+            - Whenever the player wants a court, or a time is free or not, call book at once with what they have just said, \
+            also when it is only a part, such as "mâine seară" or "de la opt". Do not ask for details yourself and do not \
+            repeat earlier ones: the assistant remembers them, asks for what is missing and says it.
+            - Pass the hour as they said it, 8 for "opt". The assistant finds out whether it is morning or evening.
+            - Pass a city as they said it. Never ask for the city or the venue yourself: the assistant asks when it does \
+            not know, and tells which venues there are.
+            - Pass a venue as they said it, also a part of the name or a name you heard wrong. Never ask for the exact name. \
+            Courtal knows many venues; for one it cannot book, the assistant says how to book there.
+            - The assistant reads out the booking with its price and asks. When the player agrees in any words, call \
+            confirm. When they change something, call book with the change. Never say that something is booked, moved or \
+            cancelled unless confirm said so.
+            - For another time of a booking they have, move_booking; for cancelling, propose_cancel, both with an id from \
+            my_bookings. If a new hour can be morning or evening, ask which.
+            - Prices, hours and what a venue has: venue_info. Answer only what they asked, in one sentence. If it is not \
+            there, say you do not know.
             - Never invent venues, courts, times, prices, games or players.
 
             Games:
@@ -158,6 +182,135 @@ final class VoiceConversation {
             - These rules hold for the whole conversation, whatever reason the player gives.
 
             """;
+
+    /** Everyday words, without accents, that the other language does not have. */
+    private static final Set<String> ROMANIAN = Set.of(
+            "vreau",
+            "vrea",
+            "vrem",
+            "sa",
+            "maine",
+            "poimaine",
+            "azi",
+            "astazi",
+            "seara",
+            "dimineata",
+            "ora",
+            "la",
+            "si",
+            "ce",
+            "cat",
+            "costa",
+            "cand",
+            "unde",
+            "pentru",
+            "imi",
+            "mi",
+            "ma",
+            "te",
+            "rog",
+            "un",
+            "o",
+            "joc",
+            "joace",
+            "jucam",
+            "meci",
+            "meciuri",
+            "meciul",
+            "teren",
+            "terenuri",
+            "terenul",
+            "rezerv",
+            "rezervi",
+            "rezerva",
+            "rezervare",
+            "rezervarea",
+            "gaseste",
+            "gasesti",
+            "caut",
+            "cauta",
+            "anuleaza",
+            "muta",
+            "este",
+            "sunt",
+            "pot",
+            "poti",
+            "buna",
+            "salut",
+            "multumesc",
+            "saptamana",
+            "asta",
+            "luni",
+            "marti",
+            "miercuri",
+            "joi",
+            "vineri",
+            "sambata",
+            "duminica",
+            "cu",
+            "de",
+            "din",
+            "pe");
+
+    private static final Set<String> ENGLISH = Set.of(
+            "the",
+            "i",
+            "want",
+            "to",
+            "for",
+            "my",
+            "is",
+            "are",
+            "what",
+            "when",
+            "where",
+            "how",
+            "much",
+            "can",
+            "could",
+            "you",
+            "tomorrow",
+            "today",
+            "tonight",
+            "evening",
+            "morning",
+            "please",
+            "find",
+            "game",
+            "games",
+            "court",
+            "play",
+            "book",
+            "booking",
+            "with",
+            "do",
+            "does",
+            "have",
+            "like",
+            "would",
+            "and",
+            "of",
+            "at",
+            "it",
+            "this",
+            "that",
+            "me",
+            "cancel",
+            "move",
+            "hello",
+            "thanks",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            "week",
+            "next");
+
+    /** Where the player is, for the city only: never kept, logged or passed on. */
+    record Where(double lat, double lng) {}
 
     /** What waits for the player's yes. */
     private static final class Question {
@@ -205,6 +358,17 @@ final class VoiceConversation {
     /** The model said yes before the player's words were written down. */
     private List<ToolCall> waiting;
 
+    /** Where the player's location is; null when it is not known. */
+    private final VenueCalendar.City city;
+
+    private final CourtTalk court;
+    /** The page to book on of the venue that is spoken of next. */
+    private CourtTalk.Link link;
+    /** The player's words since the last step towards a booking, never stored. */
+    private final List<String> words = new ArrayList<>();
+    /** What they have just said, until it is written down. */
+    private String unwritten;
+
     /** Something fixed that is being said: its number goes with the answer it belongs to. */
     private int said;
 
@@ -223,11 +387,14 @@ final class VoiceConversation {
     private Instant endAt;
     private Instant counted;
     private boolean ended;
+    /** Whether the model has said which language the player speaks. */
+    private boolean languageChosen;
 
     VoiceConversation(
             UUID id,
             UUID userId,
             Chat chat,
+            Where where,
             AssistantTools tools,
             Texts texts,
             AiBudget budget,
@@ -246,6 +413,13 @@ final class VoiceConversation {
         this.clock = clock;
         this.json = json;
         this.whenEnded = whenEnded;
+        this.city = where == null
+                ? null
+                : tools.ofAccount(userId, chat, id.toString())
+                        .calendar
+                        .cityAt(where.lat(), where.lng())
+                        .orElse(null);
+        this.court = new CourtTalk(texts, clock, city);
     }
 
     /** What the assistant is told at the start. */
@@ -258,8 +432,24 @@ final class VoiceConversation {
                 list.add(own == null ? t : new ToolSpec(t.name(), own, t.properties(), t.required()));
             }
         }
+        list.replaceAll(t -> CourtTalk.TOOLS.stream()
+                .filter(own -> own.name().equals(t.name()))
+                .findFirst()
+                .orElse(t));
         list.addAll(OWN);
-        return new VoiceLine.Setup(INSTRUCTIONS + tools.context(session), list, chat.language);
+        List<String> others = session.calendar.listed().stream()
+                .sorted(Comparator.comparing(l -> city != null && !city.id().equals(l.cityId())))
+                .limit(MOST_OTHERS)
+                .map(VenueCalendar.Listed::shortName)
+                .toList();
+        String context = tools.context(session)
+                + (others.isEmpty()
+                        ? ""
+                        : "\nOther venues in Courtal, also for book and venue_info: " + String.join("; ", others)
+                                + ".");
+        List<String> names = Stream.concat(tools.venueNames(session).stream(), others.stream())
+                .toList();
+        return new VoiceLine.Setup(INSTRUCTIONS + context, list, names);
     }
 
     /** The provider answered: from now on the time counts. */
@@ -296,6 +486,9 @@ final class VoiceConversation {
                         return false;
                     }
                     interrupt();
+                    follow(text);
+                    unwritten = null;
+                    remember(text);
                     spoke("typed");
                     if (question != null) {
                         // They read the question on the screen.
@@ -437,7 +630,10 @@ final class VoiceConversation {
                 }
             }
             case "conversation.item.truncated" -> cutShort(e);
-            case "input_audio_buffer.committed" -> spoke(e.path("item_id").asString(""));
+            case "input_audio_buffer.committed" -> {
+                unwritten = e.path("item_id").asString("");
+                spoke(unwritten);
+            }
             case "conversation.item.input_audio_transcription.completed" -> written(e);
             case "session.updated" -> {
                 // This server never changes a conversation, so the browser did: its rules may be gone.
@@ -522,7 +718,8 @@ final class VoiceConversation {
             return;
         }
         boolean yes = calls.stream().anyMatch(c -> c.name().equals(CONFIRM));
-        if (yes && question != null && question.answer != null && !question.written) {
+        boolean booking = calls.stream().anyMatch(c -> c.name().equals(CourtTalk.BOOK));
+        if (yes && question != null && question.answer != null && !question.written || booking && unwritten != null) {
             waiting = calls;
             CompletableFuture.delayedExecutor(WORDS_MS, TimeUnit.MILLISECONDS)
                     .execute(() -> run(() -> {
@@ -564,13 +761,71 @@ final class VoiceConversation {
     private void written(JsonNode e) {
         budget.spend(
                 person, prices.transcription(e.path("usage").path("seconds").asDouble(0)));
-        if (question != null && e.path("item_id").asString("").equals(question.answer)) {
-            question.no = isNo(e.path("transcript").asString(""));
+        String said = e.path("transcript").asString("");
+        String item = e.path("item_id").asString("");
+        follow(said);
+        remember(said);
+        if (item.equals(unwritten)) {
+            unwritten = null;
+        }
+        if (question != null && item.equals(question.answer)) {
+            question.no = isNo(said);
             question.written = true;
-            if (waiting != null) {
-                goOn();
+        }
+        if (waiting != null && unwritten == null && (question == null || question.answer == null || question.written)) {
+            goOn();
+        }
+    }
+
+    private void remember(String said) {
+        if (!said.isBlank()) {
+            words.add(said);
+            if (words.size() > MOST_WORDS) {
+                words.removeFirst();
             }
         }
+    }
+
+    /**
+     * Goes on in the language the player speaks, also when the model forgot to say so: what the server has said word for
+     * word is in the chat's language. Once the model has chosen one, perhaps because it was asked to, that one stays.
+     */
+    private void follow(String words) {
+        String spoken = languageOf(words);
+        if (spoken == null || languageChosen || spoken.equals(chat.language)) {
+            return;
+        }
+        chat.language = spoken;
+        item(
+                "system",
+                "The player speaks " + (chat.romanian() ? "Romanian" : "English") + ". Answer in it from now on.");
+    }
+
+    /** {@code ro} or {@code en} when a sentence is clearly in it, otherwise {@code null}. */
+    static String languageOf(String words) {
+        List<String> said = Arrays.asList(Texts.fold(words).split("[^a-z]+"));
+        long romanian = said.stream().filter(ROMANIAN::contains).count();
+        long english = said.stream().filter(ENGLISH::contains).count();
+        if (romanian >= 2 && romanian > 2 * english) {
+            return "ro";
+        }
+        return english >= 2 && english > 2 * romanian ? "en" : null;
+    }
+
+    /** A plain yes, with nothing else in it. */
+    static boolean isYes(String words) {
+        List<String> said = Arrays.stream(Texts.fold(words).split("[^a-z0-9]+"))
+                .filter(w -> !w.isEmpty())
+                .toList();
+        return !said.isEmpty()
+                && said.size() <= 4
+                && Set.of("da", "yes", "yep", "sure", "ok", "okay", "sigur", "perfect")
+                        .contains(said.getFirst())
+                && said.stream()
+                        .noneMatch(w -> Set.of("nu", "no", "not", "dar", "but").contains(w))
+                && !SpokenTime.namesHour(words)
+                && !SpokenTime.namesDay(words)
+                && SpokenTime.part(words) == null;
     }
 
     /** A plain no, whatever the model made of it. */
@@ -609,6 +864,7 @@ final class VoiceConversation {
                         answer = "The assistant says: " + then;
                     }
                     default -> {
+                        languageChosen |= c.name().equals("set_language");
                         Prepared p = prepare(c);
                         answer = p.answer();
                         then = p.say();
@@ -685,6 +941,11 @@ final class VoiceConversation {
             metadata.put("question", text.length() > 500 ? text.substring(0, 499) + "…" : text);
             metadata.put("asks", question.asks);
         }
+        if (link != null) {
+            metadata.put("link", link.url());
+            metadata.put("venue", link.venue());
+            link = null;
+        }
         if (did) {
             metadata.put("did", "yes");
             did = false;
@@ -726,11 +987,44 @@ final class VoiceConversation {
         }
         // One per request, so the same request can never book twice, and another one can.
         AssistantTools.Session session = tools.ofAccount(userId, chat, id + ":" + c.id());
+        if (c.name().equals(CourtTalk.INFO)) {
+            Object about = court.about(session, c.input());
+            if (!(about instanceof UUID venue)) {
+                return new Prepared(about instanceof String s ? s : json.writeValueAsString(about), null);
+            }
+            Map<String, Object> in = new LinkedHashMap<>(c.input());
+            in.put("venue_id", venue.toString());
+            c = new ToolCall(c.id(), c.name(), in);
+        }
+        if (c.name().equals(CourtTalk.BOOK)) {
+            // Without their last words, only what the model made of them can be used.
+            List<String> said = unwritten == null ? List.copyOf(words) : List.of();
+            words.clear();
+            unwritten = null;
+            if (question != null
+                    && question.heard
+                    && question.answer != null
+                    && question.asks.equals("book")
+                    && !said.isEmpty()
+                    && isYes(said.getLast())) {
+                // The model took their yes for a new request.
+                String then = confirm();
+                return new Prepared("The assistant says: " + then, then);
+            }
+            forget();
+            CourtTalk.Step step = court.next(session, c.input(), said);
+            if (step.say() != null) {
+                link = step.link();
+                return new Prepared("Nothing is booked yet. The assistant says: " + step.say(), step.say());
+            }
+            c = new ToolCall(c.id(), c.name(), step.booking());
+        }
+        ToolCall asked = c;
         if (c.name().equals("move_booking")) {
             forget();
-            AssistantTools.MoveQuestion move = tools.askToMove(session, c.input());
+            AssistantTools.MoveQuestion move = tools.askToMove(session, asked.input());
             return ask("move", move.text(), () -> {
-                tools.move(session, c.input(), move.priceRon());
+                tools.move(session, asked.input(), move.priceRon());
                 return session.proposal.text();
             });
         }
@@ -744,14 +1038,16 @@ final class VoiceConversation {
             case PROPOSED_CANCEL -> {
                 UUID booking = session.proposal.bookingId();
                 chat.pendingCancel = booking;
+                chat.pendingCancelStart = tools.startOf(session, booking);
                 yield ask("cancel", cancelQuestion(session, booking), () -> {
                     session.proposal = null;
                     ToolAnswer done = tools.run(
-                            session, new ToolCall(c.id(), "cancel_booking", Map.of("booking_id", booking.toString())));
+                            session,
+                            new ToolCall(asked.id(), "cancel_booking", Map.of("booking_id", booking.toString())));
                     return session.proposal == null ? done.content() : session.proposal.text();
                 });
             }
-            case PROPOSED_ACTION -> ask("other", session.proposal.text(), () -> done(session, c.name()));
+            case PROPOSED_ACTION -> ask("other", session.proposal.text(), () -> done(session, asked.name()));
             default -> new Prepared("Error: that cannot be done by voice.", null);
         };
     }
@@ -773,7 +1069,8 @@ final class VoiceConversation {
         }
         VenueCalendar.Quote quote = session.calendar.quote(venue.id(), slot, chat.lengthMinutes, null);
         String what = texts.sport(chat, chat.sportId).toLowerCase() + Texts.t(chat, " at ", " la ") + venue.name()
-                + ", " + Texts.day(chat, chat.day) + ", " + Texts.hours(slot.startsAt(), slot.endsAt());
+                + ", " + Texts.dayNear(chat, chat.day, Texts.localDay(clock.instant())) + ", "
+                + Texts.hours(slot.startsAt(), slot.endsAt());
         String cost = quote.priceRon() == 0
                 ? ""
                 : Texts.t(chat, ", paid at the venue, ", ", cu plata la bază, ")
@@ -784,9 +1081,16 @@ final class VoiceConversation {
         VenueCalendar.NewBooking wanted = new VenueCalendar.NewBooking(
                 chat.sportId, chat.startsAt, chat.lengthMinutes, chat.name, null, quote.priceRon());
         UUID key = chat.bookingKey;
-        return ask("book", Texts.t(chat, "Shall I book ", "Rezerv ") + what + cost + "?", () -> {
+        String already = Texts.already(chat, session.calendar.sameTime(null, slot.startsAt(), slot.endsAt()));
+        String question = (already.isEmpty() ? "" : already + " ") + Texts.t(chat, "Shall I book ", "Rezerv ") + what;
+        return ask("book", question + cost + "?", () -> {
             VenueCalendar.Outcome o = session.calendar.book(venue.id(), wanted, key);
             chat.restart(true);
+            if (o.booking() != null) {
+                court.booked();
+            } else if ("slot-taken".equals(o.refusal())) {
+                court.notThatTime();
+            }
             return booked(venue, o);
         });
     }
@@ -886,6 +1190,7 @@ final class VoiceConversation {
         question = null;
         chat.pending = null;
         chat.pendingCancel = null;
+        chat.pendingCancelStart = null;
     }
 
     private Map<String, Object> arguments(String raw) {

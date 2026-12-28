@@ -4,7 +4,6 @@ import { messagesFor } from "@/i18n/messages";
 
 import type { GameDetail, PlayerSummary } from "./detail";
 import {
-  canEditYet,
   doneText,
   isMine,
   memberProblem,
@@ -132,6 +131,11 @@ describe("the organiser sheet", () => {
     expect(isMine(mine({ myStatus: null }))).toBe(false);
   });
 
+  it("does not count who left late: their place is free again (COURTAL-419)", () => {
+    const game = mine({ players: [ME, player({ leftLate: true })], spotsOpen: 1 });
+    expect(organiserInfo(game, en.ref, en.t, "en", TODAY).at(-1)?.value).toBe("1 of 2");
+  });
+
   it("shows When, Format, Level and Players as in the screenshot", () => {
     expect(organiserInfo(mine(), en.ref, en.t, "en", TODAY)).toEqual([
       { key: "when", label: "When", value: "Sat 12 Dec, 19:00-20:30" },
@@ -173,6 +177,9 @@ describe("the organiser sheet", () => {
   it("labels the game Private, or Open to everyone", () => {
     expect(visibilityLabel(mine(), en.t)).toBe("Private");
     expect(visibilityLabel(mine({ openToEveryone: true }), en.t)).toBe("Open to everyone");
+    expect(visibilityLabel(mine({ openToEveryone: true, startsAt: null }), en.t)).toBe(
+      "Open to everyone once it has a time",
+    );
     expect(visibilityLabel(mine({ openToEveryone: null }), en.t)).toBe("Private");
     expect(visibilityLabel(mine({ openToEveryone: true }), ro.t)).toBe("Deschis tuturor");
   });
@@ -348,11 +355,5 @@ describe("what the organiser is told", () => {
     }
     expect(memberProblem(undefined, "Andrei", en.t)).toBe("That did not work. Try again.");
     expect(memberProblem(type("something-new"), "Andrei", en.t)).toBe("That did not work. Try again.");
-  });
-
-  it("can edit a game whose other players were all added by name, and not yet one someone joined", () => {
-    expect(canEditYet([ME])).toBe(true);
-    expect(canEditYet([ME, player({ userId: null, guest: true })])).toBe(true);
-    expect(canEditYet(mine().players)).toBe(false);
   });
 });

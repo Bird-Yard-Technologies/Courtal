@@ -8,12 +8,17 @@ import {
   differs,
   draftOf,
   inputOf,
+  myPaidLine,
+  paidLine,
+  paidList,
   payToLine,
-  priceDigits,
+  priceOf,
+  priceText,
   requestsSentText,
   revolutLink,
   shareOf,
   showsAttendance,
+  someoneOwes,
   splitLine,
   type CostSplit,
   type MyPayment,
@@ -63,9 +68,22 @@ describe("the share", () => {
 
 describe("the price field", () => {
   it("keeps only digits, without leading zeros", () => {
-    expect(priceDigits("2a0,0 RON")).toBe("200");
-    expect(priceDigits("0050")).toBe("50");
-    expect(priceDigits("0")).toBe("0");
+    expect(priceText("2a00 RON")).toBe("200");
+    expect(priceText("0050")).toBe("50");
+    expect(priceText("0")).toBe("0");
+  });
+
+  it("never makes another number of a comma or a dot (COURTAL-381)", () => {
+    const priceFor = (typed: string) => priceOf({ ...draftOf(split()), price: priceText(typed) });
+    expect(priceFor("85,50")).toBe(86);
+    expect(priceFor("85.50")).toBe(86);
+    expect(priceFor("85,00")).toBe(85);
+    expect(priceFor("85,")).toBe(85);
+    expect(priceFor("1.200")).toBe(1200);
+    expect(priceFor("1.200,50")).toBe(1201);
+    expect(priceFor("0,00")).toBeNull();
+    expect(priceFor(",")).toBeNull();
+    expect(shareOf("85,50", 2)).toBe(43);
   });
 });
 
@@ -83,6 +101,13 @@ describe("the draft", () => {
       method: "transfer",
       details: { revolut: "", transfer: "RO49AAAA1B31007593840000" },
     });
+  });
+
+  it("starts at the booked court's price until one is saved", () => {
+    expect(draftOf(split(), 150).price).toBe("150");
+    expect(draftOf(split({ priceRon: 120 }), 150).price).toBe("120");
+    expect(draftOf(split(), 0).price).toBe("");
+    expect(draftOf(split(), undefined).price).toBe("");
   });
 
   it("saves only a price the API takes, from 1 to 10000 RON", () => {
@@ -174,5 +199,46 @@ describe("the attendance list (COURTAL-165)", () => {
       expect(en.gameSheet.attendance[value]).toBeTruthy();
       expect(ro.gameSheet.attendance[value]).toBeTruthy();
     }
+  });
+});
+
+describe("what someone paid when the share changed (COURTAL-395)", () => {
+  it("says what to give back or what is still to pay, to both", () => {
+    expect(paidLine({ paidRon: 150, differenceRon: 50 }, ro.gameSheet)).toBe(
+      "A plătit 150 RON, îi dai înapoi 50 RON",
+    );
+    expect(paidLine({ paidRon: 100, differenceRon: -50 }, en.gameSheet)).toBe(
+      "Paid 100 RON, 50 RON still to pay",
+    );
+    const more = payment({ paid: true, paidRon: 150, differenceRon: 50 });
+    expect(myPaidLine(more, en.gameSheet)).toBe("You paid 150 RON. Andrei gives you back 50 RON.");
+    const less = payment({ paid: true, paidRon: 100, differenceRon: -50 });
+    expect(myPaidLine(less, ro.gameSheet)).toBe("Ai plătit 100 RON. Mai ai de dat 50 RON.");
+  });
+
+  it("lists who has paid, and knows whether anybody still owes something", () => {
+    const player = (changes: Partial<CostSplit["players"][number]>) =>
+      ({
+        firstName: "Elena",
+        userId: "u1",
+        inSplit: true,
+        paid: false,
+        ...changes,
+      }) as CostSplit["players"][number];
+    const players = [
+      player({ paid: true, paidRon: 60, differenceRon: 0 }),
+      player({ firstName: "Ana", paid: true }),
+      player({ firstName: "Radu", userId: null }),
+    ];
+    expect(paidList({ players }, ro.gameSheet)).toBe("Elena 60 RON, Ana");
+    expect(someoneOwes({ players })).toBe(false);
+    expect(someoneOwes({ players: [...players, player({})] })).toBe(true);
+    expect(someoneOwes({ players: [player({ paid: true, paidRon: 50, differenceRon: -30 })] })).toBe(true);
+  });
+
+  it("says nothing when it matches, or when what they paid is not known", () => {
+    expect(paidLine({ paidRon: 150, differenceRon: 0 }, en.gameSheet)).toBeNull();
+    expect(paidLine({}, en.gameSheet)).toBeNull();
+    expect(myPaidLine(payment({ paid: true }), en.gameSheet)).toBeNull();
   });
 });

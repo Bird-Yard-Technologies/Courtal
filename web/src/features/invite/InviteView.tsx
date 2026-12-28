@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { SPORT_IMAGES, type SportId } from "@/components/cards/sport-images";
 import { Wordmark } from "@/components/chrome/Wordmark";
@@ -10,31 +10,38 @@ import { Button, buttonClassName, RadioGroup, TimeTile } from "@/components/cont
 import { format } from "@/i18n/messages";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { browserApi } from "@/lib/api/browser";
+import { bucharestDate, bucharestTime } from "@/lib/dates";
+import { rememberJoin, takeJoin } from "@/lib/join-later";
 import { isLanguage } from "@/lib/language";
 import type { InviteReference } from "@/lib/reference";
 import { navigation, signedInHint } from "@/lib/session";
 import { welcomeAddress } from "@/lib/session-paths";
+import { ConfirmEmailToHear } from "@/features/auth/ConfirmEmailLine";
 import { SIGN_UP_SHEET } from "@/features/auth/sheet-names";
 
 import {
   calendarUrl,
   cleanPick,
+  type Invite,
   inviteAddress,
   inviteState,
+  type InviteState,
+  isPast,
   joinBody,
   joinedLine,
   joinLabel,
   mapsUrl,
+  type Pick,
   spotRows,
   spotsLeft,
   timeTiles,
   venueLine,
+  waitPosition,
   whenLine,
-  type Invite,
-  type InviteState,
-  type Pick,
 } from "./invite";
-import { joinInvite, loadInvite } from "./invite-api";
+import { SameTime } from "../booking/SameTime";
+
+import { joinInvite, loadInvite, stopWaiting, waitInvite } from "./invite-api";
 import styles from "./invite.module.css";
 
 const noSubscribe = () => () => {};
@@ -94,10 +101,13 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
   // Join game leaves the page once the visitor is in: the keyboard goes on from "You're in.".
   useEffect(() => {
-    if (joined) doneTitle.current?.focus();
+    if (!joined) return;
+    doneTitle.current?.focus({ preventScroll: true });
+    // In the middle: the buttons at the bottom of a short phone would cover it.
+    doneTitle.current?.scrollIntoView({ block: "center" });
   }, [joined]);
 
-  /** Reads the invite again after the API refused a join: the game changed while the page was open. */
+  /** Reads the invite again: I joined, or the API refused because the game changed while the page was open. */
   async function refresh(): Promise<Invite | null> {
     const loaded = await loadInvite(browserApi(), code, language);
     if (loaded.kind === "ok") setInvite(loaded.invite);
@@ -105,44 +115,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     return loaded.kind === "ok" ? loaded.invite : null;
   }
 
-  // The server read the invite as a signed-out visitor. A signed-in one reads it again here, and the
-  // answer says whether they are already in.
-  useEffect(() => {
-    let current = true;
-    const read = () => {
-      if (!signedInHint()) return;
-      void loadInvite(browserApi(), code, language).then((loaded) => {
-        if (!current) return;
-        if (loaded.kind === "ok") setInvite(loaded.invite);
-        if (loaded.kind === "missing") setGone(true);
-      });
-    };
-    read();
-    // A page the browser kept while the visitor signed up comes back as it was: read it again.
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) read();
-    };
-    window.addEventListener("pageshow", restored);
-    return () => {
-      current = false;
-      window.removeEventListener("pageshow", restored);
-    };
-  }, [code, language]);
-
-  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
-
   const chosen = cleanPick(invite, pick);
-  const body = joinBody(invite, chosen);
-  const state = ended ?? inviteState(invite, now === null ? undefined : new Date(now));
-  const mine = joined ?? invite.myStatus;
-  const organiser = mine === "organiser";
-  // Anything else the API calls my place in the game counts as being in.
-  const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
-  const rows = spotRows(invite, reference, t, language);
-  const left = spotsLeft(invite, t, language);
-  const tiles = timeTiles(invite, reference);
-  const closed = state === "cancelled" || state === "past";
-  const choosing = !closed && !place && (state === "open" || organiser);
 
   function toWelcome(expired: boolean) {
     const { pathname } = window.location;
@@ -156,19 +129,16 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
     navigation.open(address);
   }
 
-  async function join() {
-    if (!body || busy) return;
-    if (!signedInHint()) {
-      toWelcome(false);
-      return;
-    }
+  async function send(asked: NonNullable<ReturnType<typeof joinBody>>) {
     setBusy(true);
     setProblem(null);
-    const outcome = await joinInvite(browserApi(), code, body);
+    const outcome = await joinInvite(browserApi(), code, asked);
     if (outcome.ok) {
       setJoined(outcome.result.status);
       setJoinedGame(outcome.result.gameId);
       setBusy(false);
+      // The names and the spots, now with me among them.
+      void refresh();
       return;
     }
     if (outcome.why === "sign-in") {
@@ -186,11 +156,144 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         setProblem(t.positionFull);
       } else if (outcome.why === "already-joined") {
         if (!latest?.myStatus) setJoined(invite.linkJoin === "approval" ? "requested" : "accepted");
+      } else if (outcome.why === "already-member") {
+        // The page now shows the way to the game, unless it could not be read again.
+        if (!latest?.groupMember) setProblem(t.failed);
       } else {
         setEnded(ENDED[outcome.why] ?? null);
       }
     }
     setBusy(false);
+  }
+
+  /** Waits for a spot of a full game or position (COURTAL-424). */
+  async function sendWait(positionId: string | null) {
+    setBusy(true);
+    setProblem(null);
+    const outcome = await waitInvite(browserApi(), code, positionId);
+    if (outcome.ok) {
+      setInvite((before) => ({ ...before, myWaitingPlace: outcome.place, gameId: outcome.gameId }));
+    } else if (outcome.why === "sign-in") {
+      toWelcome(true);
+      return;
+    } else if (outcome.why === "missing") {
+      setGone(true);
+    } else if (outcome.why === "failed") {
+      setProblem(t.waitFailed);
+    } else if (outcome.why === "request-declined") {
+      setProblem(t.cannotWait);
+    } else {
+      await refresh();
+      if (outcome.why === "spot-free") {
+        setEnded(null);
+        setProblem(t.spotFree);
+      } else if (outcome.why !== "already-joined") setEnded(ENDED[outcome.why] ?? null);
+    }
+    setBusy(false);
+  }
+
+  /** Back from signing up or in after tapping Join: it goes on with the choice they made (COURTAL-422). */
+  const goOn = useEffectEvent((latest: Invite) => {
+    if (takeJoin(`w/${code}`)) {
+      const spot = waitPosition(latest, cleanPick(latest, pick));
+      const canWait = !latest.myStatus && !latest.groupMember && !latest.myWaitingPlace;
+      if (spot !== undefined && canWait && !isPast(latest, new Date())) void sendWait(spot);
+      return;
+    }
+    if (!takeJoin(`g/${code}`) || latest.myStatus || latest.groupMember) return;
+    const asked = joinBody(latest, cleanPick(latest, pick));
+    if (asked && inviteState(latest, new Date()) === "open") void send(asked);
+  });
+
+  // The server read the invite as a signed-out visitor. A signed-in one reads it again here, and the
+  // answer says whether they are already in.
+  useEffect(() => {
+    let current = true;
+    const read = () => {
+      if (!signedInHint()) return;
+      void loadInvite(browserApi(), code, language).then((loaded) => {
+        if (!current) return;
+        if (loaded.kind === "ok") {
+          setInvite(loaded.invite);
+          goOn(loaded.invite);
+        }
+        if (loaded.kind === "missing") setGone(true);
+      });
+    };
+    read();
+    // A page the browser kept while the visitor signed up comes back as it was: read it again.
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) read();
+    };
+    window.addEventListener("pageshow", restored);
+    return () => {
+      current = false;
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [code, language]);
+
+  if (gone) return <InviteNotice title={t.notFoundTitle} body={t.notFound} />;
+
+  const body = joinBody(invite, chosen);
+  // Refused as over at its hour: it has only started.
+  const started = ended === "past" && invite.status === "scheduled" && invite.court === "have";
+  const state = started
+    ? "started"
+    : (ended ?? inviteState(invite, now === null ? undefined : new Date(now)));
+  const mine = joined ?? invite.myStatus;
+  const organiser = mine === "organiser";
+  // Anything else the API calls my place in the game counts as being in.
+  const place = !mine || organiser ? null : mine === "requested" ? "requested" : "accepted";
+  // Those who play find the game from its link also once it has started, and after it.
+  const inIt = organiser || place === "accepted";
+  const rows = spotRows(invite, reference, t, language);
+  const left = spotsLeft(invite, t, language);
+  const tiles = timeTiles(invite, reference);
+  const over = state === "cancelled" || state === "past";
+  const closed = over || state === "started";
+  // In the game's group (COURTAL-383): they sign up in the game itself, also when its spots are taken.
+  const member = !closed && !mine && invite.groupMember === true;
+  const waiting = !closed && !mine && !member ? (invite.myWaitingPlace ?? null) : null;
+  // A full game can be waited for (COURTAL-424): then its positions are still there to pick.
+  const canWait = !closed && !mine && !member && !waiting && invite.waitingList === true;
+  const waitFor = canWait ? waitPosition(invite, chosen) : undefined;
+  const waits = canWait && (state === "full" || waitFor !== undefined);
+  const choosing =
+    !closed &&
+    !place &&
+    !member &&
+    !waiting &&
+    (state === "open" || organiser || (state === "full" && canWait));
+
+  async function wait() {
+    if (waitFor === undefined || busy) return;
+    if (!signedInHint()) {
+      rememberJoin(`w/${code}`);
+      toWelcome(false);
+      return;
+    }
+    await sendWait(waitFor);
+  }
+
+  async function stop() {
+    if (busy || !invite.gameId) return;
+    setBusy(true);
+    setProblem(null);
+    if (await stopWaiting(browserApi(), invite.gameId)) {
+      setInvite((before) => ({ ...before, myWaitingPlace: null, spotOffered: false }));
+      await refresh();
+    } else setProblem(t.waitFailed);
+    setBusy(false);
+  }
+
+  async function join() {
+    if (!body || busy) return;
+    if (!signedInHint()) {
+      rememberJoin(`g/${code}`);
+      toWelcome(false);
+      return;
+    }
+    await send(body);
   }
 
   const gameId = joinedGame ?? invite.gameId;
@@ -219,23 +322,40 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
 
         {state === "cancelled" ? <p className={styles.notice}>{t.cancelled}</p> : null}
         {state === "past" ? <p className={styles.notice}>{t.past}</p> : null}
-        {state === "full" && !place && !organiser ? <p className={styles.notice}>{t.gameFull}</p> : null}
+        {state === "started" ? <p className={styles.notice}>{t.started}</p> : null}
+        {state === "full" && !place && !organiser && !member && !waiting ? (
+          <p className={styles.notice}>
+            {t.gameFull}
+            {canWait ? ` ${t.waitHint}` : null}
+          </p>
+        ) : null}
+        <div aria-live="polite">
+          {waiting ? (
+            <div className={styles.waiting}>
+              <p className={styles.waitingPlace}>
+                {invite.spotOffered ? t.spotOffered : format(t.waitingPlace, { n: waiting })}
+              </p>
+              <p className={styles.notes}>{invite.spotOffered ? t.spotOfferedNote : t.waitingNote}</p>
+              <ConfirmEmailToHear />
+            </div>
+          ) : null}
+        </div>
 
         {/* Who plays already, by first name, and how much room there is (COURTAL-331) */}
-        {!closed && invite.players.length > 0 ? (
+        {!over && invite.players.length > 0 ? (
           <section className={styles.section} aria-labelledby={playersHeading}>
             <div className={styles.playersHead}>
               <h2 id={playersHeading} className={`text-label ${styles.sectionTitle}`}>
                 {t.whosIn}
               </h2>
-              {left ? <p className={styles.left}>{left}</p> : null}
+              {left && !closed ? <p className={styles.left}>{left}</p> : null}
             </div>
             <p className={styles.notes}>{invite.players.map((p) => p.firstName).join(", ")}</p>
           </section>
         ) : null}
 
         {/* The organiser's own words (COURTAL-214): plain text with its lines, never links. */}
-        {!closed && invite.notes ? (
+        {!over && invite.notes ? (
           <section className={styles.section} aria-labelledby={notesHeading}>
             <h2 id={notesHeading} className={`text-label ${styles.sectionTitle}`}>
               {t.notes}
@@ -258,7 +378,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
               value: row.positionId,
               label: row.label,
               detail: row.detail,
-              disabled: row.full,
+              disabled: row.full && !canWait,
             }))}
           />
         ) : null}
@@ -291,7 +411,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
         ) : null}
 
         <div aria-live="polite">
-          {!closed && place ? (
+          {!over && place && !(closed && place === "requested") ? (
             <div className={styles.done}>
               <div className={styles.check} aria-hidden="true">
                 <svg width="30" height="30" viewBox="0 0 24 24">
@@ -309,6 +429,7 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
                 {place === "accepted" ? t.youreIn : t.asked}
               </h2>
               <p className={styles.doneLine}>{joinedLine(invite, place, reference, texts, language)}</p>
+              {closed ? null : <ConfirmEmailToHear />}
             </div>
           ) : null}
         </div>
@@ -320,14 +441,33 @@ export function InviteView({ code, invite: initial, reference, pick: initialPick
             {problem}
           </p>
         ) : null}
+        {member ? <p className={styles.yours}>{t.groupMember}</p> : null}
         {choosing && organiser ? <p className={styles.yours}>{t.yours}</p> : null}
-        {choosing && !organiser ? (
+        {choosing && !organiser && !waits && invite.court === "have" && invite.startsAt ? (
+          <SameTime
+            day={bucharestDate(invite.startsAt)}
+            time={bucharestTime(invite.startsAt)}
+            lengthMinutes={invite.lengthMinutes}
+            exceptGameId={invite.gameId ?? undefined}
+          />
+        ) : null}
+        {waits ? (
+          <Button fullWidth disabled={waitFor === undefined || busy} onClick={wait}>
+            {t.wait}
+          </Button>
+        ) : null}
+        {waiting ? (
+          <Button variant="white" fullWidth disabled={busy} onClick={stop}>
+            {t.stopWaiting}
+          </Button>
+        ) : null}
+        {choosing && !organiser && !waits ? (
           <Button fullWidth disabled={!body || busy} onClick={join}>
             {joinLabel(invite, t)}
           </Button>
         ) : null}
         {/* The way on: into the game when you are in it or asked, else into the app (COURTAL-316). */}
-        {!closed && mine && gameId ? (
+        {gameId && (inIt ? state !== "cancelled" : !closed && (mine || member || waiting)) ? (
           <a className={buttonClassName({ fullWidth: true })} href={`/games?sheet=game:${gameId}`}>
             {t.openGame}
           </a>

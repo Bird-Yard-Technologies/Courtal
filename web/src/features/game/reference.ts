@@ -14,6 +14,8 @@ export type GameSheetReference = {
   positions: Record<string, { label: string; inSentence: string }>;
   /** Levels in order, from beginner to advanced: "Intermediate", "Mediu". */
   levels: { id: LevelId; label: string }[];
+  /** Times of day by id, as inside a sentence: "evening", "seara". */
+  timeWindows: Record<string, string>;
 };
 
 export function gameSheetReference(language: Language, seed: Seed = readSeed()): GameSheetReference {
@@ -32,5 +34,8 @@ export function gameSheetReference(language: Language, seed: Seed = readSeed()):
       ]),
     ),
     levels: seed.LEVELS.map((level) => ({ id: level.id, label: ro ? level.rl : level.en })),
+    timeWindows: Object.fromEntries(
+      seed.TIME_WINDOWS.map((w) => [w.id, ro ? w.ro : w.en.toLocaleLowerCase("en")]),
+    ),
   };
 }

@@ -59,6 +59,21 @@ class WeeklyBookingsTest extends ManagementTestSupport {
         assertProblem(call(other.token(), "POST", BOOKINGS + "/weekly", series), 400, "validation");
     }
 
+    /** COURTAL-390: the money for one week was taken, not for the whole season. */
+    @Test
+    void onlyTheFirstWeekOfANewOneIsPaid() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana, "Teren 1");
+        ObjectNode series = series(court, day, day.plusWeeks(3)).put("paidWith", "cash");
+        series.putArray("skip").add(day.toString());
+        JsonNode saved = save(ana, series);
+        assertThat(saved.valueStream().map(b -> b.path("paid").asBoolean())).containsExactly(true, false, false);
+        assertThat(saved.valueStream()
+                        .map(b -> b.path("collected").path("cashRon").asInt()))
+                .containsExactly(100, 0, 0);
+        assertThat(save(ana, series)).as("sent again").isEqualTo(saved);
+    }
+
     @Test
     void eachWeekIsItsOwnBooking() throws Exception {
         Admin ana = admin("ana");
@@ -125,6 +140,43 @@ class WeeklyBookingsTest extends ManagementTestSupport {
         }
     }
 
+    /** COURTAL-359. */
+    @Test
+    void theWeeksSayWhenTheCourtIsClosedAndWhatWasCollected() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana, "Teren 1");
+        // Two opening times that touch are one.
+        java.util.Map<Integer, List<Availability.Interval>> hours = new java.util.HashMap<>();
+        for (DayOfWeek d : DayOfWeek.values()) {
+            hours.put(
+                    d.getValue(),
+                    List.of(
+                            new Availability.Interval(8 * 60, 19 * 60 + 30),
+                            new Availability.Interval(19 * 60 + 30, 22 * 60)));
+        }
+        store.setOpeningHours(ana.venueId(), null, hours);
+        store.addClosedDay(ana.venueId(), null, day.plusWeeks(1), null);
+        ObjectNode check = json.createObjectNode()
+                .put("courtId", court.toString())
+                .put("startsAt", at(day, "19:00"))
+                .put("lengthMinutes", 60)
+                .put("until", day.plusWeeks(2).toString());
+        JsonNode weeks =
+                ok(call(ana.token(), "POST", BOOKINGS + "/weeks", check)).path("weeks");
+        assertThat(weeks.valueStream().map(w -> w.path("open").asBoolean())).containsExactly(true, false, true);
+        assertThat(weeks.valueStream().map(w -> w.path("collectedRon").asInt())).containsOnly(0);
+
+        JsonNode saved = save(ana, series(court, day, day.plusWeeks(2)));
+        change(ana, saved.path(1), json.createObjectNode().put("paid", true));
+        check.remove("until");
+        check.put("bookingId", saved.path(0).path("id").asString());
+        weeks = ok(call(ana.token(), "POST", BOOKINGS + "/weeks", check)).path("weeks");
+        assertThat(weeks.valueStream().map(w -> w.path("collectedRon").asInt())).containsExactly(0, 100, 0);
+        check.put("startsAt", at(day, "21:30"));
+        weeks = ok(call(ana.token(), "POST", BOOKINGS + "/weeks", check)).path("weeks");
+        assertThat(weeks.valueStream().map(w -> w.path("open").asBoolean())).containsOnly(false);
+    }
+
     @Test
     void theWholeRestCanMoveAWeekOrAFewMinutesOntoItsOwnTimes() throws Exception {
         Admin ana = admin("ana");
@@ -155,6 +207,40 @@ class WeeklyBookingsTest extends ManagementTestSupport {
                 .containsExactly("confirmed", "cancelled", "cancelled", "cancelled");
         // Their times are free again.
         book(ana, court, day.plusWeeks(2), "19:00", 60, "Pop A.");
+    }
+
+    @Test
+    void aSeriesCancelledTogetherComesBackTogetherButForTheTakenWeeks() throws Exception {
+        Admin ana = admin("ana");
+        UUID court = court(ana, "Teren 1");
+        JsonNode saved = save(ana, series(court, day, day.plusWeeks(4)));
+        // The last week was cancelled on its own before, so it stays cancelled.
+        ObjectNode one = json.createObjectNode().put("version", 1);
+        assertThat(ok(call(ana.token(), "POST", path(saved.path(4)) + "/cancel", one))
+                        .path("nextCancelled")
+                        .isNull())
+                .isTrue();
+        JsonNode gone = ok(call(
+                ana.token(),
+                "POST",
+                path(saved.path(1)) + "/cancel",
+                json.createObjectNode().put("version", 1).put("following", true)));
+        assertThat(gone.path("nextCancelled").asInt()).isEqualTo(2);
+        book(ana, court, day.plusWeeks(2), "19:00", 60, "Pop A.");
+
+        ObjectNode restore =
+                json.createObjectNode().put("version", gone.path("version").asInt());
+        String path = path(saved.path(1)) + "/restore-following";
+        assertProblem(call(admin("other").token(), "POST", path, restore), 404, "booking-not-found");
+        JsonNode back = ok(call(ana.token(), "POST", path, restore));
+        assertThat(back.path("bookings").valueStream().map(b -> b.path("id").asString()))
+                .containsExactly(
+                        saved.path(1).path("id").asString(),
+                        saved.path(3).path("id").asString());
+        assertThat(back.path("taken").valueStream().map(JsonNode::asString))
+                .containsExactly(day.plusWeeks(2).toString());
+        assertThat(saved.valueStream().map(b -> now(b).status()))
+                .containsExactly("confirmed", "confirmed", "cancelled", "confirmed", "cancelled");
     }
 
     @Test

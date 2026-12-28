@@ -1,5 +1,6 @@
 package app.courtal.user;
 
+import app.courtal.common.text.PublicName;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -165,6 +166,17 @@ public class User {
 
     public void setFirstName(String firstName) {
         this.firstName = firstName;
+    }
+
+    /**
+     * The name somebody typed for this account. Other players see its first word; the rest becomes the last name, unless
+     * there is one (COURTAL-400).
+     */
+    public void setTypedName(String typed) {
+        firstName = PublicName.of(typed);
+        if (lastName == null || lastName.isBlank()) {
+            lastName = PublicName.rest(typed);
+        }
     }
 
     public String getLastName() {

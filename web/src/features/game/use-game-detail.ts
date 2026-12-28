@@ -9,7 +9,7 @@ import type { GameDetail } from "./detail";
 /** How often the sheet asks again while you wait for the organiser. */
 export const POLL_MS = 5000;
 
-type Loaded = { id: string; detail: GameDetail | null };
+type Loaded = { id: string; detail: GameDetail | null; gone?: boolean };
 
 /**
  * What asking for a game gave:
@@ -48,6 +48,8 @@ export function useGameDetail(
   onLoaded: (detail: GameDetail) => void,
 ): {
   detail: GameDetail | null | undefined;
+  /** With `detail` null: the game is not there for you any more, so asking again changes nothing (COURTAL-402). */
+  gone: boolean;
   reload: () => Promise<Answer>;
   patch: (changes: Partial<GameDetail>) => void;
   replace: (detail: GameDetail) => void;
@@ -67,7 +69,7 @@ export function useGameDetail(
       setLoaded({ id, detail: answer.detail });
       latest.current.onLoaded(answer.detail);
     } else if (answer.kind === "gone") {
-      setLoaded({ id, detail: null });
+      setLoaded({ id, detail: null, gone: true });
     } else {
       setLoaded((before) => (before?.id === id && before.detail ? before : { id, detail: null }));
     }
@@ -137,5 +139,5 @@ export function useGameDetail(
     };
   }, [waiting, reload]);
 
-  return { detail, reload, patch, replace };
+  return { detail, gone: !!loaded?.gone && loaded.id === gameId, reload, patch, replace };
 }

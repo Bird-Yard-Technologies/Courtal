@@ -18,7 +18,11 @@ public final class GameEvents {
     /** The series created its next game; these players kept their spots and are asked to confirm (D8). */
     public record NextGameCreated(UUID gameId, UUID seriesId, List<UUID> toConfirm) {}
 
-    public record GameEdited(UUID gameId, UUID changedBy, Map<String, Map<String, Object>> changes) {}
+    /** {@code added}: the people put into the game by the same edit, who hear that instead. */
+    public record GameEdited(UUID gameId, UUID changedBy, Map<String, Map<String, Object>> changes, List<UUID> added) {}
+
+    /** The organiser put someone they played with into a new or edited game (COURTAL-366). */
+    public record PlayerAdded(UUID gameId, UUID userId, UUID by) {}
 
     public record GameCancelled(UUID gameId, UUID cancelledBy) {}
 
@@ -89,6 +93,9 @@ public final class GameEvents {
 
     /** Every wave of a replacement passed and nobody took the spot: the organiser is told. */
     public record SpotNotFilled(UUID gameId, UUID replacementId, UUID organiserId) {}
+
+    /** The game's group was deleted, and with it the wait of its reserves (COURTAL-402). */
+    public record LeftOutWithGroup(UUID gameId, String group, List<UUID> userIds) {}
 
     /** A member got a spot through sign-up: they join the game's chat. */
     public record SpotGiven(UUID gameId, UUID membershipId, UUID userId) {}

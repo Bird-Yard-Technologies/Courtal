@@ -9,7 +9,9 @@ import app.courtal.api.model.MemberActionDto;
 import app.courtal.api.model.MyGamesPageDto;
 import app.courtal.api.model.OpenGamesPageDto;
 import app.courtal.api.model.PlayerProfileDto;
+import app.courtal.api.model.WaitingPlaceDto;
 import app.courtal.auth.CurrentUser;
+import app.courtal.notification.Notifications;
 import app.courtal.photo.ProfilePhotos;
 import app.courtal.user.Language;
 import app.courtal.user.RequestLanguage;
@@ -31,7 +33,9 @@ class OpenGamesController implements OpenGamesApi {
 
     private final OpenGames openGames;
     private final RosterService roster;
+    private final WaitingList waiting;
     private final GameSheet sheet;
+    private final Notifications notifications;
     private final MyGames myGames;
     private final PlayerProfiles profiles;
     private final UserRepository users;
@@ -40,18 +44,22 @@ class OpenGamesController implements OpenGamesApi {
     OpenGamesController(
             OpenGames openGames,
             RosterService roster,
+            WaitingList waiting,
             GameSheet sheet,
             MyGames myGames,
             PlayerProfiles profiles,
             UserRepository users,
-            ProfilePhotos photos) {
+            ProfilePhotos photos,
+            Notifications notifications) {
         this.openGames = openGames;
         this.roster = roster;
+        this.waiting = waiting;
         this.sheet = sheet;
         this.myGames = myGames;
         this.profiles = profiles;
         this.users = users;
         this.photos = photos;
+        this.notifications = notifications;
     }
 
     @Override
@@ -63,7 +71,16 @@ class OpenGamesController implements OpenGamesApi {
     @Override
     public ResponseEntity<GameDetailDto> getGameDetail(UUID gameId) {
         UUID me = CurrentUser.id();
-        return ResponseEntity.ok(sheet.of(roster.visible(me, gameId), me, language(me)));
+        Game game = roster.visible(me, gameId);
+        notifications.gameOpened(me, gameId);
+        return ResponseEntity.ok(sheet.of(game, me, language(me)));
+    }
+
+    @Override
+    public ResponseEntity<WaitingPlaceDto> waitForSpot(UUID gameId, AskToJoinRequestDto body) {
+        WaitingList.Place p =
+                waiting.fromOpenGame(CurrentUser.id(), gameId, body == null ? null : body.getPositionId());
+        return ResponseEntity.ok(new WaitingPlaceDto(p.gameId(), p.positionId(), p.place()));
     }
 
     @Override

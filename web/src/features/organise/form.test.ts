@@ -7,9 +7,11 @@ import {
   filledCount,
   freeSpots,
   initialState,
+  hasPassed,
   LATE_HOURS,
   makeReducer,
   missingIn,
+  notesExampleOf,
   partOfField,
   partsOf,
   partValues,
@@ -22,6 +24,14 @@ import {
 
 const reference = organiseReference("en");
 const reduce = makeReducer(reference);
+
+it("suggests notes that fit the sport (COURTAL-386)", () => {
+  expect(notesExampleOf("football")).toBe("notesExample");
+  expect(notesExampleOf("tennis")).toBe("notesExampleRacket");
+  expect(notesExampleOf("padel")).toBe("notesExampleRacket");
+  expect(notesExampleOf("basketball")).toBe("notesExampleTeam");
+});
+
 const apply = (state: OrganiseState, ...actions: Action[]) => actions.reduce(reduce, state);
 
 /** The game in screenshot 09-organise: Football 6v6 at Făget, with Vlad in defence and Mara up front. */
@@ -131,6 +141,37 @@ describe("players", () => {
       ["Mara"],
       [],
       [],
+    ]);
+  });
+
+  it("brings a format's players back, with those added meanwhile", () => {
+    const names = (state: OrganiseState) =>
+      state.slots.map((row) => row.map((s) => (s.kind === "name" ? s.name : s.kind)));
+    let state = initialState(reference, "tennis", undefined);
+    for (const name of ["Ana", "Dan"]) {
+      state = apply(
+        state,
+        { type: "startAdding", row: 0 },
+        { type: "draft", value: name },
+        { type: "confirmAdding" },
+      );
+    }
+    state = apply(state, { type: "format", formatId: "singles" });
+    expect(names(state)).toEqual([["you"]]);
+    expect(names(apply(state, { type: "format", formatId: "doubles" }))).toEqual([["you", "Ana", "Dan"]]);
+
+    const add = (name: string) =>
+      apply(
+        state,
+        { type: "startAdding", row: 0 },
+        { type: "draft", value: name },
+        { type: "confirmAdding" },
+      );
+    expect(names(apply(add("Mara"), { type: "format", formatId: "doubles" }))).toEqual([
+      ["you", "Ana", "Dan", "Mara"],
+    ]);
+    expect(names(apply(add("Ana"), { type: "format", formatId: "doubles" }))).toEqual([
+      ["you", "Ana", "Dan"],
     ]);
   });
 
@@ -422,5 +463,18 @@ describe("Cancelling is late (COURTAL-192)", () => {
 
   it("puts a refusal of the late time on the Length part", () => {
     expect(partOfField("lateCancelHours", { court: "have" })).toBe("length");
+  });
+});
+
+describe("hours that have passed (COURTAL-403)", () => {
+  const now = { today: "2026-12-28", time: "10:15" };
+
+  it("are only today's, up to now", () => {
+    expect(hasPassed("2026-12-28", "10:00", now)).toBe(true);
+    expect(hasPassed("2026-12-28", "10:15", now)).toBe(true);
+    expect(hasPassed("2026-12-28", "10:30", now)).toBe(false);
+    expect(hasPassed("2026-12-29", "06:00", now)).toBe(false);
+    expect(hasPassed(null, "06:00", now)).toBe(false);
+    expect(hasPassed("2026-12-28", "06:00", null)).toBe(false);
   });
 });

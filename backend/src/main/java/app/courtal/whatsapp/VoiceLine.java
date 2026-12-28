@@ -10,7 +10,7 @@ import tools.jackson.databind.JsonNode;
 interface VoiceLine {
 
     /** What the assistant is told at the start. */
-    record Setup(String instructions, List<ToolSpec> tools, String language) {}
+    record Setup(String instructions, List<ToolSpec> tools, List<String> names) {}
 
     /** Whether there is a key for it. */
     boolean on();

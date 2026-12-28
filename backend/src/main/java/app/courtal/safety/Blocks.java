@@ -5,6 +5,7 @@ import app.courtal.api.model.BlockedPlayersPageDto;
 import app.courtal.common.PageCursor;
 import app.courtal.common.error.ApiException;
 import app.courtal.common.error.ProblemHandler;
+import app.courtal.common.text.Initials;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -12,9 +13,9 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -24,19 +25,25 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Blocking a player (decision D29, Q2). The blocked player cannot ask to join or join from the link any game the
  * blocker organises, and to them those games do not exist; and neither of the two sees the other's open games or is
- * matched to them. What already happened stays: a game both are in, a request already sent, their chat. The blocked
- * player is never told, and only the blocker sees the block.
+ * matched to them. What already happened stays: a game both are in, a request the blocked player already sent, their
+ * chat. The blocker's own requests to the blocked player are taken back (COURTAL-384). The blocked player is never
+ * told, and only the blocker sees the block.
  */
 @Service
 public class Blocks {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    Blocks(NamedParameterJdbcTemplate jdbc, Clock clock) {
+    Blocks(NamedParameterJdbcTemplate jdbc, Clock clock, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.events = events;
     }
+
+    /** {@code blocker} blocked {@code blocked}. Heard in the same transaction. */
+    public record PlayerBlocked(UUID blocker, UUID blocked) {}
 
     /**
      * SQL that is true when either of the two people blocked the other. Both arguments are SQL expressions for user
@@ -75,6 +82,7 @@ public class Blocks {
                         .addValue("me", me)
                         .addValue("user", userId)
                         .addValue("now", Timestamp.from(clock.instant().truncatedTo(ChronoUnit.MICROS))));
+        events.publishEvent(new PlayerBlocked(me, userId));
         return jdbc.query(
                         SELECT + " WHERE b.blocker_id = :me AND b.blocked_id = :user",
                         Map.of("me", me, "user", userId),
@@ -120,7 +128,7 @@ public class Blocks {
         return new BlockedPlayerDto(
                 rs.getObject("blocked_id", UUID.class),
                 first,
-                first.substring(0, 1).toUpperCase(Locale.ROOT),
+                Initials.of(first),
                 rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC));
     }
 

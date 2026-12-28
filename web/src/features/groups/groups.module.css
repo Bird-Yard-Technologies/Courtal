@@ -182,6 +182,16 @@ button.person {
   overflow-wrap: anywhere;
 }
 
+/* Decline and Accept: under a long name together, never one below the other (COURTAL-386). */
+.answers {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 6px;
+  max-width: 100%;
+}
+
 .rowButton {
   flex: none;
   min-height: 44px;
@@ -256,6 +266,7 @@ button.person {
 .form {
   display: flex;
   flex-direction: column;
+  margin-top: 8px;
 }
 
 .error {
@@ -397,4 +408,8 @@ button.person {
 
 .unpaidGameAmount {
   color: var(--color-ink-2);
+}
+
+.planGame {
+  margin-top: 10px;
 }

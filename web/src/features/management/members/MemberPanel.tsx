@@ -8,21 +8,31 @@ import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 
 import { phoneNumber, phoneText, type CourtMember } from "../calendar/day";
+import { merged } from "../merge";
 import { Button, SidePanel, TextField } from "../ui";
-import { lastDayOf, standingOf, type MemberInput } from "./members";
+import { dayText, lastDayOf, monthsFor, standingOf, type MemberInput } from "./members";
 import styles from "./members.module.css";
-import { deleteMember, saveMember } from "./save";
+import { deleteMember, loadAllMembers, saveMember } from "./save";
 
 /** Usual lengths, in months. Any other last day can be chosen. */
 const MONTHS = [1, 3, 6, 12];
+
+const inputOf = ({ name, phone, firstDay, lastDay, version }: CourtMember): MemberInput => ({
+  name,
+  phone: phoneText(phone),
+  firstDay,
+  lastDay,
+  version,
+});
 
 type Errors = { name?: string; phone?: string; dates?: string; all?: string };
 
 /** Adding a member, or changing one: other dates renew the membership or end it early. */
 export function MemberPanel({
-  member,
+  member: opened,
   today,
   onClose,
+  onNewer,
   onSaved,
   onDeleted,
 }: {
@@ -30,6 +40,8 @@ export function MemberPanel({
   member: CourtMember | null;
   today: string;
   onClose: () => void;
+  /** All the members, read again because a colleague changed this one meanwhile. */
+  onNewer: (members: CourtMember[]) => void;
   onSaved: (member: CourtMember) => void;
   onDeleted: () => void;
 }) {
@@ -37,15 +49,10 @@ export function MemberPanel({
   const m = messages.management;
   const t = messages.members;
   const language = useLanguage();
-  const [initial] = useState<MemberInput>(() =>
-    member
-      ? {
-          name: member.name,
-          phone: phoneText(member.phone),
-          firstDay: member.firstDay,
-          lastDay: member.lastDay,
-        }
-      : { name: "", phone: "", firstDay: today, lastDay: lastDayOf(today, 1) },
+  /** As it was last read. Null for a new one, and for one a colleague deleted meanwhile. */
+  const [member, setMember] = useState(opened);
+  const [initial, setInitial] = useState<MemberInput>(() =>
+    member ? inputOf(member) : { name: "", phone: "", firstDay: today, lastDay: lastDayOf(today, 1) },
   );
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
@@ -57,7 +64,8 @@ export function MemberPanel({
     setDraft((now) => ({ ...now, ...next }));
     setErrors({});
   };
-  const canEnd = member && ["active", "ending"].includes(standingOf(member, today)) && member.lastDay > today;
+  const runs = member && ["active", "ending"].includes(standingOf(member, today));
+  const canEnd = runs && member.lastDay > today;
 
   function wrong(next: Errors, field: string) {
     setErrors(next);
@@ -77,7 +85,19 @@ export function MemberPanel({
     setBusy(true);
     setErrors({});
     const outcome = await saveMember(member?.id ?? null, { ...body, name: body.name.trim() });
+    const newer = member && outcome.status === "changed" ? await loadAllMembers() : null;
     setBusy(false);
+    if (newer) {
+      // What was typed stays, on the member as it is now (COURTAL-376).
+      const now = newer.find(({ id }) => id === member?.id) ?? null;
+      onNewer(newer);
+      setMember(now);
+      if (now) {
+        setInitial(inputOf(now));
+        setDraft(merged(initial, body, inputOf(now)));
+      }
+      return setErrors({ all: now ? m.savedMeanwhile : t.deletedMeanwhile });
+    }
     if (outcome.status === "done") return onSaved(outcome.value);
     if (outcome.status === "already") return wrong({ phone: t.already }, "phone");
     if (outcome.status === "invalid" && outcome.fields.includes("phone")) {
@@ -190,17 +210,23 @@ export function MemberPanel({
           onChange={(event) => set({ lastDay: event.target.value })}
         />
         <div role="group" aria-label={t.length} className={styles.pair}>
-          {MONTHS.map((months) => (
-            <Button
-              key={months}
-              aria-pressed={Boolean(draft.firstDay) && draft.lastDay === lastDayOf(draft.firstDay, months)}
-              disabled={!draft.firstDay}
-              onClick={() => set({ lastDay: lastDayOf(draft.firstDay, months) })}
-            >
-              {plural(months, { one: t.monthOne, other: t.monthOther, many: t.monthMany }, language)}
-            </Button>
-          ))}
+          {MONTHS.map((months) => {
+            const days = draft.firstDay ? monthsFor(member, draft.firstDay, months, today) : null;
+            return (
+              <Button
+                key={months}
+                aria-pressed={days?.firstDay === draft.firstDay && days.lastDay === draft.lastDay}
+                disabled={!days}
+                onClick={() => days && set(days)}
+              >
+                {plural(months, { one: t.monthOne, other: t.monthOther, many: t.monthMany }, language)}
+              </Button>
+            );
+          })}
         </div>
+        {runs && draft.firstDay === member.firstDay && (
+          <p className={styles.hint}>{format(t.monthsAfter, { day: dayText(member.lastDay, language) })}</p>
+        )}
         {/* Enter saves from any field. */}
         <button type="submit" hidden />
       </form>

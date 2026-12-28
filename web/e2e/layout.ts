@@ -107,19 +107,37 @@ export async function expectLayoutOk(page: Page, options: LayoutCheckOptions = {
         if (insideFixedChrome(el)) continue;
         el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         await new Promise((resolve) => requestAnimationFrame(resolve));
-        const rect = el.getBoundingClientRect();
-        if (rect.height <= viewportHeight && (rect.top < -1 || rect.bottom > viewportHeight + 1)) {
-          found.push(`Cannot be scrolled fully into view: ${describe(el)}`);
+        // Gone meanwhile: a row's arrow leaves once the row was scrolled to its end, to look at the cards in it.
+        if (!el.isConnected) continue;
+        const outside = () => {
+          const rect = el.getBoundingClientRect();
+          return rect.height <= viewportHeight && (rect.top < -1 || rect.bottom > viewportHeight + 1);
+        };
+        if (outside()) {
+          // The page may have grown right after the scroll, as below: look once more.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          if (el.isConnected && outside()) found.push(`Cannot be scrolled fully into view: ${describe(el)}`);
           continue;
         }
-        const x = rect.left + rect.width / 2;
-        for (const y of [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2]) {
-          if (y < 0 || y > viewportHeight) continue;
-          const hit = document.elementFromPoint(x, y);
-          if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) {
-            found.push(`Hidden under ${describe(hit)}: ${describe(el)}`);
-            break;
+        const covering = () => {
+          const now = el.getBoundingClientRect();
+          const x = now.left + now.width / 2;
+          for (const y of [now.top + 2, now.top + now.height / 2, now.bottom - 2]) {
+            if (y < 0 || y > viewportHeight) continue;
+            const hit = document.elementFromPoint(x, y);
+            if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) return hit;
           }
+          return null;
+        };
+        if (covering()) {
+          // The page may still have been growing, a photo loading above it: look once more where it is now.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const still = el.isConnected ? covering() : null;
+          if (still) found.push(`Hidden under ${describe(still)}: ${describe(el)}`);
         }
       }
 

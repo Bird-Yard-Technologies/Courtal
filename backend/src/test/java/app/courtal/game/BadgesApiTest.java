@@ -66,6 +66,36 @@ class BadgesApiTest extends GameTestSupport {
                         "andrei:first_game", "andrei:first_organised", "andrei:full_squad", "mara:first_game");
     }
 
+    /** COURTAL-423. */
+    @Test
+    void aGameTheyDidNotComeToIsNotOneTheyPlayed() throws Exception {
+        Person andrei = person("andrei", "en");
+        Person mara = person("mara", "ro");
+        JsonNode game = create(andrei, singles(tomorrow, "18:00"));
+        ok(ask(mara, game, null));
+        String spot = ok(detail(andrei, game))
+                .get("requests")
+                .get(0)
+                .get("membershipId")
+                .asString();
+        ok(act(andrei, game, spot, "accept"));
+        moveToThePast(game);
+        ok(call(
+                andrei.token(),
+                "PUT",
+                "/api/v1/games/" + game.get("id").asString() + "/attendance/" + spot,
+                json.createObjectNode().put("attendance", "no_show")));
+
+        finisher.finishDue();
+
+        assertThat(badges(mara).get("first_game").get("earnedAt").isNull()).isTrue();
+        assertThat(badges(andrei).get("first_game").get("earnedAt").isNull()).isFalse();
+        assertThat(ok(call(mara.token(), "GET", "/api/v1/me/stats", null))
+                        .get("gamesPlayed")
+                        .asInt())
+                .isZero();
+    }
+
     @Test
     void anEarnedBadgeIsEarnedOnce() throws Exception {
         Person andrei = person("andrei", "en");

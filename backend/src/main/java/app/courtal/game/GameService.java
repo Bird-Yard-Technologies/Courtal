@@ -9,7 +9,7 @@ import app.courtal.common.error.ProblemHandler;
 import app.courtal.common.text.ContactDetails;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
-import app.courtal.user.UserRepository;
+import app.courtal.safety.Blocks;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,42 +48,67 @@ public class GameService {
     static final int MAX_NAME = 60;
 
     private final GameRepository games;
-    private final UserRepository users;
     private final ReferenceData reference;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final GameSeries series;
+    private final CostSplits costs;
     private final GameCourts courts;
+    private final PlayedWith playedWith;
+    private final Blocks blocks;
+    private final GameFields fields;
 
     GameService(
             GameRepository games,
-            UserRepository users,
             ReferenceData reference,
             JdbcTemplate jdbc,
             JsonMapper json,
             ApplicationEventPublisher events,
             Clock clock,
             GameSeries series,
-            GameCourts courts) {
+            CostSplits costs,
+            GameCourts courts,
+            PlayedWith playedWith,
+            Blocks blocks,
+            GameFields fields) {
         this.games = games;
-        this.users = users;
         this.reference = reference;
         this.jdbc = jdbc;
         this.json = json;
         this.events = events;
         this.clock = clock;
         this.series = series;
+        this.costs = costs;
         this.courts = courts;
+        this.playedWith = playedWith;
+        this.blocks = blocks;
+        this.fields = fields;
     }
 
     /**
      * Makes the game, with its court when the organiser asked for one: a court that cannot be had leaves no game. The
-     * same court request sent again gives the game already made.
+     * same court request sent again gives the game already made, and so does the same request key (COURTAL-420).
      */
     @Transactional
     public Game create(UUID organiserId, GameInputDto input) {
+        UUID key = input.getRequestKey();
+        if (key != null) {
+            // Two of the same request at once: the second waits, then finds the game of the first.
+            jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))", "game " + organiserId + key);
+            Optional<UUID> made = jdbc
+                    .queryForList(
+                            "SELECT id FROM games WHERE organiser_id = ? AND request_key = ?",
+                            UUID.class,
+                            organiserId,
+                            key)
+                    .stream()
+                    .findFirst();
+            if (made.isPresent()) {
+                return owned(organiserId, made.get());
+            }
+        }
         if (input.getCourtBooking() != null) {
             Optional<UUID> made = courts.madeWith(organiserId, input.getCourtBooking());
             if (made.isPresent()) {
@@ -90,7 +116,7 @@ public class GameService {
             }
             onlyWhenNew(input.getCourtBooking());
         }
-        Plan plan = validate(input, organiserId);
+        Plan plan = validate(input, organiserId, Set.of(), null);
         String code = InviteCodes.next();
         while (games.existsByInviteCode(code)) {
             code = InviteCodes.next();
@@ -104,6 +130,9 @@ public class GameService {
         organiser.setPositionId(plan.organiserPositionId);
         addNamed(game, plan.named);
         Game saved = games.saveAndFlush(game);
+        if (key != null) {
+            jdbc.update("UPDATE games SET request_key = ? WHERE id = ?", key, saved.getId());
+        }
         if (saved.getRepeat() != Repeat.once) {
             series.start(saved);
             saved = games.saveAndFlush(saved);
@@ -114,13 +143,16 @@ public class GameService {
             saved = games.saveAndFlush(saved);
         }
         events.publishEvent(new GameEvents.GameCreated(saved.getId(), organiserId));
+        for (UUID added : accounts(plan)) {
+            events.publishEvent(new GameEvents.PlayerAdded(saved.getId(), added, organiserId));
+        }
         return saved;
     }
 
     /** Whether a new game could be made of this, without making it; its court is not looked at. */
     @Transactional(readOnly = true)
     public void check(UUID organiserId, GameInputDto input) {
-        validate(input, organiserId);
+        validate(input, organiserId, Set.of(), null);
     }
 
     @Transactional(readOnly = true)
@@ -142,6 +174,8 @@ public class GameService {
 
     @Transactional
     public Game update(UUID organiserId, UUID gameId, GameInputDto input, Scope scope) {
+        // One edit at a time, so that two sent together cannot both be the first.
+        games.lockById(gameId);
         Game game = owned(organiserId, gameId);
         if (game.getStatus() == GameStatus.finished) {
             throw new ApiException(
@@ -151,7 +185,19 @@ public class GameService {
             throw new ApiException(
                     HttpStatus.CONFLICT, "game-cancelled", "Game cancelled", "A cancelled game cannot be edited.");
         }
-        Plan plan = validate(input, organiserId);
+        if (input.getBasedOn() != null && !input.getBasedOn().equals(fields.revision(game))) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "game-changed",
+                    "Game changed meanwhile",
+                    "The game was changed after this form was opened. Load it again.");
+        }
+        List<Membership> namedBefore = game.getMemberships().stream()
+                .filter(m ->
+                        m.isActive() && m.getSource() == MembershipSource.added_by_organiser && m.getUserId() != null)
+                .toList();
+        Set<UUID> alreadyIn = namedBefore.stream().map(Membership::getUserId).collect(Collectors.toSet());
+        Plan plan = validate(input, organiserId, alreadyIn, game.getStartsAt());
         Repeat wanted = Repeat.valueOf(input.getRepeat().getValue());
         if (game.getSeriesId() != null && scope == Scope.this_game && wanted != series.repeatOf(game.getSeriesId())) {
             throw field("repeat", "To change how it repeats, edit this game and the next ones.");
@@ -207,11 +253,22 @@ public class GameService {
         }
         courts.set(organiserId, game, input.getCourtBooking(), place);
         games.saveAndFlush(game);
+        costs.takeOver(game.getId());
 
+        List<UUID> named = accounts(plan);
+        List<UUID> added = named.stream().filter(id -> !alreadyIn.contains(id)).toList();
         Map<String, Map<String, Object>> changes = diff(before, snapshot(game));
         if (!changes.isEmpty()) {
             record(game.getId(), organiserId, "edited", changes);
-            events.publishEvent(new GameEvents.GameEdited(game.getId(), organiserId, changes));
+            events.publishEvent(new GameEvents.GameEdited(game.getId(), organiserId, changes, added));
+        }
+        for (UUID userId : added) {
+            events.publishEvent(new GameEvents.PlayerAdded(game.getId(), userId, organiserId));
+        }
+        for (Membership m : namedBefore) {
+            if (!named.contains(m.getUserId())) {
+                events.publishEvent(new GameEvents.PlayerRemoved(game.getId(), m.getId(), m.getUserId(), organiserId));
+            }
         }
         return game;
     }
@@ -219,15 +276,16 @@ public class GameService {
     /** The court it may have booked stays the organiser's. */
     @Transactional
     public Game cancel(UUID organiserId, UUID gameId) {
-        return cancel(organiserId, gameId, false);
+        return cancel(organiserId, gameId, false, false);
     }
 
     /**
      * The game leaves every list and its link says it is cancelled. Cancelling twice changes nothing. Its court is
-     * cancelled too with {@code cancelCourt}, or stays the organiser's booking.
+     * cancelled too with {@code cancelCourt}, or stays the organiser's booking. With {@code endSeries} no more games of
+     * its series are added; without it the series goes on.
      */
     @Transactional
-    public Game cancel(UUID organiserId, UUID gameId, boolean cancelCourt) {
+    public Game cancel(UUID organiserId, UUID gameId, boolean cancelCourt, boolean endSeries) {
         Game game = owned(organiserId, gameId);
         if (game.getStatus() == GameStatus.scheduled) {
             courts.gameCancelled(game, cancelCourt);
@@ -235,6 +293,9 @@ public class GameService {
             games.saveAndFlush(game);
             record(game.getId(), organiserId, "cancelled", Map.of());
             events.publishEvent(new GameEvents.GameCancelled(game.getId(), organiserId));
+        }
+        if (endSeries && game.getSeriesId() != null) {
+            series.end(game.getSeriesId());
         }
         return game;
     }
@@ -258,7 +319,11 @@ public class GameService {
             Instant startsAt,
             UUID groupId) {}
 
-    private Plan validate(GameInputDto in, UUID organiserId) {
+    /**
+     * {@code alreadyIn}: the people the organiser put into this game before, who may stay whatever happened since.
+     * {@code startBefore}: when the changed game starts, which may stay also once it has started (COURTAL-419).
+     */
+    private Plan validate(GameInputDto in, UUID organiserId, Set<UUID> alreadyIn, Instant startBefore) {
         String sport = in.getSportId();
         if (!reference.sportExists(sport)) {
             throw field("sportId", "Choose a sport from the list.");
@@ -277,6 +342,9 @@ public class GameService {
         if (venue != null && typed != null || venue == null && typed == null && !later) {
             throw field("venueId", "Choose a venue or type where you play.");
         }
+        if (typed != null) {
+            ContactDetails.refuseInName("customVenueName", typed);
+        }
         if (venue != null && !reference.venueHostsSport(venue, sport)) {
             throw field("venueId", "This venue does not host this sport. Choose another one.");
         }
@@ -288,7 +356,6 @@ public class GameService {
             if (in.getDay() == null) {
                 throw field("day", "Choose a day.");
             }
-            checkDay("day", in.getDay(), today);
             if (in.getStartTime() == null) {
                 throw field("startTime", "Choose a start time.");
             }
@@ -297,8 +364,11 @@ public class GameService {
                 throw field("startTime", "Start between 06:00 and 23:30, on the hour or half hour.");
             }
             startsAt = in.getDay().atTime(time).atZone(CLUJ).toInstant();
-            if (!startsAt.isAfter(clock.instant())) {
-                throw field("startTime", "This time has already passed. Choose a later one.");
+            if (!startsAt.equals(startBefore)) {
+                checkDay("day", in.getDay(), today);
+                if (!startsAt.isAfter(clock.instant())) {
+                    throw field("startTime", "This time has already passed. Choose a later one.");
+                }
             }
             if (!in.getCandidateDays().isEmpty() || !in.getTimeWindowIds().isEmpty()) {
                 throw field("candidateDays", "Days and time windows are only for \"Find one later\".");
@@ -369,7 +439,9 @@ public class GameService {
             if (name != null && ContactDetails.in(name)) {
                 throw field(at + ".name", "Leave out phone numbers, email addresses and links.");
             }
-            if (spot.getUserId() != null && (!users.existsById(spot.getUserId()) || !people.add(spot.getUserId()))) {
+            if (spot.getUserId() != null
+                    && (!(alreadyIn.contains(spot.getUserId()) || mayAdd(organiserId, spot.getUserId()))
+                            || !people.add(spot.getUserId()))) {
                 throw field(at + ".userId", "This person cannot be added.");
             }
             String position = blankToNull(spot.getPositionId());
@@ -497,6 +569,16 @@ public class GameService {
         game.setNotes(Notes.clean(in.getNotes()));
     }
 
+    /**
+     * Only someone they played with, and nobody blocked either way. The answer is the same for an account that does not
+     * exist, so ids cannot be tried out (COURTAL-366).
+     */
+    private boolean mayAdd(UUID organiserId, UUID userId) {
+        return playedWith.together(organiserId, userId)
+                && !blocks.has(organiserId, userId)
+                && !blocks.has(userId, organiserId);
+    }
+
     private static void addNamed(Game game, List<Named> named) {
         for (Named n : named) {
             Membership m = game.addMembership(
@@ -505,6 +587,10 @@ public class GameService {
             m.setGuestName(n.name() == null ? null : n.name().trim());
             m.setUserId(n.userId());
         }
+    }
+
+    private static List<UUID> accounts(Plan plan) {
+        return plan.named.stream().map(Named::userId).filter(Objects::nonNull).toList();
     }
 
     private Game owned(UUID organiserId, UUID gameId) {

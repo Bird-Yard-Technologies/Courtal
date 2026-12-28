@@ -269,6 +269,27 @@ button.maps {
   text-align: left;
 }
 
+.times li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+}
+
+.timeCount {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.timesNote {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--color-ink-2);
+}
+
 button.player {
   cursor: pointer;
 }
@@ -469,6 +490,15 @@ button.player:focus-visible {
 }
 
 /* Decline, Accept and Remove: 36 px to see, as in the prototype, inside a 44 px tap target. */
+/* Decline and Accept: under a long name together, never one below the other (COURTAL-386). */
+.answers {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
 .memberButton {
   flex: none;
   min-height: 44px;
@@ -714,12 +744,14 @@ button.player:focus-visible {
 
 .priceRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
+/* Room for a word at 200% text: what does not fit next to it goes under it. */
 .priceLabel {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -820,15 +852,17 @@ button.player:focus-visible {
   list-style: none;
 }
 
+/* Their buttons go under the name when both do not fit, as at 200% text (COURTAL-403). */
 .payer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 3px 0;
 }
 
 .payerName {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.9375rem;
@@ -1042,20 +1076,18 @@ button.player:focus-visible {
   color: var(--color-ink-2);
 }
 
-/* Came, Did not come or Cancelled late next to Paid, from the game's start (COURTAL-165). */
-.payer:has(.attendance) {
-  flex-wrap: wrap;
-}
-
-.payer:has(.include) {
-  flex-wrap: wrap;
-}
-
 .payerLate {
   display: block;
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--color-ink-2);
+}
+
+.leavePaid {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 600;
 }
 
 /* The organiser's choice to count a late leaver in the split, under their row. */
@@ -1092,10 +1124,6 @@ button.player:focus-visible {
   gap: 4px;
   max-width: 100%;
   margin-left: auto;
-}
-
-.payer:has(.attendance) .payerName {
-  flex: 1 1 6rem;
 }
 
 .attendance {
@@ -1145,4 +1173,10 @@ button.player:focus-visible {
 
 .belowMinimumButtons > * {
   flex: 1 1 9rem;
+}
+
+/* The first names of those waiting for a spot (COURTAL-424). */
+.waitingNames {
+  margin: 0 0 14px;
+  line-height: 1.4;
 }

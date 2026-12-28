@@ -43,6 +43,7 @@ const example = {
   players: [{ firstName: "Andrei", positionId: "gk" as string | null }],
   myStatus: null as string | null,
   gameId: null as string | null,
+  groupMember: false,
 };
 const GAME_ID = "3a7d9f2e-1b4c-4d5e-8f6a-7b8c9d0e1f2a";
 type Invite = typeof example;
@@ -184,7 +185,7 @@ test.describe("The invite page, signed out", () => {
     expect(head).toContain('property="og:locale" content="ro_RO"');
   });
 
-  test("sends you to create an account, then back with your spot still picked, and you join", async ({
+  test("sends you to create an account, then back, and joins with the spot you picked", async ({
     page,
     baseURL,
   }) => {
@@ -203,17 +204,13 @@ test.describe("The invite page, signed out", () => {
     expect(join.bodies).toEqual([]);
     const sheet = page.locator('dialog[data-sheet="signup"]');
     await expect(sheet).toHaveAttribute("data-state", "open");
+    await sheet.getByRole("textbox", { name: "First name" }).fill("Ana");
     await sheet.getByRole("textbox", { name: "Email" }).fill("ana.pop@example.com");
     await sheet.getByRole("textbox", { name: "Password" }).fill("correct-horse-battery");
     await sheet.getByRole("button", { name: "Continue", exact: true }).click();
 
+    // They asked to join before signing up, so it goes on by itself (COURTAL-422).
     await expect(page).toHaveURL(`/g/${CODE}?spot=def`);
-    await expect(spots(page).getByRole("radio", { name: /^Defender/ })).toBeChecked();
-    // The website went back by itself, not through page.goto: wait for React to take the page over, as the
-    // fixture does after every load, or the tap on Join is lost.
-    await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-    await joinButton(page).click();
-
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
     await expect(page.getByText("Saturday 12 Dec, 19:00-20:30")).toHaveCount(2);
     expect(join.bodies).toEqual([{ positionId: "def" }]);
@@ -231,6 +228,18 @@ test.describe("The invite page, signed out", () => {
     await expectLayoutOk(page);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("does not join somebody who signed in without tapping Join", async ({ page, baseURL }) => {
+    await setUp(page, baseURL);
+    const join = await answerJoin(page, () => joined("accepted", "def"));
+    await signedIn(page, baseURL);
+    const read = page.waitForResponse(`**/api/v1/public/invites/${CODE}`);
+    await openInvite(page, `/g/${CODE}?spot=def`);
+    await read;
+    await expect(spots(page).getByRole("radio", { name: /^Defender/ })).toBeChecked();
+    await expect(joinButton(page)).toBeEnabled();
+    expect(join.bodies).toEqual([]);
   });
 
   test("goes back to the invite with the Back button, from Welcome", async ({ page }) => {
@@ -254,10 +263,26 @@ test.describe("The invite page, signed out", () => {
     );
   });
 
-  test("calls the game over once it has started", async ({ page }) => {
+  test("leads a player to the game also once it has started", async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "courtal_signed_in", value: "1", url: baseURL! }]);
+    await answerInvite(page, () => ({
+      myStatus: "accepted",
+      gameId: "11111111-2222-4222-8222-222222222222",
+    }));
     await page.clock.install({ time: new Date("2026-12-12T17:05:00Z") });
     await page.goto(`/g/${CODE}`);
-    await expect(page.getByText("This game has already happened.")).toBeVisible();
+    await expect(page.getByText("This game has started.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the game" })).toHaveAttribute(
+      "href",
+      "/games?sheet=game:11111111-2222-4222-8222-222222222222",
+    );
+    await expectLayoutOk(page);
+  });
+
+  test("says so once the game has started", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-12T17:05:00Z") });
+    await page.goto(`/g/${CODE}`);
+    await expect(page.getByText("This game has started.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fotbal 6v6");
     await expect(spots(page)).toHaveCount(0);
     await expect(joinButton(page)).toHaveCount(0);
@@ -301,9 +326,14 @@ test.describe("The invite page, signed in", () => {
   });
 
   test("joins straight away with the spot you pick", async ({ page }) => {
-    await answerInvite(page, () => ({}));
-    const join = await answerJoin(page, () => joined("accepted", "fwd"));
+    let players = [{ firstName: "Andrei" }, { firstName: "Vlad" }] as Invite["players"];
+    await answerInvite(page, () => ({ players }));
+    const join = await answerJoin(page, () => {
+      players = [...players, { firstName: "Ioana" }] as Invite["players"];
+      return joined("accepted", "fwd");
+    });
     await openInvite(page);
+    await expect(page.getByText("Andrei, Vlad", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Football 6v6");
 
     await spots(page)
@@ -312,6 +342,8 @@ test.describe("The invite page, signed in", () => {
     await joinButton(page).click();
     await expect(page.getByRole("heading", { level: 2, name: "You're in." })).toBeVisible();
     expect(join.bodies).toEqual([{ positionId: "fwd" }]);
+    // The names, now with yours (COURTAL-346).
+    await expect(page.getByText("Andrei, Vlad, Ioana", { exact: true })).toBeVisible();
   });
 
   test("joins with the keyboard alone (COURTAL-105)", async ({ page }) => {
@@ -387,8 +419,10 @@ test.describe("The invite page, signed in", () => {
     expect(join.bodies).toEqual([
       {
         positionId: null,
-        availableDays: ["2026-12-12", "2026-12-13"],
-        availableTimeWindowIds: ["evening", "morning"],
+        availableTimes: [
+          { day: "2026-12-12", timeWindowId: "evening" },
+          { day: "2026-12-13", timeWindowId: "morning" },
+        ],
       },
     ]);
     // No time and no court yet: nothing for a calendar or a map.
@@ -412,6 +446,38 @@ test.describe("The invite page, signed in", () => {
     await expect(page.getByRole("heading", { level: 2, name: "You asked to join." })).toBeVisible();
     await expect(page.getByText("Waiting for Andrei to accept you")).toBeVisible();
     await expect(open).toBeVisible();
+  });
+
+  test("leads a member of the game's group to the game, where they sign up (COURTAL-383)", async ({
+    page,
+  }) => {
+    let member = true;
+    await answerInvite(page, () => ({
+      groupMember: member,
+      gameId: member ? GAME_ID : null,
+      linkJoin: "approval",
+    }));
+    await openInvite(page);
+    await expect(
+      page.getByText("You are in this game's group. Answer in the game if you are coming."),
+    ).toBeVisible();
+    const open = page.getByRole("link", { name: "Open the game" });
+    await expect(open).toHaveAttribute("href", `/games?sheet=game:${GAME_ID}`);
+    await expect(spots(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(0);
+    await expectLayoutOk(page);
+
+    // They joined the group while the page was open: asking shows the way to the game, not an error.
+    member = false;
+    await page.reload();
+    await answerJoin(page, () => problem("already-member", 409));
+    await spots(page)
+      .getByRole("radio", { name: /^Defender/ })
+      .check();
+    member = true;
+    await page.getByRole("button", { name: "Ask to join" }).click();
+    await expect(open).toBeVisible();
+    await expect(problemLine(page)).toHaveCount(0);
   });
 
   test("leads from joining to the game and its chat (COURTAL-316)", async ({ page }) => {
@@ -457,6 +523,57 @@ test.describe("The invite page, signed in", () => {
       await expectLayoutOk(page);
     });
   }
+
+  test("waits for a spot of a full game, and stops waiting (COURTAL-424)", async ({ page }) => {
+    let place: number | null = null;
+    let offered = false;
+    const asked: unknown[] = [];
+    await answerInvite(page, () => ({
+      openPositions: example.openPositions.map((position) => ({ ...position, open: 0 })),
+      waitingList: true,
+      myWaitingPlace: place,
+      spotOffered: offered,
+      gameId: place ? GAME_ID : null,
+    }));
+    await page.route(`**/api/v1/invites/${CODE}/waiting-list`, (route) => {
+      asked.push(route.request().postDataJSON());
+      place = 2;
+      return route.fulfill({ json: { gameId: GAME_ID, positionId: "def", place } });
+    });
+    await page.route(`**/api/v1/games/${GAME_ID}/my-spot`, (route) => {
+      place = null;
+      return route.fulfill({ status: 204 });
+    });
+    await openInvite(page);
+    await expect(page.getByText("This game is full. You can wait for a spot")).toBeVisible();
+    const wait = page.getByRole("button", { name: "Wait for a spot" });
+    await expect(wait).toBeDisabled();
+    await spots(page).getByRole("radio", { name: "Defender Full" }).check();
+    await expectLayoutOk(page);
+    await wait.click();
+    await expect(page.getByText("You're waiting for a spot, number 2")).toBeVisible();
+    expect(asked).toEqual([{ positionId: "def" }]);
+    await expect(spots(page)).toHaveCount(0);
+    await expect(joinButton(page)).toHaveCount(0);
+    await expectLayoutOk(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+
+    // Somebody left: the page says so and leads to the game, where the spot is taken.
+    offered = true;
+    await page.reload();
+    await expect(page.getByText("A spot is free for you")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the game" })).toHaveAttribute(
+      "href",
+      `/games?sheet=game:${GAME_ID}`,
+    );
+    await expectLayoutOk(page);
+
+    offered = false;
+    await page.getByRole("button", { name: "Stop waiting" }).click();
+    await expect(page.getByText("A spot is free for you")).toHaveCount(0);
+    await expect(wait).toBeVisible();
+  });
 
   test("asks for another position when yours just filled up", async ({ page }) => {
     let taken = false;

@@ -417,7 +417,7 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           onChange={setHistoryTab}
           options={[
             { value: "played", label: t.played },
-            { value: "organised", label: t.organisedTab },
+            { value: "organised", label: t.organisedPast },
           ]}
         />
         {data.history === null ? failed : null}
@@ -476,9 +476,11 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
         {/* The number the WhatsApp bot knows you by (COURTAL-278); not where the site has no WhatsApp. */}
         {whatsApp && (whatsApp.available || whatsApp.linkedAt) ? (
           <button type="button" className={styles.settingsRow} onClick={() => openSheet(WHATSAPP_SHEET)}>
-            <span>WhatsApp</span>
-            <span className={styles.settingsValue}>
-              {whatsApp.linkedAt ? messages.whatsapp.linked : messages.whatsapp.notLinked}
+            <span className={styles.settingsText}>
+              <span>WhatsApp</span>
+              <span className={styles.settingsValue}>
+                {whatsApp.linkedAt ? messages.whatsapp.linked : messages.whatsapp.notLinked}
+              </span>
             </span>
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={styles.chevron}>
               <path

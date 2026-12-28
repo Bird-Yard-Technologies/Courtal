@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -16,36 +15,29 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * "Baza demo Courtal" (slug {@code demo}), a real venue in the calendar for pitches (COURTAL-243): three courts, open
- * 08:00 to 22:00 every day, WhatsApp on, and a few made-up bookings with no phone numbers for the next week. Made at
- * start when it is missing; {@code infra/scripts/reset-demo.sh} deletes it, so the next start puts it back as new.
+ * "Baza demo Courtal" (slug {@code demo}), a venue for the tests only since COURTAL-375: three courts, open 08:00 to
+ * 22:00 every day, WhatsApp on, and a few bookings for the next week.
  */
 @Component
 @Order(100)
-class DemoVenue implements ApplicationRunner {
+public class DemoVenue implements ApplicationRunner {
 
     /** The demo venue's id, the same one the bot's tests and examples use. */
-    static final UUID ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
+    public static final UUID ID = UUID.fromString("0b9c6f5e-4a51-4d8e-9a3f-5d0a1c2e7b10");
 
     private final CalendarStore store;
     private final JdbcTemplate jdbc;
     private final Clock clock;
-    private final boolean enabled;
 
-    DemoVenue(
-            CalendarStore store,
-            JdbcTemplate jdbc,
-            Clock clock,
-            @Value("${courtal.management.demo-venue:true}") boolean enabled) {
+    DemoVenue(CalendarStore store, JdbcTemplate jdbc, Clock clock) {
         this.store = store;
         this.jdbc = jdbc;
         this.clock = clock;
-        this.enabled = enabled;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        if (enabled && store.venueBySlug("demo").isEmpty()) {
+        if (store.venueBySlug("demo").isEmpty()) {
             create();
         }
     }

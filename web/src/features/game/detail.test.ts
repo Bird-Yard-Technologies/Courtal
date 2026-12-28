@@ -19,6 +19,7 @@ import {
   showsPicker,
   totalSpots,
   validPick,
+  waits,
   whenText,
   type GameDetail,
   type PlayerProfile,
@@ -132,6 +133,15 @@ describe("dates", () => {
   });
 });
 
+describe("closedNote", () => {
+  it("offers no asking again after the organiser said no", () => {
+    expect(closedNote(football(), en.t)).toBeNull();
+    const refused = football({ turnedDown: true });
+    expect(closedNote(refused, en.t)).toBe("You cannot ask to join this game again.");
+    expect(showsPicker(refused, en.t)).toBe(false);
+  });
+});
+
 describe("infoGrid", () => {
   it("has When, Format, Level and Spots open, as the screenshot", () => {
     expect(infoGrid(football(), en.ref, en.t, "en", TODAY).map((i) => [i.label, i.value])).toEqual([
@@ -157,12 +167,19 @@ describe("infoGrid", () => {
 });
 
 describe("the position picker and the main button", () => {
-  it("lists the positions with a free spot, as the screenshot", () => {
+  it("lists the positions with a free spot, as the screenshot, and the full ones to wait for", () => {
     const game = football({ openPositions: [...football().openPositions, { positionId: "mid", open: 0 }] });
     expect(pickablePositions(game, en.ref)).toEqual([
       { positionId: "gk", label: "Goalkeeper", open: 1 },
       { positionId: "def", label: "Defender", open: 1 },
       { positionId: "fwd", label: "Forward", open: 1 },
+      { positionId: "mid", label: "Midfielder", open: 0 },
+    ]);
+    // Without a time yet there is nothing to wait for (COURTAL-424).
+    expect(pickablePositions({ ...game, startsAt: null }, en.ref).map((p) => p.positionId)).toEqual([
+      "gk",
+      "def",
+      "fwd",
     ]);
   });
 
@@ -212,15 +229,43 @@ describe("the position picker and the main button", () => {
     expect([1, 2, 20].map((n) => openCount(n, ro.t, "ro"))).toEqual(["1 liber", "2 libere", "20 libere"]);
   });
 
-  it("forgets a pick that filled up", () => {
+  it("waits for a pick that filled up, instead of asking (COURTAL-424)", () => {
     const full = football({
       openPositions: [
         { positionId: "gk", open: 0 },
         { positionId: "def", open: 1 },
       ],
     });
-    expect(validPick(full, "gk", en.ref)).toBeNull();
-    expect(validPick(full, "def", en.ref)).toBe("def");
+    expect(validPick(full, "gk", en.ref)).toBe("gk");
+    expect(askLabel(full, "gk", en.ref, en.t)).toEqual({
+      label: "Wait for a spot as goalkeeper",
+      ready: true,
+    });
+    expect(waits(full, "def")).toBe(false);
+    expect(askLabel(full, "def", en.ref, en.t).label).toBe("Ask to join as defender");
+    // With no time yet it cannot be waited for, so the pick is forgotten.
+    expect(validPick({ ...full, startsAt: null }, "gk", en.ref)).toBeNull();
+  });
+
+  it("waits for a spot of a full game, outside a group and before you have a place (COURTAL-424)", () => {
+    const full = football({
+      spotsOpen: 0,
+      positionsEnabled: false,
+      openPositions: [{ positionId: null, open: 0 }],
+    });
+    expect(waits(full, null)).toBe(true);
+    expect(askLabel(full, null, en.ref, en.t)).toEqual({ label: "Wait for a spot", ready: true });
+    expect(closedNote(full, en.t)).toBe("This game is full.");
+    for (const changes of [
+      { myStatus: "reserve" },
+      { myStatus: "organiser" },
+      { turnedDown: true },
+      { status: "cancelled" },
+      { startsAt: null },
+      { groupId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" },
+      { openPositions: [] },
+    ] as Partial<GameDetail>[])
+      expect(waits({ ...full, ...changes }, null)).toBe(false);
   });
 });
 
@@ -420,9 +465,8 @@ describe("a game of your group (COURTAL-162)", () => {
 
   it("lets you sign up for a full position too, where you wait among its reserves", () => {
     expect(pickablePositions(group(), en.ref).map((p) => p.positionId)).toEqual(["gk", "def"]);
-    expect(pickablePositions(football({ openPositions: [{ positionId: "gk", open: 0 }] }), en.ref)).toEqual(
-      [],
-    );
+    // Signing up is the group's own: nobody waits for a spot there (COURTAL-424).
+    expect(waits(group(), "gk")).toBe(false);
   });
 
   it("asks for a position before you answer, or after Not this week, but not before sign-up opens", () => {

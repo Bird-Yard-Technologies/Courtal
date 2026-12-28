@@ -1,5 +1,6 @@
 package app.courtal.game;
 
+import app.courtal.api.model.AvailableTimeDto;
 import app.courtal.api.model.JoinInviteRequestDto;
 import app.courtal.api.model.TimeWindowIdDto;
 import app.courtal.common.error.ApiException;
@@ -128,7 +129,18 @@ public class InviteService {
 
         // "Find one later": when the person can play, within the organiser's days and windows.
         Set<Membership.Availability> availability = new HashSet<>();
-        if (game.getCourt() == Court.find_later) {
+        if (game.getCourt() == Court.find_later && !request.getAvailableTimes().isEmpty()) {
+            // Exactly the pairs they chose: "Wednesday morning" and "Sunday evening" are not Sunday morning
+            // (COURTAL-394).
+            for (AvailableTimeDto time : request.getAvailableTimes()) {
+                String window = time.getTimeWindowId().getValue();
+                if (!game.getCandidateDays().contains(time.getDay())
+                        || !game.getTimeWindowIds().contains(window)) {
+                    throw ProblemHandler.fieldProblem("availableTimes", "Pick at least one of the game's times.");
+                }
+                availability.add(new Membership.Availability(time.getDay(), window));
+            }
+        } else if (game.getCourt() == Court.find_later) {
             List<LocalDate> days = request.getAvailableDays();
             List<String> windows = request.getAvailableTimeWindowIds().stream()
                     .map(TimeWindowIdDto::getValue)
@@ -147,9 +159,11 @@ public class InviteService {
             }
         }
 
-        MembershipStatus status =
-                game.getLinkJoin() == LinkJoin.instant ? MembershipStatus.accepted : MembershipStatus.requested;
-        Membership m = game.addMembership(MembershipRole.player, MembershipSource.invite_link, status);
+        // Someone the organiser said no to does not walk back in through the link: the organiser is asked.
+        MembershipStatus status = linkJoin(game) == LinkJoin.instant && !game.turnedDown(userId)
+                ? MembershipStatus.accepted
+                : MembershipStatus.requested;
+        Membership m = RosterService.fromTheLine(game, userId, MembershipSource.invite_link, status);
         m.setUserId(userId);
         m.setPositionId(position);
         m.getAvailability().addAll(availability);
@@ -159,6 +173,21 @@ public class InviteService {
                         ? new GameEvents.PlayerJoined(game.getId(), m.getId(), userId, m.getSource())
                         : new GameEvents.JoinRequested(game.getId(), m.getId(), userId, m.getSource()));
         return new Joined(game, m);
+    }
+
+    /**
+     * How the link lets people in now. Until the list of a group's game is decided its spots belong to the members
+     * who sign up, so anyone else asks the organiser, whatever the game's own setting (COURTAL-383).
+     */
+    static LinkJoin linkJoin(Game game) {
+        boolean listOpen =
+                game.getGroupId() != null && game.getSignUpOpensAt() != null && game.getSignUpDecidedAt() == null;
+        return listOpen ? LinkJoin.approval : game.getLinkJoin();
+    }
+
+    /** Whether the viewer is in the game's group: they sign up in the game itself, not through its link. */
+    boolean isGroupMember(Game game, UUID viewer) {
+        return viewer != null && game.getGroupId() != null && groups.isMember(game.getGroupId(), viewer);
     }
 
     /** What the signed-in viewer is in this game, if anything. */
@@ -183,14 +212,14 @@ public class InviteService {
      */
     public static Optional<String> sheetStatusOf(Game game, UUID viewer) {
         Optional<String> status = statusOf(game, viewer);
-        if (status.isPresent() || viewer == null || game.getGroupId() == null) {
+        if (status.isPresent() || viewer == null) {
             return status;
         }
         Optional<String> signUp = game.getMemberships().stream()
                 .filter(m -> viewer.equals(m.getUserId()) && m.getStatus().isSignUp())
                 .map(m -> m.getStatus().name())
                 .findFirst();
-        if (signUp.isPresent()) {
+        if (signUp.isPresent() || game.getGroupId() == null) {
             return signUp;
         }
         boolean left = game.getMemberships().stream()

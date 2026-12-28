@@ -24,6 +24,7 @@ type GroupState = {
   members: (Person & { organiser: boolean })[];
   requests: Person[];
   /** What the Edit sheet saved (COURTAL-161); the defaults of `createGroup` until then. */
+  noGame?: boolean;
   signUp?: Record<string, unknown>;
   subgroups?: Record<string, string>;
 };
@@ -103,11 +104,13 @@ const groupJson = (g: GroupState) => ({
   code: g.myRole === "organiser" ? "VJ7K2Q" : null,
   inviteLink: g.myRole === "organiser" ? "https://courtal.app/j/VJ7K2Q" : null,
   waitingRequests: g.myRole === "organiser" ? g.requests.length : 0,
-  nextGame: {
-    gameId: "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c",
-    startsAt: "2026-12-17T18:00:00Z",
-    venue: { id: "unirea", name: "Baza Sportivă Unirea" },
-  },
+  nextGame: g.noGame
+    ? null
+    : {
+        gameId: "9c2e4f6a-8b0d-4e1f-a3c5-7d9e1f3a5b7c",
+        startsAt: "2026-12-17T18:00:00Z",
+        venue: { id: "unirea", name: "Baza Sportivă Unirea" },
+      },
   createdAt: "2026-12-01T10:00:00Z",
 });
 
@@ -309,6 +312,17 @@ test.describe("Groups", () => {
     await expectLayoutOk(page, { within: SHEET });
     const results = await new AxeBuilder({ page }).include(SHEET).analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test("plans a game for a group that has none, from its sheet (COURTAL-396)", async ({ page }) => {
+    await setUp(page, [{ ...volleyball(), noGame: true }]);
+    await openGroup(page);
+    await expect(sheet(page)).toContainText("No game planned yet");
+    await expectLayoutOk(page, { within: SHEET });
+    await sheet(page).getByRole("button", { name: "Plan a game" }).click();
+    const form = page.locator('dialog[data-sheet="organise"]');
+    await expect(form).toHaveAttribute("data-state", "open");
+    await expect(form.getByRole("button", { name: "Volei de joi" })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("accepts a request, and removes a member after asking", async ({ page }) => {

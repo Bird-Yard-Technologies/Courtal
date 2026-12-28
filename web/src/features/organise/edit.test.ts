@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { organiseReference } from "@/lib/reference/seed";
 
-import { asksScope, editable, editInput, hidesRepeat, stateFromGame, type Game } from "./edit";
-import { canCreate, toGameInput } from "./form";
+import { asksScope, editInput, hidesRepeat, rebased, stateFromGame, type Game } from "./edit";
+import { canCreate, makeReducer, toGameInput } from "./form";
 
 const reference = organiseReference("en");
 const TODAY = "2026-12-10";
@@ -129,6 +129,25 @@ describe("Edit game", () => {
     });
   });
 
+  it("keeps a full game open to everyone, so a spot that frees up is in the list again", () => {
+    const full = football({
+      positionsEnabled: false,
+      openToEveryone: true,
+      publicPositionIds: [],
+      roster: [
+        {
+          positionId: null,
+          total: 12,
+          filled: 12,
+          players: [you, ...Array.from({ length: 11 }, (_, i) => named(`P${i}`))],
+        },
+      ],
+    });
+    expect(toGameInput(reference, stateFromGame(reference, full, TODAY)).openToEveryone).toBe(true);
+    const closed = stateFromGame(reference, { ...full, openToEveryone: false }, TODAY);
+    expect(toGameInput(reference, closed).openToEveryone).toBe(false);
+  });
+
   it("puts everyone in one row for a game without positions", () => {
     const game = football({
       positionsEnabled: false,
@@ -242,12 +261,63 @@ describe("Edit game", () => {
     });
   });
 
-  it("can be used for a game whose other players were added by name, and not yet when someone joined", () => {
-    expect(editable(football())).toBe(true);
-    expect(
-      editable(
-        football({ roster: [{ positionId: "gk", total: 2, filled: 2, players: [you, joined("Dan")] }] }),
-      ),
-    ).toBe(false);
+  describe("with someone who joined by themselves", () => {
+    const mihai = { ...joined("Mihai"), joined: true };
+    const theirs = { kind: "joined", userId: mihai.userId, firstName: "Mihai", positionId: "mid" };
+    const game = football({
+      roster: [
+        { positionId: "gk", total: 2, filled: 1, players: [you] },
+        { positionId: "mid", total: 4, filled: 1, players: [mihai] },
+      ],
+    });
+    const state = stateFromGame(reference, game, TODAY);
+    const change = makeReducer(reference);
+
+    it("shows them at their position, and does not send them", () => {
+      expect(state.slots.map((row) => row.map((spot) => spot.kind))).toEqual([["you"], [], ["joined"], []]);
+      expect(state.slots[2]).toEqual([theirs]);
+      expect(toGameInput(reference, state).namedPlayers).toEqual([]);
+    });
+
+    it("does not take them out", () => {
+      expect(change(state, { type: "remove", row: 2, index: 0 }).slots[2]).toEqual([theirs]);
+    });
+
+    it("keeps them when the positions or the format change", () => {
+      const without = change(state, { type: "positions", on: false });
+      expect(without.slots).toEqual([[{ kind: "you" }, theirs]]);
+      expect(change(without, { type: "positions", on: true }).slots[2]).toEqual([theirs]);
+      // Football 5v5 has no midfielders: the server refuses that, and the form still shows who is in.
+      expect(change(state, { type: "format", formatId: "5v5" }).slots.flat()).toContainEqual(theirs);
+    });
+  });
+});
+
+describe("a game changed on another device while its form was open (COURTAL-401)", () => {
+  const before = stateFromGame(reference, football(), TODAY);
+  const later = stateFromGame(
+    reference,
+    football({
+      startsAt: "2026-12-13T08:00:00Z",
+      endsAt: "2026-12-13T10:00:00Z",
+      venue: { id: "gheorgheni", name: "Baza Sportivă Gheorgheni" },
+    }),
+    TODAY,
+  );
+
+  it("keeps the new time and place, and what was typed here", () => {
+    const merged = rebased({ ...before, notes: "Aduceți mingi." }, before, later);
+    expect(merged).toMatchObject({ venueId: "gheorgheni", day: "2026-12-13", time: "10:00" });
+    expect(merged.notes).toBe("Aduceți mingi.");
+  });
+
+  it("does not put back a time that was changed there too", () => {
+    expect(rebased({ ...before, time: "21:00" }, before, later).time).toBe("10:00");
+  });
+
+  it("sends what the form started from", () => {
+    const game = football({ revision: "abc" });
+    const input = toGameInput(reference, stateFromGame(reference, game, TODAY));
+    expect(editInput(input, game, "this").basedOn).toBe("abc");
   });
 });

@@ -47,6 +47,8 @@ type Server = {
   /** What the next change to the series answers instead of doing it. */
   refuse?: string;
   seriesCalls: unknown[];
+  /** What each cancelling of the game asked for. */
+  cancelled: string[];
   saved: { scope: string | null; body: { repeat: Repeat; levelId: string } }[];
 };
 
@@ -180,6 +182,7 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
     levelId: "int",
     dan: false,
     seriesCalls: [],
+    cancelled: [],
     saved: [],
     ...changes,
   };
@@ -232,6 +235,10 @@ async function setUp(page: Page, baseURL: string | undefined, changes: Partial<S
   await page.route(`**/api/v1/games/${GAME_ID}/detail`, (route: Route) =>
     route.fulfill({ json: detail(server) }),
   );
+  await page.route(`**/api/v1/games/${GAME_ID}/cancel**`, (route: Route) => {
+    server.cancelled.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: { ...game(server), status: "cancelled" } });
+  });
   await page.route(`**/api/v1/series/${SERIES_ID}`, (route: Route) => {
     if (route.request().method() !== "PUT") return route.fulfill({ json: series(server) });
     const body = route.request().postDataJSON() as { status: SeriesStatus; endsOn: string | null };
@@ -374,6 +381,22 @@ test.describe("A repeating game, for its organiser", () => {
     await expect(card(page)).not.toContainText("Every Sat");
   });
 
+  test("cancelling the game says that the series goes on, or ends it too (COURTAL-395)", async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await setUp(page, baseURL);
+    await openSheet(page);
+    await sheet(page).getByRole("button", { name: "Cancel game" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Cancel this game?" });
+    await expect(dialog).toContainText("The series goes on, the next game is Sat 19 Dec.");
+    await dialog.getByRole("checkbox", { name: "Stop the next games too" }).check();
+    await expect(dialog).not.toContainText("The series goes on");
+    await dialog.getByRole("button", { name: "Cancel game" }).click();
+    await expect(toast(page, "Game cancelled and series ended. Your players get a message.")).toBeVisible();
+    expect(server.cancelled).toEqual(["?endSeries=true"]);
+  });
+
   test("works with the keyboard", async ({ page, baseURL }) => {
     const server = await setUp(page, baseURL);
     await openSheet(page);
@@ -423,7 +446,7 @@ test.describe("A repeating game, for its organiser", () => {
       );
       const block = sheet(page).getByRole("group", { name: "Se repetă" });
       await expect(block.getByText("În fiecare sâmbătă la 19:00")).toBeVisible();
-      await expect(block.getByText("Meciul din Sâm 19 dec se adaugă cu 3 zile înainte.")).toBeVisible();
+      await expect(block.getByText("Meciul din sâm 19 dec se adaugă cu 3 zile înainte.")).toBeVisible();
       await block.getByRole("button", { name: "Pune pauză" }).click();
       await expect(toast(page, "Serie pusă pe pauză")).toBeVisible();
       await expect(block.getByText("În pauză. Nu se adaugă meciuri noi până reiei seria.")).toBeVisible();

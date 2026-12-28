@@ -88,6 +88,29 @@ class NotesApiTest extends GameTestSupport {
                 .hasSize(200);
     }
 
+    /** Open games show the place to everyone, so a typed one follows the same rule (COURTAL-367). */
+    @Test
+    void contactDetailsInATypedPlaceAreRefused() throws Exception {
+        for (String place :
+                new String[] {"Teren, sună la 0722 123 456", "Teren andrei@example.com", "Vezi wa.me/40722123456"}) {
+            HttpResponse<String> refused = call(andrei.token(), "POST", "/api/v1/games", at(place));
+            assertThat(refused.statusCode()).as(refused.body()).isEqualTo(400);
+            assertThat(json.readTree(refused.body())
+                            .get("errors")
+                            .get(0)
+                            .get("field")
+                            .asString())
+                    .isEqualTo("customVenueName");
+        }
+        for (String place : new String[] {"Str. Fabricii 105, 400632 Cluj-Napoca", "Sala Școlii nr. 7, etaj 2"}) {
+            create(andrei, at(place));
+        }
+    }
+
+    private ObjectNode at(String place) {
+        return football(tomorrow, "19:00", true, "mid").putNull("venueId").put("customVenueName", place);
+    }
+
     @Test
     void peopleSeeNotesWhereTheySeeTheGameAndNowhereElse() throws Exception {
         JsonNode secret = create(andrei, privateGame(NOTES));

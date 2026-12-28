@@ -16,6 +16,7 @@ import { GAME_SHEET } from "@/features/game/GameSheet";
 import { PLAYER_SHEET } from "@/features/game/PlayerSheet";
 import { levelText } from "@/features/level/level";
 
+import { organiseEntry } from "@/features/organise/preset";
 import { answerInvitation } from "@/features/group-invite/group-invite-api";
 
 import { GroupUnpaidList } from "./GroupUnpaid";
@@ -289,7 +290,22 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
               <span className={styles.nextVenue}>{group.nextGame.venue.name}</span>
             </button>
           ) : (
-            <p className={styles.note}>{t.noNextGame}</p>
+            <>
+              <p className={styles.note}>{t.noNextGame}</p>
+              {organiser ? (
+                <Button
+                  variant="fresh"
+                  size="medium"
+                  fullWidth
+                  className={styles.planGame}
+                  onClick={() =>
+                    openSheet(organiseEntry({ court: "have", sportId: group.sportId, groupId: group.id }))
+                  }
+                >
+                  {t.planGame}
+                </Button>
+              ) : null}
+            </>
           )}
 
           {organiser && members?.requests?.length ? (
@@ -303,24 +319,26 @@ export function GroupSheet({ reference }: { reference: OrganiseReference }) {
                       line={levelOf(person.level)}
                       onOpen={() => openPerson(person)}
                     />
-                    <button
-                      type="button"
-                      className={styles.rowButton}
-                      aria-label={format(t.declineLabel, { name: person.firstName })}
-                      disabled={busy}
-                      onClick={() => answer(person, false)}
-                    >
-                      {t.decline}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.rowButton} ${styles.accept}`}
-                      aria-label={format(t.acceptLabel, { name: person.firstName })}
-                      disabled={busy}
-                      onClick={() => answer(person, true)}
-                    >
-                      {t.accept}
-                    </button>
+                    <span className={styles.answers}>
+                      <button
+                        type="button"
+                        className={styles.rowButton}
+                        aria-label={format(t.declineLabel, { name: person.firstName })}
+                        disabled={busy}
+                        onClick={() => answer(person, false)}
+                      >
+                        {t.decline}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.rowButton} ${styles.accept}`}
+                        aria-label={format(t.acceptLabel, { name: person.firstName })}
+                        disabled={busy}
+                        onClick={() => answer(person, true)}
+                      >
+                        {t.accept}
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -22,6 +22,14 @@ describe("sheetOf", () => {
     expect(sheetOf({ ...court, gameId: GAME })).toBe(`game:${GAME}`);
   });
 
+  it("opens the venue's times at an hour that became free (COURTAL-399)", () => {
+    const free = { type: "court_free" as const, gameId: null, groupId: null };
+    expect(sheetOf({ ...free, courtSheet: "enjoy:tennis:60:1798561800" })).toBe(
+      "court:enjoy:tennis:60:1798561800",
+    );
+    expect(sheetOf({ ...free, courtSheet: null })).toBeNull();
+  });
+
   it("opens nothing for a game that is no longer yours", () => {
     expect(sheetOf({ type: "removed_from_game", gameId: null, groupId: null })).toBeNull();
   });

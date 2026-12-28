@@ -58,11 +58,41 @@ export function isFree(schedule: Schedule, { courtId, startsAt, endsAt }: CourtB
   );
 }
 
-/** What bookings bring: collected in cash, by card or without saying how, and still to collect. In whole lei. */
+/** Whether a time is one whole day or more, from midnight to midnight. */
+export function wholeDay({ startsAt, endsAt }: { startsAt: string; endsAt: string }): boolean {
+  const midnight = (at: string) => bucharestTime(at) === "00:00";
+  return midnight(startsAt) && midnight(endsAt) && startsAt !== endsAt;
+}
+
+/** What the venue has collected for a booking, in whole lei (COURTAL-349). */
+export function collectedFor({ collected: { cashRon, cardRon, otherRon } }: CourtBooking): number {
+  return cashRon + cardRon + otherRon;
+}
+
+/** What is still to collect: all of it, or the difference once a paid booking costs more. */
+export function dueFor(booking: CourtBooking): number {
+  if (booking.paid || booking.status === "cancelled") return 0;
+  return Math.max(0, booking.priceRon - collectedFor(booking));
+}
+
+/** What is to give back: the difference once a paid booking costs less, and all of it for a cancelled one. */
+export function toReturn(booking: CourtBooking): number {
+  return Math.max(0, collectedFor(booking) - (booking.status === "cancelled" ? 0 : booking.priceRon));
+}
+
+/**
+ * What bookings bring: collected in cash, by card or without saying how, still to collect, and to give back, which
+ * is part of what was collected. In whole lei.
+ */
 export function totalOf(bookings: readonly CourtBooking[]) {
-  const total = { cash: 0, card: 0, other: 0, due: 0 };
-  for (const { paid, paidWith, priceRon } of bookings)
-    total[paid ? (paidWith ?? "other") : "due"] += priceRon;
+  const total = { cash: 0, card: 0, other: 0, due: 0, back: 0 };
+  for (const booking of bookings) {
+    total.cash += booking.collected.cashRon;
+    total.card += booking.collected.cardRon;
+    total.other += booking.collected.otherRon;
+    total.due += dueFor(booking);
+    total.back += toReturn(booking);
+  }
   return total;
 }
 
@@ -133,16 +163,13 @@ export function shownHours(schedule: Schedule, places: Place[]): Span {
     to: Math.ceil(Math.max(...spans.map((span) => span.to)) / 60) * 60,
   });
 
-  const spans = [
-    ...places.flatMap(({ courtId, date }) => openOn(schedule, courtId, date)),
-    ...on(schedule.bookings),
-  ];
-  let shown = spans.length ? around(spans) : null;
+  // With every court closed it is a plain day, and not only the hours of the one booking that is left (COURTAL-380).
+  const open = places.flatMap(({ courtId, date }) => openOn(schedule, courtId, date));
+  let shown = around([...(open.length ? open : [PLAIN_DAY]), ...on(schedule.bookings)]);
   for (const block of on(schedule.blocks)) {
-    if (!shown) shown = around([block]);
-    else if (block.to <= shown.from || block.from >= shown.to) shown = around([shown, block]);
+    if (block.to <= shown.from || block.from >= shown.to) shown = around([shown, block]);
   }
-  return shown ?? PLAIN_DAY;
+  return shown;
 }
 
 /** Whether a court is open for a whole time of a day, also across two opening times that touch. */
@@ -242,6 +269,36 @@ export function phoneText(phone: string): string {
 }
 
 /**
+ * Whom the staff may still have to call after moving or cancelling a booking they made themselves: nobody else writes
+ * to them (COURTAL-405). Often they called to ask for it, so it is only said, not kept as something to do.
+ */
+export function toldBy(
+  text: string,
+  booking: Pick<CourtBooking, "source" | "customerPhone">,
+  call: string,
+): string {
+  return booking.source === "manual" && booking.customerPhone
+    ? `${text}. ${call.replace("{phone}", phoneText(booking.customerPhone))}`
+    : text;
+}
+
+/**
+ * Whether the time a booking leaves is between blocked times on its court, as when all courts were blocked for a
+ * tournament over bookings that were there: then it is free for players, and nobody meant it to be (COURTAL-413).
+ */
+export function leavesHole(
+  booking: Pick<CourtBooking, "courtId" | "startsAt" | "endsAt">,
+  blocks: readonly CourtBlock[],
+): boolean {
+  return blocks.some(
+    (block) =>
+      block.courtId === booking.courtId &&
+      (Date.parse(block.endsAt) === Date.parse(booking.startsAt) ||
+        Date.parse(block.startsAt) === Date.parse(booking.endsAt)),
+  );
+}
+
+/**
  * A phone number as the backend saves it (`Phones`), or `null` when it is not one: "0700 000 124",
  * "+40 700 000 124" and "0040700000124" are all "+40700000124", and so are "700 000 124" and "+40 0700 000 124".
  */
@@ -259,6 +316,8 @@ export function phoneNumber(typed: string): string | null {
           ? `+40${digits}`
           : `+${digits}`;
   const clean = number.replace(/^\+400([237]\d{8})$/, "+40$1");
+  // One digit missing or too many, as when it is typed in a hurry (COURTAL-413).
+  if (clean.startsWith("+40") && !/^\+40[2-9]\d{8}$/.test(clean)) return null;
   return /^\+[1-9][0-9]{6,14}$/.test(clean) ? clean : null;
 }
 

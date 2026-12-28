@@ -51,6 +51,8 @@
  */
 .track[data-many] .target {
   flex: 1 1 auto;
+  /* A short label, such as "Elite" on a 360 px phone, is still wide enough to tap. */
+  min-width: 44px;
 }
 
 .track[data-many] .segment {

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { setUpCalendar, tile } from "./calendar-fixtures";
+import { booking, setUpCalendar, tile } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
 import { expectLayoutOk } from "./layout";
 
@@ -36,6 +36,23 @@ test.describe("on a phone", () => {
     await expectGood(page, '[role="dialog"]');
   });
 
+  test("money to give back on another court is there too (COURTAL-362)", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    const cash = (cashRon: number) => ({ collected: { cashRon, cardRon: 0, otherRon: 0 } });
+    calendar.schedule.bookings.push(booking(3, "15:00", "16:00", "Vlad M.", cash(150)));
+    calendar.schedule.cancelled = [
+      booking(2, "15:00", "16:00", "Pop A.", { status: "cancelled", version: 2, ...cash(120) }),
+      booking(2, "16:00", "17:00", "Nimeni", { status: "cancelled", version: 2, paid: false, ...cash(0) }),
+    ];
+    await page.goto("/");
+    await page.getByText("O rezervare anulată").click();
+    await expect(page.getByRole("button", { name: "Am dat înapoi 120 lei, Pop A." })).toBeVisible();
+    await expectGood(page);
+    await page.getByRole("button", { name: "Vlad M., Teren 3, 30 lei" }).click();
+    await expect(page.getByRole("dialog", { name: "Vlad M." })).toBeVisible();
+    await expect(court(page)).toHaveValue("court-3");
+  });
+
   test("a booking is added in a panel over the whole screen, and its court shows after", async ({ page }) => {
     const calendar = await setUpCalendar(page);
     await page.goto("/");
@@ -66,6 +83,45 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("navigation")).toBeVisible();
   });
 
+  test("Back with a form open shows the page before, and forward the form (COURTAL-358)", async ({
+    page,
+  }) => {
+    await setUpCalendar(page);
+    await page.goto("/members");
+    await expect(page.getByRole("heading", { level: 1, name: "Abonamente" })).toBeVisible();
+    await page.getByRole("link", { name: "Rezervări" }).click();
+    await expect(tile(page, "Iarina")).toBeVisible();
+    await page.getByRole("button", { name: "Rezervare", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Nume", { exact: true }).fill("Mara T.");
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/members$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Abonamente" })).toBeVisible();
+    await expect(page.getByRole("navigation")).toBeVisible();
+    await expectGood(page);
+
+    await page.goForward();
+    await expect(page.getByRole("dialog").getByLabel("Nume", { exact: true })).toHaveValue("Mara T.");
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+  });
+
+  test("at 200% text the page scrolls down to the bookings (COURTAL-407)", async ({ page }) => {
+    await setUpCalendar(page);
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.style.fontSize = "200%";
+      });
+    });
+    await page.goto("/");
+    const day = page.getByRole("region");
+    await expect(tile(page, "Iarina")).toBeAttached();
+    expect((await day.boundingBox())!.height).toBeGreaterThan(300);
+    await tile(page, "Iarina").scrollIntoViewIfNeeded();
+    await expect(tile(page, "Iarina")).toBeInViewport();
+    await tile(page, "Iarina").click();
+    await expect(page.getByRole("dialog", { name: "Iarina" })).toBeVisible();
+  });
+
   test("the whole week fits, and a booking in it opens", async ({ page }) => {
     await setUpCalendar(page);
     await page.goto("/?view=week");
@@ -77,6 +133,49 @@ test.describe("on a phone", () => {
     await expectGood(page);
     await tile(page, "Iarina").click();
     await expect(page.getByRole("dialog", { name: "Iarina" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("what players did is one line until it is asked for (COURTAL-352)", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    const at = "2026-12-17T12:30:10Z";
+    calendar.schedule.playerChanges = ["Maria P.", "Vlad M.", "Ana T."].map((name, i) => ({
+      change: "booked" as const,
+      at,
+      booking: booking(1, `${10 + i}:00`, `${11 + i}:00`, name, { source: "app", addedBy: null }),
+    }));
+    await page.goto("/");
+    const news = page.getByRole("region", { name: "Ce au făcut jucătorii" });
+    const line = news.getByRole("button", { name: "Ce au făcut jucătorii: 3" });
+    await expect(line).toBeVisible();
+    await expect(news.getByText("Maria P.")).toBeHidden();
+    expect((await news.boundingBox())!.height).toBeLessThanOrEqual(70);
+    await expectGood(page);
+
+    await line.click();
+    await expect(news.getByText("Maria P. a rezervat: Joi, 17 dec, 10:00, Teren 1")).toBeVisible();
+    await expectGood(page);
+    await news.getByRole("button", { name: "Le-am văzut pe toate" }).click();
+    await expect(news).toHaveCount(0);
+  });
+
+  test("held sideways, the courts keep their room when there is news (COURTAL-413)", async ({ page }) => {
+    const calendar = await setUpCalendar(page);
+    calendar.schedule.playerChanges = ["Maria P.", "Vlad M.", "Ana T."].map((name, i) => ({
+      change: "booked" as const,
+      at: "2026-12-17T12:30:10Z",
+      booking: booking(1, `${10 + i}:00`, `${11 + i}:00`, name, { source: "app", addedBy: null }),
+    }));
+    for (const size of [
+      { width: 844, height: 390 },
+      { width: 667, height: 375 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await expect(page.getByRole("button", { name: "Ce au făcut jucătorii: 3" })).toBeVisible();
+      await tile(page, "Iarina").click();
+      await expect(page.getByRole("dialog", { name: "Iarina" })).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+    }
   });
 
   test("the other pages fit too", async ({ page }) => {
@@ -104,6 +203,41 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("on a computer with text at 200%", () => {
+  test.use({ viewport: { width: 1280, height: 850 }, isMobile: false, hasTouch: false });
+
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== "text-zoom-200", "Only with large text.");
+  });
+
+  for (const [view, path] of [
+    ["day", "/"],
+    ["week", "/?view=week"],
+  ]) {
+    test(`the ${view} is all there, and a booking is added`, async ({ page }) => {
+      const calendar = await setUpCalendar(page);
+      await page.goto(path);
+      await expect(tile(page, "Iarina")).toBeVisible();
+      // The bookings scroll in their own frame, both ways. The page itself does not.
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(wider).toBeLessThanOrEqual(0);
+      await expectLayoutOk(page, { within: "nav" });
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id)).toEqual([]);
+
+      await page.getByRole("button", { name: "Rezervare", exact: true }).click();
+      const panel = page.getByRole("dialog");
+      await expectGood(page, '[role="dialog"]');
+      await panel.getByLabel("Nume", { exact: true }).fill("Mara T.");
+      await panel.getByRole("button", { name: "Salvează" }).click();
+      await expect(panel).toHaveCount(0);
+      expect(calendar.changes).toHaveLength(1);
+      await expect(tile(page, "Mara T.")).toBeVisible();
+    });
+  }
+});
+
 test.describe("on a tablet held upright", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
@@ -118,6 +252,25 @@ test.describe("on a tablet held upright", () => {
     await expect(region.getByRole("heading", { level: 2 })).toHaveCount(5);
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await expectGood(page);
+    // Names have the whole width of their court, and the date and the week are never cut (COURTAL-352).
+    const cut = (of: string) =>
+      page.evaluate(
+        (selector) =>
+          [...document.querySelectorAll<HTMLElement>(selector)]
+            .filter((one) => one.scrollWidth > one.clientWidth)
+            .map((one) => one.textContent),
+        of,
+      );
+    expect(await cut("[role='region'] button > [class*='name'], h1")).toEqual([]);
+    await page.goto("/?view=week&date=2026-12-30");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("28 dec-3 ian");
+    expect(await cut("h1")).toEqual([]);
+    // The plus is never alone on the second line (COURTAL-407).
+    const search = (await page.getByRole("search").boundingBox())!;
+    const plus = (await page.getByRole("button", { name: "Rezervare", exact: true }).boundingBox())!;
+    expect(Math.abs(search.y - plus.y)).toBeLessThan(4);
+    expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.goto("/");
 
     await page.getByRole("button", { name: "Rezervare", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();

@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
@@ -351,6 +352,29 @@ class ChatApiTest extends GameTestSupport {
                         chat.get("id").asString()))
                 .isTrue();
         assertProblem(say(andrei, chat, "Anyone?"), 409, "chat-closed");
+    }
+
+    /** COURTAL-420. */
+    @Test
+    void theSameMessageSentAgainStaysOne() throws Exception {
+        Person andrei = person("andrei", "en");
+        JsonNode chat = ok(gameChat(andrei, create(andrei, football(tomorrow, "18:00", false))));
+        String path = "/api/v1/chats/" + chat.get("id").asString() + "/messages";
+        var body = json.createObjectNode()
+                .put("text", "Ne vedem la teren")
+                .put("requestKey", UUID.randomUUID().toString());
+        JsonNode first = ok(call(andrei.token(), "POST", path, body));
+        JsonNode again = ok(call(andrei.token(), "POST", path, body));
+        assertThat(again).isEqualTo(first);
+        ok(call(
+                andrei.token(),
+                "POST",
+                path,
+                body.deepCopy().put("requestKey", UUID.randomUUID().toString())));
+        assertThat(ok(messages(andrei, chat, null)).get("items").findValuesAsString("text"))
+                .filteredOn("Ne vedem la teren"::equals)
+                .as("the first one once, and the same words said again")
+                .hasSize(2);
     }
 
     @Test

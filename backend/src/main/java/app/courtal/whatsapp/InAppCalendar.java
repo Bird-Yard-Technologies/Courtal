@@ -1,24 +1,32 @@
 package app.courtal.whatsapp;
 
+import app.courtal.common.error.ApiException;
 import app.courtal.common.text.Accents;
 import app.courtal.management.Availability;
 import app.courtal.management.CalendarStore;
 import app.courtal.management.CourtMembers;
 import app.courtal.management.CourtPrices;
 import app.courtal.management.PlayerBookings;
+import app.courtal.management.SameTime;
+import app.courtal.place.Places;
+import app.courtal.user.Language;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
  * The venue calendar inside the app (COURTAL-243, decision D31): the bot asks it what its {@link VenueCalendar} asks,
- * and books into the same tables the venue's admins see. Only venues with WhatsApp turned on exist for the bot, and
+ * and books into the same tables the venue's admins see. Only venues with WhatsApp turned on take bookings from the bot, and
  * bookings without a phone number are never given to it.
  *
  * <p>{@link #forAccount} is the same for a signed-in player (COURTAL-302), with the venues that take bookings in the app.
@@ -31,13 +39,21 @@ class InAppCalendar implements VenueCalendar {
     private final CourtMembers members;
     private final JdbcTemplate jdbc;
     private final PlayerBookings players;
+    private final Places places;
+    private final SameTime sameTime;
     /** The signed-in player, or {@code null} for the bot. */
     private final UUID account;
 
     @Autowired
     InAppCalendar(
-            CalendarStore store, CourtPrices prices, CourtMembers members, JdbcTemplate jdbc, PlayerBookings players) {
-        this(store, prices, members, jdbc, players, null);
+            CalendarStore store,
+            CourtPrices prices,
+            CourtMembers members,
+            JdbcTemplate jdbc,
+            PlayerBookings players,
+            Places places,
+            SameTime sameTime) {
+        this(store, prices, members, jdbc, players, places, sameTime, null);
     }
 
     private InAppCalendar(
@@ -46,23 +62,29 @@ class InAppCalendar implements VenueCalendar {
             CourtMembers members,
             JdbcTemplate jdbc,
             PlayerBookings players,
+            Places places,
+            SameTime sameTime,
             UUID account) {
         this.store = store;
         this.prices = prices;
         this.members = members;
         this.jdbc = jdbc;
         this.players = players;
+        this.places = places;
+        this.sameTime = sameTime;
         this.account = account;
     }
 
     @Override
     public VenueCalendar forAccount(UUID userId) {
-        return new InAppCalendar(store, prices, members, jdbc, players, userId);
+        return new InAppCalendar(store, prices, members, jdbc, players, places, sameTime, userId);
     }
 
     /** Whether this player can book there: on WhatsApp or in the app, as the venue turned them on. */
     private boolean takes(CalendarStore.Venue v) {
-        return account == null ? v.whatsappEnabled() : v.appBookingsEnabled() && v.courtalVenueId() != null;
+        return account == null
+                ? v.whatsappEnabled()
+                : v.appBookingsEnabled() && v.courtalVenueId() != null || players.trialFor(v, account);
     }
 
     private PlayerBookings.Player player(String name, String phone) {
@@ -72,30 +94,170 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public List<SameTime.Plan> sameTime(String phone, Instant from, Instant to) {
+        return account == null ? sameTime.ofPhone(phone, from, to) : sameTime.of(account, from, to, null, null);
+    }
+
+    @Override
     public Optional<Venue> venueBySlug(String slug) {
         return store.venueBySlug(slug).filter(this::takes).map(this::venue);
     }
 
     @Override
-    public List<Venue> searchVenues(String text) {
-        List<UUID> ids = jdbc.queryForList(
+    public List<VenueNames.Name> names() {
+        return jdbc.query(
+                "SELECT id, name FROM managed_venues WHERE " + bookable()
+                        + " ORDER BY trial_of IS NOT NULL, name LIMIT 500",
+                (rs, i) -> new VenueNames.Name(rs.getObject("id", UUID.class), rs.getString("name")));
+    }
+
+    @Override
+    public List<City> cities() {
+        return jdbc.query(
                 """
+                SELECT c.id, c.name_en, c.name_ro FROM cities c JOIN venues v ON v.city_id = c.id
+                GROUP BY c.id, c.name_en, c.name_ro ORDER BY count(*) DESC, c.id
+                """, (rs, i) -> new City(rs.getString("id"), rs.getString("name_en"), rs.getString("name_ro")));
+    }
+
+    @Override
+    public Optional<City> city(String said) {
+        String plain = Texts.fold(said);
+        List<City> withVenues = cities();
+        // "Cluj" is Cluj-Napoca, not a village with that in its name.
+        for (City c : withVenues) {
+            String name = Texts.fold(c.nameRo());
+            if (name.equals(plain) || Texts.fold(c.nameEn()).equals(plain) || name.startsWith(plain + "-")) {
+                return Optional.of(c);
+            }
+        }
+        Optional<City> place = places.search(said, 1, Language.ro).stream()
+                .findFirst()
+                .flatMap(p -> places.find(p.getId(), Language.en)
+                        .map(en -> new City(p.getCityId(), en.getCityName(), p.getCityName())));
+        if (place.isPresent()) {
+            return place;
+        }
+        // Heard not quite right.
+        Map<UUID, City> byId =
+                withVenues.stream().collect(Collectors.toMap(c -> UUID.nameUUIDFromBytes(c.id().getBytes()), c -> c));
+        return VenueNames.closest(
+                        said,
+                        byId.entrySet().stream()
+                                .map(e -> new VenueNames.Name(
+                                        e.getKey(), e.getValue().nameRo()))
+                                .toList())
+                .stream()
+                .findFirst()
+                .map(n -> byId.get(n.id()));
+    }
+
+    @Override
+    public Optional<City> cityAt(double lat, double lng) {
+        try {
+            Places.Entry e = places.at(lat, lng);
+            return Optional.of(new City(e.cityId(), e.cityNameEn(), e.cityNameRo()));
+        } catch (ApiException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Map<UUID, String> cityIds() {
+        Map<UUID, String> out = new HashMap<>();
+        jdbc.query(
+                "SELECT m.id, v.city_id FROM managed_venues m JOIN venues v ON v.id IN (m.courtal_venue_id, m.trial_of)",
+                rs -> {
+                    out.put(rs.getObject("id", UUID.class), rs.getString("city_id"));
+                });
+        return out;
+    }
+
+    @Override
+    public List<Listed> listed() {
+        List<UUID> here = names().stream().map(VenueNames.Name::id).toList();
+        return jdbc.query(
+                """
+                SELECT v.id, v.name, v.short_name, v.booking_how, v.booking_how_ro, v.address, v.phone,
+                       v.city_id, v.booking_url,
+                       ARRAY(SELECT s.sport_id FROM venue_sports s WHERE s.venue_id = v.id ORDER BY s.sport_id) AS sports
+                FROM venues v
+                WHERE NOT EXISTS (SELECT 1 FROM managed_venues m WHERE v.id IN (m.courtal_venue_id, m.trial_of) AND m.id = ANY (?))
+                ORDER BY v.name, v.id
+                LIMIT 5000
+                """,
+                (rs, i) -> new Listed(
+                        rs.getString("id"),
+                        rs.getString("name"),
+                        rs.getString("short_name"),
+                        List.of((String[]) rs.getArray("sports").getArray()),
+                        rs.getString("booking_how"),
+                        rs.getString("booking_how_ro"),
+                        rs.getString("address"),
+                        rs.getString("phone"),
+                        rs.getString("city_id"),
+                        rs.getString("booking_url")),
+                (Object) here.toArray(UUID[]::new));
+    }
+
+    /** The venues this player can book, in SQL. The team's trials end once the venue takes bookings itself. */
+    private String bookable() {
+        if (account == null) {
+            return "whatsapp_enabled";
+        }
+        String open = "app_bookings_enabled AND courtal_venue_id IS NOT NULL";
+        return players.tries(account)
+                ? "(" + open + " OR trial_of IS NOT NULL AND NOT EXISTS (SELECT 1 FROM managed_venues own"
+                        + " WHERE own.courtal_venue_id = managed_venues.trial_of AND own.app_bookings_enabled))"
+                : open;
+    }
+
+    @Override
+    public List<Venue> searchVenues(String text) {
+        List<UUID> ids =
+                jdbc.queryForList("""
                 SELECT id FROM managed_venues
                 WHERE %s
                   AND %s LIKE ?
-                ORDER BY name
+                ORDER BY trial_of IS NOT NULL, name
                 LIMIT 10
-                """.formatted(
-                        account == null ? "whatsapp_enabled" : "app_bookings_enabled AND courtal_venue_id IS NOT NULL",
-                        Accents.sql("name")),
-                UUID.class,
-                Accents.anywhere(text));
+                """.formatted(bookable(), Accents.sql("name")), UUID.class, Accents.anywhere(text));
         return ids.stream().map(this::venue).flatMap(Optional::stream).toList();
     }
 
     @Override
     public Optional<Venue> venue(UUID id) {
         return store.venue(id).filter(this::takes).map(this::venue);
+    }
+
+    @Override
+    public Optional<Venue> venueOf(Booking b) {
+        return store.venue(b.venueId()).map(this::venue);
+    }
+
+    @Override
+    public Optional<Venue> notHere(String slug) {
+        return store.venueBySlug(slug)
+                .filter(v -> v.courtalVenueId() != null && !takes(v))
+                .map(this::venue);
+    }
+
+    @Override
+    public boolean open(UUID venueId, String sportId, LocalDate day) {
+        return store.courts(venueId, true).stream()
+                .anyMatch(c ->
+                        c.sportIds().contains(sportId) && !store.hoursOn(c, day).isEmpty());
+    }
+
+    @Override
+    public boolean canStart(UUID venueId, String sportId, int lengthMinutes, Instant startsAt) {
+        return store
+                .venue(venueId)
+                .filter(this::takes)
+                .map(v -> players.times(v, Texts.localDay(startsAt), sportId, lengthMinutes, false, null))
+                .orElse(List.of())
+                .stream()
+                .anyMatch(t -> t.startsAt().equals(startsAt));
     }
 
     @Override
@@ -114,12 +276,27 @@ class InAppCalendar implements VenueCalendar {
     public Quote quote(UUID venueId, Slot slot, int lengthMinutes, String phone) {
         CalendarStore.Court court =
                 store.court(slot.courtIds().getFirst()).orElseThrow(() -> new Unavailable("The court is gone"));
-        Optional<CourtMembers.Member> member =
-                members.on(venueId, player(null, phone).phone(), slot.startsAt());
+        String number = player(null, phone).phone();
+        Optional<CourtMembers.Member> member = members.on(venueId, number, slot.startsAt());
+        int price = prices.price(court, slot.startsAt(), lengthMinutes, member.isPresent());
+        if (member.isPresent()) {
+            return new Quote(court.name(), price, member.get().lastDay());
+        }
+        LocalDate day = Texts.localDay(slot.startsAt());
+        LocalDate longAgo = Texts.localDay(Instant.now()).minusMonths(2);
+        Optional<CourtMembers.Member> other = members.of(venueId, number)
+                .filter(m -> m.lastDay().isAfter(longAgo))
+                .filter(m -> prices.price(court, slot.startsAt(), lengthMinutes, true) != price);
         return new Quote(
                 court.name(),
-                prices.price(court, slot.startsAt(), lengthMinutes, member.isPresent()),
-                member.map(CourtMembers.Member::lastDay).orElse(null));
+                price,
+                null,
+                other.map(CourtMembers.Member::lastDay)
+                        .filter(last -> last.isBefore(day))
+                        .orElse(null),
+                other.map(CourtMembers.Member::firstDay)
+                        .filter(first -> first.isAfter(day))
+                        .orElse(null));
     }
 
     @Override
@@ -180,6 +357,11 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public Optional<Booking> bookedWith(UUID idempotencyKey) {
+        return store.bookingByIdempotencyKey(idempotencyKey).map(InAppCalendar::booking);
+    }
+
+    @Override
     public Outcome move(
             Booking old, Instant startsAt, int lengthMinutes, String phone, Integer priceRon, UUID idempotencyKey) {
         if (players.gameOf(old.id()).isPresent()) {
@@ -194,12 +376,26 @@ class InAppCalendar implements VenueCalendar {
     }
 
     @Override
+    public List<Slot> timesToMoveTo(Booking old, LocalDate day) {
+        CalendarStore.Booking b = own(old.id()).orElse(null);
+        if (b == null) {
+            return List.of();
+        }
+        CalendarStore.Venue v = store.venue(b.venueId()).orElseThrow();
+        int length = (int) Duration.between(old.startsAt(), old.endsAt()).toMinutes();
+        return players.times(v, day, b.sportId(), length, false, b).stream()
+                .filter(t -> t.priceRon() != null && !t.startsAt().equals(old.startsAt()))
+                .map(t -> new Slot(t.startsAt(), t.endsAt(), List.of()))
+                .toList();
+    }
+
+    @Override
     public MovePrice movePrice(Booking old, Instant startsAt, int lengthMinutes) {
         CalendarStore.Booking b = own(old.id()).orElse(null);
         if (b == null) {
             return new MovePrice(null, "booking-not-found");
         }
-        String refusal = players.whyNotMove(b, account == null ? PlayerBookings.WHATSAPP : PlayerBookings.APP);
+        String refusal = players.whyNotMove(b, player(b.customerName(), b.customerPhone()));
         if (refusal != null) {
             return new MovePrice(null, refusal);
         }
@@ -247,11 +443,10 @@ class InAppCalendar implements VenueCalendar {
 
     /** The number people book at, or the address, from the venue's page in Courtal's list. */
     private String listed(CalendarStore.Venue v, String column) {
-        return v.courtalVenueId() == null
+        return v.listedAs() == null
                 ? null
                 : jdbc
-                        .queryForList(
-                                "SELECT " + column + " FROM venues WHERE id = ?", String.class, v.courtalVenueId())
+                        .queryForList("SELECT " + column + " FROM venues WHERE id = ?", String.class, v.listedAs())
                         .stream()
                         .filter(p -> p != null && !p.isBlank())
                         .findFirst()

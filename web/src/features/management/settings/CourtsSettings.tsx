@@ -1,19 +1,30 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type SyntheticEvent,
+} from "react";
 
 import { ConfirmDialog } from "@/components/chrome/ConfirmDialog";
 import { format } from "@/i18n";
 import { plural } from "@/features/games/card";
 import { useLanguage, useMessages } from "@/i18n/client";
 
-import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { closing, Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { merged } from "../merge";
+import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
 import { CourtPicture } from "./CourtPicture";
 import {
   draftOf,
   firstCourt,
   hasHourPrices,
+  hasName,
   inputOf,
   moved,
   nextName,
@@ -24,12 +35,15 @@ import {
   type CourtInput,
   type Surface,
 } from "./courts";
-import { hoursText } from "./hours";
+import { hoursFit, hoursText } from "./hours";
 import { HoursEditor } from "./HoursEditor";
 import { MoveButtons } from "./MoveButtons";
-import { Outside, type BookingsOutside } from "./Outside";
+import { BookingLinks, Outside, type BookingsOutside } from "./Outside";
 import { addCourt, removeCourt, saveCourt, saveOrder } from "./save";
 import styles from "./settings.module.css";
+
+/** How many of the bookings that keep a court are listed. */
+const SHOWN_COMING = 5;
 
 export type SportOption = { id: string; label: string };
 
@@ -50,11 +64,15 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  /** The bookings the problem with this text is about. */
+  const [coming, setComing] = useState<(BookingsOutside & { text: string }) | null>(null);
   const [outside, setOutside] = useState<BookingsOutside | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const notices = useRef(0);
   const list = useRef<HTMLUListElement>(null);
   const add = useRef<HTMLButtonElement>(null);
+  /** The court that was just added and not saved yet: "Renunță" on its row takes it back (COURTAL-378). */
+  const [fresh, setFresh] = useState<string | null>(null);
   const open = useRef<FormHandle>(null);
 
   const setCourts = (edit: (courts: Court[]) => Court[]) =>
@@ -89,20 +107,36 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
     if (outcome.status === "done" || outcome.status === "changed") {
       setEditing((now) => (now === court.id ? null : now));
       setCourts((now) => now.filter(({ id }) => id !== court.id));
+      setNotice(null);
       add.current?.focus();
-    } else if (outcome.status === "coming") setProblem(comingText(court, outcome.count));
+    } else if (outcome.status === "coming") showComing(court, outcome.coming);
     else setProblem(messages.management.actionFailed);
   }
 
-  const comingText = (court: Court, n: number) =>
-    format(plural(n, { one: t.comingOne, other: t.comingOther, many: t.comingMany }, language), {
+  /** The court cannot go yet: how many bookings are in the way, and the first of them. */
+  function showComing(court: Court, { count: n, bookings }: BookingsOutside) {
+    const text = format(plural(n, { one: t.comingOne, other: t.comingOther, many: t.comingMany }, language), {
       court: court.name,
       n,
     });
+    setProblem(text);
+    setComing({ text, count: n, bookings: bookings.slice(0, SHOWN_COMING) });
+  }
 
   function added(court: Court) {
     setCourts((now) => [...now, court]);
     say(format(t.added, { court: court.name }), { label: t.undo, onUndo: () => void takeBack(court) });
+  }
+
+  /** A colleague saved or removed this court meanwhile (COURTAL-376). What was typed stays, on the court as it is now. */
+  async function showNewer(court: Court) {
+    const answer = await run(loadVenue);
+    if (answer?.status !== "ready") return setProblem(messages.management.actionFailed);
+    const { courts: newer } = answer.venue;
+    setCourts(() => newer);
+    if (newer.some(({ id }) => id === court.id)) return setProblem(messages.management.savedMeanwhile);
+    setEditing(null);
+    setProblem(format(t.removedMeanwhile, { court: court.name }));
   }
 
   /** Saves the open row before another one opens, so nothing that was typed is lost. */
@@ -125,6 +159,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
     if (outcome?.status === "done") {
       added(outcome.value);
       setEditing(outcome.value.id);
+      setFresh(outcome.value.id);
     } else if (outcome) setProblem(messages.management.actionFailed);
   }
 
@@ -158,10 +193,17 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
             }}
           />
         </div>
-        <Notice notice={notice} onClose={() => setNotice(null)} />
+        <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
       </>
     );
   }
+
+  const inTheWay =
+    coming && coming.text === problem && coming.bookings.length > 0 ? (
+      <div className={styles.coming}>
+        <BookingLinks count={coming.count} bookings={coming.bookings} />
+      </div>
+    ) : null;
 
   return (
     <>
@@ -172,25 +214,35 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
               <CourtForm
                 ref={open}
                 initial={draftOf(court)}
+                others={courts.filter(({ id }) => id !== court.id)}
                 sports={sports}
                 focus="name"
                 busy={busy}
                 problem={problem}
+                inTheWay={inTheWay}
                 hourPrices={hasHourPrices(venue, court.id)}
                 position={{ first: index === 0, last: index === courts.length - 1 }}
                 onMove={(by) => reorder(index, by)}
                 onClose={() => {
                   setProblem("");
+                  setFresh(null);
                   close(court);
+                }}
+                onCancel={() => {
+                  setProblem("");
+                  if (fresh === court.id) void run(() => takeBack(court));
+                  else close(court);
                 }}
                 onSave={async (input) => {
                   const outcome = await run(() => saveCourt(court.id, input));
                   if (outcome?.status === "done") {
                     const { court: saved, outside: left } = outcome.value;
+                    setFresh(null);
                     setCourts((now) => now.map((one) => (one.id === saved.id ? saved : one)));
                     setOutside(left.count > 0 ? left : null);
                     say(messages.management.changesSaved);
-                  } else if (outcome) setProblem(messages.management.actionFailed);
+                  } else if (outcome?.status === "changed") await showNewer(court);
+                  else if (outcome) setProblem(messages.management.actionFailed);
                   return outcome?.status === "done";
                 }}
                 onRemove={async () => {
@@ -200,7 +252,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
                     setCourts((now) => now.filter(({ id }) => id !== court.id));
                     say(format(t.removed, { court: court.name }));
                     add.current?.focus();
-                  } else if (outcome?.status === "coming") setProblem(comingText(court, outcome.count));
+                  } else if (outcome?.status === "coming") showComing(court, outcome.coming);
                   else if (outcome) setProblem(messages.management.actionFailed);
                 }}
               />
@@ -213,6 +265,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
               onEdit={async () => {
                 if (!(await leave())) return;
                 setProblem("");
+                setFresh(null);
                 setEditing(court.id);
               }}
             />
@@ -222,6 +275,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
       <p role="alert" className={styles.problem}>
         {editing === null ? problem : ""}
       </p>
+      {editing === null && inTheWay}
       <Button
         ref={add}
         variant="primary"
@@ -233,7 +287,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
         {t.addCourt}
       </Button>
       {outside && <Outside outside={outside} onClose={() => setOutside(null)} />}
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+      <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
     </>
   );
 }
@@ -290,24 +344,31 @@ type FormHandle = { save: () => Promise<boolean> };
 function CourtForm({
   ref,
   initial,
+  others = [],
   sports,
   focus,
   busy,
   problem,
+  inTheWay,
   hourPrices,
   position,
   onMove,
   onSave,
   onClose,
+  onCancel,
   onRemove,
 }: {
   ref?: Ref<FormHandle>;
   initial: CourtDraft;
+  /** The venue's other courts, whose names it cannot have. */
+  others?: Court[];
   sports: SportOption[];
   /** Where typing starts. */
   focus: "name" | "price";
   busy: boolean;
   problem: string;
+  /** The bookings the problem is about, under it. */
+  inTheWay?: ReactNode;
   /** The court has prices by hour, set for the whole venue. */
   hourPrices?: boolean;
   position?: { first: boolean; last: boolean };
@@ -315,14 +376,25 @@ function CourtForm({
   /** False when it was not saved. */
   onSave: (input: CourtInput) => Promise<boolean>;
   /** Not for the very first court: there is no row to go back to. */
+  /** Once it is saved, or nothing was changed. */
   onClose?: () => void;
+  /** "Renunță" and Escape. */
+  onCancel?: () => void;
   onRemove?: () => Promise<void>;
 }) {
   const messages = useMessages();
   const t = messages.venueSettings;
   const venue = useVenue();
   const [draft, setDraft] = useState(initial);
+  /** What the draft started from. Another one: a colleague changed the court meanwhile. */
+  const [read, setRead] = useState(initial);
+  if (JSON.stringify(read) !== JSON.stringify(initial)) {
+    setRead(initial);
+    setDraft(merged(read, draft, initial));
+  }
   const [missing, setMissing] = useState<("name" | "price")[]>([]);
+  /** The name another court has, which was turned down. */
+  const [taken, setTaken] = useState("");
   const [removing, setRemoving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const set = (next: Partial<CourtDraft>) => setDraft((now) => ({ ...now, ...next }));
@@ -343,6 +415,16 @@ function CourtForm({
       return false;
     }
     setMissing([]);
+    if (input.openingHours && !hoursFit(input.openingHours.days)) {
+      // The hours already say what is wrong.
+      form.current?.querySelector<HTMLElement>('select[aria-invalid="true"]')?.focus();
+      return false;
+    }
+    if (hasName(others, input.name)) {
+      setTaken(input.name);
+      form.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+      return false;
+    }
     return onSave(input);
   }
   useImperativeHandle(ref, () => ({ save }));
@@ -375,7 +457,7 @@ function CourtForm({
       noValidate
       onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing && !removing) onClose?.();
+        if (event.key === "Escape" && !event.nativeEvent.isComposing && !removing) onCancel?.();
       }}
     >
       <CourtPicture sportId={sportId} surface={draft.surface} />
@@ -386,7 +468,13 @@ function CourtForm({
           value={draft.name}
           maxLength={40}
           autoComplete="off"
-          error={missing.includes("name") ? t.nameMissing : undefined}
+          error={
+            missing.includes("name")
+              ? t.nameMissing
+              : taken && taken === draft.name.trim()
+                ? t.nameTaken
+                : undefined
+          }
           onChange={(event) => set({ name: event.target.value })}
         />
         <ListField
@@ -439,11 +527,12 @@ function CourtForm({
       <p role="alert" className={styles.problem}>
         {problem}
       </p>
+      {inTheWay}
       <div className={styles.actions}>
         <Button type="submit" variant="primary" icon="check" aria-busy={busy || undefined}>
           {t.done}
         </Button>
-        {onClose && <Button onClick={onClose}>{t.cancel}</Button>}
+        {onCancel && <Button onClick={onCancel}>{t.cancel}</Button>}
         {onMove && position && (
           <MoveButtons
             up={format(t.moveUp, { court: initial.name })}

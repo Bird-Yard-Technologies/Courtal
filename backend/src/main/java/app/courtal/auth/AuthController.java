@@ -82,7 +82,7 @@ class AuthController implements AuthApi {
         Language language = body.getLanguage() != null
                 ? Language.valueOf(body.getLanguage().getValue())
                 : languageFromHeader(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
-        User user = auth.signUp(body.getEmail(), body.getPassword(), language);
+        User user = auth.signUp(body.getEmail(), body.getPassword(), body.getFirstName(), language);
         emailConfirmation.send(user.getId());
         return session(HttpStatus.CREATED, user, true, delivery);
     }
@@ -138,7 +138,7 @@ class AuthController implements AuthApi {
     public ResponseEntity<Void> requestPasswordReset(PasswordResetRequestDto body) {
         limiter.hit("reset:ip:" + clientIp(), props.signInLimit(), props.limitWindow());
         limiter.hit("reset:email:" + User.normalizeEmail(body.getEmail()), 3, props.limitWindow());
-        passwordReset.request(body.getEmail());
+        passwordReset.request(body.getEmail(), body.getSite() == PasswordResetRequestDto.SiteEnum.MANAGEMENT);
         return ResponseEntity.accepted().build();
     }
 

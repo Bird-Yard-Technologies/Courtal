@@ -48,6 +48,7 @@ public class PasswordResetService {
     private final EmailSender emails;
     private final Clock clock;
     private final String webUrl;
+    private final String managementUrl;
 
     PasswordResetService(
             UserRepository users,
@@ -58,7 +59,8 @@ public class PasswordResetService {
             EmailConfirmationService confirmations,
             EmailSender emails,
             Clock clock,
-            @Value("${courtal.web-url}") String webUrl) {
+            @Value("${courtal.web-url}") String webUrl,
+            @Value("${courtal.management-url:}") String managementUrl) {
         this.users = users;
         this.jdbc = jdbc;
         this.passwords = passwords;
@@ -68,14 +70,18 @@ public class PasswordResetService {
         this.emails = emails;
         this.clock = clock;
         this.webUrl = webUrl.replaceAll("/+$", "");
+        // Where the calendar has no address of its own, such as in tests, its links open Courtal.
+        this.managementUrl = managementUrl.isBlank() ? this.webUrl : managementUrl.replaceAll("/+$", "");
     }
 
     /**
      * Emails a reset link if the address belongs to an email-and-password account. Says nothing either way, so the
      * caller always answers the same.
+     *
+     * @param management asked for on the venue calendar: the link opens there, and so does signing in after it
      */
     @Transactional
-    public void request(String email) {
+    public void request(String email, boolean management) {
         String normalized = User.normalizeEmail(email);
         User user = users.findByIdentity(SignInProvider.email, normalized).orElse(null);
         if (user == null) {
@@ -91,7 +97,7 @@ public class PasswordResetService {
                 RefreshTokenService.hash(token),
                 Timestamp.from(now),
                 Timestamp.from(now.plus(VALIDITY)));
-        String link = webUrl + "/reset-password?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        String link = page(management ? managementUrl : webUrl, token);
         try {
             emails.send(message(user, link));
         } catch (RuntimeException e) {
@@ -104,8 +110,8 @@ public class PasswordResetService {
     public record Link(String url, Instant expiresAt) {}
 
     /**
-     * A link to choose a password for an account the Courtal team set up, such as a venue admin's (COURTAL-234). It
-     * works once, for {@code validity}, and is used like a reset link.
+     * A link to choose a password for a venue admin's account, which the Courtal team set up (COURTAL-234). It opens
+     * the calendar's address, works once, for {@code validity}, and is used like a reset link.
      */
     @Transactional
     public Link passwordLink(UUID userId, Duration validity) {
@@ -120,7 +126,11 @@ public class PasswordResetService {
                 RefreshTokenService.hash(token),
                 Timestamp.from(now),
                 Timestamp.from(expires));
-        return new Link(webUrl + "/reset-password?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8), expires);
+        return new Link(page(managementUrl, token), expires);
+    }
+
+    private static String page(String site, String token) {
+        return site + "/reset-password?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 
     /** Sets the new password with a link's token. The token works once, within an hour. */

@@ -122,6 +122,16 @@ describe("the service worker", () => {
     expect(sw.scope.clients.openWindow).toHaveBeenCalledWith(`/?sheet=booking:${id}`);
   });
 
+  it("opens the venue's times at an hour that became free, and nothing that is not one", async () => {
+    const free = { type: "court_free", gameId: null, url: "https://courtal.ro/courts" };
+    await sw.push(message({ ...free, courtSheet: "enjoy:tennis:60:1798561800" }));
+    await sw.tap();
+    expect(sw.scope.clients.openWindow).toHaveBeenCalledWith("/?sheet=court:enjoy:tennis:60:1798561800");
+    await sw.push(message({ ...free, courtSheet: "enjoy&next=//evil" }));
+    await sw.tap();
+    expect(sw.scope.clients.openWindow).toHaveBeenLastCalledWith("https://courtal.ro/courts");
+  });
+
   it("opens the sheet in a Courtal page that is already open, on top of where the person is", async () => {
     const games = page("https://courtal.ro/ro/games?sheet=chats");
     sw = worker([page("https://courtal.ro/g/EVKA9M"), games]);

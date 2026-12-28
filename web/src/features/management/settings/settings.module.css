@@ -238,14 +238,27 @@
   gap: 8px 14px;
 }
 
+.hoursProblem {
+  flex-basis: 100%;
+}
+
 .part {
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
 }
 
+/* As wide as this when there is room: with large text on a phone, both hours share the line. */
 .part select {
-  min-width: 6.25rem;
+  width: 100%;
+  min-width: min(6.25rem, 36vw);
+  /* The padding gives way before the hour is cut to "07:...". */
+  padding-inline: min(0.75rem, 4vw) min(2.25rem, 10vw);
+}
+
+.part svg {
+  right: min(0.75rem, 3vw);
 }
 
 /* ---------- Bookings left outside ---------- */
@@ -268,7 +281,8 @@
   margin: 0 0 10px;
 }
 
-.outside ul {
+.outside ul,
+.coming ul {
   display: grid;
   gap: 2px;
   margin: 0 0 14px;
@@ -276,11 +290,13 @@
   list-style: none;
 }
 
-.outside li {
+.outside li,
+.coming li {
   line-height: 1.5;
 }
 
-.outside a {
+.outside a,
+.coming a {
   display: inline-block;
   padding: 10px 0;
   color: inherit;
@@ -427,6 +443,39 @@
   overflow-wrap: anywhere;
 }
 
+/* Several closed days in a row, which unfold. */
+.openAll {
+  margin: 0 16px 8px;
+}
+
+.closure summary {
+  min-height: 60px;
+  padding: 10px 16px;
+  border-radius: var(--m-radius-card);
+  cursor: pointer;
+}
+
+.closure summary h3 {
+  display: inline;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.closure summary span {
+  display: block;
+  color: var(--m-muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.closure ul {
+  max-height: 20rem;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow: auto;
+  list-style: none;
+}
+
 .closeDay {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
@@ -508,6 +557,14 @@
   align-items: flex-start;
   gap: 16px;
   padding: 4px 16px 18px;
+}
+
+.rulesBody > .save {
+  margin-top: 8px;
+}
+
+.rulesBody > .problem:empty {
+  display: none;
 }
 
 .rulesBody > div {

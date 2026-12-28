@@ -71,6 +71,10 @@ class GameCourts {
                         "Court booked",
                         "This game has a court booked for the old time. Say what happens to it.");
             }
+            if (has == null) {
+                // The form said that there is no court: a cancelled one is not talked about any more.
+                game.setCourtBookingId(null);
+            }
             return;
         }
         switch (in.getAction()) {
@@ -103,6 +107,11 @@ class GameCourts {
                         GameMapper.utc(b.startsAt()),
                         GameMapper.utc(b.endsAt())))
                 .orElse(null);
+    }
+
+    /** Whether the court it had was cancelled, and the game is as it was (COURTAL-418). */
+    boolean cancelled(Game game) {
+        return game.getStatus() == GameStatus.scheduled && game.getCourtBookingId() != null && of(game).isEmpty();
     }
 
     private Optional<Booking> of(Game game) {

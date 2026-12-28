@@ -13,6 +13,8 @@ import { LENGTHS, type Action, type CourtStatus, type LengthMinutes, type VenueF
  *   ?sheet=organise:find_later:tennis::2026-12-12.2026-12-14:evening.morning
  *                                         Find one later, tennis, on those days and in those time windows
  *                                         ("Organise it yourself" on a Find a match request with no match)
+ *   ?sheet=organise:have:tennis::::<group id>
+ *                                         For a group of mine (its sheet, while it has no game planned)
  * Plain `?sheet=organise` opens the form as it was.
  */
 
@@ -25,6 +27,8 @@ export type OrganisePreset = {
   windows?: TimeWindowId[];
   /** "I have a court": when it is booked, "19:00" for that many minutes, on the one day in `days`. */
   slot?: { time: string; lengthMinutes: LengthMinutes };
+  /** "I have a court": the group of mine it is for. */
+  groupId?: string;
 };
 
 const WINDOWS: readonly string[] = ["anytime", "morning", "midday", "afternoon", "evening"];
@@ -42,6 +46,7 @@ export function organiseEntry(preset: OrganisePreset): string {
     preset.slot
       ? `${preset.slot.time.replace(":", ".")}-${preset.slot.lengthMinutes}`
       : (preset.windows ?? []).join("."),
+    preset.groupId ?? "",
   ];
   // No empty parts at the end: "organise:find_later:football", not "organise:find_later:football:::".
   while (parts.at(-1) === "") parts.pop();
@@ -51,7 +56,7 @@ export function organiseEntry(preset: OrganisePreset): string {
 /** Reads the preset from the sheet's parameter, "have:tennis:clujana". `null` when there is none. */
 export function parsePreset(param: string | undefined): OrganisePreset | null {
   if (!param) return null;
-  const [court, sportId, venueId, days, windows] = param.split(":");
+  const [court, sportId, venueId, days, windows, groupId] = param.split(":");
   if (court !== "have" && court !== "find_later") return null;
   const preset: OrganisePreset = { court, sportId: sportId || undefined, venueId: venueId || undefined };
   // Only what the form can hold: real-looking dates and the seed's windows.
@@ -59,6 +64,7 @@ export function parsePreset(param: string | undefined): OrganisePreset | null {
   const pickedWindows = (windows ?? "").split(".").filter((w) => WINDOWS.includes(w)) as TimeWindowId[];
   if (pickedDays.length) preset.days = pickedDays;
   if (pickedWindows.length) preset.windows = pickedWindows;
+  if (groupId && court === "have") preset.groupId = groupId;
   const slot = court === "have" && pickedDays.length === 1 ? SLOT.exec(windows ?? "") : null;
   const length = Number(slot?.[3]) as LengthMinutes;
   if (slot && LENGTHS.includes(length)) {
@@ -78,6 +84,7 @@ export function presetActions(preset: OrganisePreset, venue?: VenueFacts | null)
   if (preset.sportId) actions.push({ type: "sport", sportId: preset.sportId });
   actions.push({ type: "court", court: preset.court });
   if (preset.venueId && venue) actions.push({ type: "venue", venueId: preset.venueId, ...venue });
+  if (preset.groupId) actions.push({ type: "group", groupId: preset.groupId });
   if (preset.court === "find_later" && (preset.days || preset.windows)) {
     actions.push({ type: "later", days: preset.days ?? [], windows: preset.windows ?? [] });
   }

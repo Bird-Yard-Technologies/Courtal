@@ -43,6 +43,7 @@ class PasswordResetTest extends IntegrationTest {
         registry.add("spring.mail.host", MAILPIT::getHost);
         registry.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
         registry.add("courtal.web-url", () -> "https://courtal.test");
+        registry.add("courtal.management-url", () -> "https://management.courtal.test");
     }
 
     static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -134,6 +135,18 @@ class PasswordResetTest extends IntegrationTest {
         return URLDecoder.decode(m.group(1), StandardCharsets.UTF_8);
     }
 
+    /** COURTAL-379. */
+    @Test
+    void aLinkAskedForOnTheCalendarOpensTheCalendar() throws Exception {
+        signUp("ana@example.com", "ro");
+        assertThat(post("/api/v1/auth/password-reset", "{\"email\":\"ana@example.com\",\"site\":\"management\"}")
+                        .statusCode())
+                .isEqualTo(202);
+        assertThat(emailTo("ana@example.com").get("Text").asString())
+                .contains("https://management.courtal.test/reset-password?token=pr_")
+                .doesNotContain("https://courtal.test");
+    }
+
     @Test
     void resetByEmailLinkThenSignInWithTheNewPassword() throws Exception {
         JsonNode old = signUp("ana@example.com", "en");
@@ -151,7 +164,7 @@ class PasswordResetTest extends IntegrationTest {
         assertThat(email.get("Subject").asString()).isEqualTo("Reset your Courtal password");
         String text = email.get("Text").asString();
         assertThat(text)
-                .startsWith("Hi ana,")
+                .startsWith("Hi Ana,")
                 .contains("It works once, for one hour.")
                 .doesNotContain("!");
         String token = tokenFrom(text);
@@ -208,7 +221,7 @@ class PasswordResetTest extends IntegrationTest {
 
         JsonNode email = emailTo("ioana@example.com");
         assertThat(email.get("Subject").asString()).isEqualTo("Resetează parola Courtal");
-        assertThat(email.get("Text").asString()).startsWith("Salut, ioana,");
+        assertThat(email.get("Text").asString()).startsWith("Salut, Ioana,");
     }
 
     @Test

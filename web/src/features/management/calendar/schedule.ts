@@ -6,6 +6,7 @@ import { browserApi, csrfHeaders } from "@/lib/api/browser";
 import type { ApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
+import { lookAtVenueAgain } from "../venue";
 import type { CourtBlock, CourtBooking, CourtMember, PlayerChange, Schedule } from "./day";
 
 /** How often an open calendar asks again, so WhatsApp bookings appear by themselves. */
@@ -34,7 +35,7 @@ export type PaidWith = Schemas["PaidWith"];
 export type Outcome<T> =
   | { status: "done"; value: T }
   | { status: "invalid"; fields: string[] }
-  | { status: "taken" | "changed" | "failed" };
+  | { status: "taken" | "changed" | "court-gone" | "failed" };
 
 type Problem = { type?: string; errors?: { field: string }[] };
 
@@ -46,6 +47,11 @@ export async function outcomeOf<T>(
     if (response.ok) return { status: "done", value: data as T };
     const problem = (error ?? {}) as Problem;
     if (problem.type?.endsWith("/slot-taken")) return { status: "taken" };
+    if (response.status === 403) lookAtVenueAgain();
+    if (problem.type?.endsWith("/court-not-found")) {
+      lookAtVenueAgain();
+      return { status: "court-gone" };
+    }
     if (response.status === 400) {
       return { status: "invalid", fields: (problem.errors ?? []).map(({ field }) => field) };
     }
@@ -76,6 +82,18 @@ export function addWeekly(body: WeeklyInput, api: ApiClient = browserApi()) {
 }
 
 /** Sends the `version` and only what changes. */
+/** A booking as it is now, also on a day that is not on the screen or cancelled. Null when it could not be loaded. */
+export async function loadBooking(id: string, api: ApiClient = browserApi()): Promise<CourtBooking | null> {
+  try {
+    const { data } = await api.GET("/api/v1/management/bookings/{bookingId}", {
+      params: { path: { bookingId: id } },
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function changeBooking(id: string, body: BookingPatch, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBooking>(async () =>
     api.PATCH("/api/v1/management/bookings/{bookingId}", {
@@ -89,6 +107,15 @@ export function changeBooking(id: string, body: BookingPatch, api: ApiClient = b
 /** "Încasat", in cash or by card. */
 export function markPaid({ id, version }: CourtBooking, paidWith: PaidWith, api: ApiClient = browserApi()) {
   return changeBooking(id, { version, paidWith }, api);
+}
+
+/** The player has back what was collected above the price, or all of it for a cancelled booking (COURTAL-349). */
+export function gaveBack(
+  { id, version }: CourtBooking,
+  gaveBackWith: "cash" | "card",
+  api: ApiClient = browserApi(),
+) {
+  return changeBooking(id, { version, gaveBack: true, gaveBackWith }, api);
 }
 
 /** `following`: the next weeks of a booking that repeats too. */
@@ -110,6 +137,17 @@ export function cancelBooking(
 export function restoreBooking({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBooking>(async () =>
     api.POST("/api/v1/management/bookings/{bookingId}/restore", {
+      params: { path: { bookingId: id } },
+      body: { version },
+      headers: await csrfHeaders(api),
+    }),
+  );
+}
+
+/** The same with the next weeks that were cancelled together with it, but for those taken now (COURTAL-406). */
+export function restoreFollowing({ id, version }: CourtBooking, api: ApiClient = browserApi()) {
+  return outcomeOf<components["schemas"]["RestoredBookings"]>(async () =>
+    api.POST("/api/v1/management/bookings/{bookingId}/restore-following", {
       params: { path: { bookingId: id } },
       body: { version },
       headers: await csrfHeaders(api),
@@ -177,24 +215,27 @@ export function removeBlock({ id }: CourtBlock, following = false, api: ApiClien
   );
 }
 
-/** How many bookings the search shows. A longer name or number finds fewer. */
-const FOUND = 10;
+/** How many bookings the search shows at first, how many more each time, and the most the API gives. */
+export const FOUND = 10;
+export const FOUND_MORE = 20;
+export const FOUND_MOST = 100;
 
 /**
  * The bookings with a part of a name or a phone number, those that have not ended first. Null when they could
- * not be asked for. The text goes in the body: it can be a phone number.
+ * not be asked for. The text goes in the body: it can be a phone number. `more`: there are others.
  */
 export async function findBookings(
   text: string,
   api: ApiClient = browserApi(),
-): Promise<CourtBooking[] | null> {
+  limit = FOUND,
+): Promise<{ items: CourtBooking[]; more: boolean } | null> {
   try {
     const { data } = await api.POST("/api/v1/management/bookings/search", {
-      params: { query: { limit: FOUND } },
+      params: { query: { limit } },
       body: { text },
       headers: await csrfHeaders(api),
     });
-    return data?.items ?? null;
+    return data ? { items: data.items, more: data.nextCursor !== null } : null;
   } catch {
     return null;
   }
@@ -210,11 +251,14 @@ export async function loadMembers(api: ApiClient = browserApi()): Promise<CourtM
   }
 }
 
-async function loadDays(from: string, to: string): Promise<Schedule | null> {
+/** What is on the courts on up to 7 days, or null when it could not be asked for. */
+export async function loadDays(from: string, to: string): Promise<Schedule | null> {
   try {
-    const { data } = await browserApi().GET("/api/v1/management/schedule", {
+    const { data, response } = await browserApi().GET("/api/v1/management/schedule", {
       params: { query: { from, to } },
     });
+    // The access was taken away: the customers' names do not stay on screen.
+    if (response.status === 403) lookAtVenueAgain();
     return data ?? null;
   } catch {
     return null;

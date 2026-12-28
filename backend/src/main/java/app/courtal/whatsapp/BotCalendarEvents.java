@@ -20,6 +20,7 @@ class BotCalendarEvents implements CalendarEventHandler {
                 InAppCalendar.booking(e.booking()),
                 e.previousCourtName(),
                 e.previousStartsAt(),
-                e.previousEndsAt());
+                e.previousEndsAt(),
+                e.newPriceRon());
     }
 }

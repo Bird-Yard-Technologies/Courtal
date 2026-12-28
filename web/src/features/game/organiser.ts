@@ -1,11 +1,19 @@
 import { format, type Messages } from "@/i18n/messages";
 import type { components } from "@/lib/api/schema";
-import { bucharestDate, bucharestTime, shortDate } from "@/lib/dates";
+import { bucharestDate, bucharestTime, dayInText, shortDate } from "@/lib/dates";
 import type { Language } from "@/lib/language";
 
 import { plural } from "../games/card";
 
-import { dayName, levelLabel, playerLevel, totalSpots, type GameDetail, type PlayerSummary } from "./detail";
+import {
+  dayName,
+  levelLabel,
+  playerLevel,
+  timeLabel,
+  totalSpots,
+  type GameDetail,
+  type PlayerSummary,
+} from "./detail";
 import type { GameSheetReference } from "./reference";
 import { whenRepeating, type Series } from "./series";
 
@@ -50,13 +58,17 @@ export function organiserInfo(
     {
       key: "players",
       label: t.players,
-      value: format(t.filledOf, { filled: game.players.length, total: totalSpots(game) }),
+      value: format(t.filledOf, { filled: totalSpots(game) - game.spotsOpen, total: totalSpots(game) }),
     },
   ];
 }
 
-/** "Private", or "Open to everyone" when strangers can ask to join. */
+/**
+ * "Private", or "Open to everyone" when strangers can ask to join. That starts once the game has a time (COURTAL-385):
+ * the open games are listed by day and hour.
+ */
 export function visibilityLabel(game: GameDetail, t: Texts): string {
+  if (game.openToEveryone && !game.startsAt) return t.openOnceTimed;
   return game.openToEveryone ? t.openToEveryone : t.private;
 }
 
@@ -118,6 +130,13 @@ export function requestRows(
       totalSpots(game) === 2
         ? format(t.yourLevel, {
             level: playerLevel(game.organiser.level, t, language).toLocaleLowerCase(language),
+          })
+        : null,
+      request.availableTimes?.length
+        ? format(t.canPlay, {
+            times: request.availableTimes
+              .map((time) => dayInText(timeLabel(time, ref, language), language))
+              .join("; "),
           })
         : null,
     ].filter((line): line is string => line !== null);
@@ -219,13 +238,4 @@ export function memberProblem(type: string | undefined, name: string, t: Texts):
     default:
       return t.memberFailed;
   }
-}
-
-/**
- * Whether the website can edit this game yet. An edit sends the players the organiser added, and the API
- * does not say which players with an account those are (the others joined by themselves and keep their
- * spots). Until it does, a game with such players cannot be edited without losing or doubling someone.
- */
-export function canEditYet(players: readonly { organiser: boolean; guest: boolean }[]): boolean {
-  return players.every((player) => player.organiser || player.guest);
 }

@@ -5,6 +5,7 @@ import app.courtal.api.model.BookingsOutsideDto;
 import app.courtal.api.model.ClosedDayDto;
 import app.courtal.api.model.ClosedDayInputDto;
 import app.courtal.api.model.ClosedDaySavedDto;
+import app.courtal.api.model.ClosedDaysToReopenDto;
 import app.courtal.api.model.CourtOrderDto;
 import app.courtal.api.model.ManagedBookingRulesDto;
 import app.courtal.api.model.ManagedCourtDto;
@@ -92,6 +93,7 @@ class SettingsController implements ManagementSettingsApi {
     public ResponseEntity<ManagedCourtDto> createManagedCourt(ManagedCourtInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
         checkSports(in.getSportIds());
+        checkName(venue, null, in.getName());
         UUID id = store.addCourt(
                 venue,
                 in.getName().strip(),
@@ -110,8 +112,12 @@ class SettingsController implements ManagementSettingsApi {
     @Transactional
     public ResponseEntity<ManagedCourtSavedDto> updateManagedCourt(UUID courtId, ManagedCourtInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
+        store.lockSettings(venue);
         bookings.activeCourt(venue, courtId, "court-not-found");
+        Versions.check(
+                in.getVersion(), views.court(store.court(courtId).orElseThrow()).getVersion(), "court-changed");
         checkSports(in.getSportIds());
+        checkName(venue, courtId, in.getName());
         jdbc.update("""
                 UPDATE managed_courts
                 SET name = ?, sport_ids = ?, surface = ?, indoor = ?, price_per_hour_ron = ?
@@ -130,21 +136,32 @@ class SettingsController implements ManagementSettingsApi {
         return ResponseEntity.ok(new ManagedCourtSavedDto(views.court(court), outside(venue, courtId)));
     }
 
+    /**
+     * Two courts in use with one name cannot be told apart, in the calendar or by the bot (COURTAL-351). Capitals and
+     * spaces make no difference: "Teren 1" is "teren  1" and "Teren1".
+     */
+    private void checkName(UUID venue, UUID courtId, String name) {
+        boolean taken = store.courts(venue, true).stream()
+                .anyMatch(c -> !c.id().equals(courtId)
+                        && c.name().replaceAll("\\s", "").equalsIgnoreCase(name.replaceAll("\\s", "")));
+        if (taken) {
+            throw ProblemHandler.fieldProblem("name", "Another court has this name.");
+        }
+    }
+
     @Override
     public ResponseEntity<Void> deleteManagedCourt(UUID courtId) {
         UUID venue = admins.venueOf(CurrentUser.id());
         bookings.activeCourt(venue, courtId, "court-not-found");
-        Integer coming = jdbc.queryForObject("""
-                SELECT count(*) FROM court_bookings
-                WHERE court_id = ? AND kind = 'booking' AND status = 'confirmed' AND ends_at > ?
-                """, Integer.class, courtId, Timestamp.from(clock.instant()));
-        if (coming != null && coming > 0) {
+        List<Booking> coming = coming(venue, courtId);
+        if (!coming.isEmpty()) {
             throw new ApiException(
                             HttpStatus.CONFLICT,
                             "court-has-bookings",
                             "The court has bookings",
                             "Move or cancel this court's bookings first.")
-                    .with("bookingCount", coming);
+                    .with("bookingCount", coming.size())
+                    .with("bookings", records.views(coming.stream().limit(50).toList()));
         }
         jdbc.update("UPDATE managed_courts SET active = FALSE WHERE id = ?", courtId);
         return ResponseEntity.noContent().build();
@@ -208,7 +225,13 @@ class SettingsController implements ManagementSettingsApi {
                             p.getPerHourRon(),
                             null)));
         }
-        prices.replace(venue, rules);
+        if (!prices.replace(venue, rules, in.getVersion())) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "prices-changed",
+                    "Prices changed",
+                    "Someone else changed the prices in the meantime.");
+        }
         return ResponseEntity.ok(ManagementViews.prices(prices.rules(venue)));
     }
 
@@ -231,8 +254,11 @@ class SettingsController implements ManagementSettingsApi {
     // ---------------------------------------------------------------- hours and closed days
 
     @Override
+    @Transactional
     public ResponseEntity<OpeningHoursSavedDto> setOpeningHours(OpeningHoursInputDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
+        store.lockSettings(venue);
+        Versions.check(in.getVersion(), Versions.of(store.openingHours(venue, null)), "opening-hours-changed");
         store.setOpeningHours(venue, null, hours(in));
         return ResponseEntity.ok(
                 new OpeningHoursSavedDto(ManagementViews.hours(store.openingHours(venue, null)), outside(venue, null)));
@@ -245,28 +271,54 @@ class SettingsController implements ManagementSettingsApi {
         if (in.getDate().isBefore(today())) {
             throw ProblemHandler.fieldProblem("date", "Choose today or a later day.");
         }
+        LocalDate until = in.getUntil() == null ? in.getDate() : in.getUntil();
+        if (until.isBefore(in.getDate()) || until.isAfter(in.getDate().plusYears(1))) {
+            throw ProblemHandler.fieldProblem("until", "Choose a day after the first, within a year.");
+        }
         if (in.getCourtId() != null) {
             bookings.activeCourt(venue, in.getCourtId(), "court-not-found");
         }
         String reason = in.getReason() == null || in.getReason().isBlank()
                 ? null
                 : in.getReason().strip();
+        List<ClosedDayDto> closed = in.getDate()
+                .datesUntil(until.plusDays(1))
+                .map(day -> new ClosedDayDto(close(venue, in.getCourtId(), day, reason), day, in.getCourtId(), reason))
+                .toList();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new ClosedDaySavedDto(
+                        closed,
+                        outside(coming(venue, in.getCourtId()).stream()
+                                .filter(b -> {
+                                    LocalDate day = LocalDate.ofInstant(b.startsAt(), Availability.ZONE);
+                                    return !day.isBefore(in.getDate()) && !day.isAfter(until);
+                                })
+                                .toList())));
+    }
+
+    /** One entry for each day and court: closing it again only changes the reason. */
+    private UUID close(UUID venue, UUID court, LocalDate day, String reason) {
         List<UUID> same = jdbc.queryForList(
                 "SELECT id FROM closed_days WHERE venue_id = ? AND day = ? AND court_id IS NOT DISTINCT FROM ?",
                 UUID.class,
                 venue,
-                in.getDate(),
-                in.getCourtId());
-        UUID id;
+                day,
+                court);
         if (same.isEmpty()) {
-            id = store.addClosedDay(venue, in.getCourtId(), in.getDate(), reason);
-        } else {
-            id = same.getFirst();
-            jdbc.update("UPDATE closed_days SET reason = ? WHERE id = ?", reason, id);
+            return store.addClosedDay(venue, court, day, reason);
         }
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new ClosedDaySavedDto(
-                        new ClosedDayDto(id, in.getDate(), in.getCourtId(), reason), outside(venue, null)));
+        jdbc.update("UPDATE closed_days SET reason = ? WHERE id = ?", reason, same.getFirst());
+        return same.getFirst();
+    }
+
+    @Override
+    public ResponseEntity<Void> reopenClosedDays(ClosedDaysToReopenDto in) {
+        UUID venue = admins.venueOf(CurrentUser.id());
+        jdbc.update(
+                "DELETE FROM closed_days WHERE venue_id = ? AND id = ANY (?)",
+                venue,
+                in.getClosedDayIds().toArray(UUID[]::new));
+        return ResponseEntity.noContent().build();
     }
 
     @Override
@@ -285,8 +337,14 @@ class SettingsController implements ManagementSettingsApi {
     // ---------------------------------------------------------------- rules and WhatsApp
 
     @Override
+    @Transactional
     public ResponseEntity<ManagedBookingRulesDto> setBookingRules(ManagedBookingRulesDto in) {
         UUID venue = admins.venueOf(CurrentUser.id());
+        store.lockSettings(venue);
+        Versions.check(
+                in.getVersion(),
+                ManagementViews.rules(store.venue(venue).orElseThrow()).getVersion(),
+                "booking-rules-changed");
         List<Integer> lengths = new ArrayList<>(new TreeSet<>(in.getLengthsMinutes()));
         jdbc.update("""
                 UPDATE managed_venues
@@ -380,7 +438,12 @@ class SettingsController implements ManagementSettingsApi {
      * the first 50, soonest first. For the whole venue, or one court.
      */
     private BookingsOutsideDto outside(UUID venue, UUID courtId) {
-        List<Booking> coming = jdbc.query(
+        return outside(coming(venue, courtId));
+    }
+
+    /** The bookings that have not ended, on one court or on all of them, soonest first. */
+    private List<Booking> coming(UUID venue, UUID courtId) {
+        return jdbc.query(
                 "SELECT " + CalendarStore.BOOKING_COLUMNS
                         + " FROM court_bookings b JOIN managed_courts c ON c.id = b.court_id"
                         + " WHERE b.venue_id = ? AND b.kind = 'booking' AND b.status = 'confirmed' AND b.ends_at > ?"
@@ -389,6 +452,9 @@ class SettingsController implements ManagementSettingsApi {
                 CalendarStore.BOOKING,
                 venue,
                 Timestamp.from(clock.instant()));
+    }
+
+    private BookingsOutsideDto outside(List<Booking> coming) {
         Map<UUID, Court> courts = new HashMap<>();
         List<Booking> out = new ArrayList<>();
         for (Booking b : coming) {

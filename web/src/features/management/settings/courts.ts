@@ -29,12 +29,14 @@ export const draftOf = ({
   indoor,
   pricePerHourRon,
   openingHours,
+  version,
 }: Court): CourtDraft => ({
   name,
   sportIds,
   surface,
   indoor,
   openingHours,
+  version,
   price: String(pricePerHourRon),
 });
 
@@ -73,6 +75,12 @@ export function inputOf(draft: CourtDraft): CourtInput | { missing: ("name" | "p
   }
   return { ...rest, name, pricePerHourRon };
 }
+
+const bare = (name: string) => name.replace(/\s/g, "").toLowerCase();
+
+/** Whether one of the courts has this name, whatever its capitals and spaces, as the API compares them. */
+export const hasName = (courts: readonly Pick<Court, "name">[], name: string) =>
+  courts.some((court) => bare(court.name) === bare(name));
 
 /** The name after the last court's: "Teren 4" after "Teren 3", or the usual name with the next number. */
 export function nextName(courts: readonly Pick<Court, "name">[], usual: (n: number) => string): string {

@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +45,8 @@ public class VenueAdmins {
     private final EmailSender emails;
     private final PasswordEncoder encoder;
     private final Clock clock;
+    /** The calendar's address, or Courtal's where it has none of its own. */
+    private final String calendarUrl;
 
     VenueAdmins(
             JdbcTemplate jdbc,
@@ -51,7 +54,10 @@ public class VenueAdmins {
             PasswordResetService passwords,
             EmailSender emails,
             PasswordEncoder encoder,
-            Clock clock) {
+            Clock clock,
+            @Value("${courtal.web-url}") String webUrl,
+            @Value("${courtal.management-url:}") String managementUrl) {
+        this.calendarUrl = (managementUrl.isBlank() ? webUrl : managementUrl).replaceAll("/+$", "");
         this.encoder = encoder;
         this.jdbc = jdbc;
         this.users = users;
@@ -117,6 +123,7 @@ public class VenueAdmins {
         Optional<User> existing = users.findByEmail(normalized);
         User user = existing.orElseGet(() -> {
             User created = new User(normalized, firstName.strip(), language == null ? Language.ro : language);
+            created.setTypedName(firstName);
             // A random password nobody knows, replaced when they choose theirs with the invitation.
             created.addIdentity(SignInProvider.email, normalized)
                     .setPasswordHash(encoder.encode(UUID.randomUUID() + "-" + UUID.randomUUID()));
@@ -147,6 +154,7 @@ public class VenueAdmins {
             invite(user, venueName);
             return admin(venueId, id).orElseThrow();
         }
+        send(user, linked(user, venueName, calendarUrl));
         return admin;
     }
 
@@ -178,15 +186,51 @@ public class VenueAdmins {
 
     private void invite(User user, String venueName) {
         PasswordResetService.Link link = passwords.passwordLink(user.getId(), INVITATION);
+        send(user, message(user, venueName, link.url(), calendarUrl));
+    }
+
+    private void send(User user, Email email) {
         try {
-            emails.send(message(user, venueName, link.url()));
+            emails.send(email);
         } catch (RuntimeException e) {
             // The team can send it again; the log has the details, never the link.
             log.error("Could not send the venue admin invitation to user {}", user.getId(), e);
         }
     }
 
-    static Email message(User user, String venueName, String link) {
+    /**
+     * For an account that was there already: it keeps its password, so there is nothing to choose (COURTAL-379). The
+     * calendar has no Google button, so somebody who only uses that needs a password first.
+     */
+    static Email linked(User user, String venueName, String calendar) {
+        boolean noPassword = user.identity(SignInProvider.email).isEmpty();
+        if (user.getLanguage() == Language.en) {
+            return new Email(
+                    user.getEmail(),
+                    "Your " + venueName + " calendar on Courtal",
+                    "Hi " + user.getFirstName() + ",\n\n"
+                            + "You can now manage " + venueName + "'s bookings on Courtal. Sign in at " + calendar
+                            + " with this email and your Courtal password.\n\n"
+                            + (noPassword
+                                    ? "You sign in to Courtal with Google, so set a password first, in Courtal's"
+                                            + " settings.\n\n"
+                                    : "")
+                            + "Courtal");
+        }
+        return new Email(
+                user.getEmail(),
+                "Calendarul " + venueName + " pe Courtal",
+                "Salut, " + user.getFirstName() + ",\n\n"
+                        + "Poți administra acum rezervările " + venueName + " pe Courtal. Intră pe " + calendar
+                        + " cu acest email și parola ta de Courtal.\n\n"
+                        + (noPassword
+                                ? "Intri în Courtal cu Google, așa că setează întâi o parolă, din setările"
+                                        + " Courtal.\n\n"
+                                : "")
+                        + "Courtal");
+    }
+
+    static Email message(User user, String venueName, String link, String calendar) {
         if (user.getLanguage() == Language.en) {
             return new Email(
                     user.getEmail(),
@@ -195,7 +239,7 @@ public class VenueAdmins {
                             + "You can now manage " + venueName + "'s bookings on Courtal. Choose a password with the"
                             + " link below. It works once, for 7 days.\n\n"
                             + link + "\n\n"
-                            + "Then sign in at https://management.courtal.ro with this email.\n\n"
+                            + "Then sign in at " + calendar + " with this email.\n\n"
                             + "Courtal");
         }
         return new Email(
@@ -205,7 +249,7 @@ public class VenueAdmins {
                         + "Poți administra acum rezervările " + venueName + " pe Courtal. Alege o parolă cu linkul de"
                         + " mai jos. Funcționează o singură dată, timp de 7 zile.\n\n"
                         + link + "\n\n"
-                        + "Apoi intră pe https://management.courtal.ro cu acest email.\n\n"
+                        + "Apoi intră pe " + calendar + " cu acest email.\n\n"
                         + "Courtal");
     }
 

@@ -4,7 +4,7 @@ import { bucharestDate, bucharestTime, bucharestToday, longDate, weekdayIndex } 
 import type { Language } from "@/lib/language";
 import type { InviteReference, TimeWindowId } from "@/lib/reference";
 import { plural } from "@/features/games/card";
-import { listJoin } from "@/features/share/summary";
+import { daysJoin, listJoin } from "@/features/share/summary";
 
 export type Invite = components["schemas"]["PublicInvite"];
 export type JoinBody = components["schemas"]["JoinInviteRequest"];
@@ -31,9 +31,9 @@ export const NO_PICK: Pick = { positionId: null, times: [] };
 /**
  * What the page shows instead of the choices:
  * - `open`: the visitor can pick and join;
- * - `cancelled`, `past`, `full`: one sentence, and no button.
+ * - `cancelled`, `past`, `started`, `full`: one sentence, and no button to join.
  */
-export type InviteState = "open" | "cancelled" | "past" | "full";
+export type InviteState = "open" | "cancelled" | "past" | "started" | "full";
 
 /** Whether the game has started, or for "Find one later" games every day has gone by. As the API decides it. */
 export function isPast(invite: Invite, now: Date): boolean {
@@ -50,7 +50,9 @@ export function isPast(invite: Invite, now: Date): boolean {
  */
 export function inviteState(invite: Invite, now?: Date): InviteState {
   if (invite.status === "cancelled") return "cancelled";
-  if (invite.status === "finished" || (now && isPast(invite, now))) return "past";
+  if (invite.status === "finished") return "past";
+  // On its day the game is not over at its first minute: its players still look for it (COURTAL-419).
+  if (now && isPast(invite, now)) return invite.court === "have" ? "started" : "past";
   if (invite.openPositions.every((position) => position.open <= 0)) return "full";
   return "open";
 }
@@ -63,7 +65,7 @@ export function whenLine(invite: Invite, ref: InviteReference, t: ShareTexts, la
   if (invite.court === "find_later" || !invite.startsAt) {
     const days = [...invite.candidateDays].sort().map((date) => ref.weekdays[weekdayIndex(date)]);
     const windows = invite.timeWindowIds.map((id) => ref.timeWindows[id].label.toLocaleLowerCase(language));
-    return [listJoin(days, t.and), listJoin(windows, t.or)].filter(Boolean).join(", ");
+    return [daysJoin(days, t.and, language), listJoin(windows, t.or)].filter(Boolean).join(", ");
   }
   const start = bucharestTime(invite.startsAt);
   const end = bucharestTime(
@@ -148,14 +150,28 @@ export function cleanPick(invite: Invite, pick: Pick): Pick {
     (p) => p.positionId !== null && p.positionId === pick.positionId,
   );
   return {
-    positionId: position && position.open > 0 ? position.positionId : null,
+    // A full one can be waited for (COURTAL-424).
+    positionId: position && (position.open > 0 || invite.waitingList) ? position.positionId : null,
     times: invite.court === "find_later" ? timesOf(invite, pick) : [],
   };
 }
 
 /**
- * What Join sends, or `null` while something is still to be picked. The API takes days and times of day
- * as two lists, so the tiles are sent as every day and every time of day among them.
+ * The position to wait for (COURTAL-424): the full one that was picked, or `null` when a full game has nothing to
+ * pick. `undefined` when there is nothing to wait for, or in a full game a position is still to be picked.
+ */
+export function waitPosition(invite: Invite, pick: Pick): string | null | undefined {
+  if (!invite.waitingList) return undefined;
+  const full = invite.openPositions.every((position) => position.open <= 0);
+  if (!invite.positionsEnabled) return full ? null : undefined;
+  if (invite.openPositions.length < 2) return full ? invite.openPositions[0]?.positionId : undefined;
+  const chosen = invite.openPositions.find((p) => p.positionId === pick.positionId);
+  return chosen && chosen.open <= 0 ? chosen.positionId : undefined;
+}
+
+/**
+ * What Join sends, or `null` while something is still to be picked: the chosen tiles, each a day with its time of
+ * day (COURTAL-394).
  */
 export function joinBody(invite: Invite, pick: Pick): JoinBody | null {
   const positionId = positionOf(invite, pick);
@@ -163,17 +179,12 @@ export function joinBody(invite: Invite, pick: Pick): JoinBody | null {
   if (invite.court !== "find_later") return { positionId };
   const times = timesOf(invite, pick);
   if (times.length === 0) return null;
-  const days = new Set<string>();
-  const windows = new Set<TimeWindowId>();
-  for (const id of times) {
-    const [date, windowId] = id.split(".");
-    days.add(date);
-    windows.add(windowId as TimeWindowId);
-  }
   return {
     positionId,
-    availableDays: [...days].sort(),
-    availableTimeWindowIds: invite.timeWindowIds.filter((id) => windows.has(id)),
+    availableTimes: [...times].sort().map((id) => {
+      const [day, windowId] = id.split(".");
+      return { day, timeWindowId: windowId as TimeWindowId };
+    }),
   };
 }
 
@@ -229,7 +240,12 @@ export function joinedLine(
   texts: { invite: Texts; share: ShareTexts },
   language: Language,
 ): string {
-  if (status === "requested") return format(texts.invite.waiting, { name: invite.organiserFirstName });
+  if (status === "requested") {
+    const full = spotsLeft(invite, texts.invite, language) === null;
+    return format(full ? texts.invite.waitingFull : texts.invite.waiting, {
+      name: invite.organiserFirstName,
+    });
+  }
   if (invite.court === "find_later" || !invite.startsAt) {
     return format(texts.invite.willConfirmTime, { name: invite.organiserFirstName });
   }

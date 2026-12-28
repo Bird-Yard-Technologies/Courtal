@@ -186,6 +186,23 @@ class SeriesApiTest extends GameTestSupport {
     }
 
     @Test
+    void cancellingAGameLeavesTheSeriesOnUnlessAskedToEndIt() throws Exception {
+        JsonNode first = create(andrei, weekly(tomorrow, "19:00"));
+        String url = "/api/v1/games/" + first.get("id").asString() + "/cancel";
+        assertThat(ok(call(andrei.token(), "POST", url, null))
+                        .get("series")
+                        .get("status")
+                        .asString())
+                .isEqualTo("active");
+        assertThat(ok(call(andrei.token(), "POST", url + "?endSeries=true", null))
+                        .get("series")
+                        .get("status")
+                        .asString())
+                .as("also from a game that is cancelled already")
+                .isEqualTo("ended");
+    }
+
+    @Test
     void anEndDateStopsTheSeries() throws Exception {
         JsonNode first = create(andrei, weekly(tomorrow, "19:00"));
         assertProblem(setSeries(first, "active", today.minusDays(1)), 400, "validation");

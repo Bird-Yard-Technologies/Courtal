@@ -3,14 +3,26 @@
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/chrome";
+import { plural } from "@/features/games/card";
 import { format } from "@/i18n";
 import { useLanguage, useMessages } from "@/i18n/client";
 import { bucharestDate, bucharestTime, spokenDate } from "@/lib/dates";
 
 import { Button, SmallCard, TickBox } from "../ui";
+import { Tiles } from "./Tiles";
 import styles from "./calendar.module.css";
-import { momentOf, phoneText, type CourtBlock, type CourtBooking } from "./day";
-import { cancelBooking, markPaid, removeBlock, type Outcome } from "./schedule";
+import {
+  wholeDay,
+  collectedFor,
+  dueFor,
+  momentOf,
+  phoneText,
+  toReturn,
+  type CourtBlock,
+  type CourtBooking,
+} from "./day";
+import { useWeeks } from "./weekly";
+import { cancelBooking, changeBooking, gaveBack, markPaid, removeBlock, type Outcome } from "./schedule";
 
 type CardProps = {
   anchor: HTMLElement;
@@ -51,8 +63,8 @@ function Problem({ text }: { text: string | undefined }) {
 }
 
 /**
- * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. For one that
- * repeats, the next weeks can go too.
+ * "Anulezi rezervarea?", and when the booking came through WhatsApp, that the player gets a message. What was
+ * collected for it is said too. For one that repeats, the next weeks can go too, with what was collected for them.
  */
 export function CancelQuestion({
   booking,
@@ -69,18 +81,40 @@ export function CancelQuestion({
   const language = useLanguage();
   const [following, setFollowing] = useState(false);
   const name = booking.customerName ?? t.noName;
+  const { weeks, failed } = useWeeks(
+    open && following
+      ? {
+          bookingId: booking.id,
+          courtId: booking.courtId,
+          startsAt: booking.startsAt,
+          lengthMinutes: booking.lengthMinutes,
+        }
+      : null,
+  );
+  const collected = collectedFor(booking);
+  const collectedAll = weeks?.reduce((sum, week) => sum + week.collectedRon, 0) ?? 0;
   const cancelText =
-    booking.source === "whatsapp" ? t.cancelWhatsApp : booking.source === "app" ? t.cancelApp : t.cancelBody;
+    // Without a number nobody can write to them (COURTAL-405).
+    booking.source === "whatsapp" && booking.customerPhone
+      ? t.cancelWhatsApp
+      : booking.source === "app"
+        ? t.cancelApp
+        : t.cancelBody;
   return (
     <ConfirmDialog
       open={open}
       title={t.cancelTitle}
-      body={format(cancelText, {
-        name,
-        day: spokenDate(bucharestDate(booking.startsAt), language),
-        time: timesOf(booking),
-        court: booking.courtName,
-      })}
+      body={[
+        format(cancelText, {
+          name,
+          day: spokenDate(bucharestDate(booking.startsAt), language),
+          time: timesOf(booking),
+          court: booking.courtName,
+        }),
+        ...(collected > 0 && !following
+          ? [format(t.cancelPaid, { sum: format(t.lei, { n: collected }) })]
+          : []),
+      ].join(" ")}
       cancelLabel={t.keep}
       confirmLabel={t.cancel}
       onCancel={() => {
@@ -89,7 +123,73 @@ export function CancelQuestion({
       }}
       onConfirm={() => onConfirm(following)}
     >
-      {booking.seriesId && <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />}
+      {booking.seriesId && (
+        <>
+          <TickBox label={t.cancelFollowing} checked={following} onChange={setFollowing} />
+          <p role="status" className={styles.collectedAll}>
+            {weeks &&
+              weeks.length > 1 &&
+              `${format(
+                plural(
+                  weeks.length,
+                  { one: t.cancelCount, other: t.cancelCount, many: t.cancelCountMany },
+                  language,
+                ),
+                { day: spokenDate(weeks[weeks.length - 1].day, language) },
+              )} `}
+            {collectedAll > 0 && format(t.cancelPaidAll, { sum: format(t.lei, { n: collectedAll }) })}
+          </p>
+          <p role="alert" className={styles.collectedAll}>
+            {failed && t.cancelPaidUnknown}
+          </p>
+        </>
+      )}
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * Asked before money is marked as given back, since that cannot be taken back (COURTAL-410), and how: paid by card
+ * and given back from the till, the cash is less (COURTAL-413).
+ */
+export function GaveBackQuestion({
+  booking,
+  open,
+  onCancel,
+  onConfirm,
+}: {
+  booking: CourtBooking;
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: (how: "cash" | "card") => void;
+}) {
+  const t = useMessages().management;
+  const { cashRon, cardRon } = booking.collected;
+  // The way it came, until they say otherwise.
+  const [chosen, setChosen] = useState<"cash" | "card">();
+  const how = chosen ?? (cardRon > cashRon ? "card" : "cash");
+  const sum = format(t.lei, { n: toReturn(booking) });
+  return (
+    <ConfirmDialog
+      open={open}
+      title={format(t.gaveBackTitle, { sum })}
+      body={format(t.gaveBackBody, { name: booking.customerName ?? t.noName })}
+      cancelLabel={t.notYet}
+      confirmLabel={t.gaveBackYes}
+      onCancel={onCancel}
+      onConfirm={() => onConfirm(how)}
+    >
+      <div className={styles.how}>
+        <Tiles
+          legend={t.gaveBackHow}
+          options={[
+            { value: "cash", label: t.cash },
+            { value: "card", label: t.card },
+          ]}
+          value={how}
+          onChange={setChosen}
+        />
+      </div>
     </ConfirmDialog>
   );
 }
@@ -129,6 +229,7 @@ function History({ booking }: { booking: CourtBooking }) {
 /** The quick check (designs 4 and 5): who, when, and two for the money: cash or card. */
 export function BookingCard({
   booking,
+  now,
   anchor,
   onClose,
   onEdit,
@@ -137,6 +238,7 @@ export function BookingCard({
   onCancelled,
 }: CardProps & {
   booking: CourtBooking;
+  now: Date;
   onChanged: (booking: CourtBooking) => void;
   onCancelled: (booking: CourtBooking, following: boolean) => void;
 }) {
@@ -148,6 +250,23 @@ export function BookingCard({
   const name = booking.customerName ?? t.noName;
   const time = timesOf(booking);
   const phone = booking.customerPhone;
+  const lei = (n: number) => format(t.lei, { n });
+  const collected = collectedFor(booking);
+  const back = toReturn(booking);
+  const nothingDue = !booking.paid && dueFor(booking) === 0;
+  // Nobody can miss a booking that has not started.
+  const started = booking.noShow || Date.parse(booking.startsAt) <= now.getTime();
+
+  /** The button goes away once it is saved, so the keyboard moves to the card it was in. */
+  /** The button of "Am dat înapoi", while its question is open. */
+  const [giving, setGiving] = useState<HTMLElement | null>(null);
+  function settle(button: HTMLElement, call: () => Promise<Outcome<CourtBooking>>) {
+    const card = button.closest<HTMLElement>('[role="dialog"]');
+    void run(call, (settled) => {
+      card?.focus();
+      onChanged(settled);
+    });
+  }
 
   return (
     <SmallCard
@@ -156,13 +275,15 @@ export function BookingCard({
       tone={booking.paid ? "paid" : "due"}
       icon={booking.paid ? "check" : "cash"}
       band={
-        booking.paid ? (
+        nothingDue ? (
+          <b>{t.nothingToCollect}</b>
+        ) : booking.paid ? (
           <b>
             {booking.paidWith === "cash" ? t.paidCash : booking.paidWith === "card" ? t.paidCard : t.paid}
           </b>
         ) : (
           <>
-            <b>{format(t.lei, { n: booking.priceRon })}</b>
+            <b>{lei(dueFor(booking))}</b>
             {t.toCollect}
           </>
         )
@@ -176,35 +297,53 @@ export function BookingCard({
             (canCall ? <a href={`tel:${phone}`}>{phoneText(phone)}</a> : <span>{phoneText(phone)}</span>)}
         </p>
         <p className={styles.when}>{time}</p>
-        {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.noShow && <p className={styles.noShow}>{t.noShow}</p>}
+        {booking.seriesId && <p className={styles.repeats}>{t.repeats}</p>}
         {booking.ownPrice ? <p>{t.ownPrice}</p> : booking.member && <p>{t.memberPrice}</p>}
+        {!booking.paid && collected > 0 && (
+          <p>{format(t.collectedPart, { sum: lei(collected), price: lei(booking.priceRon) })}</p>
+        )}
+        {back > 0 && <p>{format(t.costsLess, { price: lei(booking.priceRon), sum: lei(back) })}</p>}
         {booking.note && <p className={styles.staffNote}>{booking.note}</p>}
         <History booking={booking} />
       </div>
-      {!booking.paid && (
+      {!booking.paid && booking.priceRon > 0 && (
         <div className={styles.pair}>
           {(["cash", "card"] as const).map((paidWith) => (
             <Button
               key={paidWith}
               variant="primary"
               aria-busy={busy || undefined}
-              onClick={(event) => {
-                const card = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-                void run(
-                  () => markPaid(booking, paidWith),
-                  (paid) => {
-                    // The button goes away, so the keyboard moves to the card it was in.
-                    card?.focus();
-                    onChanged(paid);
-                  },
-                );
-              }}
+              onClick={(event) => settle(event.currentTarget, () => markPaid(booking, paidWith))}
             >
               {paidWith === "cash" ? t.collectedCash : t.collectedCard}
             </Button>
           ))}
         </div>
+      )}
+      {back > 0 && (
+        <Button
+          variant="primary"
+          aria-busy={busy || undefined}
+          onClick={(event) => setGiving(event.currentTarget)}
+        >
+          {format(t.gaveBack, { sum: lei(back) })}
+        </Button>
+      )}
+      {started && (
+        <Button
+          aria-pressed={booking.noShow}
+          icon={booking.noShow ? "check" : undefined}
+          aria-busy={busy || undefined}
+          onClick={() =>
+            void run(
+              () => changeBooking(booking.id, { version: booking.version, noShow: !booking.noShow }),
+              onChanged,
+            )
+          }
+        >
+          {t.noShow}
+        </Button>
       )}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>
@@ -216,6 +355,15 @@ export function BookingCard({
       </div>
       <Problem text={problem} />
       {/* Inside the card, so a click in the question does not close it. */}
+      <GaveBackQuestion
+        booking={booking}
+        open={giving !== null}
+        onCancel={() => setGiving(null)}
+        onConfirm={(how) => {
+          if (giving) settle(giving, () => gaveBack(booking, how));
+          setGiving(null);
+        }}
+      />
       <CancelQuestion
         booking={booking}
         open={asking}
@@ -255,7 +403,7 @@ export function BlockCard({
       band={<b>{reason}</b>}
       onClose={onClose}
     >
-      <p className={styles.when}>{timesOf(block)}</p>
+      <p className={styles.when}>{wholeDay(block) ? t.allDay : timesOf(block)}</p>
       {block.seriesId && <TickBox label={t.unblockFollowing} checked={following} onChange={setFollowing} />}
       <div className={styles.pair}>
         <Button icon="pen" onClick={onEdit}>

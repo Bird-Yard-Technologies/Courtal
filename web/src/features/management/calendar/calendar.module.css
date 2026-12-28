@@ -144,6 +144,12 @@
     flex-wrap: wrap;
   }
 
+  /* The search and the plus share the second line. */
+  .bar > [role="search"],
+  .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 calc(100% - 4.5rem);
+  }
+
   .calendar[data-panel] .bar h1 {
     margin: 0 6px 0 4px;
     font-size: 1.0625rem;
@@ -174,6 +180,23 @@
   color: var(--m-ink);
 }
 
+/* A new booking that was left half-typed (COURTAL-411). */
+.kept {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--m-line);
+}
+
+.kept > span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Above the day: what players did, whom to call, what was cancelled (COURTAL-332 and 334) ---------- */
 
 .strip {
@@ -183,6 +206,13 @@
   overflow: auto;
   padding: 10px 20px;
   border-top: 1px solid var(--m-line);
+}
+
+.strip p,
+.strip ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .strip > p:first-child,
@@ -204,7 +234,7 @@
   gap: 8px;
   width: fit-content;
   min-height: 44px;
-  margin-block: -8px;
+  margin-block: -8px 0;
   color: var(--m-muted);
   font-weight: 500;
   cursor: pointer;
@@ -224,6 +254,38 @@
 }
 
 .strip summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The line that unfolds the news on a phone, with the same mark as the cancelled bookings. */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fold::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.fold[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.strip ul[hidden] {
   display: none;
 }
 
@@ -277,6 +339,19 @@
 .total b {
   color: var(--m-ink);
   font-weight: 600;
+}
+
+.total button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--m-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ---------- The grid ---------- */
@@ -542,6 +617,11 @@
   pointer-events: none;
 }
 
+/* What is booked in it stays, so it stays in sight too. */
+.chosen[data-around] {
+  z-index: 0;
+}
+
 .chosen[data-taken] {
   border-color: var(--m-danger);
   background: rgba(184, 19, 44, 0.1);
@@ -616,6 +696,11 @@
   padding-right: 9px;
   padding-left: 15px;
   font-size: 0.875rem;
+}
+
+/* Brought into view, it is clear of the names above, the hours beside it and the message below. */
+.tile {
+  scroll-margin: 4.5rem 1rem 1.5rem 5rem;
 }
 
 .tile::before {
@@ -707,6 +792,82 @@
   .grid {
     --column: 7.5rem;
   }
+
+  /* The date and the week are never cut: what does not fit goes on a second line (COURTAL-352). */
+  .calendar:not([data-panel]) .bar {
+    flex-wrap: wrap;
+  }
+
+  .calendar:not([data-panel]) .bar h1 {
+    flex-shrink: 0;
+  }
+}
+
+/* The sum goes under the name, which then has the whole width, and the week has all its days. */
+@media (min-width: 640px) and (max-width: 959.98px) {
+  /* The week has the court in its bar too: the search and the plus share the second line, never the plus alone. */
+  .calendar:not([data-panel]) .bar[data-view="week"] > [role="search"] {
+    flex: 1 1 calc(100% - 4.5rem);
+  }
+
+  .grid[data-narrow] {
+    --column: 5.75rem;
+  }
+
+  .tile:not([data-short]) {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 2px 6px;
+    /* Both lines fit in one hour, which can be 44 px high. */
+    padding-block: clamp(1px, calc((var(--long) * var(--hour) - 2.25rem - 5px) / 2), 0.625rem) 0;
+  }
+
+  .tile:not([data-short]) > .name {
+    flex: 1 0 100%;
+  }
+}
+
+/* ---------- A phone, also held sideways: the courts keep their room (COURTAL-352 and 413) ---------- */
+@media (max-width: 639.98px), (max-height: 539.98px) {
+  /* With large text the bar can fill the screen: then the page scrolls down to the bookings (COURTAL-407). */
+  .calendar {
+    overflow: hidden auto;
+  }
+
+  .scroller {
+    flex-shrink: 0;
+    flex-basis: 0;
+    min-height: 11rem;
+  }
+
+  .strip {
+    max-height: min(11rem, 30dvh);
+    padding-inline: 14px;
+  }
+
+  .strip:has(.fold) {
+    padding-block: 2px;
+  }
+
+  /* Unfolded, it takes the room there is, and leaves some for the bookings under it. The rest waits. */
+  .news:has(.fold[aria-expanded="true"]) {
+    display: flex;
+    flex: 0 1 auto;
+    min-height: 96px;
+  }
+
+  .news .strip:has(.fold[aria-expanded="true"]) {
+    flex: 1;
+    max-height: none;
+  }
+
+  .news:has(.fold[aria-expanded="true"]) ~ :is(.strip, .total) {
+    display: none;
+  }
+
+  .news:has(.fold[aria-expanded="true"]) ~ .scroller {
+    min-height: 9.5rem;
+  }
 }
 
 /* ---------- A phone: one court at a time (COURTAL-245) ---------- */
@@ -736,11 +897,6 @@
   .bar[data-view="week"] > [role="search"] {
     flex: 1 1 9rem;
     margin-left: 0;
-  }
-
-  .strip {
-    max-height: min(11rem, 30dvh);
-    padding-inline: 14px;
   }
 
   .total {
@@ -844,6 +1000,16 @@
   white-space: nowrap;
 }
 
+.how {
+  margin-top: 14px;
+}
+
+.strip li > a {
+  color: inherit;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
 .who a {
   display: inline-flex;
   align-items: center;
@@ -877,5 +1043,17 @@
 }
 
 .problem:empty {
+  display: none;
+}
+
+/* In the question about cancelling: what was collected for all the weeks. */
+.collectedAll {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.collectedAll:empty {
   display: none;
 }

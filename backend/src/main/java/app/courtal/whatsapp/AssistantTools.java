@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,7 +40,7 @@ class AssistantTools {
     static final List<ToolSpec> TOOLS = List.of(
             new ToolSpec(
                     "find_venue",
-                    "Find venues that take bookings by WhatsApp, by name or part of it. Returns each venue's id, "
+                    "Find venues that take bookings by WhatsApp, by name, also a part of it or one with mistakes. Returns each venue's id, "
                             + "name, sports, lengths in minutes and how many days ahead it can be booked.",
                     Map.of("name", Map.of("type", "string", "description", "The venue's name as the player wrote it")),
                     List.of("name")),
@@ -124,6 +125,12 @@ class AssistantTools {
                     "Switch the bot to the language the player writes in.",
                     Map.of("language", Map.of("type", "string", "enum", List.of("ro", "en"))),
                     List.of("language")));
+
+    /** How many venues are named at once; with more, the assistant looks them up. */
+    private static final int MOST_NAMES = 20;
+
+    private static final String NONE_YET =
+            "No venue takes bookings here yet. When the player wants a court, say so plainly.";
 
     /** One player and what one request of theirs found and decided. */
     static final class Session {
@@ -251,6 +258,17 @@ class AssistantTools {
                     .append(chat.pending.question())
                     .append("\" If they agree in any words, call confirm_action.");
         }
+        List<VenueNames.Name> names = calendar.names();
+        s.append('\n');
+        if (names.isEmpty()) {
+            s.append(NONE_YET);
+        } else if (names.size() <= MOST_NAMES) {
+            s.append("Venues that can be booked here: ")
+                    .append(names.stream().map(VenueNames.Name::name).collect(Collectors.joining("; ")))
+                    .append('.');
+        } else {
+            s.append(names.size()).append(" venues can be booked here; find_venue finds them by name.");
+        }
         s.append("\nVenue in this chat: ")
                 .append(venue.map(v -> json.writeValueAsString(describe(chat, v)))
                         .orElse("none yet"));
@@ -258,6 +276,14 @@ class AssistantTools {
             s.append('\n').append(games.context(chat, session.account));
         }
         return s.toString();
+    }
+
+    /** The names the player may say, so that they are written down right. */
+    List<String> venueNames(Session session) {
+        return session.calendar.names().stream()
+                .limit(MOST_NAMES)
+                .map(VenueNames.Name::name)
+                .toList();
     }
 
     private Map<String, Object> describe(Chat chat, Venue v) {
@@ -304,6 +330,7 @@ class AssistantTools {
                         if (session.chat.pending == null) {
                             throw new Refused("Nothing waits for an answer.");
                         }
+                        notInterrupted(session.chat);
                         session.proposal = new Result(Kind.AGREED, null, null);
                         yield "Done. The bot tells the player. Write nothing.";
                     }
@@ -378,15 +405,33 @@ class AssistantTools {
                 found.add(v);
             }
         }
-        if (found.isEmpty()) {
-            return "No venue that takes bookings here matches \"" + name
-                    + "\". Ask the player to write the venue's name as it appears on its sign or page.";
+        boolean guessed = found.isEmpty();
+        if (guessed) {
+            List<VenueNames.Name> all = session.calendar.names();
+            if (all.isEmpty()) {
+                return NONE_YET;
+            }
+            VenueNames.closest(name, all)
+                    .forEach(n -> session.calendar.venue(n.id()).ifPresent(found::add));
+            if (found.isEmpty()) {
+                return "No venue here is called anything like \"" + name + "\". These can be booked: "
+                        + all.stream()
+                                .limit(MOST_NAMES)
+                                .map(VenueNames.Name::name)
+                                .collect(Collectors.joining("; "))
+                        + ". Tell the player at most three of them and ask which one they mean. Never ask for the "
+                        + "exact name.";
+            }
         }
         if (found.size() == 1) {
             session.chat.venueId = found.getFirst().id();
         }
-        return json.writeValueAsString(
+        String venues = json.writeValueAsString(
                 found.stream().limit(10).map(v -> describe(session.chat, v)).toList());
+        return guessed
+                ? "The closest to what they said. Go on with it and say its name, or ask which one if several fit: "
+                        + venues
+                : venues;
     }
 
     private String freeTimes(Session session, Map<String, Object> in) {
@@ -488,6 +533,9 @@ class AssistantTools {
                         && Integer.valueOf(length).equals(chat.lengthMinutes)
                 ? chat.bookingKey
                 : null;
+        if (waiting != null) {
+            notInterrupted(chat);
+        }
         chat.restart(false);
         chat.venueId = venue.id();
         chat.sportId = sport;
@@ -496,7 +544,7 @@ class AssistantTools {
         chat.startsAt = startsAt;
         String name = in.get("name") instanceof String n ? n.trim() : "";
         if (!name.isEmpty()) {
-            chat.name = name.length() > 60 ? name.substring(0, 60).trim() : name;
+            chat.name = Bot.shortened(name);
         } else if (chat.name == null && session.profileName != null) {
             chat.name = session.profileName;
         }
@@ -526,7 +574,7 @@ class AssistantTools {
                 .filter(b -> b.id().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new Refused("That is not one of the player's upcoming bookings. Call my_bookings."));
-        Venue venue = session.calendar.venue(old.venueId()).orElseThrow(() -> new Refused("The venue is gone."));
+        Venue venue = session.calendar.venueOf(old).orElseThrow(() -> new Refused("The venue is gone."));
         int length = in.get("length_minutes") == null
                 ? (int) Duration.between(old.startsAt(), old.endsAt()).toMinutes()
                 : length(venue, in);
@@ -541,18 +589,15 @@ class AssistantTools {
         if (price.priceRon() == null) {
             throw notMoved(session, m, price.refusal() == null ? "slot-taken" : price.refusal());
         }
-        Chat chat = session.chat;
-        String now = Texts.day(chat, m.day()) + ", "
-                + Texts.hours(m.startsAt(), m.startsAt().plusSeconds(m.length() * 60L));
-        String before = Texts.day(chat, Texts.localDay(m.old().startsAt())) + ", "
-                + Texts.hours(m.old().startsAt(), m.old().endsAt());
-        String cost = price.priceRon() == 0 ? "" : ", " + Texts.lei(chat, price.priceRon());
         return new MoveQuestion(
-                Texts.t(
-                        chat,
-                        "Shall I move your booking at " + m.venue().name() + " from " + before + " to " + now + cost
-                                + "?",
-                        "Mut rezervarea ta de la " + m.venue().name() + " de " + before + " pe " + now + cost + "?"),
+                Texts.moveQuestion(
+                                session.chat,
+                                m.venue().name(),
+                                m.old(),
+                                m.startsAt(),
+                                m.startsAt().plusSeconds(m.length() * 60L),
+                                price.priceRon())
+                        + Texts.lastChange(session.chat, m.venue(), m.startsAt(), clock.instant()),
                 price.priceRon());
     }
 
@@ -573,18 +618,7 @@ class AssistantTools {
         if (made.booking() == null) {
             throw notMoved(session, m, made.refusal());
         }
-        Chat chat = session.chat;
-        Booking b = made.booking();
-        String now = Texts.when(chat, b.courtName(), b.startsAt(), b.endsAt());
-        String before =
-                Texts.day(chat, Texts.localDay(old.startsAt())) + ", " + Texts.hours(old.startsAt(), old.endsAt());
-        String text = Texts.t(
-                chat,
-                "Moved: now " + now + ", at " + venue.name() + ". It was " + before + "."
-                        + (b.priceRon() > 0 ? " The price is " + Texts.lei(chat, b.priceRon()) + "." : ""),
-                "Am mutat rezervarea: acum " + now + ", la " + venue.name() + ". Înainte era " + before + "."
-                        + (b.priceRon() > 0 ? " Prețul e " + Texts.lei(chat, b.priceRon()) + "." : ""));
-        session.proposal = new Result(Kind.REPLY, text, null);
+        session.proposal = new Result(Kind.REPLY, Texts.moved(session.chat, venue.name(), old, made.booking()), null);
         return "Moved. The bot tells the player. Write nothing.";
     }
 
@@ -637,7 +671,7 @@ class AssistantTools {
                     "venue",
                     names.computeIfAbsent(
                             b.venueId(),
-                            id -> session.calendar.venue(id).map(Venue::name).orElse("")));
+                            id -> session.calendar.venueOf(b).map(Venue::name).orElse("")));
             o.put("court", b.courtName());
             o.put("sport", b.sportId());
             o.put("date", Texts.localDay(b.startsAt()).toString());
@@ -667,6 +701,23 @@ class AssistantTools {
         return "Proposed. The bot asks the player to confirm. Write nothing.";
     }
 
+    /** A yes after the venue's own message may be about that one (COURTAL-392). */
+    private static void notInterrupted(Chat chat) {
+        if (chat.interrupted) {
+            throw new Refused("The venue wrote to the player after that question, so their yes may be about its "
+                    + "message. Ask the question once more, in one short sentence with its details.");
+        }
+    }
+
+    /** When one of the player's coming bookings starts now; {@code null} when it is not among them. */
+    static Instant startOf(Session session, UUID booking) {
+        return session.calendar.upcoming(session.chat.e164()).stream()
+                .filter(b -> b.id().equals(booking))
+                .map(Booking::startsAt)
+                .findFirst()
+                .orElse(null);
+    }
+
     private String cancelBooking(Session session, Map<String, Object> in) {
         UUID id;
         try {
@@ -677,7 +728,15 @@ class AssistantTools {
         if (!id.equals(session.chat.pendingCancel)) {
             throw new Refused("The player has not been asked to confirm cancelling that booking. Call propose_cancel.");
         }
+        notInterrupted(session.chat);
+        Instant asked = session.chat.pendingCancelStart;
         session.chat.pendingCancel = null;
+        session.chat.pendingCancelStart = null;
+        Instant now = startOf(session, id);
+        if (now != null && !now.equals(asked)) {
+            throw new Refused("That booking has another time than when the player was asked, so nothing was cancelled. "
+                    + "Tell them its new time and call propose_cancel again.");
+        }
         VenueCalendar.Outcome o = session.calendar.cancel(id);
         Chat chat = session.chat;
         String text;
@@ -689,8 +748,7 @@ class AssistantTools {
             text = session.calendar.upcoming(chat.e164()).stream()
                     .filter(b -> b.id().equals(id))
                     .findFirst()
-                    .flatMap(b ->
-                            session.calendar.venue(b.venueId()).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
+                    .flatMap(b -> session.calendar.venueOf(b).map(v -> Texts.tooLateToCancel(chat, v, b.startsAt())))
                     .orElse(Texts.t(
                             chat,
                             "It's too late to cancel here. Call the venue.",

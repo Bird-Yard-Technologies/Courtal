@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ public class ProfileService {
     private final Places places;
     private final ProfilePhotos photos;
     private final PlayerBookings bookings;
+    private final ApplicationEventPublisher events;
 
     ProfileService(
             UserRepository users,
@@ -38,7 +40,8 @@ public class ProfileService {
             JdbcTemplate jdbc,
             Places places,
             ProfilePhotos photos,
-            PlayerBookings bookings) {
+            PlayerBookings bookings,
+            ApplicationEventPublisher events) {
         this.users = users;
         this.reference = reference;
         this.refreshTokens = refreshTokens;
@@ -46,6 +49,7 @@ public class ProfileService {
         this.places = places;
         this.photos = photos;
         this.bookings = bookings;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +67,7 @@ public class ProfileService {
                 throw ProblemHandler.fieldProblem("firstName", "Enter a name.");
             }
             ContactDetails.refuseInName("firstName", name);
-            user.setFirstName(name);
+            user.setTypedName(name);
         }
         if (change.getLastName() != null) {
             String last = change.getLastName().trim();
@@ -151,15 +155,17 @@ public class ProfileService {
     /**
      * Deletes the account: the user row, their sign-in methods, sports, sessions and reset links, their blocks both
      * ways and the reports they made (the foreign keys cascade, V25). Reports about them stay, without the link to the
-     * account, until E11-S6's retention rules say how long. Their spots in games stay, marked as a former player and
+     * account, until E11-S6's retention rules say how long. Their spots in games that have started stay, marked as a former player and
      * shown as "Former player" (decision D15 settles the details); their attendance records go with the account (V29).
      * Their photo's file goes too, with the copies kept in reports. Courts they booked in the app and have not played on
-     * yet are cancelled, and the venue keeps neither their name nor their number (COURTAL-274).
+     * yet are cancelled, and the venue keeps neither their name nor their number (COURTAL-274). The coming games they
+     * organise are cancelled and the players are told (COURTAL-363); the others' they leave (COURTAL-415).
      */
     @Transactional
     public void delete(UUID userId) {
         User user = users.findById(userId).orElseThrow(ProfileService::gone);
         refreshTokens.revokeAll(userId);
+        events.publishEvent(new AccountDeleting(userId));
         jdbc.update("UPDATE memberships SET former_player = true WHERE user_id = ?", userId);
         photos.deleteFilesOf(userId);
         bookings.forget(userId);

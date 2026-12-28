@@ -26,23 +26,36 @@ export type Draft = {
   details: Record<Exclude<PaymentMethod, "cash">, string>;
 };
 
-/** The draft for a cost split as the API gives it. Revolut is chosen until the organiser picks, as in the prototype. */
-export function draftOf(split: CostSplit): Draft {
+/**
+ * The draft for a cost split as the API gives it. Revolut is chosen until the organiser picks, as in the prototype.
+ * Until a price is saved, it is that of the court booked in Courtal, when there is one.
+ */
+export function draftOf(split: CostSplit, courtPriceRon?: number | null): Draft {
   const method = split.method ?? "revolut";
   const details = { revolut: "", transfer: "" };
   if (method !== "cash" && split.paymentDetails) details[method] = split.paymentDetails;
-  return { price: split.priceRon === null ? "" : String(split.priceRon), method, details };
+  return { price: String(split.priceRon ?? (courtPriceRon || "")), method, details };
 }
 
-/** Only the digits of what was typed, as the prototype's price field keeps it. */
-export function priceDigits(typed: string): string {
-  return typed.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
+/**
+ * What the price field keeps of what is typed: digits, and a comma or a dot. Dropping those too would make 8550 of
+ * "85,50" (COURTAL-381).
+ */
+export function priceText(typed: string): string {
+  return typed.replace(/[^0-9.,]/g, "").replace(/^0+(?=\d)/, "");
+}
+
+/** The typed price in whole RON, rounded up: "85,50" is 86 and "1.200" is 1200. 0 when there is none. */
+export function wholeRon(text: string): number {
+  // A comma or a dot before exactly three digits only groups them.
+  const plain = text.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", ".");
+  return Math.ceil(Number.parseFloat(plain)) || 0;
 }
 
 /** The price to save: a whole number of RON from 1 to 10000, or null when there is none or it is too high. */
 export function priceOf(draft: Draft): number | null {
-  const price = Number.parseInt(draft.price, 10);
-  return Number.isFinite(price) && price >= 1 && price <= MAX_PRICE ? price : null;
+  const price = wholeRon(draft.price);
+  return price >= 1 && price <= MAX_PRICE ? price : null;
 }
 
 /** The request that saves a draft, or null while it has no price the API takes. */
@@ -67,7 +80,7 @@ export function differs(input: CostSplitInput, split: CostSplit): boolean {
  * RON, as the backend works it out (200 RON for 7 players is 29 RON). 0 with no price, as in the prototype.
  */
 export function shareOf(price: string, filledSpots: number): number {
-  const ron = Number.parseInt(price, 10) || 0;
+  const ron = wholeRon(price);
   return filledSpots > 0 ? Math.ceil(ron / filledSpots) : 0;
 }
 
@@ -89,6 +102,46 @@ export function detailsLabel(method: PaymentMethod, t: Texts): string | null {
 export function requestsSentText(method: PaymentMethod, t: Texts): string {
   const how = { revolut: t.sentRevolut, transfer: t.sentTransfer, cash: t.sentCash }[method];
   return format(t.requestsSent, { method: how });
+}
+
+/**
+ * The organiser's line for someone who paid another share than the one now, or paid and is out of the split: "Paid 150
+ * RON, give back 50 RON". `null` when it matches, or when what they paid is not known.
+ */
+export function paidLine(player: Pick<CostSplit["players"][number], "paidRon" | "differenceRon">, t: Texts) {
+  if (player.paidRon == null || !player.differenceRon) return null;
+  const text = player.differenceRon > 0 ? t.paidMore : t.paidLess;
+  return format(text, { paid: player.paidRon, n: Math.abs(player.differenceRon) });
+}
+
+/** Whether a reminder reaches anybody: a player with an account who has not paid, or paid less than the share now. */
+export function someoneOwes(split: Pick<CostSplit, "players">): boolean {
+  return split.players.some(
+    (player) => !!player.userId && player.inSplit && (!player.paid || (player.differenceRon ?? 0) < 0),
+  );
+}
+
+/** "Elena 60 RON, Ana": who has paid for the game, and how much when it is known. Empty when nobody has. */
+export function paidList(split: Pick<CostSplit, "players">, t: Texts): string {
+  return split.players
+    .filter((player) => player.paid)
+    .map((player) =>
+      player.paidRon
+        ? `${player.firstName} ${format(t.amountRon, { amount: player.paidRon })}`
+        : player.firstName,
+    )
+    .join(", ");
+}
+
+/** The same for the player: "You paid 150 RON. Andrei gives you back 50 RON." */
+export function myPaidLine(payment: MyPayment, t: Texts): string | null {
+  if (payment.paidRon == null || !payment.differenceRon) return null;
+  const text = payment.differenceRon > 0 ? t.youPaidMore : t.youPaidLess;
+  return format(text, {
+    paid: payment.paidRon,
+    n: Math.abs(payment.differenceRon),
+    name: payment.organiserFirstName,
+  });
 }
 
 /** The player's side: "To Andrei by Revolut". */

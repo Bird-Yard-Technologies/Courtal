@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The members of a venue (COURTAL-298): customers with an "abonament", who pay the member's price for a booking on a
@@ -21,7 +22,12 @@ import org.springframework.stereotype.Component;
 public class CourtMembers {
 
     /** Valid from the first to the last day, both included. */
-    public record Member(UUID id, UUID venueId, String name, String phone, LocalDate firstDay, LocalDate lastDay) {}
+    public record Member(UUID id, UUID venueId, String name, String phone, LocalDate firstDay, LocalDate lastDay) {
+
+        String version() {
+            return Versions.of(this);
+        }
+    }
 
     private static final RowMapper<Member> MEMBER = (rs, i) -> new Member(
             rs.getObject("id", UUID.class),
@@ -54,6 +60,16 @@ public class CourtMembers {
                 .findFirst();
     }
 
+    /** The membership of this phone number, also one that has ended or not begun: a number has one at a venue. */
+    public Optional<Member> of(UUID venueId, String phone) {
+        return phone == null
+                ? Optional.empty()
+                : jdbc
+                        .query("SELECT * FROM court_members WHERE venue_id = ? AND phone = ?", MEMBER, venueId, phone)
+                        .stream()
+                        .findFirst();
+    }
+
     /** Everyone with a membership, also one that has ended, by name. */
     public List<Member> all(UUID venueId) {
         return jdbc.query("SELECT * FROM court_members WHERE venue_id = ? ORDER BY lower(name), id", MEMBER, venueId);
@@ -78,8 +94,14 @@ public class CourtMembers {
         return own(venueId, id);
     }
 
-    public Member change(UUID venueId, UUID id, String name, String phone, LocalDate firstDay, LocalDate lastDay) {
-        own(venueId, id);
+    /** Saves a member, if they are still as they were read with {@code version}; {@code null} saves them anyway. */
+    @Transactional
+    public Member change(
+            UUID venueId, UUID id, String version, String name, String phone, LocalDate firstDay, LocalDate lastDay) {
+        // One at a time, so the second to save sees what the first did.
+        jdbc.queryForList(
+                "SELECT id FROM court_members WHERE id = ? AND venue_id = ? FOR UPDATE", UUID.class, id, venueId);
+        Versions.check(version, own(venueId, id).version(), "member-changed");
         checkDays(firstDay, lastDay);
         try {
             jdbc.update(

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.courtal.game.SignUps;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -60,6 +61,9 @@ class SignUpApiTest extends SignUpTestSupport {
         assertThat(status(radu, game)).isEqualTo("declined_week");
         assertThat(status(dan, game)).isEqualTo("accepted");
         assertThat(inChat(dan, game)).isTrue();
+        assertThat(notifications(dan).getFirst())
+                .as("he did nothing himself, so he is told at once")
+                .startsWith("sign_up_result: You're in for Tennis doubles on ");
         assertThat(status(radu, ok(signUp(radu, game, null))))
                 .as("signing up again is a new sign-up, at the end")
                 .isEqualTo("signed_up");
@@ -129,8 +133,15 @@ class SignUpApiTest extends SignUpTestSupport {
         assertProblem(
                 call(mara.token(), "GET", "/api/v1/games/" + id(game) + "/sign-ups", null), 404, "game-not-found");
 
-        // Someone outside the group joins from the link and takes a free spot.
+        // Someone outside the group asks with the link, and takes a free spot when the organiser accepts them.
         ok(joinByLink(radu, game, null));
+        assertThat(names(list(game).get("playing"))).containsExactly("Andrei");
+        String request = ok(detail(andrei, game))
+                .path("requests")
+                .path(0)
+                .path("membershipId")
+                .asString();
+        ok(call(andrei.token(), "POST", "/api/v1/games/" + id(game) + "/members/" + request + "/accept", null));
         JsonNode list = list(game);
         assertThat(list.get("playing").get(1).get("reason").asString()).isEqualTo("joined_from_link");
         assertThat(names(list.get("notAnswered"))).containsExactly("Mara");
@@ -140,6 +151,36 @@ class SignUpApiTest extends SignUpTestSupport {
         assertProblem(signUp(andrei, other, null), 409, "not-a-group-game");
         assertProblem(
                 call(andrei.token(), "GET", "/api/v1/games/" + id(other) + "/sign-ups", null), 409, "not-a-group-game");
+    }
+
+    @Test
+    void theLinkOfAGroupsGameSendsMembersToTheGameAndLetsOthersAsk() throws Exception {
+        JsonNode group = group("tennis", settings("first_come", null, false), mara);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)));
+        open(game);
+        String link = "/api/v1/public/invites/" + game.get("code").asString();
+
+        JsonNode member = ok(call(mara.token(), "GET", link, null));
+        assertThat(member.get("groupMember").asBoolean()).isTrue();
+        assertThat(member.get("gameId").asString()).isEqualTo(id(game));
+        assertThat(member.get("myStatus").isNull()).isTrue();
+
+        // Someone from outside asks, although the game's own link lets people straight in.
+        JsonNode outsider = ok(call(dan.token(), "GET", link, null));
+        assertThat(outsider.get("groupMember").asBoolean()).isFalse();
+        assertThat(outsider.get("gameId").isNull()).isTrue();
+        assertThat(outsider.get("linkJoin").asString()).isEqualTo("approval");
+        assertThat(ok(joinByLink(dan, game, null)).get("status").asString()).isEqualTo("requested");
+        JsonNode sheet = ok(detail(dan, game));
+        assertThat(sheet.get("myStatus").asString()).isEqualTo("requested");
+        assertThat(sheet.get("signUp").isNull()).as("not theirs to sign up").isTrue();
+        assertThat(ok(detail(mara, game)).get("signUp").isNull()).isFalse();
+
+        // Once the list is decided, the spots left go to whoever has the link.
+        close(game);
+        assertThat(ok(call(elena.token(), "GET", link, null)).get("linkJoin").asString())
+                .isEqualTo("instant");
+        assertThat(ok(joinByLink(elena, game, null)).get("status").asString()).isEqualTo("accepted");
     }
 
     @Test
@@ -329,6 +370,56 @@ class SignUpApiTest extends SignUpTestSupport {
         assertThat(list(game).get("prioritySubgroup").asString()).isEqualTo("b");
     }
 
+    /** COURTAL-402: from singles to doubles, before the list is decided and after. */
+    @Test
+    void aBiggerGameTakesInTheReserves() throws Exception {
+        JsonNode group = group("tennis", null, mara, ioana, radu);
+        ObjectNode singles = doubles(group, today.plusDays(5)).put("formatId", "singles");
+        JsonNode game = create(andrei, singles);
+        open(game);
+        ok(signUp(mara, game, null));
+        assertThat(status(ioana, ok(signUp(ioana, game, null)))).isEqualTo("signed_up");
+        ok(call(andrei.token(), "PUT", "/api/v1/games/" + id(game), doubles(group, today.plusDays(5))));
+        assertThat(status(ioana, game)).isEqualTo("accepted");
+        assertThat(types(ioana)).contains("sign_up_result");
+
+        JsonNode decided = create(andrei, singles.put("startTime", "20:30"));
+        open(decided);
+        ok(signUp(mara, decided, null));
+        ok(signUp(ioana, decided, null));
+        close(decided);
+        assertThat(status(ioana, decided)).isEqualTo("reserve");
+        ok(call(
+                andrei.token(),
+                "PUT",
+                "/api/v1/games/" + id(decided),
+                doubles(group, today.plusDays(5)).put("startTime", "20:30")));
+        assertThat(types(ioana)).as("the new place is offered to her").contains("spot_offer");
+        assertThat(ok(detail(ioana, decided)).get("mySpotOffers")).hasSize(1);
+    }
+
+    /** COURTAL-402. */
+    @Test
+    void deletingTheGroupTellsTheReservesOfItsGames() throws Exception {
+        JsonNode group = group("tennis", null, mara, ioana);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)).put("formatId", "singles"));
+        open(game);
+        ok(signUp(mara, game, null));
+        ok(signUp(ioana, game, null));
+        assertThat(call(andrei.token(), "DELETE", "/api/v1/groups/" + id(group), null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(status(mara, game)).isEqualTo("accepted");
+        assertThat(notifications(ioana))
+                .anySatisfy(text -> assertThat(text)
+                        .startsWith("removed_from_game: Grupul ")
+                        .contains(" a fost șters. Nu mai ești rezervă la Tenis simplu: "));
+        assertThat(notifications(mara))
+                .as("she keeps her place, and is told about the group")
+                .noneSatisfy(text -> assertThat(text).contains("reserve"))
+                .anySatisfy(text -> assertThat(text).startsWith("removed_from_game: The organiser deleted the group "));
+    }
+
     @Test
     void theOrganiserMovesPlayersAndTheMoveWins() throws Exception {
         JsonNode group = group("tennis", null, mara, ioana, radu, elena);
@@ -365,6 +456,7 @@ class SignUpApiTest extends SignUpTestSupport {
                 .containsExactly(
                         "Andrei organiser", "Mara sign_up_order", "Radu moved_by_organiser", "Elena sign_up_order");
         assertThat(status(radu, game)).isEqualTo("accepted");
+        assertThat(notifications(radu).getFirst()).startsWith("sign_up_result: You're in for Tennis doubles on ");
         assertThat(ok(detail(radu, game)).get("signUp").get("myReason").asString())
                 .isEqualTo("moved_by_organiser");
     }
@@ -389,5 +481,23 @@ class SignUpApiTest extends SignUpTestSupport {
         assertThat(reasons(picked.get("playing"))).containsExactly("Andrei organiser", "Ioana moved_by_organiser");
         assertThat(status(ioana, game)).isEqualTo("accepted");
         assertThat(inChat(ioana, game)).isTrue();
+    }
+
+    /** COURTAL-415: their spot goes to the first one waiting, as when they leave. */
+    @Test
+    void deletingTheAccountGivesTheSpotAway() throws Exception {
+        JsonNode group = group("tennis", settings("first_come", null, false), mara, ioana, radu, elena, dan);
+        JsonNode game = create(andrei, doubles(group, today.plusDays(5)));
+        open(game);
+        for (var player : List.of(mara, radu, elena, dan)) {
+            ok(signUp(player, game, null));
+        }
+        assertThat(status(dan, game)).isEqualTo("signed_up");
+
+        assertThat(call(radu.token(), "DELETE", "/api/v1/me?confirm=true", null).statusCode())
+                .isEqualTo(204);
+
+        assertThat(status(dan, game)).isEqualTo("accepted");
+        assertThat(names(list(game).get("playing"))).containsExactly("Andrei", "Mara", "Elena", "Dan");
     }
 }

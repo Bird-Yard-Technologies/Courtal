@@ -38,6 +38,7 @@ The browser never calls the backend directly. It calls `/api/...` on the website
 | `npm run format`, `npm run format:check` | Prettier |
 | `npm test` | Unit tests (Vitest), `src/**/*.test.ts(x)` |
 | `npm run e2e` | End-to-end tests (Playwright). Starts the mock server and a production build itself |
+| `npm run e2e:real` | The main journeys against the real backend, on the private test copy (`infra/test-copy`), which must be running |
 | `npm run e2e:install` | Downloads the Chromium and WebKit browsers Playwright needs, once |
 | `npm run api:generate` | Regenerates `src/lib/api/schema.ts` from `api/openapi.yaml` |
 | `npm run api:check` | Fails if `src/lib/api/schema.ts` is out of date with the contract (for CI) |
@@ -126,7 +127,7 @@ When the contract changes, run `npm run api:generate` and commit the result.
 - **Signing in:** creating a game needs a session. The end-to-end tests set the `courtal_session` cookie that the mock server checks; without it the sheet says to sign in.
 - **Opened with choices made:** `preset.ts` reads them from the sheet's parameter. `?sheet=organise:have:tennis:clujana` is "I have a court" at a venue (the venue sheet), `?sheet=organise:find_later:football` is "Find one later" (the Courts tab's empty search), and `?sheet=organise:find_later:tennis::2026-12-12.2026-12-14:evening.morning` adds the days and time windows ("Organise it yourself" on a request with no match).
 - **Editing a game:** the same component with `edit`, mounted a second time as `?sheet=edit:{gameId}`, so it keeps its own form and a game you were about to create stays as you left it. Each time it opens it loads `GET /api/v1/games/{gameId}` and fills the form in from it (`edit.ts`, covered by `edit.test.ts`); Save changes sends `PUT /api/v1/games/{gameId}`, shows "Game updated" and goes back to the organiser sheet, which loads the game again. How a game of a series repeats is not changed here (E10-S2), so Repeat is left out for such a game.
-- **Editing is limited for now:** an edit replaces the players the organiser added with the list it sends, and keeps the players who joined by themselves without their being sent. The contract's roster does not say which players with an account are which, so sending them could double someone and leaving them out could remove someone. Until the roster says it, a game is only editable while its other players were all added by name; otherwise Edit game says "Editing a game that players have joined is being built." (`editable()` in `edit.ts`, `canEditYet()` in `src/features/game/organiser.ts`).
+- **Editing a game that players have joined:** an edit replaces the players the organiser added with the list it sends. Players who joined by themselves (`RosterPlayer.joined`) keep their spots without being sent, so the form shows them without a way to take them out.
 
 ## Find a match
 
@@ -435,4 +436,5 @@ Playwright runs every test at each size in `AGENTS.md` section 7, plus one run a
 - **What's happening is empty by default.** `e2e/fixtures.ts` answers the two feed lists with nothing, so the mock server's examples do not add an achievement and a second row of games to every test that opens Home. `e2e/feed.spec.ts` answers them itself.
 - **Venues in Organise:** `e2e/venues-fixtures.ts` stands in for `GET /api/v1/venues`, searching as the API does, because the mock server always answers with its one example venue.
 - Screen comparisons with the kit go in `*.kit.spec.ts` files. They run only in the `kit` project.
+- **Every night** GitHub runs `e2e:real` and every test at every size (`.github/workflows/nightly.yml`). Start it by hand before a release: Actions, Nightly, Run workflow.
 - To test against a running backend instead of the mock: `E2E_API_URL=http://localhost:8080 npm run e2e`.

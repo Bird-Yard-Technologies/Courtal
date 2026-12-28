@@ -1,0 +1,36 @@
+/* The arrows, over the row's edges, only where there is a mouse. */
+.arrow {
+  display: none;
+  position: absolute;
+  top: calc(50% - 22px + var(--row-arrows-shift, 0px));
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-white);
+  box-shadow: var(--shadow-control);
+  color: var(--color-abyss);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arrow {
+    display: flex;
+  }
+}
+
+.arrow:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.previous {
+  left: -14px;
+}
+
+.next {
+  right: -14px;
+}
