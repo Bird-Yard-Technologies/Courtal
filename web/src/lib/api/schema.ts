@@ -5313,6 +5313,11 @@ export interface components {
             /** @description The court booked for it; left out when none is. */
             courtBooking?: components["schemas"]["GameCourt"];
             /**
+             * @description The court booked for it was cancelled, by the organiser or by the venue, and the organiser has not changed
+             *     the game since.
+             */
+            courtCancelled?: boolean;
+            /**
              * @description A game without a time (`court: find_later`): when its accepted players can play, the time that suits most
              *     first (COURTAL-382). For the organiser and the accepted players; empty for anyone else and other games.
              *     The organiser and friends added by name do not pick.

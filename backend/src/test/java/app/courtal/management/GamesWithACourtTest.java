@@ -371,6 +371,17 @@ class GamesWithACourtTest extends ManagementTestSupport {
         assertThat(told.path("text").asString())
                 .startsWith("Ana a anulat terenul rezervat pentru ")
                 .endsWith(" Meciul rămâne.");
+        // COURTAL-418: the game says so too, until the organiser changes it.
+        String path = "/api/v1/games/" + game.path("id").asString() + "/detail";
+        assertThat(ok(call(vlad.token(), "GET", path, null))
+                        .path("courtCancelled")
+                        .asBoolean())
+                .isTrue();
+        ok(edit(ana, game, game("19:00").put("linkJoin", "instant")));
+        assertThat(ok(call(vlad.token(), "GET", path, null))
+                        .path("courtCancelled")
+                        .asBoolean())
+                .isFalse();
 
         // A game cancelled with its court says only that.
         JsonNode other = create(ana, with(game("12:00").put("linkJoin", "instant"), "book"));
