@@ -342,6 +342,11 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
   await page.route(/\/api\/v1\/management\/(bookings|blocks)(\/|$)/, async (route) => {
     const request = route.request();
     const [, , , , kind, id, action] = new URL(request.url()).pathname.split("/").map(decodeURIComponent);
+    if (request.method() === "GET") {
+      const { bookings, cancelled } = calendar.schedule;
+      const one = [...bookings, ...calendar.elsewhere, ...cancelled].find((booking) => booking.id === id);
+      return route.fulfill(one ? { json: one } : problem(404, "booking-not-found"));
+    }
     const body = request.postDataJSON() as (Partial<Booking> & Partial<Block>) | null;
     if (id === "weeks") return route.fulfill({ json: { weeks: weeksOf(request.postDataJSON()) } });
     const series = id === "series" ? timesOf(request.postDataJSON()) : [];
@@ -485,8 +490,13 @@ export async function setUpCalendar(page: Page, courts = 3): Promise<Calendar> {
     const court = schedule.courts.find((one) => one.id === merged.courtId)!;
     if (kind === "bookings") {
       merged.courtName = court.name;
-      if (!before || body?.courtId || body?.lengthMinutes)
-        merged.priceRon = Math.ceil((120 * merged.lengthMinutes) / 60);
+      const { usualPrice } = (body ?? {}) as Schemas["CourtBookingPatch"];
+      const price = calendar.prices?.prices[0];
+      const member = calendar.members.some(({ phone }) => phone === merged.customerPhone);
+      const perHour = (member ? price?.memberPerHourRon : price?.perHourRon) ?? 120;
+      if (!before || body?.courtId || body?.lengthMinutes || usualPrice)
+        merged.priceRon = Math.ceil((perHour * merged.lengthMinutes) / 60);
+      if (usualPrice) Object.assign(merged, { ownPrice: false, member });
       const own = (body as { priceRon?: number }).priceRon;
       if (own !== undefined) Object.assign(merged, { priceRon: own, ownPrice: true });
       if (body?.paidWith || body?.paid) {

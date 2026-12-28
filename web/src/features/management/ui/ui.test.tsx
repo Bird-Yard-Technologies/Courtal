@@ -6,7 +6,7 @@ import { I18nProvider } from "@/i18n/client";
 import { messagesFor } from "@/i18n/messages";
 
 import { Button, ListField, Notice, SidePanel, TextField, type NoticeContent } from ".";
-import { NOTICE_MS } from "./Notice";
+import { closing, NOTICE_MS } from "./Notice";
 import { placeBeside } from "./SmallCard";
 
 afterEach(cleanup);
@@ -129,7 +129,7 @@ describe("the message", () => {
   const notice: NoticeContent = { id: 1, message: "Salvat", undo: { label: "Renunță", onUndo } };
   function Screen() {
     const [shown, setShown] = useState<NoticeContent | null>(notice);
-    return <Notice notice={shown} onClose={() => setShown(null)} />;
+    return <Notice notice={shown} onClose={(id) => setShown(closing(id))} />;
   }
 
   it("is announced, and goes away by itself", () => {
@@ -148,6 +148,13 @@ describe("the message", () => {
     fireEvent.blur(screen.getByRole("button", { name: "Renunță" }));
     act(() => void vi.advanceTimersByTime(NOTICE_MS));
     expect(screen.queryByText("Salvat")).toBeNull();
+  });
+
+  it("never closes the one that came after it", () => {
+    const next: NoticeContent = { id: 2, message: "Anulat" };
+    expect(closing(1)(notice)).toBeNull();
+    expect(closing(1)(next)).toBe(next);
+    expect(closing(1)(null)).toBeNull();
   });
 
   it("takes back what was done", () => {

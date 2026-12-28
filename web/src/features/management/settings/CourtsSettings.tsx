@@ -7,7 +7,7 @@ import { format } from "@/i18n";
 import { plural } from "@/features/games/card";
 import { useLanguage, useMessages } from "@/i18n/client";
 
-import { Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
+import { closing, Button, IconButton, ListField, Notice, TextField, type NoticeContent } from "../ui";
 import { merged } from "../merge";
 import { loadVenue } from "../venue";
 import { useChangeVenue, useVenue } from "../venue-context";
@@ -172,7 +172,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
             }}
           />
         </div>
-        <Notice notice={notice} onClose={() => setNotice(null)} />
+        <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
       </>
     );
   }
@@ -249,7 +249,7 @@ export function CourtsSettings({ sports }: { sports: SportOption[] }) {
         {t.addCourt}
       </Button>
       {outside && <Outside outside={outside} onClose={() => setOutside(null)} />}
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+      <Notice notice={notice} onClose={(id) => setNotice(closing(id))} />
     </>
   );
 }

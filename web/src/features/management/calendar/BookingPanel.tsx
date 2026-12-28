@@ -19,7 +19,8 @@ import {
   type IconName,
 } from "../ui";
 import { dayText, memberWith, offersFor } from "../members/members";
-import { useVenue } from "../venue-context";
+import { loadVenue } from "../venue";
+import { useChangeVenue, useVenue } from "../venue-context";
 import { CancelQuestion } from "./cards";
 import {
   DAY,
@@ -50,9 +51,11 @@ import {
   addBlockSeries,
   addBooking,
   addWeekly,
+  POLL_MS,
   cancelBooking,
   changeBlock,
   changeBooking,
+  loadBooking,
   loadMembers,
   removeBlock,
   type BlockPatch,
@@ -99,6 +102,8 @@ type Draft = {
   price: string;
   note: string;
   reason: Reason;
+  /** The booking takes the members' price it did not have, because its customer is a member now. */
+  asMember: boolean;
 };
 
 function draftOf(open: PanelFor, firstLength: number): Draft {
@@ -109,6 +114,7 @@ function draftOf(open: PanelFor, firstLength: number): Draft {
     price: "",
     note: "",
     reason: "maintenance" as Reason,
+    asMember: false,
   };
   if (open.mode === "new") return { kind: "booking", ...blank, ...open };
   const item = open.mode === "booking" ? open.booking : open.block;
@@ -202,12 +208,13 @@ function Tiles<T extends string>({
  * @param latest the booking or blocked time as the calendar has it now. When someone else changed it, the panel
  *   shows it as it is now and says so, before anything is saved over it (COURTAL-324).
  * @param ref for a click on a free spot of the calendar while the panel is open.
- * @param onGone it was cancelled, removed or moved to another day meanwhile.
+ *   When it is on another day by then, the panel follows it there with what was typed (COURTAL-377).
+ * @param onGone it was cancelled or removed meanwhile, or moved away with nothing typed here.
  */
 export function BookingPanel({
   ref,
   open: opened,
-  latest,
+  latest: shown,
   schedule,
   today,
   now,
@@ -238,6 +245,9 @@ export function BookingPanel({
   const { slotStepMinutes, lengthsMinutes } = venue.bookingRules;
   // What is being changed, as the form was filled from it, and the form.
   const [open, setOpen] = useState(opened);
+  /** The booking on the day somebody else moved it to, until that day is on the screen. */
+  const [elsewhere, setElsewhere] = useState<CourtBooking>();
+  const latest = shown ?? elsewhere;
   const [initial, setInitial] = useState(() => draftOf(opened, lengthsMinutes[0]));
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<{
@@ -396,6 +406,7 @@ export function BookingPanel({
       price: [t.otherPrice, now.price],
       note: [t.note, now.note],
       reason: [t.reason, t[now.reason]],
+      asMember: ["", ""],
     }[key];
     return label && value ? `${label}: ${value}` : label || value || null;
   }
@@ -428,22 +439,47 @@ export function BookingPanel({
   }
 
   // Someone else cancelled it, or moved it to another day: its day is here, and it is not in it.
-  const gone = !busy && !latest && editing !== undefined && Boolean(schedule?.dates.includes(initial.date));
-  const reportGone = useRef(onGone);
+  const gone = !busy && !shown && editing !== undefined && Boolean(schedule?.dates.includes(initial.date));
+  async function whenGone() {
+    const typed = unsaved || Object.keys(kept ?? {}).length > 0;
+    const saying = (message: string) => onGone(typed ? `${message} ${t.nothingSaved}` : message);
+    if (open.mode !== "booking") return saying(t.blockGone);
+    const { id, version } = open.booking;
+    const booking = await loadBooking(id);
+    if (!booking || (booking.status !== "cancelled" && booking.version <= version))
+      return saying(t.bookingGone);
+    if (booking.status === "cancelled") return saying(t.bookingCancelled);
+    // With something typed the panel goes along, so nothing is typed twice.
+    if (typed) return setElsewhere(booking);
+    const when = `${shortDate(bucharestDate(booking.startsAt), language)}, ${bucharestTime(booking.startsAt)}`;
+    onGone(format(t.bookingMoved, { when, court: booking.courtName }));
+  }
+
+  const reportGone = useRef(whenGone);
   useEffect(() => {
-    reportGone.current = onGone;
+    reportGone.current = whenGone;
   });
   useEffect(() => {
-    if (gone) reportGone.current(open.mode === "block" ? t.blockGone : t.bookingGone);
-  }, [gone, open.mode, t]);
+    if (gone) void reportGone.current();
+  }, [gone]);
 
   // Members are offered while a name or a number is typed, and pay their own price where there is one.
   const [members, setMembers] = useState<CourtMember[]>([]);
+  const changeVenue = useRef(useChangeVenue());
   useEffect(() => {
     let current = true;
-    void loadMembers().then((loaded) => current && setMembers(loaded));
+    // The prices too: a colleague may have changed them since the calendar was opened (COURTAL-377).
+    const load = () => {
+      void loadMembers().then((loaded) => current && setMembers(loaded));
+      void loadVenue().then((answer) => {
+        if (current && answer.status === "ready") changeVenue.current(() => answer.venue);
+      });
+    };
+    load();
+    const timer = setInterval(load, POLL_MS);
     return () => {
       current = false;
+      clearInterval(timer);
     };
   }, []);
 
@@ -452,10 +488,9 @@ export function BookingPanel({
   const collected = booked ? collectedFor(booked) : 0;
   const stays = booked !== undefined && !moved;
   const losesPayment = collected > 0 && draft.pay === "due" && initial.pay !== "due";
-  const member =
-    booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone)
-      ? booked.member
-      : isMember(members, draft.phone, draft.date);
+  const sameCustomer = booked && stays && phoneNumber(draft.phone) === phoneNumber(initial.phone);
+  const memberNow = isMember(members, draft.phone, draft.date);
+  const member = sameCustomer && !draft.asMember ? booked.member : memberNow;
   const found = memberWith(members, draft.phone);
   // Valid on the day of the booking, or why it is not.
   const memberText = !found
@@ -474,6 +509,10 @@ export function BookingPanel({
       : court
         ? priceOf(venue.prices, court, draft.date, span, member)
         : 0;
+  // It was booked before the membership was added or renewed, and nothing says so by itself.
+  const memberPrice = court ? priceOf(venue.prices, court, draft.date, span, true) : 0;
+  const couldBeMember =
+    sameCustomer && memberNow && !booked.member && !booked.ownPrice && memberPrice !== booked.priceRon;
   const typedPrice = draft.price.trim();
   const priceFits = /^\d{0,5}$/.test(typedPrice);
   const price = typedPrice && priceFits ? Number(typedPrice) : usualPrice;
@@ -600,6 +639,8 @@ export function BookingPanel({
       ) as Partial<BookingPatch>;
       if (typedPrice !== initial.price) {
         Object.assign(body, typedPrice ? { priceRon: Number(typedPrice) } : { usualPrice: true });
+      } else if (couldBeMember && draft.asMember) {
+        body.usualPrice = true;
       }
       if (Object.keys(body).length === 0) return onClose();
       const patch: BookingPatch = {
@@ -610,7 +651,7 @@ export function BookingPanel({
       };
       return void run(
         () => changeBooking(open.booking.id, patch),
-        (booking) => onSaved({ bookings: [booking] }, t.changesSaved),
+        (booking) => onSaved({ bookings: [booking] }, savedText(t.changesSaved, booking)),
         allMove,
       );
     }
@@ -642,8 +683,15 @@ export function BookingPanel({
           note: who.note || undefined,
           priceRon: ownPrice,
         }),
-      (booking) => onSaved({ bookings: [booking] }, t.bookingSaved),
+      (booking) => onSaved({ bookings: [booking] }, savedText(t.bookingSaved, booking)),
     );
+  }
+
+  /** With the price, when it is not the one that was on the screen: it changed in that very moment. */
+  function savedText(saved: string, booking: CourtBooking) {
+    return booking.priceRon === price
+      ? saved
+      : `${saved}. ${format(t.priceNow, { sum: format(t.lei, { n: booking.priceRon }) })}`;
   }
 
   // Not while a letter is still being put together, as with accents on some keyboards.
@@ -1031,6 +1079,18 @@ export function BookingPanel({
           value={draft.pay}
           onChange={(pay) => set({ pay })}
         />
+      )}
+      {couldBeMember && !typedPrice && (
+        <div className={styles.repeats}>
+          <TickBox
+            label={format(t.asMember, { sum: format(t.lei, { n: memberPrice }) })}
+            checked={draft.asMember}
+            onChange={(asMember) => set({ asMember })}
+          />
+          <p role="status" className={styles.note}>
+            {t.bookedBefore}
+          </p>
+        </div>
       )}
       {collected > 0 && draft.pay === initial.pay && price !== collected && (
         <p role="status" className={styles.note}>

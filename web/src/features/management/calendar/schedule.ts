@@ -76,6 +76,18 @@ export function addWeekly(body: WeeklyInput, api: ApiClient = browserApi()) {
 }
 
 /** Sends the `version` and only what changes. */
+/** A booking as it is now, also on a day that is not on the screen or cancelled. Null when it could not be loaded. */
+export async function loadBooking(id: string, api: ApiClient = browserApi()): Promise<CourtBooking | null> {
+  try {
+    const { data } = await api.GET("/api/v1/management/bookings/{bookingId}", {
+      params: { path: { bookingId: id } },
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function changeBooking(id: string, body: BookingPatch, api: ApiClient = browserApi()) {
   return outcomeOf<CourtBooking>(async () =>
     api.PATCH("/api/v1/management/bookings/{bookingId}", {
