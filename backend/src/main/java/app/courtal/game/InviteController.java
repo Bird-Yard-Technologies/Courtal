@@ -83,11 +83,12 @@ class InviteController implements InvitesApi {
                 .toList();
         Map<UUID, String> names = mapper.firstNames(accepted);
         List<InvitePlayerDto> players = accepted.stream()
-                .map(m -> new InvitePlayerDto(GameMapper.player(m, names, ro).getFirstName(), m.getPositionId()))
+                .map(m -> new InvitePlayerDto(
+                        GameMapper.player(m, names, ro, false).getFirstName(), m.getPositionId()))
                 .toList();
         String organiser = accepted.stream()
                 .filter(m -> m.getRole() == MembershipRole.organiser)
-                .map(m -> GameMapper.player(m, names, ro).getFirstName())
+                .map(m -> GameMapper.player(m, names, ro, false).getFirstName())
                 .findFirst()
                 .orElse(ro ? "Fost jucător" : "Former player");
 

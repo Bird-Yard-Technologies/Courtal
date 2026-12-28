@@ -23,6 +23,7 @@ import { bucharestTime, daysFrom, longDate, weekdayOf } from "@/lib/dates";
 import { keepDraft, readDraft } from "@/lib/draft";
 import { fieldErrors, type Missing } from "@/lib/form-steps";
 import { useMe } from "@/lib/me";
+import { isShortened, publicName } from "@/lib/public-name";
 import { useFormSteps } from "@/lib/use-form-steps";
 import { useToday } from "@/lib/use-today";
 import type { OrganiseReference } from "@/lib/reference";
@@ -1171,6 +1172,11 @@ function PlayerRow({
             {t.add}
           </button>
         </form>
+      )}
+      {adding && isShortened(draft) && (
+        <p className={styles.hint} aria-live="polite">
+          {format(t.playerNameShown, { name: publicName(draft) })}
+        </p>
       )}
     </div>
   );

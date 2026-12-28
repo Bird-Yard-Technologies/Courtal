@@ -74,7 +74,7 @@ class InviteApiTest extends IntegrationTest {
         g.put("lengthMinutes", 90).put("repeat", "once").put("openToEveryone", false);
         g.putArray("publicPositionIds");
         g.put("linkJoin", linkJoin).put("organiserPositionId", "gk");
-        g.putArray("namedPlayers").addObject().put("positionId", "def").put("name", "Vlad");
+        g.putArray("namedPlayers").addObject().put("positionId", "def").put("name", "Vlad Ionescu");
         return g;
     }
 
@@ -129,6 +129,21 @@ class InviteApiTest extends IntegrationTest {
         throw new AssertionError(position);
     }
 
+    /** COURTAL-400. */
+    @Test
+    void onlyTheOrganiserSeesAFriendsWholeName() throws Exception {
+        JsonNode game = create(football("instant"));
+        String player = newPlayer();
+        assertThat(join(game.get("code").asString(), player, "{\"positionId\":\"mid\"}")
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(sheet(game, andrei).get("players").findValuesAsString("firstName"))
+                .contains("Vlad Ionescu");
+        assertThat(sheet(game, player).get("players").findValuesAsString("firstName"))
+                .contains("Vlad")
+                .doesNotContain("Vlad Ionescu");
+    }
+
     @Test
     void anyoneCanReadTheInviteButOnlyFirstNames() throws Exception {
         String code = create(football("instant")).get("code").asString();
@@ -146,6 +161,7 @@ class InviteApiTest extends IntegrationTest {
         assertThat(open(invite, "mid")).isEqualTo(2);
         assertThat(open(invite, "fwd")).isEqualTo(4);
         assertThat(invite.get("players").findValuesAsString("firstName")).containsExactly("Andrei", "Vlad");
+        assertThat(r.body()).as("a friend's last name (COURTAL-400)").doesNotContain("Ionescu");
         assertThat(invite.get("myStatus").isNull()).isTrue();
         assertThat(invite.get("gameId").isNull()).isTrue();
         assertThat(r.body()).doesNotContain("@").doesNotContain("example.com").doesNotContain("userId");

@@ -5353,7 +5353,10 @@ export interface components {
         NamedSpot: {
             /** @description The position; `null` when positions are off. */
             positionId?: string | null;
-            /** @description A friend without an account, by first name. */
+            /**
+             * @description A friend without an account. The organiser sees it as typed; everyone else only its first word, with an
+             *     initial or a number after it ("Andrei P.").
+             */
             name?: string;
             /**
              * Format: uuid
@@ -5775,7 +5778,8 @@ export interface components {
         SignUpRequest: {
             /**
              * @description What other players see, so the website always asks for it. Without it, the first word of the email before
-             *     "@", which can be a last name.
+             *     "@", which can be a last name. Of several words only the first is kept, with an initial or a number after it
+             *     ("Andrei P."); the rest becomes the last name, which other players never see.
              */
             firstName?: string;
             /** Format: email */
@@ -5836,6 +5840,10 @@ export interface components {
         };
         /** @description Only the fields sent are changed. */
         UpdateMeRequest: {
+            /**
+             * @description Of several words only the first is kept, with an initial or a number after it. The rest becomes the last
+             *     name when there is none.
+             */
             firstName?: string;
             /** @description An empty string clears it. */
             lastName?: string;

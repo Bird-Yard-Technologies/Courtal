@@ -9,6 +9,7 @@ import { LEVEL_SHEET } from "@/features/level/LevelSheet";
 import { useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { useMe } from "@/lib/me";
+import { isShortened, publicName } from "@/lib/public-name";
 
 import { sportsToAdd, withPosition, withSport } from "./profile";
 import { changeSports, saveName, useMyStats } from "./profile-data";
@@ -88,8 +89,8 @@ function NameForm() {
           {t.nameContact}
         </p>
       ) : (
-        <p id="profile-name-note" className={styles.sheetNote}>
-          {t.nameNote}
+        <p id="profile-name-note" className={styles.sheetNote} aria-live="polite">
+          {isShortened(value) ? format(t.nameShown, { name: publicName(value) }) : t.nameNote}
         </p>
       )}
       <Button type="submit" fullWidth disabled={!me || !name || busy} aria-busy={busy || undefined}>

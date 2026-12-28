@@ -62,6 +62,9 @@ public class AuthService {
         String given = firstName == null ? "" : firstName.trim();
         ContactDetails.refuseInName("firstName", given);
         User user = new User(normalized, given.isEmpty() ? nameFrom(normalized, language) : given, language);
+        if (!given.isEmpty()) {
+            user.setTypedName(given);
+        }
         UserIdentity identity = user.addIdentity(SignInProvider.email, normalized);
         identity.setPasswordHash(passwords.encode(password));
         identity.setLastUsedAt(clock.instant());
@@ -182,6 +185,9 @@ public class AuthService {
         User user = new User(email, firstName, language);
         if (google.familyName() != null && !google.familyName().isBlank()) {
             user.setLastName(google.familyName().trim());
+        } else {
+            // Without a last name, the first may hold both.
+            user.setTypedName(firstName);
         }
         if (google.emailVerified()) {
             user.confirmEmail(clock.instant());

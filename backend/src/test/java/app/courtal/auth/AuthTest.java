@@ -363,6 +363,14 @@ class AuthTest extends IntegrationTest {
                         .path("firstName")
                         .asString())
                 .isEqualTo("Ion");
+        // A last name typed with it is not shown to other players (COURTAL-400).
+        JsonNode whole = body(appPost(
+                        "/api/v1/auth/sign-up",
+                        "{\"firstName\":\"Dan Marinescu\",\"email\":\"dan@example.com\",\"password\":\"" + PASSWORD
+                                + "\"}"))
+                .path("user");
+        assertThat(whole.path("firstName").asString()).isEqualTo("Dan");
+        assertThat(whole.path("lastName").asString()).isEqualTo("Marinescu");
         HttpResponse<String> phone = appPost(
                 "/api/v1/auth/sign-up",
                 "{\"firstName\":\"0722123456\",\"email\":\"mara@example.com\",\"password\":\"" + PASSWORD + "\"}");

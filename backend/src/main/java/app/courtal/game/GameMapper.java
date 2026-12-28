@@ -13,6 +13,7 @@ import app.courtal.api.model.RosterPositionDto;
 import app.courtal.api.model.TimeWindowIdDto;
 import app.courtal.api.model.VenueDto;
 import app.courtal.common.text.Initials;
+import app.courtal.common.text.PublicName;
 import app.courtal.reference.ReferenceData;
 import app.courtal.reference.ReferenceData.FormatPosition;
 import app.courtal.user.Language;
@@ -121,17 +122,18 @@ public class GameMapper {
             String positionId, int spots, List<Membership> accepted, Map<UUID, String> names, boolean ro) {
         List<RosterPlayerDto> players = accepted.stream()
                 .filter(m -> Objects.equals(m.getPositionId(), positionId))
-                .map(m -> player(m, names, ro))
+                .map(m -> player(m, names, ro, true))
                 .toList();
         return new RosterPositionDto(positionId, spots, players.size(), players);
     }
 
-    static RosterPlayerDto player(Membership m, Map<UUID, String> names, boolean ro) {
+    /** {@code organiserView}: the organiser sees the names of friends as they typed them, others only the first word. */
+    static RosterPlayerDto player(Membership m, Map<UUID, String> names, boolean ro, boolean organiserView) {
         String name;
         if (m.getUserId() != null) {
             name = names.getOrDefault(m.getUserId(), "?");
         } else if (m.getGuestName() != null) {
-            name = m.getGuestName();
+            name = organiserView ? m.getGuestName() : PublicName.of(m.getGuestName());
         } else {
             name = ro ? "Fost jucător" : "Former player";
         }

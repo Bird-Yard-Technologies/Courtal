@@ -123,6 +123,7 @@ public class VenueAdmins {
         Optional<User> existing = users.findByEmail(normalized);
         User user = existing.orElseGet(() -> {
             User created = new User(normalized, firstName.strip(), language == null ? Language.ro : language);
+            created.setTypedName(firstName);
             // A random password nobody knows, replaced when they choose theirs with the invitation.
             created.addIdentity(SignInProvider.email, normalized)
                     .setPasswordHash(encoder.encode(UUID.randomUUID() + "-" + UUID.randomUUID()));
