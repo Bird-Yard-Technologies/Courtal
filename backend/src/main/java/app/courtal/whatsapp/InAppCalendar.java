@@ -9,6 +9,7 @@ import app.courtal.management.CourtPrices;
 import app.courtal.management.PlayerBookings;
 import app.courtal.place.Places;
 import app.courtal.user.Language;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -271,12 +272,21 @@ class InAppCalendar implements VenueCalendar {
         if (member.isPresent()) {
             return new Quote(court.name(), price, member.get().lastDay());
         }
-        LocalDate ends = members.on(venueId, number, Instant.now())
-                .map(CourtMembers.Member::lastDay)
-                .filter(last -> last.isBefore(Texts.localDay(slot.startsAt())))
-                .filter(last -> prices.price(court, slot.startsAt(), lengthMinutes, true) != price)
-                .orElse(null);
-        return new Quote(court.name(), price, null, ends);
+        LocalDate day = Texts.localDay(slot.startsAt());
+        LocalDate longAgo = Texts.localDay(Instant.now()).minusMonths(2);
+        Optional<CourtMembers.Member> other = members.of(venueId, number)
+                .filter(m -> m.lastDay().isAfter(longAgo))
+                .filter(m -> prices.price(court, slot.startsAt(), lengthMinutes, true) != price);
+        return new Quote(
+                court.name(),
+                price,
+                null,
+                other.map(CourtMembers.Member::lastDay)
+                        .filter(last -> last.isBefore(day))
+                        .orElse(null),
+                other.map(CourtMembers.Member::firstDay)
+                        .filter(first -> first.isAfter(day))
+                        .orElse(null));
     }
 
     @Override
@@ -348,6 +358,20 @@ class InAppCalendar implements VenueCalendar {
                         player(old.customerName(), phone),
                         new PlayerBookings.Wanted(b.sportId(), startsAt, lengthMinutes, priceRon))))
                 .orElse(Outcome.refused("booking-not-found"));
+    }
+
+    @Override
+    public List<Slot> timesToMoveTo(Booking old, LocalDate day) {
+        CalendarStore.Booking b = own(old.id()).orElse(null);
+        if (b == null) {
+            return List.of();
+        }
+        CalendarStore.Venue v = store.venue(b.venueId()).orElseThrow();
+        int length = (int) Duration.between(old.startsAt(), old.endsAt()).toMinutes();
+        return players.times(v, day, b.sportId(), length, false, b).stream()
+                .filter(t -> t.priceRon() != null && !t.startsAt().equals(old.startsAt()))
+                .map(t -> new Slot(t.startsAt(), t.endsAt(), List.of()))
+                .toList();
     }
 
     @Override

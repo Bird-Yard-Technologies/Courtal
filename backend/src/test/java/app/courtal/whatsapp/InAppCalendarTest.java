@@ -263,6 +263,17 @@ class InAppCalendarTest extends IntegrationTest {
                 calendar.availability(venue, day, "tennis", 60).getFirst();
         assertThat(calendar.quote(venue, free, 60, "+40700000003"))
                 .isEqualTo(new VenueCalendar.Quote("Teren 1", 150, null, day.minusDays(1)));
+        members.add(venue, "Ion", "+40700000004", day.plusDays(1), day.plusDays(30));
+        assertThat(calendar.quote(venue, free, 60, "+40700000004"))
+                .isEqualTo(new VenueCalendar.Quote("Teren 1", 150, null, null, day.plusDays(1)));
+        LocalDate today = LocalDate.now(Availability.ZONE);
+        members.add(venue, "Ana", "+40700000005", today.minusDays(40), today.minusDays(10));
+        assertThat(calendar.quote(venue, free, 60, "+40700000005"))
+                .isEqualTo(new VenueCalendar.Quote("Teren 1", 150, null, today.minusDays(10)));
+        members.add(venue, "Dana", "+40700000006", today.minusYears(1), today.minusMonths(6));
+        assertThat(calendar.quote(venue, free, 60, "+40700000006"))
+                .as("long ago")
+                .isEqualTo(new VenueCalendar.Quote("Teren 1", 150, null));
         assertThat(calendar.open(venue, "tennis", day)).isTrue();
         assertThat(calendar.open(venue, "padel", day)).isFalse();
         assertThat(calendar.canStart(venue, "tennis", 60, at("19:00")))
@@ -370,6 +381,18 @@ class InAppCalendarTest extends IntegrationTest {
         List<VenueCalendar.Booking> mine = calendar.upcoming("+" + phone);
         assertThat(mine).hasSize(1);
         assertThat(store.booking(mine.getFirst().id()).orElseThrow().venueId()).isEqualTo(venue);
+    }
+
+    /** COURTAL-389. */
+    @Test
+    void aBookingCanMoveIntoItsOwnTime() {
+        Outcome made = calendar.book(venue, tennis("19:00", 60, "+40700000001"), UUID.randomUUID());
+        List<Instant> starts = calendar.timesToMoveTo(made.booking(), day).stream()
+                .map(VenueCalendar.Slot::startsAt)
+                .toList();
+        assertThat(starts).contains(at("19:30"), at("18:30")).doesNotContain(at("19:00"));
+        assertThat(calendar.movePrice(made.booking(), at("19:30"), 60).refusal())
+                .isNull();
     }
 
     /** "Tenis" is a sport, not Clubul de Tenis: every venue with tennis is offered (COURTAL-348). */

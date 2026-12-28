@@ -40,9 +40,19 @@ interface VenueCalendar {
     /**
      * What a player gets for a free time: the first free court, and the price of the whole booking in lei, or 0 when
      * the venue set none. {@code memberUntil} is the last day of their membership when the price is a member's. {@code
-     * membershipEnds} is its last day when they have one now that is over by then, so that they pay more.
+     * membershipEnds} is its last day when theirs is over by then, and {@code membershipStarts} its first day when it
+     * has not begun by then, so that they pay more.
      */
-    record Quote(String courtName, int priceRon, LocalDate memberUntil, LocalDate membershipEnds) {
+    record Quote(
+            String courtName,
+            int priceRon,
+            LocalDate memberUntil,
+            LocalDate membershipEnds,
+            LocalDate membershipStarts) {
+
+        Quote(String courtName, int priceRon, LocalDate memberUntil, LocalDate membershipEnds) {
+            this(courtName, priceRon, memberUntil, membershipEnds, null);
+        }
 
         Quote(String courtName, int priceRon, LocalDate memberUntil) {
             this(courtName, priceRon, memberUntil, null);
@@ -233,6 +243,15 @@ interface VenueCalendar {
             return cancelled;
         }
         return made;
+    }
+
+    /** The times on a day the player's booking can move to, at the same length and with its own time free for it. */
+    default List<Slot> timesToMoveTo(Booking old, LocalDate day) {
+        int length =
+                (int) java.time.Duration.between(old.startsAt(), old.endsAt()).toMinutes();
+        return availability(old.venueId(), day, old.sportId(), length).stream()
+                .filter(s -> !s.startsAt().equals(old.startsAt()))
+                .toList();
     }
 
     /** What a move would cost, or the calendar's reason why not; both {@code null} when that time is not free. */

@@ -63,6 +63,31 @@ class DemoCalendar implements VenueCalendar {
 
     boolean withSecond;
 
+    /** A day the tennis courts are closed, while the others are open. */
+    LocalDate noTennis;
+
+    /** What the player with a membership that is not valid then is told. */
+    LocalDate membershipEnds;
+
+    LocalDate membershipStarts;
+
+    @Override
+    public boolean open(UUID venueId, String sportId, LocalDate day) {
+        return !("tennis".equals(sportId) && day.equals(noTennis)) && VenueCalendar.super.open(venueId, sportId, day);
+    }
+
+    @Override
+    public MovePrice movePrice(Booking old, Instant startsAt, int lengthMinutes) {
+        if (old.startsAt()
+                .isBefore(clock.instant().plus(Duration.ofMinutes(VENUE.rules().cancelNoticeMinutes())))) {
+            return new MovePrice(null, "too-late-to-cancel");
+        }
+        boolean free =
+                availability(old.venueId(), startsAt.atZone(ZONE).toLocalDate(), old.sportId(), lengthMinutes).stream()
+                        .anyMatch(s -> s.startsAt().equals(startsAt));
+        return new MovePrice(free ? perHour * lengthMinutes / 60 : null, null);
+    }
+
     private List<Venue> venues() {
         return withSecond ? List.of(VENUE, SECOND) : List.of(VENUE);
     }
@@ -123,6 +148,7 @@ class DemoCalendar implements VenueCalendar {
         Instant now = clock.instant();
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
         if (day.equals(closed)
+                || "tennis".equals(sportId) && day.equals(noTennis)
                 || day.isBefore(today)
                 || day.isAfter(today.plusDays(VENUE.rules().maxDaysAhead()))) {
             return List.of();
@@ -159,7 +185,7 @@ class DemoCalendar implements VenueCalendar {
                 .findFirst()
                 .orElseThrow()
                 .name();
-        return new Quote(court, perHour * lengthMinutes / 60, null);
+        return new Quote(court, perHour * lengthMinutes / 60, null, membershipEnds, membershipStarts);
     }
 
     @Override
