@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { booking, fadedIn, setUpCalendar, spotAt, tile, TODAY } from "./calendar-fixtures";
 import { expect, test } from "./fixtures";
@@ -603,7 +603,7 @@ test("what was collected stays when a booking gets longer or is cancelled (COURT
   await shorter.getByRole("button", { name: "Am dat înapoi 60 lei" }).click();
   await page.getByRole("button", { name: "Da, i-am dat" }).click();
   await expect(shorter.getByText(/De dat înapoi/)).toHaveCount(0);
-  expect(calendar.changes.at(-1)?.body).toEqual({ version: 1, gaveBack: true });
+  expect(calendar.changes.at(-1)?.body).toEqual({ version: 1, gaveBack: true, gaveBackWith: "cash" });
   await page.keyboard.press("Escape");
 
   // Cancelled: said before, kept in the total, and settled in the list.
@@ -689,13 +689,16 @@ test("customers leave the screen when the access was taken away (COURTAL-410)", 
 });
 
 test("a court removed meanwhile is said once, and leaves the choices (COURTAL-410)", async ({ page }) => {
-  await setUpCalendar(page);
+  const calendar = await setUpCalendar(page);
   await page.goto("/");
+  // A click does nothing until the bookings are here.
+  await expect(tile(page, "Iarina")).toBeVisible();
   const spot = await spotAt(page, 1, "12:15");
   await page.mouse.click(spot.x, spot.y);
   const open = page.locator('section[role="dialog"]');
   await open.getByLabel("Nume", { exact: true }).fill("Dan P.");
-  await page.route("**/api/v1/management/bookings", (route) =>
+  calendar.venue = { ...calendar.venue, courts: calendar.venue.courts.slice(1) };
+  const removed = (route: Route) =>
     route.fulfill({
       status: 404,
       contentType: "application/problem+json",
@@ -704,9 +707,15 @@ test("a court removed meanwhile is said once, and leaves the choices (COURTAL-41
         title: "No",
         status: 404,
       }),
-    }),
-  );
+    });
+  await page.route("**/api/v1/management/bookings", removed);
   await open.getByRole("button", { name: "Salvează" }).click();
   await expect(open.getByText("Teren 1 nu mai e în calendar. Alege alt teren.")).toBeVisible();
   await expect(open.getByLabel("Nume", { exact: true })).toHaveValue("Dan P.");
+
+  // The court the form shows as chosen is the one that is sent (COURTAL-413).
+  await page.unroute("**/api/v1/management/bookings", removed);
+  await open.getByRole("button", { name: "Salvează" }).click();
+  await expect(open).toHaveCount(0);
+  expect(calendar.changes.at(-1)?.body).toMatchObject({ courtId: "court-2", customerName: "Dan P." });
 });
