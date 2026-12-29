@@ -294,6 +294,19 @@ test("your courts come first on the Games tab, and the next one is on Home (COUR
   await opened(page, "booking");
 });
 
+test("your courts are on the profile, above your games (COURTAL-434)", async ({ page, baseURL }) => {
+  await setUp(page, baseURL, [booking("02", "2026-12-12T17:00:00Z")]);
+  await page.goto("/profile");
+  const courts = page.getByRole("region", { name: "Your courts" });
+  const row = courts.getByRole("button", { name: /^Saturday 12 Dec, 19:00-20:00/ });
+  await expect(row).toBeVisible();
+  const games = page.getByRole("region", { name: "Your games" });
+  expect((await courts.boundingBox())!.y).toBeLessThan((await games.boundingBox())!.y);
+  await expectLayoutOk(page);
+  await row.click();
+  await opened(page, "booking");
+});
+
 test("shows that the times are on their way on a slow connection (COURTAL-385)", async ({
   page,
   baseURL,

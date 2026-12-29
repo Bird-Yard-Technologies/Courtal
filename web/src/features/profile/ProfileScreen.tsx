@@ -12,6 +12,7 @@ import { useLanguage, useMessages } from "@/i18n/client";
 import { format } from "@/i18n/messages";
 import { ACCOUNT_SHEET } from "@/features/account/sheet-names";
 import { ConfirmEmailLine } from "@/features/auth/ConfirmEmailLine";
+import { YourCourts } from "@/features/booking/YourCourts";
 import { GAME_SHEET } from "@/features/game/GameSheet";
 import { useMyLevels } from "@/features/level/level-data";
 import { LEVEL_SHEET } from "@/features/level/LevelSheet";
@@ -358,6 +359,8 @@ export function ProfileScreen({ reference }: { reference: ProfileReference }) {
           </ul>
         ) : null}
       </section>
+
+      <YourCourts enabled={!!me} />
 
       <section aria-labelledby="profile-games">
         <h2 id="profile-games" className={styles.sectionTitle}>
