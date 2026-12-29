@@ -15,8 +15,8 @@ import { useComingBookings, useCourtAlerts } from "./use-bookings";
 const SHOWN = 2;
 
 /**
- * "Your courts", first on the Games tab (COURTAL-276, COURTAL-385): the coming bookings, soonest first. Not there
- * when there are none.
+ * "Your courts", first on the Games tab (COURTAL-276, COURTAL-385) and above the games on the profile (COURTAL-434):
+ * the coming bookings, soonest first. Not there when there are none.
  */
 export function YourCourts({ enabled }: { enabled: boolean }) {
   const t = useMessages().booking;
