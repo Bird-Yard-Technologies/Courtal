@@ -42,7 +42,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # `build` regenerates the server interfaces from api/openapi.yaml, so a controller that no longer matches the
       # contract fails to compile. It also runs spotlessCheck and every test. Docker is on the runner for Testcontainers.
