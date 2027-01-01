@@ -58,7 +58,7 @@ jobs:
 
       # The images are not stored on GitHub (see deploy.yml), so the weekly scan builds them from main.
       - name: Build the image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: infra/docker/${{ matrix.image }}.Dockerfile
